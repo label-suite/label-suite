@@ -52,7 +52,13 @@ from tests.support.frozen_settings import settings_of
 from tests.support.leak_scan import found_in, marked_file, said, secrets_of
 from tests.support.task_list import Role, set_task_cell, sign_in
 from tests.support.trial_rounds import SEED, RoundRow, add_trial_round
-from tests.support.workspace_answers import PAGE, Answers, workspace_answers
+from tests.support.workspace_answers import (
+    CHANGEABLE,
+    PAGE,
+    Answers,
+    without_other_roles,
+    workspace_answers,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -103,12 +109,16 @@ async def test_a_task_with_a_test_set_reads_like_one_without(
         told = {person: await workspace_answers(marked, person) for person in ANNOTATORS}
         rows, drawn, tests = await _queue(marked), await marked.drawn(), await marked.test_items()
         await _leads_no_more(marked)
-        assert (
-            await workspace_answers(marked, "leader who annotates") == told["leader who annotates"]
-        )
+        after = await workspace_answers(marked, "leader who annotates")
 
     assert told == usual
-    assert told["leader who annotates"] == told["annotator"]
+    # Leading the task shows in one thing: whether an answer can change after it is submitted.
+    leader, annotator = told["leader who annotates"], told["annotator"]
+    assert CHANGEABLE[True] not in "".join(leader.values())
+    assert CHANGEABLE[False] not in "".join(annotator.values())
+    assert (
+        without_other_roles(leader) == without_other_roles(after) == without_other_roles(annotator)
+    )
     assert [row["datasetItemId"] for row in rows] == drawn
     assert [row["position"] for row in rows] == list(range(1, RECORDS + 1))
     assert 0 < len(tests & set(drawn)) < RECORDS
@@ -158,7 +168,10 @@ class Twins:
 
     def alike(self) -> bool:
         """Whether nothing but the identifier and the place tells one item from another."""
-        questions = [json.dumps({**each, "datasetItemId": "-"}) for each in self.questions.values()]
+        questions = [
+            json.dumps(each | {"datasetItemId": "-", "answer": each["answer"] | {"revision": "-"}})
+            for each in self.questions.values()
+        ]
         rows = [json.dumps({**row, "datasetItemId": "-", "position": 0}) for row in self.rows]
         return len(set(questions)) == len(set(rows)) == 1
 
@@ -215,6 +228,8 @@ async def test_two_items_that_differ_in_what_is_protected_read_alike(
 STAGE_ITEMS = 734_173_417
 """How many items the stage says it has; long enough never to be part of an identifier."""
 WORK = "CANARY-WORK"
+OWN = "MADE-UP-OWN"
+"""The caller's own answer: it belongs to its question and nowhere else."""
 
 
 async def _secrets(db: AsyncSession, run: RoundRow, other: TaskMembership) -> dict[str, str]:
@@ -265,7 +280,7 @@ async def test_an_annotator_reads_no_answer_wherever_they_ask(
     caplog: pytest.LogCaptureFixture,
     capture_logs: Callable[[Settings], io.StringIO],
 ) -> None:
-    """[05-03-S22] Scenario: 標記員讀不到答案: every answer, refusal and line of the log."""
+    """Scenario: 標記員讀不到答案 of the reads: every answer, refusal and line of the log."""
     db = account_db
     mine = await add_workspace(client, db, [marked_file(6)], annotators=0)
     task_id = mine.task.id
@@ -279,7 +294,9 @@ async def test_an_annotator_reads_no_answer_wherever_they_ask(
     )
     work = WorkRun(task_id, run.cycle_id, run.run_id)
     for slot, member in zip(run.slots, [mine.member, other.id], strict=False):
-        await add_record(db, work, slot, member, SENT, answer=WORK)
+        await add_record(
+            db, work, slot, member, SENT, answer=OWN if member == mine.member else WORK
+        )
     outsider = await sign_in(client, db, "outsider@example.com")
     secrets = await _secrets(db, run, other)
     theirs = {f"other item {n}": str(item) for n, item in enumerate(mine.task.items[1::2])}
@@ -295,11 +312,12 @@ async def test_an_annotator_reads_no_answer_wherever_they_ask(
     told = "\n".join(said(each) for each in responses)
     assert found_in(told, secrets | theirs) == []
     assert "CANARY" not in told
+    assert told.count(OWN) == len(LOCALES)
     logged = log.getvalue() + "\n".join(f"{r.getMessage()} {r.args}" for r in caplog.records)
     # The one mark a log may hold is the item a request itself asked for in its path.
     logged = logged.replace(f"{QUEUE}/{CANARIES['answer']}", "")
     marked = {name: secret for name, secret in secrets.items() if "CANARY" in secret}
-    assert found_in(logged, marked, hints=False) == []
+    assert found_in(logged, marked | {"own": OWN}, hints=False) == []
 
 
 async def test_no_object_behind_an_answer_prints_its_content(

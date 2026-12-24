@@ -49,10 +49,13 @@ from tests.support.leak_scan import (
 )
 from tests.support.leak_scene import (
     DOCUMENT,
+    PAGES_OF_ANNOTATORS,
     PEOPLE,
     PREFILLED,
     ROLES,
+    WRITES_OF_ANNOTATORS,
     Scene,
+    annotate,
     call_everything,
     leave_an_orphan,
     marked_task,
@@ -369,22 +372,13 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
         assert found_in(said(refused), secrets) == []
 
 
-PAGES_OF_ANNOTATORS = {
-    "listAnnotationTasks",
-    "getAnnotationTask",
-    "listAnnotationItems",
-    "getAnnotationWorkspace",
-    "listAnnotationWorkspaceItems",
-    "getAnnotationWorkspaceItem",
-}
-
-
 async def test_an_assigned_annotator_reads_their_pages_like_any_other(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
     """Scenario: 全部端點的掃描涵蓋這三個: the annotation list and the workspace of a task with a
     test set answer an assigned annotator, with the keys of a task without one (#773, #1279). The
-    answers of both start with a column of the dataset (#778)."""
+    answers of both start with a column of the dataset (#778), and both take a draft and a
+    submission (#1317)."""
     marked = await marked_task(scene.owner, db, prefilled=True)
     shapes = []
     for task in (marked, await plain_task(scene.owner, db)):
@@ -400,9 +394,10 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
             if operation.id in PAGES_OF_ANNOTATORS:
                 body = await scan.call(operation, target, await CALLS[operation.id](target))
                 told[operation.id] = json.loads(body)["data"]
+        await annotate(scan, target, told)
         assert set(scan.statuses.values()) == {200}
         assert scan.leaks == []
-        assert set(told) == PAGES_OF_ANNOTATORS
+        assert set(told) == PAGES_OF_ANNOTATORS | set(WRITES_OF_ANNOTATORS)
         for listed in ("listAnnotationItems", "listAnnotationWorkspaceItems"):
             assert told[listed]["total"] == len(told[listed]["items"]) == 1
         for counted in ("getAnnotationTask", "getAnnotationWorkspace"):

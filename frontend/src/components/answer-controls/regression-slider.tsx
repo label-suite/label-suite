@@ -27,6 +27,8 @@ export interface RegressionSliderProps {
   cleared?: boolean;
   /** What is wrong with the value it came with, under the row. */
   error?: string | null;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -110,6 +112,32 @@ function useSliderValue(
 }
 
 /**
+ * What the two inputs do. Only looked at, the slider is not `disabled`,
+ * because the browser would take its colour, and it is no tab stop, because
+ * the box beside it says the same and can be copied from.
+ */
+function inputsOf(slider: ReturnType<typeof useSliderValue>, readOnly: boolean) {
+  if (!readOnly) {
+    return {
+      slider: { onChange: slider.onSlider, onKeyDown: slider.onSliderKey },
+      box: {
+        onChange: slider.onBox,
+        onInput: slider.onBoxInput,
+        onBlur: slider.commit,
+        onKeyDown: slider.onBoxKey,
+      },
+    };
+  }
+  const still = (event: KeyboardEvent) => {
+    if (event.key !== "Tab") event.preventDefault();
+  };
+  return {
+    slider: { "aria-disabled": true, tabIndex: -1, onChange: () => undefined, onKeyDown: still },
+    box: { readOnly: true },
+  };
+}
+
+/**
  * The width of the slider thumb Chromium draws, in pixels. The thumb's centre
  * travels the track less half of it at each end, so the value above it does too.
  */
@@ -174,6 +202,7 @@ export function RegressionSlider(props: RegressionSliderProps) {
   const { t } = useTranslation("answerControls");
   const id = useId();
   const slider = useSliderValue({ min, max, step }, given, onChange);
+  const inputs = inputsOf(slider, props.readOnly === true);
   const note = given === null && !cleared ? props.unscored : undefined;
   const error = cleared ? null : (props.error ?? null);
   const ids = [note === undefined ? [] : `${id}-note`, error === null ? [] : `${id}-error`].flat();
@@ -203,9 +232,8 @@ export function RegressionSlider(props: RegressionSliderProps) {
             max={max}
             step="any"
             value={slider.value}
-            className="block w-full accent-(--dimension-color)"
-            onChange={slider.onSlider}
-            onKeyDown={slider.onSliderKey}
+            className="block w-full accent-(--dimension-color) aria-disabled:pointer-events-none"
+            {...inputs.slider}
           />
         </div>
         <Input
@@ -217,10 +245,7 @@ export function RegressionSlider(props: RegressionSliderProps) {
           step="any"
           value={cleared ? "" : slider.typed}
           className="h-9.5 w-17 shrink-0 rounded-(--radius-sm) px-2 py-1.5 text-center text-(length:--text-meta) font-semibold"
-          onChange={slider.onBox}
-          onInput={slider.onBoxInput}
-          onBlur={slider.commit}
-          onKeyDown={slider.onBoxKey}
+          {...inputs.box}
         />
       </div>
       {error === null ? null : (

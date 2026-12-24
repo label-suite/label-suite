@@ -27,8 +27,8 @@ import {
 } from "../shared/annotation-list-page.ts";
 import {
   GUIDELINE_TEXT,
-  NOT_SAVED_NOTE,
   TRIPLE_STEPS,
+  actionRow,
   annotationCard,
   answerBlock,
   bypassTick,
@@ -43,6 +43,9 @@ import {
   readOwnItems,
   readableTask,
   sampleColumn,
+  saveButton,
+  saveState,
+  submitButton,
   tripleRows,
   workspaceAddress,
 } from "../shared/annotation-workspace-page.ts";
@@ -141,14 +144,14 @@ test("[04-02-S01] 桌機三欄就位: a row of the list opens the list, the ques
   // No page header: the one title is for screen readers.
   const title = await person.page.getByRole("heading", { level: 1 }).boundingBox();
   expect(title!.height).toBeLessThanOrEqual(1);
-  await expect(person.page.getByText(NOT_SAVED_NOTE)).toBeVisible();
   // The answers stand under the question, and can be used.
   const block = answerBlock(person.page, "單一標籤");
   const label = block.getByRole("button", { name: "退款", exact: true });
   await expect(label).toBeInViewport();
   await label.click();
   await expect(label).toHaveAttribute("aria-pressed", "true");
-  await expect(person.page.getByRole("button", { name: /儲存草稿|送出標記/ })).toHaveCount(0);
+  await expect(saveButton(person.page)).toBeInViewport();
+  await expect(submitButton(person.page)).toBeInViewport();
 });
 
 test("配對任務的小標: two columns of one width at 1440 and 1024, one below the other at 768 and 375", async ({
@@ -319,7 +322,7 @@ test("很長的名稱在手機: forty letters stay in the card, and what they na
   await expect(markRows(unified)).toHaveCount(0);
 });
 
-test("作答留到什麼時候: another language keeps it, a reload clears it as the sentence says", async ({
+test("作答留到什麼時候: another language keeps it, a reload clears it", async ({
   browser,
   page: leaderPage,
 }) => {
@@ -330,7 +333,7 @@ test("作答留到什麼時候: another language keeps it, a reload clears it as
   });
   const chosen = annotationCard(page).getByRole("button", { name: "negative", exact: true });
   const marks = annotationCard(page).getByTestId("sequence-span");
-  await expect(page.getByText(NOT_SAVED_NOTE)).toBeVisible();
+  await expect(actionRow(page)).toBeVisible();
   const address = page.url();
   await dragOver(annotationCard(page).getByTestId("sequence-source-text"), 1, 4);
   await pressIn(annotationCard(page), "ORG");
@@ -338,24 +341,21 @@ test("作答留到什麼時候: another language keeps it, a reload clears it as
   await expect(marks).toHaveText(["台積電"]);
 
   await switchLanguage(page, "en");
-  await expect(page.getByText("You can try answering for now", { exact: false })).toBeVisible();
+  await expect(saveState(page)).toHaveText("Unsaved changes");
   await expect(annotationCard(page).getByRole("heading", { name: "Marked spans" })).toBeVisible();
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
   await expect(marks).toHaveText(["台積電"]);
   await switchLanguage(page, "zh-TW");
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
 
-  // Nobody asks whether to leave: nothing was promised.
-  let asked = false;
+  // Whether the browser asks first is 04-02-S400's; here he leaves.
   page.on("dialog", (dialog) => {
-    asked = true;
     void dialog.accept();
   });
   await page.reload();
-  await expect(page.getByText(NOT_SAVED_NOTE)).toBeVisible();
+  await expect(saveState(page)).toHaveText("尚未儲存");
   await expect(chosen).toHaveAttribute("aria-pressed", "false");
   await expect(marks).toHaveCount(0);
   await expect(page.getByText(SENTENCE).first()).toBeVisible();
   expect(page.url()).toBe(address);
-  expect(asked).toBe(false);
 });

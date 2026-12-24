@@ -65,7 +65,9 @@ function Probe() {
         下一筆
       </button>
       <section aria-label="題目">
-        {question.kind === "ready" ? question.fields.map((field) => field.text).join("|") : null}
+        {question.kind === "ready"
+          ? question.reading.data.fields.map((field) => field.text).join("|")
+          : null}
         {question.kind !== "ready" ? question.kind : null}
         {question.kind === "failed" ? (
           <button type="button" aria-busy={question.retrying} onClick={question.retry}>

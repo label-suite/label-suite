@@ -12,7 +12,6 @@ import {
   getAnnotationWorkspaceItem,
   getListAnnotationWorkspaceItemsQueryOptions,
   listAnnotationWorkspaceItems,
-  useGetAnnotationWorkspaceItem,
 } from "@/api/generated/label-suite";
 
 import { guardedRead } from "../guarded-read";
@@ -23,6 +22,7 @@ import {
   otherLanguageKey,
   queueKey,
   queuePageKey,
+  type ItemReading,
   type WorkspaceScope,
 } from "./annotation-workspace-cache";
 import { PAGE_SIZE, type FrameAnswer } from "./workspace-rules";
@@ -39,9 +39,6 @@ const READ_ON_MOUNT = {
 
 /** What a read of one page gives. */
 type PageAnswer = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>;
-
-/** What a read of one item gives. */
-type ItemAnswer = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>;
 
 let answers = 0;
 
@@ -169,9 +166,14 @@ export function cachedPageOf(
   return null;
 }
 
-/** Sends the read of one item. */
-function readItem(client: QueryClient, scope: WorkspaceScope, id: string, signal: AbortSignal) {
-  return guardedRead(client, signal, (guarded) =>
+/** Sends the read of one item, and notes when its answer came. */
+export async function readItem(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  id: string,
+  signal: AbortSignal,
+): Promise<ItemReading> {
+  const { data, meta } = await guardedRead(client, signal, (guarded) =>
     getAnnotationWorkspaceItem(
       scope.taskId,
       ROLE,
@@ -181,27 +183,20 @@ function readItem(client: QueryClient, scope: WorkspaceScope, id: string, signal
       guarded,
     ),
   );
+  return { data, meta, receivedAt: performance.now() };
 }
 
 /** The item of the address. What was read ahead is drawn first and read again all the same. */
 export function useItemRead({ scope, enabled }: ReadOptions, sample: string) {
   const client = useQueryClient();
-  const standIn = () => client.getQueryData<ItemAnswer>(aheadKey(scope, sample));
-  const read = useGetAnnotationWorkspaceItem(
-    scope.taskId,
-    ROLE,
-    sample,
-    { runType: scope.runType },
-    {
-      query: {
-        queryKey: itemKey(scope, sample),
-        queryFn: ({ signal }) => readItem(client, scope, sample, signal),
-        enabled,
-        ...READ_ON_MOUNT,
-        placeholderData: standIn,
-      },
-    },
-  );
+  const standIn = () => client.getQueryData<ItemReading>(aheadKey(scope, sample));
+  const read = useQuery<ItemReading>({
+    queryKey: itemKey(scope, sample),
+    queryFn: ({ signal }) => readItem(client, scope, sample, signal),
+    enabled,
+    ...READ_ON_MOUNT,
+    placeholderData: standIn,
+  });
   return keepingStandIn(read, standIn);
 }
 

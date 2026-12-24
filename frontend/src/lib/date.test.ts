@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as dateModule from "./date";
-import { formatDevCheckTime, formatLocalDate, formatLocalDateTime } from "./date";
+import {
+  formatDevCheckTime,
+  formatLocalDate,
+  formatLocalDateTime,
+  formatLocalMonthDayTime,
+} from "./date";
 
 const INSTANT = "2026-11-20T08:15:30.123Z";
 
@@ -47,11 +52,12 @@ describe("formatDevCheckTime", () => {
     expect(formatDevCheckTime(INSTANT)).toBe("2026-11-20 03:15:30（UTC-5）");
   });
 
-  it("exports the three formatters and nothing else", () => {
+  it("exports the four formatters and nothing else", () => {
     expect(Object.keys(dateModule).sort()).toEqual([
       "formatDevCheckTime",
       "formatLocalDate",
       "formatLocalDateTime",
+      "formatLocalMonthDayTime",
     ]);
   });
 });
@@ -80,5 +86,31 @@ describe("formatLocalDate and formatLocalDateTime (user-management §資料欄�
 
     expect(formatLocalDateTime("2026-11-04T01:00:00Z")).toBe("2026-11-04 10:00");
     expect(formatLocalDate("2026-11-03T15:30:00Z")).toBe("2026-11-04");
+  });
+});
+
+describe("formatLocalMonthDayTime (annotation-submission ui-design §操作列)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows month, day, hour and minute of the instant in the given zone, two digits each", () => {
+    expect(formatLocalMonthDayTime("2026-12-23T06:05:59Z", "Asia/Taipei")).toBe("12/23 14:05");
+    expect(formatLocalMonthDayTime("2026-01-02T01:05:00Z", "UTC")).toBe("01/02 01:05");
+  });
+
+  it("goes to the next day and year when the zone does", () => {
+    expect(formatLocalMonthDayTime("2026-12-31T17:30:00Z", "Asia/Taipei")).toBe("01/01 01:30");
+    expect(formatLocalMonthDayTime("2027-01-01T03:30:00Z", "America/New_York")).toBe("12/31 22:30");
+  });
+
+  it("uses the time zone the device reports when none is given", () => {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      timeZone: "Asia/Tokyo",
+    });
+
+    expect(formatLocalMonthDayTime("2026-12-23T05:05:00Z")).toBe("12/23 14:05");
   });
 });

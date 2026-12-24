@@ -2520,46 +2520,10 @@
       "note": "Rewritten by a spec change (#1307); no test yet. #1280 now comes after #1317, so it verifies the whole row: the message, its trace line and that answering still works."
     },
     {
-      "id": "04-02-S317",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies that a prefilled decimal off the step is taken (test_workspace_prefill.py, output-block.prefill.test.tsx); submitting it and the stored 3.4 go to #1317."
-    },
-    {
-      "id": "04-02-S321",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies that an invalid prefill is not taken over (output-block.prefill.test.tsx); that the rest can really be submitted goes to #1317."
-    },
-    {
-      "id": "04-02-S324",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
-    },
-    {
-      "id": "04-02-S325",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
-    },
-    {
       "id": "04-02-S326",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Added by a spec change (#1231); no test yet. #1317 verifies the submitted answer; #1351 completes it with the reasons in the history tab."
-    },
-    {
-      "id": "04-02-S327",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1317 builds the bypass option of the answer area, saving and submitting."
-    },
-    {
-      "id": "04-02-S328",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
+      "note": "The annotation-submission change (#1317) verifies that the relations take over the bypass and the reason of the entities, stored and in the event (test_annotation_writes.py); reading the reasons in the history tab goes to #1351."
     },
     {
       "id": "04-02-S329",
@@ -3312,18 +3276,6 @@
       "note": "Added by a spec change (#1281); no test yet. #1228 is the first change that opens a review unit."
     },
     {
-      "id": "04-02-S10",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #1317 builds saving a draft."
-    },
-    {
-      "id": "04-02-S33",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #1317 builds saving a draft."
-    },
-    {
       "id": "04-02-S12",
       "status": "moved",
       "issue": 1228,
@@ -3428,27 +3380,13 @@
     {
       "id": "04-02-S05",
       "owner": "unit",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-workspace-open change (#1279) verifies the message and that no default control appears (question-card.test.tsx); the annotation-answering change (#778) verifies the same when a required setting is missing (test_workspace_settings.py); the blocked submission goes to #1317. Several layers carry this ID; unit owns it because the Then is the message on the page, shown by annotation-workspace-page.answering.test.tsx."
-    },
-    {
-      "id": "04-02-S29",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-workspace-open change (#1279) verifies the previous and next shortcuts (use-sample-shortcuts.test.tsx, annotation-workspace-move.spec.ts); saving and submitting go to #1317."
+      "note": "Several layers carry this ID; unit owns it because the Then is the message on the page and the blocked submission, both shown by annotation-workspace-page.blocked.test.tsx."
     },
     {
       "id": "04-02-S45",
       "status": "partial",
       "issue": 1228,
       "note": "The annotation-workspace-open change (#1279) verifies the annotator (annotation-workspace-page.test.tsx); the reviewer goes to #1228."
-    },
-    {
-      "id": "05-03-S22",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The dataset-import change (#1199) verifies the platform half, and the annotation-workspace-open change (#1279) the assignments and items (test_annotation_workspace_isolation.py); the answer to a submission goes to #1317."
     },
     {
       "id": "07-03-S02",
@@ -3483,24 +3421,6 @@
       "id": "03-03-S392",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because the applied file is saved and the platform then holds the switch on; the component test checks the same in both languages."
-    },
-    {
-      "id": "04-02-S103",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies that no marked range is told as unanswered (answer-check.test.ts); the blocked submission goes to #1317."
-    },
-    {
-      "id": "04-02-S146",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies that the controls start from the prefilled values (annotation-answering-prefill.spec.ts); submitting them as they are and the blocked submission go to #1317."
-    },
-    {
-      "id": "04-02-S140",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1317 builds the bypass option of the answer area, saving and submitting."
     },
     {
       "id": "04-02-S38",
@@ -3938,24 +3858,6 @@
       "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
     },
     {
-      "id": "04-02-S139",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Rewritten by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S162",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Rewritten by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S163",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Rewritten by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
       "id": "04-02-S150",
       "status": "moved",
       "issue": 1319,
@@ -3963,81 +3865,9 @@
     },
     {
       "id": "04-02-S396",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Added by a spec change (#1321); no test yet. #1317 verifies the answer, the time and the progress; #1351 completes it with the history tab."
-    },
-    {
-      "id": "04-02-S397",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S398",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S399",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S400",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S401",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S403",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S404",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S405",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S406",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S407",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S408",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S410",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+      "note": "The annotation-submission change (#1317) verifies the changed answer, its time and the progress (test_annotation_writes.py, annotation-workspace-page.results.test.tsx); the history tab goes to #1351, and that the review unit and its reviewer stay the same is verified by #1327."
     },
     {
       "id": "04-02-S402",
@@ -4068,30 +3898,6 @@
       "status": "moved",
       "issue": 1258,
       "note": "Added by a spec change (#1321); no test yet. #1258 builds the annotation progress and result tabs."
-    },
-    {
-      "id": "04-02-S412",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S413",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S414",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
-    },
-    {
-      "id": "04-02-S415",
-      "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
     },
     {
       "id": "04-02-S204",
@@ -4921,36 +4727,6 @@
       "note": "Both layers fully verify the Then; e2e owns it because a real server refuses the unknown task and the browser shows its code with the way back; the frontend test checks the same with MSW."
     },
     {
-      "id": "04-02-S75",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies the message and that no pair is shown (question-card.test.tsx); the blocked submission goes to #1317."
-    },
-    {
-      "id": "04-02-S89",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies that an out-of-range prefilled score has to be scored again (output-block.prefill.test.tsx); the blocked submission goes to #1317."
-    },
-    {
-      "id": "04-02-S92",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies that the middle point does not count as an answer (score-control.test.tsx); the blocked submission goes to #1317."
-    },
-    {
-      "id": "04-02-S102",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies the check of the start and the end (answer-check.test.ts); reading a draft back and the blocked submission go to #1317."
-    },
-    {
-      "id": "04-02-S110",
-      "status": "partial",
-      "issue": 1317,
-      "note": "The annotation-answering change (#778) verifies that a triple without a relation type can be added (relation-answering.test.tsx); submitting it and the stored empty type go to #1317."
-    },
-    {
       "id": "04-02-S133",
       "owner": "integration",
       "status": "partial",
@@ -5285,6 +5061,12 @@
       "status": "partial",
       "issue": 1371,
       "note": "Extended by a spec change (#1366): that a change of order leaves no history is not tested yet. #1371 applies the sortable headers."
+    },
+    {
+      "id": "04-02-S168",
+      "status": "partial",
+      "issue": 1228,
+      "note": "The annotation-submission change (#1317) verifies that the state of saving is drawn only in the annotator's action row (action-row.test.tsx); a reviewer who really opens the workspace goes to #1228."
     }
   ]
 }

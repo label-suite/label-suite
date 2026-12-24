@@ -15,6 +15,8 @@
  */
 import { useSyncExternalStore } from "react";
 
+import { sameValue } from "@/lib/same-value";
+
 import type { ConfigFormat } from "../../task-new/label-config/config-document";
 import type { OutputSettingsValue } from "../../task-new/label-config/output-config";
 import { comparableDataset, type BasicDataset } from "./basic-info/basic-dataset";
@@ -173,25 +175,6 @@ export function settingsEditKey(tabId: string, taskId: string): string {
 /** The workspace tab a {@link settingsEditKey} belongs to. */
 export function workspaceTabOf(key: string): string {
   return key.split(SEPARATOR)[0] ?? "";
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Deep equality of plain data: key order does not matter, array order does. */
-export function sameValue(a: unknown, b: unknown): boolean {
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => sameValue(item, b[index]));
-  }
-  if (isRecord(a) && isRecord(b)) {
-    const keys = Object.keys(a);
-    return (
-      keys.length === Object.keys(b).length &&
-      keys.every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key]))
-    );
-  }
-  return Object.is(a, b);
 }
 
 /** The basics as they would be stored: what is only shown (a preview, a kept-out file) is left out. */

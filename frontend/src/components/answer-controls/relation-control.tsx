@@ -44,6 +44,8 @@ export interface RelationControlProps {
   duplicateMessage?: string;
   /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
   onAnnounce?: Announce;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /**
@@ -67,6 +69,7 @@ export function RelationControl({
   keyboardSelect,
   duplicateMessage,
   onAnnounce,
+  readOnly,
 }: RelationControlProps) {
   const { t } = useTranslation("answerControls");
   const [selection, setSelection] = useState<TextSlot | null>(null);
@@ -85,6 +88,7 @@ export function RelationControl({
           onAnnounce?.({ kind: "selected", text: shortened(text) });
         }}
         omitted={omitted}
+        readOnly={readOnly}
       />
       {notes}
       {ruled ? <Separator /> : null}
@@ -100,6 +104,7 @@ export function RelationControl({
         duplicateMessage={duplicateMessage}
         onAnnounce={onAnnounce}
         headingLevel={headingLevel}
+        readOnly={readOnly}
       />
     </div>
   );

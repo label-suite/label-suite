@@ -99,7 +99,7 @@ describe("a score that knows whether it was given (04-02)", () => {
     expect(screen.queryByText(UNSCORED)).toBeNull();
   });
 
-  it("[04-02-S92] 中點不算作答: going into the number box and out of it gives no score", async () => {
+  it("中點不算作答: going into the number box and out of it gives no score", async () => {
     const user = userEvent.setup();
     const onValues = vi.fn();
     render(<Answer onValues={onValues} />);

@@ -129,6 +129,36 @@ export interface RelationBuilderProps extends RelationBuilderInput {
   itemNames: readonly (string | null)[];
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
+  /** Only the triples there are, with nothing to add, change or delete. */
+  readOnly?: boolean;
+}
+
+/** Props of {@link BuilderParts}. */
+interface BuilderPartsProps extends RelationStepsProps {
+  /** The level of its small headings. */
+  headingLevel: ControlHeadingLevel;
+}
+
+/** What builds a triple: the help, the slots and steps, and why one was refused. */
+function BuilderParts({ headingLevel, ...steps }: BuilderPartsProps) {
+  const { t } = useTranslation("answerControls");
+  const { error } = steps.builder;
+  return (
+    <>
+      <div className="flex flex-col gap-1.5">
+        <ControlHeading level={headingLevel}>{t("relationType")}</ControlHeading>
+        <p className="text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
+          {t("relationHelp")}
+        </p>
+      </div>
+      <RelationSteps {...steps} />
+      {error === null ? null : (
+        <p role="alert" className="text-(length:--text-label) text-error">
+          {error}
+        </p>
+      )}
+    </>
+  );
 }
 
 /**
@@ -140,24 +170,23 @@ export interface RelationBuilderProps extends RelationBuilderInput {
  */
 export function RelationBuilder(props: RelationBuilderProps) {
   const { name, types, triples, itemNames, headingLevel = 5, onAnnounce } = props;
+  const { readOnly = false } = props;
   const { t } = useTranslation("answerControls");
   const builder = useRelationBuilder(props);
   const keepsFocus = onAnnounce !== undefined;
   const steps = useRowSteps(triples.length);
   const leave = useDeleteFocus(triples.length);
+  // The sentence for an empty list asks to add one.
+  if (readOnly && triples.length === 0) return null;
   return (
     <div className="flex flex-col gap-(--space-sm)">
-      <div className="flex flex-col gap-1.5">
-        <ControlHeading level={headingLevel}>{t("relationType")}</ControlHeading>
-        <p className="text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
-          {t("relationHelp")}
-        </p>
-      </div>
-      <RelationSteps builder={builder} itemNames={itemNames} keepsFocus={keepsFocus} />
-      {builder.error === null ? null : (
-        <p role="alert" className="text-(length:--text-label) text-error">
-          {builder.error}
-        </p>
+      {readOnly ? null : (
+        <BuilderParts
+          builder={builder}
+          itemNames={itemNames}
+          keepsFocus={keepsFocus}
+          headingLevel={headingLevel}
+        />
       )}
       <ControlHeading level={headingLevel}>{t("triples", { name })}</ControlHeading>
       {triples.length === 0 ? (
@@ -176,6 +205,7 @@ export function RelationBuilder(props: RelationBuilderProps) {
                   types={types}
                   itemNames={itemNames}
                   place={steps.placeOf(index)}
+                  readOnly={readOnly}
                   onType={(type) => {
                     builder.setType(index, type);
                   }}

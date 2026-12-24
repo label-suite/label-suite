@@ -49,7 +49,8 @@ def _read(path: Any) -> Any:
 def invented(app: FastAPI) -> Iterator[None]:
     """Serve configuration files with one more output type, category and input type."""
     entries = _read(CATALOG_FILE)
-    entries.append({**copy.deepcopy(entries[0]), "key": "invented_output", "name": TEXTS})
+    [like] = [copy.deepcopy(entry) for entry in entries if entry["key"] == "free_text"]
+    entries.append({**like, "key": "invented_output", "name": TEXTS})
     catalog = OutputTypeCatalog.from_entries(entries)
     settings = _read(OUTPUT_SETTINGS_FILE)
     shipped = next(each for each in settings["outputTypes"] if each["key"] == "free_text")

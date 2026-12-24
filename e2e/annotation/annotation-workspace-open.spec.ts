@@ -20,6 +20,7 @@ import {
   readItems,
   signedInPerson,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import {
   crumb,
   currentRow,
@@ -43,13 +44,7 @@ import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { member } from "../shared/task-list-page.ts";
 import { createTask } from "../shared/tasks.ts";
-import {
-  excludeItems,
-  finishRound,
-  moveItems,
-  publishRound,
-  submitWork,
-} from "../shared/trial-rounds.ts";
+import { excludeItems, finishRound, moveItems, publishRound } from "../shared/trial-rounds.ts";
 import { expectTitles, urlIs } from "../shared/workspace-tabs.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -147,9 +142,10 @@ test("[04-02-S08] 筆數仍按回合顯示: in the second round four of ten are 
   page,
 }) => {
   const { team, task } = await readableTask(page, { payload: { datasetRecordCount: 200 } });
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await doWork(person.page, { taskId: task.id }, 10);
   finishRound(task.id);
   await publishRound(page, task.id);
-  const person = await signedInPerson(browser, team.annotators[0]!);
   const all = await readOwnItems(person.page, { taskId: task.id });
   expect(all).toHaveLength(10);
   // Five go back to the pool and one is excluded: neither is hers any more.
@@ -198,8 +194,9 @@ test("[04-02-S11] 進度摘要（標記員）: three of her ten, whatever the ot
     mine,
     all.slice(10).map((item) => item.datasetItemId),
   );
-  submitWork(task.id, 3, { member: mine });
-  submitWork(task.id, 5, { member: other });
+  await doWork(person.page, { taskId: task.id }, 3);
+  const others = await signedInPerson(browser, other);
+  await doWork(others.page, { taskId: task.id }, 5);
 
   await openWorkspace(person.page, workspaceAddress({ taskId: task.id }, all[4]!.datasetItemId));
 

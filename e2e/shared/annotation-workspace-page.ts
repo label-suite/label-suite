@@ -14,8 +14,6 @@ import { OUTPUT_COLUMN, apiOrigin, dataOf, type TaskPayload } from "./task-setti
 import type { TeamOptions } from "./trial-rounds.ts";
 
 export const WORKSPACE_PATH = "/annotation/annotation-workspace";
-export const NOT_SAVED_NOTE =
-  "目前可以試著作答，還不能儲存或送出；換到別筆、切到別的頁籤或重新整理就會清掉。";
 export const GUIDELINE_TEXT = "先讀完整句，再判斷。\n同一句有兩種意思時，以主要的為準。";
 
 /** What makes a question readable: one input column with a made-up sentence, and instructions. */
@@ -361,4 +359,63 @@ export async function slideTo(slider: Locator, share: number): Promise<void> {
   await mouse.down();
   await mouse.move(track.x + 8 + (track.width - 16) * share, y, { steps: 5 });
   await mouse.up();
+}
+
+/** The row at the bottom that says what is saved and holds the two buttons. */
+export function actionRow(page: Page): Locator {
+  return page.getByRole("region", { name: /^(儲存與送出|Save and submit)$/ });
+}
+
+/** 「儲存草稿」. */
+export function saveButton(page: Page): Locator {
+  return actionRow(page).getByTestId("ws-save-btn");
+}
+
+/** 「送出標記」. */
+export function submitButton(page: Page): Locator {
+  return actionRow(page).getByTestId("ws-submit-btn");
+}
+
+/** What the row says is saved: 「尚未儲存」, 「尚未儲存的變更」 or 「上次儲存於…」. */
+export function saveState(page: Page): Locator {
+  return actionRow(page).getByTestId("ws-autosave-status");
+}
+
+/** 「上次儲存於 12/23 14:05」, in the browser's own time zone. */
+export const SAVED_AT = /^上次儲存於 \d{2}\/\d{2} \d{2}:\d{2}$/;
+
+/** The one line above the two buttons, which also says why one is off. */
+export function actionNote(page: Page): Locator {
+  return actionRow(page).getByTestId("ws-action-note");
+}
+
+/** The question before a tab with unsaved answers is closed. */
+export function unsavedDialog(page: Page): Locator {
+  return page.getByRole("alertdialog", {
+    name: /^(放棄還沒儲存的標記？|Discard unsaved annotations\?)$/,
+  });
+}
+
+/** 「取消」 of {@link unsavedDialog}. */
+export function keepButton(page: Page): Locator {
+  return unsavedDialog(page).getByRole("button", { name: /^(取消|Cancel)$/ });
+}
+
+/** 「放棄變更」 of {@link unsavedDialog}. */
+export function discardButton(page: Page): Locator {
+  return unsavedDialog(page).getByRole("button", { name: /^(放棄變更|Discard changes)$/ });
+}
+
+/** The reason's box of a block whose 「無法判定」 is ticked. */
+export function reasonBox(block: Locator): Locator {
+  return block.getByRole("textbox", {
+    name: /^(無法判定的理由|Reason for marking this undecidable)$/,
+  });
+}
+
+/** Opens `address` and waits until the item can be answered; its question may be in a control. */
+export async function openToAnswer(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await expect(annotationCard(page)).toBeVisible();
+  await expect(actionRow(page)).toBeVisible();
 }

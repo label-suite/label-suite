@@ -9,6 +9,7 @@ import { blocksOf, type AnswerBlock, type AnswerItem, type OutputType } from "./
 import { OutputBlock, UnifiedBlock } from "./output-block";
 import { canAnswer, isQuestionShown, questionParts } from "./output-controls";
 import type { ItemAnswer } from "./use-item-answer";
+import type { OutputFault } from "../submission/answer-faults";
 
 /** Props of {@link AnnotationCard}. */
 export interface AnnotationCardProps {
@@ -20,6 +21,10 @@ export interface AnnotationCardProps {
   answer: ItemAnswer;
   /** Takes a sentence for the status line. */
   announce: (sentence: string) => void;
+  /** What is marked as wrong with each output type. */
+  faults?: ReadonlyMap<string, OutputFault>;
+  /** Only to be looked at. */
+  readOnly?: boolean;
   /** The card, for who looks for its first title. */
   ref?: Ref<HTMLDivElement>;
 }
@@ -33,21 +38,25 @@ function showsInput(block: AnswerBlock): boolean {
  * for each output type, one below the other with room and no line between
  * them. There is no card when nothing can be answered for this item.
  */
-export function AnnotationCard({ outputs, item, answer, announce, ref }: AnnotationCardProps) {
+export function AnnotationCard(props: AnnotationCardProps) {
+  const { outputs, item, answer, announce, faults, readOnly, ref } = props;
   const { t } = useTranslation("annotationWorkspace");
   if (!canAnswer(outputs, item)) return null;
   const blocks = blocksOf(outputs, item);
   const questionShown = isQuestionShown(outputs, item);
   // The question card says it first when it shows the texts; else the first block that does.
   const first = questionParts(outputs, item).showsInput ? undefined : blocks.find(showsInput);
-  const mismatched = answer.outputs.reduce((sum, { start }) => sum + start.mismatched, 0);
+  const mismatched = answer.outputs.reduce(
+    (sum, { prefilled, start }) => (prefilled ? sum + start.mismatched : sum),
+    0,
+  );
   return (
     <Card ref={ref} data-testid="ws-annotation-card" className="min-w-0 p-(--space-lg)">
       <PrefillErrorList
         sentences={mismatched === 0 ? [] : [t("prefill.mismatched", { n: countText(mismatched) })]}
       />
       {blocks.map((block) => {
-        const common = { item, answer, announce, announced: block === first };
+        const common = { item, answer, announce, announced: block === first, faults, readOnly };
         return "relation" in block ? (
           <UnifiedBlock
             key={block.key}

@@ -43,6 +43,7 @@ function directivesOf(path) {
 }
 
 const TASK = "/api/v1/tasks/{taskId}";
+const ITEM = `${TASK}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}`;
 /** Every path that may send more than nginx's own 1 MB. */
 const WIDENED = {
   "/api/v1/current-profile-avatar": "6m",
@@ -61,6 +62,8 @@ const WIDENED = {
   [`${TASK}/task-member-invitations`]: "3m",
   [`${TASK}/task-member-invitations/{invitationId}`]: "3m",
   "/api/v1/task-invitation-acceptances": "3m",
+  [`${ITEM}/annotation-draft`]: "6m",
+  [`${ITEM}/annotation-submission`]: "6m",
 };
 
 test("only the listed paths may send more than usual, each up to its own limit", () => {

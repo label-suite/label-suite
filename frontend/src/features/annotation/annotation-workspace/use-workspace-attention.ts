@@ -145,3 +145,23 @@ export function useWorkspaceFocus(
 
   return ask;
 }
+
+/**
+ * Takes the focus to the question a submission led to, once it is there: the
+ * button he pressed is at the end of the page, and the new one is read from
+ * its beginning.
+ *
+ * @param screen What the page draws.
+ * @param ledTo The item the last submission led to; null for none.
+ * @param ask Sends the focus to a part once it is there.
+ */
+export function useLedOn(
+  screen: WorkspaceScreen,
+  ledTo: string | null,
+  ask: (target: RetryTarget) => void,
+): void {
+  const arrived = ledTo !== null && screen.kind === "open" && screen.sample === ledTo;
+  useEffect(() => {
+    if (arrived) ask("question");
+  }, [arrived, ledTo, ask]);
+}

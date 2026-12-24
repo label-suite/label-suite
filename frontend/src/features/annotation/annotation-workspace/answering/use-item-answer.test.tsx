@@ -3,11 +3,13 @@
  * §答案放在哪裡; spec annotation-prefill 「預填只在開啟時帶入一次」).
  */
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
 
 import type { AnswerSpan } from "./answer-values";
+import { prefilledAnswer } from "./output-starts";
 import type { PrefillStart } from "./read-prefill";
-import { useItemAnswer, type OutputStart } from "./use-item-answer";
+import { useItemAnswer, type OutputAnswer, type OutputStart } from "./use-item-answer";
 
 const start = (value: PrefillStart["value"], more: Partial<PrefillStart> = {}): PrefillStart => ({
   value,
@@ -29,11 +31,10 @@ const STARTS: readonly OutputStart[] = [
 ];
 
 function open(starts: readonly OutputStart[] = STARTS) {
-  const begin = vi.fn((given: readonly OutputStart[]) => given);
-  const view = renderHook(({ given }) => useItemAnswer(() => begin(given)), {
-    initialProps: { given: starts },
+  return renderHook(() => {
+    const [outputs, setOutputs] = useState<readonly OutputAnswer[]>(() => prefilledAnswer(starts));
+    return useItemAnswer(outputs, setOutputs);
   });
-  return { ...view, begin };
 }
 
 describe("整筆答案", () => {
@@ -48,18 +49,6 @@ describe("整筆答案", () => {
       ["c", { kind: "scores", values: [null] }, false],
     ]);
     expect(result.current.outputs[2]?.refusedScores).toEqual([9]);
-  });
-
-  it("重新讀取不蓋掉已改的: the prefill is read once, whatever comes later", () => {
-    const { result, rerender, begin } = open();
-    act(() => {
-      result.current.change("a", { kind: "choice", label: "negative" });
-    });
-    rerender({ given: [{ key: "a", start: start({ kind: "choice", label: "positive" }) }] });
-
-    expect(result.current.outputs[0]?.value).toEqual({ kind: "choice", label: "negative" });
-    expect(result.current.outputs).toHaveLength(3);
-    expect(begin).toHaveBeenCalledTimes(1);
   });
 
   it("changes one output type and leaves the others as they are, the same objects", () => {
@@ -153,5 +142,56 @@ describe("整筆答案", () => {
     });
 
     expect(result.current.outputs[0]?.value).toEqual({ kind: "choice", label: null });
+  });
+
+  it("keeps the reason with its tick, and drops it with it", () => {
+    const { result } = open();
+    act(() => {
+      result.current.explain("a", "還沒勾");
+    });
+    expect(result.current.outputs[0]?.bypassReason).toBe("");
+    act(() => {
+      result.current.bypass("a", true);
+      result.current.explain("a", "看不出來");
+    });
+    expect(result.current.outputs.map(({ bypassReason }) => bypassReason)).toEqual([
+      "看不出來",
+      "",
+      "",
+    ]);
+    act(() => {
+      result.current.bypass("a", false);
+    });
+    act(() => {
+      result.current.bypass("a", true);
+    });
+
+    expect(result.current.outputs[0]?.bypassReason).toBe("");
+  });
+
+  it("連帶: the follower's own tick and reason go, and come back with neither", () => {
+    const { result } = open();
+    act(() => {
+      result.current.bypass("a", true);
+      result.current.explain("a", "自己的理由");
+      result.current.bypass("b", true, "a");
+    });
+    const gone = { bypassed: false, bypassReason: "", withheld: true, value: { label: null } };
+    expect(result.current.outputs[0]).toMatchObject(gone);
+    act(() => {
+      result.current.bypass("a", true);
+      result.current.explain("a", "不能寫");
+    });
+    expect(result.current.outputs[0]).toMatchObject(gone);
+    act(() => {
+      result.current.bypass("b", false, "a");
+    });
+
+    expect(result.current.outputs[0]).toMatchObject({
+      bypassed: false,
+      bypassReason: "",
+      withheld: false,
+      value: { label: "positive" },
+    });
   });
 });

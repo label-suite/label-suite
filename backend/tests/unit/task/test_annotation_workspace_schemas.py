@@ -11,6 +11,7 @@ import pytest
 
 from app.core.schemas import ResponseModel
 from app.modules.task.schemas import (
+    AnnotationWorkspaceAnswerRulesData,
     AnnotationWorkspaceCurrentItemData,
     AnnotationWorkspaceData,
     AnnotationWorkspaceItemContentData,
@@ -52,6 +53,15 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
         "allowsBypass": False,
         "fields": False,
         "settings": False,
+        "answerRules": False,
+    },
+    AnnotationWorkspaceAnswerRulesData: {
+        "maxPaths": True,
+        "positionsRequired": False,
+        "overlapSetting": True,
+        "labelSetting": True,
+        "lengthSetting": True,
+        "selectionSetting": True,
     },
     AnnotationWorkspaceSettingData: {"key": False, "kind": False, "dimensionKeys": True},
     TaskDimensionKeys: {"name": False, "min": False, "max": False, "step": False},
@@ -68,6 +78,7 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
         "datasetItemId": False,
         "fields": False,
         "prefills": False,
+        "answer": False,
     },
     AnnotationWorkspacePrefillData: {"outputType": False, "value": False},
     PrefillPositionData: {"segment": True, "start": False, "end": False},
