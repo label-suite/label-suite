@@ -83,7 +83,7 @@ async def test_who_may_not_read_is_told_that_before_the_order_is_looked_at(
 ) -> None:
     """Scenario: 沒有權限時先回 403."""
     browser, _ = await member(client, account_db)
-    await add_user(account_db, email="ann@example.com", name="Ann Lin")
+    await add_user(account_db, email="canary-ann@example.com", name="CANARY-Ann Lin")
 
     refused = await browser.request("GET", USERS_PATH, params={"sort": sort})
     client.cookies.clear()
@@ -92,7 +92,7 @@ async def test_who_may_not_read_is_told_that_before_the_order_is_looked_at(
     assert_error(refused, 403, "PERMISSION_DENIED")
     assert_error(signed_out, 401, "AUTH_REQUIRED")
     for response in (refused, signed_out):
-        for text in ("ann@example.com", "Ann Lin", "sort", "literal_error"):
+        for text in ("canary-ann@example.com", "CANARY-Ann Lin", "sort", "literal_error"):
             assert text not in response.text
 
 

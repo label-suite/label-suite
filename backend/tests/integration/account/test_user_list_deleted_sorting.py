@@ -78,7 +78,8 @@ PLACES = (
 OLDEST_FIRST = ["9AAAAA", "4AAAAA", "7AAAAA", "2AAAAA", "8AAAAA", "5AAAAA"]
 NEWEST_FIRST = ["5AAAAA", "2AAAAA", "8AAAAA", "9AAAAA", "4AAAAA", "7AAAAA"]
 EXPECTED = {sort: NEWEST_FIRST for sort in SORTS} | {"created_at.asc": OLDEST_FIRST}
-OLD_NAMES = ("Ada", "Bea", "Cleo", "Dina", "Ella", "Fay")
+OLD_NAMES = ("CANARY-ada", "CANARY-bea", "CANARY-cleo", "CANARY-dina", "CANARY-ella", "CANARY-fay")
+"""Looked for in whole responses, so none may fit into a random identifier: ``bea`` alone would."""
 
 
 async def _deleted_people(
@@ -134,10 +135,12 @@ async def test_no_order_lets_a_keyword_find_a_deleted_account(
 ) -> None:
     """Scenario: 以已刪除帳號的舊資料搜尋時換排序也找不到."""
     browser, _ = await admin(audit_client, audit_db, name="Root")
-    b = await add_user(audit_db, email="ann.lin@example.com", name="Ann Lin", is_active=False)
+    b = await add_user(
+        audit_db, email="canary-ann.lin@example.com", name="CANARY-Ann Lin", is_active=False
+    )
     assert (await browser.request("DELETE", user_path(b.id), csrf=True)).status_code == 204
     stand_in = (await audit_db.execute(select(User.name, User.email).where(User.id == b.id))).one()
-    values = ("Ann Lin", "ann.lin@example.com", stand_in.name, stand_in.email)
+    values = ("CANARY-Ann Lin", "canary-ann.lin@example.com", stand_in.name, stand_in.email)
     assert len(set(values)) == 4
 
     for keyword in values:
