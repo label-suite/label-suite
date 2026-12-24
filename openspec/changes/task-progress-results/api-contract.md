@@ -437,9 +437,9 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 條件之間是「而且」，對象是樣本；留下的樣本仍列出全部子列。其他值 `422`。網址的 `ar_stage=dry` 由前端換成 `runType=dry_run`。
 
-**同分**（方向固定，沒有值在後）：`stage`（試標由舊到新、正式標記最後）→ `status`（`submitted`、`draft`、`pending`）→ `completedAt` 新到舊 → `sampleId` → `sampleId` 原字 → `summary` → `datasetItemId`（隨機）。換頁不會重複或漏掉，也看不出哪幾筆屬於測試集。`statistics` 是拿答案算的，不能用；清單顯示 `id` 時也不用清單位置，因為畫面上看不到。`summary` 相同與否以存好的雜湊比，先後沒有意義，只是固定。
+**同分**（方向固定，沒有值在後）：`stage`（試標由舊到新、正式標記最後）→ `status`（`submitted`、`draft`、`pending`）→ `completedAt` 新到舊 → `sampleId` → `sampleId` 原字 → `datasetItemId`（隨機）。換頁不會重複或漏掉，也看不出哪幾筆屬於測試集。`statistics` 是拿答案算的，不能用；清單顯示 `id` 時也不用清單位置，因為畫面上看不到。`summary` 不參與同分（U7）。
 
-`sample_id` 排的是畫面上的 `sampleId`：全部是位置時照數字；是 `id` 時，整個都是數字的在前、照大小，其他的照名稱規則。排序用的字串還沒補完時，依 `sample_id` 排回 `500 INTERNAL_ERROR` 並留下紀錄，不回錯的順序（U4；和 #1338 的搜尋同一種做法）；其他排序不受影響。`total`、`completedAt` 與 `answersWithheld` 都不因排序改變。
+`sample_id` 排的是畫面上的 `sampleId`：全部是位置時照數字；是 `id` 時，整個都是數字的在前、照大小，其他的照名稱規則。排序用的字串在後端啟動之前就補好；萬一缺了，依 `sample_id` 排回 `500 INTERNAL_ERROR` 並留下紀錄，不回錯的順序（U4；和 #1338 的搜尋同一種做法）；依 `completed_at` 排照常，缺值的列同分時由 `datasetItemId` 決定（U8）。`total`、`completedAt` 與 `answersWithheld` 都不因排序改變。
 
 ### Response
 
