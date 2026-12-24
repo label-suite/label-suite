@@ -320,7 +320,7 @@ async def test_a_submission_and_a_closing_action_never_wait_for_each_other(
         assert (state.status, state.jobs) == ("dry_run_in_progress", ())
 
 
-class ReviewsWithASubmissionBetween:
+class ReviewsWithASubmissionBetween(FixedReviews):
     """Counts the reviews still open, with the last submission committed between two reads.
 
     The submission lands after whichever of the two reads comes first, the slots or the

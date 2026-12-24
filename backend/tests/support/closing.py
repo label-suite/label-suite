@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx
 from celery import Celery
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.auth import Principal
@@ -38,7 +38,11 @@ from app.modules.task.models import (
     TaskRun,
     TaskTrialRound,
 )
-from app.modules.task.repository import RunProgressRepository
+from app.modules.task.repository import (
+    ReviewUnitState,
+    RunProgressRepository,
+    unit_state,
+)
 from app.modules.task.run_progress import ReviewCounts
 from app.modules.task.service import ClosingActionRunner, ReviewProgressReader
 from app.modules.task.statuses import TaskStatus
@@ -71,6 +75,10 @@ class FixedReviews:
     """A review source that answers with the counts a test sets."""
 
     left: ReviewCounts = NO_REVIEWS_LEFT
+
+    def unit_state(self, assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewUnitState]:
+        """Return the state as the stored units have it; only the counts are fixed."""
+        return unit_state(assignment_id)
 
     async def counts(
         self, _db: AsyncSession, _task_id: uuid.UUID, _run_id: uuid.UUID, _submitted: int

@@ -17,10 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import Task, TaskRunCycle
 from tests.support.annotation_work import WHEN, WorkRun, add_record
-from tests.support.publications import ReadyTask, add_ready_task
+from tests.support.closing import add_running_task, submit
+from tests.support.lifecycle import closure, send_closure
+from tests.support.publications import ReadyTask, add_ready_task, end_round
 from tests.support.review_units import give_unit, review_unit
 from tests.support.task_members import impact_path, overview
-from tests.support.trial_rounds import RoundRow, add_trial_round, close_current_cycle
+from tests.support.trial_rounds import RoundRow, add_result, add_trial_round, close_current_cycle
 
 pytestmark = pytest.mark.integration
 
@@ -100,3 +102,33 @@ async def test_the_load_stays_when_the_cycle_is_completed_and_goes_with_a_draft(
     await close_current_cycle(db, task.id)
 
     assert await _numbers(task, reviewer) == ({"assigned": 0, "pending": 0, "completed": 0}, 0)
+
+
+async def test_the_load_is_still_there_after_the_task_was_completed(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """Scenario: 任務完成後審核負荷仍在, through the real closures."""
+    db = audit_db
+    task = await add_running_task(audit_client, db, kind="official_run", held=3)
+    await add_result(db, task.round_id, 0.8)
+    other = await add_running_task(audit_client, db, held=1)
+    for running, count in ((task, 3), (other, 1)):
+        for slot in range(count):
+            await submit(db, running, slot)
+            reviewer = running.ready.reviewers[0]
+            await review_unit(db, running.slots[slot], reviewer, settled=True)
+    await end_round(db, other.id)
+    for running, load in ((task, 3), (other, 1)):
+        (reviewer, _) = running.ready.reviewers
+        expected = {"assigned": load, "pending": 0, "completed": load}
+        assert await _numbers(running.ready, reviewer) == (expected, 0)
+
+    completed = await send_closure(task.ready.leader, task.id, closure("completed"))
+    returned = await send_closure(other.ready.leader, other.id, closure(reason="made up"))
+
+    assert (completed.status_code, returned.status_code) == (201, 201)
+    kept = {"assigned": 3, "pending": 0, "completed": 3}
+    assert await _numbers(task.ready, task.ready.reviewers[0]) == (kept, 0)
+    nothing = {"assigned": 0, "pending": 0, "completed": 0}
+    for reviewer in other.ready.reviewers:
+        assert await _numbers(other.ready, reviewer) == (nothing, 0)
