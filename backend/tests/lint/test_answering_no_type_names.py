@@ -45,7 +45,11 @@ BACKEND = (
     "backend/app/modules/task/workspace_settings.py",
 )
 WORKSPACE = "frontend/src/features/annotation/annotation-workspace"
-FRONTEND = (WORKSPACE, "frontend/src/components/answer-controls")
+FRONTEND = (
+    WORKSPACE,
+    "frontend/src/components/answer-controls",
+    "frontend/src/components/sample-content",
+)
 TABLE = f"{WORKSPACE}/answering/output-controls.tsx"
 """The one file that picks a control by its interaction."""
 
