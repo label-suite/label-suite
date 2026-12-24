@@ -27,8 +27,7 @@ It can be run again: a failure undoes it whole. There is no way to undo step 1 o
 nothing tells those entries apart later; leaving them does no harm. A downgrade drops the units,
 and another upgrade hands them out again, possibly to others.
 
-Raw SQL (exception 2): no portable construct makes a trigger, or lets PostgreSQL count the rows
-this transaction has just written (``ANALYZE``).
+Raw DDL (exception 2): no portable construct makes a trigger.
 
 SQLite: a run that was killed may leave some of the tables behind while the database still names
 the revision below. The upgrade clears them first, since no program has used them yet; should a
@@ -594,8 +593,6 @@ def _hand_out(bind: sa.Connection) -> None:
         op.create_index("ix_review_hand_out_turn", HAND_OUT, ["turn"])
         columns = ["assignment_id", "turn"]
         bind.execute(sa.insert(TURNS).from_select(columns, _turns(run_id, is_dry=bool(is_dry))))
-        if not _is_sqlite():
-            op.execute(f"ANALYZE {HAND_OUT}")
         last = bind.scalar(sa.select(sa.func.max(TURNS.c.turn)))
         for start in range(0, 0 if last is None else last + 1, BATCH):
             for place, reviewer in enumerate(reviewers):
@@ -627,10 +624,6 @@ def upgrade() -> None:
     bind = op.get_bind()
     _fill_the_roster(bind)
     _add_the_units(bind)
-    if not on_sqlite:
-        # Nothing is known of rows written in this transaction, and a plan for an empty table
-        # goes through all of them for every portion.
-        op.execute(f"ANALYZE {UNIT}")
     _hand_out(bind)
 
 

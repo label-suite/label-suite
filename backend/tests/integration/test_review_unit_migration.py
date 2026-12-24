@@ -193,13 +193,6 @@ async def test_a_long_run_is_shared_out_in_portions(review_engine: AsyncEngine, 
     assert len(given) == 3 * turns
     read = [each for each in sent if each.startswith("SELECT") and "annotation_record" in each]
     assert read == []
-    # Without them PostgreSQL goes through the whole table for every portion: 200,000 units were
-    # not done after 14 minutes.
-    counted = [each for each in sent if each.startswith("ANALYZE")]
-    on_sqlite = review_engine.dialect.name == "sqlite"
-    assert counted == (
-        [] if on_sqlite else ["ANALYZE annotation_review_unit", "ANALYZE review_hand_out"]
-    )
 
 
 async def test_who_cannot_take_work_gets_none(review_engine: AsyncEngine) -> None:
