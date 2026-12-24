@@ -7,7 +7,7 @@ table, and PostgreSQL's own JSON operators would refuse a record with ``U+0000``
 import uuid
 from collections.abc import AsyncIterator, Collection, Iterator
 
-from sqlalchemy import Select, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -34,7 +34,12 @@ class PublicItemRepository:
         self, item_ids: Collection[uuid.UUID]
     ) -> AsyncIterator[tuple[uuid.UUID, str]]:
         """Yield each existing item with its public half as JSON text, in one statement."""
-        async for item_id, payload in await self._db.stream(_payloads(item_ids)):
+        rows = await self._db.stream(
+            select(DatasetItem.id, json_as_text(DatasetItem.public_payload))
+            .where(DatasetItem.id.in_(item_ids))
+            .execution_options(yield_per=_ROWS_AT_ONCE)
+        )
+        async for item_id, payload in rows:
             yield item_id, payload
 
 
@@ -48,14 +53,11 @@ class SyncPublicItemRepository:
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def payloads(self, item_ids: Collection[uuid.UUID]) -> Iterator[tuple[uuid.UUID, str]]:
+    def stored_payloads(self, item_ids: Collection[uuid.UUID]) -> Iterator[tuple[uuid.UUID, str]]:
         """Yield each existing item with its public half as JSON text, in one statement."""
-        yield from self._db.execute(_payloads(item_ids)).tuples()
-
-
-def _payloads(item_ids: Collection[uuid.UUID]) -> Select[uuid.UUID, str]:
-    return (
-        select(DatasetItem.id, json_as_text(DatasetItem.public_payload))
-        .where(DatasetItem.id.in_(item_ids))
-        .execution_options(yield_per=_ROWS_AT_ONCE)
-    )
+        rows = self._db.execute(
+            select(DatasetItem.id, json_as_text(DatasetItem.public_payload))
+            .where(DatasetItem.id.in_(item_ids))
+            .execution_options(yield_per=_ROWS_AT_ONCE)
+        )
+        yield from rows.tuples()

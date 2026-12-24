@@ -60,7 +60,7 @@ __all__ = [
     "PublicUpdate",
     "SealingBatchRow",
     "VersionFacts",
+    "SyncPublicItemRepository",
     "VersionRow",
     "is_sealed",
-    "SyncPublicItemRepository",
 ]

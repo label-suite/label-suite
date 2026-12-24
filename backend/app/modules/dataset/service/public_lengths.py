@@ -43,5 +43,5 @@ def iter_public_lengths(
         raise ValueError("name at least one column")
     if not item_ids:
         return
-    for item_id, payload in SyncPublicItemRepository(db).payloads(item_ids):
+    for item_id, payload in SyncPublicItemRepository(db).stored_payloads(item_ids):
         yield item_id, measure(spelled_values(payload, columns))
