@@ -33,7 +33,7 @@ from app.modules.task.service import IaaComputationService
 from app.modules.task.service.iaa_answer_calculators import answer_calculators
 from app.modules.task.work_states import AnnotationRecordStatus
 from tests.factories.accounts import add_user
-from tests.factories.datasets import source_file
+from tests.factories.datasets import SourceFile, source_file
 from tests.factories.tasks import DEFAULT_CONFIG, add_membership
 from tests.support.bound_dataset import write_dataset
 from tests.support.frozen_settings import default_fragments
@@ -162,7 +162,7 @@ async def add_answered_round(
     *,
     outputs: Sequence[str] = ("single_label",),
     settings: Mapping[str, Mapping[str, Any]] | None = None,
-    records: Sequence[Mapping[str, Any]] | bytes | None = None,
+    records: Sequence[Mapping[str, Any]] | bytes | SourceFile | None = None,
     roles: Mapping[str, str] | None = None,
     rejoined: Mapping[str, str] | None = None,
     config: Mapping[str, Any] | None = None,
@@ -175,7 +175,8 @@ async def add_answered_round(
         outputs: The output types.
         settings: Fields of their settings that differ from the defaults.
         records: The records of the dataset, one per item; a short text each when
-            omitted. Bytes when the spelling matters: at least two records.
+            omitted. Bytes when the spelling matters, or a whole source file when it has
+            protected columns: at least two records.
         roles: The roles of its public columns; only an input ``text`` when omitted.
         rejoined: Names whose account is that of an earlier name, removed before.
         config: More keys of the stored settings.
@@ -197,7 +198,9 @@ async def add_answered_round(
         },
     )
     task = await db.get_one(Task, task_id)
-    if isinstance(records, bytes):
+    if isinstance(records, SourceFile):
+        file = records
+    elif isinstance(records, bytes):
         file = source_file(records, public=list(given_roles))
     else:
         # An import takes no file of a single record, so there is one more than is answered.

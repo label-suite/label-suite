@@ -67,7 +67,8 @@
 
 ## 8. 隔離
 
-- [ ] 8.1 新檔 `IT/test_iaa_measures_isolation.py`：spec「各標籤與各維度的值存下來而不給任何角色」「計算碰不到答案，紀錄不含內容」的五個 Scenario。標準答案、切分與受保護欄位換掉之後結果內容與摘要相同；七種各走一次算完、無法計算、算失敗與重新排入，log、例外與失敗代碼沒有 `CANARY-`、數值、樣本與成員的識別；標記員的回應用 `BT/support/leak_calls.py` 全部走一次。每一種搜尋都先在放了 `CANARY-` 的樣本上證明會失敗。驗證：該檔、`IT/test_iaa_isolation.py`、`BT/lint/test_answer_isolation_paths.py` 兩輪；本單每個列進 `critical-coverage.json` 的檔案分支覆蓋率 90% 以上；「後端檢查」（等 6.1） [@backend-developer]
+- [x] 8.1 新檔 `IT/test_iaa_measures_isolation.py`：spec「各標籤與各維度的值存下來而不給任何角色」「計算碰不到答案，紀錄不含內容」的五個 Scenario。標準答案、切分與受保護欄位換掉之後結果內容與摘要相同；七種各走一次算完、無法計算、算失敗與重新排入，log、例外與失敗代碼沒有 `CANARY-`、數值、樣本與成員的識別；標記員的回應用 `BT/support/leak_calls.py` 全部走一次。每一種搜尋都先在放了 `CANARY-` 的樣本上證明會失敗。驗證：該檔、`IT/test_iaa_isolation.py`、`BT/lint/test_answer_isolation_paths.py` 兩輪；本單每個列進 `critical-coverage.json` 的檔案分支覆蓋率 90% 以上；「後端檢查」（等 6.1） [@backend-developer]
+  - 執行紀錄那一條放在 `IT/test_iaa_measures_logs.py`，兩檔共用的搜尋在 `BT/support/iaa_leaks.py`
 
 ## 9. 文件與收尾
 
