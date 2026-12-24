@@ -16,6 +16,8 @@ def test_an_export_can_only_be_downloaded() -> None:
 
 
 def test_the_download_is_declared_as_a_file_with_its_refusals() -> None:
+    """The generated ``422`` is not among them: FastAPI adds it to every path with a parameter,
+    and this route never answers it (api-contract.md §錯誤; ``test_task_export_download.py``)."""
     path = DOCUMENT["paths"]["/api/v1/tasks/{taskId}/task-export-files/{exportId}"]
     responses = path["get"]["responses"]
 

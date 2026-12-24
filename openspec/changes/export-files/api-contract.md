@@ -120,7 +120,8 @@ X-Content-Type-Options: nosniff
 | 409  | `TASK_EXPORT_DAMAGED`        | 儲存正常，但檔案不見，或大小、摘要不同；不說是哪一種                           | `The file did not pass verification and cannot be downloaded. Please export again`                               | 檔案驗證未通過，無法下載，請重新匯出                              |
 | 500  | `INTERNAL_ERROR`             | 儲存不能用，或資料庫故障；不說是哪一種                                         | `Something went wrong. Please try again later.`                                                                  | 既有                                                              |
 
-- 沒有 `400` 與 `422`：沒有 body，路徑格式不對一律 `404`。`405`、`406` 照全站的規則。
+- 這個端點不會回 `400` 與 `422`：沒有 body，`taskId` 與 `exportId` 格式不對一律 `404`。`405`、`406` 照全站的規則。
+- `openapi.json` 仍替它列出 `422`。FastAPI 替每一個有路徑參數的操作自動加上，全站都一樣；只拿掉這一個要改共用的 `app/core/openapi.py`，所以照留。使用方不必處理它。
 - 句子逐字照規格 03-03 §匯出 第 49、54、55、59 條；規格沒有逐字的三句（到期、來源已刪除、驗證未通過）照原型 `task-detail.html` 的下載說明，和 #1260 G10 相同。
 - 規格第 49 條的「你目前沒有這個任務的匯出權限，無法下載」對到 `PERMISSION_DENIED`。這個碼的訊息全站共用，不改；由 #1260 在前端依錯誤碼顯示。
 
