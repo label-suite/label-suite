@@ -40,6 +40,7 @@ from app.modules.task.repository.iaa_jobs import (
     IaaResultValues,
     IaaRunRow,
 )
+from app.modules.task.repository.iaa_recompute import IaaRecomputeRepository
 from app.modules.task.repository.invitations import TaskInvitationRepository
 from app.modules.task.repository.listing import (
     LIKE_ESCAPE,
@@ -123,6 +124,7 @@ __all__ = [
     "IaaJobContext",
     "IaaJobRepository",
     "IaaJobValues",
+    "IaaRecomputeRepository",
     "IaaResultValues",
     "IaaRunRow",
     "LIKE_ESCAPE",

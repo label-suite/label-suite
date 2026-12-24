@@ -71,6 +71,7 @@ from app.modules.task.service.history_reader import (
 from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.iaa_computation import IaaComputationService, IaaRunOutcome
 from app.modules.task.service.iaa_overdue import IaaOverdueOutcome, IaaOverdueService
+from app.modules.task.service.iaa_recompute import IaaRecomputeOutcome, IaaRecomputeService
 from app.modules.task.service.iaa_registry import selector_for
 from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
 from app.modules.task.service.invitation_acceptance import (
@@ -156,6 +157,8 @@ __all__ = [
     "IaaDispatchStatus",
     "IaaOverdueOutcome",
     "IaaOverdueService",
+    "IaaRecomputeOutcome",
+    "IaaRecomputeService",
     "IaaRunOutcome",
     "IaaScheduleService",
     "KeywordMatch",

@@ -21,7 +21,7 @@ from app.core.config import DatabaseSettings
 from app.modules.task import tasks
 from app.modules.task.iaa_calculation import COMPUTE_ROUND_IAA_TASK, IaaRound
 from app.modules.task.repository import IaaJobContext
-from app.modules.task.service import IaaOverdueOutcome, iaa_computation
+from app.modules.task.service import IaaOverdueOutcome, IaaRecomputeOutcome, iaa_computation
 from tests.support.iaa import iaa_lines, retry_delays, run_task, use_calculator, value, worker_app
 
 JOB = uuid.uuid4()
@@ -137,5 +137,30 @@ def test_the_daily_clean_up_keeps_no_result_never_retries_and_logs_two_counts(
     task.apply(throw=True)
 
     assert task.name == "app.modules.task.tasks.fail_overdue_iaa_jobs"
+    assert (task.ignore_result, task.max_retries) == (True, 0)
+    assert iaa_lines(caplog) == [f"INFO {line}"]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "line"),
+    [
+        (IaaRecomputeOutcome(queued=0, complete=True), "iaaRecompute queued=0 complete=true"),
+        (IaaRecomputeOutcome(queued=100, complete=False), "iaaRecompute queued=100 complete=false"),
+    ],
+)
+def test_requeuing_the_stand_in_keeps_no_result_never_retries_and_logs_two_counts(
+    app: LabelSuiteCelery,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    outcome: IaaRecomputeOutcome,
+    line: str,
+) -> None:
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr(tasks.IaaRecomputeService, "run", lambda self: outcome)
+    task = app.tasks[tasks.REQUEUE_STAND_IN_IAA_ROUNDS_TASK]
+
+    task.apply(throw=True)
+
+    assert task.name == "app.modules.task.tasks.requeue_stand_in_iaa_rounds"
     assert (task.ignore_result, task.max_retries) == (True, 0)
     assert iaa_lines(caplog) == [f"INFO {line}"]

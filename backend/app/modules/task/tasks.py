@@ -10,11 +10,13 @@ its own SQLite write lock.
 
 ``fail_overdue_iaa_jobs`` is a daily job of ``app.worker``: no argument, no result, no
 retry. It ends the jobs nothing else can end, and the next day's run carries on.
+``requeue_stand_in_iaa_rounds`` is another one: once the stand-in is off it sends the rounds the
+stand-in computed again, in process one round a run.
 
 Every line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
 ``attempt``, ``reason`` (a code) and ``excType``: never a task, a member, an answer, the
 config, a value or an exception's text (Hard Rule 6; security-agent-rules S9). The daily
-job writes ``iaaOverdue`` with two counts instead.
+jobs end with ``iaaOverdue`` or ``iaaRecompute`` and two counts.
 """
 
 import logging
@@ -37,20 +39,30 @@ from app.modules.task.iaa_calculation import (
     exc_type_name,
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector
-from app.modules.task.service import IaaComputationService, IaaOverdueService, selector_for
+from app.modules.task.service import (
+    IaaComputationService,
+    IaaOverdueService,
+    IaaRecomputeService,
+    selector_for,
+)
 
 __all__ = [
     "FAIL_OVERDUE_IAA_JOBS_TASK",
     "MAX_RETRIES",
+    "REQUEUE_STAND_IN_IAA_ROUNDS_TASK",
     "RETRY_COUNTDOWNS",
     "SOFT_TIME_LIMIT_SECONDS",
     "TIME_LIMIT_SECONDS",
     "compute_round_iaa",
     "fail_overdue_iaa_jobs",
+    "requeue_stand_in_iaa_rounds",
 ]
 
 FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
 """The registered name of the daily clean-up."""
+
+REQUEUE_STAND_IN_IAA_ROUNDS_TASK = "app.modules.task.tasks.requeue_stand_in_iaa_rounds"
+"""The registered name of the daily job that computes the rounds of the stand-in for real."""
 
 RETRY_COUNTDOWNS = (60, 180, 540)
 """Seconds before the first, second and third retry (backend-agent-rules B9)."""
@@ -166,4 +178,21 @@ def fail_overdue_iaa_jobs(self: Task[Any, Any]) -> None:
         outcome = IaaOverdueService(db).run()
     _log.info(
         "iaaOverdue failed=%d complete=%s", outcome.failed, "true" if outcome.complete else "false"
+    )
+
+
+@shared_task(bind=True, name=REQUEUE_STAND_IN_IAA_ROUNDS_TASK, ignore_result=True, max_retries=0)
+def requeue_stand_in_iaa_rounds(self: Task[Any, Any]) -> None:
+    """Compute the rounds the stand-in computed again; nothing while it is on.
+
+    Raises:
+        RuntimeError: The worker was assembled without validated settings.
+        sqlalchemy.exc.SQLAlchemyError: The rounds could not be read.
+    """
+    with worker_session(self.app) as db:
+        outcome = IaaRecomputeService(db, self.app).run()
+    _log.info(
+        "iaaRecompute queued=%d complete=%s",
+        outcome.queued,
+        "true" if outcome.complete else "false",
     )
