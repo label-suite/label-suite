@@ -26,8 +26,8 @@ import { FieldText, ItemTexts } from "../item-texts";
 import { MissingContent } from "../missing-content";
 import { countText } from "../numbers";
 import { problemText, scoreProblems } from "./answer-check";
-import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
-import { placedSpans, withPlaced, type AnswerValue } from "./answer-values";
+import type { AnswerItem, OutputType } from "./answer-blocks";
+import type { AnswerValue } from "./answer-values";
 import {
   labelsFor,
   limitFor,
@@ -37,8 +37,10 @@ import {
   rulesOf,
 } from "./output-rules";
 import { entitiesOf } from "./prefilled-entities";
+import { undrawnMarks } from "./undrawn-marks";
 import { useControlWords } from "./use-control-words";
 import type { OutputAnswer } from "./use-item-answer";
+import { useSources } from "./use-sources";
 
 /** Props of every control of the table. */
 export interface AnswerControlProps {
@@ -140,16 +142,17 @@ export function SequenceAnswer(props: AnswerControlProps) {
   const { overlapMessage, snapNotice, keyboardSelect, onAnnounce } = useControlWords(
     props.announce,
   );
+  const sources = useSources(item);
   const { value } = answer;
   if (value.kind !== "spans") return null;
   return (
     <SequenceControl
       readOnly={readOnly}
-      items={sourcesOf(item)}
+      {...sources}
       labels={labelsFor(output)}
-      marks={placedSpans(value)}
+      marks={value.spans}
       onChange={(spans) => {
-        onChange(withPlaced(value, spans));
+        onChange({ kind: "spans", spans });
       }}
       snap={snapSetting(output.fields, output.settings)}
       locale={i18n.language}
@@ -172,17 +175,19 @@ export function EntityAnswer(props: AnswerControlProps) {
   const { overlapMessage, snapNotice, keyboardSelect, onAnnounce } = useControlWords(
     props.announce,
   );
+  const sources = useSources(item);
   const { value } = answer;
   if (value.kind !== "spans") return null;
   return (
     <EntityControl
       readOnly={readOnly}
-      items={sourcesOf(item)}
+      {...sources}
       labels={labelsFor(output)}
-      entities={placedSpans(value)}
+      entities={value.spans}
+      drawn={undrawnMarks(value.spans, item).drawn}
       refuseOverlap={!mayOverlap(output)}
       onChange={(spans) => {
-        onChange(withPlaced(value, spans));
+        onChange({ kind: "spans", spans });
       }}
       snap={snapSetting(output.fields, output.settings)}
       locale={i18n.language}
@@ -203,6 +208,7 @@ export function RelationAnswer(props: AnswerControlProps) {
   const { output, item, answer, onChange, announced, notes, readOnly } = props;
   const { t } = useTranslation("annotationWorkspace");
   const { keyboardSelect, duplicateMessage, onAnnounce } = useControlWords(props.announce);
+  const sources = useSources(item);
   const given = answer.start.value;
   const entities = useMemo(
     () => (given.kind === "triples" ? entitiesOf(given.triples) : []),
@@ -218,7 +224,7 @@ export function RelationAnswer(props: AnswerControlProps) {
       touchSettle
       duplicateMessage={duplicateMessage}
       onAnnounce={onAnnounce}
-      items={sourcesOf(item)}
+      {...sources}
       entities={entities}
       types={relationTypesFor(output)}
       triples={answer.value.triples}

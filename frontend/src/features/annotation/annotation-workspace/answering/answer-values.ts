@@ -153,35 +153,6 @@ export function placedSpans({ spans }: { spans: readonly AnswerSpan[] }): Placed
   return spans.filter((span): span is PlacedSpan => span.start !== undefined);
 }
 
-/**
- * The answer with other drawn entries. The ones without a place stay, each
- * after the same drawn one as before, so that a mark that is made and taken
- * away again leaves the answer as it was.
- */
-export function withPlaced(
-  { spans }: { spans: readonly AnswerSpan[] },
-  placed: readonly PlacedSpan[],
-): AnswerValue {
-  const kept = new Set(placed.map(spanKey));
-  const others = new Map<number, UnplacedSpan[]>();
-  let before = 0;
-  for (const span of spans) {
-    if (span.start !== undefined) {
-      if (kept.has(spanKey(span))) before += 1;
-      continue;
-    }
-    const here = others.get(before) ?? [];
-    here.push(span);
-    others.set(before, here);
-  }
-  const all = placed.flatMap((span, index): AnswerSpan[] => [...(others.get(index) ?? []), span]);
-  return { kind: "spans", spans: [...all, ...(others.get(placed.length) ?? [])] };
-}
-
-function spanKey({ label, ...range }: PlacedSpan): string {
-  return `${rangeKey(range)}:${label}`;
-}
-
 /** The keys that say where a piece is; a key without a value is left out. */
 function storedPlace(
   position: SpanRange | null,

@@ -15,7 +15,6 @@ import {
   placedSpans,
   relationKey,
   toStored,
-  withPlaced,
   type AnswerContext,
   type AnswerKind,
   type AnswerValue,
@@ -240,8 +239,10 @@ describe("存下的答案讀進來再存回去", () => {
     if (value.kind !== "spans") throw new Error("no spans");
 
     expect(placedSpans(value)).toMatchObject([{ label: "ORG", start: 1, end: 4 }]);
-    const changed = withPlaced(value, []);
-    expect(toStored(changed, context)).toEqual({ spans: [{ label: "a", text: "x" }] });
+    const unplaced = value.spans.filter(({ start }) => start === undefined);
+    expect(toStored({ kind: "spans", spans: unplaced }, context)).toEqual({
+      spans: [{ label: "a", text: "x" }],
+    });
   });
 });
 
@@ -287,21 +288,6 @@ describe("對話串的作答", () => {
 
     expect(toStored(fromStored("spans", other, talk), talk)).toEqual({
       spans: [{ label: "ORG", text: "台積電", start: 1, end: 4, utterance: 2 }],
-    });
-  });
-
-  it("標了又刪掉不算有變更: what has no place stays where it was in the list", () => {
-    const value = read();
-    const marks = placedSpans(value);
-    const marked = withPlaced(value, [...marks, { ...at(2, 4, 0), label: "LOC" }]);
-    if (marked.kind !== "spans") throw new Error("no spans");
-
-    expect(toStored(withPlaced(marked, marks), talk)).toStrictEqual(stored);
-    expect(toStored(withPlaced(value, marks.slice(1)), talk)).toStrictEqual({
-      spans: stored.spans.slice(1),
-    });
-    expect(toStored(withPlaced(value, marks.slice(0, 1)), talk)).toStrictEqual({
-      spans: stored.spans.slice(0, 3),
     });
   });
 

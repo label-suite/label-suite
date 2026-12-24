@@ -7,22 +7,12 @@ import { describe, expect, it } from "vitest";
 import { AnnotationWorkspaceOutputTypeDataPreview } from "@/api/generated/label-suite.schemas";
 
 import { answerItem } from "./answer-blocks";
-import {
-  ENTITY,
-  FREE_TEXT,
-  RELATION,
-  SINGLE,
-  dialogue,
-  input,
-  rules,
-} from "./answering-fixtures.test-helper";
-import { OUTPUT_CONTROLS, canAnswer, questionParts } from "./output-controls";
+import { ENTITY, FREE_TEXT, SINGLE, input, rules } from "./answering-fixtures.test-helper";
+import { OUTPUT_CONTROLS, questionParts } from "./output-controls";
 import { rulesOf } from "./output-rules";
 import { startsOf } from "./output-starts";
 
 const single = answerItem([input("text", "CANARY-text")], []);
-const talk = answerItem([dialogue("turns", ["嗨"])], []);
-const raw = answerItem([input("turns", '[{"text": "嗨"}]', "raw_turns")], []);
 
 it("has a control for every interaction of the contract, and no other", () => {
   expect(Object.keys(OUTPUT_CONTROLS).sort()).toEqual(
@@ -32,30 +22,15 @@ it("has a control for every interaction of the contract, and no other", () => {
 
 describe("questionParts", () => {
   it("leaves to a control what it shows itself", () => {
-    expect(questionParts([SINGLE], single)).toEqual({ showsInput: true, showsEvidence: true });
-    expect(questionParts([SINGLE, ENTITY], single)).toEqual({
+    expect(questionParts([SINGLE])).toEqual({ showsInput: true, showsEvidence: true });
+    expect(questionParts([SINGLE, ENTITY])).toEqual({
       showsInput: false,
       showsEvidence: true,
     });
-    expect(questionParts([SINGLE, FREE_TEXT], single)).toEqual({
+    expect(questionParts([SINGLE, FREE_TEXT])).toEqual({
       showsInput: false,
       showsEvidence: false,
     });
-  });
-
-  it("keeps the conversation on the card while the controls that mark it cannot show it", () => {
-    expect(questionParts([SINGLE, ENTITY], talk).showsInput).toBe(true);
-    expect(questionParts([ENTITY, FREE_TEXT], talk).showsInput).toBe(false);
-  });
-});
-
-describe("canAnswer", () => {
-  it("is false only when everything is to be marked in a conversation; a list nobody can read has its 「無法判定」", () => {
-    expect(canAnswer([ENTITY, RELATION], single)).toBe(true);
-    expect(canAnswer([SINGLE, ENTITY], talk)).toBe(true);
-    expect(canAnswer([ENTITY, RELATION], talk)).toBe(false);
-    expect(canAnswer([ENTITY, RELATION], raw)).toBe(true);
-    expect(canAnswer([ENTITY], answerItem([input("list", '[["嗨"]]', "json")], []))).toBe(true);
   });
 });
 

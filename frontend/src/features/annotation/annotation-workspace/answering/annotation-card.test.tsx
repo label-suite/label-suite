@@ -23,7 +23,6 @@ import {
   SCORE,
   SEQUENCE,
   SINGLE,
-  dialogue,
   evidence,
   input,
 } from "./answering-fixtures.test-helper";
@@ -741,26 +740,6 @@ describe("工作區自己的句子", () => {
     const { value } = answer(RELATION.key);
     expect(value.kind === "triples" ? value.triples : []).toHaveLength(1);
     expect(said()).toContain("已新增三元組，共 1 筆");
-  });
-});
-
-describe("對話串的任務", () => {
-  const turns = dialogue("turns", ["CANARY-嗨"]);
-  const notYet = "這一項要在對話串上標記，目前還不能作答。";
-
-  it("has only the name and the sentence for what is marked in it, and the rest as always", async () => {
-    const { answer } = renderCard([SINGLE, ENTITY], { fields: [turns] });
-    await press("positive");
-
-    expect(answer(SINGLE.key).value).toEqual({ kind: "choice", label: "positive" });
-    expect(block("實體辨識").textContent).toBe(`實體辨識${notYet}`);
-    expect(within(block("實體辨識")).queryByRole("button")).toBeNull();
-  });
-
-  it("has no card when everything is marked in it", () => {
-    renderCard([ENTITY, RELATION, SEQUENCE], { fields: [turns] });
-
-    expect(screen.queryByTestId("ws-annotation-card")).toBeNull();
   });
 });
 

@@ -7,8 +7,9 @@
 import type {
   AnnotationWorkspaceOutputTypeData,
   ItemFieldData,
+  ItemTurnData,
 } from "@/api/generated/label-suite.schemas";
-import type { SourceItem } from "@/components/answer-controls/source-text";
+import type { SourceItem, SourceTurn } from "@/components/answer-controls/source-text";
 
 import { inputFields, missingInputs, segmentNames } from "../item-pair";
 import type { PlacedTexts, Places } from "./dialogue-values";
@@ -25,6 +26,8 @@ export interface AnswerItem extends PlacedTexts {
   texts: readonly string[];
   /** Its input fields, in order. */
   inputs: readonly ItemFieldData[];
+  /** The turns when it is a dialogue; null for anything else, and empty when none has a text. */
+  turns: readonly ItemTurnData[] | null;
   /** Its background fields. */
   evidence: readonly ItemFieldData[];
   /** The small titles of a pair's texts; empty when it is not a pair. */
@@ -51,6 +54,7 @@ export function answerItem(
   const turns = inputs.find((field) => field.format === "turns")?.turns ?? null;
   const names = segmentNames(inputs, itemNames);
   return {
+    turns,
     texts: (turns ?? inputs).map(({ text }) => text),
     places: turns === null ? placesOf(inputs, itemNames) : "utterance",
     inputs,
@@ -67,32 +71,42 @@ function placesOf(inputs: readonly ItemFieldData[], itemNames: readonly string[]
   return itemNames.length > 0 ? "segment" : "text";
 }
 
-/** Whether the item is a dialogue, whose turns cannot be marked before their control is here (#1318). */
-export function waitsForControl({ places }: Pick<AnswerItem, "places">): boolean {
-  return places === "utterance";
+/**
+ * Whether anything in the item can be marked: not in a list of objects nobody
+ * can read, nor in a dialogue without any text (04-02 Q103, Q110).
+ */
+export function isMarkable({ places, texts }: Pick<AnswerItem, "places" | "texts">): boolean {
+  return places !== "none" && texts.length > 0;
 }
 
-/** Whether anything in the item can be marked. */
-export function isMarkable(item: Pick<AnswerItem, "places">): boolean {
-  return item.places !== "none" && !waitsForControl(item);
-}
-
-/** The texts to mark; of a pair without one side, the place where they would be. */
-export function sourcesOf({ texts, places, names, missing }: AnswerItem): SourceItem[] {
+/**
+ * The texts to mark; of a pair without one side, the place where they would be.
+ *
+ * @param item The item.
+ * @param turnOf Who says a turn and what number it has, with the page's words.
+ */
+export function sourcesOf(
+  { texts, places, names, missing, turns }: AnswerItem,
+  turnOf?: (turn: ItemTurnData) => SourceTurn,
+): SourceItem[] {
   if (missing.length > 0) return [{ segment: null, name: null, source: { kind: "omitted" } }];
   if (places === "none") return [];
-  return texts.map((text, index) => ({
-    segment: places === "text" ? null : index,
-    name: names[index] ?? null,
-    source: { kind: "text", text },
-  }));
+  return texts.map((text, index) => {
+    const turn = turns?.[index];
+    return {
+      segment: places === "text" ? null : index,
+      name: names[index] ?? null,
+      source: { kind: "text", text },
+      ...(turn === undefined || turnOf === undefined ? {} : { turn: turnOf(turn) }),
+    };
+  });
 }
 
 /** The blocks in the settings' order; two in one stand where the first of them does. */
-export function blocksOf(outputs: readonly OutputType[], item: AnswerItem): AnswerBlock[] {
-  const relation = waitsForControl(item)
-    ? undefined
-    : outputs.find(({ entitySource }) => outputs.some(({ key }) => key === entitySource));
+export function blocksOf(outputs: readonly OutputType[]): AnswerBlock[] {
+  const relation = outputs.find(({ entitySource }) =>
+    outputs.some(({ key }) => key === entitySource),
+  );
   const entity = outputs.find(({ key }) => key === relation?.entitySource);
   if (relation === undefined || entity === undefined) {
     return outputs.map((output) => ({ key: output.key, output }));

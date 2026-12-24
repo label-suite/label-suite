@@ -4,7 +4,7 @@
  * 「同一位發言者永遠同一個顏色」). Marking in it has a test of its own. MSW only
  * drives the screen.
  */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -12,6 +12,7 @@ import { dragSelect } from "@/components/answer-controls/answer-controls.test-he
 import {
   ENTITY,
   FREE_TEXT,
+  RELATION,
   SEQUENCE,
   dialogue,
   input,
@@ -31,6 +32,8 @@ import {
   open,
   press,
   saveButton,
+  submitButton,
+  writesOf,
 } from "./annotation-workspace-page.answers.test-helper";
 
 let backend: WorkspaceBackend;
@@ -146,6 +149,10 @@ describe("沒有文字的發言", () => {
       none,
       none,
     ]);
+    expect(displayButtons()).toHaveLength(2);
+    dragSelect(within(card()).getByText("嗨"), 0, 1);
+    await userEvent.click(within(card()).getByRole("button", { name: "ORG" }));
+    expect(within(card()).getByTestId("sequence-span")).toHaveTextContent("嗨");
   });
 
   it.each([
@@ -154,13 +161,66 @@ describe("沒有文字的發言", () => {
   ] as const)("[04-02-S468] 整串沒有文字只寫一次沒有內容 (%s)", async (language, none) => {
     await changeInterfaceLanguage(language);
     backend.outputTypes = [SEQUENCE];
+    backend.prefills = () => [];
     backend.fields = () => [dialogue("talk", [])];
-    openAt(workspaceUrl(1));
+    await open();
 
-    expect(await screen.findAllByText(none)).toHaveLength(1);
+    expect(screen.getAllByText(none)).toHaveLength(1);
     expect(screen.queryAllByTestId("dialogue-thread-row")).toEqual([]);
     expect(screen.queryAllByTestId("dialogue-utt-id")).toEqual([]);
     expect(displayButtons()).toEqual([]);
+    // No types and no builder: only 「無法判定」 can be pressed, and nothing says why.
+    const [tick, ...others] = within(card()).getAllByRole("button");
+    expect(others).toEqual([]);
+    expect(within(card()).queryByRole("note")).toBeNull();
+    if (tick === undefined) throw new Error("no tick");
+    await userEvent.click(tick);
+    await userEvent.type(within(card()).getByRole("textbox"), "沒有字");
+    await userEvent.click(submitButton());
+    await waitFor(() => {
+      expect(writesOf(backend).at(-1)).toMatchObject({
+        part: "submission",
+        sent: { outputs: [{ value: null, bypassed: true, bypassReason: "沒有字" }] },
+      });
+    });
+  });
+
+  it("整串沒有文字時, what came without a place is still seen, counted, and can be deleted", async () => {
+    backend.outputTypes = [ENTITY, RELATION];
+    const entity = { label: "ORG", segment: null, utterance: null, start: null, end: null };
+    const part = (text: string) => ({ text, position: null, utterance: null });
+    backend.prefills = () => [
+      { outputType: ENTITY.key, value: { shape: "spans", value: [{ ...entity, text: "台北" }] } },
+      {
+        outputType: RELATION.key,
+        value: {
+          shape: "triples",
+          value: [
+            { first: part("甲"), relation: part("在"), second: part("乙"), relationType: null },
+          ],
+        },
+      },
+    ];
+    backend.fields = () => [dialogue("talk", [])];
+    await open();
+
+    expect(card()).toHaveTextContent("有 1 個標記無法定位到單一發言位置，未標示");
+    expect(within(card()).getByTestId("relation-triple-row")).toHaveTextContent("甲");
+    expect(within(card()).queryByRole("button", { name: "ORG" })).toBeNull();
+    expect(within(card()).queryByRole("button", { name: "E1/Arg1" })).toBeNull();
+    await userEvent.click(within(card()).getByRole("button", { name: "刪除" }));
+    expect(card()).not.toHaveTextContent("台北");
+    await userEvent.click(saveButton());
+    await noticed("已儲存", "success");
+
+    expect(
+      writesOf(backend)
+        .at(-1)
+        ?.sent?.outputs.map(({ value }) => value),
+    ).toEqual([
+      null,
+      { triples: [{ subject: { text: "甲" }, relation: { text: "在" }, object: { text: "乙" } }] },
+    ]);
   });
 
   it("只有一則有文字就照常列出; a text of blanks is a text", async () => {

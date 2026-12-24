@@ -47,12 +47,12 @@ export function undrawnMarks(
   spans: readonly AnswerSpan[],
   { texts, places }: PlacedTexts,
 ): UndrawnMarks {
-  const isTalk = places === "utterance";
+  const isDialogue = places === "utterance";
   const placed = spans.filter(
     (span): span is PlacedSpan =>
-      span.start !== undefined && (!isTalk || texts[span.segment ?? -1] !== undefined),
+      span.start !== undefined && (!isDialogue || texts[span.segment ?? -1] !== undefined),
   );
-  const alone = isTalk ? apart(placed) : null;
+  const alone = isDialogue ? apart(placed) : null;
   const drawn = alone === null ? placed : placed.filter((span) => alone.has(span));
   return {
     drawn,

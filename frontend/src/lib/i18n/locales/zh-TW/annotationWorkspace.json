@@ -34,7 +34,6 @@
     "limit": "已達最多可選數量（{{n}}），請先移除一個再選",
     "unscored": "尚未評分",
     "noEntities": "這筆資料沒有可以連的實體，請勾選「無法判定 (Bypass)」。",
-    "notInTalk": "這一項要在對話串上標記，目前還不能作答。",
     "dialogueNotSet": "還沒設定對話串欄位，不能在這裡標記。請勾選「無法判定 (Bypass)」並在理由寫明，再回報專案負責人。",
     "unanswered": "這一項還沒作答，完成後才能送出",
     "scoreRefused": "預填的分數 {{score}} 不在 {{min}}–{{max}} 內，請重新評分",
@@ -69,7 +68,14 @@
     "unknownSegment": "預標記 offset ({{start}}, {{end}}) 記的段落不存在，已略過該筆。"
   },
   "dialogue": {
-    "reply": "跨發言 · 回應 #{{n}}"
+    "reply": "跨發言 · 回應 #{{n}}",
+    "crossTurn": "無法跨發言標記，請在同一則發言內選取",
+    "ambiguous": "選取的文字在這則發言中出現多次，無法判定位置，請改選更長的片段",
+    "view": "對話串的顯示方式",
+    "showMarks": "顯示已標實體",
+    "showPlain": "純文字",
+    "overlapping": "有 {{n}} 個標記與同一發言內的其他標記重疊，未標示",
+    "unplaced": "有 {{n}} 個標記無法定位到單一發言位置，未標示"
   },
   "question": {
     "input": "原始文本",
@@ -78,7 +84,6 @@
     "rawTurns": "原始 JSON（尚未設定對話串欄位）",
     "missingContent": "這筆資料缺少「{{field}}」的內容，無法送出，請回報專案負責人",
     "loadError": "這一筆載入失敗",
-    "readOnly": "目前只能閱讀題目，還不能作答。",
     "incomplete": "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。"
   },
   "guide": {

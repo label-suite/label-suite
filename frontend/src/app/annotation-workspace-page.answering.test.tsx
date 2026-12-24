@@ -26,7 +26,6 @@ import {
   FREE_TEXT,
   SCORE,
   SINGLE,
-  dialogue,
   input,
 } from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
 import {
@@ -41,7 +40,6 @@ import { HttpResponse } from "msw";
 
 import { currentUrl, openAt } from "./annotation-list-page.test-helper";
 
-const READ_ONLY = "目前只能閱讀題目，還不能作答。";
 const INCOMPLETE = "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。";
 
 let backend: WorkspaceBackend;
@@ -101,16 +99,6 @@ describe("還不能作答的說明", () => {
 
     expect(within(screen.getByTestId("ws-content-scroll")).queryByRole("note")).toBeNull();
     expect(screen.queryByText(/還不能儲存|自動儲存|can't save or submit yet/)).toBeNull();
-  });
-
-  it("對話串的任務: says that it can only be read when everything is marked in it, without a card", async () => {
-    backend.outputTypes = [ENTITY];
-    backend.fields = () => [dialogue("turns", ["CANARY-嗨"])];
-    openAt(workspaceUrl(1));
-
-    expect(await screen.findByText(READ_ONLY)).toBeVisible();
-    expect(screen.getByTestId("ws-question-card")).toHaveTextContent("CANARY-嗨");
-    expect(screen.queryByTestId("ws-annotation-card")).toBeNull();
   });
 
   it("讀題目途中沒有標記卡: neither the answers nor the sentence before the question is there", async () => {

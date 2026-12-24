@@ -8,7 +8,7 @@ import type { ComponentType } from "react";
 
 import type { AnnotationWorkspaceOutputTypeDataPreview } from "@/api/generated/label-suite.schemas";
 
-import { waitsForControl, type AnswerItem, type OutputType } from "./answer-blocks";
+import type { OutputType } from "./answer-blocks";
 import type { AnswerKind } from "./answer-values";
 import {
   ChoiceAnswer,
@@ -27,7 +27,7 @@ interface OutputControl {
   kind: AnswerKind;
   /** The control. */
   Control: ComponentType<AnswerControlProps>;
-  /** It is answered by marking the text, which not every item allows. */
+  /** It is answered by marking the text, which not every item allows (`isMarkable`). */
   marksText?: boolean;
   /** It shows the question so that a free text beside it does not repeat it (as New Task does). */
   showsQuestion?: boolean;
@@ -52,29 +52,18 @@ export function controlOf({ preview }: OutputType): OutputControl {
   return OUTPUT_CONTROLS[preview];
 }
 
-/** Whether the output type can be answered for this item. */
-export function isOpen(output: OutputType, item: AnswerItem): boolean {
-  return !waitsForControl(item) || controlOf(output).marksText !== true;
-}
-
-/** Whether anything can be answered for this item; false leaves only the question to read. */
-export function canAnswer(outputs: readonly OutputType[], item: AnswerItem): boolean {
-  return outputs.some((output) => isOpen(output, item));
-}
-
 /** Which parts of the question stand on its own card: the ones no control shows itself. */
-export function questionParts(
-  outputs: readonly OutputType[],
-  item: AnswerItem,
-): { showsInput: boolean; showsEvidence: boolean } {
-  const open = outputs.filter((output) => isOpen(output, item));
+export function questionParts(outputs: readonly OutputType[]): {
+  showsInput: boolean;
+  showsEvidence: boolean;
+} {
   return {
-    showsInput: !open.some(({ rendersInput }) => rendersInput),
-    showsEvidence: !open.some(({ rendersEvidence }) => rendersEvidence),
+    showsInput: !outputs.some(({ rendersInput }) => rendersInput),
+    showsEvidence: !outputs.some(({ rendersEvidence }) => rendersEvidence),
   };
 }
 
 /** Whether some control already shows the question, so a free text leaves it out. */
-export function isQuestionShown(outputs: readonly OutputType[], item: AnswerItem): boolean {
-  return outputs.some((output) => isOpen(output, item) && controlOf(output).showsQuestion === true);
+export function isQuestionShown(outputs: readonly OutputType[]): boolean {
+  return outputs.some((output) => controlOf(output).showsQuestion === true);
 }

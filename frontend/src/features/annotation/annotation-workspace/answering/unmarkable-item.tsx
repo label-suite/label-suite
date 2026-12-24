@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BypassRegion, type BypassTickState } from "@/components/answer-controls/bypass-region";
@@ -12,12 +12,14 @@ import type { AnswerItem } from "./answer-blocks";
 
 /** Props of {@link UnmarkableItem}. */
 export interface UnmarkableItemProps {
-  /** The item, with a list of objects the task's settings do not say how to read. */
+  /** The item: a list of objects the settings do not say how to read, or a dialogue without a text. */
   item: AnswerItem;
   /** Whether it is read out here that a side of a pair has no content. */
   announced: boolean;
   /** Nothing can be changed any more, so it is not said what to do. */
   readOnly?: boolean;
+  /** What the answer has all the same, and what is said about it. */
+  children?: ReactNode;
 }
 
 /**
@@ -26,17 +28,21 @@ export interface UnmarkableItemProps {
  * above, since the content may be long. A pair without one side cannot be
  * submitted at all, which is said in its place.
  */
-export function UnmarkableItem({ item, announced, readOnly = false }: UnmarkableItemProps) {
+export function UnmarkableItem(props: UnmarkableItemProps) {
+  const { item, announced, readOnly = false, children } = props;
   const { t } = useTranslation("annotationWorkspace");
+  // Without any text there is nothing the project leader could set.
+  const isNotSet = item.places === "none" && item.missing.length === 0;
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {readOnly || item.missing.length > 0 ? null : (
+      {readOnly || !isNotSet ? null : (
         <Alert variant="info" role="note" data-testid="ws-dialogue-not-set">
           <Info aria-hidden="true" />
           <AlertDescription>{t("answer.dialogueNotSet")}</AlertDescription>
         </Alert>
       )}
       <ItemTexts inputs={item.inputs} itemNames={item.names} announced={announced} />
+      {children}
     </div>
   );
 }

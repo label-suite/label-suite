@@ -1,6 +1,6 @@
 /**
  * Which blocks an item has (annotation-answering
- * ui-design §標記卡; spec 「實體與關係合成一塊」「對話串的圈選還不能用」).
+ * ui-design §標記卡; spec 「實體與關係合成一塊」「在單一發言裡圈選」).
  */
 import { describe, expect, it } from "vitest";
 
@@ -8,7 +8,7 @@ import type { ItemFieldData } from "@/api/generated/label-suite.schemas";
 
 import caseList from "../../../../../../backend/tests/contracts/item_turn_cases.json";
 
-import { answerItem, blocksOf, sourcesOf } from "./answer-blocks";
+import { answerItem, blocksOf, isMarkable, sourcesOf } from "./answer-blocks";
 import { ENTITY, RELATION, SEQUENCE, SINGLE, dialogue } from "./answering-fixtures.test-helper";
 
 const field = (name: string, more: Partial<ItemFieldData> = {}): ItemFieldData => ({
@@ -43,6 +43,14 @@ describe("answerItem", () => {
     expect(answerItem([field("x", { format: "json", text: list })], []).places).toBe("text");
     expect(answerItem([field("x", { text: list })], []).places).toBe("text");
     expect(answerItem([field("x"), { ...TURNS, role: "evidence" }], []).places).toBe("text");
+  });
+
+  it("can be marked unless it is a list nobody can read, or a dialogue without any text", () => {
+    const raw = field("x", { format: "raw_turns", text: "[{}]" });
+
+    expect([single, talk].map(isMarkable)).toEqual([true, true]);
+    expect(isMarkable(answerItem([dialogue("x", [])], []))).toBe(false);
+    expect(isMarkable(answerItem([raw], []))).toBe(false);
   });
 
   it("calls a text by its name in a pair, and a turn by its number", () => {
@@ -81,27 +89,21 @@ describe("和平台同一份題目", () => {
 
 describe("blocksOf", () => {
   it("keeps the settings' order, and puts the two in one where the first of them stands", () => {
-    expect(shapeOf(blocksOf([SINGLE, RELATION, ENTITY, SEQUENCE], single))).toEqual([
+    expect(shapeOf(blocksOf([SINGLE, RELATION, ENTITY, SEQUENCE]))).toEqual([
       [SINGLE.key, null],
       [ENTITY.key, RELATION.key],
       [SEQUENCE.key, null],
     ]);
   });
 
-  it("leaves a relation alone without its source, and both apart in a conversation", () => {
-    expect(shapeOf(blocksOf([RELATION], single))).toEqual([[RELATION.key, null]]);
-    expect(shapeOf(blocksOf([RELATION, ENTITY], talk))).toEqual([
-      [RELATION.key, null],
-      [ENTITY.key, null],
-    ]);
+  it("leaves a relation alone without its source", () => {
+    expect(shapeOf(blocksOf([RELATION]))).toEqual([[RELATION.key, null]]);
   });
 
   it("goes by the declared source, whatever the output types are called", () => {
     const source = { ...ENTITY, key: "made_up_source" };
     const taker = { ...RELATION, key: "made_up_taker", entitySource: "made_up_source" };
 
-    expect(shapeOf(blocksOf([taker, source], single))).toEqual([
-      ["made_up_source", "made_up_taker"],
-    ]);
+    expect(shapeOf(blocksOf([taker, source]))).toEqual([["made_up_source", "made_up_taker"]]);
   });
 });
