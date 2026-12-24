@@ -69,8 +69,16 @@ function gapOf(
 /**
  * The one group of a running round or official run; none in the other
  * statuses and for a caller who gets no progress.
+ *
+ * @param progressOpen Whether 「標記進度」 has its content: what is left of the
+ *   work is dealt with there, and the rows link to it. A notice has no links
+ *   and leaves it out.
  */
-export function completionConditions(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
+export function completionConditions(
+  overview: TaskOverviewData,
+  t: Translate,
+  progressOpen = false,
+): ConditionGroup[] {
   const { status, progress } = overview;
   if (status !== "dry_run_in_progress" && status !== "official_run_in_progress") return [];
   if (progress === null) return [];
@@ -83,6 +91,8 @@ export function completionConditions(overview: TaskOverviewData, t: Translate): 
         label: { key: `overview.conditions.labels.${key}` },
         unmet: gapOf(condition, overview),
         met: { key: "overview.conditions.values.done" },
+        // The quality metrics are computed; nobody can work on them.
+        place: progressOpen && key !== "qualityReady" ? "progress" : null,
       }),
     ];
   });
