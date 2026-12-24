@@ -23,7 +23,6 @@ afterEach(() => {
 function show(given: Partial<SpanSourcesProps> = {}) {
   const sources = (more: Partial<SpanSourcesProps> = {}) => (
     <>
-      <button type="button">前</button>
       <SpanSources
         items={dialogueOf(TEXTS)}
         marks={[]}
@@ -46,6 +45,8 @@ function show(given: Partial<SpanSourcesProps> = {}) {
   };
 }
 
+/** What Tab stops at before the turns. */
+const lastBefore = () => screen.getByRole("button", { name: "純文字" });
 /** Which turns the Tab key stops at. */
 const stops = () =>
   [0, 1, 2, 3, 4].filter((index) => turnText(index).getAttribute("tabindex") === "0");
@@ -70,7 +71,7 @@ describe("the dialogue with a keyboard", () => {
   it("is one tab stop at the first turn with a text, and Tab leaves all of it", async () => {
     const { user } = show({ items: dialogueOf(["", "甲", "乙", "", "丙"]) });
     expect(stops()).toEqual([1]);
-    await user.click(screen.getByRole("button", { name: "前" }));
+    lastBefore().focus();
     await user.tab();
     expect(at()).toEqual([1, ""]);
     await user.tab();
@@ -94,7 +95,7 @@ describe("the dialogue with a keyboard", () => {
 
   it("對話串用鍵盤走: down on the last line and up on the first go to the turn beside", async () => {
     const { user } = show();
-    await user.click(screen.getByRole("button", { name: "前" }));
+    lastBefore().focus();
     await user.tab();
     await user.keyboard("{ArrowDown}");
     expect(at()).toEqual([1, ""]);
@@ -157,7 +158,7 @@ describe("the dialogue with a keyboard", () => {
     const { user, again } = show();
     const help = () => screen.getByText(HELP);
     expect(help()).not.toBeVisible();
-    await user.click(screen.getByRole("button", { name: "前" }));
+    lastBefore().focus();
     await user.tab();
     expect(help()).toBeVisible();
     expect(screen.getByTestId("dialogue-selection-tray")).toContainElement(help());

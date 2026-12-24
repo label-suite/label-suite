@@ -12,8 +12,9 @@ import { cn } from "@/lib/utils";
 
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { TAKES_SELECTION } from "./finger-selection";
-import { slotLabel, type TextSlot } from "./relation-triples";
+import { placed, slotLabel, type TextNames, type TextSlot } from "./relation-triples";
 import { RowsEnd } from "./rows-end";
+import { TextPlace } from "./triple-end";
 import { TripleRow } from "./triple-row";
 import { ROWS, useDeleteFocus } from "./use-delete-focus";
 import {
@@ -27,11 +28,9 @@ import { useRowSteps } from "./use-row-steps";
 const SLOT_KEY = { e1: "E1", rel: "Rel", e2: "E2" } as const;
 
 /** Props of {@link RelationSteps}. */
-interface RelationStepsProps {
+interface RelationStepsProps extends TextNames {
   /** The builder's state. */
   builder: RelationBuilderState;
-  /** The input texts' names in segment order; null for a single item's. */
-  itemNames: readonly (string | null)[];
   /** A step that cannot be pressed keeps the focus, for a page that says what happened. */
   keepsFocus: boolean;
 }
@@ -65,10 +64,17 @@ function StepButton({ children, off, onPress, keepsFocus }: StepButtonProps) {
 }
 
 /** The three slots, the current selection and the step buttons. */
-function RelationSteps({ builder, itemNames, keepsFocus }: RelationStepsProps) {
+function RelationSteps({ builder, itemNames, turnNumbers, keepsFocus }: RelationStepsProps) {
   const { t } = useTranslation("answerControls");
-  const label = (slot: TextSlot | null, none: string) =>
-    slot === null ? none : slotLabel(slot, itemNames);
+  // A dialogue's place has a part that may be shortened, so it is drawn and not part of the words.
+  const label = (slot: TextSlot | null, none: string) => {
+    if (slot === null) return none;
+    return turnNumbers === undefined ? slotLabel(slot, itemNames) : slot.text;
+  };
+  const place = (slot: TextSlot | null) =>
+    slot === null || turnNumbers === undefined ? null : (
+      <TextPlace value={placed(slot)} itemNames={itemNames} turnNumbers={turnNumbers} />
+    );
   return (
     <>
       <div className="flex flex-wrap items-center gap-1.5 text-(length:--text-label)">
@@ -87,12 +93,14 @@ function RelationSteps({ builder, itemNames, keepsFocus }: RelationStepsProps) {
             {t(`slot${SLOT_KEY[slot]}`, {
               value: label(builder.draft[slot], t("empty")),
             })}
+            {place(builder.draft[slot])}
           </span>
         ))}
         <span className="ml-auto min-w-0 [overflow-wrap:anywhere] text-muted-foreground">
           {t("selection", {
             value: label(builder.selection, t("none")),
           })}
+          {place(builder.selection)}
         </span>
       </div>
       <div {...TAKES_SELECTION} className="flex flex-wrap gap-(--space-sm)">
@@ -120,13 +128,11 @@ function RelationSteps({ builder, itemNames, keepsFocus }: RelationStepsProps) {
 }
 
 /** Props of {@link RelationBuilder}. */
-export interface RelationBuilderProps extends RelationBuilderInput {
+export interface RelationBuilderProps extends RelationBuilderInput, TextNames {
   /** The type's name, for the triple list's heading. */
   name: string;
   /** The current semantic types. */
   types: readonly string[];
-  /** The input texts' names in segment order; null for a single item's. */
-  itemNames: readonly (string | null)[];
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
   /** Only the triples there are, with nothing to add, change or delete. */
@@ -169,7 +175,7 @@ function BuilderParts({ headingLevel, ...steps }: BuilderPartsProps) {
  * menu lists exactly the current ones (S102).
  */
 export function RelationBuilder(props: RelationBuilderProps) {
-  const { name, types, triples, itemNames, headingLevel = 5, onAnnounce } = props;
+  const { name, types, triples, itemNames, turnNumbers, headingLevel = 5, onAnnounce } = props;
   const { readOnly = false } = props;
   const { t } = useTranslation("answerControls");
   const builder = useRelationBuilder(props);
@@ -184,6 +190,7 @@ export function RelationBuilder(props: RelationBuilderProps) {
         <BuilderParts
           builder={builder}
           itemNames={itemNames}
+          turnNumbers={turnNumbers}
           keepsFocus={keepsFocus}
           headingLevel={headingLevel}
         />
@@ -204,6 +211,7 @@ export function RelationBuilder(props: RelationBuilderProps) {
                   triple={triple}
                   types={types}
                   itemNames={itemNames}
+                  turnNumbers={turnNumbers}
                   place={steps.placeOf(index)}
                   readOnly={readOnly}
                   onType={(type) => {

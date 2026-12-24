@@ -10,12 +10,14 @@ import {
 
 import { DialogueThread } from "@/components/sample-content/dialogue-thread";
 
+import { DialogueView } from "./dialogue-view";
+import { shortened } from "./overlap-refusal";
 import { SelectionTray } from "./selection-tray";
-import { type SourceItem, textOf, threadTurns } from "./source-text";
+import { type SourceItem, textAt, textOf, threadTurns } from "./source-text";
 import type { SpanRange } from "./span-rules";
 import type { SourceHighlight, SourceMark } from "./span-sources";
 import { textLength } from "./text-positions";
-import { NO_TURN_DRAWINGS, turnDrawings } from "./turn-marks";
+import { NO_TURN_DRAWINGS, turnDrawings, type TurnStop } from "./turn-marks";
 import { placeIn, turnSelectionIn } from "./turn-selection";
 import { useDrawTurn } from "./use-draw-turn";
 import { useClicks } from "./use-mouse-selection";
@@ -30,6 +32,14 @@ export interface DialogueWords {
   crossTurn: string;
   /** Refuses a selection whose place in the turn cannot be told. */
   ambiguous: string;
+  /** What the two ways to show it are, for who cannot see that they belong together. */
+  view: string;
+  /** Shows the marks. */
+  showMarks: string;
+  /** Shows the text without them. */
+  showPlain: string;
+  /** What is selected, where it cannot be seen. */
+  selected: (text: string) => string;
 }
 
 /** Props of {@link DialogueSources}. */
@@ -52,6 +62,8 @@ export interface DialogueSourcesProps {
   readOnly?: boolean;
   /** What the page says. */
   words: DialogueWords;
+  /** The control writes what is selected itself. */
+  saysSelection?: boolean;
   /** Why the control refused the last selection; the dialogue's own reason comes before it. */
   rejection?: ReactNode;
 }
@@ -74,8 +86,13 @@ function usePressInControl(root: RefObject<HTMLElement | null>, onPress: () => v
   }, [root, onPress]);
 }
 
+const NO_MARKS: readonly SourceMark[] = [];
+
 /** Why the dialogue itself does not take a selection. */
 type TurnRefusal = "crossTurn" | "ambiguous";
+
+/** What is said about the last selection: why the dialogue refused it, or nothing even where the control did. */
+type Said = TurnRefusal | "nothing" | null;
 
 /**
  * Selecting in the turns with the mouse and the finger. A selection that leaves
@@ -84,18 +101,18 @@ type TurnRefusal = "crossTurn" | "ambiguous";
  */
 function useTurnSelecting(props: DialogueSourcesProps, root: RefObject<HTMLDivElement | null>) {
   const { items, onSelect, readOnly = false, touchSettle = false } = props;
-  const [refusal, setRefusal] = useState<TurnRefusal | null>(null);
-  const [clearRefusal] = useState(() => () => {
-    setRefusal(null);
+  const [said, setSaid] = useState<Said>(null);
+  const [startOver] = useState(() => () => {
+    setSaid(null);
   });
-  usePressInControl(root, clearRefusal);
+  usePressInControl(root, startOver);
   const take = (range: SpanRange, again = false) => {
-    setRefusal(null);
+    setSaid(null);
     if (again) onSelect(range, true);
     else onSelect(range);
   };
   const refuse = (why: TurnRefusal) => {
-    setRefusal(why);
+    setSaid(why);
     window.getSelection()?.removeAllRanges();
     return null;
   };
@@ -117,7 +134,7 @@ function useTurnSelecting(props: DialogueSourcesProps, root: RefObject<HTMLDivEl
       if (place !== null) take(place, again);
     },
     onCross: () => {
-      setRefusal("crossTurn");
+      setSaid("crossTurn");
     },
     onEnd: () => {
       props.onSelectionEnd?.();
@@ -140,7 +157,37 @@ function useTurnSelecting(props: DialogueSourcesProps, root: RefObject<HTMLDivEl
       },
     });
   };
-  return { refusal, take, held, onMouseUp: readOnly ? undefined : onMouseUp };
+  const onView = () => {
+    setSaid("nothing");
+  };
+  return { said, onView, take, held, onMouseUp: readOnly ? undefined : onMouseUp };
+}
+
+/** What each turn is drawn with now; one whose drawing is the same keeps it. */
+function useDrawings(
+  { readOnly, marks, highlight }: DialogueSourcesProps,
+  { isPlain, held, stop }: { isPlain: boolean; held: boolean; stop: TurnStop | null },
+) {
+  const [drawings, setDrawings] = useState(NO_TURN_DRAWINGS);
+  const over = {
+    marks: isPlain ? NO_MARKS : marks,
+    highlight: readOnly === true || isPlain ? null : highlight,
+  };
+  // New nodes would take away the selection a finger made.
+  const next = held ? drawings : turnDrawings({ ...over, stop }, drawings);
+  if (next !== drawings) setDrawings(next);
+  return drawings;
+}
+
+/** What is selected, in words, for a text that does not show it; null for nothing, or said elsewhere. */
+function unseenSelection({
+  items,
+  words,
+  highlight,
+  saysSelection = false,
+}: DialogueSourcesProps): string | null {
+  if (saysSelection || highlight?.tone !== "pending") return null;
+  return words.selected(shortened(textAt(items, highlight)));
 }
 
 /**
@@ -154,15 +201,12 @@ export function DialogueSources(props: DialogueSourcesProps) {
   const root = useRef<HTMLDivElement>(null);
   const helpId = useId();
   const help = readOnly ? undefined : props.keyboardSelect;
-  const { refusal, take, held, onMouseUp } = useTurnSelecting(props, root);
+  const { said, onView, take, held, onMouseUp } = useTurnSelecting(props, root);
+  const [isPlain, setIsPlain] = useState(false);
   const { stop, usesKeys, leave, focus } = useTurnStop(items, help !== undefined);
   const drawText = useDrawTurn({ leave, focus, take }, help === undefined ? undefined : helpId);
 
-  const [drawings, setDrawings] = useState(NO_TURN_DRAWINGS);
-  const highlight = readOnly ? null : props.highlight;
-  // New nodes would take away the selection a finger made.
-  const next = held ? drawings : turnDrawings({ marks: props.marks, highlight, stop }, drawings);
-  if (next !== drawings) setDrawings(next);
+  const drawings = useDrawings(props, { isPlain, held, stop });
 
   return (
     // The cursor comes into sight above the sentence that lies over the dialogue.
@@ -173,13 +217,24 @@ export function DialogueSources(props: DialogueSourcesProps) {
         empty={words.empty}
         drawText={drawText}
         drawings={drawings}
+        top={
+          <DialogueView
+            words={words}
+            isPlain={isPlain}
+            onView={(plain) => {
+              setIsPlain(plain);
+              onView();
+            }}
+          />
+        }
       >
         {readOnly || items.length === 0 ? null : (
           <SelectionTray
-            refusal={refusal === null ? null : words[refusal]}
+            refusal={said === null || said === "nothing" ? null : words[said]}
+            selected={isPlain ? unseenSelection(props) : null}
             help={help === undefined ? undefined : { id: helpId, text: help, isUsed: usesKeys }}
           >
-            {props.rejection}
+            {said === "nothing" ? null : props.rejection}
           </SelectionTray>
         )}
       </DialogueThread>

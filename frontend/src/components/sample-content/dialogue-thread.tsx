@@ -54,6 +54,8 @@ export interface FullThreadProps<Drawing> {
   drawText?: (turn: TurnText, drawing: Drawing | undefined) => ReactNode;
   /** What each turn is drawn with, by its index; the same value, the turn is not drawn again. */
   drawings?: ReadonlyMap<number, Drawing>;
+  /** What stands over the turns, on the same ground; not where there are none. */
+  top?: ReactNode;
   /** What comes after the turns, on the same ground. */
   children?: ReactNode;
 }
@@ -117,6 +119,7 @@ function FullThread<Drawing>({
   drawText,
   drawings,
   children,
+  top,
 }: FullThreadProps<Drawing>) {
   return (
     <div
@@ -126,18 +129,21 @@ function FullThread<Drawing>({
       {turns.length === 0 ? (
         <p className="text-muted-foreground">{empty}</p>
       ) : (
-        <ol>
-          {turns.map((turn, index) => (
-            <FullRow
-              key={index}
-              {...turn}
-              index={index}
-              empty={empty}
-              drawText={drawText}
-              drawing={drawings?.get(index)}
-            />
-          ))}
-        </ol>
+        <>
+          {top}
+          <ol>
+            {turns.map((turn, index) => (
+              <FullRow
+                key={index}
+                {...turn}
+                index={index}
+                empty={empty}
+                drawText={drawText}
+                drawing={drawings?.get(index)}
+              />
+            ))}
+          </ol>
+        </>
       )}
       {children}
     </div>

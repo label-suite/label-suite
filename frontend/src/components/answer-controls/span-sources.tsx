@@ -44,6 +44,8 @@ export interface SpanSourcesProps {
   testId?: string;
   /** The texts are the turns of a dialogue, and what the page says in it. */
   dialogue?: DialogueWords;
+  /** In a dialogue, the control writes what is selected itself. */
+  saysSelection?: boolean;
   /** In a dialogue, why the control refused the last selection; elsewhere it stands under the texts. */
   rejection?: ReactNode;
 }

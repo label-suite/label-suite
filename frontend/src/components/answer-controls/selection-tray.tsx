@@ -8,6 +8,8 @@ export interface SelectionTrayProps {
   refusal: string | null;
   /** What is said when there is no such reason, such as that marks are in the way. */
   children?: ReactNode;
+  /** What is selected, where the text does not show it; null for nothing to say. */
+  selected: string | null;
   /** How to select with the keyboard, which each turn refers to; absent, it cannot. */
   help?: {
     /** The element's id. */
@@ -19,6 +21,9 @@ export interface SelectionTrayProps {
   };
 }
 
+const NOTE =
+  "rounded-(--radius-md) border border-border px-3 py-1.5 text-(length:--text-label) text-muted-foreground [overflow-wrap:anywhere]";
+
 /**
  * What is said about selecting in a dialogue, one sentence at a time
  * (dialogue-answering ui-design §圈選提示放在哪裡). A dialogue may be far longer
@@ -26,10 +31,12 @@ export interface SelectionTrayProps {
  * to rest at the dialogue's end. It lies under the page's own bars; a page
  * with a bar at the bottom says how high it is in `--selection-tray-bottom`.
  */
-export function SelectionTray({ refusal, children = null, help }: SelectionTrayProps) {
+export function SelectionTray(props: SelectionTrayProps) {
+  const { refusal, children = null, selected, help } = props;
+  const note = selected === null ? null : <p className={NOTE}>{selected}</p>;
   const said =
     refusal === null ? (
-      children
+      (children ?? note)
     ) : (
       <Alert variant="error" role="alert" data-testid="dialogue-selection-error">
         <AlertDescription>{refusal}</AlertDescription>
@@ -45,11 +52,7 @@ export function SelectionTray({ refusal, children = null, help }: SelectionTrayP
     >
       {said}
       {help === undefined ? null : (
-        <p
-          id={help.id}
-          hidden={!isHelpShown}
-          className="rounded-(--radius-md) border border-border px-3 py-1.5 text-(length:--text-label) text-muted-foreground"
-        >
+        <p id={help.id} hidden={!isHelpShown} className={NOTE}>
           {help.text}
         </p>
       )}
