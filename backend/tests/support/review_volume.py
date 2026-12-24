@@ -8,7 +8,7 @@ has items with many units too.
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
@@ -20,6 +20,14 @@ from app.modules.task.models import (
 from tests.support.large_records import WHEN, write_rows
 
 __all__ = ["add_large_reviews"]
+
+_COUNTED = 10_000
+"""From how many on PostgreSQL has to count the slots before the units are added.
+
+Autovacuum may have counted the table while the slots were not committed yet. Taking it for almost
+empty, the foreign key check goes through the whole run for every unit, which takes many minutes.
+Smaller loads stay uncounted, as a new run is.
+"""
 
 
 async def add_large_reviews(
@@ -60,6 +68,9 @@ async def add_large_reviews(
             for number, slot_id in enumerate(ids)
         ),
     )
+    await db.commit()
+    if count >= _COUNTED and db.get_bind().dialect.name == "postgresql":
+        await db.execute(text(f"ANALYZE {slot.__tablename__}"))
     await write_rows(
         db,
         AnnotationReviewUnit,
