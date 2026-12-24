@@ -1,7 +1,7 @@
 /** Where a key takes the cursor, over lines as a browser measures them. */
 import { describe, expect, it } from "vitest";
 
-import { type CharacterBox, type Cursor, moveCursor } from "./text-lines";
+import { type CharacterBox, type Cursor, enterAt, leavesAt, moveCursor } from "./text-lines";
 
 /** Lays `text` out in lines of `width` characters, each 10 wide and 20 high. */
 function laidOut(text: string, width: number): (index: number) => CharacterBox | null {
@@ -69,4 +69,29 @@ it("passes empty lines and keeps out of the middle of a character", () => {
   expect(move(4, "ArrowRight")).toBe(6);
   expect(move(6, "ArrowLeft")).toBe(4);
   expect(moveCursor(text, box, at(0), "a")).toBeNull();
+});
+
+describe("leaving a text for the one above or below", () => {
+  const text = "0123456789";
+  const box = laidOut(text, 4);
+
+  it("says where it aims at on the first and the last line only", () => {
+    expect(leavesAt(text, box, at(2), "ArrowUp")).toBe(20);
+    expect(leavesAt(text, box, at(4, true), "ArrowUp")).toBe(40);
+    expect(leavesAt(text, box, at(2), "ArrowDown")).toBeNull();
+    expect(leavesAt(text, box, at(6), "ArrowUp")).toBeNull();
+    expect(leavesAt(text, box, at(9), "ArrowDown")).toBe(10);
+    expect(leavesAt(text, box, at(10), "ArrowDown")).toBe(20);
+  });
+
+  it("keeps aiming at the column it came from", () => {
+    expect(leavesAt(text, box, { ...at(9), x: 40 }, "ArrowDown")).toBe(40);
+  });
+
+  it("enters on the first line from above and on the last from below, nearest to that", () => {
+    expect(enterAt(text, box, "ArrowDown", 30)).toEqual({ index: 3, upstream: false, x: 30 });
+    expect(enterAt(text, box, "ArrowDown", 90)).toEqual({ index: 4, upstream: true, x: 90 });
+    expect(enterAt(text, box, "ArrowUp", 10)).toEqual({ index: 9, upstream: false, x: 10 });
+    expect(enterAt(text, box, "ArrowUp", 90)).toEqual({ index: 10, upstream: false, x: 90 });
+  });
 });

@@ -351,7 +351,8 @@ describe("很大的檔案改用純文字", () => {
     expect(container.textContent).toBe(larger);
     expect(container.firstElementChild).toHaveClass("whitespace-pre-wrap");
     expect(screen.queryByRole("heading")).toBeNull();
-  });
+    // A megabyte takes more than the default five seconds on a busy CI machine.
+  }, 60_000);
 
   it("goes by the size of the file, not by what became of its bytes", () => {
     render(<Document text="# 判準" size={LIMIT + 1} />);

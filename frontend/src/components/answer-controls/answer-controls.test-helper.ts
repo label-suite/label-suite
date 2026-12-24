@@ -131,3 +131,30 @@ export function fingerTap(target: Element, { keeps = false } = {}): void {
   }
   fireEvent.click(target);
 }
+
+/**
+ * Three clicks in `text` as a browser plays them: the second selects the word
+ * [start, end), the third a paragraph that ends at the start of whatever comes
+ * after the text, where there is something.
+ */
+export function tripleClick(text: HTMLElement, start: number, end: number): void {
+  fireEvent.mouseUp(text, { detail: 1 });
+  const select = (from: [Node, number], to: [Node, number]) => {
+    const range = document.createRange();
+    range.setStart(...from);
+    range.setEnd(...to);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+  };
+  select(point(text, start), point(text, end));
+  fireEvent.mouseUp(text, { detail: 2 });
+  const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let after: Node | null = null;
+  for (let node = all.nextNode(); node !== null && after === null; node = all.nextNode()) {
+    if (text.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      if (!text.contains(node)) after = node;
+    }
+  }
+  select(point(text, 0), after === null ? [text, text.childNodes.length] : [after, 0]);
+  fireEvent.mouseUp(text, { detail: 3 });
+}

@@ -9,7 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.dataset.models import DatasetItem
-from app.modules.dataset.service import public_values, read_prefill, version_column_facts
+from app.modules.dataset.service import (
+    NumberText,
+    public_values,
+    read_prefill,
+    version_column_facts,
+)
 from tests.factories.datasets import SourceFile, import_dataset, import_draft, source_file
 from tests.integration.dataset.test_column_facts_stored import set_facts
 from tests.support.dataset_drafts import seal_draft
@@ -123,11 +128,40 @@ async def test_a_stored_number_is_read_as_a_number_and_not_as_its_spelling(
         "n": 1.1,
         "big": float(big),
         "map": [{"name": "a", "value": 3.0}, {"name": "b", "value": 4.5}],
-        "spans": [{"segment": 0, "start": 4.0, "end": 6.5, "label": "1"}],
+        "spans": [
+            {
+                "label": "1",
+                "text": None,
+                "segment": 0,
+                "utterance": None,
+                "start": 4.0,
+                "end": 6.5,
+            }
+        ],
         "label": "1.10",
     }
     assert type(values["n"]) is float
     assert type(values["label"]) is str
+
+
+def test_only_the_number_of_a_turn_keeps_its_spelling() -> None:
+    """``1e400`` is no number to compute with; a dimension of that name is one like any other."""
+    end = {"text": "a", "utterance": NumberText("007")}
+    span = {"start": NumberText("1"), "end": NumberText("2.50"), "label": "x"}
+
+    triples = read_prefill([{"e1": end, "rel": "r", "e2": {**end, "utterance": False}}])
+    spans = read_prefill([{**span, "utterance": NumberText("1e400")}])
+    scores = read_prefill({"utterance": NumberText("3")})
+
+    assert triples is not None and spans is not None and scores is not None
+    [triple] = triples.value
+    assert [triple[name]["utterance"] for name in ("first", "relation", "second")] == [
+        "007",
+        None,
+        "false",
+    ]
+    assert (spans.value[0]["utterance"], spans.value[0]["end"]) == ("1e400", 2.5)
+    assert scores.value == [{"name": "utterance", "value": 3.0}]
 
 
 async def test_half_a_character_goes_through_the_given_function(

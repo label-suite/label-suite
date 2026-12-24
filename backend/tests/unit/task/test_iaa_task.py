@@ -8,6 +8,7 @@ signal instead of waiting.
 import logging
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -21,10 +22,11 @@ from app.core.config import DatabaseSettings
 from app.modules.task import tasks
 from app.modules.task.iaa_calculation import COMPUTE_ROUND_IAA_TASK, IaaRound
 from app.modules.task.repository import IaaJobContext
-from app.modules.task.service import IaaOverdueOutcome, iaa_computation
+from app.modules.task.service import IaaOverdueOutcome, IaaRecomputeOutcome, iaa_computation
 from tests.support.iaa import iaa_lines, retry_delays, run_task, use_calculator, value, worker_app
 
 JOB = uuid.uuid4()
+BEGAN = datetime(2026, 12, 24, 8, 0, tzinfo=UTC)
 CONTEXT = IaaJobContext(
     submission_id=JOB,
     round=IaaRound(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()),
@@ -40,16 +42,20 @@ class _Jobs:
     def __init__(self, session: Session) -> None:
         pass
 
-    def start(self, *_: Any) -> bool:
+    def start(self, *_: Any, **__: Any) -> datetime:
+        return BEGAN
+
+    def is_held(self, *_: Any) -> bool:
         return True
 
     def context(self, *_: Any) -> IaaJobContext:
         return CONTEXT
 
-    def complete(self, *_: Any) -> bool:
+    def complete(self, *_: Any, **__: Any) -> bool:
         return True
 
-    def fail_job(self, submission_id: uuid.UUID, sources: Any, code: str, at: Any) -> bool:
+    def fail_attempt(self, _job: uuid.UUID, started_at: Any, code: str, _at: Any) -> bool:
+        assert started_at == BEGAN
         self.failures.append(code)
         return True
 
@@ -57,6 +63,7 @@ class _Jobs:
 @pytest.fixture
 def app(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[LabelSuiteCelery]:
     monkeypatch.setattr(iaa_computation, "IaaJobRepository", _Jobs)
+    monkeypatch.setattr(iaa_computation, "IaaAttemptRepository", _Jobs)
     monkeypatch.setattr(_Jobs, "failures", [])
     with worker_app(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "x.db")) as built:
         yield built
@@ -137,5 +144,30 @@ def test_the_daily_clean_up_keeps_no_result_never_retries_and_logs_two_counts(
     task.apply(throw=True)
 
     assert task.name == "app.modules.task.tasks.fail_overdue_iaa_jobs"
+    assert (task.ignore_result, task.max_retries) == (True, 0)
+    assert iaa_lines(caplog) == [f"INFO {line}"]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "line"),
+    [
+        (IaaRecomputeOutcome(queued=0, complete=True), "iaaRecompute queued=0 complete=true"),
+        (IaaRecomputeOutcome(queued=100, complete=False), "iaaRecompute queued=100 complete=false"),
+    ],
+)
+def test_requeuing_the_stand_in_keeps_no_result_never_retries_and_logs_two_counts(
+    app: LabelSuiteCelery,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    outcome: IaaRecomputeOutcome,
+    line: str,
+) -> None:
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr(tasks.IaaRecomputeService, "run", lambda self: outcome)
+    task = app.tasks[tasks.REQUEUE_STAND_IN_IAA_ROUNDS_TASK]
+
+    task.apply(throw=True)
+
+    assert task.name == "app.modules.task.tasks.requeue_stand_in_iaa_rounds"
     assert (task.ignore_result, task.max_retries) == (True, 0)
     assert iaa_lines(caplog) == [f"INFO {line}"]

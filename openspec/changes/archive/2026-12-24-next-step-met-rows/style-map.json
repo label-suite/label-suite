@@ -1,0 +1,108 @@
+{
+  "views": [
+    {
+      "name": "next step card in a trial round, desktop",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T014"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[驗收] 試標中只剩審核']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "met row",
+          "prototype": ".next-step-cond[data-status=met] >> nth=0",
+          "frontend": "[data-testid=next-step-card] li[data-status=met] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E-1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "met row, status word",
+          "prototype": ".next-step-cond[data-status=met] .next-step-cond-status >> nth=0",
+          "frontend": "li[data-status=met] [data-testid=condition-status] >> nth=0"
+        },
+        {
+          "name": "met row, condition",
+          "prototype": ".next-step-cond[data-status=met] .next-step-cond-label >> nth=0",
+          "frontend": "li[data-status=met] [data-testid=condition-label] >> nth=0"
+        },
+        {
+          "name": "unmet row, status word",
+          "prototype": ".next-step-cond[data-status=unmet] .next-step-cond-status >> nth=0",
+          "frontend": "li[data-status=unmet] [data-testid=condition-status] >> nth=0"
+        },
+        {
+          "name": "unmet row, value",
+          "prototype": ".next-step-cond[data-status=unmet] .next-step-cond-value >> nth=0",
+          "frontend": "li[data-status=unmet] [data-testid=condition-value] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E-1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "next step card in the official run, phone",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T014&status=official_run_in_progress"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[驗收] 正式標記中只剩審核']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "met row on a phone",
+          "prototype": ".next-step-cond[data-status=met] >> nth=0",
+          "frontend": "[data-testid=next-step-card] li[data-status=met] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E-1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "met row, condition on a phone",
+          "prototype": ".next-step-cond[data-status=met] .next-step-cond-label >> nth=0",
+          "frontend": "li[data-status=met] [data-testid=condition-label] >> nth=0"
+        }
+      ]
+    }
+  ]
+}

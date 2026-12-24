@@ -5,13 +5,13 @@
  */
 import { textLength } from "@/components/answer-controls/text-positions";
 
-import {
-  cutter,
-  type AnswerKind,
-  type StoredPart,
-  type StoredRelation,
-  type StoredValue,
+import type {
+  AnswerKind,
+  StoredPart,
+  StoredRelation,
+  StoredValue,
 } from "../answering/answer-values";
+import { cutter, segmentOf } from "../answering/dialogue-values";
 import type { OutputRules } from "../answering/read-prefill";
 
 /** What can be wrong; the meaning of each is in the API contract. */
@@ -31,7 +31,7 @@ export type AnswerErrorCode =
   | "text_mismatch"
   | "overlap"
   | "input_missing"
-  | "not_answerable_yet";
+  | "not_markable";
 
 /** One thing that is wrong. */
 export interface AnswerError {
@@ -55,7 +55,9 @@ export interface Entries {
 }
 
 /** Whether the keys of a place do not fit together, or it has no text, or not the place it needs. */
-function isMisshapen({ text, start, end }: StoredPart, needsPlace = false): boolean {
+function isMisshapen(part: StoredPart, needsPlace = false): boolean {
+  const { text, start, end, segment, utterance } = part;
+  if (utterance !== undefined && (utterance < 1 || segment !== undefined)) return true;
   if (text === "" || (start === undefined) !== (end === undefined)) return true;
   if (needsPlace && start === undefined) return true;
   return start !== undefined && end !== undefined && (start < 0 || start >= end);
@@ -67,17 +69,27 @@ function placeKey({ text, start, end, segment, utterance }: StoredPart): unknown
   return start === undefined ? [...where, text] : [...where, start, end];
 }
 
+/** The one key a place names its text with; none where the item has a single text. */
+const NAMED_BY = { segment: "segment", utterance: "utterance", text: null, none: null } as const;
+
 /** Says what is wrong with a piece's place; each text is measured and taken apart once. */
 function placeChecker(rules: OutputRules): (part: StoredPart) => AnswerErrorCode | null {
   const lengths = rules.texts.map(textLength);
   const cut = cutter(rules);
-  return ({ text, start, end, segment, utterance }) => {
-    if (utterance !== undefined) return "segment_missing";
-    if (start === undefined || end === undefined) return null;
+  const key = NAMED_BY[rules.places];
+  return (part) => {
+    const { text, start, end } = part;
+    // Without a place, a turn may be named all the same, and then has to be there.
+    if (start === undefined && part.utterance === undefined) return null;
+    const isNamed = (["segment", "utterance"] as const).every(
+      (each) => (part[each] !== undefined) === (each === key),
+    );
+    const segment = segmentOf(part, rules.places);
     const length = lengths[segment ?? 0];
-    if ((segment !== undefined) !== rules.isPair || length === undefined) return "segment_missing";
+    if (!isNamed || length === undefined) return "segment_missing";
+    if (start === undefined || end === undefined) return null;
     if (end > length) return "out_of_text";
-    return cut({ segment: segment ?? null, start, end }) === text ? null : "text_mismatch";
+    return cut({ segment, start, end }) === text ? null : "text_mismatch";
   };
 }
 
@@ -88,8 +100,8 @@ function overlaps(
 ): Fault[] {
   const inOrder = placed
     .flatMap((index) => {
-      const { segment = 0, start = 0, end = 0 } = spans[index] ?? {};
-      return [{ index, segment, start, end }];
+      const { utterance, segment = 0, start = 0, end = 0 } = spans[index] ?? {};
+      return [{ index, segment: utterance ?? segment, start, end }];
     })
     .sort((a, b) => a.segment - b.segment || a.start - b.start || a.index - b.index);
   const faults: Fault[] = [];
