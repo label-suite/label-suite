@@ -7,6 +7,7 @@ Interrupted runs on SQLite are in ``test_review_unit_migration_resume.py``.
 """
 
 import uuid
+from collections import Counter
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Any
@@ -18,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.modules.task.models import AnnotationReviewRevision, AnnotationReviewUnit
+from app.modules.task.review_distribution import WaitingUnit, distribute
 from tests.conftest import alembic_config, run_alembic
 from tests.integration.annotation_work_rows import WHEN
 from tests.integration.conftest import clear_accounts
@@ -158,6 +160,11 @@ async def test_what_was_submitted_before_is_shared_out_evenly(review_engine: Asy
     items = await trial.units()
     assert {items[(position, slot)] for position in (0, 2) for slot in (1, 2)} == {two[0]}
     assert {items[(position, slot)] for position in (1, 3) for slot in (1, 2)} == {two[1]}
+    # The application, starting from nothing, would give each of them as many.
+    for units, reviewers, by in ((shared, three, "unit"), (items, two, "item")):
+        waiting = [WaitingUnit(uuid.uuid4(), uuid.UUID(int=item)) for item, _ in sorted(units)]
+        given = distribute(waiting, reviewers, {}, {}, by=by)
+        assert Counter(units.values()) == Counter(given.values())
 
 
 async def test_who_cannot_take_work_gets_none(review_engine: AsyncEngine) -> None:
