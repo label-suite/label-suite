@@ -4276,76 +4276,22 @@
       "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
     },
     {
-      "id": "03-03-S459",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
-      "id": "03-03-S460",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
-      "id": "03-03-S461",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
-      "id": "03-03-S462",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
       "id": "03-03-S463",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
-      "id": "03-03-S464",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+      "status": "partial",
+      "issue": 1258,
+      "note": "#1414 verifies the two stages with the progress tab taken as open and the closed tab in unit tests (completion-conditions.test.ts); (1) and (2) on the screen wait for #1258, which opens the tab."
     },
     {
       "id": "03-03-S465",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
-      "id": "03-03-S466",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+      "status": "partial",
+      "issue": 1406,
+      "note": "#1414 verifies the rows with a minimum of 2 annotators (next-step-conditions.test.ts); a minimum of 1 annotator waits for #1406, which allows it."
     },
     {
       "id": "03-03-S467",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
-      "id": "03-03-S468",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
-      "id": "03-03-S469",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
-    },
-    {
-      "id": "03-03-S470",
-      "status": "moved",
-      "issue": 1414,
-      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+      "status": "partial",
+      "issue": 1258,
+      "note": "#1414 verifies (1) to (4) in the browser (next-step-links.spec.ts); (5), the link to the progress tab, waits for #1258, which opens the tab."
     },
     {
       "id": "04-02-S148",
