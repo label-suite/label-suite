@@ -16,11 +16,8 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from tests.factories.datasets import source_file
-from tests.support.annotation_workspace import add_workspace
-from tests.support.annotation_writes import ACTIONS, Action, Desk, add_desk, label, output, stored
+from tests.support.annotation_writes import ACTIONS, Action, add_desk, label, output, stored
 from tests.support.task_authz import assert_status
-from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
 
@@ -118,24 +115,4 @@ async def test_settings_that_are_missing_or_broken_take_no_answer(
         ("outputs", "settings_incomplete")
     ]
     assert "CANARY" not in json.dumps(body)
-    assert await stored(account_db) == before
-
-
-@each_action
-async def test_marks_in_a_conversation_have_to_wait(
-    client: httpx.AsyncClient, account_db: AsyncSession, action: Action
-) -> None:
-    turns = [{"who": "A", "text": "Ann met Bob."}]
-    file = source_file([{"id": f"r{n}", "text": turns} for n in range(2)], public=["id", "text"])
-    mine = await add_workspace(client, account_db, [file], outputs=("entity_recognition",))
-    run = await add_trial_round(account_db, mine.task.id, holders=[mine.member])
-    desk = Desk(mine, run, account_db)
-    before = await stored(account_db)
-
-    spans = {"spans": [{"label": "target", "text": "Ann", "start": 0, "end": 3}]}
-    body = assert_status(
-        await desk.send(action, output("entity_recognition", spans)), 400, "ANNOTATION_INVALID"
-    )
-
-    assert [each["code"] for each in body["errors"]] == ["not_answerable_yet"]
     assert await stored(account_db) == before

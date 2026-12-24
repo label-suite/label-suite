@@ -24,6 +24,26 @@ export interface LabelledSpan extends SpanRange {
   label: string;
 }
 
+/** A mark whose place is not known, as a prefilled entity may be: it is kept and listed, never drawn. */
+export interface UnplacedSpan {
+  /** The type's name. */
+  label: string;
+  /** The words it came with. */
+  text: string;
+  /** Which turn of a dialogue it is in, from 1, as it is stored; absent when not known. */
+  utterance?: number;
+  /** It has none. */
+  start?: undefined;
+}
+
+/** A mark of an answer, with a place or without. */
+export type ListedSpan = LabelledSpan | UnplacedSpan;
+
+/** Whether a mark says where it is. */
+export function isPlaced<Mark extends ListedSpan>(mark: Mark): mark is Mark & LabelledSpan {
+  return mark.start !== undefined;
+}
+
 /** True when two half-open ranges of the same text share a character. */
 export function rangesIntersect(a: SpanRange, b: SpanRange): boolean {
   return a.segment === b.segment && a.start < b.end && b.start < a.end;

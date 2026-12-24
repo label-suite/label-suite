@@ -31,7 +31,7 @@ import { nextStepConditions } from "./next-step-conditions";
 import { overviewModel } from "./overview-model";
 
 /** The groups as [title, [status, label, value][]]. */
-function groups(overview: TaskOverviewData): [string, string[][]][] {
+function groups(overview: TaskOverviewData): [string, (string | undefined)[][]][] {
   return nextStepConditions(overview, zhText).map((group) => [
     group.title,
     group.items.map((item) => [item.status, item.label, item.value]),

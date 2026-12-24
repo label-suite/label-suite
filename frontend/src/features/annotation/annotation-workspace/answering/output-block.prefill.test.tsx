@@ -37,15 +37,18 @@ const span = (start: number, end: number, segment: number | null = null, label =
   start,
   end,
   label,
+  text: null,
+  utterance: null,
 });
 const spans = (...value: ReturnType<typeof span>[]): Value => ({ shape: "spans", value });
 const part = (start: number, end: number, segment: number | null = null) => ({
   text: "CANARY-part",
   position: { segment, start, end },
+  utterance: null,
 });
 const triple = (first: ReturnType<typeof part>, second: ReturnType<typeof part>) => ({
   first,
-  relation: { text: "關係", position: null },
+  relation: { text: "關係", position: null, utterance: null },
   second,
   relationType: null,
 });
@@ -211,9 +214,9 @@ describe("不合法的預填不帶入", () => {
       prefills: [given(SEQUENCE, spans(span(18, 25), span(0, 2), span(4, 5, null, "x")))],
     });
     const item = answerItem(fields, []);
-    const { texts, isPair, dimensions } = rulesOf(SEQUENCE, item);
+    const { texts, places, dimensions } = rulesOf(SEQUENCE, item);
 
-    expect(checkOutput({ ...answer(SEQUENCE.key), texts, isPair, dimensions })).toEqual({
+    expect(checkOutput({ ...answer(SEQUENCE.key), texts, places, dimensions })).toEqual({
       answered: true,
       problems: [],
     });

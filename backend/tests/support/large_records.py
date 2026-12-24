@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
+    AnnotationReviewUnit,
     TaskAnnotationAssignment,
     TaskRunItem,
 )
@@ -65,7 +66,8 @@ async def add_large_records(
     *,
     history: bool = True,
 ) -> None:
-    """Let everybody work on a run nobody touched yet, and commit; each did one thing per item.
+    """Let everybody work on a run nobody touched yet, and commit; each did one thing per item, and
+    nobody has the reviews.
 
     Args:
         db: The session; committed.
@@ -79,6 +81,7 @@ async def add_large_records(
             TaskAnnotationAssignment.id,
             TaskAnnotationAssignment.task_id,
             TaskAnnotationAssignment.assignee_membership_id,
+            TaskAnnotationAssignment.dataset_item_id,
             TaskRunItem.list_position,
         )
         .join(
@@ -107,7 +110,23 @@ async def add_large_records(
                 "saved_at": WHEN,
                 "submitted_at": WHEN if status == "submitted" else None,
             }
-            for slot, task_id, holder, _, status in touched
+            for slot, task_id, holder, _, _, status in touched
+        ),
+    )
+    await write_rows(
+        db,
+        AnnotationReviewUnit,
+        (
+            {
+                "assignment_id": slot,
+                "task_id": task_id,
+                "run_id": run_id,
+                "dataset_item_id": item,
+                "reviewer_membership_id": None,
+                "review_version": 0,
+            }
+            for slot, task_id, _, item, _, status in touched
+            if status == "submitted"
         ),
     )
     told = touched if history else []
@@ -128,7 +147,7 @@ async def add_large_records(
                 "result_snapshot": _ANSWER if status == "submitted" else None,
                 "occurred_at": WHEN,
             }
-            for slot, task_id, holder, _, status in told
+            for slot, task_id, holder, _, _, status in told
         ),
     )
     await db.commit()

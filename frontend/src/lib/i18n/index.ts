@@ -11,10 +11,11 @@
  * design 決策 9) and `taskDetail` (Task Detail; task-detail-overview design
  * D10), `annotationList` (the annotation list; annotation-list-shell
  * ui-design §字面), `annotationWorkspace` (the annotation workspace;
- * annotation-workspace-open ui-design §字面) and `answerControls` (the answer
- * controls New Task, Task Detail and the workspace share) are loaded at start-up and ship
- * in the production bundle (sidebar-nav D10); with the three development
- * namespaces that makes fifteen. The words the two annotation pages share
+ * annotation-workspace-open ui-design §字面), `answerControls` (the answer
+ * controls New Task, Task Detail and the workspace share) and `listControls`
+ * (the filter buttons and the sorting every list shares; list-controls design
+ * D5) are loaded at start-up and ship in the production bundle (sidebar-nav
+ * D10); with the three development namespaces that makes sixteen. The words the two annotation pages share
  * are in `common`, under `annotation`.
  * Output type, category and input type names are not here: they come from the
  * backend's output type catalog and task creation options (Hard Rule 5). Development page
@@ -40,6 +41,7 @@ import enAppShell from "./locales/en/appShell.json";
 import enAuth from "./locales/en/auth.json";
 import enCommon from "./locales/en/common.json";
 import enDashboard from "./locales/en/dashboard.json";
+import enListControls from "./locales/en/listControls.json";
 import enProfile from "./locales/en/profile.json";
 import enTaskDetail from "./locales/en/taskDetail.json";
 import enTaskList from "./locales/en/taskList.json";
@@ -52,6 +54,7 @@ import zhTWAppShell from "./locales/zh-TW/appShell.json";
 import zhTWAuth from "./locales/zh-TW/auth.json";
 import zhTWCommon from "./locales/zh-TW/common.json";
 import zhTWDashboard from "./locales/zh-TW/dashboard.json";
+import zhTWListControls from "./locales/zh-TW/listControls.json";
 import zhTWProfile from "./locales/zh-TW/profile.json";
 import zhTWTaskDetail from "./locales/zh-TW/taskDetail.json";
 import zhTWTaskList from "./locales/zh-TW/taskList.json";
@@ -94,7 +97,8 @@ function applyDocumentLanguage(language: AppLanguage): void {
 /**
  * Initialises the i18n instance with the `common`, `auth`, `appShell`,
  * `dashboard`, `profile`, `admin`, `taskList`, `taskNew`, `taskDetail`,
- * `annotationList`, `annotationWorkspace` and `answerControls` namespaces, in the remembered language, and sets `<html lang>` to match.
+ * `annotationList`, `annotationWorkspace`, `answerControls` and `listControls` namespaces, in
+ * the remembered language, and sets `<html lang>` to match.
  */
 export function initI18n(): I18nInstance {
   const language = readStoredLanguage();
@@ -115,6 +119,7 @@ export function initI18n(): I18nInstance {
       "annotationList",
       "annotationWorkspace",
       "answerControls",
+      "listControls",
     ],
     defaultNS: "common",
     resources: {
@@ -131,6 +136,7 @@ export function initI18n(): I18nInstance {
         annotationList: zhTWAnnotationList,
         annotationWorkspace: zhTWAnnotationWorkspace,
         answerControls: zhTWAnswerControls,
+        listControls: zhTWListControls,
       },
       en: {
         common: enCommon,
@@ -145,6 +151,7 @@ export function initI18n(): I18nInstance {
         annotationList: enAnnotationList,
         annotationWorkspace: enAnnotationWorkspace,
         answerControls: enAnswerControls,
+        listControls: enListControls,
       },
     },
     initAsync: false,

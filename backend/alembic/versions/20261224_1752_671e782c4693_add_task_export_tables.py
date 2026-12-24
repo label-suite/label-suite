@@ -20,7 +20,7 @@ This revision depends on its parent only through the referenced tables, so it ca
 Data loss: none on upgrade, and none on downgrade, which stops instead.
 
 Revision ID: 671e782c4693
-Revises: d8b4f6a21c95
+Revises: e5a8c1d74f20
 Create Date: 2026-12-24 17:52:40.455607
 """
 
@@ -34,7 +34,7 @@ from alembic import context, op
 
 # revision identifiers, used by Alembic.
 revision: str = "671e782c4693"
-down_revision: str | Sequence[str] | None = "d8b4f6a21c95"
+down_revision: str | Sequence[str] | None = "e5a8c1d74f20"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

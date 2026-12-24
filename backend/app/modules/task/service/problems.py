@@ -144,7 +144,7 @@ ANSWER_PROBLEM_MESSAGES: Mapping[AnswerErrorCode, str] = {
     "text_mismatch": "The text is not the one at this position",
     "overlap": "Overlaps another span",
     "input_missing": "The item has no content in one of its two parts",
-    "not_answerable_yet": "Marking a conversation is not possible yet",
+    "not_markable": "Nothing can be marked in this item",
 }
 """The fixed English message of each code of an annotator's answer."""
 

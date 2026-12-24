@@ -39,6 +39,10 @@ class WholeColumn(Protocol):
     def objects(self) -> bool:
         """Whether some value is a list with an object in it."""
 
+    @property
+    def unplaced(self) -> bool:
+        """Whether it holds only entities, some of which have no place."""
+
 
 def _takes(entry: OutputSettingsEntry, shape: str) -> bool:
     shapes = frozenset(entry.prefill.shapes) if entry.prefill is not None else frozenset[str]()
@@ -73,6 +77,8 @@ def prefill_sources(
     config: StoredSettings,
     facts: Mapping[str, WholeColumn],
     declarations: Mapping[str, OutputSettingsEntry],
+    *,
+    unplaced: frozenset[str],
 ) -> Mapping[str, str]:
     """Return the column each output type is prefilled from, in the order of the settings.
 
@@ -80,6 +86,9 @@ def prefill_sources(
         config: The settings frozen for the cycle.
         facts: The public columns of the whole dataset version; none when it was not counted.
         declarations: Every output type that is declared.
+        unplaced: The output types whose marks may lack a place (``unplaced_spans``). In a
+            dialogue the page can tell where such an entity is, so there a declared column of
+            them is taken.
 
     Returns:
         One entry per output type that has a column which fits it alone, has a value in every
@@ -101,12 +110,28 @@ def prefill_sources(
             continue
         # A declared column counts alone: when it may not be used, nothing takes its place.
         sources.pop(key, None)
-        is_shown = roles.get(declared) in ("input", "evidence")
-        if is_shown and declared in facts and _takes(chosen[key], facts[declared].shape):
+        if declared not in facts or not _may_be_declared(config, declared):
+            continue
+        column = facts[declared]
+        may_lack = config.thread_field_map is not None and not config.item_names
+        is_unplaced = may_lack and column.unplaced and key in unplaced
+        if is_unplaced or _takes(chosen[key], column.shape):
             sources[key] = declared
     return {
         key: sources[key] for key in chosen if key in sources and _is_usable(facts[sources[key]])
     }
+
+
+def _may_be_declared(config: StoredSettings, column: str) -> bool:
+    """Return whether the annotator sees the whole column.
+
+    Of the dialogue they see only what the settings point at; entities taken from its turns
+    would show another member (Hard Rule 6).
+    """
+    thread = config.thread_field_map
+    if thread is not None and thread["column"] == column:
+        return False
+    return config.field_roles.get(column) in ("input", "evidence")
 
 
 def _is_usable(column: WholeColumn) -> bool:

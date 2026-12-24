@@ -1,8 +1,5 @@
-import { Info } from "lucide-react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-
-import { Alert, AlertDescription } from "@/components/ui/alert";
 
 import type { ItemReading } from "../annotation-workspace-cache";
 import { QuestionCard } from "../question-card";
@@ -13,7 +10,7 @@ import type { AnswerWrites } from "../submission/use-answer-writes";
 import { useOpenAnswer } from "../submission/use-open-answer";
 import { AnnotationCard } from "./annotation-card";
 import { answerItem, type OutputType } from "./answer-blocks";
-import { canAnswer, questionParts } from "./output-controls";
+import { questionParts } from "./output-controls";
 
 /** Props of {@link ItemAnswering}. */
 export interface ItemAnsweringProps {
@@ -81,7 +78,6 @@ function useNote(
  */
 export function ItemAnswering(props: ItemAnsweringProps) {
   const { reading, confirmed, outputs, itemNames, position, writes, buttons, titleRef } = props;
-  const { t } = useTranslation("annotationWorkspace");
   const { fields, answer: stored, datasetItemId } = reading.data;
   const item = useMemo(() => answerItem(fields, itemNames), [fields, itemNames]);
   const open = useOpenAnswer({
@@ -125,15 +121,9 @@ export function ItemAnswering(props: ItemAnsweringProps) {
         <QuestionCard
           fields={fields}
           itemNames={itemNames}
-          {...questionParts(outputs, item)}
+          {...questionParts(outputs)}
           titleRef={titleRef}
         />
-        {canAnswer(outputs, item) ? null : (
-          <Alert variant="info" role="note" data-testid="ws-read-only-note">
-            <Info aria-hidden="true" />
-            <AlertDescription>{t("question.readOnly")}</AlertDescription>
-          </Alert>
-        )}
         <AnnotationCard
           ref={card}
           outputs={outputs}

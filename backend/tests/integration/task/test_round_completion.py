@@ -324,7 +324,7 @@ async def test_excluding_everything_ends_the_round(
     assert state.ended_at is not None
 
 
-class UnreadableReviews:
+class UnreadableReviews(FixedReviews):
     """A review source that fails."""
 
     async def counts(self, *_: Any) -> ReviewCounts:

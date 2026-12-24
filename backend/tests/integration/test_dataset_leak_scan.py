@@ -62,6 +62,7 @@ from tests.support.leak_scene import (
     marked_task,
     plain_task,
     read_guideline,
+    read_pages,
     shape_of,
     target_of,
 )
@@ -363,16 +364,15 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
         assert found_in(said(refused), secrets) == []
 
 
+@pytest.mark.parametrize("talks", [False, True], ids=["a text", "a dialogue"])
 async def test_an_assigned_annotator_reads_their_pages_like_any_other(
-    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
+    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch, talks: bool
 ) -> None:
     """Scenario: 全部端點的掃描涵蓋這三個: the annotation list and the workspace of a task with a
-    test set answer an assigned annotator, with the keys of a task without one (#773, #1279). The
-    answers of both start with a column of the dataset (#778), and both take a draft and a
-    submission (#1317), after the instructions and their file were read (#1280)."""
-    marked = await marked_task(scene.owner, db, prefilled=True)
-    shapes = []
-    for task in (marked, await plain_task(scene.owner, db)):
+    test set answer an assigned annotator, with the keys of a task without one. The answers of both
+    start with a column of the dataset, and both take a draft and a submission (#1317, #1318)."""
+    marked, shapes = await marked_task(scene.owner, db, talks=talks, prefilled=True), []
+    for task in (marked, await plain_task(scene.owner, db, talks=talks)):
         email = f"{task.id.hex}@example.com"
         caller = await sign_in(http, db, email, Role(task.id, "annotator"))
         # Every item goes to all four annotators, so the caller has one.
@@ -380,13 +380,12 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
         await published(task)
         target = await target_of(db, task, email)
         scan = Scan(caller, db, watch.engine)
-        told = {}
-        for operation in operations(DOCUMENT):
-            if operation.id in PAGES_OF_ANNOTATORS:
-                body = await scan.call(operation, target, await CALLS[operation.id](target))
-                told[operation.id] = json.loads(body)["data"]
+        told = await read_pages(scan, target)
         await read_guideline(scan, target, told)
         await annotate(scan, target, told)
+        # Now the item has a reviewer, whom none of the pages may tell of.
+        await read_pages(scan, target)
+        assert scan.reviewers
         assert set(scan.statuses.values()) == {200}
         assert scan.leaks == []
         assert set(told) == PAGES_OF_ANNOTATORS | {*WRITES_OF_ANNOTATORS, CONFIRMING}
@@ -396,9 +395,10 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
             assert told[counted]["itemCount"] == 1
         question = told["getAnnotationWorkspaceItem"]
         [field], [prefill] = question["fields"], question["prefills"]
-        assert (field["text"] != "", prefill["value"]["value"]) == (True, "positive")
-        assert PREFILLED not in json.dumps(told)
-        assert told["listAnnotationWorkspaceItems"]["items"][0]["summary"] == field["text"]
+        shown = field["turns"][0]["text"] if talks else field["text"]
+        assert (shown != "", prefill["value"]["value"]) == (True, "positive")
+        assert PREFILLED not in (whole := json.dumps(told)) and "CANARY" not in whole
+        assert told["listAnnotationWorkspaceItems"]["items"][0]["summary"] == shown
         shapes.append(shape_of(told))
 
     assert shapes[0] == shapes[1]

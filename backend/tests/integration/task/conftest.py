@@ -26,6 +26,8 @@ from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
+    AnnotationReviewRevision,
+    AnnotationReviewUnit,
     Submission,
     Task,
     TaskAnnotationAssignment,
@@ -46,6 +48,7 @@ from app.modules.task.models import (
     TaskSampleSnapshot,
     TaskTrialRound,
 )
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.output_types import get_output_type_catalog
 from app.modules.task.service.dataset_sources import get_dataset_item_source
 from tests.conftest import run_alembic
@@ -59,6 +62,9 @@ from tests.support.resend import FakeResend
 TASK_TABLES = (
     TaskExportRun,
     TaskExport,
+    AnnotationReviewRevision,
+    AnnotationReviewDraft,
+    AnnotationReviewUnit,
     TaskAnnotationExclusion,
     AnnotationHistoryEvent,
     AnnotationRecord,

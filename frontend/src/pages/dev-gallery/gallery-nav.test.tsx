@@ -36,7 +36,9 @@ const LINKS = [
   ["Breadcrumb", "#breadcrumb"],
   ["Content Tabs", "#content-tabs"],
   ["List Toolbar", "#list-toolbar"],
+  ["List Filter", "#list-filter"],
   ["Data Table", "#data-table"],
+  ["Sortable Table Head", "#sort-head"],
   ["Pagination", "#pagination"],
   ["無權限與找不到", "#blocked"],
   ["追蹤碼", "#trace-id"],
@@ -76,7 +78,7 @@ afterEach(() => {
 });
 
 describe("gallery nav", () => {
-  it("is a nav named 元件目錄 with the eyebrow and twenty-eight section links", () => {
+  it("is a nav named 元件目錄 with the eyebrow and thirty section links", () => {
     openAt("/dev/gallery");
 
     const nav = screen.getByRole("navigation", { name: "元件目錄" });
@@ -94,14 +96,14 @@ describe("gallery nav", () => {
 
     expect(screen.getByRole("link", { name: "Badge" })).toHaveAttribute("aria-current");
     expect(currentLinks()).toEqual(["Badge"]);
-    expect(navLinks()).toHaveLength(28);
-    expect(navLinks().filter((link) => !link.hasAttribute("aria-current"))).toHaveLength(27);
+    expect(navLinks()).toHaveLength(30);
+    expect(navLinks().filter((link) => !link.hasAttribute("aria-current"))).toHaveLength(29);
   });
 
   it("marks the 無權限與找不到 link at #blocked, and it points at the section of that name", () => {
     openAt("/dev/gallery#blocked");
 
-    expect(navLinks()).toHaveLength(28);
+    expect(navLinks()).toHaveLength(30);
     expect(currentLinks()).toEqual(["無權限與找不到"]);
     const target = document.getElementById("blocked");
     expect(target?.tagName).toBe("SECTION");
@@ -111,7 +113,7 @@ describe("gallery nav", () => {
   it("目錄有指向追蹤碼的錨點: marks 追蹤碼 at #trace-id, between 無權限與找不到 and Token 對照", () => {
     openAt("/dev/gallery#trace-id");
 
-    expect(navLinks()).toHaveLength(28);
+    expect(navLinks()).toHaveLength(30);
     expect(currentLinks()).toEqual(["追蹤碼"]);
     const names = navLinks().map((link) => link.textContent);
     expect(names.indexOf("追蹤碼")).toBe(names.indexOf("無權限與找不到") + 1);
@@ -124,7 +126,7 @@ describe("gallery nav", () => {
   it("marks the Metric link at #metric, between Card and Separator, pointing at that section", () => {
     openAt("/dev/gallery#metric");
 
-    expect(navLinks()).toHaveLength(28);
+    expect(navLinks()).toHaveLength(30);
     expect(currentLinks()).toEqual(["Metric"]);
     const names = navLinks().map((link) => link.textContent);
     expect(names.indexOf("Metric")).toBe(names.indexOf("Card") + 1);
@@ -140,7 +142,7 @@ describe("gallery nav", () => {
       const id = name.toLowerCase();
       openAt(`/dev/gallery#${id}`);
 
-      expect(navLinks()).toHaveLength(28);
+      expect(navLinks()).toHaveLength(30);
       expect(currentLinks()).toEqual([name]);
       const names = navLinks().map((link) => link.textContent);
       // Between Dialog and Skeleton · Empty, Popover then Toast, next to each other.
@@ -162,13 +164,28 @@ describe("gallery nav", () => {
     (name, id, before) => {
       openAt(`/dev/gallery#${id}`);
 
-      expect(navLinks()).toHaveLength(28);
+      expect(navLinks()).toHaveLength(30);
       expect(currentLinks()).toEqual([name]);
       const names = navLinks().map((link) => link.textContent);
       expect(names.indexOf(name)).toBe(names.indexOf(before) + 1);
       const target = document.getElementById(id);
       expect(target?.tagName).toBe("SECTION");
       expect(screen.getByRole("region", { name })).toBe(target);
+    },
+  );
+
+  it.each([
+    ["List Filter", "list-filter", "List Toolbar"],
+    ["Sortable Table Head", "sort-head", "Data Table"],
+  ])(
+    "目錄有指向兩種列表控制項的錨點: marks %s at #%s, right after %s, pointing at that section",
+    (name, id, before) => {
+      openAt(`/dev/gallery#${id}`);
+
+      expect(currentLinks()).toEqual([name]);
+      const names = navLinks().map((link) => link.textContent);
+      expect(names.indexOf(name)).toBe(names.indexOf(before) + 1);
+      expect(screen.getByRole("region", { name })).toBe(document.getElementById(id));
     },
   );
 
@@ -181,9 +198,9 @@ describe("gallery nav", () => {
     (name, id, before) => {
       openAt(`/dev/gallery#${id}`);
 
-      expect(navLinks()).toHaveLength(28);
+      expect(navLinks()).toHaveLength(30);
       expect(currentLinks()).toEqual([name]);
-      expect(navLinks().filter((link) => !link.hasAttribute("aria-current"))).toHaveLength(27);
+      expect(navLinks().filter((link) => !link.hasAttribute("aria-current"))).toHaveLength(29);
       const names = navLinks().map((link) => link.textContent);
       expect(names.indexOf(name)).toBe(names.indexOf(before) + 1);
       const target = document.getElementById(id);

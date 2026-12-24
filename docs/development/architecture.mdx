@@ -297,7 +297,7 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 | 結果保留 | result backend 留 24 小時 |
 | 收工寬限 | `worker` 的 `stop_grace_period` 大於 300 秒（`backend` 不適用這個值，見 [§部署與維運](#部署與維運)）；Celery 維持 warm shutdown，不設 `task_acks_late` |
 
-`worker` 與 `backend` 共用同一個 image，所以 NLP 評估套件（`krippendorff`、`seqeval`、`scipy`）要宣告在 `pyproject.toml` 裡。
+`worker` 與 `backend` 共用同一個 image，worker 用到的套件要宣告在 `pyproject.toml` 裡。試標 IAA 的算法只用標準函式庫，見[後端模組 §試標 IAA 計算](../diagrams/architecture/backend-modules.mdx#試標-iaa-計算)。
 
 重試三次代表寫結果那一步會跑不只一次：背景計算的結果表要有「一份輸入最多一份結果」的唯一鍵，寫入用各 dialect 的 `on_conflict` 做 upsert，不先刪後寫（[ADR-003 的 D10](adr/003-backend-architecture.mdx#d10-背景計算的結果寫入做成冪等)）。
 :::

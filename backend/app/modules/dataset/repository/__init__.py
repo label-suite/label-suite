@@ -25,7 +25,10 @@ from app.modules.dataset.repository.public_contents import (
     PublicRow,
     SourceFacts,
 )
-from app.modules.dataset.repository.public_items import PublicItemRepository
+from app.modules.dataset.repository.public_items import (
+    PublicItemRepository,
+    SyncPublicItemRepository,
+)
 from app.modules.dataset.repository.stored_references import StoredReferenceRepository
 from app.modules.dataset.repository.versions import (
     DatasetVersionRepository,
@@ -57,6 +60,7 @@ __all__ = [
     "PublicUpdate",
     "SealingBatchRow",
     "VersionFacts",
+    "SyncPublicItemRepository",
     "VersionRow",
     "is_sealed",
 ]

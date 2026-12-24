@@ -2,7 +2,8 @@
  * The single entry point to day.js (frontend-agent-rules F10, design D12).
  *
  * Server instants are shown in the viewer's device time zone; no time zone is
- * hard-coded here.
+ * hard-coded here. A calendar day (`YYYY-MM-DD`) is not an instant: it is
+ * counted at midnight UTC, so no time zone can move it by a day.
  */
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
@@ -85,4 +86,42 @@ export function formatLocalMonthDayTime(value: string, timeZone?: string): strin
     .utc(value)
     .tz(timeZone ?? deviceTimeZone())
     .format("MM/DD HH:mm");
+}
+
+/** The day it is on the device, as `YYYY-MM-DD`. */
+export function deviceToday(): string {
+  return formatLocalDate(new Date().toISOString());
+}
+
+/** The calendar day `count` days after `day`, before it when negative. */
+export function addDays(day: string, count: number): string {
+  return dayjs.utc(day).add(count, "day").format("YYYY-MM-DD");
+}
+
+/** The same day `count` months later, or that month's last day where it has no such day. */
+export function addMonths(day: string, count: number): string {
+  return dayjs.utc(day).add(count, "month").format("YYYY-MM-DD");
+}
+
+/** What a calendar needs to know to draw one month. */
+export interface CalendarMonth {
+  /** The year. */
+  year: number;
+  /** The month, 1 to 12. */
+  month: number;
+  /** The weekday its first day is on, Sunday being 0. */
+  firstWeekday: number;
+  /** How many days it has. */
+  days: number;
+}
+
+/** The month the calendar day `day` is in. */
+export function monthOf(day: string): CalendarMonth {
+  const first = dayjs.utc(day).startOf("month");
+  return {
+    year: first.year(),
+    month: first.month() + 1,
+    firstWeekday: first.day(),
+    days: first.daysInMonth(),
+  };
 }

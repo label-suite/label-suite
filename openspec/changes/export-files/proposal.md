@@ -55,7 +55,7 @@
 ## Impact
 
 - **後端**：`backend/app/modules/task/` 新增匯出的 router、service、repository、model 與檔案處理；`backend/app/core/` 新增 `upload_sweep.py` 與 `upload_health.py`，`audit_registry.py` 加三個動作；`backend/app/main.py` 建立核對的名額；`backend/app/worker.py` 加一支每日工作；`backend/app/modules/dataset/service/orphan_files.py` 改呼叫共用的清理。
-- **資料庫**：一個新的 Alembic revision，接在 `main` 目前的 head `d8b4f6a21c95` 之後，實作前重看實際的 head。
+- **資料庫**：一個新的 Alembic revision，接在 `e5a8c1d74f20`（#1327）之後，實作前重看實際的 head。
 - **API**：新增 `GET /api/v1/tasks/{taskId}/task-export-files/{exportId}` 與八個 `TASK_EXPORT_*` 錯誤碼，其中 `TASK_EXPORT_CONFLICT` 留給 #1260 的端點。成功時回檔案本身，不包 envelope。
 - **前端**：只重產 `frontend/src/api/generated/`。#1260 使用之前要先讓 `frontend/src/api/mutator.ts` 接受這種檔案，並給下載較長的時間。
 - **部署**：不加服務、設定或套件。匯出檔放在既有的 uploads volume，需要的空間是 30 日內全部匯出檔的大小。正式層的備份只含資料庫，還原之後記錄還在而檔案不在時，下載會得到「檔案驗證未通過」。兩件事都寫進部署文件。

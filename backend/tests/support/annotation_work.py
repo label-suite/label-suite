@@ -33,6 +33,7 @@ from app.modules.task.models import (
 from app.modules.task.work_states import AnnotationRecordStatus
 from tests.factories.datasets import stored_items
 from tests.support.bound_dataset import write_dataset
+from tests.support.review_units import pending_unit
 
 __all__ = [
     "WHEN",
@@ -242,7 +243,7 @@ async def add_record(
     answer: str = "draft",
     at: datetime = WHEN,
 ) -> uuid.UUID:
-    """Write and commit one record of a slot.
+    """Write and commit one record of a slot, and the review unit of a submitted one.
 
     Args:
         db: The test session; committed.
@@ -270,6 +271,8 @@ async def add_record(
         abandoned_at=at if status == "abandoned" else None,
     )
     db.add(row)
+    if status == "submitted":
+        db.add(pending_unit(await db.get_one(TaskAnnotationAssignment, assignment_id)))
     await db.commit()
     return row.id
 

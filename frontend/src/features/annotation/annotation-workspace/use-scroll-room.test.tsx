@@ -30,3 +30,18 @@ it("is as high as the element and what is under it, and goes with it", () => {
   render(<Row end="top" />);
   expect(room("top")).toBe("301px");
 });
+
+it("keeps what is said about a selection in a dialogue 8px above the row", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 100, 76.5),
+  );
+  const tray = () => document.documentElement.style.getPropertyValue("--selection-tray-bottom");
+  const { unmount } = render(<Row end="top" />);
+  expect(tray()).toBe("");
+  unmount();
+
+  const row = render(<Row end="bottom" />);
+  expect(tray()).toBe("calc(213px + var(--space-sm))");
+  row.unmount();
+  expect(tray()).toBe("");
+});

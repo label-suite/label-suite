@@ -7,10 +7,8 @@ is done and every answer kept, in the order it came: nothing here sorts before i
 """
 
 import io
-import json
 import logging
 import re
-import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -23,9 +21,9 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings
-from app.modules.task.schemas import ANNOTATION_REQUEST_MAX_BYTES
 from tests.factories.datasets import SourceFile, source_file
-from tests.support.annotation_list import ok_data, set_task
+from tests.support.annotation_list import ok_data
+from tests.support.annotation_refusals import refused_writes
 from tests.support.annotation_workspace import QUEUE, part_path
 from tests.support.annotation_world import RECORDS, SPARE, World, annotation_world, world_records
 from tests.support.annotation_writes import (
@@ -33,14 +31,11 @@ from tests.support.annotation_writes import (
     NOBODYS,
     Action,
     output,
-    put,
     send_write,
     served_at,
     write_body,
-    write_path,
 )
 from tests.support.leak_scan import forbidden_statement, sent_statements
-from tests.support.task_list import set_task_cell
 from tests.support.workspace_answers import plain
 
 pytestmark = pytest.mark.integration
@@ -121,25 +116,10 @@ class Visit:
 
     async def refusals(self, engine: AsyncEngine, item: str) -> None:
         """Come to every refusal that does not depend on the item."""
-        browser, task_id = self.world.people[self.person], self.world.task_id
-        for action in ACTIONS:
-            path = write_path(task_id, item, action)
-            nowhere = write_path(task_id, uuid.UUID(int=1317), action)
-            large = b" " * (ANNOTATION_REQUEST_MAX_BYTES + 1)
-            self._keep(f"{action}: forged", await put(browser, path, b"{}", csrf=False))
-            self._keep(f"{action}: too large", await put(browser, path, large))
-            self._keep(f"{action}: unreadable", await put(browser, path, b"{"))
-            good = json.dumps(write_body([_label("good")]))
-            self._keep(f"{action}: nowhere", await put(browser, nowhere, good))
-        await set_task(self.world.db, task_id, status="waiting_iaa_confirmation")
-        for action in ACTIONS:
-            revision = (await self.read(item, "the round is over"))["answer"]["revision"]
-            await self.write(item, action, "the round is over", _label("good"), revision)
-        await set_task(self.world.db, task_id, status="dry_run_in_progress")
-        await set_task_cell(engine, "annotator", "annotation.annotate", False)
-        for action in ACTIONS:
-            await self.write(item, action, "the cell is off", _label("good"), NOBODYS)
-        await set_task_cell(engine, "annotator", "annotation.annotate", True)
+        for what, response in await refused_writes(
+            self.world, engine, self.person, item, [_label("good")]
+        ):
+            self._keep(what, response)
 
 
 async def _visit(app: FastAPI, world: World, engine: AsyncEngine, person: str) -> Visit:
@@ -213,6 +193,7 @@ async def test_an_annotator_writes_and_reads_the_same_with_and_without_a_test_se
     assert {said[:3] for each in told.values() for _, said in each} == {
         "200",
         "400",
+        "401",
         "403",
         "404",
         "409",

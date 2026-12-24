@@ -107,6 +107,7 @@ from app.modules.dataset.service.source import version_item_ids
 from app.modules.task.guideline_attachments import guideline_scope
 from app.modules.task.models import (
     AnnotationRecord,
+    AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
@@ -598,7 +599,8 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
 
     ``--member`` keeps the slots of one account and ``--item`` those of the named items,
     ``--status draft`` stores them as saved and not submitted, and ``--at`` is the time they
-    were saved or submitted (now by default).
+    were saved or submitted (now by default). A submitted one gets its review unit, as a real
+    submission does, but no reviewer; the next real submission of the run hands it out.
     """
     task = await _task(db, args.task)
     held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
@@ -625,6 +627,15 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
                 submitted_at=now if submitted else None,
             )
         )
+        if submitted:
+            db.add(
+                AnnotationReviewUnit(
+                    assignment_id=slot.id,
+                    task_id=slot.task_id,
+                    run_id=slot.task_run_id,
+                    dataset_item_id=slot.dataset_item_id,
+                )
+            )
     await db.commit()
     return {
         "id": args.task,

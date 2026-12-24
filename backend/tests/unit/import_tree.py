@@ -87,6 +87,11 @@ SETTINGS_UPDATE_EXEMPTION = (
 ITEM_TEXTS_EXEMPTION = "app.modules.task.service.item_texts -> app.modules.dataset.service"
 """A cross-module import ``pyproject.toml`` lets through (#773, ADR-003 D12)."""
 
+IAA_TEXT_LENGTHS_EXEMPTION = (
+    "app.modules.task.service.iaa_text_lengths -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1419, ADR-003 D12)."""
+
 DATASET_EXEMPTIONS = {
     TASK_CREATE_EXEMPTION: "#1199",
     DATASET_LINEAGE_EXEMPTION: "#1199",
@@ -96,6 +101,7 @@ DATASET_EXEMPTIONS = {
     DATASET_UPDATE_EXEMPTION: "#1200",
     SETTINGS_UPDATE_EXEMPTION: "#1200",
     ITEM_TEXTS_EXEMPTION: "#773",
+    IAA_TEXT_LENGTHS_EXEMPTION: "#1419",
 }
 """Every import of the dataset module by the task module that is let through, in the order of
 ``pyproject.toml``, and the issue its comment names."""

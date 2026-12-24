@@ -36,7 +36,9 @@ NO_DATABASE = cast(Session, _NoDatabase())
 
 
 def _request(output_key: str = "probe_output", round_: IaaRound = ROUND) -> IaaRequest:
-    return IaaRequest(round=round_, output_key=output_key, output_config={"key": output_key})
+    return IaaRequest(
+        round=round_, output_key=output_key, output_config={"key": output_key}, config={}
+    )
 
 
 def _digest(request: IaaRequest) -> str:

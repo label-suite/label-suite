@@ -714,6 +714,8 @@ export type ItemFieldDataFormat = typeof ItemFieldDataFormat[keyof typeof ItemFi
 export const ItemFieldDataFormat = {
   text: 'text',
   json: 'json',
+  turns: 'turns',
+  raw_turns: 'raw_turns',
 } as const;
 
 export type ItemFieldDataRole = typeof ItemFieldDataRole[keyof typeof ItemFieldDataRole];
@@ -725,19 +727,39 @@ export const ItemFieldDataRole = {
 } as const;
 
 /**
+ * One turn of a dialogue. Its place in the list, from 1, is what an answer calls it.
+ *
+ * Attributes:
+ *     text: The whole text; empty when it has none.
+ *     speaker: Who speaks, or ``None`` when nobody is named.
+ *     number: The number to show; its place when the data has none. Two turns may have the
+ *         same one.
+ *     reply_to: The number of the other turn it answers, or ``None``.
+ */
+export interface ItemTurnData {
+  number: string;
+  replyTo: string | null;
+  speaker: string | null;
+  text: string;
+}
+
+/**
  * One field of a question.
  *
  * Attributes:
  *     name: The column of the dataset.
  *     role: Whether it is the input or a reference.
- *     format: ``json`` for a list or an object, else ``text``.
- *     text: The whole value to show as plain text; empty without a value.
+ *     format: How it is given.
+ *     text: The whole value to show as plain text; empty without a value and for ``turns``.
+ *     turns: For ``turns``, every turn in the order of the data, or an empty list when none
+ *         of them has a text; else ``None``.
  */
 export interface ItemFieldData {
   format: ItemFieldDataFormat;
   name: string;
   role: ItemFieldDataRole;
   text: string;
+  turns: ItemTurnData[] | null;
 }
 
 /**
@@ -790,12 +812,25 @@ export interface NumberMapPrefill {
 
 /**
  * A marked piece of text with its label.
+ *
+ * Only the declared column of a dialogue can give an entity without a place. The page looks for
+ * its text; nothing here does.
+ *
+ * Attributes:
+ *     label: Its label.
+ *     text: Its words, only when it has no place.
+ *     segment: Which input it is in, as in ``PrefillPositionData``.
+ *     utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.
+ *     start: The character it starts at, in its turn or text; ``None`` without a place.
+ *     end: The character after the last one; ``None`` exactly when ``start`` is.
  */
 export interface PrefillSpanData {
-  end: number;
+  end: number | null;
   label: string;
   segment: number | null;
-  start: number;
+  start: number | null;
+  text: string | null;
+  utterance: number | null;
 }
 
 /**
@@ -823,10 +858,16 @@ export interface PrefillPositionData {
 
 /**
  * One part of a relation; never searched for in the text when it has no position.
+ *
+ * Attributes:
+ *     text: Its words.
+ *     position: Where it is, or ``None``.
+ *     utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.
  */
 export interface PrefillPartData {
   position: PrefillPositionData | null;
   text: string;
+  utterance: number | null;
 }
 
 /**
@@ -3848,8 +3889,8 @@ export interface TaskMembershipCreate {
  *     pending_reviews: The member's reviews not yet done.
  *     annotator_shortfall: The row is an active annotator, and fewer active annotators
  *         than the minimum would remain.
- *     reviewer_shortfall: The row is an active reviewer on the roster who does not
- *         arbitrate, and no such reviewer would remain.
+ *     reviewer_shortfall: The row is an active reviewer, and nobody else could be given a
+ *         review: on the roster, not arbitrating, active, and with an account that can be used.
  */
 export interface TaskMembershipImpactData {
   annotatorShortfall: boolean;

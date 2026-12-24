@@ -29,7 +29,7 @@ from tests.integration.export_rows import READY, covered_run, export_row, write_
 
 pytestmark = pytest.mark.integration
 
-PARENT_REVISION = "d8b4f6a21c95"
+PARENT_REVISION = "e5a8c1d74f20"
 EXPORT_REVISION = "671e782c4693"
 TABLES: tuple[Table, ...] = tuple(
     Base.metadata.tables[model.__tablename__] for model in (TaskExport, TaskExportRun)

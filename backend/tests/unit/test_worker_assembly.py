@@ -32,18 +32,22 @@ DAILY_NAMES = (
     "reclaim_avatar_files",
     "purge_audit_personal_data",
     "fail_overdue_iaa_jobs",
+    "assign_all_waiting_reviews",
+    "requeue_stand_in_iaa_rounds",
     "sweep_orphan_dataset_files",
     "purge_unused_search_texts",
     "clean_up_task_exports",
 )
 """The heartbeat, the five account purges, avatar reclaim, the audit personal-data purge,
-the clean-up of overdue IAA jobs, the sweep of unused dataset files, the deletion of unused
-search texts and the clean-up of the exports."""
+the clean-up of overdue IAA jobs, the waiting reviews, the rounds of the stand-in, the sweep of
+unused dataset files, the deletion of unused search texts and the clean-up of the exports."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
-    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-5]),
+    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-7]),
     "app.scheduler.tasks.purge_audit_personal_data",
     "app.modules.task.tasks.fail_overdue_iaa_jobs",
+    "app.modules.task.tasks.assign_all_waiting_reviews",
+    "app.modules.task.tasks.requeue_stand_in_iaa_rounds",
     "app.modules.dataset.tasks.sweep_orphan_dataset_files",
     "app.modules.task.tasks.purge_unused_search_texts",
     "app.modules.task.tasks.clean_up_task_exports",

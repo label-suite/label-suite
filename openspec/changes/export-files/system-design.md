@@ -56,7 +56,7 @@
 | `OrphanFileService`、`OrphanFilePolicy`、`StoredReferenceRepository.object_keys(owners)` | `modules/dataset/`                          | 抽到 `core` 的來源（D8）                                          |
 | `SQLITE_BUSY_TIMEOUT_SECONDS` 是 60 秒，檔案是 WAL 模式                                  | `core/db.py`                                | Lite 層匯入資料集時，下載的讀取不必等，鎖與清理的寫入會等，不會錯 |
 | `discard_batch(batch)`                                                                   | `modules/task/service/task_create_files.py` | 刪檔失敗時再試一次                                                |
-| Alembic `d8b4f6a21c95`（目前的 head）                                                    | `backend/alembic/versions`                  | migration 的起點                                                  |
+| Alembic `e5a8c1d74f20`（#1327 的 head）                                                  | `backend/alembic/versions`                  | migration 的起點                                                  |
 
 已在 `main` 的 `begin`、`stage`、`publish`、`retain`、`rollback`、`open` 照用。
 
@@ -711,7 +711,7 @@ stateDiagram-v2
 | `task_export`     | 新增 | 24 欄照字典。相對原本的規劃：`status` 拿掉 `pending`；`scope_label` 改成代碼 `scope_type`；重試鍵改 `uuid`；`artifact_ref` 改 `varchar(65)`；`revoked_at` 改名 `source_deleted_at`；加 `is_background`；`requested_at` 不加索引。FK 兩個，都是 RESTRICT。唯一 `(task_id, id)`、`(task_id, requested_by_user_id, request_idempotency_key)`。CHECK 十二條：四個固定值、兩個版本、列數、大小、期限晚於匯出時間，以及收尾時間、`ready` 的六欄加物件鍵、失敗代碼各一條 | `task`、`users`（被參照，結構不變）           | 可以。沒有任何匯出時往返都不留痕跡。**有匯出記錄，或 `task-export` 底下還有檔案時，downgrade 停下並說明**：刪了表，磁碟上的檔案就沒有人知道，見下 | `conditions_snapshot` 在 PostgreSQL 是 `json`、不用 `jsonb`，鍵的順序與數字的寫法不變；SQLite 是 JSON 文字。時間、`uuid` 照既有的對應 |
 | `task_export_run` | 新增 | 4 欄照字典。主鍵 `(export_id, run_id)`；FK `(task_id, export_id)` CASCADE、`(task_id, run_id)` RESTRICT；唯一 `(export_id, position)`；CHECK `position >= 1`                                                                                                                                                                                                                                                                                                      | `task_export`、`task_run`（被參照，結構不變） | 同上                                                                                                                                              | 無                                                                                                                                    |
 
-- **起點**：接在 `main` 目前的 head `d8b4f6a21c95`（#1280）之後。其他進行中的單也會加 migration，開工與合併前都要重看實際的 head，只能有一個。
+- **起點**：接在 `e5a8c1d74f20`（#1327）之後。其他進行中的單也會加 migration，開工與合併前都要重看實際的 head，只能有一個。
 - **約束明確命名**：`task_export` 的兩個唯一約束都從 `task_id` 開始，照專案的命名規則會同樣叫 `uq_task_export_task_id`。所以寫成 `uq_task_export_task_id_id` 與 `uq_task_export_task_id_requester_idempotency_key`。`task_export_run` 也明確命名：`uq_task_export_run_export_id_position`、`fk_task_export_run_task_export`、`fk_task_export_run_task_run`。都不超過 63 個字元。
 - **降級的條件**：沒有匯出記錄，而且儲存的 `task-export` 底下沒有任何檔案或整批，不管定稿了沒、多新。只看記錄不夠：檔案定稿之後、寫進資料庫之前停掉，會留下沒有記錄的檔案；表不在之後，沒有程式會再清它。空的目錄不算。
 

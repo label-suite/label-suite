@@ -73,3 +73,85 @@ describe("RelationBuilder: its triples come from outside", () => {
     expect(rows()).toHaveLength(1);
   });
 });
+
+describe("the triples of a dialogue", () => {
+  const e1: TextSlot = { text: "Note 10 plus", segment: 0, start: 3, end: 15 };
+  const rel: TextSlot = { text: "比", segment: 1, start: 0, end: 1 };
+  const NUMBERS = ["0", "甲", "2"];
+
+  function Builder({
+    triples = [],
+    selection = null,
+  }: {
+    triples?: Triple[];
+    selection?: TextSlot | null;
+  }) {
+    return (
+      <RelationBuilder
+        name="關係"
+        types={[]}
+        triples={triples}
+        onTriples={vi.fn()}
+        itemNames={[null, null, null]}
+        turnNumbers={NUMBERS}
+        selection={selection}
+        resolve={(slot) => slot}
+        refusal="不是實體"
+      />
+    );
+  }
+
+  it("writes the number of its own turn with each part, and what is known without a place", () => {
+    render(
+      <Builder
+        triples={[
+          {
+            e1: placed(e1),
+            rel: placed(rel),
+            e2: { text: "S10", position: null, utterance: 3 },
+            type: null,
+          },
+          { e1: placed(e1), rel: { text: "比", position: null }, e2: placed(e1), type: null },
+        ]}
+      />,
+    );
+    const ends = (index: number) => {
+      const row = screen.getAllByTestId("relation-triple-row")[index];
+      if (row === undefined) throw new Error("no triple");
+      return within(row)
+        .getAllByTestId("relation-triple-end")
+        .map((end) => end.textContent);
+    };
+    expect(ends(0)).toEqual(["Note 10 plus (#0:3,15)", "比 (#甲:0,1)", "S10 (#2)"]);
+    expect(ends(1)[1]).toBe("比");
+  });
+
+  it("writes it in the slots and the current selection", async () => {
+    const user = userEvent.setup();
+    render(<Builder selection={e1} />);
+    expect(screen.getByText(/^目前選取：/)).toHaveTextContent("目前選取：Note 10 plus (#0:3,15)");
+    await user.click(screen.getByRole("button", { name: "E1/Arg1" }));
+    expect(screen.getByText(/^E1：/)).toHaveTextContent("E1：Note 10 plus (#0:3,15)");
+    expect(screen.getByText("Rel：—")).toBeInTheDocument();
+  });
+
+  it("without building, only its list: a triple can still be deleted, and nothing asks to add one", async () => {
+    const { onTriples, user } = draw({
+      builds: false,
+      triples: [TRIPLE, { ...TRIPLE, type: "x" }],
+    });
+    expect(screen.queryByRole("button", { name: "E1/Arg1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "新增" })).toBeNull();
+    const [first] = rows();
+    if (first === undefined) throw new Error("no row");
+    await user.click(within(first).getByRole("button", { name: "刪除" }));
+
+    expect(onTriples).toHaveBeenCalledExactlyOnceWith([{ ...TRIPLE, type: "x" }]);
+  });
+
+  it("without building and without a triple, nothing is there", () => {
+    draw({ builds: false, triples: [] });
+
+    expect(document.body.textContent).toBe("");
+  });
+});

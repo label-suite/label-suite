@@ -50,6 +50,7 @@ __all__ = [
     "leave_an_orphan",
     "marked_task",
     "plain_task",
+    "read_pages",
     "read_guideline",
     "shape_of",
     "target_of",
@@ -105,6 +106,19 @@ PREFILLED = "mood"
 """A public column the answers of a marked task may start with."""
 
 
+THREAD_FIELDS = {"column": "text", "text": "said", "speaker": None, "turnId": "no", "replyTo": None}
+"""The dialogue settings of a task of ``as_dialogue``."""
+
+
+def as_dialogue(file: SourceFile) -> SourceFile:
+    """Return the file with each text as a dialogue, whose turns hold a member nobody points at."""
+    records = [
+        {**record, "text": [{"no": "a", "said": record["text"], "CANARY-member": "CANARY-said"}]}
+        for record in json.loads(file.content)
+    ]
+    return replace(file, content=json.dumps(records).encode())
+
+
 def with_prefill(file: SourceFile) -> SourceFile:
     """Return the file with the column ``PREFILLED``, which has a value in every record."""
     records = [{**record, PREFILLED: "positive"} for record in json.loads(file.content)]
@@ -117,14 +131,20 @@ def with_prefill(file: SourceFile) -> SourceFile:
 
 
 async def marked_task(
-    owner: Browser, db: AsyncSession, missing: Sequence[int] = (), *, prefilled: bool = False
+    owner: Browser,
+    db: AsyncSession,
+    missing: Sequence[int] = (),
+    *,
+    talks: bool = False,
+    prefilled: bool = False,
 ) -> ReadyTask:
     """Create a task with its dataset, two annotators and a spare one, and a review roster."""
-    file = marked_file(5, missing)
+    file = as_dialogue(marked_file(5, missing)) if talks else marked_file(5, missing)
     created = await send_dataset(
         owner,
         [with_prefill(file) if prefilled else file],
         fieldRoles={**ROLES, PREFILLED: "output"} if prefilled else ROLES,
+        threadFields=THREAD_FIELDS if talks else None,
         attachments=[_ATTACHMENT],
     )
     assert created.status_code == 201, created.text
@@ -133,13 +153,15 @@ async def marked_task(
     return ReadyTask(task_id, owner, team, roster)
 
 
-async def plain_task(owner: Browser, db: AsyncSession) -> ReadyTask:
+async def plain_task(owner: Browser, db: AsyncSession, *, talks: bool = False) -> ReadyTask:
     """Create a task like a marked one with a prefill, but with public columns only."""
     file = with_prefill(source_file([{"text": "a"}, {"text": "b"}], public=["text"]))
+    file = as_dialogue(file) if talks else file
     created = await send_dataset(
         owner,
         [file],
         fieldRoles={"text": "input", PREFILLED: "output"},
+        threadFields=THREAD_FIELDS if talks else None,
         attachments=[_ATTACHMENT],
     )
     task_id = uuid.UUID(created.json()["data"]["taskId"])
@@ -246,6 +268,15 @@ WRITES_OF_ANNOTATORS = ("updateAnnotationDraft", "updateAnnotationSubmission")
 
 CONFIRMING = "updateAnnotationGuidelineConfirmation"
 """What they send once they have read the instructions."""
+
+
+async def read_pages(scan: Scan, target: Target) -> dict[str, Any]:
+    """Read every page of an assigned annotator and return what each has told."""
+    pages = [each for each in operations(DOCUMENT) if each.id in PAGES_OF_ANNOTATORS]
+    return {
+        page.id: json.loads(await scan.call(page, target, await CALLS[page.id](target)))["data"]
+        for page in pages
+    }
 
 
 async def annotate(scan: Scan, target: Target, told: dict[str, Any]) -> None:

@@ -36,6 +36,8 @@ from app.modules.task.models import (
     MEMBERSHIP_STATUSES,
     AnnotationHistoryEvent,
     AnnotationRecord,
+    AnnotationReviewRevision,
+    AnnotationReviewUnit,
     MembershipStatus,
     Submission,
     Task,
@@ -56,6 +58,7 @@ from app.modules.task.models import (
     TaskTrialIaaResult,
     TaskTrialRound,
 )
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
 
 VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
@@ -77,6 +80,12 @@ INVITATION_EXPIRY_MIGRATION = (
 )
 EXPORT_MIGRATION = VERSIONS_DIR / "20261224_1752_671e782c4693_add_task_export_tables.py"
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
+REVIEW_MIGRATION = VERSIONS_DIR / "20261224_1500_e5a8c1d74f20_add_review_units.py"
+REVIEW_TABLES = tuple(
+    model.__table__
+    for model in (AnnotationReviewUnit, AnnotationReviewDraft, AnnotationReviewRevision)
+)
+"""The three review tables; every CHECK they have is compared below."""
 DATASET_TABLES = tuple(
     model.__table__
     for model in (DatasetVersion, DatasetImportBatch, DatasetItem, DatasetItemPrivate)
@@ -248,6 +257,7 @@ def model_check_text(table: Table, constraint_name: str) -> str:
                     (ANNOTATION_WORK_TABLES, ANNOTATION_WORK_MIGRATION),
                     (DATASET_TABLES, DATASET_MIGRATION),
                     (EXPORT_TABLES, EXPORT_MIGRATION),
+                    (REVIEW_TABLES, REVIEW_MIGRATION),
                 )
                 for table in tables
                 for constraint in table.constraints
@@ -293,7 +303,12 @@ def test_the_dataset_tuples_and_types_hold_the_same_values() -> None:
 
 @pytest.mark.parametrize(
     ("tables", "expected"),
-    [(ANNOTATION_WORK_TABLES, 27), (DATASET_TABLES, 12), (EXPORT_TABLES, 13)],
+    [
+        (ANNOTATION_WORK_TABLES, 27),
+        (DATASET_TABLES, 12),
+        (EXPORT_TABLES, 13),
+        (REVIEW_TABLES, 7),
+    ],
 )
 def test_every_check_of_the_table_groups_is_compared(
     tables: tuple[Table, ...], expected: int

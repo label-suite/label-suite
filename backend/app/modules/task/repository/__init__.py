@@ -41,14 +41,20 @@ from app.modules.task.repository.exports import (
     TaskExportRepository,
 )
 from app.modules.task.repository.guideline_confirmations import GuidelineConfirmationRepository
-from app.modules.task.repository.iaa_jobs import (
-    AsyncIaaJobRepository,
+from app.modules.task.repository.iaa_answers import (
+    IaaAnswerPage,
+    IaaAnswerRepository,
+    IaaAnswerRow,
+)
+from app.modules.task.repository.iaa_attempts import IaaAttemptRepository
+from app.modules.task.repository.iaa_job_values import (
     IaaJobContext,
-    IaaJobRepository,
     IaaJobValues,
     IaaResultValues,
     IaaRunRow,
 )
+from app.modules.task.repository.iaa_jobs import AsyncIaaJobRepository, IaaJobRepository
+from app.modules.task.repository.iaa_recompute import IaaRecomputeRepository
 from app.modules.task.repository.invitations import TaskInvitationRepository
 from app.modules.task.repository.listing import (
     LIKE_ESCAPE,
@@ -75,11 +81,24 @@ from app.modules.task.repository.publications import (
     RoundValues,
     RunValues,
 )
+from app.modules.task.repository.review_drafts import ReviewDraftRepository
+from app.modules.task.repository.review_hand_out import ReviewHandOutRepository
+from app.modules.task.repository.review_units import (
+    ReviewLoad,
+    ReviewUnitColumns,
+    ReviewUnitRepository,
+    ReviewUnitRow,
+    ReviewUnitState,
+    UnitStateCounts,
+    review_units,
+    unit_state,
+)
 from app.modules.task.repository.rosters import (
     ReviewRosterRepository,
     RosterCounts,
     RosterEntry,
     RosterRow,
+    active_reviewers,
 )
 from app.modules.task.repository.rounds import (
     CurrentCycle,
@@ -87,6 +106,8 @@ from app.modules.task.repository.rounds import (
     LatestRound,
     TrialRoundRepository,
     TrialRoundRow,
+    read_current_cycle,
+    read_task_status,
 )
 from app.modules.task.repository.run_progress import RunProgressRepository, SlotCounts
 from app.modules.task.repository.sections import (
@@ -137,9 +158,14 @@ __all__ = [
     "RunValues",
     "SlotCounts",
     "ISOLATION_CHANGED",
+    "IaaAnswerPage",
+    "IaaAnswerRepository",
+    "IaaAnswerRow",
+    "IaaAttemptRepository",
     "IaaJobContext",
     "IaaJobRepository",
     "IaaJobValues",
+    "IaaRecomputeRepository",
     "IaaResultValues",
     "IaaRunRow",
     "LIKE_ESCAPE",
@@ -147,10 +173,23 @@ __all__ = [
     "MemberPage",
     "MemberRow",
     "GuidelineRow",
+    "ReviewDraftRepository",
+    "ReviewHandOutRepository",
+    "ReviewLoad",
     "ReviewRosterRepository",
+    "ReviewUnitColumns",
+    "ReviewUnitRepository",
+    "ReviewUnitRow",
+    "ReviewUnitState",
+    "UnitStateCounts",
+    "review_units",
+    "unit_state",
     "RosterCounts",
     "RosterEntry",
     "RosterRow",
+    "active_reviewers",
+    "read_current_cycle",
+    "read_task_status",
     "SamplingValues",
     "TaskSectionRepository",
     "ArchiveTarget",

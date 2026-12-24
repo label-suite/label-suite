@@ -5,10 +5,10 @@
  */
 import type { TFunction } from "i18next";
 
-import { positionProblem } from "@/components/answer-controls/prefill-position";
 import { textLength } from "@/components/answer-controls/text-positions";
 
 import type { AnswerSpan, AnswerValue } from "./answer-values";
+import { placeProblem, type Places } from "./dialogue-values";
 import type { OutputRules } from "./read-prefill";
 
 /** One thing that keeps the answer from being submitted. */
@@ -30,18 +30,18 @@ export type AnswerProblem =
       /** Which one of the list, from 1. */
       item: number;
       label: string;
-      /** The text of a pair it is in; null when the item is not a pair. */
+      /** Which text it is in; null when there is one only. */
       segment: number | null;
     }
   | {
-      /** A range is in a text the pair does not have. */
-      kind: "spanWithoutText";
+      /** A range is in a text the pair does not have, or in a turn the dialogue does not have. */
+      kind: "spanWithoutText" | "spanWithoutTurn";
       item: number;
       label: string;
     };
 
 /** One output type's answer with what it is judged by. */
-export interface CheckedOutput extends Pick<OutputRules, "texts" | "isPair" | "dimensions"> {
+export interface CheckedOutput extends Pick<OutputRules, "texts" | "places" | "dimensions"> {
   /** The answer. */
   value: AnswerValue;
   /** 「無法判定」 is ticked. */
@@ -89,18 +89,37 @@ export function scoreProblems(
 
 function spanProblems(
   spans: readonly AnswerSpan[],
-  { texts, isPair }: CheckedOutput,
+  { texts, places }: CheckedOutput,
 ): AnswerProblem[] {
   const lengths = texts.map(textLength);
   return spans.flatMap((span, index): AnswerProblem[] => {
     if (span.start === undefined) return [];
-    const problem = positionProblem(span, lengths);
+    const problem = placeProblem(span, lengths, places);
     if (problem === null) return [];
-    const named = { item: index + 1, label: span.label };
-    return problem === "missingSegment" || problem === "unknownSegment"
-      ? [{ kind: "spanWithoutText", ...named }]
-      : [{ kind: "spanOutside", ...named, segment: isPair ? span.segment : null }];
+    const isWithout = problem === "missingSegment" || problem === "unknownSegment";
+    return [spanProblem(span, index, isWithout, places)];
   });
+}
+
+/**
+ * What is wrong with the place of one range.
+ *
+ * @param span The range.
+ * @param index Which one of the list it is, from 0.
+ * @param isWithout It names no text that is there; else it leaves the one it names.
+ * @param places How a place names its text.
+ */
+export function spanProblem(
+  span: AnswerSpan,
+  index: number,
+  isWithout: boolean,
+  places: Places,
+): AnswerProblem {
+  const named = { item: index + 1, label: span.label };
+  if (isWithout)
+    return { kind: places === "utterance" ? "spanWithoutTurn" : "spanWithoutText", ...named };
+  const segment = span.start === undefined || places === "text" ? null : span.segment;
+  return { kind: "spanOutside", ...named, segment };
 }
 
 /** Judges one output type's answer; one that is bypassed needs nothing more. */
@@ -137,9 +156,10 @@ export function problemText(
       const { score, min, max } = problem;
       return t("answer.scoreRefused", { score, min, max });
     }
-    case "spanWithoutText": {
-      const { item, label } = problem;
-      return t("answer.spanWithoutText", { item, label });
+    case "spanWithoutText":
+    case "spanWithoutTurn": {
+      const { kind, item, label } = problem;
+      return t(`answer.${kind}`, { item, label });
     }
     case "spanOutside": {
       const { item, label, segment } = problem;

@@ -196,6 +196,7 @@ updatedAt: '2026-12-24'
 - `errors[].field` 用請求的鍵名，例如 `outputs.1.value.spans.0`、`outputs.0.bypassReason`；規則代碼與固定的英文在 `service/problems.py` 的 `ANSWER_PROBLEM_MESSAGES`。
 - 相同內容的重送先於四個 `409`，所以是原本的 `200`；四個 `409` 的先後是回合結束、不能再改、已經送出、版本不符。
 - 作答裡的 `U+0000` 是 `422 VALIDATION_FAILED`、代碼 `invalid_characters`，位置到 `outputs.<第幾項>.value` 為止。
+- `ANNOTATION_INVALID` 的規則代碼 `not_markable` 只在輸入是至少有一個物件的清單、任務沒有設定對話串欄位，而那一項有標記時出現，位置是 `outputs.<第幾項>`。對話串的位置沿用 `segment_missing`（沒有記第幾則，或那一則不存在）、`out_of_text`、`text_mismatch` 與 `overlap`，不含文字、編號或則數。
 
 ### 換資料集
 
@@ -260,6 +261,8 @@ updatedAt: '2026-12-24'
 | 2026-12-24 | 匯出檔下載的規劃修訂：多 `TASK_EXPORT_TOO_LARGE`，一共八個；撤銷改成每次下載現算，已封存任務的專案負責人也得到 `TASK_EXPORT_REVOKED`；英文照規格與原型的字（[§task 的匯出檔下載](#task-的匯出檔下載)） | 七個碼；撤銷是寫一次的記號；已封存一律 `NOT_FOUND` | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 59 條 |
 | 2026-12-24 | 標記員的說明檔案與確認已落地並依實作校正：沒有新的碼，附件不在儲存裡是 `NOT_FOUND`；補上 `runType` 的 `VALIDATION_FAILED` 與內文太大的 `TASK_SETTINGS_REQUEST_TOO_LARGE`（[§task 的說明檔案與確認](#task-的說明檔案與確認)） | 規劃列與「規劃中」 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 重寄邀請沒有新的碼，沿用 `NOT_FOUND`、`PERMISSION_DENIED`、`TASK_MEMBER_INVITATION_UNAVAILABLE`、`TASK_MEMBER_INVITATION_NOT_SENT`；連結失效以 `200` 的 `linkInvalid` 回，不是錯誤（[§task](#task)） | 沒寄出時什麼都不寫 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
+| 2026-12-24 | 在對話串上作答的規則代碼已落地並依實作校正：和規劃相同，沒有新的錯誤碼（[§task 的標記作答](#task-的標記作答)） | 規劃列與「規劃中」 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
+| 2026-12-24 | 在對話串上作答（規劃，待實作後依程式校正）：沒有新的錯誤碼；`ANNOTATION_INVALID` 的規則代碼 `not_markable` 取代 `not_answerable_yet`，理由是對話串已經能作答，剩下的是設定沒有指明欄位（[§task 的標記作答](#task-的標記作答)） | 對話串上一律是 `not_answerable_yet` | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | 標記作答的寫入已落地並依實作校正：六個碼、HTTP 狀態與訊息鍵和規劃相同；補上四個 `409` 的先後，與沒有這種輸出類型時位置寫成 `outputType`（[§task 的標記作答](#task-的標記作答)） | 規劃列與「規劃中」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | 因過期而撤銷的登入狀態再延續仍回 `ACCOUNT_SESSION_EXPIRED`，撤銷時還沒過期的才回 `ACCOUNT_SESSION_INVALID`；理由是兩個分頁同時發現逾時，說明要相同 | 已撤銷的一律回 `ACCOUNT_SESSION_INVALID` | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-23 | 匯出檔的下載（規劃，待實作後依程式校正）：新增七個 `TASK_EXPORT_*`，都是 `409`；檔案不見與被改過是同一個碼（[§task 的匯出檔下載](#task-的匯出檔下載)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |

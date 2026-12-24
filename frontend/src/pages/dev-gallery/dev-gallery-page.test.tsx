@@ -14,6 +14,7 @@ import { LANGUAGE_STORAGE_KEY, i18n, readStoredLanguage } from "@/lib/i18n";
 import { THEME_STORAGE_KEY, initTheme, setThemeChoice } from "@/lib/theme";
 
 import { renderGallery } from "./render-gallery.test-helper";
+import { gallerySections } from "./variant-catalog";
 
 describe("DevGalleryPage Alert samples", () => {
   it("shows every Alert sample as a note, with no live alert region on the page", () => {
@@ -167,7 +168,9 @@ describe("DevGalleryPage appearance switch (component-gallery, clarification Q5)
     renderGallery();
     const toggle = screen.getByRole("button", { name: "切換為深色模式" });
 
-    for (let step = 0; step < 30 && document.activeElement !== toggle; step += 1) {
+    // The switch comes after the index, one link per section.
+    const stops = gallerySections.length + 5;
+    for (let step = 0; step < stops && document.activeElement !== toggle; step += 1) {
       await user.tab();
     }
     expect(toggle).toHaveFocus();
