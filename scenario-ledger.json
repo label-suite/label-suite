@@ -3222,6 +3222,12 @@
       "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
     },
     {
+      "id": "05-02-S222",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1404); no test yet. #784 builds the IAA calculation and its reasons."
+    },
+    {
       "id": "02-01-S113",
       "status": "moved",
       "issue": 741,
@@ -4592,6 +4598,12 @@
     },
     {
       "id": "03-03-S457",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S458",
       "status": "moved",
       "issue": 1406,
       "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
