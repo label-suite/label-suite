@@ -15,6 +15,7 @@ import pytest
 from app.modules.task.answer_values import (
     AnswerProblem,
     AnswerProblemCode,
+    answer_entries,
     check_answer_payload,
     dimension_names,
     merge_key,
@@ -222,3 +223,22 @@ def test_the_names_follow_the_declared_fields_and_not_the_output_type() -> None:
     names = dimension_names(_config(("probe_output", {"axis": "gold", "low": 0})), settings)
 
     assert names == {"probe_output": ("gold",)}
+
+
+@pytest.mark.parametrize(
+    ("presentation", "name", "entries"),
+    [
+        ("labels", "paths", [["A", "B"], ["C"]]),
+        ("scores", "scores", [{"dimension": "d", "value": 1.5}]),
+        ("spans", "spans", [{"label": "L", "text": "x", "start": 0, "end": 1}]),
+        ("relations", "triples", [{"subject": {"text": "s"}}]),
+    ],
+)
+def test_every_shape_gives_its_entries(presentation: Any, name: str, entries: list[Any]) -> None:
+    """The names of the lists stay in one place, whoever goes through an answer."""
+    assert answer_entries(presentation, {name: entries}) == entries
+
+
+def test_a_text_has_no_entries() -> None:
+    with pytest.raises(KeyError):
+        answer_entries("text", {"text": "CANARY"})
