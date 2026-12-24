@@ -86,6 +86,12 @@ the two Google link actions of the account's own settings and sign-in."""
 MEMBER_ACTIONS = ("member.added", "member.deactivated", "member.activated", "member.removed")
 
 
+EXPORT_ACTIONS = tuple(
+    f"task_export.{done}" for done in ("created", "downloaded", "source_deleted")
+)
+"""There is none for a revoked export: that is no action (export-files R12)."""
+
+
 def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -> None:
     assert [spec.action for spec in AUDIT_ACTIONS] == [
         *USER_ACTIONS,
@@ -95,6 +101,7 @@ def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -
         "dataset_version.sealed",
         "task.archived",
         *MEMBER_ACTIONS,
+        *EXPORT_ACTIONS,
     ]
 
 
@@ -121,6 +128,29 @@ def test_a_member_action_registers_the_account_and_the_task_role_only(action: st
         field.name: (field.pii, field.max_length, field.allowed_values) for field in spec.fields
     } == {"user_id": (False, 36, None), "task_role": (False, 256, frozenset(TASK_ROLES))}
     assert not any(is_forbidden_field_name(field.name) for field in spec.fields)
+
+
+@pytest.mark.parametrize("action", EXPORT_ACTIONS)
+def test_an_export_action_registers_its_format_and_its_rows_only(action: str) -> None:
+    """Scenario: 三種動作的稽核, what each may hold."""
+    spec = AUDIT_REGISTRY.get(action)
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == ("task_export", "event", "required")
+    assert [(field.name, field.pii) for field in spec.fields] == [
+        ("format", False),
+        ("row_count", False),
+    ]
+    for rows in (0, 48_213, None):
+        entry = AuditEntry(
+            action=action,
+            target_type="task_export",
+            target_id=str(uuid.uuid4()),
+            actor=AuditActor.system(),
+            task_id=uuid.uuid4(),
+            details={"format": "json-min", "row_count": rows},
+        )
+        assert _recorded(entry).payload_summary == {"changes": {}, "details": entry.details}
 
 
 def test_the_sealing_of_a_dataset_registers_three_numbers_only() -> None:

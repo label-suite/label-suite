@@ -34,8 +34,8 @@
 
 ## 3. 儲存檢查與稽核登錄
 
-- [ ] 3.1 新增 `backend/app/core/upload_health.py` 的 `check_available(root, scope)`，`upload_storage.py` 一行都不改（D8）。先寫失敗的 `tests/unit/test_upload_health.py`：根目錄正常而命名空間或擁有者那一層不在時通過；根目錄不見、不是目錄、是連結、別人可讀，以及中間那兩層不安全時，都是儲存故障而且訊息沒有路徑；前後沒有建立或改變任何檔案。校正 `backend-modules.mdx` §`core/` 各模組 的 `upload_health.py` 那一列。驗證：該檔與 `tests/unit/test_upload_storage.py` 通過，`git diff --exit-code -- backend/app/core/upload_storage.py` 沒有差異 [@backend-developer]
-- [ ] 3.2 `backend/app/core/audit_registry.py` 加 `task_export.created`、`task_export.downloaded`、`task_export.source_deleted`：`event`、一定帶任務、對象 `task_export`，欄位照 sd §稽核與紀錄檔，都不是個資。先在 `tests/unit/test_audit_registry.py` 寫失敗的案例：三個動作都恰好是 `format`、`row_count`，`row_count` 可以是空值；登錄裡沒有 `task_export.revoked`。驗證：該檔通過 [@backend-developer]
+- [x] 3.1 新增 `backend/app/core/upload_health.py` 的 `check_available(root, scope)`，`upload_storage.py` 一行都不改（D8）。先寫失敗的 `tests/unit/test_upload_health.py`：根目錄正常而命名空間或擁有者那一層不在時通過；根目錄不見、不是目錄、是連結、別人可讀，以及中間那兩層不安全時，都是儲存故障而且訊息沒有路徑；前後沒有建立或改變任何檔案。校正 `backend-modules.mdx` §`core/` 各模組 的 `upload_health.py` 那一列。驗證：該檔與 `tests/unit/test_upload_storage.py` 通過，`git diff --exit-code -- backend/app/core/upload_storage.py` 沒有差異 [@backend-developer]
+- [x] 3.2 `backend/app/core/audit_registry.py` 加 `task_export.created`、`task_export.downloaded`、`task_export.source_deleted`：`event`、一定帶任務、對象 `task_export`，欄位照 sd §稽核與紀錄檔，都不是個資。先在 `tests/unit/test_audit_registry.py` 寫失敗的案例：三個動作都恰好是 `format`、`row_count`，`row_count` 可以是空值；登錄裡沒有 `task_export.revoked`。驗證：該檔通過 [@backend-developer]
 
 ## 4. 兩張表
 
