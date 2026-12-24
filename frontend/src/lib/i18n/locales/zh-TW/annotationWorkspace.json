@@ -40,6 +40,7 @@
     "spanOutside": "第 {{item}} 筆〈{{label}}〉的位置超出原始文本，請刪除後重標",
     "spanOutsideNamed": "第 {{item}} 筆〈{{label}}〉的位置超出〈{{segment}}〉的文字範圍，請刪除後重標",
     "spanWithoutText": "第 {{item}} 筆〈{{label}}〉記的段落不存在，請刪除後重標",
+    "spanWithoutTurn": "第 {{item}} 筆〈{{label}}〉記的發言不存在，請刪除後重標",
     "overlap": "新圈選的範圍與既有標記相交：{{list}}，請重新圈選",
     "overlapItem": "{{label}}「{{text}}」",
     "separator": "、",

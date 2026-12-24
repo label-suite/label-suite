@@ -6,7 +6,12 @@
 import type { TFunction } from "i18next";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
-import { checkOutput, problemText, scoreProblems } from "../answering/answer-check";
+import {
+  problemText,
+  scoreProblems,
+  spanProblem,
+  type AnswerProblem,
+} from "../answering/answer-check";
 import { rulesOf } from "../answering/output-rules";
 import type { OutputAnswer } from "../answering/use-item-answer";
 import type { AnswerError } from "./check-sent-answer";
@@ -34,25 +39,35 @@ function outputIndex({ field }: AnswerError): number | null {
   return found === null ? null : Number(found[1]);
 }
 
+/** What is wrong with the range an error of its place names; null for any other error. */
+function placeProblemOf(
+  { field, code }: AnswerError,
+  { value }: OutputAnswer,
+  { places }: AnswerItem,
+): AnswerProblem | null {
+  const index = Number(/\.value\.spans\.(\d+)$/.exec(field)?.[1] ?? -1);
+  const span = value.kind === "spans" ? value.spans[index] : undefined;
+  if (span === undefined || !POSITIONS.has(code)) return null;
+  return spanProblem(span, index, code === "segment_missing", places);
+}
+
 const POSITIONS: ReadonlySet<string> = new Set(["out_of_text", "segment_missing"]);
 
 /** The errors the answer itself is to be answered for, in words. */
 function wordsOf(
   errors: readonly AnswerError[],
-  output: OutputType,
   own: OutputAnswer,
   item: AnswerItem,
   t: TFunction<"annotationWorkspace">,
 ): string[] {
-  const { value, bypassed, refusedScores } = own;
-  const rules = rulesOf(output, item);
-  const known = checkOutput({ value, bypassed, refusedScores, ...rules }).problems.filter(
-    ({ kind }) => kind === "spanOutside" || kind === "spanWithoutText",
+  // The settings changed under the page: what it says of such an item, wherever it stands.
+  if (errors.some(({ code }) => code === "not_markable")) return [t("answer.dialogueNotSet")];
+  const problems = errors.map((error) => placeProblemOf(error, own, item));
+  const words = problems.flatMap((problem) =>
+    problem === null ? [] : [problemText(problem, item.placeNames, t)],
   );
-  const words = known.map((problem) => problemText(problem, item.placeNames, t));
   // A place of a relation, words that differ and everything the page cannot make have one sentence.
-  const isTold = errors.every(({ code }) => POSITIONS.has(code)) && known.length > 0;
-  return isTold ? words : [...words, t("notice.invalid")];
+  return problems.includes(null) ? [...words, t("notice.invalid")] : words;
 }
 
 /**
@@ -88,7 +103,7 @@ export function faultsOf(
     }).find((problem) => problem !== null);
     const said = refused === undefined ? null : problemText(refused, item.names, t);
     const unanswered = has("required") && said === null ? [t("answer.unanswered")] : [];
-    const words = others.length === 0 ? [] : wordsOf(others, output, answer, item, t);
+    const words = others.length === 0 ? [] : wordsOf(others, answer, item, t);
     faults.set(output.key, {
       name: output.name,
       isUnanswered: has("required") && said === null,

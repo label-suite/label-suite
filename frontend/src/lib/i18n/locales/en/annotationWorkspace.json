@@ -40,6 +40,7 @@
     "spanOutside": "Item {{item}} “{{label}}” falls outside the text. Delete it and mark it again.",
     "spanOutsideNamed": "Item {{item}} “{{label}}” falls outside the text of “{{segment}}”. Delete it and mark it again.",
     "spanWithoutText": "Item {{item}} “{{label}}” refers to a text that does not exist. Delete it and mark it again.",
+    "spanWithoutTurn": "Item {{item}} “{{label}}” refers to a turn that does not exist. Delete it and mark it again.",
     "overlap": "The new selection overlaps existing marks: {{list}}. Select again.",
     "overlapItem": "{{label}} “{{text}}”",
     "separator": ", ",

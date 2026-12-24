@@ -123,7 +123,7 @@ describe("範圍起訖不合法要擋", () => {
 
     expect(of(0)).toEqual([]);
     for (const segment of [null, -1, 1])
-      expect(of(segment)).toMatchObject([{ kind: "spanWithoutText", item: 1 }]);
+      expect(of(segment)).toMatchObject([{ kind: "spanWithoutTurn", item: 1 }]);
     expect(
       check({ kind: "spans", spans: [mark(2, 4, { segment: 0 })] }, talk).problems,
     ).toMatchObject([{ kind: "spanOutside", segment: 0 }]);
