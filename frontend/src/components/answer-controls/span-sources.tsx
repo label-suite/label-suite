@@ -25,7 +25,8 @@ export interface SpanSourcesProps {
   highlight: SourceHighlight | null;
   /**
    * A drag ended on a non-empty range inside one text; `again` when a finger
-   * adjusted the last one, which the new range replaces.
+   * adjusted the last one or a third click took the whole text, which the new
+   * range replaces.
    */
   onSelect: (range: SpanRange, again?: boolean) => void;
   /** The selection a finger made is gone: the next one is a new one. */
@@ -98,8 +99,10 @@ export function SpanSources({
           onSelect={
             readOnly
               ? undefined
-              : (range) => {
-                  onSelect({ ...range, segment });
+              : (range, again) => {
+                  const placed = { ...range, segment };
+                  if (again === true) onSelect(placed, true);
+                  else onSelect(placed);
                 }
           }
           testId={testId}
