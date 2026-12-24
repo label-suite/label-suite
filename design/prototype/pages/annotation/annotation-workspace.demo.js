@@ -377,6 +377,17 @@
       }, '', context.identity);
     },
 
+    /* 第一筆已經送出、還可以修改。 */
+    submitted: function (profile, context) {
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      var labels = outputConfig(profile, 'single_label').label_options;
+      if (!labels) return;
+      var first = labels[0];
+      data.markSampleSubmitted(profile.id, 'annotator', context.runType, data.getRecordId(profile.datasetRecords[0], 0), {
+        previewState: { single_label: { selected: first.name || first } },
+      }, '', context.identity);
+    },
+
     /* 開著這一筆的時候，另一個分頁又存了一次。 */
     version_conflict: function (profile, context) {
       profile.afterLoad = function (sampleId) {
