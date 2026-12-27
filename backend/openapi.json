@@ -8492,7 +8492,7 @@
       },
       "TaskMembershipImpactData": {
         "additionalProperties": false,
-        "description": "What disabling or removing one membership would leave behind; nothing is written.\n\nAttributes:\n    open_annotations: The member's annotation items not yet submitted.\n    pending_reviews: The member's reviews not yet done.\n    annotator_shortfall: The row is an active annotator, and fewer active annotators\n        than the minimum would remain.\n    reviewer_shortfall: The row is an active reviewer on the roster who does not\n        arbitrate, and no such reviewer would remain.",
+        "description": "What disabling or removing one membership would leave behind; nothing is written.\n\nAttributes:\n    open_annotations: The member's annotation items not yet submitted.\n    pending_reviews: The member's reviews not yet done.\n    annotator_shortfall: The row is an active annotator, and fewer active annotators\n        than the minimum would remain.\n    reviewer_shortfall: The row is an active reviewer, and nobody else could be given a\n        review: on the roster, not arbitrating, active, and with an account that can be used.",
         "properties": {
           "annotatorShortfall": {
             "title": "Annotatorshortfall",

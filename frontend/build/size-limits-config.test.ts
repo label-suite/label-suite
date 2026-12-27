@@ -23,7 +23,12 @@ import { ESLint, type Linter } from "eslint";
 import { describe, expect, it } from "vitest";
 
 const FRONTEND_ROOT = fileURLToPath(new URL("..", import.meta.url));
-const TIMEOUT = 30_000;
+/**
+ * Linting with types reads the whole project first, and the first probe pays
+ * for it: seconds here, more than 30 on a busy CI machine. The limit only ends
+ * a run that hangs.
+ */
+const TIMEOUT = 180_000;
 
 const PROBE = "src/components/size-probe.tsx";
 const TEST_PROBE = "src/components/size-probe.test.tsx";
@@ -119,8 +124,22 @@ function atLimitWithBlanksAndComments(): string {
   return [...padding, ...code].join("\n") + "\n";
 }
 
+/** Settles when the last probe is linted and removed, whatever came of it. */
+let lastProbe: Promise<unknown> = Promise.resolve();
+
+/**
+ * {@link writeAndLint}, one probe after the other. A test that runs out of time
+ * is not stopped: its lint goes on and removes the probe later, which must not
+ * be the file of the same name that the next test has just written.
+ */
+function lintProbe(relativePath: string, source: string): Promise<string[]> {
+  const errors = lastProbe.then(() => writeAndLint(relativePath, source));
+  lastProbe = errors.catch(() => undefined);
+  return errors;
+}
+
 /** Writes a probe, lints it, and always removes it; returns the error-level rule ids. */
-async function lintProbe(relativePath: string, source: string): Promise<string[]> {
+async function writeAndLint(relativePath: string, source: string): Promise<string[]> {
   const absolute = fileURLToPath(new URL(`../${relativePath}`, import.meta.url));
   await writeFile(absolute, source, "utf8");
   try {
@@ -204,6 +223,7 @@ describe("size and complexity limits: probe files", () => {
   it(
     "removes every probe file it wrote",
     async () => {
+      await lastProbe;
       const entries = await readdir(new URL("../src/components/", import.meta.url));
 
       expect(entries.filter((name) => name.startsWith("size-probe"))).toEqual([]);

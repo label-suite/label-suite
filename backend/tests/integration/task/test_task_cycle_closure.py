@@ -3,7 +3,7 @@
 "結案被擋時一次列出全部原因").
 
 Real login and the real route. The work of a run is rows; what the reviews have left is set by
-replacing ``REVIEW_PROGRESS``, the way #1229 will, because no review can be recorded yet.
+replacing ``REVIEW_PROGRESS``, because no review can be sent yet (#1229).
 """
 
 import json
@@ -260,7 +260,7 @@ async def test_an_agreement_without_a_value_is_ready(
     assert (await _closed(task, COMPLETE))["status"] == "completed"
 
 
-class TrialReviewsOpen:
+class TrialReviewsOpen(FixedReviews):
     """Reviews that are only open in the trial run; the official run has none left."""
 
     def __init__(self, official_run_id: uuid.UUID) -> None:

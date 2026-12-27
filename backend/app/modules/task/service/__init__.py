@@ -71,7 +71,6 @@ from app.modules.task.service.history_reader import (
     MAX_ACTIVITY_UNITS,
     REVIEW_STANDINGS,
     HistoryReader,
-    NoReviewStandings,
     ReviewStandingSource,
 )
 from app.modules.task.service.history_writer import record_history
@@ -107,6 +106,18 @@ from app.modules.task.service.publication import (
     TaskPublicationService,
     get_task_publication_service,
 )
+from app.modules.task.service.review_assignment import (
+    ReviewAssignment,
+    ReviewerWorkRelease,
+    after_reviews_assigned,
+)
+from app.modules.task.service.review_facts import (
+    ReviewLock,
+    find_unit,
+    lock_unit,
+    review_lock,
+    reviewed_by,
+)
 from app.modules.task.service.role_summary import (
     TaskRoleSummaryService,
     get_task_role_summary_service,
@@ -138,6 +149,14 @@ from app.modules.task.service.task_create import (
 
 __all__ = [
     "AnnotationWriteService",
+    "ReviewAssignment",
+    "ReviewLock",
+    "ReviewerWorkRelease",
+    "after_reviews_assigned",
+    "find_unit",
+    "lock_unit",
+    "review_lock",
+    "reviewed_by",
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",
     "TaskDatasetReadingService",
@@ -231,7 +250,6 @@ __all__ = [
     "MAX_ACTIVITY_UNITS",
     "REVIEW_STANDINGS",
     "HistoryReader",
-    "NoReviewStandings",
     "ReviewStandingSource",
     "Search",
     "UnusedSearchTexts",

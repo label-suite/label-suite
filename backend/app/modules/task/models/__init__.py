@@ -1,6 +1,6 @@
 """ORM models of the ``task`` module's tables (data-table-dictionary §五, §六, §七).
 
-Twenty-one tables land here, one file each. The ``task`` group: ``task`` (its first three
+Twenty-four tables land here, one file each. The ``task`` group: ``task`` (its first three
 batches of columns), ``task_config_version``, ``task_guideline_version``,
 ``task_membership``, ``task_reviewer_roster_member``, ``task_member_invitation``,
 ``task_member_invitation_trace``, ``task_creation_request`` and
@@ -8,14 +8,16 @@ batches of columns), ``task_config_version``, ``task_guideline_version``,
 ``task_run_cycle``, ``task_trial_round``, ``task_sample_snapshot``, ``task_run``,
 ``task_run_item``, ``task_annotation_assignment``, ``submission``, ``annotation_record`` and
 ``annotation_history_event``. The IAA of a dry-run round: ``task_trial_iaa_result``. The
-irrevocable exclusion of a slot: ``task_annotation_exclusion``. What an item of a list is
+irrevocable exclusion of a slot: ``task_annotation_exclusion``. The reviews:
+``annotation_review_unit``, ``annotation_review_draft`` (imported by its own repository only, so
+not exported here) and ``annotation_review_submission_revision``. What an item of a list is
 found by: ``task_item_search_text``.
 
 Columns, nullability and constraints follow the dictionary. The ``task`` group and the
 IAA result take their constraint names from ``NAMING_CONVENTION``; the annotation work names
 every unique key, index and foreign key explicitly, because the convention uses only the
 first column and several of them would collide (submission-tables system-design §約束命名).
-Either way SQLite and PostgreSQL carry the same names. No row is written by a migration.
+Either way SQLite and PostgreSQL carry the same names.
 """
 
 from app.modules.task.models.annotation_records import AnnotationRecord
@@ -38,6 +40,8 @@ from app.modules.task.models.memberships import (
     MembershipStatus,
     TaskMembership,
 )
+from app.modules.task.models.review_revisions import AnnotationReviewRevision
+from app.modules.task.models.review_units import AnnotationReviewUnit
 from app.modules.task.models.rosters import TaskReviewerRosterMember
 from app.modules.task.models.run_cycles import TaskRunCycle
 from app.modules.task.models.run_items import TaskRunItem
@@ -53,6 +57,8 @@ __all__ = [
     "MEMBERSHIP_STATUSES",
     "AnnotationHistoryEvent",
     "AnnotationRecord",
+    "AnnotationReviewRevision",
+    "AnnotationReviewUnit",
     "InvitationOutcome",
     "MembershipStatus",
     "Submission",

@@ -68,11 +68,24 @@ from app.modules.task.repository.publications import (
     RoundValues,
     RunValues,
 )
+from app.modules.task.repository.review_drafts import ReviewDraftRepository
+from app.modules.task.repository.review_hand_out import ReviewHandOutRepository
+from app.modules.task.repository.review_units import (
+    ReviewLoad,
+    ReviewUnitColumns,
+    ReviewUnitRepository,
+    ReviewUnitRow,
+    ReviewUnitState,
+    UnitStateCounts,
+    review_units,
+    unit_state,
+)
 from app.modules.task.repository.rosters import (
     ReviewRosterRepository,
     RosterCounts,
     RosterEntry,
     RosterRow,
+    active_reviewers,
 )
 from app.modules.task.repository.rounds import (
     CurrentCycle,
@@ -80,6 +93,8 @@ from app.modules.task.repository.rounds import (
     LatestRound,
     TrialRoundRepository,
     TrialRoundRow,
+    read_current_cycle,
+    read_task_status,
 )
 from app.modules.task.repository.run_progress import RunProgressRepository, SlotCounts
 from app.modules.task.repository.sections import (
@@ -135,10 +150,23 @@ __all__ = [
     "MemberPage",
     "MemberRow",
     "GuidelineRow",
+    "ReviewDraftRepository",
+    "ReviewHandOutRepository",
+    "ReviewLoad",
     "ReviewRosterRepository",
+    "ReviewUnitColumns",
+    "ReviewUnitRepository",
+    "ReviewUnitRow",
+    "ReviewUnitState",
+    "UnitStateCounts",
+    "review_units",
+    "unit_state",
     "RosterCounts",
     "RosterEntry",
     "RosterRow",
+    "active_reviewers",
+    "read_current_cycle",
+    "read_task_status",
     "SamplingValues",
     "TaskSectionRepository",
     "ArchiveTarget",

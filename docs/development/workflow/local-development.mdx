@@ -168,6 +168,30 @@ docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout
 
 更換過來源檔的任務照常可讀、可發布；更換與欄位分類的畫面沒有了，從畫面建立的任務又沒有資料集。
 
+### 加入審核指派的那一次：先停後端
+
+這一版起，標記員第一次送出一筆時會同時成立一個審核單位。遷移只替升級當下已經送出的補上，所以**遷移開始之後，不能還有舊的後端在收送出**。先把新的映像建好，停掉後端，再升級；停掉到新的起來之前，入口會回錯誤，標記員還沒送出的內容留在畫面上，之後可以再送。
+
+正式層：
+
+```bash
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml stop backend
+docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 300
+```
+
+Lite 層：
+
+```bash
+docker compose build
+docker compose stop backend
+docker compose up -d --wait --wait-timeout 300
+```
+
+- **不停會怎樣**：舊的後端在遷移之後收下的送出沒有審核單位。那個任務之後做收尾動作、標記完成時都會失敗（`500`），回合不會自己結束。這是刻意的：當成沒有待審的，回合會在沒有人審的情況下結束。遇到時還原升級前的備份，照上面的順序再升一次。
+- **升級之後**：進行中的回合裡，已經送出的會平均分給可以審的審核員；任務離開草稿之後才加入、還沒勾選的審核員，會排進審核名單。成員管理的審核負荷從這時起是真的數字。
+- **降版**：`alembic downgrade` 只在還沒有人送出過審核時做得到，指派與還沒送出的審核草稿會消失，再升一次時可能換人。有人送出過審核之後會停下並說明，什麼都不改；要回到舊版只能[還原升級前的備份](#回滾還原升級前的備份)。
+
 ### 補齊標記清單的搜尋文字
 
 標記清單的搜尋比對的是事先整理好的文字；升級前就發布的任務沒有這份文字，由 `migrate` 容器在升版之後、後端啟動之前補齊。

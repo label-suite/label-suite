@@ -48,6 +48,7 @@ __all__ = [
     "leave_an_orphan",
     "marked_task",
     "plain_task",
+    "read_pages",
     "read_guideline",
     "shape_of",
     "target_of",
@@ -256,6 +257,15 @@ WRITES_OF_ANNOTATORS = ("updateAnnotationDraft", "updateAnnotationSubmission")
 
 CONFIRMING = "updateAnnotationGuidelineConfirmation"
 """What they send once they have read the instructions."""
+
+
+async def read_pages(scan: Scan, target: Target) -> dict[str, Any]:
+    """Read every page of an assigned annotator and return what each has told."""
+    pages = [each for each in operations(DOCUMENT) if each.id in PAGES_OF_ANNOTATORS]
+    return {
+        page.id: json.loads(await scan.call(page, target, await CALLS[page.id](target)))["data"]
+        for page in pages
+    }
 
 
 async def annotate(scan: Scan, target: Target, told: dict[str, Any]) -> None:

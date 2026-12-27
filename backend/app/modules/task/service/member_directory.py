@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Collection, Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 import app.modules.account.service as account_service
 from app.modules.account.service import MemberAccount
@@ -33,6 +34,15 @@ async def accounts(
     for start in range(0, len(wanted), _BATCH):
         found.update(await account_service.member_accounts(db, wanted[start : start + _BATCH]))
     return found
+
+
+def usable(db: Session, user_ids: Collection[uuid.UUID]) -> frozenset[uuid.UUID]:
+    """Return which accounts can sign in, over a sync session and always with one query.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; passed on unchanged.
+    """
+    return account_service.usable_accounts(db, user_ids)
 
 
 async def by_email(db: AsyncSession, normalized_email: str) -> MemberAccount | None:

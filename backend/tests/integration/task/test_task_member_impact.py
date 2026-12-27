@@ -19,6 +19,7 @@ from app.modules.task.service import workload
 from app.modules.task.service.workload import OpenWork, ReviewPools
 from tests.support.annotation_work import add_record, add_run, add_slot
 from tests.support.browser import Browser
+from tests.support.publications import close_account
 from tests.support.task_members import add_member, impact_path, overview
 from tests.support.task_settings import create_task, read_detail
 
@@ -82,6 +83,44 @@ async def test_the_reviewer_shortfall_follows_the_plain_reviewers_on_the_roster(
     assert (await _impact(leader, task_id, plain.id))["reviewerShortfall"] is True
     assert (await _impact(leader, task_id, arbiter.id))["reviewerShortfall"] is False
     assert (await _impact(leader, task_id, off_roster.id))["reviewerShortfall"] is False
+
+
+async def test_who_can_take_over_needs_an_account_that_can_be_used(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 平台帳號停用的人不算能接手的人; the answer does not say whose account it is."""
+    leader, task_id = await create_task(client, account_db)
+    first = await add_member(account_db, task_id, "Ann", "reviewer")
+    second = await add_member(account_db, task_id, "Bob", "reviewer")
+    await _roster(account_db, task_id, (first.id, False), (second.id, False))
+    before = await _impact(leader, task_id, first.id)
+
+    await close_account(account_db, second.id)
+
+    after = await _impact(leader, task_id, first.id)
+    assert before["reviewerShortfall"] is False
+    assert after == before | {"reviewerShortfall": True}
+
+
+async def test_taking_off_somebody_who_cannot_review_still_warns_when_nobody_can(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 自己的帳號已停用又沒有別人時仍要警告."""
+    leader, task_id = await create_task(client, account_db)
+    first = await add_member(account_db, task_id, "Ann", "reviewer", is_active=False)
+    await _roster(account_db, task_id, (first.id, False))
+    alone = await _impact(leader, task_id, first.id)
+
+    third = await add_member(account_db, task_id, "Cid", "reviewer")
+    account_db.add(
+        TaskReviewerRosterMember(
+            task_id=task_id, reviewer_membership_id=third.id, can_arbitrate=False, sort_order=1
+        )
+    )
+    await account_db.commit()
+
+    assert alone["reviewerShortfall"] is True
+    assert (await _impact(leader, task_id, first.id))["reviewerShortfall"] is False
 
 
 class SomeWork:

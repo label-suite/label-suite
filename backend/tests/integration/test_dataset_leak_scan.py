@@ -62,6 +62,7 @@ from tests.support.leak_scene import (
     marked_task,
     plain_task,
     read_guideline,
+    read_pages,
     shape_of,
     target_of,
 )
@@ -390,13 +391,12 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
         await published(task)
         target = await target_of(db, task, email)
         scan = Scan(caller, db, watch.engine)
-        told = {}
-        for operation in operations(DOCUMENT):
-            if operation.id in PAGES_OF_ANNOTATORS:
-                body = await scan.call(operation, target, await CALLS[operation.id](target))
-                told[operation.id] = json.loads(body)["data"]
+        told = await read_pages(scan, target)
         await read_guideline(scan, target, told)
         await annotate(scan, target, told)
+        # Now the item has a reviewer, whom none of the pages may tell of.
+        await read_pages(scan, target)
+        assert scan.reviewers
         assert set(scan.statuses.values()) == {200}
         assert scan.leaks == []
         assert set(told) == PAGES_OF_ANNOTATORS | {*WRITES_OF_ANNOTATORS, CONFIRMING}

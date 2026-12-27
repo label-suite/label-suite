@@ -1,10 +1,9 @@
 """Unit tests for the membership-lapse hand-off point (task-members-settings design D8;
-submission-tables design D4).
+submission-tables design D4; annotation-review-assignment D2).
 
-The registry holds the annotator side's ``AnnotatorWorkRelease`` and nothing else; it
-releases nothing for a reviewer's or a project leader's membership and reads nothing to
-decide so. A lapse is an immutable value, and a class with the protocol's ``release`` is
-a handler.
+The registry holds one handler for the annotators and one for the reviewers. Each releases
+nothing for the other roles and reads nothing to decide so. A lapse is an immutable value, and a
+class with the protocol's ``release`` is a handler.
 """
 
 import dataclasses
@@ -22,6 +21,7 @@ from app.modules.task.service.member_lapse import (
     MembershipLapse,
     MembershipLapseHandler,
 )
+from app.modules.task.service.review_assignment import ReviewerWorkRelease
 
 
 class NoQueries:
@@ -41,11 +41,13 @@ def _lapse(task_role: TaskRole = "annotator") -> MembershipLapse:
     )
 
 
-def test_the_registry_holds_exactly_the_annotator_work_release() -> None:
+def test_the_registry_holds_one_handler_for_each_role_with_work() -> None:
     assert isinstance(MEMBERSHIP_LAPSE_HANDLERS, tuple)
-    assert len(MEMBERSHIP_LAPSE_HANDLERS) == 1
-    assert type(MEMBERSHIP_LAPSE_HANDLERS[0]) is AnnotatorWorkRelease
-    assert isinstance(MEMBERSHIP_LAPSE_HANDLERS[0], MembershipLapseHandler)
+    assert [type(each) for each in MEMBERSHIP_LAPSE_HANDLERS] == [
+        AnnotatorWorkRelease,
+        ReviewerWorkRelease,
+    ]
+    assert all(isinstance(each, MembershipLapseHandler) for each in MEMBERSHIP_LAPSE_HANDLERS)
 
 
 @pytest.mark.parametrize("task_role", ["reviewer", "project_leader"])
@@ -53,6 +55,15 @@ async def test_the_annotator_work_release_reads_nothing_for_other_roles(
     task_role: TaskRole,
 ) -> None:
     await AnnotatorWorkRelease().release(cast(AsyncSession, NoQueries()), _lapse(task_role))
+
+
+@pytest.mark.parametrize("task_role", ["annotator", "project_leader"])
+async def test_the_reviewer_work_release_reads_nothing_for_other_roles(
+    task_role: TaskRole,
+) -> None:
+    db = cast(AsyncSession, NoQueries())
+
+    assert await ReviewerWorkRelease().release(db, _lapse(task_role)) is None
 
 
 def test_a_lapse_cannot_be_changed() -> None:
