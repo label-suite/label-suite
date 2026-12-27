@@ -4494,7 +4494,7 @@ classDiagram
 
 - **給哪一組、哪一版**：標記員只有標記員那一組，版本是那一次執行釘住的那一個（`task_run.guideline_version_id`）。請求帶的 `guidelineId` 只和它比對，不用來挑選；不同、超出範圍、檔案不在儲存裡，和看不到任務是同一個 `404`。通過授權之後，比對都在讀完之後才做，所以對自己有資料的標記員，問不到的每一種送出的查詢也相同。授權先擋下的（例如剛失去角色）查詢比較少，但不因為問的檔案在不在而不同。查詢不選審核員的兩欄；`tests/lint/test_annotation_list_readers.py` 不准這兩個端點背後的程式讀審核員那一組，也不准經過設定分頁的讀取。
 - **外框多三個欄位**：`guidelineId`、`guidelineFiles`（第幾個、檔名、類型）、`guidelineConfirmationRequired`。彈窗與右欄用同一個回應，所以一定是同一版。
-- **檔案**：和任務詳情共用打開檔案（`GuidelineFileOpener`）與串流回應（`GuidelineFileResponse`）。只有 PDF 是 `inline`，因為要在頁面內嵌；圖片與 Markdown 是 `attachment`，由前端以請求讀回。不認得的類型一律 `application/octet-stream` 加 `attachment`。都帶 `nosniff` 與 `private, no-store`。檔案不在儲存裡是 `404`，記一行沒有檔名的 `WARNING`；儲存讀不到是 `500`。類型的換算（`served_media_type`）只在標記員這一側，任務詳情的下載仍給存著的類型。讀資料庫的交易在開檔之前就結束，傳檔案時不佔著它。
+- **檔案**：和任務詳情共用打開檔案（`GuidelineFileOpener`）與串流回應（`GuidelineFileResponse`，送檔案與關檔的部分在和匯出檔共用的 `PrivateFileResponse`）。只有 PDF 是 `inline`，因為要在頁面內嵌；圖片與 Markdown 是 `attachment`，由前端以請求讀回。不認得的類型一律 `application/octet-stream` 加 `attachment`。都帶 `nosniff` 與 `private, no-store`。檔案不在儲存裡是 `404`，記一行沒有檔名的 `WARNING`；儲存讀不到是 `500`。類型的換算（`served_media_type`）只在標記員這一側，任務詳情的下載仍給存著的類型。讀資料庫的交易在開檔之前就結束，傳檔案時不佔著它。
 - **要不要先讀說明**：任務開著 `force_guideline`、標記員那一組有內容或附件、這個帳號沒有確認過這一版，三項都成立。這是顯示政策，不影響讀題目的授權。
 - **確認紀錄**：`task_guideline_confirmation` 一個帳號一個版本一列，重按不改時間。只有本人的請求讀它，而且只變成一個布林；帳號刪除後那一列還在，沒有姓名與 Email。同時按兩次由唯一鍵擋下，不先查；不需要確認時不記。
 
@@ -5164,6 +5164,130 @@ sequenceDiagram
   end
 ```
 
+### 匯出檔的保存與下載
+
+任務詳情的匯出怎麼存成一個不再改變的檔案、每次下載怎麼重新檢查、到期怎麼清掉。一個端點 `getTaskExportFile`；開始匯出、產生內容與記錄表由使用它的功能提供，本節不解讀檔案內容，也不看輸出類型。
+
+- **三段**：先記「處理中」並 commit，再寫檔案、邊寫邊算 SHA-256 與大小，最後在一個交易裡標成可下載並寫稽核。寫檔時沒有開著的交易。單檔最多 1 GB。
+- **停在任何一步**：滿一小時還在處理中就算失敗，讀的時候就判斷；沒有記錄指到的檔案滿 24 小時由每日清理刪掉。存檔失敗時立刻記成失敗 `store_failed`；連這一句都寫不進去才靠一小時的規則。
+- **重送**：任務、請求人與重試鍵相同就是同一筆；內容不同是衝突。
+- **下載**：登入 → 任務角色 → 「匯出資料」的格 → 記錄屬於這個任務 → 被撤銷、來源刪除、到期、是否做好 → 核對整個檔案 → 鎖住記錄，把登入、角色、權限與狀態全部再判斷一次並寫稽核 → 從同一個開著的檔案交付。整個 API 行程同時最多核對兩個檔案（`app.state.export_verification_limiter`），排隊中離開的請求不核對，排隊中失去權限的不交付。儲存不能用是 `500`，儲存正常而檔案不在是檔案驗證未通過。交付時不占資料庫連線；已經開始的下載不會被到期、撤銷或清理中斷。
+- **被撤銷**：任務已封存，或匯出人在這個任務已沒有生效中的專案負責人角色。由 `export_is_revoked()` 在讀記錄的同一句查詢算出，不存欄位、不寫稽核、不刪檔案；條件不再成立就又能下載。封存的任務在授權第 2 步就會是 `404`；`export_access` 依賴只在那之後、只對仍是啟用中專案負責人的人把原因換成 `409`，不改 `Authorizer`，也不放行任何人。
+- **每日清理**：逾時的處理中 → 到期或來源已刪除的檔案（先刪檔、再清 `artifact_ref`）→ 滿一年且檔案已清掉的記錄 → 沒人指到的整批。共用 240 秒，做不完隔天繼續，重跑結果相同；上限只算成功的，刪不掉的不擋後面，記一行只有匯出識別碼的 `WARNING`。儲存不能用時跳過兩個刪檔的步驟，因為不見的儲存和空的看起來一樣。一步的資料庫錯誤不影響其他步驟，最後才丟出去，讓這次工作記為失敗。
+- **一年的界線**只寫在 `export_is_visible(now)`，下載、清理與記錄表共用；2 月 29 日當天不倒退。記錄表另用 `export_is_listed(now)`：當場處理的在做好之前與失敗之後都不列。
+- **存檔的行為人**要是當初請求匯出的人，不同就拒絕。逾時而還沒清理的記錄，每個入口都當成失敗。
+- **不外流**：物件鍵、摘要、條件快照與請求摘要不進任何回應、應用程式的 log 與稽核；worker 收尾的 SQL 出錯時，PostgreSQL 自己的 log 會有物件鍵、摘要與檔名，寫稽核那一句出錯時會有行為人的帳號代號，這是接受的例外，前提是正式層的 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`；稽核只有格式與筆數。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/exports.py`、`router/file_response.py` | 下載的端點與 `export_access` 依賴；`PrivateFileResponse` 串流一個開著的檔案並一定關掉它，說明檔案的下載共用 |
+| Service | `service/exports.py` | `TaskExportService`（API 端，非同步 session）：`begin`、`store`、`fail`、`stop_source_deleted` |
+| Service | `service/export_storing.py` | `ExportStoring`：存檔的四步 `prepare`、`write`、`finish`、`settle`，兩端共用一份；API 端用 `AsyncSession.run_sync` 走資料庫的兩步，寫檔與刪檔放進執行緒 |
+| Service | `service/export_worker.py` | `TaskExportWorkerService`（worker 端，同步 session）：`load`、`store`、`fail` |
+| Service | `service/export_download.py` | `TaskExportDownloadService`：`open` 是下載的全部檢查，`archived_refusal` 只決定已封存時丟哪一個錯誤，先確認是專案負責人才讀矩陣的格 |
+| Service | `service/export_cleanup.py` | `TaskExportCleanupService.run`：每日清理 |
+| 純函式 | `export_rules.py` | `export_state`、期限、請求摘要、檔名規則，以及各層傳的值（`ExportRequest`、`ExportContent`、`ExportTicket`、`ExportResult`、`PendingExport`） |
+| 檔案 | `export_files.py` | `ExportFileStore`：命名空間 `task-export`，擁有者是任務；不碰資料庫 |
+| Task | `tasks.py` | `clean_up_task_exports()` 走 `default` |
+| Repository | `repository/exports.py` | `AsyncTaskExportRepository`：開始、找一筆、鎖住、來源已刪除、已封存任務的角色；`TaskExportRepository`：讀一筆、收尾與各種失敗，兩端都用。兩個共用同一組 SQL 建構函式 |
+| Repository | `repository/export_cleanup.py` | `TaskExportCleanupRepository`：清理要找的四種資料、清掉檔案的引用、刪記錄；查引用時只讀手上那幾批的，不讀整個任務；「滿一年」取 `export_is_visible` 的相反 |
+| Repository | `repository/export_conditions.py` | 條件 `export_is_visible(now)`、`export_is_listed(now)`、`export_is_revoked()`，只寫在這裡 |
+| Models | `models/exports.py` | `TaskExport`、`TaskExportRun` |
+
+```mermaid
+classDiagram
+  direction LR
+  class get_task_export_file {
+    <<router exports.py>>
+  }
+  class TaskExportService {
+    <<service exports.py>>
+    +begin(grant AccessGrant, request ExportRequest) ExportTicket
+    +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
+    +fail(export_id UUID, code str) bool
+    +stop_source_deleted(task_id UUID, export_id UUID, actor AuditActor) bool
+  }
+  class TaskExportWorkerService {
+    <<service export_worker.py>>
+    +load(export_id UUID) PendingExport | None
+    +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
+    +fail(export_id UUID, code str) bool
+  }
+  class ExportStoring {
+    <<service export_storing.py>>
+    +load(session Session, export_id UUID) PendingExport | None
+    +fail(session Session, export_id UUID, code str) bool
+    +prepare(session Session, export_id UUID, content ExportContent, actor AuditActor) StorableExport | ExportResult
+    +write(export StorableExport, content ExportContent) StoredFile | str
+    +finish(session Session, export StorableExport, file StoredFile | str) Ending
+    +settle(file StoredFile | str, ending Ending) ExportResult
+  }
+  class TaskExportDownloadService {
+    <<service export_download.py>>
+    +open(grant AccessGrant, export_id str, still_wanted StillWanted, authorize_again AuthorizeAgain) ExportDownload | None
+    +archived_refusal(principal Principal, task_id UUID, export_id str, cells ReadCells) AppError | None
+  }
+  class TaskExportCleanupService {
+    <<service export_cleanup.py>>
+    +run() ExportCleanupOutcome
+  }
+  class ExportFileStore {
+    <<export_files.py>>
+    +write(task_id UUID, file_name str, chunks Iterable~bytes~) WrittenExport
+    +open_verified(task_id UUID, ref str, sha256 str, size int) BinaryIO
+    +delete(task_id UUID, ref str) None
+  }
+  class StaleBatchSweeper {
+    <<core upload_sweep.py>>
+    +sweep(namespaces Sequence~str~, references ReferenceReader) SweepOutcome
+  }
+  class AsyncTaskExportRepository {
+    <<repository exports.py>>
+  }
+  class TaskExportRepository {
+    <<repository exports.py>>
+  }
+  class TaskExportCleanupRepository {
+    <<repository export_cleanup.py>>
+  }
+  get_task_export_file --> TaskExportDownloadService
+  TaskExportDownloadService --> AsyncTaskExportRepository
+  TaskExportDownloadService --> ExportFileStore
+  TaskExportService --> AsyncTaskExportRepository
+  TaskExportService --> ExportStoring
+  TaskExportWorkerService --> ExportStoring
+  ExportStoring --> TaskExportRepository
+  ExportStoring --> ExportFileStore
+  TaskExportCleanupService --> TaskExportRepository
+  TaskExportCleanupService --> TaskExportCleanupRepository
+  TaskExportCleanupService --> ExportFileStore
+  TaskExportCleanupService --> StaleBatchSweeper
+```
+
+#### 重新下載給的是原檔
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant A as 授權依賴
+  participant S as TaskExportDownloadService
+  participant F as ExportFileStore
+  participant DB
+  Client->>A: GET /api/v1/tasks/{taskId}/task-export-files/{exportId}
+  A->>DB: 帳號、任務角色、「匯出資料」的格
+  A->>S: open(grant, exportId)
+  S->>DB: 讀記錄、判斷狀態，rollback
+  S->>F: 排隊，打開並核對大小與 SHA-256
+  S->>DB: 鎖住、重做授權、再判斷一次、寫稽核，COMMIT
+  alt 這段時間失去權限
+    S-->>Client: 401、404 或 403
+  else 到期、被撤銷、來源已刪除、沒做好或檔案不符
+    S-->>Client: 409
+  else 全部通過
+    S-->>Client: 200，從同一個開著的檔案串流
+  end
+```
+
 ## dataset
 
 `dataset` 模組收下來源檔，把可公開與受保護的內容分開存放，定版後給任務綁定。**它沒有自己的端點**：匯入經 `task` 的 `createTask`，來源與版本資訊經 `task` 的 `getTaskDatasetLineage`。05-01、05-02 的分析之後加進同一個模組。
@@ -5196,13 +5320,13 @@ sequenceDiagram
 | Service | `service/column_facts.py` | 給 `task` 用：`version_column_facts` 把一個已定版版本的整欄事實合起來，有檔案沒算過就是空的；`read_prefill` 把一個值整理成它的形狀 |
 | Service | `service/answer_gaps.py` | `version_answer_gaps`：缺答案的總筆數，要位置時另給前 50 筆的來源順序與行序；只給被擋下的發布用，`AnswerGaps` 不印進 `repr` |
 | Service | `service/scoring_access.py` | 只給背景計分用的讀取，兩個授權 |
-| Service | `service/orphan_files.py` | `OrphanFileService.sweep`：兩個命名空間依序列出 24 小時沒改過的整批，沒有批次用到就刪；一次最多刪 1,000 批、240 秒，只回批數 |
+| Service | `service/orphan_files.py` | `OrphanFileService.sweep`：說明兩個命名空間裡哪些檔案有批次用到，交給 `core` 的 `StaleBatchSweeper` 刪掉 24 小時沒改過而沒有人用的整批；一次最多刪 1,000 批、240 秒，只回批數 |
 | Repository | `repository/imports.py`、`repository/versions.py`、`repository/drafts.py` | 寫入；定版要的事實；後繼版本的複製與草稿的改動；都不碰受保護紀錄 |
 | Repository | `repository/public_contents.py`、`repository/json_text.py` | 唯一選檔名與大小的查詢；有紀錄的檔案各自可公開的欄位；公開內容的分頁讀取（改分類也用它）；JSON 欄的原文進出，與只取一個鍵的 `json_member_as_text` |
 | Repository | `repository/column_facts.py` | 只選整欄的事實與筆數，只讀已定版的版本 |
 | Repository | `repository/answer_gaps.py` | 唯一選缺答案筆數與行序的查詢 |
 | Repository | `repository/public_items.py`、`repository/public_columns.py` | 項目可公開那一半的原文；有沒有一筆沒有值（`public` 名單由 `public_contents.py` 的 `batches` 讀，兩張單共用） |
-| Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session） |
+| Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session），看全部版本，但只讀手上那幾批的、每個一次 |
 | Repository | `repository/private_items.py` | 唯一 import 受保護 model 的地方：請求用的只寫入、複製、計數與刪除，`ProtectedItemReader` 只給 `scoring_access.py` |
 | 純函式 | `record_reader.py`、`file_form.py`、`json_window.py`、`json_names.py`、`json_object.py` | 逐筆讀檔；整份或一行一筆；會移動的文字窗與只驗文法的略過；紀錄以外的物件有沒有同名欄位；切出每一欄的原文 |
 | 純函式 | `column_profiles.py` | 每一欄的型別、缺值、其中有幾筆是空清單，與前 3 筆缺值的位置（各自說是不是空清單）；一筆紀錄的對話串形狀，沒有任何值 |
@@ -5386,13 +5510,15 @@ backend/
 | `upload_storage.py` | 共用私有上傳儲存。依用途檢查檔名、位元組數及內容類型；每批有獨立範圍，業務交易失敗時回復該批新寫入的檔案；回收端能以 `object_key` 精確刪除一個物件。不 import `upload_listing.py` | `UploadStorage`（`begin`、`open`、`delete`）、`UploadPolicy`、`UploadScope`、`UploadBatch`、`StoredUpload`、`UploadDeleteOutcome`、`UploadValidationError`、`UploadNotFoundError`、`UploadStorageError`。`delete_batch(scope, batch)` 刪一整批，含還沒定稿的；找不到算完成 |
 | `upload_listing.py` | 私有命名空間已定稿物件的有界唯讀列舉，見 [§共用上傳儲存](#共用上傳儲存)；只 import `upload_paths.py` 與 `upload_storage.py` 的例外 | `UploadListing`（`list_page`）、`UploadNamespace`、`UploadListCursor`（含 `batch_end`、`owner_end`）、`StoredUploadObject`、`UploadListPage`、`ScanDirectory`、`MAX_LIST_LIMIT`（1000）、`MAX_ENTRY_BUDGET`（200000）。`list_stale_batches(namespace, cutoff, after, limit, entry_budget)` 列出 `cutoff` 之前最後修改的整批（`StaleUploadBatch`、`StaleUploadBatchPage`），含只有 `.staged` 的批次；修改時間取批次目錄與它下面兩個目錄中最晚的 |
 | `upload_paths.py` | 私有上傳儲存共用的安全路徑操作與正規名稱規則：逐層確認目錄、拒絕符號連結與非私有權限、核對一般檔案身分，並以不跟隨連結的 descriptor 開檔；`upload_storage.py` 與 `upload_listing.py` 共用的 segment、裝置名稱、物件鍵、`.staged` 與 `objects` 常數 | `UnsafeUploadPath`、`check_upload_directories`、`upload_file_identity`、`open_upload_file`、`SEGMENT`、`DEVICE_NAME`、`OBJECT_KEY`、`STAGED_DIRECTORY`、`PUBLISHED_DIRECTORY` |
+| `upload_sweep.py` | 刪掉太舊而沒有人指到的整批檔案：逐頁列出，把那一頁的整批交給呼叫端，問裡面有哪些物件鍵目前有人指到（能只查這幾批的就只查這幾批），刪掉其餘的；最短 24 小時，批數只算刪成功的，每刪一批之前都看時間。儲存故障只計數、不丟出；呼叫端查引用時丟的例外原樣往上，那一頁一批都不刪 | `StaleBatchSweeper`（`sweep(namespaces, references)`）、`SweepPolicy`、`SweepOutcome`、`ReferenceReader` |
+| `upload_health.py` | 確認儲存根目錄在而且安全，讓呼叫端分得出「儲存不能用」與「檔案不見」；命名空間與擁有者那兩層不在不算錯，在的話也要安全。只看目錄，不建立、不改變；不能用時丟 `UploadStorageError`，不帶路徑 | `check_available(root, scope)` |
 | `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域；以經過時間算預算的類別另接 `MonotonicClock`，預設 `time.monotonic`。日曆月的回推也放這裡，帳號紀錄與稽核個資兩套 13 個月共用同一個算法 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名）、`MonotonicClock`（`Callable[[], float]` 的別名，只用兩次讀數的差）、`months_before(moment, months)`（往回推日曆月、保留時刻；目標月沒有那一天時取該月最後一天） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格、初始值，以及 PRD 權限矩陣的上限（`ceiling`：每個適用格在不在上限內），登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出，上限只寫在這裡。上限逐鍵明寫，不由初始值或固定格推出：初始值可以比上限窄（專案負責人的「以審核員身分審核」在上限內、初始為關）。任務層的固定格由上限推出：上限外的格就是固定關的格，`_task` 沒有 `fixed` 參數、只收 `ceiling`，兩者不會分岔；平台層的固定格逐鍵寫，上限外的也都是固定關 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`（含 `initial`、`fixed`、`ceiling`）、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
 | `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
 | `audit.py` | 共用稽核紀錄：`audit_events` 的 model、寫入，以及摘要的讀法（把另存的個資值合回來、標出已清除的值）；只新增，唯一放行的更新是清除個資，見 [§稽核紀錄](#稽核紀錄)。讀法的型別與實作在 `audit_summary.py`，由本檔重新匯出，呼叫端一律從 `app.core.audit` import。只 import `core` 的 `db`、`clock`、`envelope`、`permissions`、`audit_registry` 與 `audit_summary` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`summary_view`（`AuditEvent` → `AuditSummaryView`，純函式）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`（`value`、`removed`）、`AuditSummaryError`（`reason`；`pii` 標記與 `pii_values` 對不起來，資料損毀，伺服器故障）、`AuditSummaryReason`（四個固定代碼）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
 | `audit_summary.py` | 稽核摘要裡個資的儲存形狀與它唯一的讀法：寫入時把標 `pii` 的非空值搬出 `payload_summary`、原位留 `null` 並加 `pii` 標記；讀取時依標記把 `pii_values` 合回來，已清除的格回「已清除」。純 Python、只用標準庫，不碰 session；公開名稱由 `audit.py` 重新匯出，其他檔案不直接 import 本檔 | `split_personal_data(summary, pii_fields)`（回 `(summary, pii_values)`，沒有個資值時 `pii_values` 為 `None`）、`read_summary(summary, pii_values)`（回 `AuditSummaryView`）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`、`AuditSummaryError`、`AuditSummaryReason` |
-| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`，角色設定的 `role_permission.updated`，抽樣設定讓資料隔離真的變動時的 `task.isolation_changed`：對象種類 `task`、一定帶任務、變更前後是 `isolation_enabled`、`details` 的 `reason_code` 只接受 `sampling_settings`，兩欄都不是個資，以及任務狀態轉換的 `task.status_changed`：對象種類 `task`、一定帶任務，變更前後是 `status`，只接受五個狀態鍵，`details` 的 `reason_code` 只接受 `dry_run_published`、`official_run_published`、`trial_round_completed`、`returned_to_draft`、`official_run_completed`，兩欄都不是個資、沒有自由文字，與資料集定版的 `dataset_version.sealed`：事件、對象種類 `dataset_version`、一定帶任務，`details` 只有 `version_no`、`batch_count`、`item_count`；另有任務封存的 `task.archived`：事件、對象種類 `task`、一定帶任務、沒有欄位，與任務成員的 `member.added`、`member.deactivated`、`member.activated`、`member.removed`：事件、對象種類 `task_membership`、一定帶任務，`details` 只有 `user_id`（`max_length` 36）與 `task_role`（只接受 `project_leader`、`reviewer`、`annotator`），兩欄都不是個資）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
+| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`，角色設定的 `role_permission.updated`，抽樣設定讓資料隔離真的變動時的 `task.isolation_changed`：對象種類 `task`、一定帶任務、變更前後是 `isolation_enabled`、`details` 的 `reason_code` 只接受 `sampling_settings`，兩欄都不是個資，以及任務狀態轉換的 `task.status_changed`：對象種類 `task`、一定帶任務，變更前後是 `status`，只接受五個狀態鍵，`details` 的 `reason_code` 只接受 `dry_run_published`、`official_run_published`、`trial_round_completed`、`returned_to_draft`、`official_run_completed`，兩欄都不是個資、沒有自由文字，與資料集定版的 `dataset_version.sealed`：事件、對象種類 `dataset_version`、一定帶任務，`details` 只有 `version_no`、`batch_count`、`item_count`；另有任務封存的 `task.archived`：事件、對象種類 `task`、一定帶任務、沒有欄位，與任務成員的 `member.added`、`member.deactivated`、`member.activated`、`member.removed`：事件、對象種類 `task_membership`、一定帶任務，`details` 只有 `user_id`（`max_length` 36）與 `task_role`（只接受 `project_leader`、`reviewer`、`annotator`），兩欄都不是個資；與匯出檔的 `task_export.created`、`task_export.downloaded`、`task_export.source_deleted`：事件、對象種類 `task_export`、一定帶任務，`details` 只有 `format` 與 `row_count`，還沒做好時 `row_count` 是空值，兩欄都不是個資）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
 | `audit_retention.py` | 稽核個資的保留期清除：每天把寫下已滿 13 個月、還留著個資的紀錄清掉個資，一批一筆交易、時間預算用完就停、隔天接著做；「清除一組紀錄的個資」與「找出某個對象還留著個資的紀錄」都是只產生 SQL 敘述、不做 I/O 的函式，帳號刪除以它們當下清掉這個帳號的個資。只 import `core` 的 `audit` 與 `clock`，見 [§稽核紀錄](#稽核紀錄) | `AuditRetentionPolicy`（`retention_months` 13、`batch_size` 500、`time_budget` 240 秒；`cutoff(now)`；建構時 `retention_months` 小於 1、`batch_size` 不在 1～1000、`time_budget` 不為正就丟 `ValueError`）、`AuditPersonalDataPurge`（`run`，同步 `Session`；13 個月的界線取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；每批 commit 後才檢查預算，例外不接住）、`AuditRetentionOutcome`（`cleared`、`batches`、`complete`）、`due_personal_data(cutoff, limit)`（`Select`；`cutoff` 不帶時區或 `limit` 不在 1～1000 丟 `ValueError`）、`personal_data_of_target(target_type, target_id, limit)`（`Select`；某個對象還留著個資的紀錄 ID，依 `occurred_at`、`id` 由舊到新；`target_type` 或 `target_id` 不是 1～64 字元、`limit` 不在 1～1000 丟 `ValueError`）、`clear_personal_data(event_ids)`（`Update`；空集合、超過 1000 個或含非正整數丟 `ValueError`）、`MAX_BATCH_SIZE`（1000） |
 | `authz.py` | 第 3 步、`allows_system_role` 與 `TaskCells.allows` 呼叫同一個判格函式：版本列在、每個生效角色的格都在，而且至少一格「矩陣存的值為開，同時在 `PermissionSpec.ceiling`（PRD 上限）內」才算通過；上限外的格不論存的值都當關，所以角色設定把它打開也不生效。`Authorizer.allows_system_role(key, role, db)` 以第 3 步同一套規則回布林，不丟 `PermissionDeniedError`，資料庫故障原樣往上傳。`Authorizer.task_cells(key, db)` 讀一個任務層鍵在三個任務角色的格，回唯讀的 `TaskCells`（存的格與這個鍵的上限）；呼叫端再以這個請求已讀到的生效任務角色呼叫 `TaskCells.allows(roles, acting_role=None)` 得到布林，規則與第 3 步相同（沒有生效角色、作用角色不在其中、版本列不在、任一生效角色缺列，或取交集後全部為關都是否），一頁多個任務只讀一次矩陣；鍵不在白名單、待啟用或不是任務層時不讀矩陣、一律為否，讀矩陣失敗原樣往上傳。`TaskCells` 只在讀它的那個請求裡用，不跨請求保存、不放進回應。`get_authorizer` 從 `app.state` 組出 `Authorizer`，`require_permission` 也用它。授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在，而且至少一格在上限內為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝（矩陣是 `admin` 的 `AdminPermissionMatrixProvider`，任務成員身分是 `task` 的 `TaskRoleReader`），`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`、`allows_system_role`、`task_cells`）、`TaskCells`（`allows`）、`GroundTruthBarrier`、`PermissionDeniedError`、`get_authorizer`；另 re-export `authz_types.py` 的七個名稱，呼叫端一律從這裡 import |
 | `authz_types.py` | 授權跨 Protocol 共用的型別：持有資料的模組要實作的三個 Protocol，以及在 Protocol 與 `Authorizer` 之間傳遞的值。獨立成檔只為讓 `authz.py` 守 400 行（B11）；呼叫端不直接 import 它 | `PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup` |
@@ -6161,7 +6287,8 @@ flowchart TD
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
 | 業務的每日工作 | `app/modules/dataset/tasks.py` | `dataset` 的 `sweep_orphan_dataset_files`：刪掉超過 24 小時沒有批次用到的來源檔與證明文件，含服務中途停掉時還沒定稿的；見 [§dataset](#dataset) |
 | 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗；`requeue_stand_in_iaa_rounds`：替身關著時，把替身算過的回合重新排入；`assign_all_waiting_reviews`：把每一個進行中任務沒有人接手的審核單位分出去。時間上限都用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算)、[§審核的指派與單位狀態](#審核的指派與單位狀態) |
-| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `purge_unused_search_texts`，`DAILY_JOBS` 的最後一列：刪掉沒有清單會用到的搜尋文字，每批 1,000 筆各自提交，滿 240 秒就停、隔天接著做；log 只有 `searchTextPurge deleted= complete=`；見 [§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `purge_unused_search_texts`：刪掉沒有清單會用到的搜尋文字，每批 1,000 筆各自提交，滿 240 秒就停、隔天接著做；log 只有 `searchTextPurge deleted= complete=`；見 [§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `clean_up_task_exports`，`DAILY_JOBS` 的最後一列：清掉到期的匯出檔與滿一年的記錄，時間上限用預設 270／300 秒；log 只有 `exportCleanup overdue= files= records= orphans= failed= complete=`；見 [§匯出檔的保存與下載](#匯出檔的保存與下載) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -6383,6 +6510,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 匯出檔的保存與下載已落地並依實作校正：存檔的步驟只寫一份，API 端以 `run_sync` 使用，理由是失敗之後怎麼收尾寫兩份會不一致；三個條件獨立成檔；已封存的拒絕原因先確認角色才讀矩陣；清理的查詢自成一個 repository（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 規劃裡兩個 repository 各有收尾的方法 | [#769](https://github.com/label-suite/label-suite/issues/769) |
+| 2026-12-24 | 匯出檔保存與下載的規劃修訂：被撤銷每次下載現算，不存、不刪檔；已封存任務的專案負責人得到「已被撤銷」，由端點自己的依賴換掉拒絕的原因，因為改共用的授權會影響每一個端點；記下是不是背景處理；送檔案的回應改從說明檔案那一個抽出（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 撤銷寫一次、不能復原，清理會刪掉它的檔案 | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 53 條 |
 | 2026-12-24 | 審核的指派與單位狀態已落地並依實作校正：分層與規劃相同；交接處理器可以回傳 commit 之後才做的事，`ReviewAssignment` 多 `announce`，理由是規劃沒有說交接之後由誰通知；積欠的改由回應之後的背景工作分，理由是送出多做的事會讓標記員看得出有沒有人審；歷程的審核事實由 `RecordedStandings` 回答（[§審核的指派與單位狀態](#審核的指派與單位狀態)、[§03-03 成員管理](#03-03-成員管理)、[§標記歷程](#標記歷程)、[§已知限制](#已知限制)） | 2026-12-23 規劃列的「規劃中」；審核的數字固定是 0，`NoReviewStandings` 與 `SubmittedAwaitReview` | [#1327](https://github.com/label-suite/label-suite/issues/1327)、`openspec/changes/annotation-review-assignment/` |
 | 2026-12-24 | 試標 IAA 由標記員的作答算出來：五個算法以登錄資料指名，沒有自動指標的類型不列入，替身算過的回合每日重新排入；作答一筆一筆解開、計數以 750,000 格為上限，理由是一次解開一頁時量到 789 MB；同一份工作只有一個 worker 在算，時間只看資料庫的時鐘，理由是兩次送達會同時算（[§試標 IAA 計算](#試標-iaa-計算)） | 沒有任何類型指名算法；`start` 接受任何正在算的工作 | [#1419](https://github.com/label-suite/label-suite/issues/1419) |
 | 2026-12-24 | 標記員讀說明檔案與先讀說明的確認已落地並依實作校正：分層和規劃相同；`AnnotatorGuideline` 和規則放在同一個檔案；類型的換算只在標記員那一側；問不到的都讀完才比對，連查詢都分不出原因；多一條靜態檢查守住審核員那一組（[§04-02 說明檔案與先讀說明](#04-02-說明檔案與先讀說明)） | 2026-12-23 的規劃列與「規劃中」；附件不在儲存裡時的 `LookupError` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
@@ -6396,6 +6525,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
+| 2026-12-23 | 匯出檔的保存與下載（規劃，待實作後依程式校正）：`task` 加一節，先記處理中、再存檔、最後標成可下載；每次下載重新檢查權限、期限、撤銷與完整性；每日工作加 `clean_up_task_exports`；`core` 加 `upload_sweep.py`，`dataset` 清掉沒人用的檔案改成呼叫它；沒有新的跨模組呼叫（[§匯出檔的保存與下載](#匯出檔的保存與下載)、[§`core/` 各模組](#core-各模組)、[§每日排程](#每日排程)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-23 | 審核的指派與單位狀態（規劃，待實作後依程式校正）：第一次送出、審核員離開或可以分派時，在同一個交易裡以同一個分法分派；狀態只有 `unit_state` 一段運算式；鎖順序多兩層，成員資格的列鎖用不擋外鍵檢查的那一種（[§審核的指派與單位狀態](#審核的指派與單位狀態)、[§已知限制](#已知限制)） | 審核的數字固定是 0，停用或移除審核員不交接 | [#1327](https://github.com/label-suite/label-suite/issues/1327) |
 | 2026-12-23 | 儲存草稿與送出（規劃，待實作後依程式校正）：兩個寫入共用一個交易，由自己的成員資格開始上鎖而不鎖任務；重送比內容，不存請求的識別；已送出的在審核員送出之前可以再送，同一份紀錄加一版；不加表、不加 `ignore_imports`（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)） | 沒有功能寫入標記紀錄 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 作答的設定與預填（規劃，待實作後依程式校正）：整欄的事實在匯入時算好，哪一欄預填哪一種在讀取時由設定推得，因為設定可以改而資料集定版後不變（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 沒有地方知道整份資料集有沒有缺值 | [#778](https://github.com/label-suite/label-suite/issues/778) |

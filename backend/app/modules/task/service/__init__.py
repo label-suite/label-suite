@@ -61,6 +61,21 @@ from app.modules.task.service.dataset_update import (
     get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
+from app.modules.task.service.export_cleanup import (
+    ExportCleanupOutcome,
+    ExportCleanupPolicy,
+    TaskExportCleanupService,
+)
+from app.modules.task.service.export_download import (
+    MAX_CONCURRENT_VERIFICATIONS,
+    ExportDownload,
+    TaskExportDownloadService,
+    get_export_file_store,
+    get_task_export_download_service,
+)
+from app.modules.task.service.export_storing import TaskExportStoreError
+from app.modules.task.service.export_worker import TaskExportWorkerService
+from app.modules.task.service.exports import TaskExportService
 from app.modules.task.service.guideline_files import GuidelineAttachmentFile, GuidelineFileOpener
 from app.modules.task.service.guideline_update import (
     TaskGuidelineUpdateService,
@@ -148,6 +163,17 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "MAX_CONCURRENT_VERIFICATIONS",
+    "ExportCleanupOutcome",
+    "ExportCleanupPolicy",
+    "ExportDownload",
+    "TaskExportCleanupService",
+    "TaskExportDownloadService",
+    "TaskExportService",
+    "get_export_file_store",
+    "get_task_export_download_service",
+    "TaskExportStoreError",
+    "TaskExportWorkerService",
     "AnnotationWriteService",
     "ReviewAssignment",
     "ReviewLock",

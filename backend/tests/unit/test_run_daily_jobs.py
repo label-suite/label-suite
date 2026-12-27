@@ -113,6 +113,7 @@ DAILY_NAMES = (
     "requeue_stand_in_iaa_rounds",
     "sweep_orphan_dataset_files",
     "purge_unused_search_texts",
+    "clean_up_task_exports",
 )
 
 

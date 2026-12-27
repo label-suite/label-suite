@@ -5810,6 +5810,155 @@ export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTa
 
 
 /**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export const getTaskExportFile = (
+    taskId: string,
+    exportId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Blob>(
+      {url: `/api/v1/tasks/${taskId}/task-export-files/${exportId}`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskExportFileQueryKey = (taskId: string,
+    exportId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-export-files/${exportId}`
+    ] as const;
+    }
+
+
+export const getGetTaskExportFileQueryOptions = <TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskExportFileQueryKey(taskId,exportId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskExportFile>>> = ({ signal }) => getTaskExportFile(taskId,exportId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && exportId !== null && exportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskExportFileQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskExportFile>>>
+export type GetTaskExportFileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskExportFile>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskExportFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskExportFile>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskExportFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskExportFileQueryOptions(taskId,exportId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * Save a task's guideline: both groups' text and attachments, and whether it is shown.
  *
  * Only callers who may edit the task's settings may save, while the task is a draft or
