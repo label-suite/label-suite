@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from app.core.config import DatabaseSettings
 from app.core.db import create_engine
 from app.modules.task.models import AnnotationHistoryEvent
-from tests.conftest import TEST_DATABASE_URL, run_alembic
+from tests.conftest import TEST_DATABASE_URL, migrate_to_head
 from tests.integration.annotation_work_rows import WHEN, WorkChain, history_row, write_chain
 
 pytestmark = pytest.mark.integration
@@ -90,7 +90,7 @@ async def lite_engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
     """Yield a SQLite file of its own at head."""
     engine = create_engine(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "own.db"))
     try:
-        await run_alembic(engine, "upgrade", "head")
+        await migrate_to_head(engine)
         yield engine
     finally:
         await engine.dispose()

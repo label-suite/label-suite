@@ -41,7 +41,7 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.output_types import OutputTypeCatalog
-from tests.conftest import run_alembic
+from tests.conftest import migrate_to_head
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
 from tests.support.annotation_work import add_run
@@ -411,7 +411,7 @@ async def lite_engine(tmp_path: Path) -> AsyncIterator[tuple[AsyncEngine, Databa
     database = DatabaseSettings(database_url=None, sqlite_path=tmp_path / "iaa.db")
     engine = create_engine(database)
     try:
-        await run_alembic(engine, "upgrade", "head")
+        await migrate_to_head(engine)
         yield engine, database
     finally:
         await engine.dispose()
