@@ -23,6 +23,7 @@ export {
 export {
   UnsavedDialog,
   type UnsavedDialogProps,
+  type UnsavedWords,
 } from "./annotation-workspace/submission/unsaved-dialog";
 export {
   discardTabAnswers,
@@ -30,6 +31,7 @@ export {
   pruneUnsavedAnswers,
   subscribeUnsavedAnswers,
   unsavedAnswers,
+  type UnsavedItem,
 } from "./annotation-workspace/submission/unsaved-answers";
 export {
   ReviewWorkspaceView,
@@ -39,6 +41,15 @@ export {
   useReviewWorkspace,
   type ReviewWorkspaceModel,
 } from "./annotation-workspace/review/use-review-workspace";
+export {
+  discardTabReviews,
+  hasLosableReviews,
+  hasMarkedReviews,
+  losableReviews,
+  pruneUnsavedReviews,
+  subscribeUnsavedReviews,
+} from "./annotation-workspace/review/unsaved-reviews";
+export { useUnitName } from "./annotation-workspace/review/unit-name";
 export { DECISION_WORDS } from "./annotation-workspace/review/review-decisions";
 export { workspaceNotify } from "./annotation-workspace/workspace-notice";
 export { releaseAnnotationWorkspaceCaches } from "./annotation-workspace/annotation-workspace-cache";

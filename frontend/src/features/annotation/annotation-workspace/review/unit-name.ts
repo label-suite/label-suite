@@ -1,5 +1,7 @@
 /** How a unit and its annotator are called (annotation-review-unit ui-design §左欄, §字面). */
 import type { TFunction } from "i18next";
+import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { ReviewAnnotatorData } from "@/api/generated/label-suite.schemas";
 
@@ -21,4 +23,10 @@ export function unitName(
 ): string {
   if (annotator === null) return sampleId;
   return t("review.unit", { sample: sampleId, annotator: annotatorName(annotator, t) });
+}
+
+/** {@link unitName} in the interface language, for a page that has no words of its own. */
+export function useUnitName(): (title: UnitTitle) => string {
+  const { t } = useTranslation("annotationWorkspace");
+  return useCallback((title) => unitName(title, t), [t]);
 }
