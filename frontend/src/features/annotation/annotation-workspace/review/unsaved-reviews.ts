@@ -14,7 +14,6 @@
  */
 import type { ReviewWorkspaceUnitContentData } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
-import { sameValue } from "@/lib/same-value";
 
 import type { OutputAnswer } from "../answering/use-item-answer";
 import type { Decisions } from "./review-decisions";
@@ -24,6 +23,7 @@ import {
   isLosable,
   isMarked,
   isUnsaved,
+  isWaiting,
   opening,
   withCorrection,
   type KeptReview,
@@ -174,11 +174,9 @@ export function placeReview(key: string, position: number | null): void {
  */
 export function rememberDraft(key: string): SentDraft | null {
   const review = getReview(key);
-  if (review === null || review.trouble === "newer") return null;
+  if (review === null || !isWaiting(review)) return null;
   if (review.sent !== null) return review.sent;
-  const decisions = bodyOf(review);
-  if (sameValue(decisions, review.saved) || sameValue(decisions, review.refused)) return null;
-  const sent = { revision: review.revision, decisions };
+  const sent = { revision: review.revision, decisions: bodyOf(review) };
   put(key, { ...review, sent });
   return sent;
 }
@@ -203,6 +201,11 @@ export function draftFailed(key: string, sent: SentDraft): void {
 /** `sent` was not saved, and the same again would not be either. */
 export function draftRefused(key: string, sent: SentDraft): void {
   settle(key, sent, { sent: null, refused: sent.decisions, trouble: "refused" });
+}
+
+/** `sent` was not saved, and what is to be said about it is the workspace's to show. */
+export function draftDropped(key: string, sent: SentDraft): void {
+  settle(key, sent, { sent: null, refused: sent.decisions, trouble: null });
 }
 
 /** Another window saved newer decisions; nothing of this one is saved any more. */

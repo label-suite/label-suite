@@ -114,12 +114,31 @@ export function bodyOf(review: KeptReview): readonly ReviewDecisionRequest[] {
 
 /** Whether some decision is not known to be saved as it is now. */
 export function isUnsaved(review: KeptReview): boolean {
+  // Another window's decisions are what is saved, whatever this one goes back to.
+  return review.trouble === "newer" || hasChanged(review);
+}
+
+/** Whether he changed a decision since the last one he knows to be saved. */
+function hasChanged(review: KeptReview): boolean {
   return review.sent !== null || !sameValue(review.saved, bodyOf(review));
+}
+
+function hasCorrection(review: KeptReview): boolean {
+  return Object.values(review.edited).includes(true);
+}
+
+/** Whether a save would do something: one nobody answered comes first, then what has changed since. */
+export function isWaiting(review: KeptReview): boolean {
+  const { sent, trouble, saved, refused } = review;
+  if (trouble === "newer") return false;
+  if (sent !== null) return true;
+  const body = bodyOf(review);
+  return !sameValue(body, saved) && !sameValue(body, refused);
 }
 
 /** Whether closing the tab would lose something. */
 export function isLosable(review: KeptReview): boolean {
-  return Object.values(review.edited).includes(true) || isUnsaved(review);
+  return hasCorrection(review) || isUnsaved(review);
 }
 
 /** Whether it holds something not sent, saved or not. */
@@ -224,7 +243,7 @@ export function opening(kept: KeptReview | null, start: ReviewStart): OpenedRevi
   const isHis = kept?.unit.branch === "reviewable" && branch === "reviewable" && draft !== null;
   if (!isHis || kept.settings !== start.settings) return begin(start);
   if (draft.revision === kept.revision || hasArrived(kept, start.unit)) return merge(kept, start);
-  if (!isLosable(kept)) return begin(start);
+  if (!hasChanged(kept) && !hasCorrection(kept)) return begin(start);
   // Another window saved newer ones: what he holds stays whole, and is not saved over them.
   const review: KeptReview = { ...kept, sent: null, trouble: "newer" };
   return { review, notes: { outdated: 0, isLost: false } };
