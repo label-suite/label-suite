@@ -426,13 +426,23 @@ test.describe("抽樣設定", () => {
       }
     });
 
-    await page.getByRole("textbox", { name: "最少標記者數" }).fill("1");
+    const minimum = page.getByRole("textbox", { name: "最少標記者數" });
+    await minimum.fill("0");
     await cardButton(page, "儲存").click();
 
-    await expect(page.getByTestId("min-annotators-error")).toHaveText("最少標記者數需 >= 2。");
+    await expect(page.getByTestId("min-annotators-error")).toHaveText("最少標記者數需 >= 1。");
     await expect(cardButton(page, "儲存")).toBeVisible();
     expect(writes).toEqual([]);
     expect((await samplingOf(page, task.id)).minAnnotators).toBe(2);
+
+    await minimum.fill("1");
+    await cardButton(page, "儲存").click();
+
+    await expect(toast(page).filter({ hasText: SAVED_SAMPLING })).toHaveCount(1);
+    await expect(
+      rowOf(sectionCard(page), "最少標記者數").getByTestId("settings-row-value"),
+    ).toHaveText(/^1(?!\d)/);
+    expect((await samplingOf(page, task.id)).minAnnotators).toBe(1);
   });
 
   test("[03-03-S131] 數字欄位可以直接鍵入", async ({ page }) => {
@@ -614,7 +624,7 @@ test.describe("抽樣設定", () => {
     const before = await readSettings(page, task.id);
 
     for (const wrong of [
-      { minAnnotators: 1, agreementThresholds: [] },
+      { minAnnotators: 0, agreementThresholds: [] },
       {
         minAnnotators: 2,
         agreementThresholds: [{ outputType: "single_label", targetThreshold: 1.5 }],
