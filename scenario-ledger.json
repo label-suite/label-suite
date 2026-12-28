@@ -4280,7 +4280,7 @@
       "id": "04-01-S232",
       "status": "moved",
       "issue": 1478,
-      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+      "note": "Rewritten by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list; real arbitration comes with #1350."
     },
     {
       "id": "04-01-S233",
@@ -4328,6 +4328,42 @@
       "id": "03-03-S473",
       "owner": "integration",
       "note": "The integration test compares the answers for an invited Email with and without an account word for word in all eight orders; integration owns it because the Then is about what the platform sends. The e2e test verifies that the invitation stands where its Email belongs."
+    },
+    {
+      "id": "04-01-S154",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Rewritten by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S236",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S237",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S238",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-02-S470",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1490); no test yet. #1229 builds submitting a review and the finalized card."
+    },
+    {
+      "id": "04-02-S471",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1490); no test yet. #1229 builds the card of one's own review."
     }
   ]
 }
