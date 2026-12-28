@@ -7,15 +7,31 @@ one (``tests/lint/test_annotation_list_readers.py``). Which reason comes first i
 """
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import AppError
 from app.modules.task.answer_lock_rules import AnswerLock, LockFacts, first_lock
+from app.modules.task.errors import (
+    AnnotationFinalizedError,
+    AnnotationInReviewError,
+    AnnotationRoundClosedError,
+    AnnotationSubmissionFinalError,
+)
 from app.modules.task.service.review_facts import review_lock
 from app.modules.task.work_states import RunType
 
-__all__ = ["AnswerLockReader", "LockTarget"]
+__all__ = ["LOCK_REFUSALS", "AnswerLockReader", "LockTarget"]
+
+LOCK_REFUSALS: Mapping[AnswerLock, type[AppError]] = {
+    "finalized": AnnotationFinalizedError,
+    "round_closed": AnnotationRoundClosedError,
+    "in_review": AnnotationInReviewError,
+    "submission_final": AnnotationSubmissionFinalError,
+}
+"""What a write of a locked answer is refused with; each says the reason and nothing else."""
 
 
 @dataclass(frozen=True, slots=True)

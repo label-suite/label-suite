@@ -5,6 +5,7 @@ Whether another role in the task makes a submitted answer final is spec 04-02 §
 first submission cannot change the answer any more.
 """
 
+import typing
 import uuid
 from datetime import UTC, datetime, timedelta
 from itertools import product
@@ -21,7 +22,7 @@ from app.modules.task.answer_lock_rules import (
     first_lock,
 )
 from app.modules.task.service import answer_lock
-from app.modules.task.service.answer_lock import AnswerLockReader, LockTarget
+from app.modules.task.service.answer_lock import LOCK_REFUSALS, AnswerLockReader, LockTarget
 from app.modules.task.service.review_facts import ReviewLock
 from app.modules.task.work_states import RunType
 
@@ -124,6 +125,11 @@ def test_the_first_reason_wins_when_all_of_them_hold() -> None:
     assert first_lock(_facts("official_run", *all_of_them)) == "finalized"
     assert first_lock(_facts("dry_run", *all_of_them)) == "round_closed"
     assert first_lock(_facts("dry_run", True, True, True, True, True)) == "in_review"
+
+
+def test_every_reason_has_a_refusal_of_its_own() -> None:
+    assert set(LOCK_REFUSALS) == set(typing.get_args(AnswerLock.__value__))
+    assert len({refusal.code for refusal in LOCK_REFUSALS.values()}) == len(LOCK_REFUSALS)
 
 
 def _target(**changes: object) -> LockTarget:
