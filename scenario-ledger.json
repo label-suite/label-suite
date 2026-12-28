@@ -4592,6 +4592,18 @@
       "status": "moved",
       "issue": 736,
       "note": "Added by a spec change (#1477); no test yet. #736 builds the reviewer's block of the dashboard."
+    },
+    {
+      "id": "04-01-S152",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S174",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
     }
   ]
 }
