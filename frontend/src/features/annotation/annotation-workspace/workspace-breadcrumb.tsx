@@ -33,6 +33,8 @@ export type WorkspaceTrail =
 
 /** Props of {@link WorkspaceBreadcrumb}. */
 export interface WorkspaceBreadcrumbProps {
+  /** The first level; 「標記作業」 when it is left out. */
+  root?: string;
   /** What stands behind the first level. */
   trail: WorkspaceTrail;
   /** The bar, for the page that puts the columns under it. */
@@ -46,9 +48,14 @@ export interface WorkspaceBreadcrumbProps {
  * §麵包屑). The place is always whole: when there is no room, only the task's
  * name is cut, and its hover title has all of it.
  */
-export function WorkspaceBreadcrumb({ trail, ref, className }: WorkspaceBreadcrumbProps) {
+export function WorkspaceBreadcrumb({
+  root: given,
+  trail,
+  ref,
+  className,
+}: WorkspaceBreadcrumbProps) {
   const { t } = useTranslation("common");
-  const root = t("annotation.breadcrumb.annotator");
+  const root = given ?? t("annotation.breadcrumb.annotator");
 
   return (
     <div

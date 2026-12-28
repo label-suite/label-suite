@@ -85,6 +85,8 @@ export interface UnsavedItem {
   itemId: string;
   /** Its place in his own list; null when it was never known. */
   position: number | null;
+  /** What it is called; absent, it is called by its place. */
+  name?: string;
 }
 
 /** A tab's id and an item's id come from the platform or the browser, and none of them has this. */

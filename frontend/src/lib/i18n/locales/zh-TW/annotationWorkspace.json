@@ -55,6 +55,8 @@
     "help": "理由會隨標記送出寫入歷程，審核員可見",
     "linked": "{{relation}}一併記為無法判定，共用{{entity}}的理由。",
     "linkedCleared": "{{relation}}一併記為無法判定，共用{{entity}}的理由；已建立的 {{n}} 筆三元組已清除。",
+    "linkedAlone": "{{relation}}一併記為無法判定。",
+    "linkedAloneCleared": "{{relation}}一併記為無法判定；已建立的 {{n}} 筆三元組已清除。",
     "missing": "請填寫無法判定的理由"
   },
   "prefill": {

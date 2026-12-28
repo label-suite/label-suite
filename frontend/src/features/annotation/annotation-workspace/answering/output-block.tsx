@@ -16,7 +16,7 @@ import { isMarkable, type AnswerItem, type OutputType } from "./answer-blocks";
 import { BlockNotes } from "./block-notes";
 import { KeptMarks } from "./kept-marks";
 import { controlOf } from "./output-controls";
-import type { AnswerValue } from "./answer-values";
+import type { AnswerSpan, AnswerValue } from "./answer-values";
 import { labelsFor, mayOverlap, relationTypesFor } from "./output-rules";
 import { undrawnMarks } from "./undrawn-marks";
 import { UnmarkableItem, UnmarkableUnified } from "./unmarkable-item";
@@ -38,6 +38,8 @@ interface BlockProps {
   faults?: ReadonlyMap<string, OutputFault>;
   /** Only to be looked at: it can be read and selected, and nothing can be changed. */
   readOnly?: boolean;
+  /** Whether a reason is asked for while 「無法判定」 is ticked; it is unless this is false. */
+  asksReason?: boolean;
 }
 
 /** An output type's own answer; every output type of the task has one. */
@@ -185,6 +187,8 @@ export interface OutputBlockProps extends BlockProps {
   output: OutputType;
   /** Another control shows the question already. */
   questionShown: boolean;
+  /** The entities its relations may connect; absent, the ones the item came with. */
+  entities?: readonly AnswerSpan[];
 }
 
 /**
@@ -195,6 +199,7 @@ export interface OutputBlockProps extends BlockProps {
 export const OutputBlock = memo(
   function OutputBlock(props: OutputBlockProps) {
     const { output, item, answer, announced, announce, questionShown, faults, readOnly } = props;
+    const { asksReason = true, entities } = props;
     const fault = faults?.get(output.key);
     const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
     const id = useId();
@@ -227,6 +232,7 @@ export const OutputBlock = memo(
               announced={announced}
               announce={announce}
               notes={notes}
+              entities={entities}
             />
           )}
         </BypassRegion>
@@ -240,7 +246,9 @@ export const OutputBlock = memo(
             readOnly={readOnly}
           />
         ) : null}
-        <ReasonOf own={own} answer={answer} fault={fault} readOnly={readOnly} />
+        {asksReason ? (
+          <ReasonOf own={own} answer={answer} fault={fault} readOnly={readOnly} />
+        ) : null}
       </MarkedBlock>
     );
   },
@@ -259,7 +267,8 @@ export interface UnifiedBlockProps extends BlockProps {
 export const UnifiedBlock = memo(
   function UnifiedBlock(props: UnifiedBlockProps) {
     const { entity, relation, item, answer, announced, announce, faults, readOnly } = props;
-    const words = useControlWords(announce);
+    const { asksReason = true } = props;
+    const controlWords = useControlWords(announce);
     const sources = useSources(item);
     const { t, i18n } = useTranslation("annotationWorkspace");
     const id = useId();
@@ -269,10 +278,11 @@ export const UnifiedBlock = memo(
     if (marked.kind !== "spans" || triples.value.kind !== "triples") return null;
     const { withheld, cleared } = triples;
     const names = { entity: entity.name, relation: relation.name };
+    const words = asksReason ? "linked" : "linkedAlone";
     const linked =
       cleared === 0
-        ? t("bypassReason.linked", names)
-        : t("bypassReason.linkedCleared", { ...names, n: countText(cleared) });
+        ? t(`bypassReason.${words}`, names)
+        : t(`bypassReason.${words}Cleared`, { ...names, n: countText(cleared) });
     const part = (output: OutputType, own: OutputAnswer, name: string, follower?: string) => ({
       name: output.name,
       tick: tickOf(`${id}-${name}`, own, answer, follower),
@@ -288,7 +298,7 @@ export const UnifiedBlock = memo(
       <MarkedBlock faults={[entity, relation].flatMap(({ key }) => faults?.get(key) ?? [])}>
         {isMarkable(item) ? (
           <EntityRelationControl
-            {...words}
+            {...controlWords}
             {...parts}
             touchSettle
             readOnly={readOnly}
@@ -319,7 +329,7 @@ export const UnifiedBlock = memo(
             <KeptMarks {...{ answer, item, announce, readOnly }} output={relation} own={triples} />
           </UnmarkableUnified>
         )}
-        {[entities, triples].map((own) => (
+        {(asksReason ? [entities, triples] : []).map((own) => (
           <ReasonOf
             key={own.key}
             own={own}

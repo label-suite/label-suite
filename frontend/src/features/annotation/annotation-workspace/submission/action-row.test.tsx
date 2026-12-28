@@ -21,3 +21,26 @@ it("[04-02-S168] 審核員看不到這個指示器: no state and no draft, and t
   if (submit !== undefined) await userEvent.click(submit);
   expect(onPress).toHaveBeenCalledExactlyOnceWith("submission");
 });
+
+it("without a way to press there is no button, only its own sentence and the line above it", () => {
+  const { rerender } = render(
+    <ActionRow
+      state={null}
+      writing={null}
+      note={null}
+      words="你的決策會自動存成草稿"
+      region="審核"
+    />,
+  );
+
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.getByRole("region", { name: "審核" })).toHaveTextContent("你的決策會自動存成草稿");
+  expect(screen.queryByTestId("ws-action-note")).toBeNull();
+
+  rerender(
+    <ActionRow state={null} writing={null} note="沒有存下來" words="目前不能送出" region="審核" />,
+  );
+  expect(screen.getByTestId("ws-action-note")).toHaveTextContent("沒有存下來");
+  expect(screen.getByRole("status")).toHaveTextContent("沒有存下來");
+  expect(screen.getByTestId("ws-action-words")).toHaveTextContent("目前不能送出");
+});

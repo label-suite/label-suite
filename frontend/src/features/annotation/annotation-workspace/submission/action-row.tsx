@@ -32,8 +32,12 @@ export interface ActionRowProps {
   saveOff?: boolean;
   /** 「送出標記」 is off. */
   submitOff?: boolean;
-  /** One of the two was pressed. */
-  onPress: (action: AnswerWrite) => void;
+  /** One of the two was pressed; absent, there is no button. */
+  onPress?: (action: AnswerWrite) => void;
+  /** What the row says itself, in the place of what is saved. */
+  words?: string;
+  /** The row's name; that of the two buttons when it is left out. */
+  region?: string;
   /** The two buttons. */
   buttons?: ActionButtons;
 }
@@ -68,6 +72,62 @@ function SaveStatus({ state, id }: { state: SaveState; id: string }): ReactNode 
   );
 }
 
+/** Props of {@link Buttons}. */
+interface ButtonsProps extends Pick<
+  ActionRowProps,
+  "state" | "writing" | "saveOff" | "submitOff" | "buttons"
+> {
+  /** One of the two was pressed. */
+  onPress: (action: AnswerWrite) => void;
+  /** The id of the line above them. */
+  noteId: string | undefined;
+  /** The id of what is saved. */
+  stateId: string;
+}
+
+/** 「儲存草稿」, for who has drafts, and 「送出標記」. */
+function Buttons(props: ButtonsProps) {
+  const { state, writing, saveOff = false, submitOff = false, onPress, buttons } = props;
+  const { noteId, stateId } = props;
+  const { t } = useTranslation("annotationWorkspace");
+  const isBusy = writing !== null;
+  return (
+    <>
+      {state === null ? null : (
+        <Button
+          ref={buttons?.save}
+          type="button"
+          variant="neutral-outline"
+          data-testid="ws-save-btn"
+          aria-describedby={[stateId, noteId].filter((each) => each !== undefined).join(" ")}
+          aria-disabled={saveOff || isBusy}
+          loading={writing === "draft"}
+          onClick={() => {
+            onPress("draft");
+          }}
+        >
+          {writing === "draft" ? null : <Save aria-hidden="true" />}
+          {t("actions.save")}
+        </Button>
+      )}
+      <Button
+        ref={buttons?.submit}
+        type="button"
+        variant="cta"
+        data-testid="ws-submit-btn"
+        aria-describedby={noteId}
+        aria-disabled={submitOff || isBusy}
+        loading={writing === "submission"}
+        onClick={() => {
+          onPress("submission");
+        }}
+      >
+        {t("actions.submit")}
+      </Button>
+    </>
+  );
+}
+
 /**
  * The words for who cannot see the line above the buttons: what it says once it
  * changes while the item is open, and nothing of what stood there already,
@@ -91,7 +151,7 @@ function useChangedNote(note: string | null): string {
  * hears why.
  */
 export function ActionRow(props: ActionRowProps) {
-  const { state, writing, note, saveOff = false, submitOff = false, onPress, buttons } = props;
+  const { state, note, onPress, words, region } = props;
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const row = useRef<HTMLElement>(null);
@@ -99,11 +159,10 @@ export function ActionRow(props: ActionRowProps) {
   const changed = useChangedNote(note);
   const noteId = note === null ? undefined : `${id}-note`;
   const stateId = `${id}-state`;
-  const isBusy = writing !== null;
   return (
     <section
       ref={row}
-      aria-label={t("actions.region")}
+      aria-label={region ?? t("actions.region")}
       data-testid="ws-action-row"
       className={cn(
         "flex flex-col gap-(--space-xs) border-t border-border bg-card px-(--space-lg) py-(--space-md)",
@@ -124,37 +183,17 @@ export function ActionRow(props: ActionRowProps) {
       )}
       <div className="flex items-center justify-end gap-(--space-sm)">
         {state === null ? null : <SaveStatus state={state} id={stateId} />}
-        {state === null ? null : (
-          <Button
-            ref={buttons?.save}
-            type="button"
-            variant="neutral-outline"
-            data-testid="ws-save-btn"
-            aria-describedby={[stateId, noteId].filter((each) => each !== undefined).join(" ")}
-            aria-disabled={saveOff || isBusy}
-            loading={writing === "draft"}
-            onClick={() => {
-              onPress("draft");
-            }}
+        {words === undefined ? null : (
+          <p
+            data-testid="ws-action-words"
+            className="mr-auto min-w-0 text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground"
           >
-            {writing === "draft" ? null : <Save aria-hidden="true" />}
-            {t("actions.save")}
-          </Button>
+            {words}
+          </p>
         )}
-        <Button
-          ref={buttons?.submit}
-          type="button"
-          variant="cta"
-          data-testid="ws-submit-btn"
-          aria-describedby={noteId}
-          aria-disabled={submitOff || isBusy}
-          loading={writing === "submission"}
-          onClick={() => {
-            onPress("submission");
-          }}
-        >
-          {t("actions.submit")}
-        </Button>
+        {onPress === undefined ? null : (
+          <Buttons {...props} onPress={onPress} noteId={noteId} stateId={stateId} />
+        )}
       </div>
     </section>
   );

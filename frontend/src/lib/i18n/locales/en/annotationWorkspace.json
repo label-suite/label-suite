@@ -55,6 +55,8 @@
     "help": "This reason is written into the history on submit, visible to the reviewer.",
     "linked": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}.",
     "linkedCleared": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}. Triples cleared: {{n}}.",
+    "linkedAlone": "{{relation}} is marked undecidable too.",
+    "linkedAloneCleared": "{{relation}} is marked undecidable too. Triples cleared: {{n}}.",
     "missing": "Give a reason for marking this undecidable"
   },
   "prefill": {
