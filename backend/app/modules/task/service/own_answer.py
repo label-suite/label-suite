@@ -69,6 +69,7 @@ def answer_data(own: OwnAnswer) -> AnnotationAnswerData:
             saved_at=None,
             outputs=None,
             changeable_after_submission=not own.is_final,
+            lock=None,
         )
     return AnnotationAnswerData(
         revision=encode(own.slot_id, record.id, record.version),
@@ -86,4 +87,5 @@ def answer_data(own: OwnAnswer) -> AnnotationAnswerData:
             for each in record.answer_payload["outputs"]
         ],
         changeable_after_submission=not own.is_final,
+        lock=None,
     )

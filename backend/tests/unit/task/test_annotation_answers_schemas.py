@@ -47,6 +47,7 @@ FIELDS: dict[type[BaseModel], dict[str, bool]] = {
         "savedAt": True,
         "outputs": True,
         "changeableAfterSubmission": False,
+        "lock": True,
     },
 }
 """Every field by its name in JSON, and whether it may be ``null``."""
@@ -68,6 +69,29 @@ def test_a_schema_has_exactly_these_fields(model: type[BaseModel]) -> None:
 
     assert found == FIELDS[model]
     assert all(field.is_required() for field in model.model_fields.values())
+
+
+ANSWER: dict[str, Any] = {
+    "revision": GOOD["revision"],
+    "status": "submitted",
+    "savedAt": None,
+    "outputs": None,
+    "changeableAfterSubmission": True,
+}
+
+
+@pytest.mark.parametrize("lock", ["finalized", "round_closed", "in_review", None])
+def test_an_answer_says_one_of_three_reasons_or_none(lock: str | None) -> None:
+    told = AnnotationAnswerData.model_validate(ANSWER | {"lock": lock})
+
+    assert told.model_dump(by_alias=True)["lock"] == lock
+
+
+@pytest.mark.parametrize("lock", ["submission_final", "disputed", "finalized ", "", True])
+def test_no_other_reason_can_get_into_an_answer(lock: object) -> None:
+    """Not the caller's own other role, which has a field of its own, and nothing of a review."""
+    with pytest.raises(ValidationError):
+        AnnotationAnswerData.model_validate(ANSWER | {"lock": lock})
 
 
 def test_the_five_shapes_are_published_with_their_keys() -> None:

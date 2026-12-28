@@ -457,6 +457,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
                 savedAt: backend.stored.get(n)?.savedAt ?? null,
                 outputs: backend.stored.get(n)?.outputs ?? null,
                 changeableAfterSubmission: backend.changeable,
+                lock: null,
               },
             },
           };

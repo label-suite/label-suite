@@ -4963,7 +4963,9 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
  * has to fit the task's settings and the item. The same content again changes nothing and
  * returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
- * reported as not found.
+ * reported as not found. A different answer to an item whose review was sent is refused with
+ * ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+ * ``ANNOTATION_FINALIZED``.
  * @summary Update Annotation Draft
  */
 export const updateAnnotationDraft = (
@@ -5029,7 +5031,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * has to fit the task's settings and the item. The same content again changes nothing and
  * returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
- * reported as not found.
+ * reported as not found. A different answer to an item whose review was sent is refused with
+ * ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+ * ``ANNOTATION_FINALIZED``.
  * @summary Update Annotation Draft
  */
 export const useUpdateAnnotationDraft = <TError = ErrorType<ErrorResponse>,
@@ -5051,7 +5055,9 @@ export const useUpdateAnnotationDraft = <TError = ErrorType<ErrorResponse>,
  * submitted answer can be changed and submitted again, except by somebody who also reviews or
  * leads the task. The result names the caller's next item that is not submitted yet. An item
  * that is not the caller's own in this stage and a task that cannot be seen are both reported
- * as not found.
+ * as not found. A different answer to an item whose review was sent is refused with
+ * ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+ * ``ANNOTATION_FINALIZED``.
  * @summary Update Annotation Submission
  */
 export const updateAnnotationSubmission = (
@@ -5118,7 +5124,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * submitted answer can be changed and submitted again, except by somebody who also reviews or
  * leads the task. The result names the caller's next item that is not submitted yet. An item
  * that is not the caller's own in this stage and a task that cannot be seen are both reported
- * as not found.
+ * as not found. A different answer to an item whose review was sent is refused with
+ * ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+ * ``ANNOTATION_FINALIZED``.
  * @summary Update Annotation Submission
  */
 export const useUpdateAnnotationSubmission = <TError = ErrorType<ErrorResponse>,
