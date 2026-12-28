@@ -5,11 +5,19 @@ back to draft, or an item was handed out again, another record begins at version
 would overwrite it. To the browser it is a text it sends back as it got it.
 """
 
+import hashlib
 import re
 import uuid
 from dataclasses import dataclass
 
-__all__ = ["REVISION_MAX_LENGTH", "AnswerRevision", "RevisionError", "decode", "encode"]
+__all__ = [
+    "REVISION_MAX_LENGTH",
+    "AnswerRevision",
+    "RevisionError",
+    "decode",
+    "encode",
+    "review_revision",
+]
 
 REVISION_MAX_LENGTH = 128
 """The most characters of a revision."""
@@ -59,3 +67,12 @@ def decode(revision: str) -> AnswerRevision:
     if none is not None:
         return AnswerRevision(uuid.UUID(slot), None, 0)
     return AnswerRevision(uuid.UUID(slot), uuid.UUID(record), int(version))
+
+
+def review_revision(assignment_id: uuid.UUID, record_id: uuid.UUID, version: int) -> str:
+    """Return the mark that tells a reviewer which version of a submitted answer he sees.
+
+    It only says whether two are the same. ``encode`` would tell how often the annotator saved;
+    of this nobody can count back, because the record's identifier is never given to a reviewer.
+    """
+    return hashlib.sha256(encode(assignment_id, record_id, version).encode()).hexdigest()

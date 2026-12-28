@@ -1,5 +1,6 @@
 """The mark that says which version of an answer a browser has seen (annotation-submission B5)."""
 
+import re
 import uuid
 
 import pytest
@@ -10,6 +11,7 @@ from app.modules.task.answer_revision import (
     RevisionError,
     decode,
     encode,
+    review_revision,
 )
 
 SLOT, RECORD = uuid.UUID(int=0xA1), uuid.UUID(int=2**128 - 1)
@@ -70,3 +72,17 @@ def test_anything_else_is_refused_without_repeating_it(written: str) -> None:
         decode(written)
 
     assert str(refused.value) == "not a revision of an answer"
+
+
+def test_what_a_reviewer_gets_is_another_text_each_time_and_does_not_tell_the_version() -> None:
+    """Scenario: 記號看不出改過幾次 (review-workspace-access)."""
+    told = [review_revision(SLOT, RECORD, version) for version in (1, 2, 3)]
+    others = [
+        review_revision(uuid.UUID(int=0xA2), RECORD, 1),
+        review_revision(SLOT, uuid.UUID(int=3), 1),
+    ]
+
+    assert all(re.fullmatch(r"[0-9a-f]{64}", each) for each in (*told, *others))
+    assert len({*told, *others}) == 5
+    assert told[0] == review_revision(SLOT, RECORD, 1)
+    assert told[0] != encode(SLOT, RECORD, 1)
