@@ -4,7 +4,8 @@
 //   pnpm run check [--with-e2e] [--with-semgrep]
 //
 // Every step runs the same package script or command CI runs, with the same
-// arguments, prints its name and result, and the first failure ends the run
+// arguments (the SQLite round also measures coverage, which CI does only on
+// PostgreSQL and Redis), prints its name and result, and the first failure ends the run
 // with a non-zero exit code. Two steps are implemented here rather than by a
 // tool: the leftover boundary-probe check (design D10) and the contract step,
 // which compares the regenerated artifacts with the working tree as it was
@@ -109,6 +110,8 @@ export const STEPS = [
     id: "backend-sqlite",
     name: "Backend tests (SQLite)",
     cwd: "backend",
+    // CI runs this round without coverage to save time (#1353). Locally it is the one round that
+    // needs no server, so it keeps printing the coverage.
     env: { COVERAGE_FILE: ".coverage.sqlite" },
     // The SQLite round must not pick up a PostgreSQL URL from the developer's shell.
     unsetEnv: ["TEST_DATABASE_URL"],
