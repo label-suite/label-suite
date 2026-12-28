@@ -109,7 +109,7 @@ function SampleCountField({ value, error, resetShown, saving, onChange }: Sample
 interface MinAnnotatorsFieldProps {
   /** The minimum as typed. */
   value: string;
-  /** True when it is below 2 or not a whole number. */
+  /** True when it is below 1 or not a whole number. */
   wrong: boolean;
   /** While the save is out. */
   saving: boolean;
