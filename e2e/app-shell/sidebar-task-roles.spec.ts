@@ -6,9 +6,7 @@
  * its tasks and memberships are written with shared/tasks.ts.
  *
  * Partial scenarios carry their ID and check this change's half only, as the
- * title says: 07-01-S03 (the third item reads 審核作業; matching the
- * annotation workspace's breadcrumb waits for #777, which builds it),
- * 07-01-S14 (not blocked and sent to the annotation list's address; the page
+ * title says: 07-01-S14 (not blocked and sent to the annotation list's address; the page
  * half, the list itself, is handed over to #773), and 07-01-S05 and S06 (the
  * sidebar half; the page where the current task is an annotator's is #773's).
  * An annotator cannot open task detail, the one page that names a current
@@ -119,7 +117,7 @@ test("[07-01-S18] 只當專案負責人的人看到例外處置", async ({ page 
   await expect(page.getByText(BLOCKED_ANNOTATION)).toHaveCount(0);
 });
 
-test("[07-01-S03] 審核員看到審核作業 (this change's half: the third item reads 審核作業 in the current task; matching the annotation workspace's breadcrumb waits for #777)", async ({
+test("審核員看到審核作業: the third item reads 審核作業 on the detail of a task he reviews", async ({
   page,
 }) => {
   const account = createAccount({ name: "審核員側欄" });

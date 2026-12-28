@@ -5,9 +5,7 @@
  * written into the database with `setTaskMember`, since no page does it yet.
  *
  * Partial scenarios carry their ID and check this change's half only, as the
- * title says: 07-01-S104 (the annotator in the workspace; in the list it is
- * e2e/app-shell/sidebar-task-roles.spec.ts, the reviewer in the workspace is
- * #1228's) and 07-02-S64 (`Annotate`; the other chips are settled in #782).
+ * title says: 07-02-S64 (`Annotate`; the other chips are settled in #782).
  * Waits are web-first assertions or expect.poll; there is no fixed sleep.
  */
 import type { Page } from "@playwright/test";
@@ -187,10 +185,7 @@ test("[07-02-S86] 標記工作區失去網址上的角色顯示找不到: also a
   }
 });
 
-test("[07-01-S104] 在標記模組裡點標記作業保留目前的任務 ((2) 標記員在標記工作區)", async ({
-  browser,
-  page,
-}) => {
+test("在標記模組裡點標記作業保留目前的任務 ((2) 標記員在標記工作區)", async ({ browser, page }) => {
   const { team, task } = await readableTask(page, { samples: 45 });
   const [mine, reviewer] = [team.annotators[0]!, team.reviewer];
   const { page: hers } = await signedInPerson(browser, mine);
