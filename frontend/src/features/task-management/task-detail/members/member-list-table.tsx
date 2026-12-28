@@ -34,9 +34,9 @@ const SORT_KEYS: Partial<Record<(typeof COLUMNS)[number], string>> = {
   joinedAt: "joined_at",
   lastActivity: "last_active",
 };
-/** The head row has the tint here, so its cells have none (member-list-sorting ui-design §元件樹). */
+/** The head row has the tint and the line here, so its cells have none (member-list-sorting ui-design §元件樹). */
 const TABLE =
-  "min-w-90 whitespace-normal md:min-w-160 md:whitespace-nowrap [&_td]:px-3.5 [&_th]:px-3.5 [&_th]:bg-transparent";
+  "min-w-90 whitespace-normal md:min-w-160 md:whitespace-nowrap [&_td]:px-3.5 [&_th]:px-3.5 [&_th]:border-b-0 [&_th]:bg-transparent";
 
 /** Props of {@link MemberListTable}. */
 export interface MemberListTableProps {
@@ -66,7 +66,7 @@ function MemberListHeads() {
 
   return (
     <DataTableHeader>
-      <DataTableRow>
+      <DataTableRow className="border-border last:border-b">
         {COLUMNS.map((column) => {
           const sortKey = SORT_KEYS[column];
           return sortKey === undefined ? (

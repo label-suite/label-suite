@@ -55,7 +55,7 @@
         {
           "name": "sort button",
           "prototype": "#memberSortMenu .filter-btn",
-          "frontend": "role=region[name='目前成員清單'] >> [data-slot=filter-trigger]"
+          "frontend": "role=region[name='目前成員清單'] >> [data-slot=sort-menu-trigger]"
         }
       ]
     }
