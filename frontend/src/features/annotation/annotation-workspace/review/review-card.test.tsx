@@ -131,6 +131,7 @@ describe("一張卡的組成", () => {
     types.forEach(({ name }, index) => {
       const own = card(index);
       expect(own).toHaveAccessibleName(name);
+      expect(screen.getAllByRole("region", { name })).toHaveLength(1);
       expect(
         within(own)
           .getAllByRole("heading")

@@ -46,6 +46,7 @@ import {
 } from "./review-rules";
 import { closureOf, foldReviewScreen, foldUnit, foldUnits } from "./review-screen";
 import { getReview, isOpenReview, reviewKey, subscribeUnsavedReviews } from "./unsaved-reviews";
+import { useDecisionDraft } from "./use-decision-draft";
 import { useReviewEvents, type ReviewReads } from "./use-review-events";
 import { useReviewStage, type ChangeReviewStage, type ReviewStage } from "./use-review-stage";
 
@@ -57,6 +58,8 @@ export interface ReviewWorkspaceModel {
   screen: ReviewScreen;
   /** What a refused save does with the workspace. */
   outcomes: DraftOutcomes;
+  /** Saves a reason that is being written at once: he left its field. */
+  flush: () => void;
 }
 
 /** Stands in for a scope when the address names nothing to read. */
@@ -248,6 +251,8 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
     ...{ wanted, place, ...snapshot, standing, reach, go },
   });
 
+  const { flush } = useDecisionDraft({ scope, tabId: page.tabId, key: snapshot.key, outcomes });
+
   const shown =
     answer === undefined || place === null
       ? null
@@ -269,5 +274,5 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
     isSettled,
     shown,
   });
-  return { task, screen, outcomes };
+  return { task, screen, outcomes, flush };
 }

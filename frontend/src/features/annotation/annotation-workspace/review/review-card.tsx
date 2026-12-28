@@ -65,7 +65,13 @@ function Correction(props: ReviewCardProps) {
   }
   if (output === null) return null;
   return (
-    <OutputBlock output={output} questionShown={questionShown} entities={entities} {...common} />
+    <OutputBlock
+      output={output}
+      questionShown={questionShown}
+      entities={entities}
+      isNamedOutside
+      {...common}
+    />
   );
 }
 

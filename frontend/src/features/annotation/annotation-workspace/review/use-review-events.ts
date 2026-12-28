@@ -228,8 +228,9 @@ function useRefusedUnit(events: ReviewEvents): void {
   const { reads, stage, change, closed, place, scope, language } = events;
   const client = useQueryClient();
   const { unit, frame } = reads;
-  const latest = useRef({ unit, frame, unitId: place?.unitId ?? null });
-  latest.current = { unit, frame, unitId: place?.unitId ?? null };
+  const { key } = events;
+  const latest = useRef({ unit, frame, unitId: place?.unitId ?? null, key });
+  latest.current = { unit, frame, unitId: place?.unitId ?? null, key };
   const error = closed === null && wasRefused(unit) ? unit.error : null;
   const isRead = isFinal(unit);
   useEffect(() => {
@@ -237,7 +238,7 @@ function useRefusedUnit(events: ReviewEvents): void {
   }, [isRead, stage.may]);
   useEffect(() => {
     if (error === null) return;
-    const { unitId } = latest.current;
+    const { unitId, key: refused } = latest.current;
     if (!stage.may.unit) {
       change(() => ({ failedUnit: unitId }));
       return;
@@ -246,6 +247,8 @@ function useRefusedUnit(events: ReviewEvents): void {
     void latest.current.frame.refetch().then(() => {
       const answer = client.getQueryData<ReviewFrameAnswer>(frameKey(scope, language));
       if (answer?.frame.current?.unitId === unitId) return latest.current.unit.refetch();
+      // It is not in the run any more, so neither is what he held of it.
+      discardReview(refused);
     });
   }, [error, stage.may, change, client, scope, language]);
 }

@@ -31,6 +31,15 @@ export {
   subscribeUnsavedAnswers,
   unsavedAnswers,
 } from "./annotation-workspace/submission/unsaved-answers";
+export {
+  ReviewWorkspaceView,
+  type ReviewWorkspaceViewProps,
+} from "./annotation-workspace/review/review-workspace-view";
+export {
+  useReviewWorkspace,
+  type ReviewWorkspaceModel,
+} from "./annotation-workspace/review/use-review-workspace";
+export { DECISION_WORDS } from "./annotation-workspace/review/review-decisions";
 export { workspaceNotify } from "./annotation-workspace/workspace-notice";
 export { releaseAnnotationWorkspaceCaches } from "./annotation-workspace/annotation-workspace-cache";
 export { NoActionableReview } from "./no-actionable-review";

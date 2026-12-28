@@ -8,7 +8,7 @@ import { expect, it, vi } from "vitest";
 
 import { ActionRow } from "./action-row";
 
-it("[04-02-S168] 審核員看不到這個指示器: no state and no draft, and the button stays at the right", async () => {
+it("審核員看不到這個指示器: no state and no draft, and the button stays at the right", async () => {
   const onPress = vi.fn();
   render(<ActionRow state={null} writing={null} note={null} onPress={onPress} />);
 

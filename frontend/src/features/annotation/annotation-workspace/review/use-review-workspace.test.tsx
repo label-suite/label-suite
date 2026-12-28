@@ -329,6 +329,9 @@ describe("一份快照", () => {
   it("換語言 does not read the unit again and changes nothing of it", async () => {
     const running = await started();
     accept(1);
+    await waitFor(() => {
+      expect(getReview(keyOf(1))?.sent).toBeNull();
+    });
     const before = getReview(keyOf(1));
     await act(() => changeInterfaceLanguage("en"));
     await waitFor(() => {
@@ -487,6 +490,17 @@ describe("開著的時候情況變了", () => {
     expect(running.query().get("sample_id")).toBe(itemIdOf(1));
     expect(running.open().unitCount).toBe(5);
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("what he held of a unit that is gone goes with it, and so do the tries to save it", async () => {
+    const running = await started(reviewUrl(3, 2), 6);
+    backend.units = backend.units.filter(({ n }) => n !== 6);
+    accept(6);
+    await arrive(running, 1);
+
+    expect(getReview(keyOf(6))).toBeNull();
+    expect(hasLosableReviews()).toBe(false);
+    expect(backend.count("draft")).toBe(1);
   });
 
   it("重讀只有一次: a unit the frame still opens and that is still refused is a failure", async () => {

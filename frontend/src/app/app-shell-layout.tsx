@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Outlet, useMatches } from "react-router";
+import { Outlet, useMatches, useSearchParams } from "react-router";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import {
@@ -39,6 +39,7 @@ function AccountShell() {
   const { collapsed, toggle } = useSidebarCollapsed(viewport);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const handles = useMatches().map((match) => match.handle);
+  const [search] = useSearchParams();
   const toast = useToast();
   const place = useNoticePlacement();
   const notice = toast === null || place === null ? toast : { ...toast, placement: place };
@@ -94,7 +95,7 @@ function AccountShell() {
         email: signedInUser.email,
         roleLabelKey: model.roleLabelKey,
       }}
-      shortcutGroups={shortcutGroupsFor(handles)}
+      shortcutGroups={shortcutGroupsFor(handles, search)}
       shortcutsOpen={shortcutsOpen}
       onShortcutsOpenChange={setShortcutsOpen}
       signingOut={signingOut}

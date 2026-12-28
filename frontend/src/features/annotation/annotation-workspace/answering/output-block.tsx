@@ -187,6 +187,8 @@ export interface OutputBlockProps extends BlockProps {
   output: OutputType;
   /** Another control shows the question already. */
   questionShown: boolean;
+  /** What is around the block has the output type's name already, so the block is no region of that name. */
+  isNamedOutside?: boolean;
   /** The entities its relations may connect; absent, the ones the item came with. */
   entities?: readonly AnswerSpan[];
 }
@@ -199,7 +201,7 @@ export interface OutputBlockProps extends BlockProps {
 export const OutputBlock = memo(
   function OutputBlock(props: OutputBlockProps) {
     const { output, item, answer, announced, announce, questionShown, faults, readOnly } = props;
-    const { asksReason = true, entities } = props;
+    const { asksReason = true, isNamedOutside = false, entities } = props;
     const fault = faults?.get(output.key);
     const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
     const id = useId();
@@ -213,7 +215,10 @@ export const OutputBlock = memo(
     const notes = <BlockNotes answers={[own]} item={item} />;
     const common = { output, item, answer: own, onChange, readOnly };
     return (
-      <MarkedBlock name={output.name} faults={fault === undefined ? [] : [fault]}>
+      <MarkedBlock
+        name={isNamedOutside ? undefined : output.name}
+        faults={fault === undefined ? [] : [fault]}
+      >
         {output.showsPreviewTitle ? (
           <h2 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold [overflow-wrap:anywhere] text-foreground">
             {output.name}
