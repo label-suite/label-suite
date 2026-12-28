@@ -23,6 +23,11 @@ for every task. Both take no more than two identifiers, look again at what is ru
 repeated and are not retried: whoever comes next catches up (``service/review_backlog.py``). They
 write to a logger of their own as well.
 
+``remove_replaced_dataset`` is sent after a change of a draft's files and deletes the content of
+the version before it, when no run used that one; ``remove_replaced_datasets`` is the daily job
+that does the same for whatever was left (#1295). Neither retries: the daily job does it again.
+They write ``datasetRemoval`` with the version and ``datasetRemovalSweep`` with three counts.
+
 Every other line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
 ``attempt``, ``reason`` (a code) and ``excType``: never a task, a member, an answer, the
 config, a value or an exception's text (Hard Rule 6; security-agent-rules S9). The daily
@@ -38,6 +43,7 @@ from celery.exceptions import Reject, SoftTimeLimitExceeded
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery_app import settings_of, worker_session
+from app.core.upload_storage import UploadStorage
 from app.modules.task.iaa_calculation import (
     ATTEMPT_LIMIT,
     COMPUTE_ROUND_IAA_TASK,
@@ -50,12 +56,20 @@ from app.modules.task.iaa_calculation import (
     exc_type_name,
 )
 from app.modules.task.service import (
+    REMOVAL_ERRORS,
+    REMOVAL_LOGGER_NAME,
+    REMOVE_REPLACED_DATASET_TASK,
+    DatasetRemovalService,
     ExportCleanupOutcome,
     IaaComputationService,
     IaaOverdueService,
     IaaRecomputeService,
+    RemovalOutcome,
+    RemovalResult,
+    RemovalSweepOutcome,
     TaskExportCleanupService,
     UnusedSearchTexts,
+    removal_reason,
     selector_for,
 )
 from app.modules.task.service.review_backlog import (
@@ -71,6 +85,7 @@ __all__ = [
     "FAIL_OVERDUE_IAA_JOBS_TASK",
     "MAX_RETRIES",
     "PURGE_UNUSED_SEARCH_TEXTS_TASK",
+    "REMOVE_REPLACED_DATASETS_TASK",
     "REQUEUE_STAND_IN_IAA_ROUNDS_TASK",
     "RETRY_COUNTDOWNS",
     "SOFT_TIME_LIMIT_SECONDS",
@@ -82,6 +97,10 @@ __all__ = [
     "fail_overdue_iaa_jobs",
     "requeue_stand_in_iaa_rounds",
     "purge_unused_search_texts",
+    "removal_line",
+    "removal_sweep_line",
+    "remove_replaced_dataset",
+    "remove_replaced_datasets",
 ]
 
 FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
@@ -95,6 +114,9 @@ REQUEUE_STAND_IN_IAA_ROUNDS_TASK = "app.modules.task.tasks.requeue_stand_in_iaa_
 
 PURGE_UNUSED_SEARCH_TEXTS_TASK = "app.modules.task.tasks.purge_unused_search_texts"
 """The registered name of the daily deletion of unused search texts."""
+
+REMOVE_REPLACED_DATASETS_TASK = "app.modules.task.tasks.remove_replaced_datasets"
+"""The registered name of the daily deletion of what replaced dataset versions held."""
 
 CLEAN_UP_TASK_EXPORTS_TASK = "app.modules.task.tasks.clean_up_task_exports"
 """The registered name of the daily clean-up of the exports."""
@@ -113,6 +135,7 @@ _WRITE_ERRORS = (SQLAlchemyError, OSError, TimeoutError, SoftTimeLimitExceeded)
 _log = logging.getLogger(IAA_LOGGER_NAME)
 _review_log = logging.getLogger(REVIEW_BACKLOG_LOGGER)
 _search_text_log = logging.getLogger("app.modules.task.search_texts")
+_removal_log = logging.getLogger(REMOVAL_LOGGER_NAME)
 _export_log = logging.getLogger("app.modules.task.exports")
 
 
@@ -313,6 +336,80 @@ def purge_unused_search_texts(self: Task[Any, Any]) -> None:
         outcome.deleted,
         "true" if outcome.complete else "false",
     )
+
+
+def removal_line(version_id: uuid.UUID, outcome: RemovalOutcome) -> str:
+    """Return the fixed log line of one deletion; ``files`` only when something was deleted."""
+    line = f"datasetRemoval version={version_id} outcome={outcome.result.value}"
+    return f"{line} files={outcome.files}" if outcome.result is RemovalResult.DELETED else line
+
+
+def removal_sweep_line(outcome: RemovalSweepOutcome) -> str:
+    """Return the fixed, count-only log line of a daily run."""
+    return (
+        f"datasetRemovalSweep deleted={outcome.deleted} kept={outcome.kept} "
+        f"failed={outcome.failed} complete={'true' if outcome.complete else 'false'}"
+    )
+
+
+def _storage(task: Task[Any, Any]) -> UploadStorage:
+    settings = settings_of(task.app)
+    if settings is None:
+        raise RuntimeError("worker_settings_missing")
+    return UploadStorage(settings.upload_storage_root)
+
+
+@shared_task(
+    bind=True,
+    name=REMOVE_REPLACED_DATASET_TASK,
+    ignore_result=True,
+    max_retries=0,
+    soft_time_limit=SOFT_TIME_LIMIT_SECONDS,
+    time_limit=TIME_LIMIT_SECONDS,
+)
+def remove_replaced_dataset(self: Task[Any, Any], version_id: str) -> None:
+    """Delete the content of a version whose task got other files, if no run used it.
+
+    A failure is one log line and no more: nobody waits for this, the version stays sealed and
+    the daily run does it again.
+
+    Args:
+        self: The bound task.
+        version_id: The version's UUID; the message holds nothing else, and it is not trusted.
+
+    Raises:
+        RuntimeError: The worker was assembled without validated settings.
+        ValueError: ``version_id`` is not a UUID; the service only sends one.
+    """
+    version = uuid.UUID(version_id)
+    storage = _storage(self)
+    try:
+        with worker_session(self.app) as db:
+            outcome = DatasetRemovalService(db, storage).remove(version)
+    except REMOVAL_ERRORS as error:
+        _removal_log.warning(
+            "datasetRemoval version=%s outcome=failed reason=%s excType=%s",
+            version,
+            removal_reason(error),
+            exc_type_name(error),
+        )
+        return
+    _removal_log.info(removal_line(version, outcome))
+
+
+@shared_task(bind=True, name=REMOVE_REPLACED_DATASETS_TASK, ignore_result=True, max_retries=0)
+def remove_replaced_datasets(self: Task[Any, Any]) -> None:
+    """Delete the content of every replaced version no run used that still has any.
+
+    Raises:
+        RuntimeError: The worker was assembled without validated settings.
+        sqlalchemy.exc.SQLAlchemyError: The versions could not be listed.
+    """
+    storage = _storage(self)
+    with worker_session(self.app) as db:
+        outcome = DatasetRemovalService(db, storage).sweep(uuid.uuid4())
+    level = logging.WARNING if outcome.failed else logging.INFO
+    _removal_log.log(level, removal_sweep_line(outcome))
 
 
 def _export_line(outcome: ExportCleanupOutcome) -> str:

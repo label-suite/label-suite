@@ -99,6 +99,7 @@ CONSTRAINT_NAMES: dict[str, set[str]] = {
         "pk_task_run_item",
         "uq_task_run_item_cycle_id_dataset_item_id",
         "uq_task_run_item_run_id_list_position",
+        "ix_task_run_item_dataset_item_id",
         "fk_task_run_item_task_run_id_task_run",
         "fk_task_run_item_task_run_cycle",
         "fk_task_run_item_dataset_item_id_dataset_item",

@@ -25,7 +25,8 @@ from tests.factories.datasets import (
     source_file,
     stored_items,
 )
-from tests.integration.dataset_rows import DIGEST, WHEN, read_rows, version_row
+from tests.factories.tasks import add_task
+from tests.integration.dataset_rows import DIGEST, WHEN, bind, read_rows, version_row, write_cycle
 from tests.support.dataset_drafts import (
     draft_file,
     draft_service,
@@ -36,6 +37,7 @@ from tests.support.dataset_drafts import (
 )
 from tests.support.datasets import statements
 from tests.support.task_create import stored_files
+from tests.support.version_removal import NOTHING_TO_REMOVE, removals
 
 pytestmark = pytest.mark.integration
 
@@ -47,7 +49,10 @@ async def test_a_successor_has_its_own_complete_rows(
     audited_engine: AsyncEngine, db: AsyncSession, base: Imported, root: Path
 ) -> None:
     """[05-03-S38][05-03-S07][05-03-S40] Scenarios: 改內容要建後繼版本; 父版本只記錄版本來源;
-    既有版本不因後繼版本改變."""
+    既有版本不因後繼版本改變, not by a deletion either, because a round used it."""
+    task = await add_task(db, created_by=base.context.account_id)
+    await bind(db, task.id, base.version_id)
+    await write_cycle(audited_engine, task.id, base.version_id, closed=True)
     before = await stored_items(db, base.version_id)
     rows_before = await read_rows(audited_engine)
 
@@ -66,6 +71,10 @@ async def test_a_successor_has_its_own_complete_rows(
     assert [item.public["text"] for item in items] == ["a1", "a2", "c1", "c2", "c3"]
     assert not {item.item_id for item in items} & {item.item_id for item in before}
     assert {item.item_id.version for item in items} == {4}
+    await bind(db, task.id, version_id)
+    with removals(root.parent) as worker:
+        assert (await worker.remove(base.version_id)).result == "kept"
+        assert await worker.sweep() == NOTHING_TO_REMOVE
     assert await stored_items(db, base.version_id) == before
     rows_after = await read_rows(audited_engine)
     assert all(rows_before[table] <= rows_after[table] for table in rows_before)
@@ -165,7 +174,9 @@ async def test_a_parent_of_another_dataset_is_refused(
     with pytest.raises(IntegrityError):
         await db.execute(
             insert(DatasetVersion).values(
-                version_row(base.dataset_id, version_no=2, parent_version_id=other.version_id)
+                version_row(
+                    base.dataset_id, user_id, version_no=2, parent_version_id=other.version_id
+                )
             )
         )
     await db.rollback()
@@ -184,7 +195,7 @@ async def test_the_lineage_cannot_become_a_circle(
     db: AsyncSession, base: Imported, root: Path
 ) -> None:
     """[05-03-S06] Scenario: 父版本不得形成循環."""
-    own = version_row(base.dataset_id, version_no=2)
+    own = version_row(base.dataset_id, base.context.account_id, version_no=2)
     with pytest.raises(IntegrityError):
         await db.execute(insert(DatasetVersion).values({**own, "parent_version_id": own["id"]}))
     await db.rollback()
@@ -209,7 +220,9 @@ async def test_a_version_with_a_successor_can_never_be_changed(
     because every version starts as a draft and a dataset has one draft at most.
     """
     draft = await open_successor(db, root, base, [1])
-    successor = version_row(base.dataset_id, version_no=3, parent_version_id=draft)
+    successor = version_row(
+        base.dataset_id, base.context.account_id, version_no=3, parent_version_id=draft
+    )
 
     with pytest.raises(IntegrityError, match=r"(?i)unique"):
         await db.execute(insert(DatasetVersion).values(successor))

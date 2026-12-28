@@ -33,10 +33,14 @@ class DatasetVersion(Base):
     ``ix_dataset_version_dataset_id_draft``). Sealing writes ``state``, ``content_digest``
     and ``sealed_at`` together. After that, database triggers refuse every change to the
     version and to its batches, items and private rows, and they refuse to insert a version
-    that is already sealed. ``id`` and ``dataset_id`` never change, not even in a draft.
-    ``parent_version_id`` only records where a version came from; the composite foreign key
-    keeps the parent in the same dataset. ``digest_salt`` never leaves the database: with it,
-    the digest could be used to try out guessed answers.
+    that is already sealed. They let one change through: a version that was replaced, that no run
+    ever used and no task is bound to becomes ``content_deleted``. Its content and both digest
+    columns go, and what is left says where the later versions came from.
+
+    ``id`` and ``dataset_id`` never change, not even in a draft. ``parent_version_id`` only
+    records where a version came from; the composite foreign key keeps the parent in the same
+    dataset. ``digest_salt`` never leaves the database: with it, the digest could be used to try
+    out guessed answers.
     """
 
     __tablename__ = "dataset_version"
@@ -66,11 +70,18 @@ class DatasetVersion(Base):
             name="state_allowed",
         ),
         CheckConstraint(
-            "(state = 'draft' AND content_digest IS NULL AND sealed_at IS NULL)"
-            " OR (state = 'sealed' AND content_digest IS NOT NULL AND sealed_at IS NOT NULL)",
+            "(state = 'draft' AND content_digest IS NULL AND digest_salt IS NOT NULL"
+            " AND sealed_at IS NULL AND content_deleted_at IS NULL)"
+            " OR (state = 'sealed' AND content_digest IS NOT NULL AND digest_salt IS NOT NULL"
+            " AND sealed_at IS NOT NULL AND content_deleted_at IS NULL)"
+            " OR (state = 'content_deleted' AND content_digest IS NULL AND digest_salt IS NULL"
+            " AND sealed_at IS NOT NULL AND content_deleted_at IS NOT NULL)",
             name="sealed_fields_together",
         ),
-        {"comment": "Complete dataset snapshots; a sealed one can never change again."},
+        {
+            "comment": "Complete dataset snapshots; a sealed one never changes, but an unused one "
+            "can lose its content."
+        },
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -89,19 +100,30 @@ class DatasetVersion(Base):
         comment="Version this one was made from, in the same dataset; NULL for the first.",
     )
     state: Mapped[str] = mapped_column(
-        String(16), comment="draft or sealed; a sealed version never goes back to draft."
+        String(16), comment="draft, sealed or content_deleted; it only ever goes forward."
     )
     content_digest: Mapped[str | None] = mapped_column(
         CHAR(64),
-        comment="Keyed digest of the whole snapshot; set when sealing, NULL in a draft.",
+        comment="Keyed digest of the whole snapshot; set when sealing, NULL in a draft and without "
+        "content.",
     )
-    digest_salt: Mapped[str] = mapped_column(
+    digest_salt: Mapped[str | None] = mapped_column(
         CHAR(64),
-        comment="Random hex input of content_digest; never returned, logged or audited.",
+        comment="Random hex input of content_digest, NULL without content; never returned, logged "
+        "or audited.",
     )
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime, default=utc_now, comment="When the version was created (UTC)."
     )
+    imported_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        comment="Account that imported the version; stays when the content is deleted.",
+    )
     sealed_at: Mapped[datetime | None] = mapped_column(
         UtcDateTime, comment="When the version was sealed (UTC); NULL in a draft."
+    )
+    content_deleted_at: Mapped[datetime | None] = mapped_column(
+        UtcDateTime,
+        comment="When the content was deleted (UTC); NULL while the version has its content.",
     )

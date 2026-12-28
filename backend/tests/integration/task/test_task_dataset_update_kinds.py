@@ -29,6 +29,7 @@ from app.modules.task.service import (
     TaskSettingsService,
     get_task_dataset_update_service,
 )
+from app.modules.task.service.dataset_removal import DatasetRemovalSender
 from app.modules.task.service.task_create import TaskCreateService, get_task_create_service
 from app.modules.task.task_create_rules import TaskCreateRules
 from tests.factories.datasets import SourceFile, source_file
@@ -86,6 +87,7 @@ def invented(app: FastAPI) -> Iterator[None]:
             rules=rules,
             options=options,
             catalog=catalog,
+            removals=DatasetRemovalSender(request.app.state.celery_app),
         )
 
     changed = {

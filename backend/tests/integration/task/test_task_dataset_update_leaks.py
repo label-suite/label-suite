@@ -10,7 +10,6 @@ import io
 import json
 import logging
 import tempfile
-import uuid
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -27,7 +26,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import AuditEvent
 from app.core.config import Settings
 from app.modules.dataset.classification import FileClassification, FileReview
-from app.modules.dataset.models import DatasetVersion
 from tests.factories.datasets import CANARIES, SourceFile
 from tests.support.browser import Browser
 from tests.support.dataset_change import Draft, create_draft, state_of
@@ -37,6 +35,7 @@ from tests.support.leak_scene import DOCUMENT, target_of
 from tests.support.profile import assert_error
 from tests.support.publications import ReadyTask, add_team
 from tests.support.task_list import Role, sign_in
+from tests.support.version_removal import run_daily, versions_of
 from tests.support.write_points import write_faults
 
 pytestmark = pytest.mark.integration
@@ -338,13 +337,19 @@ def _lost_commit(patched: pytest.MonkeyPatch, *, applied: bool) -> Iterator[None
         yield
 
 
-async def _sealed(db: AsyncSession) -> list[uuid.UUID]:
-    found = await db.scalars(select(DatasetVersion.id).where(DatasetVersion.state == "sealed"))
-    return list(found)
+async def _audited(db: AsyncSession) -> dict[str, set[str]]:
+    """Return what each action was written for, which is nothing twice."""
+    await db.rollback()
+    events = (await db.scalars(select(AuditEvent))).all()
+    told: dict[str, set[str]] = {}
+    for each in events:
+        told.setdefault(each.action, set()).add(str(each.target_id))
+    assert sum(map(len, told.values())) == len(events)
+    return told
 
 
 async def test_no_record_of_a_change_holds_protected_content(
-    draft: Draft, watch: Watch, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, draft: Draft, watch: Watch, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Scenario: 換檔的紀錄沒有內容 (the application's; the database's own log is looked at by
     ``scripts/check-dataset-db-log.sh``)."""
@@ -374,10 +379,18 @@ async def test_no_record_of_a_change_holds_protected_content(
     for answer in (done, *answers):
         assert "CANARY" not in answer.text + str(answer.headers)
     assert await watch.leaks() == []
-    assert watch.messages == []
-    await watch.db.rollback()
-    events = (await watch.db.scalars(select(AuditEvent))).all()
-    versions = await _sealed(watch.db)
+    versions = [each.id for each in await versions_of(watch.db, draft.id)]
+    # One message for each change that was answered, with the version before it and nothing else.
+    sent = [each for each in watch.messages if "remove_replaced_dataset " in each]
+    assert sent == watch.messages
+    assert [str(each) in message for each, message in zip(versions, sent, strict=False)] == [
+        True,
+        True,
+    ]
+    await run_daily(app)
+    assert await watch.leaks() == []
     assert len(versions) == 4, "the task's first, two changes and the one whose answer was lost"
-    assert {event.action for event in events} == {"dataset_version.sealed"}
-    assert sorted(str(event.target_id) for event in events) == sorted(map(str, versions))
+    assert await _audited(watch.db) == {
+        "dataset_version.sealed": set(map(str, versions)),
+        "dataset_version.content_deleted": set(map(str, versions[:-1])),
+    }
