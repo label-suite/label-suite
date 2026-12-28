@@ -2302,6 +2302,9 @@ jobs:
             scripts/tests/e2e-test-parts.test.mjs \
             scripts/tests/measure-dataset-import.test.mjs \
             scripts/tests/nginx-task-limits.test.mjs \
+            scripts/tests/qa-agreement.test.mjs \
+            scripts/tests/qa-environment.test.mjs \
+            scripts/tests/qa-walk.test.mjs \
             scripts/tests/measure-annotation-reads.test.mjs \
             scripts/tests/measure-dialogue-view.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
@@ -2353,6 +2356,9 @@ jobs:
             scripts/tests/e2e-test-parts.test.mjs \
             scripts/tests/measure-dataset-import.test.mjs \
             scripts/tests/nginx-task-limits.test.mjs \
+            scripts/tests/qa-agreement.test.mjs \
+            scripts/tests/qa-environment.test.mjs \
+            scripts/tests/qa-walk.test.mjs \
             scripts/tests/measure-annotation-reads.test.mjs \
             scripts/tests/measure-dialogue-view.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
