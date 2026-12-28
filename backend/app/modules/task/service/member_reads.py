@@ -41,6 +41,7 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service import member_directory, workload
 from app.modules.task.service.member_directory import MemberAccount
+from app.modules.task.service.ready_roster import assignable, ready_roster
 from app.modules.task.service.workload import OpenWork
 
 __all__ = ["TaskMemberReads", "is_last_leader", "member_data"]
@@ -220,9 +221,8 @@ class TaskMemberReads:
             )
         reviewer_short = False
         if row.task_role == "reviewer" and row.status == "active":
-            roster = [r for r in await self._rosters.effective(task_id) if r.selected]
-            plain = [r.membership_id for r in roster if not r.arbiter]
-            reviewer_short = plain == [row.id]
+            ready = assignable(await self._db.run_sync(ready_roster, task_id))
+            reviewer_short = not any(reviewer.membership_id != row.id for reviewer in ready)
         return TaskMembershipImpactData(
             open_annotations=work.open_annotations,
             pending_reviews=work.pending_reviews,

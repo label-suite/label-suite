@@ -6,11 +6,14 @@ parameter: it is read within its limit only after the grant, so nobody without t
 anything from its checks. An item that is not the caller's own is answered like one that does not
 exist, before its content is looked at, so its ID is taken as text and no malformed one is a
 ``422``.
+
+After the response of a submission, and never before, the queue of waiting reviews is asked to look
+at the run: nothing of the reviews may lengthen an annotator's request (Hard Rule 6).
 """
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
 
 from app.core.envelope import ok
 from app.core.schemas import ApiResponse, RequestModel
@@ -34,6 +37,7 @@ from app.modules.task.schemas import (
     AnnotationWriteRequest,
 )
 from app.modules.task.service import AnnotationWriteService, get_annotation_write_service
+from app.modules.task.service.review_backlog import ReviewBacklogQueue, get_review_backlog_queue
 
 __all__ = ["REQUEST_MODELS", "router"]
 
@@ -43,6 +47,7 @@ REQUEST_MODELS: tuple[type[RequestModel], ...] = (AnnotationWriteRequest,)
 """The request models the routes read themselves; registered as OpenAPI components."""
 
 Writes = Annotated[AnnotationWriteService, Depends(get_annotation_write_service)]
+Backlog = Annotated[ReviewBacklogQueue, Depends(get_review_backlog_queue)]
 ItemId = Annotated[str, Path(alias="datasetItemId", description="The item's ID.")]
 
 _ITEM = "/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}"
@@ -108,6 +113,8 @@ async def update_annotation_submission(
     grant: WorkspaceGrant,
     service: Writes,
     run_type: RunTypeQuery,
+    background: BackgroundTasks,
+    reviews: Backlog,
 ) -> ApiResponse[AnnotationSubmissionData]:
     """Submit the caller's whole answer to one of their own items.
 
@@ -119,6 +126,7 @@ async def update_annotation_submission(
     as not found.
     """
     written = await service.write(grant, run_type, item_id, await _read(request), "submission")
+    background.add_task(reviews.clear, written.backlog)
     no_store(response, by_language=False)
     return ok(
         AnnotationSubmissionData(

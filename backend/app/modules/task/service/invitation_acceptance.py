@@ -16,7 +16,8 @@ known nowhere is a dead link too. No answer says which task, which role, who sen
 Joining adds one ``member.added`` record to the shared audit log, by the invited person. It belongs
 to the moment the membership becomes active, not to the invitation being consumed: someone who
 already held the role adds no record (spec 03-03 §成員異動的稽核). The membership, its record and
-the link's trace are always written in one transaction, which this service owns.
+the link's trace are always written in one transaction, which this service owns. A new reviewer also
+takes the reviews nobody has in it (``ReviewAssignment``); the answer does not say so.
 """
 
 import enum
@@ -43,6 +44,7 @@ from app.modules.task.repository import (
 from app.modules.task.schemas import AssignableRole
 from app.modules.task.service import member_directory
 from app.modules.task.service.membership_events import MemberEventWriter
+from app.modules.task.service.review_assignment import ReviewAssignment
 
 __all__ = [
     "AcceptOutcome",
@@ -91,6 +93,7 @@ class TaskInvitationAcceptanceService:
         self._memberships = TaskMembershipRepository(db)
         self._writes = TaskMemberWriteRepository(db)
         self._events = MemberEventWriter(db, recorder=recorder)
+        self._reviews = ReviewAssignment(db)
 
     async def accept(self, principal: Principal, token: str) -> AcceptOutcome:
         """Accept the invitation of ``token`` for the caller, when it still works and is theirs.
@@ -125,6 +128,7 @@ class TaskInvitationAcceptanceService:
                 await self._db.rollback()
                 return await self._dead_link(principal, task_id, role)
             await self._db.commit()
+            self._reviews.announce()
             return AcceptOutcome.ACCEPTED
         except BaseException:
             await self._db.rollback()
@@ -183,6 +187,8 @@ class TaskInvitationAcceptanceService:
                 task_role=role,
                 now=now,
             )
+            if role == "reviewer":
+                await self._reviews.reviewer_available(task_id, membership_id, joined=True)
         return True
 
 

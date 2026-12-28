@@ -62,6 +62,7 @@ class Target:
         invitation: A pending invitation of the task.
         spare: An account without any part in the task.
         item: An item of the task, one of the caller's own when they have any.
+        export: An export of the task.
     """
 
     db: AsyncSession
@@ -73,6 +74,7 @@ class Target:
     invitation: uuid.UUID
     spare: uuid.UUID
     item: uuid.UUID
+    export: uuid.UUID
 
     @property
     def path(self) -> dict[str, str]:
@@ -87,6 +89,7 @@ class Target:
             "userId": str(self.spare),
             "actingRole": "annotator",
             "datasetItemId": str(self.item),
+            "exportId": str(self.export),
         }
 
     async def settings(self) -> dict[str, Any]:
@@ -297,6 +300,7 @@ CALLS: Mapping[str, Build] = {
     "getTaskSettingsDetail": nothing,
     "getTaskSettingsOptions": nothing,
     "getTaskGuidelineAttachment": nothing,
+    "getTaskExportFile": nothing,
     "getTaskReviewRoster": nothing,
     "getTaskMemberOverview": nothing,
     "getTaskMemberSearch": _query(keyword="example", taskRole="annotator"),
@@ -382,6 +386,7 @@ LEADER_DOES = frozenset(
         "getTaskSettingsDetail",
         "getTaskSettingsOptions",
         "getTaskGuidelineAttachment",
+        "getTaskExportFile",
         "getTaskReviewRoster",
         "getTaskMemberOverview",
         "getTaskMemberSearch",

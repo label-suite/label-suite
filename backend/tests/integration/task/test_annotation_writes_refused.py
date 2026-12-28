@@ -270,7 +270,13 @@ async def test_a_write_that_fails_anywhere_leaves_nothing(
     with writes_of(engine) as writes:
         await desk.wrote(action, label())
     after = await stored(account_db)
-    assert writes == ["task_membership", "annotation_record", "annotation_history_event"]
+    reviews = ["annotation_review_unit"] * 2 if action == "submission" else []
+    assert writes == [
+        "task_membership",
+        "annotation_record",
+        "annotation_history_event",
+        *reviews,
+    ]
     assert before != after
 
     for number in range(1, len(writes) + 1):

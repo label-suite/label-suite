@@ -286,22 +286,68 @@ describe("不能再讀的時候", () => {
     expect(kept(client)).toEqual([]);
   });
 
-  it("reads the frame again once for two files that are not found", async () => {
+  /** Two files being read that will not be found; their answers and the frame's are held back. */
+  async function twoRefusals() {
     const backend = backendWith(PICTURE, MARKDOWN);
-    const { quiet, show } = await open();
+    const { client, notify, quiet, show } = await open();
     await quiet();
     const frames = backend.count("frame");
     backend.trouble.set("file", "notFound");
-    const release = backend.hold(({ part }) => part === "file");
-
+    const [first, second] = ["1", "2"].map((index) =>
+      backend.hold(({ part, id }) => part === "file" && id === index),
+    );
+    const frame = backend.hold(({ part }) => part === "frame");
     await press("a.png");
     show(MARKDOWN);
     await waitFor(() => {
       expect(backend.count("file")).toBe(2);
     });
-    release();
+    return {
+      answer: { first, second, frame },
+      notify,
+      quiet,
+      /** How often the frame was read again. */
+      rereads: () => backend.count("frame") - frames,
+      /** Waits until the page knows of so many refusals. */
+      refused: (count: number) =>
+        waitFor(() => {
+          const files = client.getQueryCache().findAll({
+            predicate: ({ queryKey, state }) => queryKey[4] === "file" && state.status === "error",
+          });
+          expect(files).toHaveLength(count);
+        }),
+    };
+  }
+
+  it("reads the frame again once for two files that are not found while it is being read", async () => {
+    const { answer, quiet, refused, rereads } = await twoRefusals();
+    answer.first?.();
+    await refused(1);
+    await waitFor(() => {
+      expect(rereads()).toBe(1);
+    });
+    answer.second?.();
+    await refused(2);
+    answer.frame();
     await quiet();
 
-    expect(backend.count("frame")).toBe(frames + 1);
+    expect(rereads()).toBe(1);
+  });
+
+  it("reads it once more for a file that is not found after the frame has answered", async () => {
+    const { answer, notify, quiet, refused, rereads } = await twoRefusals();
+    answer.frame();
+    answer.first?.();
+    await refused(1);
+    // The page has the frame's answer; it is older than the next refusal and does not speak for it.
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledTimes(1);
+    });
+    expect(rereads()).toBe(1);
+    answer.second?.();
+    await refused(2);
+    await quiet();
+
+    expect(rereads()).toBe(2);
   });
 });

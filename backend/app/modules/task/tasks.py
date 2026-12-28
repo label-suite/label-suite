@@ -10,10 +10,18 @@ its own SQLite write lock.
 
 ``fail_overdue_iaa_jobs`` is a daily job of ``app.worker``: no argument, no result, no
 retry. It ends the jobs nothing else can end, and the next day's run carries on.
-``requeue_stand_in_iaa_rounds`` is another one: once the stand-in is off it sends the rounds the
+``requeue_stand_in_iaa_rounds`` is another: once the stand-in is off it sends the rounds the
 stand-in computed again, in process one round a run.
 ``purge_unused_search_texts`` is another one: it deletes what no list is searched by any more
 (annotator-list-view D4) and writes ``searchTextPurge`` with a count to a logger of its own.
+``clean_up_task_exports`` is one as well: it ends overdue exports and deletes what is kept no longer
+(export-files), and writes ``exportCleanup`` with its counts.
+
+``assign_waiting_reviews`` follows every first submission, after its response, and hands out the
+reviews of its run that nobody has; ``assign_all_waiting_reviews`` is the daily job that does so
+for every task. Both take no more than two identifiers, look again at what is running, can be
+repeated and are not retried: whoever comes next catches up (``service/review_backlog.py``). They
+write to a logger of their own as well.
 
 Every other line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
 ``attempt``, ``reason`` (a code) and ``excType``: never a task, a member, an answer, the
@@ -42,14 +50,24 @@ from app.modules.task.iaa_calculation import (
     exc_type_name,
 )
 from app.modules.task.service import (
+    ExportCleanupOutcome,
     IaaComputationService,
     IaaOverdueService,
     IaaRecomputeService,
+    TaskExportCleanupService,
     UnusedSearchTexts,
     selector_for,
 )
+from app.modules.task.service.review_backlog import (
+    ASSIGN_WAITING_REVIEWS_TASK,
+    REVIEW_BACKLOG_LOGGER,
+    ReviewBacklogService,
+    ReviewRun,
+)
 
 __all__ = [
+    "CLEAN_UP_TASK_EXPORTS_TASK",
+    "ASSIGN_ALL_WAITING_REVIEWS_TASK",
     "FAIL_OVERDUE_IAA_JOBS_TASK",
     "MAX_RETRIES",
     "PURGE_UNUSED_SEARCH_TEXTS_TASK",
@@ -57,6 +75,9 @@ __all__ = [
     "RETRY_COUNTDOWNS",
     "SOFT_TIME_LIMIT_SECONDS",
     "TIME_LIMIT_SECONDS",
+    "clean_up_task_exports",
+    "assign_all_waiting_reviews",
+    "assign_waiting_reviews",
     "compute_round_iaa",
     "fail_overdue_iaa_jobs",
     "requeue_stand_in_iaa_rounds",
@@ -66,11 +87,17 @@ __all__ = [
 FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
 """The registered name of the daily clean-up."""
 
+ASSIGN_ALL_WAITING_REVIEWS_TASK = "app.modules.task.tasks.assign_all_waiting_reviews"
+"""The registered name of the daily work that catches up with waiting reviews."""
+
 REQUEUE_STAND_IN_IAA_ROUNDS_TASK = "app.modules.task.tasks.requeue_stand_in_iaa_rounds"
 """The registered name of the daily job that computes the rounds of the stand-in for real."""
 
 PURGE_UNUSED_SEARCH_TEXTS_TASK = "app.modules.task.tasks.purge_unused_search_texts"
 """The registered name of the daily deletion of unused search texts."""
+
+CLEAN_UP_TASK_EXPORTS_TASK = "app.modules.task.tasks.clean_up_task_exports"
+"""The registered name of the daily clean-up of the exports."""
 
 RETRY_COUNTDOWNS = (60, 180, 540)
 """Seconds before the first, second and third retry (backend-agent-rules B9)."""
@@ -84,7 +111,9 @@ TIME_LIMIT_SECONDS = int(ATTEMPT_LIMIT.total_seconds())
 _WRITE_ERRORS = (SQLAlchemyError, OSError, TimeoutError, SoftTimeLimitExceeded)
 
 _log = logging.getLogger(IAA_LOGGER_NAME)
+_review_log = logging.getLogger(REVIEW_BACKLOG_LOGGER)
 _search_text_log = logging.getLogger("app.modules.task.search_texts")
+_export_log = logging.getLogger("app.modules.task.exports")
 
 
 @shared_task(
@@ -207,6 +236,52 @@ def fail_overdue_iaa_jobs(self: Task[Any, Any]) -> None:
     )
 
 
+@shared_task(
+    bind=True,
+    ignore_result=True,
+    name=ASSIGN_WAITING_REVIEWS_TASK,
+    max_retries=0,
+    soft_time_limit=SOFT_TIME_LIMIT_SECONDS,
+    time_limit=TIME_LIMIT_SECONDS,
+)
+def assign_waiting_reviews(self: Task[Any, Any], task_id: str, run_id: str) -> None:
+    """Hand out the reviews of a run that nobody has, when it is still in progress.
+
+    Args:
+        self: The bound task.
+        task_id: The task's UUID.
+        run_id: The UUID of the run that was submitted to.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The database failed; what was handed out before stands.
+    """
+    with worker_session(self.app) as db:
+        run = ReviewRun(uuid.UUID(task_id), uuid.UUID(run_id))
+        assigned = ReviewBacklogService(db).clear(run)
+    _review_log.info("reviewBacklog outcome=done assigned=%d", assigned)
+
+
+@shared_task(
+    bind=True,
+    ignore_result=True,
+    name=ASSIGN_ALL_WAITING_REVIEWS_TASK,
+    max_retries=0,
+    soft_time_limit=SOFT_TIME_LIMIT_SECONDS,
+    time_limit=TIME_LIMIT_SECONDS,
+)
+def assign_all_waiting_reviews(self: Task[Any, Any]) -> None:
+    """Hand out the waiting reviews of every task, for the jobs that were lost.
+
+    One pass is bounded; the next day goes on where it stopped.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The tasks could not be read.
+    """
+    with worker_session(self.app) as db:
+        assigned = ReviewBacklogService(db).clear_all()
+    _review_log.info("reviewBacklog outcome=done assigned=%d", assigned)
+
+
 @shared_task(bind=True, name=REQUEUE_STAND_IN_IAA_ROUNDS_TASK, ignore_result=True, max_retries=0)
 def requeue_stand_in_iaa_rounds(self: Task[Any, Any]) -> None:
     """Compute the rounds the stand-in computed again; nothing while it is on.
@@ -238,3 +313,31 @@ def purge_unused_search_texts(self: Task[Any, Any]) -> None:
         outcome.deleted,
         "true" if outcome.complete else "false",
     )
+
+
+def _export_line(outcome: ExportCleanupOutcome) -> str:
+    """Return the clean-up's one line: counts, and nothing that tells an export or a task."""
+    return (
+        f"exportCleanup overdue={outcome.overdue} files={outcome.files}"
+        f" records={outcome.records} orphans={outcome.orphans} failed={outcome.failed}"
+        f" complete={'true' if outcome.complete else 'false'}"
+    )
+
+
+@shared_task(bind=True, name=CLEAN_UP_TASK_EXPORTS_TASK, ignore_result=True, max_retries=0)
+def clean_up_task_exports(self: Task[Any, Any]) -> None:
+    """End overdue exports and delete the files and records that are kept no longer.
+
+    Raises:
+        RuntimeError: The worker was assembled without validated settings.
+        sqlalchemy.exc.SQLAlchemyError: The database failed one of the steps; the others were
+            done and counted, and the next run carries on.
+    """
+    settings = settings_of(self.app)
+    if settings is None:
+        raise RuntimeError("worker_settings_missing")
+    with worker_session(self.app) as db:
+        outcome = TaskExportCleanupService(db, settings.upload_storage_root).run()
+    _export_log.info(_export_line(outcome))
+    if outcome.error is not None:
+        raise outcome.error
