@@ -1,9 +1,35 @@
 /** The bar at the top of the workspace; what an annotator sees in it is tested on the page. */
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+it.each([
+  ["fits", 300, null],
+  ["is longer than the bar", 500, "0"],
+])("a place that %s: the keyboard can scroll it only when there is more", (_what, width, stop) => {
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+  vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(width);
+  render(
+    <MemoryRouter>
+      <WorkspaceBreadcrumb
+        trail={{
+          kind: "task",
+          task: "任務",
+          listHref: "/list",
+          place: "審核單位 s-1 · 很長的名字",
+        }}
+      />
+    </MemoryRouter>,
+  );
+
+  expect(screen.getByRole("navigation").getAttribute("tabindex")).toBe(stop);
+});
 
 it.each([
   ["審核作業", "審核作業"],

@@ -65,6 +65,7 @@ describe("兩組說明", () => {
     expect(groups(panel())).toEqual(expected);
     expect(groups(screen.getByTestId("ws-guideline-drawer"))).toEqual(expected);
     expect(within(panel()).getAllByText("CANARY-任務甲")).toHaveLength(1);
+    expect(panel()).not.toHaveTextContent("任務說明");
     expect(within(panel()).getByRole("region", { name: "提供給標記員" })).toBeVisible();
   });
 
