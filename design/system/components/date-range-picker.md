@@ -45,6 +45,7 @@ h.setLang('en'); h.setValue({ from: null, to: null }); h.destroy();
 | focus | **有**。trigger 與日期格都畫 2px primary outline、`outline-offset: 1px` | `:8`、`:33` — b1 第二個有焦點樣式的元件（另一個是 [Avatar](avatar.md)） |
 | 今天 | 有，`.is-today` 以 `--color-primary` 畫框（`--color-primary-border` 只有 1.49:1，不能是唯一的提示） | `:34` |
 | 區間內 | 有，`.is-in-range` 柔底、**圓角拉平**成連續色帶 | `:35` |
+| 選取中的預覽 | 有。只選了起點時，起點到焦點日或滑過的日子之間即時套用 `is-in-range`、`is-range-start` 與 `is-range-end`，以最後移動的為準，往回選也一樣；滑鼠離開日期或移到空白格就回到焦點日，關閉或清除後消失 | 樣式 `date-range-picker.js:87`–`:102`，滑過 `mousemove` `:221`、離開 `mouseleave` `:235` |
 | 區間端點 | 有，`.is-range-start`／`.is-range-end` 實心 primary | `:36` |
 | disabled／載入中／錯誤／空 | 未觀察到 | 全檔無 `:disabled` |
 
@@ -66,7 +67,7 @@ h.setLang('en'); h.setValue({ from: null, to: null }); h.destroy();
 | 移動後把焦點帶過去 | `focusCurrentDay()`，`date-range-picker.js:151` |
 | Enter 與 Space 都靠原生 `<button>` 的 click | `date-range-picker.js:217`–`:219` 的註解 |
 
-ARIA：popover 是 `role="dialog"` ＋ `aria-modal="false"`（`date-range-picker.js:52`–`:53`），trigger 帶 `aria-haspopup="dialog"`、`aria-controls`、`aria-expanded`（`:63`–`:65`，開關時同步於 `:191`／`:200`），格子是 `role="row"`（`:131`）＋ `role="gridcell"`（`:140`），端點帶 `aria-selected="true"`（`:116`）。上下月鈕與對話框的 `aria-label` 隨語言換（`applyStrings()`，`:74`–`:78`）。
+ARIA：popover 是 `role="dialog"` ＋ `aria-modal="false"`（`date-range-picker.js:52`–`:53`），trigger 帶 `aria-haspopup="dialog"`、`aria-controls`、`aria-expanded`（`:63`–`:65`，開關時同步於 `:191`／`:200`），格子是 `role="row"`（`:131`）＋ `role="gridcell"`（`:140`），端點帶 `aria-selected="true"`（`:116`）；只選了起點時只有起點帶，預覽中的另一端還沒選，不帶（`selected`，`:112`）。上下月鈕與對話框的 `aria-label` 隨語言換（`applyStrings()`，`:74`–`:78`）。
 
 ## 樣式出處
 

@@ -426,6 +426,11 @@ CI SHALL 把 e2e 旅程分成多份平行執行，每一份 MUST 有自己的後
 - **WHEN** `setup` 以外的一個測試在兩份都有結果
 - **THEN** `e2e` 檢查失敗，輸出列出那個測試與份數
 
+#### Scenario: 一般旅程依耗時分配
+
+- **WHEN** PR 新增一個 spec 檔，沒有改 `e2e/part-weights.json`
+- **THEN** 該檔以預設權重分到恰好一份；分配依簽入的耗時權重決定，一個 spec 檔不會拆到兩份
+
 #### Scenario: 有一份沒有執行 setup 時 e2e 檢查失敗
 
 - **WHEN** 各份都成功，但其中一份的結果裡沒有執行 `setup`
