@@ -2,12 +2,14 @@
 
 Spec ``database-migration`` 「最少標記者數的下限在兩種資料庫上可升可降」, with real rows on both
 databases. PostgreSQL runs share one database, so every test starts with ``downgrade base`` and
-ends at an empty head. What only SQLite can do, whose stored definition is edited, runs there only.
+ends at an empty head. What only happens to SQLite, whose stored definition is edited, uses a
+file of its own and so runs the same in both rounds.
 """
 
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,6 +18,8 @@ from sqlalchemy import Connection, event, inspect, literal_column, select, table
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app.core.config import DatabaseSettings
+from app.core.db import create_engine
 from tests.conftest import TEST_DATABASE_URL, alembic_config, run_alembic
 from tests.factories.tasks import EMPTY_GUIDELINE
 from tests.integration.annotation_work_rows import (
@@ -59,6 +63,17 @@ async def engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
         await run_alembic(db_engine, "upgrade", "head")
 
 
+@pytest.fixture
+async def lite_engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
+    """Yield a SQLite file at the revision below, whichever database the round has."""
+    engine = create_engine(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "own.db"))
+    try:
+        await run_alembic(engine, "upgrade", BEFORE)
+        yield engine
+    finally:
+        await engine.dispose()
+
+
 # --- what the tests look at -------------------------------------------------------------
 
 
@@ -92,7 +107,7 @@ async def _state(engine: AsyncEngine) -> tuple[Any, dict[str, list[str]]]:
 
 async def _is_whole(engine: AsyncEngine) -> None:
     """Assert that SQLite finds nothing wrong; PostgreSQL looks at every key by itself."""
-    if ON_SQLITE:
+    if engine.dialect.name == "sqlite":
         async with engine.connect() as conn:
             assert (await conn.exec_driver_sql("PRAGMA integrity_check")).scalar_one() == "ok"
             assert (await conn.exec_driver_sql("PRAGMA foreign_key_check")).all() == []
@@ -281,24 +296,23 @@ async def test_a_step_that_fails_half_way_can_be_done_again(
     assert (await _state(engine))[1]["alembic_version"] == [f"('{target}',)"]
 
 
-# --- the edited definition, on SQLite only ----------------------------------------------
+# --- the edited definition, in a SQLite file of its own ---------------------------------
 
 
-@pytest.mark.skipif(not ON_SQLITE, reason="PostgreSQL has no definition to edit")
 @pytest.mark.parametrize("name", CHECKS)
-async def test_another_definition_is_left_alone(engine: AsyncEngine, name: str) -> None:
+async def test_another_definition_is_left_alone(lite_engine: AsyncEngine, name: str) -> None:
     """Scenario: 定義和預期不同時不改, also when the other table is the expected one."""
-    await write_chain(engine, "definition@example.test", dataset=True)
-    await _respell(engine, name, "(min_annotators >= 2)", "(min_annotators  >= 2)")
-    before = await _state(engine)
+    await write_chain(lite_engine, "definition@example.test", dataset=True)
+    await _respell(lite_engine, name, "(min_annotators >= 2)", "(min_annotators  >= 2)")
+    before = await _state(lite_engine)
 
     with pytest.raises(RuntimeError, match=f"the definition of {name} is not"):
-        await run_alembic(engine, "upgrade", REVISION)
+        await run_alembic(lite_engine, "upgrade", REVISION)
 
-    await engine.dispose()
-    assert await _state(engine) == before
-    await _is_whole(engine)
-    await _respell(engine, name, "(min_annotators  >= 2)", "(min_annotators >= 2)")
+    await lite_engine.dispose()
+    assert await _state(lite_engine) == before
+    await _is_whole(lite_engine)
+    await _respell(lite_engine, name, "(min_annotators  >= 2)", "(min_annotators >= 2)")
 
 
 async def _respell(engine: AsyncEngine, name: str, old: str, new: str) -> None:
@@ -311,29 +325,28 @@ async def _respell(engine: AsyncEngine, name: str, old: str, new: str) -> None:
     await engine.dispose()
 
 
-@pytest.mark.skipif(not ON_SQLITE, reason="PostgreSQL never holds such a row")
 @pytest.mark.parametrize("direction", ["upgrade", "downgrade"])
 async def test_a_key_that_points_nowhere_takes_everything_back(
-    engine: AsyncEngine, direction: str
+    lite_engine: AsyncEngine, direction: str
 ) -> None:
     """Scenario: 外鍵檢查有問題時整個回復."""
-    chain = await write_chain(engine, "broken-key@example.test", dataset=True)
+    chain = await write_chain(lite_engine, "broken-key@example.test", dataset=True)
     target = REVISION
     if direction == "downgrade":
-        await run_alembic(engine, "upgrade", REVISION)
+        await run_alembic(lite_engine, "upgrade", REVISION)
         target = BEFORE
-    await _point_member(engine, chain, uuid.uuid4())
-    before = await _state(engine)
+    await _point_member(lite_engine, chain, uuid.uuid4())
+    before = await _state(lite_engine)
 
     with pytest.raises(RuntimeError, match="a foreign key points at no row"):
-        await run_alembic(engine, direction, target)
+        await run_alembic(lite_engine, direction, target)
 
-    await engine.dispose()
-    assert await _state(engine) == before
-    await _point_member(engine, chain, chain.scope.user_id)
-    await run_alembic(engine, direction, target)
-    assert (await _state(engine))[1]["alembic_version"] == [f"('{target}',)"]
-    await _is_whole(engine)
+    await lite_engine.dispose()
+    assert await _state(lite_engine) == before
+    await _point_member(lite_engine, chain, chain.scope.user_id)
+    await run_alembic(lite_engine, direction, target)
+    assert (await _state(lite_engine))[1]["alembic_version"] == [f"('{target}',)"]
+    await _is_whole(lite_engine)
 
 
 async def _point_member(engine: AsyncEngine, chain: WorkChain, user_id: uuid.UUID) -> None:
