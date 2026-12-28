@@ -27,7 +27,7 @@ from tests.factories.datasets import (
     upload,
 )
 from tests.factories.tasks import add_task
-from tests.integration.dataset_rows import read_rows
+from tests.integration.dataset_rows import bind, read_rows, write_cycle
 from tests.support.annotation_work import add_run
 from tests.support.dataset_drafts import (
     draft_file,
@@ -37,6 +37,7 @@ from tests.support.dataset_drafts import (
     seal_draft,
 )
 from tests.support.task_create import stored_files
+from tests.support.version_removal import NOTHING_TO_REMOVE, removals
 
 pytestmark = pytest.mark.integration
 
@@ -114,11 +115,32 @@ async def test_a_failure_while_discarding_keeps_the_draft(
     assert set(stored_files(root)) == files
 
 
+async def _bound(db: AsyncSession, base: Imported) -> uuid.UUID:
+    """Bind a task to the first version, and return the task."""
+    task = await add_task(db, created_by=base.context.account_id)
+    await bind(db, task.id, base.version_id)
+    return task.id
+
+
+async def _used(engine: AsyncEngine, db: AsyncSession, root: Path, base: Imported) -> uuid.UUID:
+    """Let a round use the first version, close it, bind a second one and return that."""
+    task_id = await _bound(db, base)
+    await write_cycle(engine, task_id, base.version_id, closed=True)
+    second = await open_successor(db, root, base, [2])
+    await seal_draft(db, second, base)
+    await bind(db, task_id, second)
+    return second
+
+
+@pytest.mark.parametrize("use", ["a task is bound to it", "a round used it"])
 async def test_a_sealed_version_and_its_files_cannot_be_deleted(
-    audited_engine: AsyncEngine, db: AsyncSession, base: Imported, root: Path
+    audited_engine: AsyncEngine, db: AsyncSession, base: Imported, root: Path, use: str
 ) -> None:
-    """[05-03-S42] Scenario: 被引用時不得刪除 (discarding and deleting rows; the daily sweep has
-    its own test)."""
+    """[05-03-S42] Scenario: 被引用時不得刪除."""
+    if use == "a round used it":
+        await _used(audited_engine, db, root, base)
+    else:
+        await _bound(db, base)
     before, files = await read_rows(audited_engine), set(stored_files(root))
 
     assert (
@@ -128,26 +150,33 @@ async def test_a_sealed_version_and_its_files_cannot_be_deleted(
         with pytest.raises(IntegrityError):
             await db.execute(delete(model))
         await db.rollback()
+    with removals(root.parent) as worker:
+        assert (await worker.remove(base.version_id)).result == "kept"
+        assert await worker.sweep() == NOTHING_TO_REMOVE
 
     assert await read_rows(audited_engine) == before
     assert set(stored_files(root)) == files
 
 
-async def test_an_old_version_that_was_never_published_stays(
+async def test_a_version_that_was_used_or_is_in_use_stays(
     audited_engine: AsyncEngine, db: AsyncSession, base: Imported, root: Path
 ) -> None:
-    """[05-03-S45] Scenario: 版本下架在定案前不得刪除."""
-    version_id = await open_successor(db, root, base, [2])
-    await seal_draft(db, version_id, base)
-    await db.commit()
+    """[05-03-S45] Scenario: 版本下架在定案前不得刪除.
+
+    That the record of a version without content stays is in ``test_content_deleted_protection``.
+    """
+    second = await _used(audited_engine, db, root, base)
     before = await read_rows(audited_engine)
 
-    assert (
-        await refused_draft(draft_service(root).discard(db, base.version_id), db) == "not_a_draft"
-    )
-    with pytest.raises(IntegrityError):
-        await db.execute(delete(DatasetVersion).where(DatasetVersion.id == base.version_id))
-    await db.rollback()
+    for version_id in (base.version_id, second):
+        discarding = draft_service(root).discard(db, version_id)
+        assert await refused_draft(discarding, db) == "not_a_draft"
+        with pytest.raises(IntegrityError):
+            await db.execute(delete(DatasetVersion).where(DatasetVersion.id == version_id))
+        await db.rollback()
+        with removals(root.parent) as worker:
+            assert (await worker.remove(version_id)).result == "kept"
+            assert await worker.sweep() == NOTHING_TO_REMOVE
 
     assert await read_rows(audited_engine) == before
 

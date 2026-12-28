@@ -227,7 +227,7 @@ async def write_board(
     """Write a task in ``status`` with a dataset of ``items`` and, once published, a cycle."""
     scope = await write_scope(engine, f"{name}@example.test", status=status)
     dataset = dataset_row(scope.user_id)
-    version = version_row(dataset["id"])
+    version = version_row(dataset["id"], scope.user_id)
     batch = batch_row(version["id"], scope.user_id, item_count=items)
     rows = [item_row(batch["id"], source_row_no=number + 1) for number in range(items)]
     cycle = cycle_row(scope, dataset_version_id=version["id"], rejection_reason="")

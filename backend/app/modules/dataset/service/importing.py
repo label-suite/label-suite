@@ -239,7 +239,9 @@ class DatasetImportService:
         imports = DatasetImportRepository(db)
         version_id = uuid.uuid4()
         await imports.add_dataset(dataset_id, context.account_id, context.now)
-        await imports.add_draft(version_id, dataset_id, 1, new_salt(), context.now)
+        await imports.add_draft(
+            version_id, dataset_id, 1, new_salt(), context.now, context.account_id
+        )
         await self.add_files(db, version_id, 1, prepared, stored, context)
         return version_id
 

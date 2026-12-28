@@ -116,7 +116,9 @@ async def _old_versions(
     """Write sealed versions that all keep one file with its document, and add one of their own."""
     parent = base.version_id
     for version_no in range(2, number + 2):
-        version = version_row(base.dataset_id, version_no=version_no, parent_version_id=parent)
+        version = version_row(
+            base.dataset_id, user_id, version_no=version_no, parent_version_id=parent
+        )
         rows = [
             batch_row(version["id"], user_id, source_ordinal=ordinal)
             | {"source_ref": source, "review_evidence": {"object_key": document}}

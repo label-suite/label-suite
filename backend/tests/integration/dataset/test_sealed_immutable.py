@@ -70,7 +70,9 @@ CHANGES: dict[type[Base], dict[str, Any]] = {
         "content_digest": OTHER_TEXT,
         "digest_salt": OTHER_TEXT,
         "created_at": LATER,
+        "imported_by_user_id": OTHER_ID,
         "sealed_at": LATER,
+        "content_deleted_at": LATER,
     },
     DatasetImportBatch: {
         "id": OTHER_ID,
@@ -187,6 +189,7 @@ WRITES: dict[str, Case] = {
     "add a version that is already sealed": lambda sealed, _: insert(DatasetVersion).values(
         version_row(
             sealed.dataset_id,
+            sealed.user_id,
             version_no=2,
             state="sealed",
             content_digest=OTHER_TEXT,
@@ -199,7 +202,7 @@ WRITES: dict[str, Case] = {
 def _replacement(model: type[Base], sealed: DatasetRows, draft: DatasetRows) -> dict[str, Any]:
     """Return a row under the draft that reuses the identifier of the sealed row."""
     if model is DatasetVersion:
-        return version_row(draft.dataset_id, id=sealed.version_id, version_no=2)
+        return version_row(draft.dataset_id, draft.user_id, id=sealed.version_id, version_no=2)
     if model is DatasetImportBatch:
         return batch_row(draft.version_id, draft.user_id, id=sealed.batch_id, source_ordinal=2)
     if model is DatasetItem:
@@ -255,7 +258,7 @@ SQLITE_WRITES: dict[str, Case] = {
     "replace a version by its number": lambda sealed, _: (
         insert(DatasetVersion)
         .prefix_with("OR REPLACE")
-        .values(version_row(sealed.dataset_id, version_no=1))
+        .values(version_row(sealed.dataset_id, sealed.user_id, version_no=1))
     ),
     "replace a batch by its order": lambda sealed, _: (
         insert(DatasetImportBatch)
@@ -367,13 +370,13 @@ async def test_an_update_does_not_replace_a_sealed_version(dataset_engine: Async
     user_id = await write_user(dataset_engine, "update-replace@example.test")
     async with dataset_engine.begin() as conn:
         dataset_id = uuid.uuid4()
-        empty = version_row(dataset_id)
+        empty = version_row(dataset_id, user_id)
         await conn.execute(
             insert(Dataset), [{"id": dataset_id, "created_by_user_id": user_id, "created_at": WHEN}]
         )
         await conn.execute(insert(DatasetVersion), [empty])
         await seal(conn, empty["id"])
-        draft = version_row(dataset_id, version_no=2)
+        draft = version_row(dataset_id, user_id, version_no=2)
         await conn.execute(insert(DatasetVersion), [draft])
     before = await read_rows(dataset_engine)
 

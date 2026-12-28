@@ -119,7 +119,8 @@ async def test_the_facts_are_read_without_a_name(
     with sent_statements(db.get_bind()) as read:  # type: ignore[arg-type]
         await check_kept(db, kept, _needs("text"), KeptScan(filled=(NamedColumn(ROLE, "text"),)))
 
-    assert "-> 'columns'" in sent[-1]
+    assert "-> 'columns'" in sent[-2]
+    assert sent[-1].startswith("SELECT dataset_version.state FROM dataset_version ")
     assert "classification_manifest" not in " ".join(sent)
     assert "dataset_item" not in " ".join(sent)
     assert not any(forbidden_statement(each, "getTaskLabelPreview") for each in read)

@@ -13,12 +13,12 @@ from typing import Any
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, delete, inspect, select, text
+from sqlalchemy import Connection, Select, delete, inspect, literal_column, select, table, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import DatabaseSettings
-from app.core.db import Base, create_engine
+from app.core.db import create_engine
 from app.modules.dataset.models import DatasetItem
 from app.modules.dataset.models.private_items import DatasetItemPrivate
 from app.modules.task.models import TaskConfigVersion, TaskItemSearchText
@@ -104,15 +104,20 @@ def _shapes(connection: Connection) -> dict[str, Any]:
     }
 
 
+def _whole(name: str) -> Select[Any]:
+    return select(literal_column("*")).select_from(table(name))
+
+
 async def _state(engine: AsyncEngine) -> tuple[dict[str, Any], dict[str, set[str]], str]:
     """Return every table's shape and rows, and the revision the database names."""
     async with engine.connect() as conn:
         shapes = await conn.run_sync(_shapes)
         version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
         rows = {
-            name: {str(tuple(row)) for row in await conn.execute(select(table))}
-            for name, table in Base.metadata.tables.items()
-            if name in shapes
+            # The columns are the database's own: a model may be ahead of the revision.
+            name: {str(tuple(row)) for row in await conn.execute(_whole(name))}
+            for name in shapes
+            if name != "alembic_version"
         }
         return shapes, rows, version
 
