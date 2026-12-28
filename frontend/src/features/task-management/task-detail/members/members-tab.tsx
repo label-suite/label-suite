@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
 import { Card } from "@/components/ui/card";
 import type { ToastNotice } from "@/components/ui/toast";
+import type { ListSort } from "@/lib/list-sort";
+import { useSortFocus, type SortRead } from "@/lib/use-sort-focus";
 
 import { TabLoadError } from "../tab-load-error";
 import { AddMembersPanel } from "./add-members-panel";
@@ -11,7 +13,7 @@ import { MemberListPanel } from "./member-list-panel";
 import { MembersSkeleton } from "./members-skeleton";
 import { ReviewAssignmentPanel } from "./review-assignment-panel";
 import { useMemberActions } from "./use-member-actions";
-import { useMemberList } from "./use-member-list";
+import { useMemberList, type MemberListRead } from "./use-member-list";
 import { useMemberListParams } from "./use-member-list-params";
 
 /** Props of {@link MembersTab}. */
@@ -46,6 +48,12 @@ function MembersDenied() {
   );
 }
 
+/** The read as far as the focus after a change of order is concerned. */
+function sortRead({ status, paging }: MemberListRead): SortRead {
+  if (status === "failed") return "failed";
+  return status === "loading" || paging ? "reading" : "done";
+}
+
 /**
  * The member management tab (ui-design §元件樹 MembersTab, §畫面狀態; spec
  * task-members 「成員管理分頁由上而下是加入成員、成員清單與審核指派」「成員
@@ -53,20 +61,35 @@ function MembersDenied() {
  * load error with the page's Retry, the page's lost-permission handling, and
  * once read, the cards from top to bottom. Nothing typed here counts as an
  * unsaved change. A refused read says so in the tab while the page reads
- * the task again, never a blank tab.
+ * the task again, never a blank tab. When the read after a change of order
+ * fails, the list goes away with the head that was pressed, and Retry takes
+ * the focus.
  */
 function MembersContent({ task, onRetry, onAccessLoss, notify }: MembersTabProps) {
   const pages = useMemberListParams();
   const read = useMemberList(task.id, pages);
   const actions = useMemberActions(task.id);
   const lost = read.status === "accessLoss";
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const watchSort = useSortFocus(
+    sortRead(read),
+    pages.sort,
+    useCallback(() => retryRef.current, []),
+  );
+  const sorted = {
+    ...pages,
+    setSort: (sort: ListSort) => {
+      watchSort(sort);
+      pages.setSort(sort);
+    },
+  };
 
   useEffect(() => {
     if (lost) onAccessLoss();
   }, [lost, onAccessLoss]);
 
   if (read.status === "loading") return <MembersSkeleton />;
-  if (read.status === "failed") return <TabLoadError onRetry={onRetry} />;
+  if (read.status === "failed") return <TabLoadError onRetry={onRetry} retryRef={retryRef} />;
   if (read.overview === null || lost) return <MembersDenied />;
   const { overview } = read;
 
@@ -84,7 +107,7 @@ function MembersContent({ task, onRetry, onAccessLoss, notify }: MembersTabProps
         taskId={task.id}
         members={overview.members}
         paging={read.paging}
-        pages={pages}
+        pages={sorted}
         canManageMembers={task.viewer.canManageMembers}
         invitationAvailable={overview.invitationAvailable}
         actions={actions}

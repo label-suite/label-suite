@@ -1,10 +1,4 @@
-/** What the account list's focus hand-overs share: whether focus is lost, and where 「重試」 is. */
-
-/** Whether focus is nowhere: the element that had it is gone. */
-export function focusIsNowhere(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || !active.isConnected;
-}
+/** What the account list's focus hand-overs share, after a delete and after a change of order. */
 
 /** 「重試」 of the error banner: its last button, after the trace id's copy button. */
 export function retryButton(): HTMLElement | null {

@@ -18,6 +18,7 @@ import {
   MEMBERS_URL,
   envelope,
   impactData,
+  memberError,
   leaderRow,
   memberRow,
   memberUrl,
@@ -53,7 +54,7 @@ function serve(
 }
 
 /** Renders the tab at the address with `query` added, and reports where it is. */
-function setup(query = "") {
+function setup(query = "", onRetry: () => void = vi.fn()) {
   let search = "";
   let navigation = "";
   function Probe() {
@@ -64,7 +65,7 @@ function setup(query = "") {
   const view = renderMembers(
     <>
       <Probe />
-      <MembersTab task={taskData()} onRetry={vi.fn()} onAccessLoss={vi.fn()} notify={vi.fn()} />
+      <MembersTab task={taskData()} onRetry={onRetry} onAccessLoss={vi.fn()} notify={vi.fn()} />
     </>,
     `${MEMBERS_URL}${query}`,
   );
@@ -220,6 +221,65 @@ describe("表頭", () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
     });
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+
+describe("換排序時讀取失敗", () => {
+  const failed = () => memberError(503, "DATABASE_UNAVAILABLE");
+  const retry = () => screen.findByRole("button", { name: "重試" });
+
+  it("moves the focus from the head that is gone to 「重試」, which reads the new order", async () => {
+    serve((n) => (n === 2 ? failed() : undefined));
+    const view = setup("", () => void view.client.refetchQueries());
+    await listed("default");
+    act(() => {
+      head("姓名").focus();
+    });
+
+    await view.user.keyboard("{Enter}");
+
+    expect(await retry()).toHaveFocus();
+    expect(view.added()).toBe("&mm_sort=name.asc");
+    await view.user.keyboard("{Enter}");
+    await listed("name.asc");
+  });
+
+  it("leaves the focus where the person went meanwhile", async () => {
+    const slow = held();
+    serve((n) => (n === 2 ? slow.wait.then(failed) : undefined));
+    const { user } = setup();
+    await listed("default");
+    const outside = document.createElement("button");
+    document.body.append(outside);
+
+    await user.click(head("姓名"));
+    await user.click(outside);
+    slow.release();
+
+    expect(await retry()).toBeVisible();
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it("moves nothing when the first read fails", async () => {
+    serve(failed);
+    setup();
+
+    expect(await retry()).toBeVisible();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("moves nothing when another page cannot be read, also after a sort that was", async () => {
+    serve((n) => (n === 3 ? failed() : undefined));
+    const { user } = setup();
+    await listed("default");
+    await user.click(head("姓名"));
+    await listed("name.asc");
+
+    await user.click(screen.getByRole("button", { name: "下一頁" }));
+
+    expect(await retry()).toBeVisible();
+    expect(document.body).toHaveFocus();
   });
 });
 
