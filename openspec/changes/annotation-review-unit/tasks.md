@@ -98,7 +98,7 @@
 
 - [x] 9.1 準備資料與最短的一則：新增 `e2e/shared/annotation-review.ts`（以產品的操作建立任務、標記員以 `e2e/shared/annotation-submission.ts` 真的送出、單位由平台分派，含同一筆兩位同名與一位已刪除帳號的標記員、對話串；以網址開啟單位、選決策、改答案的操作）；`e2e/shared/task_db.py` 只加「把一個單位改派給另一位審核員」與「把單位寫成爭議中或已定稿」，防護不變。新增 `e2e/annotation/annotation-review-draft.spec.ts` 的 `[04-02-S220]`。驗證：每一種準備各做一次並以端點讀回；該則 `--repeat-each=3` 通過；`pnpm --filter e2e test:static` [@frontend-developer]
 - [x] 9.2 新增 `e2e/annotation/annotation-review-unit.spec.ts`：`[04-02-S19]`、`[04-02-S25]`（用 `e2e/shared/tab-history.ts`，上一頁停在目前的單位、頁籤數不變）、`[04-02-S26]`、`[04-02-S240]`（五種、兩種語言；換一筆與重新整理後短碼相同）、`[04-02-S379]`、`[04-02-S386]`（三種、兩種語言，另檢查收到的資料）、`[07-01-S03]`、`[07-01-S104]`（(4) 審核員在工作區）；帶記號的受保護欄位不在畫面、網址與瀏覽器儲存。驗證：以自己的埠、`--repeat-each=3` 通過（等 9.1） [@frontend-developer]
-- [ ] 9.3 同檔 `annotation-review-draft.spec.ts` 加 `[04-02-S418]`（真的斷線與兩個瀏覽器分頁；兩種語言）、開著的時候改派後按 `A`、開著的時候標記員改了答案再切回頁籤、存、重新載入、對話串改一則再重新整理。驗證：同 9.2（等 9.2） [@frontend-developer]
+- [x] 9.3 同檔 `annotation-review-draft.spec.ts` 加 `[04-02-S418]`（真的斷線與兩個瀏覽器分頁；兩種語言）、開著的時候改派後按 `A`、開著的時候標記員改了答案再切回頁籤、存、重新載入、對話串改一則再重新整理。驗證：同 9.2（等 9.2） [@frontend-developer]
 - [ ] 9.4 新增 `e2e/annotation/annotation-review-layout.spec.ts`：`[04-02-S202]`（兩種標籤個數、三種寬度，逐顆量高與面積）、`[04-02-S213]`（三種寬度，中文與英文；量兩組與兩個理由欄的位置，每組三顆同一行而且一樣高，按鈕裡的字最多兩行、沒有被切掉）、「三種寬度都審得完」，1024 另驗一次。vitest 沒有版面，這兩條只在這裡證明。驗證：同 9.2（等 9.3） [@frontend-developer]
 
 ## 10. 原型對照與第二次審查
