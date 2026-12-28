@@ -798,6 +798,7 @@
       reviewUnitDisputed: '爭議中',
       arbitrateBtnLabel: '仲裁',
       reviewUnitFinalized: '已定稿',
+      reviewMoreLabels: '還有其他標籤',
       reviewFreeTextStats: '自由文本任務——請並列比對各標記員結果',
       reviewBypassPill: window.LabelSuiteSharedSidebar.BYPASS_WORDING.zh.answer,
       reviewNoAnswer: '（無）',
@@ -887,6 +888,7 @@
       reviewUnitDisputed: 'Disputed',
       arbitrateBtnLabel: 'Arbitrate',
       reviewUnitFinalized: 'Finalized',
+      reviewMoreLabels: 'More labels not shown',
       reviewFreeTextStats: 'Free-text task — compare annotator answers side by side',
       reviewBypassPill: window.LabelSuiteSharedSidebar.BYPASS_WORDING.en.answer,
       reviewNoAnswer: '(none)',
@@ -1803,6 +1805,7 @@
         : [item.text, '(' + (item.label || item.type) + ')'];
       pieces.forEach(function (text, at) {
         if (left <= 0) return;
+        /* 切在一段中間由 firstCharacters() 接「…」；剛好用完而後面還有的，在這裡接。 */
         var rest = i < answer.length - 1 || at < pieces.length - 1;
         var length = Array.from(text).length;
         line.appendChild(buildPiece(
@@ -1832,7 +1835,10 @@
           line.appendChild(piece);
           if (dot) line.appendChild(document.createTextNode(' '));
         });
-        if (labels.length > STATS_LABEL_LIMIT) line.appendChild(document.createTextNode('…'));
+        if (labels.length > STATS_LABEL_LIMIT) {
+          line.appendChild(buildPiece('…', '')).setAttribute('aria-hidden', 'true');
+          line.appendChild(buildPiece(t('reviewMoreLabels'), 'sr-only'));
+        }
       } else {
         var stats = data.computeReviewStats(outKey, rows, CURRENT_LANG);
         line.appendChild(document.createTextNode(stats === null ? t('reviewFreeTextStats') : stats || t('reviewNoAnswer')));
