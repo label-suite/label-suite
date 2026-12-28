@@ -347,7 +347,7 @@ async def test_a_column_without_a_role_and_protected_ones_are_nowhere(
     capture_logs: Callable[[Settings], io.StringIO],
 ) -> None:
     """[04-02-S147] Scenarios: 非輸出用途的欄位被剝除; 受保護的資料不在預填裡 (the prefills of
-    [03-02-S254])."""
+    spec 03-02)."""
     record = {
         "text": "t",
         "mood": "positive",

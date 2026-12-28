@@ -18,7 +18,6 @@ deletions that draw the same code at the same moment meet at the unique index
 ACCOUNT_UPDATE_CONFLICT``, like a write conflict, and nothing is written.
 """
 
-import secrets
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime
@@ -45,6 +44,7 @@ from app.modules.account.repository import (
     UserDeletionRequestRepository,
     UserRepository,
 )
+from app.modules.account.service.account_codes import random_code
 from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
@@ -62,8 +62,6 @@ from app.modules.account.service.session import SessionService, get_session_serv
 
 __all__ = ["UserDeletionService", "get_user_deletion_service", "new_deletion_code"]
 
-_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-_CODE_LENGTH = 6
 _CODE_ATTEMPTS = 5
 _STAND_IN_NAME = "已刪除的使用者"
 """The name stored over a deleted account's; never returned, never matched."""
@@ -71,7 +69,7 @@ _STAND_IN_NAME = "已刪除的使用者"
 
 def new_deletion_code() -> str:
     """Return a random 6-character deletion code from the 31-character alphabet."""
-    return "".join(secrets.choice(_CODE_ALPHABET) for _ in range(_CODE_LENGTH))
+    return random_code()
 
 
 def _stand_in_email(user_id: uuid.UUID) -> str:

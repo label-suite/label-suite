@@ -82,7 +82,7 @@
 | [password-eye-toggle.md](components/password-eye-toggle.md) | `components/password-input.tsx` | 無 |
 | [progress-bar.md](components/progress-bar.md) | `components/ui/progress.tsx` | `#progress` |
 | [proto-toggle-bar.md](components/proto-toggle-bar.md) | 未實作 | 無 |
-| [review-status-track.md](components/review-status-track.md) | 未實作 | 無 |
+| [review-status-track.md](components/review-status-track.md) | `features/annotation/annotation-workspace/review/review-status-track.tsx` | 無 |
 | [sheet.md](components/sheet.md) | `components/ui/sheet.tsx` | `#sheet` |
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
 | [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |

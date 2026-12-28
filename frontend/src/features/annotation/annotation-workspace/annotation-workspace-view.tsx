@@ -1,10 +1,8 @@
 import { useRef, useState, type RefObject } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
-import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
 import { ANNOTATION_WORKSPACE_PATH, replaceSample } from "@/lib/annotation-address";
-import { DASHBOARD_HREF } from "@/lib/route-paths";
 import { cn } from "@/lib/utils";
 
 import {
@@ -32,12 +30,15 @@ import { useStickyTops } from "./use-sticky-tops";
 import {
   useArrival,
   useLedOn,
+  useWasOpen,
   useWorkspaceFocus,
   type RetryTarget,
 } from "./use-workspace-attention";
 import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
 import { WorkspaceLoadError } from "./workspace-load-error";
+import { WorkspaceRefusal } from "./workspace-refusal";
 import type { OpenWorkspace, WorkspaceScreen } from "./workspace-model";
+import { retrying } from "./retrying";
 
 /** Props of {@link AnnotationWorkspaceView}. */
 export interface AnnotationWorkspaceViewProps {
@@ -45,44 +46,6 @@ export interface AnnotationWorkspaceViewProps {
   model: AnnotationWorkspaceModel;
   /** The page is about to go to the list: nothing but the skeleton is drawn. */
   leaving: boolean;
-}
-
-/** Props of {@link Refusal}. */
-interface RefusalProps {
-  /** Which of the two. */
-  kind: "notFound" | "denied";
-  /** The task's code as the address has it. */
-  taskId: string;
-  /** The page was open before: the focus goes to the title. */
-  focus: boolean;
-}
-
-/** The task cannot be shown: one block with one way back, in place of everything under the breadcrumb. */
-function Refusal({ kind, taskId, focus }: RefusalProps) {
-  const { t } = useTranslation("annotationWorkspace");
-  const { t: tCommon } = useTranslation("common");
-  const denied = kind === "denied";
-  return (
-    <BlockedScreen
-      kind={kind}
-      headingLevel={2}
-      focusOnMount={focus}
-      title={denied ? t("denied.title") : tCommon("annotation.notFound.title")}
-      description={
-        denied ? (
-          t("denied.description")
-        ) : (
-          <Trans
-            t={tCommon}
-            i18nKey="annotation.notFound.description"
-            components={{ identifier: <BlockedIdentifier value={taskId} /> }}
-          />
-        )
-      }
-      backTo={DASHBOARD_HREF}
-      backLabel={denied ? t("denied.back") : tCommon("annotation.notFound.back")}
-    />
-  );
 }
 
 /** Props of {@link WorkspaceColumns}. */
@@ -126,22 +89,6 @@ function columnsOf(open: OpenWorkspace | null) {
     sample: open.sample,
     canGoBack: open.previous !== null,
     canGoOn: open.next !== null,
-  };
-}
-
-/** A part whose 「重試」 also says that it was pressed, so the focus can follow. */
-function retrying<Part extends { kind: string; retry?: () => void }>(
-  part: Part,
-  onRetry: () => void,
-): Part {
-  const { retry } = part;
-  if (retry === undefined) return part;
-  return {
-    ...part,
-    retry: () => {
-      onRetry();
-      retry();
-    },
   };
 }
 
@@ -219,13 +166,6 @@ function WorkspaceColumns(props: WorkspaceColumnsProps) {
   );
 }
 
-/** Whether the page showed the task, or tried to, before it turned into a refusal. */
-function useWasOpen(kind: WorkspaceScreen["kind"]): boolean {
-  const seen = useRef(false);
-  if (kind === "open" || kind === "failed") seen.current = true;
-  return seen.current;
-}
-
 /**
  * The annotation workspace (spec 04-02; annotation-workspace-open ui-design):
  * the breadcrumb, then his own list, the question and the guidelines, or one
@@ -280,7 +220,11 @@ export function AnnotationWorkspaceView({ model, leaving }: AnnotationWorkspaceV
       ) : (
         <div className="p-(--space-md) md:p-(--space-lg)">
           {refused ? (
-            <Refusal kind={screen.kind} taskId={model.task?.taskId ?? ""} focus={wasOpen} />
+            <WorkspaceRefusal
+              kind={screen.kind}
+              taskId={model.task?.taskId ?? ""}
+              focus={wasOpen}
+            />
           ) : null}
           {screen.kind === "failed" ? (
             <WorkspaceLoadError

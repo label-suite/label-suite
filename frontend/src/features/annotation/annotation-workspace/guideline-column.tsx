@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-import { GuidelineFileList } from "./guideline-file-list";
-import { TaskGuide, type GuidelineContents } from "./task-guide";
+import { Guidelines, type GuidelineContents } from "./task-guide";
 
 /** Props of {@link GuidelineColumn}. */
 export interface GuidelineColumnProps {
@@ -46,8 +45,7 @@ export function GuidelineColumn({ open, guide, className }: GuidelineColumnProps
         data-testid="ws-guideline-scroll"
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-(--space-md)"
       >
-        <TaskGuide guide={guide} />
-        <GuidelineFileList files={guide?.files ?? []} />
+        <Guidelines guide={guide} />
       </div>
     </aside>
   );

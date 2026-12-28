@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { AnnotationItemData } from "@/api/generated/label-suite.schemas";
 import { readTaskAddress, type TaskAddress } from "@/lib/annotation-address";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { requestListFocusAt } from "@/lib/list-focus";
 
 import { itemData } from "./annotation-fixtures.test-helper";
@@ -37,7 +38,12 @@ function Where() {
 /** Draws the card for `area`. */
 function renderCard(
   area: ListArea,
-  options: { address?: TaskAddress; noActionable?: boolean; onPage?: (page: number) => void } = {},
+  options: {
+    address?: TaskAddress;
+    noActionable?: boolean;
+    isOwnFirst?: boolean;
+    onPage?: (page: number) => void;
+  } = {},
 ) {
   const address = options.address ?? addressAt();
   const wrap = (children: ReactNode) => (
@@ -53,6 +59,7 @@ function renderCard(
         address={address}
         limit={address.view.limit}
         noActionable={options.noActionable ?? false}
+        isOwnFirst={options.isOwnFirst}
         onPageChange={options.onPage ?? (() => undefined)}
         onLimitChange={() => undefined}
         onClearFilters={() => undefined}
@@ -282,6 +289,28 @@ describe("審核員的清單", () => {
     expect(notice.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("button", { name: "重試" })).toBeVisible();
   });
+});
+
+describe("先送出自己的標記", () => {
+  const reviewer = (): TaskAddress => ({ ...addressAt(), role: "reviewer" });
+
+  it.each([
+    ["zh-TW", "先送出自己的標記，才能審核這一筆"],
+    ["en", "Submit your own annotation before reviewing this item"],
+  ] as const)(
+    "in %s takes the place of the empty words, with no button",
+    async (language, words) => {
+      await changeInterfaceLanguage(language);
+      renderCard({ kind: "empty", filtered: false }, { address: reviewer(), isOwnFirst: true });
+
+      expect(screen.getByText(words)).toBeVisible();
+      expect(screen.queryByText(/目前尚無資料|這個任務沒有待你處理的審核/)).toBeNull();
+      expect(
+        within(screen.getByTestId("list-own-annotation-first")).queryByRole("button"),
+      ).toBeNull();
+      await changeInterfaceLanguage("zh-TW");
+    },
+  );
 });
 
 describe("換頁後的焦點，頁面在網址變動時留著", () => {

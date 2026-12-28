@@ -17,17 +17,30 @@ import {
   getAnnotationGuidelineFile,
   getGetAnnotationGuidelineFileQueryKey,
 } from "@/api/generated/label-suite";
-import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
 import { buildRequestUrl } from "@/api/mutator";
 
 import { guardedRead } from "../guarded-read";
 import { failureOf } from "../read-failure";
 import { guidelineFileKey } from "./annotation-workspace-cache";
-import { kindOf } from "./guideline-files-context";
-import type { OpenGuidelines } from "./workspace-model";
+import { kindOf, type GuidelineFile } from "./guideline-files-context";
+import type { GuidelineSource, OpenGuidelines } from "./workspace-model";
 
-/** The only role that reads its files here. */
-const ROLE = "annotator";
+/** Where an annotator reads his files. */
+const ANNOTATOR_SOURCE: GuidelineSource = {
+  placeOf: ({ index }) => index,
+  pathOf: (taskId, { index }) =>
+    getGetAnnotationGuidelineFileQueryKey(taskId, "annotator", String(index))[0],
+  read: ({ taskId, runType }, { index }, guidelineId, options, signal) =>
+    getAnnotationGuidelineFile(
+      taskId,
+      "annotator",
+      String(index),
+      { runType, guidelineId },
+      options,
+      signal,
+    ),
+};
+
 /** A file has up to 20 MB; the usual 15 seconds are too short for that. */
 const TIMEOUT_MS = 120_000;
 /** What a file that is read into the page may be. */
@@ -35,7 +48,7 @@ const READ_TYPES = ["image/png", "image/jpeg", "image/webp", "text/markdown"];
 
 /** A file and the version it was opened from, which stays when the page gets another one. */
 export interface OpenedGuidelineFile {
-  file: GuidelineFileData;
+  file: GuidelineFile;
   guidelineId: string;
 }
 
@@ -75,31 +88,29 @@ export type GuidelineFileState =
  * @param opened The file; one of a kind that cannot be shown is not asked for here.
  */
 export function useGuidelineFile(
-  guidelines: Pick<OpenGuidelines, "scope" | "recheck" | "deny">,
+  guidelines: Pick<OpenGuidelines, "scope" | "recheck" | "deny" | "source">,
   { file, guidelineId }: OpenedGuidelineFile,
 ): GuidelineFileState {
   const client = useQueryClient();
-  const { scope } = guidelines;
+  const { scope, source = ANNOTATOR_SOURCE } = guidelines;
   const kind = kindOf(file);
   const isPdf = kind === "pdf";
   const params = { runType: scope.runType, guidelineId };
-  const index = String(file.index);
 
   const { data, error, isFetching, refetch } = useQuery<GuidelineContent>({
-    queryKey: guidelineFileKey(scope, guidelineId, file.index),
+    queryKey: guidelineFileKey(scope, guidelineId, source.placeOf(file)),
     queryFn: async ({ signal }) => {
       const blob = await guardedRead(client, signal, (guarded) =>
-        getAnnotationGuidelineFile(
-          scope.taskId,
-          ROLE,
-          index,
-          params,
+        source.read(
+          scope,
+          file,
+          guidelineId,
           isPdf ? { headersOnly: true } : { fileTypes: READ_TYPES, timeoutMs: TIMEOUT_MS },
           guarded,
         ),
       );
       if (isPdf) {
-        const [path] = getGetAnnotationGuidelineFileQueryKey(scope.taskId, ROLE, index);
+        const path = source.pathOf(scope.taskId, file);
         return { kind: "pdf", url: buildRequestUrl(readApiConfig().baseUrl, path, params) };
       }
       return kind === "image"
@@ -154,7 +165,8 @@ export function useOpenedGuidelineFile(
   const client = useQueryClient();
   const { guidelineId, file } = opened;
   const [standing, setStanding] = useState<"asked" | "holds" | "replaced">(() => {
-    const kept = client.getQueryData(guidelineFileKey(guidelines.scope, guidelineId, file.index));
+    const { scope, source = ANNOTATOR_SOURCE } = guidelines;
+    const kept = client.getQueryData(guidelineFileKey(scope, guidelineId, source.placeOf(file)));
     return kept === undefined ? "holds" : "asked";
   });
   const isAsked = standing === "asked";

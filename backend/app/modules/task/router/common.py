@@ -34,12 +34,14 @@ __all__ = [
     "IDEMPOTENCY_KEY_HEADER",
     "NO_STORE",
     "NO_STORE_HEADER",
+    "REVIEW_GRANT",
     "VARY_HEADER",
     "WORKSPACE_GRANT",
     "ActingGrant",
     "DetailGrant",
     "Limit",
     "Offset",
+    "ReviewGrant",
     "RunTypeQuery",
     "TaskId",
     "WorkspaceGrant",
@@ -74,9 +76,16 @@ WORKSPACE_GRANT = require_acting_permission(
     acting_role_param="actingRole",
     visible=TASK_PUBLISHED,
 )
-"""What an annotator does with the items of a task. Every other acting role is not found; #1228
-decides how a reviewer gets in."""
+"""What an annotator does with the items of a task. Every other acting role is not found."""
 WorkspaceGrant = Annotated[AccessGrant, Depends(WORKSPACE_GRANT)]
+REVIEW_GRANT = require_acting_permission(
+    {"reviewer": PermissionKey.ANNOTATION_REVIEW},
+    task_id_param="taskId",
+    acting_role_param="actingRole",
+    visible=TASK_PUBLISHED,
+)
+"""What a reviewer does with the review units of a task. Every other acting role is not found."""
+ReviewGrant = Annotated[AccessGrant, Depends(REVIEW_GRANT)]
 RunTypeQuery = Annotated[RunType, Query(alias="runType", description="The annotation stage.")]
 Limit = Annotated[int, Query(ge=1, le=MAX_ANNOTATION_PAGE, description="Page size.")]
 Offset = Annotated[int, Query(ge=0, description="Rows to skip.")]

@@ -63,7 +63,7 @@
 | [Password Eye Toggle](components/password-eye-toggle.md) | `account/login` · `account/profile` · `account/register` · `account/reset-password` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/password-input.tsx` |
 | [Progress Bar](components/progress-bar.md) | `components-showcase` | `dashboard/dashboard` | `annotation/annotation-list` · `annotation/annotation-workspace` | `dataset/dataset-analysis-detail` · `dataset/dataset-analysis-list` | 6 | `frontend/src/components/ui/progress.tsx` |
 | [Proto Toggle Bar](components/proto-toggle-bar.md) | `account/reset-password` · `account/verify-email` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 2 | 尚未實作 |
-| [Review Status Track](components/review-status-track.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-workspace` | **（b4 無）** | 2 | 尚未實作 |
+| [Review Status Track](components/review-status-track.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-workspace` | **（b4 無）** | 2 | `frontend/src/features/annotation/annotation-workspace/review/review-status-track.tsx` |
 | [Sheet](components/sheet.md) | **（b1 無）** | `admin/role-settings` · `admin/user-management` | **（b3 無）** | **（b4 無）** | 2 | `frontend/src/components/ui/sheet.tsx` |
 | [Skeleton](components/skeleton.md) | `account/profile` · `components-showcase` | `dashboard/dashboard` · `task-management/task-detail` · `task-management/task-list` | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/components/ui/skeleton.tsx` |
 | [Spinner](components/spinner.md) | `account/login` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/ui/button.tsx`（`loading`） |

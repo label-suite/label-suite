@@ -5,12 +5,19 @@ import { useTranslation } from "react-i18next";
 import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
 import { cn } from "@/lib/utils";
 
-import { OpenGuidelineFile, kindOf, type GuidelineFileKind } from "./guideline-files-context";
+import {
+  OpenGuidelineFile,
+  kindOf,
+  type GuidelineFileKind,
+  type GuidelineGroup,
+} from "./guideline-files-context";
 
 /** Props of {@link GuidelineFileList}. */
 export interface GuidelineFileListProps {
   /** The files of the instructions, in the order they were uploaded. */
   files: readonly GuidelineFileData[];
+  /** Whom they are for; absent where there is one group only. */
+  group?: GuidelineGroup;
 }
 
 /** The colours only tell the kinds apart: a PDF's red is no error. */
@@ -26,7 +33,7 @@ const LOOKS: Readonly<Record<GuidelineFileKind, { icon: LucideIcon; look: string
  * one button that opens the file on this page. Without files there is nothing,
  * and nothing says so.
  */
-export function GuidelineFileList({ files }: GuidelineFileListProps) {
+export function GuidelineFileList({ files, group }: GuidelineFileListProps) {
   const { t } = useTranslation("annotationWorkspace");
   const open = useContext(OpenGuidelineFile);
   if (files.length === 0) return null;
@@ -47,7 +54,7 @@ export function GuidelineFileList({ files }: GuidelineFileListProps) {
               data-testid="ws-guideline-file-item"
               data-kind={kind}
               onClick={(event) => {
-                open(file, event.currentTarget);
+                open(group === undefined ? file : { ...file, group }, event.currentTarget);
               }}
               className="flex w-full cursor-pointer items-center gap-2.5 rounded-(--radius-md) border border-border bg-card px-3 py-2.5 text-left text-(length:--text-meta) text-foreground outline-none hover:border-ring hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
@@ -131,19 +131,31 @@ function Refusal({
 }
 
 /**
- * The words 「快速審核」 was pressed and nothing is left, for screen readers: one
- * region that is always there, its text set when the notice shows. Each press
- * writes the address again, so the text is set again and read again.
+ * The words of a notice, for screen readers: one region that is always there,
+ * its text set once the page is, so a page that opens with a notice reads it
+ * too. Each press of 「快速審核」 writes the address again, so the text is set
+ * again and read again.
  */
-function NoticeStatus({ shown }: { shown: boolean }) {
-  const { t } = useTranslation("common");
-  const location = useLocation();
+function NoticeStatus({ words }: { words: string | null }) {
+  const { key } = useLocation();
+  const [told, setTold] = useState<string | null>(null);
+  useEffect(() => {
+    setTold(key);
+  }, [key]);
 
   return (
     <div role="status" className="sr-only">
-      {shown ? <span key={location.key}>{t("noActionableReview.announcement")}</span> : null}
+      {words === null || told === null ? null : <span key={told}>{words}</span>}
     </div>
   );
+}
+
+/** What the region says of the notice in the address; null without one. */
+function useNoticeWords(screen: AnnotationListModel["screen"]): string | null {
+  const { t } = useTranslation("common");
+  if (screen.kind !== "task") return null;
+  if (screen.noActionable) return t("noActionableReview.announcement");
+  return screen.isOwnFirst ? t("annotation.ownAnnotationFirst") : null;
 }
 
 /**
@@ -159,6 +171,7 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
   const { params, screen } = model;
   const { address } = params;
   const guide = screen.kind === "picker" ? "picker" : address.role;
+  const noticeWords = useNoticeWords(screen);
   const end = trailEnd(screen, (runType) => tCommon(`runStage.${runType}`));
 
   // An open page that turns into not found or denied moves focus to the heading; one opened on it does not.
@@ -218,12 +231,13 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
       ) : null}
       {screen.kind === "task" ? (
         <>
-          <NoticeStatus shown={screen.noActionable} />
+          <NoticeStatus words={noticeWords} />
           <AnnotationListCard
             area={screen.area}
             address={screen.address}
             limit={params.page.params.limit}
             noActionable={screen.noActionable}
+            isOwnFirst={screen.isOwnFirst}
             onPageChange={params.page.setPage}
             onLimitChange={params.page.setLimit}
             keyword={params.keyword}

@@ -58,16 +58,27 @@ function isShortcutGroup(value: unknown): value is ShellShortcutGroup {
   );
 }
 
+/** Whether a route declares its groups by the address's query. */
+function isByQuery(value: unknown): value is (search: URLSearchParams) => unknown {
+  return typeof value === "function";
+}
+
 /**
  * The groups of the current page, Global first, each id once.
  *
  * @param handles The `handle` of every matched route, outermost first; route
  *   handles are untyped, so anything that is not a valid group is ignored.
+ * @param search The address's query, for a route whose keys depend on it: it
+ *   declares a function of the query instead of the list.
  */
-export function shortcutGroupsFor(handles: readonly unknown[]): ShellShortcutGroup[] {
+export function shortcutGroupsFor(
+  handles: readonly unknown[],
+  search: URLSearchParams = new URLSearchParams(),
+): ShellShortcutGroup[] {
   const groups: ShellShortcutGroup[] = [GLOBAL_SHORTCUT_GROUP];
   for (const handle of handles) {
-    const declared = isRecord(handle) ? handle.shortcutGroups : undefined;
+    const given = isRecord(handle) ? handle.shortcutGroups : undefined;
+    const declared: unknown = isByQuery(given) ? given(search) : given;
     if (!Array.isArray(declared)) {
       continue;
     }

@@ -5,8 +5,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 import { DRAWER_BOX, DRAWER_CLOSED, DRAWER_HANDLE } from "./dimensions";
-import { GuidelineFileList } from "./guideline-file-list";
-import { TaskGuide, type GuidelineContents } from "./task-guide";
+import { Guidelines, type GuidelineContents } from "./task-guide";
 
 /** Props of {@link GuidelineDrawer}. */
 export interface GuidelineDrawerProps {
@@ -66,8 +65,7 @@ export function GuidelineDrawer({ open, onToggle, guide }: GuidelineDrawerProps)
             "invisible [transition:visibility_0s_var(--dur-normal)] motion-reduce:[transition:none]",
         )}
       >
-        <TaskGuide guide={guide} />
-        <GuidelineFileList files={guide?.files ?? []} />
+        <Guidelines guide={guide} />
       </div>
     </section>
   );

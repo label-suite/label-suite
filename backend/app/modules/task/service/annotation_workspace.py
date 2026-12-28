@@ -23,37 +23,26 @@ from app.core.clock import Clock, utc_now
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.core.schemas import PaginatedResponse
-from app.modules.task.answer_settings import published_rules
-from app.modules.task.guideline_attachments import served_media_type
 from app.modules.task.guideline_confirmation_rules import (
     AnnotatorGuideline,
     confirmation_required,
 )
 from app.modules.task.item_fields import item_fields
 from app.modules.task.item_summary import ItemSummary
-from app.modules.task.item_turns import ItemTurn
-from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG, OutputSettingsCatalog
+from app.modules.task.output_settings import OutputSettingsCatalog
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import (
     AnnotationTaskRepository,
-    AnnotationTaskRow,
     AnnotationWorkspaceRepository,
     AnnotatorShareRepository,
     ShareItemRow,
 )
 from app.modules.task.schemas import (
-    AnnotationWorkspaceAnswerRulesData,
     AnnotationWorkspaceCurrentItemData,
     AnnotationWorkspaceData,
     AnnotationWorkspaceItemContentData,
     AnnotationWorkspaceItemData,
-    AnnotationWorkspaceOutputTypeData,
     AnnotationWorkspacePrefillData,
-    AnnotationWorkspaceSettingData,
-    GuidelineFileData,
-    ItemFieldData,
-    ItemTurnData,
-    TaskDimensionKeys,
 )
 from app.modules.task.service.annotation_tasks import (
     STATUS_OF,
@@ -68,10 +57,15 @@ from app.modules.task.service.item_texts import (
     prefills_of,
 )
 from app.modules.task.service.own_answer import OwnAnswer, answer_data, own_answer
+from app.modules.task.service.workspace_parts import (
+    field_data,
+    get_output_settings_catalog,
+    guideline_file_data,
+    output_type_data,
+)
 from app.modules.task.work_states import RunType
 from app.modules.task.workspace_settings import (
     WorkspaceCatalog,
-    WorkspaceOutput,
     workspace_outputs,
 )
 
@@ -92,12 +86,6 @@ def _as_id(value: str) -> uuid.UUID | None:
         return None
 
 
-def _turn(turn: ItemTurn) -> ItemTurnData:
-    return ItemTurnData(
-        text=turn.text, speaker=turn.speaker, number=turn.number, reply_to=turn.reply_to
-    )
-
-
 def _question(
     item_id: uuid.UUID, content: AnsweringContent, answer: OwnAnswer
 ) -> AnnotationWorkspaceItemContentData:
@@ -105,16 +93,7 @@ def _question(
     fields = item_fields(content.columns, content.values)
     return AnnotationWorkspaceItemContentData(
         dataset_item_id=item_id,
-        fields=[
-            ItemFieldData(
-                name=each.name,
-                role=each.role,
-                format=each.format,
-                text=each.text,
-                turns=None if each.turns is None else [_turn(turn) for turn in each.turns],
-            )
-            for each in fields
-        ],
+        fields=field_data(fields),
         prefills=[
             AnnotationWorkspacePrefillData.model_validate(
                 {
@@ -126,18 +105,6 @@ def _question(
         ],
         answer=answer_data(answer),
     )
-
-
-def _files(guideline: AnnotatorGuideline) -> list[GuidelineFileData]:
-    """Return the annotators' files, with nothing of how and where they are stored."""
-    return [
-        GuidelineFileData(
-            index=index,
-            file_name=str(asset["filename"]),
-            media_type=served_media_type(str(asset["media_type"])),
-        )
-        for index, asset in enumerate(guideline.assets)
-    ]
 
 
 class AnnotationWorkspaceService:
@@ -196,14 +163,16 @@ class AnnotationWorkspaceService:
                     )
         return AnnotationWorkspaceData(
             task_name=row.name,
-            output_types=self._output_types(row, locale),
+            output_types=output_type_data(
+                frozen_settings(row), row.config_version_id, self._catalog, locale
+            ),
             item_names=frozen_settings(row).item_names,
             item_count=items,
             submitted_count=submitted,
             guideline_text="" if guideline is None else guideline.text,
             current_item=current,
             guideline_id=None if guideline is None else guideline.version_id,
-            guideline_files=[] if guideline is None else _files(guideline),
+            guideline_files=[] if guideline is None else guideline_file_data(guideline.assets),
             guideline_confirmation_required=confirmation_required(guideline),
         )
 
@@ -306,55 +275,6 @@ class AnnotationWorkspaceService:
             )
             raise RuntimeError("stored content differs from its import") from None
 
-    def _output_types(
-        self, row: AnnotationTaskRow, locale: str
-    ) -> list[AnnotationWorkspaceOutputTypeData]:
-        """Return the output types with their settings, or none when any cannot be answered.
-
-        What is missing goes to the log for the platform's administrators. The annotator only
-        sees that there is nothing to answer.
-        """
-        found = workspace_outputs(frozen_settings(row), self._catalog)
-        if found.problem is not None:
-            _log.warning(
-                "workspace settings incomplete: configVersion=%s outputType=%s reason=%s",
-                row.config_version_id,
-                found.problem.output_type,
-                found.problem.reason,
-            )
-        return [self._output_type(each, locale) for each in found.outputs]
-
-    def _output_type(
-        self, output: WorkspaceOutput, locale: str
-    ) -> AnnotationWorkspaceOutputTypeData:
-        entry = output.entry
-        named = self._catalog.types.option(entry.key, locale)
-        return AnnotationWorkspaceOutputTypeData(
-            key=named.key,
-            name=named.name,
-            group=named.group,
-            preview=entry.preview,
-            shows_preview_title=entry.shows_preview_title,
-            renders_input=entry.renders_input,
-            renders_evidence=entry.renders_evidence,
-            entity_source=None if entry.entity_source is None else entry.entity_source.output_type,
-            allows_bypass=output.allows_bypass,
-            fields=[
-                AnnotationWorkspaceSettingData(
-                    key=field.key,
-                    kind=field.kind,
-                    dimension_keys=None
-                    if field.kind != "dimension"
-                    else TaskDimensionKeys(**field.constraints["dimensionKeys"]),
-                )
-                for field in entry.fields
-            ],
-            settings=dict(output.settings),
-            answer_rules=AnnotationWorkspaceAnswerRulesData.model_validate(
-                published_rules(entry, self._catalog.types.answer_format(entry.key))
-            ),
-        )
-
     async def _current(
         self, share: ShareKey, wanted: str | None
     ) -> AnnotationWorkspaceCurrentItemData:
@@ -364,11 +284,6 @@ class AnnotationWorkspaceService:
         if item_id is None or position is None:
             item_id, position = await self._shares.first_item(share), 1
         return AnnotationWorkspaceCurrentItemData(dataset_item_id=item_id, position=position)
-
-
-def get_output_settings_catalog() -> OutputSettingsCatalog:
-    """FastAPI dependency: what the platform's output types declare."""
-    return OUTPUT_SETTINGS_CATALOG
 
 
 def get_annotation_workspace_service(

@@ -8,7 +8,6 @@ envelope; only a PDF may be shown inside a page. The body of a confirmation is r
 grant.
 """
 
-import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request, Response
@@ -29,7 +28,13 @@ from app.modules.task.router.common import (
     no_store,
     read_json_body,
 )
-from app.modules.task.router.guideline_files import FILE_RESPONSES, GuidelineFileResponse
+from app.modules.task.router.guideline_files import (
+    FILE_RESPONSES,
+    VERSION_REQUIRED,
+    GuidelineFileResponse,
+    file_place,
+    guideline_version,
+)
 from app.modules.task.schemas import GuidelineConfirmationData, GuidelineConfirmationUpdate
 from app.modules.task.service import (
     AnnotationGuidelineService,
@@ -45,26 +50,10 @@ REQUEST_MODELS: tuple[type[RequestModel], ...] = (GuidelineConfirmationUpdate,)
 
 Guideline = Annotated[AnnotationGuidelineService, Depends(get_annotation_guideline_service)]
 
-_PLACE = re.compile(r"0|[1-9][0-9]{0,8}")
-_VERSION = "guidelineId"
-_VERSION_REQUIRED: dict[str, object] = {
-    "parameters": [
-        {
-            "name": _VERSION,
-            "in": "query",
-            "required": True,
-            "description": "The version the workspace was opened with.",
-            "schema": {"type": "string"},
-        }
-    ]
-}
-"""Documented as required but read by the route itself: a declared parameter that is missing would
-be a ``422``, and here it has to be the same not found as every other version."""
-
 
 @router.get(
     "/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-files/{index}",
-    openapi_extra=_VERSION_REQUIRED,
+    openapi_extra=VERSION_REQUIRED,
     response_class=StreamingResponse,
     responses={**FILE_RESPONSES, 422: ERROR},
 )
@@ -85,9 +74,7 @@ async def get_annotation_guideline_file(
     a type that is not supported is sent as plain bytes. A file that does not exist, one the
     caller may not read and a task that cannot be seen are all reported as not found.
     """
-    place = int(index) if _PLACE.fullmatch(index) else None
-    guideline_id = request.query_params.get(_VERSION)
-    file = await service.file(grant, run_type, guideline_id, place)
+    file = await service.file(grant, run_type, guideline_version(request), file_place(index))
     return GuidelineFileResponse(file, inline=may_be_inline(file.media_type))
 
 

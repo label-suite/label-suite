@@ -13,6 +13,7 @@ from datetime import datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
+from app.modules.task.decision_payload import DraftDecision, build
 from app.modules.task.models import (
     AnnotationReviewRevision,
     AnnotationReviewUnit,
@@ -108,7 +109,9 @@ async def add_review_draft(
         run_id=unit.run_id,
         assignment_id=assignment_id,
         reviewer_membership_id=reviewer,
-        decision_payload={"outputs": [{"reason": mark}]},
+        decision_payload=build(
+            [DraftDecision("single_label", "modify", mark, edited=False, answer_mark="0" * 64)]
+        ),
         version=1,
         updated_at=REVIEWED_AT,
     )

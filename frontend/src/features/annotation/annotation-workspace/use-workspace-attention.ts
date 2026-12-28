@@ -14,10 +14,32 @@ import {
   useRestoreListFocus,
 } from "@/lib/list-focus";
 
-import type { WorkspaceScreen } from "./workspace-model";
+/** One part of an open workspace, as far as the focus and the status line go by it. */
+interface PartState {
+  kind: string;
+  /** A retry of it is under way. */
+  retrying?: boolean;
+  /** Its own read has answered; what stands in for it is not read out. */
+  confirmed?: boolean;
+}
+
+/** What is drawn, as far as it matters here; both roles' screens are of this shape. */
+export type AttentionScreen =
+  | { kind: "leave" | "loading" | "notFound" | "denied" }
+  | { kind: "failed"; retrying: boolean }
+  | {
+      kind: "open";
+      /** What tells one question from another. */
+      sample: string;
+      question: PartState;
+      queue: PartState;
+    };
 
 /** Names the workspace among the pages that ask for the focus. */
 const FOCUS_KEY = "annotation-workspace";
+
+/** The current row of the left column: an annotator's is a link, a reviewer's a button. */
+const CURRENT_ROW = "nav a[aria-current], nav button[aria-current]";
 
 /** The parts that have a 「重試」. */
 export type RetryTarget = "page" | "question" | "queue";
@@ -29,12 +51,12 @@ function isTarget(target: string | null): target is RetryTarget {
 }
 
 /** The state of the part a target stands for: what a retry of it brings, or why it has not. */
-function partOf(screen: WorkspaceScreen, target: RetryTarget): string {
+function partOf(screen: AttentionScreen, target: RetryTarget): string {
   if (screen.kind === "failed") return screen.retrying ? "retrying" : "failed";
   if (screen.kind !== "open") return screen.kind;
   if (target === "page") return "ready";
   const part = screen[target];
-  if (part.kind === "failed") return part.retrying ? "retrying" : "failed";
+  if (part.kind === "failed") return part.retrying === true ? "retrying" : "failed";
   return part.kind === "rows" ? "ready" : part.kind;
 }
 
@@ -45,11 +67,11 @@ function partOf(screen: WorkspaceScreen, target: RetryTarget): string {
  * @param place 「樣本 3 / 10」; null while the place is not known.
  * @returns The words for the status line; empty until the reader has moved.
  */
-export function useArrival(screen: WorkspaceScreen, place: string | null): string {
+export function useArrival(screen: AttentionScreen, place: string | null): string {
   const question = screen.kind === "open" ? screen.question : null;
   const sample = screen.kind === "open" ? screen.sample : null;
   const shown = question?.kind === "ready" ? sample : null;
-  const read = question?.kind === "ready" && question.confirmed ? sample : null;
+  const read = question?.kind === "ready" && question.confirmed === true ? sample : null;
 
   // The item the page opened with is neither scrolled to nor read out.
   const last = useRef<string | null>(null);
@@ -90,7 +112,7 @@ export interface FocusTargets {
  * @returns Called when 「重試」 of a part is pressed.
  */
 export function useWorkspaceFocus(
-  screen: WorkspaceScreen,
+  screen: AttentionScreen,
   { root, title, question }: FocusTargets,
 ): (target: RetryTarget) => void {
   const request = useRequestListFocus(FOCUS_KEY);
@@ -113,7 +135,7 @@ export function useWorkspaceFocus(
     (target: string): HTMLElement | null => {
       if (target === "page") return title.current;
       if (target === "question") return question.current;
-      return root.current?.querySelector<HTMLElement>("nav a[aria-current]") ?? null;
+      return root.current?.querySelector<HTMLElement>(CURRENT_ROW) ?? null;
     },
     [root, title, question],
   );
@@ -156,7 +178,7 @@ export function useWorkspaceFocus(
  * @param ask Sends the focus to a part once it is there.
  */
 export function useLedOn(
-  screen: WorkspaceScreen,
+  screen: AttentionScreen,
   ledTo: string | null,
   ask: (target: RetryTarget) => void,
 ): void {
@@ -164,4 +186,11 @@ export function useLedOn(
   useEffect(() => {
     if (arrived) ask("question");
   }, [arrived, ledTo, ask]);
+}
+
+/** Whether the page showed the task, or tried to, before it turned into a refusal. */
+export function useWasOpen(kind: AttentionScreen["kind"]): boolean {
+  const seen = useRef(false);
+  if (kind === "open" || kind === "failed") seen.current = true;
+  return seen.current;
 }

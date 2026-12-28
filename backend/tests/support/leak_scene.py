@@ -22,13 +22,24 @@ from app.core.permissions import TaskRole
 from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.export_files import ExportFileStore
-from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
+from app.modules.task.models import (
+    AnnotationReviewUnit,
+    Task,
+    TaskAnnotationAssignment,
+    TaskMembership,
+    TaskReviewerRosterMember,
+    TaskRun,
+)
 from tests.factories.accounts import add_user
 from tests.factories.datasets import CANARIES, SourceFile, source_file, stored_items
+from tests.factories.tasks import add_membership
+from tests.support.annotation_list import member_of
 from tests.support.browser import Browser
+from tests.support.history import add_slot_on
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import Scan, marked_file
 from tests.support.publications import ReadyTask, add_team
+from tests.support.review_units import give_unit
 from tests.support.task_create import PDF, FilePart
 from tests.support.task_create_dataset import send_dataset
 from tests.support.task_exports import ExportOwner, add_export
@@ -40,6 +51,11 @@ __all__ = [
     "DOCUMENT",
     "PAGES_OF_ANNOTATORS",
     "PEOPLE",
+    "REVIEWS",
+    "owe",
+    "review",
+    "review_refused",
+    "with_reviewer",
     "PREFILLED",
     "ROLES",
     "Person",
@@ -192,6 +208,22 @@ async def _an_item(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID) -> 
     return (await stored_items(db, version))[0].item_id
 
 
+NO_UNIT = uuid.UUID(int=1228)
+"""A review unit nobody has."""
+
+
+async def _a_unit(db: AsyncSession, task_id: uuid.UUID, item: uuid.UUID) -> uuid.UUID:
+    """Return a unit of the item, or ``NO_UNIT`` while nobody has submitted it."""
+    unit = AnnotationReviewUnit
+    found = await db.scalar(
+        select(unit.assignment_id)
+        .where(unit.task_id == task_id, unit.dataset_item_id == item)
+        .order_by(unit.assignment_id)
+        .limit(1)
+    )
+    return found or NO_UNIT
+
+
 async def target_of(
     db: AsyncSession,
     task: ReadyTask,
@@ -209,6 +241,7 @@ async def target_of(
         db, task.id, f"{uuid.uuid4().hex}@example.com", "annotator", owner_id
     )
     spare = await add_user(db, email=f"{uuid.uuid4().hex}@example.com")
+    item = await _an_item(db, task.id, await user_id_of(db, caller_email))
     return Target(
         db=db,
         owner=task.leader,
@@ -218,8 +251,9 @@ async def target_of(
         member=task.annotators[2],
         invitation=pending.id,
         spare=spare.id,
-        item=await _an_item(db, task.id, await user_id_of(db, caller_email)),
+        item=item,
         export=await add_export(db, ExportOwner(task.id, owner_id), files),
+        unit=await _a_unit(db, task.id, item),
     )
 
 
@@ -303,6 +337,88 @@ async def read_guideline(scan: Scan, target: Target, told: dict[str, Any]) -> No
     assert told["getAnnotationWorkspace"]["guidelineConfirmationRequired"] is True
     read = {"json": {"runType": "dry_run", "guidelineId": pinned}}
     told[CONFIRMING] = json.loads(await scan.call(known[CONFIRMING], target, read))["data"]
+
+
+REVIEWS = (
+    "getReviewWorkspace",
+    "listReviewWorkspaceUnits",
+    "getReviewWorkspaceUnit",
+    "updateReviewDraft",
+    "getReviewGuidelineFile",
+)
+"""What a reviewer reads and does, in the order it is asked for here."""
+
+
+async def with_reviewer(db: AsyncSession, target: Target, email: str) -> Target:
+    """Put the account on the roster and give it the unit of the target's item."""
+    assert target.unit != NO_UNIT
+    member = await member_of(db, target.task_id, email, "reviewer")
+    db.add(
+        TaskReviewerRosterMember(
+            task_id=target.task_id,
+            reviewer_membership_id=member,
+            can_arbitrate=False,
+            sort_order=9,
+        )
+    )
+    await give_unit(db, target.unit, member)
+    return target
+
+
+async def owe(db: AsyncSession, target: Target, email: str) -> None:
+    """Give the account a slot of the target's item to annotate itself."""
+    user_id = await user_id_of(db, email)
+    member = await add_membership(
+        db, task_id=target.task_id, user_id=user_id, task_role="annotator"
+    )
+    await add_slot_on(db, target.unit, member.id)
+
+
+async def review(scan: Scan, target: Target) -> dict[str, Any]:
+    """Read everything of the unit, decide on it and read it again; return what was told last.
+
+    Every request has to succeed, so that the scan sees what each operation can say.
+    """
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    told: dict[str, Any] = {}
+
+    async def ask(name: str, request: dict[str, Any]) -> None:
+        text = await scan.call(known[name], target, request)
+        told[name] = text if name == "getReviewGuidelineFile" else json.loads(text)["data"]
+
+    for name in REVIEWS[:3]:
+        await ask(name, await CALLS[name](target))
+    unit = told["getReviewWorkspaceUnit"]
+    request = await CALLS["updateReviewDraft"](target)
+    [decision] = request["json"]["decisions"]
+    decision |= {"answerMark": unit["answer"]["outputs"][0]["answerMark"], "reason": "Made up."}
+    decision["outputType"] = unit["answer"]["outputs"][0]["outputType"]
+    request["json"]["revision"] = unit["draft"]["revision"]
+    await ask("updateReviewDraft", request)
+    await ask("getReviewWorkspaceUnit", await CALLS["getReviewWorkspaceUnit"](target))
+    version = told["getReviewWorkspace"]["guidelineId"]
+    opened = {"params": {"runType": "dry_run", "guidelineId": version}}
+    await ask("getReviewGuidelineFile", opened)
+    assert told.pop("getReviewGuidelineFile").encode() == PDF
+    assert len(told["getReviewWorkspaceUnit"]["draft"]["decisions"]) == 1
+    return told
+
+
+async def review_refused(scan: Scan, target: Target) -> dict[str, int]:
+    """Send the five operations as somebody who owes his own annotation; return each status."""
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    run = await scan.db.scalar(
+        select(TaskRun).where(TaskRun.task_id == target.task_id, TaskRun.run_type == "dry_run")
+    )
+    assert run is not None
+    version = str(run.guideline_version_id)
+    await scan.db.commit()
+    for name in REVIEWS:
+        request = await CALLS[name](target)
+        if name == "getReviewGuidelineFile":
+            request["params"]["guidelineId"] = version
+        await scan.call(known[name], target, request)
+    return dict(scan.statuses)
 
 
 def leave_an_orphan(root: Path) -> None:

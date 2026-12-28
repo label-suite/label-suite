@@ -1,57 +1,20 @@
-import { useEffect, useMemo } from "react";
-import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 
-import {
-  AnnotationWorkspaceView,
-  UnsavedDialog,
-  useAnnotationWorkspace,
-  workspaceNotify,
-} from "@/features/annotation";
-import {
-  reportCurrentTaskRoles,
-  showToast,
-  useNoticesAt,
-  useWorkspaceTabsSnapshot,
-} from "@/features/app-shell";
+import { readListAddress } from "@/lib/annotation-address";
 
-import { useWorkspaceTabMarks } from "./use-workspace-tab-marks";
-import { useWorkspaceUnsaved } from "./use-workspace-unsaved";
+import { AnnotatorWorkspace } from "./annotator-workspace";
+import { ReviewerWorkspace } from "./reviewer-workspace";
 
 /**
- * /annotation/annotation-workspace (spec 04-02; annotation-workspace-open
- * ui-design §頁面與路由): a composition layer inside the signed-in shell. The
- * browser title is 「Label Suite — 標記作業」 in every state and never carries
- * the task's name or the item's place.
+ * /annotation/annotation-workspace (spec 04-02): the role in the address picks
+ * one of two workspaces. It only chooses what to ask for; whether the person
+ * has that role is said by the platform.
  */
 export function AnnotationWorkspacePage() {
-  const { t } = useTranslation("annotationWorkspace");
-  // The buttons that save stand where the shell puts its notices.
-  useNoticesAt("top-center");
-  const tabId = useWorkspaceTabsSnapshot().state.activeId ?? "";
-  const page = useMemo(() => ({ tabId, notify: workspaceNotify(showToast) }), [tabId]);
-  const model = useAnnotationWorkspace(page);
-  const leaving = useWorkspaceTabMarks(model);
-  const unsaved = useWorkspaceUnsaved(tabId);
-  const documentTitle = t("documentTitle", { ns: "common", page: t("pageName") });
-
-  // The sidebar's current task role: the annotator's while the task is on the screen, none after.
-  const open = model.screen.kind === "open";
-  useEffect(() => {
-    if (!open) return;
-    reportCurrentTaskRoles(["annotator"]);
-    return () => {
-      reportCurrentTaskRoles(null);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    document.title = documentTitle;
-  }, [documentTitle]);
-
-  return (
-    <>
-      <AnnotationWorkspaceView model={model} leaving={leaving} />
-      <UnsavedDialog {...unsaved} />
-    </>
+  const [search] = useSearchParams();
+  return readListAddress(search).role === "reviewer" ? (
+    <ReviewerWorkspace />
+  ) : (
+    <AnnotatorWorkspace />
   );
 }

@@ -4,7 +4,7 @@ description: '51 張候選資料表、439 欄的逐欄字典：英文識別碼�
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-24'
+updatedAt: '2026-12-28'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -1471,6 +1471,16 @@ import PluginView from '@/components/PluginView.astro';
 
 **失效**：送出成功，或這個單位改由別人審時寫 `invalidated_at`；失效的列留著，但沒有讀取的路。
 
+**`decision_payload` 的結構**（由 `updateReviewDraft` 寫入）：頂層只有 `decisions[]`，選了決策的輸出類型一項；取消就是那一項不在裡面。修正內容不存。
+
+| 鍵 | 內容 |
+| :--- | :--- |
+| `output_key` | 哪一種輸出類型 |
+| `decision` | `accept`、`modify`、`bypass` |
+| `reason` | 理由，最多 500 字；沒有是空字串，不得缺鍵 |
+| `edited` | 修正內容和受審的答案不同；重新整理之後這一項不還原 |
+| `answer_mark` | 做決策時那一種答案的指紋；和現在的不同就不還原 |
+
 :::warning{title="這張表要獨立，而且連「存不存在」都不能洩漏"}
 [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#盲審隔離還沒送出的判斷只有本人看得到) 明寫：還沒送出的判斷只有本人看得到，**連「已有動作」這個事實都不得外洩**。
 
@@ -1869,6 +1879,8 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | `annotation_review_draft.decision_payload` 的結構已落地並依實作校正：五個鍵和規劃相同，由存決策草稿寫入 | 同日規劃列的「規劃」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
+| 2026-12-28 | `annotation_review_draft.decision_payload` 定出結構（規劃，待寫入的功能落地後校正）：每一種輸出類型記決策、理由、有沒有改過修正內容與答案的指紋；表、欄、索引與限制都不變 | 只寫「逐輸出決策與理由」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-28 | 最少標記者數的下限改成 1，預設仍是 2：Alembic revision `b7e2c94d1a60`（接在 `f4b7d2c81e63` 之後）只改 `task` 與 `task_sample_snapshot` 的檢查，不動任何一列；Lite 層改的是資料表的定義文字，因為兩張表都被別的表以 RESTRICT 指著，不能重建；已經有小於 2 的值時不能降級；表、欄與單欄 FK 的數目不變 | 兩張表的檢查都是至少 2 | [#1406](https://github.com/label-suite/label-suite/issues/1406)、規格 03-03 §資料欄位 |
 | 2026-12-24 | 資料集版本刪除內容已落地並依實作校正：Alembic revision `f4b7d2c81e63`（接在 `671e782c4693` 之後）加兩欄、狀態、放行與 `task_run_item` 的索引，和規劃相同；Lite 層改的是資料表的定義文字，不重建表；搜尋文字跟著項目連帶刪除，是唯一的例外，理由是 `dataset` 不能碰 `task` 的表；表、欄、單欄 FK 與限制的數目不變 | 這幾欄的規劃標記；沒有寫搜尋文字怎麼刪 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
 | 2026-12-24 | `task_export` 與 `task_export_run` 已落地並依實作校正：Alembic revision `671e782c4693`（接在 `e5a8c1d74f20` 之後）只建這兩張空的表；欄位、限制與單欄 FK 都和規劃相同；降級先看匯出記錄，再看儲存裡有沒有檔案，因為定稿之後、寫進資料庫之前中斷的檔案沒有記錄，表不在之後就沒有人清；已落地 43 → 45 張 | 兩張表的規劃標記 | [#769](https://github.com/label-suite/label-suite/issues/769) |

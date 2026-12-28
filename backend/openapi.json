@@ -4562,6 +4562,874 @@
         "title": "RegistrationVerificationRequest",
         "type": "object"
       },
+      "ReviewAnnotatorData": {
+        "additionalProperties": false,
+        "description": "The annotator whose work a unit is; no Email, account or sign-in name.\n\nAttributes:\n    annotator_id: The annotator's membership of the task, for the address.\n    name: The name; ``None`` once the account is deleted.\n    code: Six characters: of a deleted account, or to tell two of one name apart who both\n        submitted the item. ``None`` when the name is enough.",
+        "properties": {
+          "annotatorId": {
+            "format": "uuid",
+            "title": "Annotatorid",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "annotatorId",
+          "name",
+          "code"
+        ],
+        "title": "ReviewAnnotatorData",
+        "type": "object"
+      },
+      "ReviewCurrentUnitData": {
+        "additionalProperties": false,
+        "description": "What to open.\n\nAttributes:\n    unit_id: The unit; ``None`` when the annotator has not submitted anything yet, and then\n        there is nothing more to read.\n    branch: Only without a unit: what the screen says instead.\n    dataset_item_id: The item.\n    sample_id: What the item is called.\n    annotator: Whose work it is; ``None`` when no annotator was asked for and nobody has\n        submitted the item.\n    position: The unit's place in the reviewer's left column, from 1; ``None`` when it is not\n        in there.",
+        "properties": {
+          "annotator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewAnnotatorData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "enum": [
+                  "empty",
+                  "off_roster"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          },
+          "unitId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unitid"
+          }
+        },
+        "required": [
+          "unitId",
+          "branch",
+          "datasetItemId",
+          "sampleId",
+          "annotator",
+          "position"
+        ],
+        "title": "ReviewCurrentUnitData",
+        "type": "object"
+      },
+      "ReviewDecisionData": {
+        "additionalProperties": false,
+        "description": "One decision that was saved and can be restored.\n\nAttributes:\n    output_type: The output type.\n    decision: What was decided.\n    reason: Why; an empty text without one.\n    edited: Whether the correction differed from the annotation. The correction itself was not\n        saved.",
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "modify",
+              "bypass"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outputType",
+          "decision",
+          "reason",
+          "edited"
+        ],
+        "title": "ReviewDecisionData",
+        "type": "object"
+      },
+      "ReviewDecisionRequest": {
+        "additionalProperties": false,
+        "description": "One decision as it is on the screen.\n\nAttributes:\n    output_type: An output type of the frame.\n    decision: What was decided.\n    reason: Why; an empty text without one. An accepted answer has none.\n    edited: Whether the correction differs from the annotation.\n    answer_mark: The ``answer_mark`` the output type had when it was decided.",
+        "properties": {
+          "answerMark": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Answermark",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "accept",
+              "modify",
+              "bypass"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outputType",
+          "decision",
+          "reason",
+          "edited",
+          "answerMark"
+        ],
+        "title": "ReviewDecisionRequest",
+        "type": "object"
+      },
+      "ReviewDraftData": {
+        "additionalProperties": false,
+        "description": "The reviewer's own decisions that were not sent.\n\nAttributes:\n    revision: What the next save has to send.\n    decisions: Those whose answer is still the one that was decided on.\n    outdated_count: How many others there are; which ones and what changed is not told.",
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewDecisionData"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "outdatedCount": {
+            "minimum": 0.0,
+            "title": "Outdatedcount",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "decisions",
+          "outdatedCount"
+        ],
+        "title": "ReviewDraftData",
+        "type": "object"
+      },
+      "ReviewDraftRequest": {
+        "additionalProperties": false,
+        "description": "All decisions on a unit, in the place of those saved before.\n\nAttributes:\n    revision: The ``revision`` the unit was read with, or the last save gave.\n    decisions: One per output type that is decided; one that was taken back is not there.",
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewDecisionRequest"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "revision": {
+            "maxLength": 128,
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "decisions"
+        ],
+        "title": "ReviewDraftRequest",
+        "type": "object"
+      },
+      "ReviewDraftSavedData": {
+        "additionalProperties": false,
+        "description": "What holds after a save.\n\nAttributes:\n    revision: What the next save has to send.",
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "ReviewDraftSavedData",
+        "type": "object"
+      },
+      "ReviewDraftSavedDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReviewDraftSavedData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ReviewDraftSavedDataResponse",
+        "type": "object"
+      },
+      "ReviewGuidelineGroupData": {
+        "additionalProperties": false,
+        "description": "The instructions for one group.\n\nAttributes:\n    group: Whom they are for.\n    text: The text; empty when there is none.\n    files: The files, in upload order.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/GuidelineFileData"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "group": {
+            "enum": [
+              "annotator",
+              "reviewer"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "text",
+          "files"
+        ],
+        "title": "ReviewGuidelineGroupData",
+        "type": "object"
+      },
+      "ReviewWorkspaceData": {
+        "additionalProperties": false,
+        "description": "The frame of the workspace of a reviewer.\n\nAttributes:\n    task_name: The task name.\n    output_types: The output types frozen for the stage; empty when the settings are\n        incomplete.\n    item_names: The names of a pair's two inputs; none when the input is no pair.\n    round_no: The dry-run round; ``None`` for the official run.\n    unit_count: How many units the left column has.\n    submitted_count: How many of them the reviewer has sent a review of.\n    guideline_id: The version of the instructions the run was published with; ``None``\n        before the stage has a run.\n    guideline_groups: The instructions for annotators, then those for reviewers.\n    current: What to open; ``None`` when the reviewer has no unit and the address names none.",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewCurrentUnitData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guidelineGroups": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewGuidelineGroupData"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Guidelinegroups",
+            "type": "array"
+          },
+          "guidelineId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidelineid"
+          },
+          "itemNames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Itemnames",
+            "type": "array"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspaceOutputTypeData"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "roundNo": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundno"
+          },
+          "submittedCount": {
+            "minimum": 0.0,
+            "title": "Submittedcount",
+            "type": "integer"
+          },
+          "taskName": {
+            "title": "Taskname",
+            "type": "string"
+          },
+          "unitCount": {
+            "minimum": 0.0,
+            "title": "Unitcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "taskName",
+          "outputTypes",
+          "itemNames",
+          "roundNo",
+          "unitCount",
+          "submittedCount",
+          "guidelineId",
+          "guidelineGroups",
+          "current"
+        ],
+        "title": "ReviewWorkspaceData",
+        "type": "object"
+      },
+      "ReviewWorkspaceDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReviewWorkspaceData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ReviewWorkspaceDataResponse",
+        "type": "object"
+      },
+      "ReviewWorkspaceSampleData": {
+        "additionalProperties": false,
+        "description": "What the units of one item have in common, the same in each of their rows.\n\nAttributes:\n    dataset_item_id: The item; its rows stand together and may go on on the next page.\n    sample_id: What it is called.\n    unit_count: How many rows it has in the whole left column.\n    summary: What it is about, at most 1,000 characters and then \"…\"; ``None`` when there is\n        no text to show.\n    turn_count: How many turns the thread has the summary comes from, else ``None``.\n    speaker_count: How many people speak in that thread, else ``None``.",
+        "properties": {
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          },
+          "speakerCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speakercount"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "turnCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turncount"
+          },
+          "unitCount": {
+            "minimum": 1.0,
+            "title": "Unitcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "datasetItemId",
+          "sampleId",
+          "unitCount",
+          "summary",
+          "turnCount",
+          "speakerCount"
+        ],
+        "title": "ReviewWorkspaceSampleData",
+        "type": "object"
+      },
+      "ReviewWorkspaceUnitContentData": {
+        "additionalProperties": false,
+        "description": "One unit in full.\n\nAttributes:\n    unit_id: The unit.\n    dataset_item_id: The item.\n    state: How far the unit is.\n    branch: What the reviewer can do with it; the screen goes by nothing else.\n    fields: The inputs and references.\n    answer: The annotation under review.\n    entities: The entities a correction of relations can choose from; none when the task marks\n        entities itself, and none when nothing can be decided.\n    draft: The reviewer's decisions; ``None`` when nothing can be decided, whether there are\n        any or not.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/ReviewedAnswerData"
+          },
+          "branch": {
+            "enum": [
+              "reviewable",
+              "arbitration",
+              "own_dispute",
+              "finalized",
+              "off_roster",
+              "not_assigned"
+            ],
+            "title": "Branch",
+            "type": "string"
+          },
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewDraftData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerMarkData"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ItemFieldData"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "disputed",
+              "finalized"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unitId": {
+            "format": "uuid",
+            "title": "Unitid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unitId",
+          "datasetItemId",
+          "state",
+          "branch",
+          "fields",
+          "answer",
+          "entities",
+          "draft"
+        ],
+        "title": "ReviewWorkspaceUnitContentData",
+        "type": "object"
+      },
+      "ReviewWorkspaceUnitContentDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReviewWorkspaceUnitContentData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ReviewWorkspaceUnitContentDataResponse",
+        "type": "object"
+      },
+      "ReviewWorkspaceUnitData": {
+        "additionalProperties": false,
+        "description": "One row of the left column.\n\nAttributes:\n    unit_id: The unit.\n    position: Its place in the column, from 1.\n    annotator: Whose work it is.\n    state: How far it is.\n    blocked: Whether the reviewer has to submit his own annotation of the item first.\n    sample: The item.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/ReviewAnnotatorData"
+          },
+          "blocked": {
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "position": {
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ReviewWorkspaceSampleData"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "disputed",
+              "finalized"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unitId": {
+            "format": "uuid",
+            "title": "Unitid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unitId",
+          "position",
+          "annotator",
+          "state",
+          "blocked",
+          "sample"
+        ],
+        "title": "ReviewWorkspaceUnitData",
+        "type": "object"
+      },
+      "ReviewWorkspaceUnitDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewWorkspaceUnitData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "ReviewWorkspaceUnitDataPage",
+        "type": "object"
+      },
+      "ReviewWorkspaceUnitDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReviewWorkspaceUnitDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ReviewWorkspaceUnitDataPageResponse",
+        "type": "object"
+      },
+      "ReviewedAnswerData": {
+        "additionalProperties": false,
+        "description": "The annotation under review, as it was submitted last.\n\nAttributes:\n    revision: Which version it is; it tells nothing but whether two are the same.\n    outputs: The answers in the settings' order.",
+        "properties": {
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedOutputData"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "outputs"
+        ],
+        "title": "ReviewedAnswerData",
+        "type": "object"
+      },
+      "ReviewedOutputData": {
+        "additionalProperties": false,
+        "description": "What the annotator submitted for one output type.\n\nAttributes:\n    output_type: The ``key`` of an output type of the frame.\n    value: The answer; ``None`` when it was bypassed.\n    bypassed: Whether it is \"unable to determine\".\n    bypass_reason: Why; an empty text when it was not bypassed.\n    answer_mark: What to send with a decision on it; ``None`` when nothing can be decided.",
+        "properties": {
+          "answerMark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answermark"
+          },
+          "bypassReason": {
+            "title": "Bypassreason",
+            "type": "string"
+          },
+          "bypassed": {
+            "title": "Bypassed",
+            "type": "boolean"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "value",
+          "bypassed",
+          "bypassReason",
+          "answerMark"
+        ],
+        "title": "ReviewedOutputData",
+        "type": "object"
+      },
       "RoleMatrixActorData": {
         "additionalProperties": false,
         "description": "Who saved: the current name, or only the deletion code once the account is deleted.",
@@ -16777,6 +17645,908 @@
           }
         },
         "summary": "Update Annotation Submission",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}": {
+      "get": {
+        "description": "Return one file of the instructions for annotators or for reviewers, as it was uploaded.\n\nThe files are those of the version the stage's run was published with, and the version sent\nhas to be that one. A PDF may be shown inside a page; every other type is a download, and a\ntype that is not supported is sent as plain bytes. A file that does not exist, one of another\nversion and a task that cannot be seen are all reported as not found.",
+        "operationId": "getReviewGuidelineFile",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "reviewer",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whom the instructions are for.",
+            "in": "path",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "description": "Whom the instructions are for.",
+              "enum": [
+                "annotator",
+                "reviewer"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file's place in the list, from 0.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "description": "The file's place in the list, from 0.",
+              "title": "Index",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version the workspace was opened with.",
+            "in": "query",
+            "name": "guidelineId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Review Guideline File",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace": {
+      "get": {
+        "description": "Return the frame of a reviewer's workspace: progress, instructions and what to open.\n\nThe unit to open is the one asked for, whoever reviews it; without an annotator it is the\nfirst of the caller's units on that item. When there is none it is the first of the caller's\nunits that can be opened, and nothing says that it was replaced. An item the caller still has\nto annotate cannot be opened, whatever annotator is asked for. The names of the output types\nfollow the request's language. A task that cannot be seen is reported as not found.",
+        "operationId": "getReviewWorkspace",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "reviewer",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The item to open; any value is accepted.",
+            "in": "query",
+            "name": "datasetItemId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The item to open; any value is accepted.",
+              "title": "Datasetitemid"
+            }
+          },
+          {
+            "description": "The annotator's membership whose work to open; any value is accepted.",
+            "in": "query",
+            "name": "annotatorId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The annotator's membership whose work to open; any value is accepted.",
+              "title": "Annotatorid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewWorkspaceDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Review Workspace",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units": {
+      "get": {
+        "description": "List the caller's review units in the stage's list order, the units of an item together.\n\nA unit whose item the caller still has to annotate is listed as blocked, without anything of\nthe annotation. There is no filter and no other order. Counts in a summary follow the request's\nlanguage. A task that cannot be seen is reported as not found.",
+        "operationId": "listReviewWorkspaceUnits",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "reviewer",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewWorkspaceUnitDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Review Workspace Units",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}": {
+      "get": {
+        "description": "Return one review unit: the question, the submitted annotation and what can be done.\n\nThe marks of the answers, the entities to choose from and the caller's saved decisions are\nthere only when the caller can review the unit now. A saved decision on an answer that has\nchanged since is left out and counted. An item the caller still has to annotate is refused\nbefore the unit is looked at. A unit that is not in this stage and a task that cannot be seen\nare both reported as not found.",
+        "operationId": "getReviewWorkspaceUnit",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "reviewer",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The review unit's ID.",
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "description": "The review unit's ID.",
+              "title": "Unitid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewWorkspaceUnitContentDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Review Workspace Unit",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-draft": {
+      "put": {
+        "description": "Save all of the caller's decisions on a unit, in the place of those saved before.\n\nNobody else can read them or learn of them, and nothing is sent. The same decisions again\nchange nothing. Decisions saved from another window since the revision are not overwritten. A\nunit the caller cannot review now, or whose item the caller still has to annotate, is refused.\nA unit that is not in this stage and a task that cannot be seen are both reported as not found.",
+        "operationId": "updateReviewDraft",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "reviewer",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The review unit's ID.",
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "description": "The review unit's ID.",
+              "title": "Unitid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDraftSavedDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Review Draft",
         "tags": [
           "task"
         ]
