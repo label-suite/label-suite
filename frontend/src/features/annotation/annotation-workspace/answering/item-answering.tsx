@@ -24,6 +24,8 @@ export interface ItemAnsweringProps {
   reading: ItemReading;
   /** Its own read has answered; false for a copy that stands in for it. */
   confirmed: boolean;
+  /** Whether it may be changed is not known yet: it can only be looked at. */
+  isHeld: boolean;
   /** The task's output types, in order. */
   outputs: readonly OutputType[];
   /** The names of a pair's texts; empty when the item is not a pair. */
@@ -59,6 +61,16 @@ function useNote(
   return submitted ? t("notice.alreadySubmitted") : null;
 }
 
+/** What the status line says, and the way to have it say something. */
+function useAnnouncement(): [string, (sentence: string) => void] {
+  const [said, setSaid] = useState("");
+  const announce = useCallback((sentence: string) => {
+    // The same words again are read out only when the text changes.
+    setSaid((now) => (now === sentence ? `${sentence} ` : sentence));
+  }, []);
+  return [said, announce];
+}
+
 /**
  * One item being answered: its question, the answers, and the row that saves
  * and submits them (annotation-answering ui-design §中欄由上而下;
@@ -66,15 +78,12 @@ function useNote(
  * another item or for other settings, and for nothing else.
  */
 export function ItemAnswering(props: ItemAnsweringProps) {
-  const { reading, confirmed, outputs, itemNames, position, writes, buttons, titleRef } = props;
+  const { reading, confirmed, isHeld, outputs, itemNames, position, writes, buttons, titleRef } =
+    props;
   const { fields, answer: stored, datasetItemId } = reading.data;
   const item = useMemo(() => answerItem(fields, itemNames), [fields, itemNames]);
   const { t } = useTranslation("annotationWorkspace");
-  const [said, setSaid] = useState("");
-  const announce = useCallback((sentence: string) => {
-    // The same words again are read out only when the text changes.
-    setSaid((now) => (now === sentence ? `${sentence} ` : sentence));
-  }, []);
+  const [said, announce] = useAnnouncement();
   const open = useOpenAnswer({
     answerKey: writes.keyOf(datasetItemId),
     reading,
@@ -97,7 +106,8 @@ export function ItemAnswering(props: ItemAnsweringProps) {
   const { lock } = stored;
   const closed = lock === "round_closed" || writes.isClosed(datasetItemId);
   const submitted = stored.status === "submitted";
-  const locked = lock !== null || closed || (submitted && !stored.changeableAfterSubmission);
+  const locked =
+    isHeld || lock !== null || closed || (submitted && !stored.changeableAfterSubmission);
   const note = useNote(stored, closed);
   const noticeId = useId();
   const press = async (action: AnswerWrite) => {

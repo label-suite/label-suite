@@ -200,7 +200,10 @@ export function useItemRead({ scope, enabled }: ReadOptions, sample: string) {
     ...READ_ON_MOUNT,
     placeholderData: standIn,
   });
-  return keepingStandIn(read, standIn);
+  return {
+    ...keepingStandIn(read, standIn),
+    isFetchedAfterMount: read.isFetchedAfterMount,
+  };
 }
 
 /**

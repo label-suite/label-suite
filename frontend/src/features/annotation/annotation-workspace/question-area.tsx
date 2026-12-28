@@ -80,12 +80,13 @@ export function QuestionArea(props: QuestionAreaProps) {
     return <IncompleteTask writes={writes} buttons={buttons} />;
   }
   if (question.kind === "ready") {
-    const { reading, confirmed, outputTypes, itemNames } = question;
+    const { reading, confirmed, isHeld, outputTypes, itemNames } = question;
     return (
       <ItemAnswering
         key={answeringKey(sample, outputTypes, itemNames)}
         reading={reading}
         confirmed={confirmed}
+        isHeld={isHeld}
         outputs={outputTypes}
         itemNames={itemNames}
         position={position}

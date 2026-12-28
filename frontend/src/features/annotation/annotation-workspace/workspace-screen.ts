@@ -39,11 +39,23 @@ export type FrameRead = Read<FrameAnswer>;
 /** One page's read. */
 export type PageRead = Read<{ data: AnnotationWorkspaceItemDataPage }>;
 /** The item's read. */
-export type ItemRead = Read<ItemReading>;
+export interface ItemRead extends Read<ItemReading> {
+  /** An answer came since the item was put in the address, not only out of the cache. */
+  isFetchedAfterMount: boolean;
+}
 
 /** A read that is final and is of this language and this item, not one that stands in for it. */
 export function isFinal(read: Read<unknown>): boolean {
   return read.data !== undefined && !read.isError && !read.isFetching && !read.isPlaceholderData;
+}
+
+/**
+ * Whether the item in the address was read since he came to it. Once it was, it
+ * stays so for this visit, however often it is read again. Without a connection
+ * no read is under way, so what is only cached has to be told apart.
+ */
+export function wasRead(item: ItemRead, before: boolean): boolean {
+  return before || (isFinal(item) && item.isFetchedAfterMount);
 }
 
 /** A read that answered `404` and is not under way again. */
@@ -126,21 +138,31 @@ export interface QuestionParts {
   sample: string;
   /** Its read. */
   item: ItemRead;
+  /** It was read since he came to it. */
+  isRead: boolean;
   /** What Retry does, and whether one is under way. */
   retry: Omit<PartFailed, "kind">;
 }
 
-/** The question card: the item of the address and never another one. */
-export function foldQuestion({ stage, answer, sample, item, retry }: QuestionParts): QuestionState {
+/**
+ * The question card: the item of the address and never another one. A copy that
+ * was read before is drawn at once. One he has not submitted can be answered at
+ * once, too: no review can have locked it, and should its round be over, the
+ * platform refuses the write and his words stay. One that is submitted waits for
+ * its own read, and when that fails, it is a failure (spec 04-02 §作答被鎖住的兩種情況).
+ */
+export function foldQuestion(parts: QuestionParts): QuestionState {
+  const { stage, answer, sample, item, isRead, retry } = parts;
   if (answer.frame.outputTypes.length === 0) return { kind: "incomplete" };
   const failed = item.isError && failureOf(item.error) === "failed";
   const { data } = item;
-  if (stage.failedItem === sample || retry.retrying || (failed && data === undefined)) {
+  const isHeld = !isRead && data?.data.answer.status === "submitted";
+  if (stage.failedItem === sample || retry.retrying || (failed && (data === undefined || isHeld))) {
     return { kind: "failed", ...retry };
   }
   if (data === undefined || (item.isError && !failed)) return { kind: "loading" };
   const { outputTypes, itemNames } = answer.frame;
-  return { kind: "ready", reading: data, outputTypes, itemNames, confirmed: isFinal(item) };
+  return { kind: "ready", reading: data, outputTypes, itemNames, confirmed: isFinal(item), isHeld };
 }
 
 /**

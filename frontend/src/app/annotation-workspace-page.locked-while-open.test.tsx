@@ -15,12 +15,18 @@ import {
 } from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
 import {
   idOf,
+  workspaceUrl,
   type WorkspaceBackend,
 } from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 
-import { DASHBOARD_PATH, currentQuery, currentRouter } from "./annotation-list-page.test-helper";
+import {
+  DASHBOARD_PATH,
+  currentQuery,
+  currentRouter,
+  openAt,
+} from "./annotation-list-page.test-helper";
 import {
   answeringBackend,
   card,
@@ -37,6 +43,7 @@ import {
   withText,
   writesOf,
 } from "./annotation-workspace-page.answers.test-helper";
+import { createQueryClient } from "./query-client";
 
 const LANGUAGES = ["zh-TW", "en"] as const;
 type Language = (typeof LANGUAGES)[number];
@@ -193,6 +200,130 @@ describe("結果回來時已經換到別筆", () => {
     await settled();
     expect(textBox()).toHaveValue(BEFORE);
     expect(lockNotice()).not.toBeNull();
+  });
+});
+
+describe("讀完之前不能改", () => {
+  /** Holds back what is read of an item; what it returns lets it go. */
+  const holdItem = (n: number) => backend.hold(({ part, id }) => part === "item" && id === idOf(n));
+
+  /** Whatever he tries, the answer on the page stays and nothing is written. */
+  async function expectNothingToChange(): Promise<void> {
+    expect(within(card()).queryAllByRole("button")).toEqual([]);
+    expect(textBox()).toHaveAttribute("readonly");
+    const before = card().textContent;
+    const wrote = writesOf(backend).length;
+    await userEvent.type(textBox(), "x");
+    await userEvent.click(within(card()).getByText("positive"));
+    for (const button of [saveButton(), submitButton()]) {
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(button);
+    }
+    await userEvent.keyboard("{Control>}s{/Control}{Control>}{Enter}{/Control}");
+    await settled();
+    expect(card().textContent).toBe(before);
+    expect(writesOf(backend)).toHaveLength(wrote);
+    expect(notice()).toBeNull();
+  }
+
+  it("先讀好的那一份沒有鎖，之後才鎖住: it is there to be read at once, and to be changed never", async () => {
+    submitted(2);
+    await open(1);
+    await waitFor(() => {
+      expect(backend.count("item", idOf(2))).toBe(1);
+    });
+    await settled();
+    backend.locks.set(2, "in_review");
+    const release = holdItem(2);
+    await userEvent.click(row(2));
+
+    expect(screen.getByText("CANARY-題目 2")).toBeVisible();
+    expect(textBox()).toHaveValue(BEFORE);
+    await expectNothingToChange();
+    release();
+    expect(await screen.findByRole("note", { name: TITLE.in_review["zh-TW"] })).toBeVisible();
+    expect(within(card()).queryAllByRole("button")).toEqual([]);
+    expect(submitButton()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("換回這一筆: what he had changed is there, and goes on once the read has no lock", async () => {
+    await open(1);
+    await userEvent.type(textBox(), "改過");
+    await userEvent.click(row(2));
+    await screen.findByText("CANARY-題目 2");
+    await settled();
+    const release = holdItem(1);
+    await userEvent.click(row(1));
+    await screen.findByText("CANARY-題目 1");
+
+    expect(textBox()).toHaveValue(`${BEFORE}改過`);
+    await expectNothingToChange();
+    release();
+    await waitFor(() => {
+      expect(textBox()).not.toHaveAttribute("readonly");
+    });
+    await userEvent.type(textBox(), "再改");
+    expect(textBox()).toHaveValue(`${BEFORE}改過再改`);
+    expect(submitButton()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("下一筆還沒送出的不必等: it is answered and saved before its own read is back, and nothing typed is lost", async () => {
+    await open(1);
+    await waitFor(() => {
+      expect(backend.count("item", idOf(2))).toBe(1);
+    });
+    await settled();
+    const release = holdItem(2);
+    await userEvent.click(row(2));
+    await userEvent.type(textBox(), "先打");
+    await userEvent.click(choice("negative"));
+    await userEvent.click(saveButton());
+    await noticed("已儲存", "success");
+    await userEvent.type(textBox(), "再打");
+    release();
+    await settled();
+
+    expect(textBox()).toHaveValue("先打再打");
+    expect(status()).toBe("尚未儲存的變更");
+    expect(backend.stored.get(2)?.status).toBe("saved");
+  });
+
+  it("那一次讀取失敗: it says so and offers to read again, which then shows the lock", async () => {
+    submitted(2);
+    await open(1);
+    await waitFor(() => {
+      expect(backend.count("item", idOf(2))).toBe(1);
+    });
+    await settled();
+    backend.trouble.set(idOf(2), "broken");
+    await userEvent.click(row(2));
+    await screen.findByText("這一筆載入失敗");
+    expect(screen.queryByTestId("ws-annotation-card")).toBeNull();
+    expect(screen.queryByTestId("ws-action-row")).toBeNull();
+
+    backend.trouble.delete(idOf(2));
+    backend.locks.set(2, "finalized");
+    await userEvent.click(screen.getByRole("button", { name: "重試" }));
+    expect(await screen.findByRole("note", { name: TITLE.finalized["zh-TW"] })).toBeVisible();
+  });
+
+  it("已經讀過的不再等: another reading behind his back does not take the pen away", async () => {
+    const client = createQueryClient();
+    openAt(workspaceUrl(1), client);
+    await screen.findByTestId("ws-annotation-card");
+    await settled();
+    const release = holdItem(1);
+    const reads = backend.count("item", idOf(1));
+    act(() => void client.invalidateQueries());
+    await waitFor(() => {
+      expect(backend.count("item", idOf(1))).toBe(reads + 1);
+    });
+    await userEvent.type(textBox(), "繼續");
+
+    expect(textBox()).toHaveValue(`${BEFORE}繼續`);
+    release();
+    await settled();
+    expect(textBox()).toHaveValue(`${BEFORE}繼續`);
   });
 });
 
