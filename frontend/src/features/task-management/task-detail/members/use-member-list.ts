@@ -3,7 +3,7 @@
  * §資料來源「目前成員清單」「審核指派」, §畫面狀態; spec task-members 「成員管理的
  * 載入中、載入失敗與沒有未儲存變更」): one `getTaskMemberOverview` call gives
  * the page of the member list, review assignment and whether invitations can
- * be sent. A page change keeps the last page until the new one answers. A
+ * be sent. A change of page or order keeps the last rows until the new ones answer. A
  * lost permission (`403 PERMISSION_DENIED`, `404 NOT_FOUND`) is the page's;
  * any other failure is this tab's own, a `401` with a good sign-in too: the
  * page would read everything again, over and over. Once the total is known, a page past
@@ -14,9 +14,14 @@ import { useEffect } from "react";
 
 import { classifyRejection } from "@/api/api-error";
 import { useGetTaskMemberOverview } from "@/api/generated/label-suite";
-import type { TaskMemberOverviewData } from "@/api/generated/label-suite.schemas";
+import {
+  GetTaskMemberOverviewSort,
+  type GetTaskMemberOverviewParams,
+  type TaskMemberOverviewData,
+} from "@/api/generated/label-suite.schemas";
+import { writeSort } from "@/lib/list-sort";
 
-import type { MemberListParams } from "./use-member-list-params";
+import { DEFAULT_SORT, type MemberListParams } from "./use-member-list-params";
 
 /** What member management draws from its read. */
 export type MemberListStatus = "loading" | "failed" | "accessLoss" | "ready";
@@ -27,7 +32,7 @@ export interface MemberListRead {
   status: MemberListStatus;
   /** The overview; null before the first answer. */
   overview: TaskMemberOverviewData | null;
-  /** True while another page is on its way, the last one still shown. */
+  /** True while another page or order is on its way, the last rows still shown. */
   paging: boolean;
 }
 
@@ -36,9 +41,16 @@ export function lostAccess(error: unknown): boolean {
   return classifyRejection(error) !== "other";
 }
 
-/** Reads the member overview of `taskId` for the page in `pages`. */
+/** The API's parameters: the page, and the order when it is not the default. */
+function apiParams({ range, sort }: MemberListParams): GetTaskMemberOverviewParams {
+  const order = writeSort(sort, DEFAULT_SORT);
+  const sent = Object.values(GetTaskMemberOverviewSort).find((each) => each === order);
+  return { ...range, ...(sent === undefined ? {} : { sort: sent }) };
+}
+
+/** Reads the member overview of `taskId` for the page and the order in `pages`. */
 export function useMemberList(taskId: string, pages: MemberListParams): MemberListRead {
-  const query = useGetTaskMemberOverview(encodeURIComponent(taskId), pages.range, {
+  const query = useGetTaskMemberOverview(encodeURIComponent(taskId), apiParams(pages), {
     query: { placeholderData: keepPreviousData },
   });
   const overview = query.data?.data ?? null;
