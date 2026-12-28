@@ -51,7 +51,7 @@
 - [x] 5.3 E2E 版面與新的行為：新增 `e2e/admin/user-list-sorting.spec.ts`：ui §版面與控制項對照 的工具列、選單、表頭與沒有符合的各列，1470 與 390，中文與英文都沒有橫向捲動；`[06-01-S105]` 點表頭後真的換了順序；`[06-01-S108]` 重新整理；「換排序不留瀏覽紀錄」從側欄進入，換一次排序再按上一頁；「排序按鈕只在手機出現」767 與 768。不用固定的等待。其他測試也會建立帳號，順序的斷言用關鍵字只留自己建立的。驗證：該檔、`pnpm --filter e2e test:static`（等 5.2） [@frontend-developer]
 - [x] 5.4 驗收紀錄：`scenario-ledger.json` 拿掉 06-01-S100～S111 共 12 筆；兩層都帶同一個編號的（S105、S108），照 S73 那一筆的寫法登記由哪一層負責，S73 的說明改成沒有選狀態。驗證：`pnpm check:scenarios --page 06-01` 對 S73、S100～S111 沒有任何一行；`node scripts/check-scenario-coverage.mjs --check-input` 通過（等 5.3） [@frontend-developer]
 - [x] 5.5 樣式比對：啟動自己的前端，以系統管理員登入，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/user-list-controls/style-map.json --frontend <網址>`，需要時校正前端的 selector。量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。驗證：結束碼 0，回報輸出與看過的項目（等 5.3） [@frontend-developer]
-- [ ] 5.6 文件：依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`（ui §常駐文件異動），寫法照 `openspec/config.yaml` 的四條。驗證：`pnpm check:specs` 與 `node scripts/check-component-reuse.mjs`（等 5.3） [@frontend-developer]
+- [x] 5.6 文件：依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`（ui §常駐文件異動），寫法照 `openspec/config.yaml` 的四條。驗證：`pnpm check:specs` 與 `node scripts/check-component-reuse.mjs`（等 5.3） [@frontend-developer]
 
 ## 6. 整合檢查
 
