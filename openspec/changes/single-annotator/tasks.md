@@ -40,7 +40,7 @@
 
 - [x] 4.1 下限與字：`SM/sampling-form.ts` 的下限改成 1，它與 `SM/sampling-editor.tsx` 說明裡的「2 or more」「below 2」一起改；兩種語言的 `I18N/*/taskDetail.json` 改錯誤的字、加 `settings.sampling.singleAnnotatorNote`（ui §畫面上的字）。先改 `SM/sampling-form.test.ts` 與 `SM/sampling-editor.test.tsx`、`SM/use-sampling-save.test.tsx`：`[03-03-S130]` 空白、0、1.5、1 四種，中英文；「幾個欄位一起錯時全部顯示」改用 0。驗證：三個檔；`git grep -n ">= 2" -- frontend/src/lib/i18n` 沒有輸出；「前端檢查」（等 2.2） [@frontend-developer]
 - [x] 4.2 抽樣設定的說明：新增 `SM/single-annotator-note.tsx`，用在 `SM/sampling-editor.tsx` 與 `SM/sampling-view.tsx`（D5；ui §什麼時候出現、§焦點、鍵盤與聽到的內容）。先寫 `SM/single-annotator-note.test.tsx` 與改 `SM/sampling-view.test.tsx`：`[03-03-S449]` 中英文，出現與收起、`role="status"` 一直都在、`aria-describedby` 指到現在有字的那一句、輸入框沒有 `aria-invalid`；前後有空白的 1 也算；`[03-03-S450]` 三種，中英文；只有自由文字的任務也有說明；和錯誤不同時出現。驗證：三個檔；「前端檢查」（等 4.1） [@frontend-developer]
-- [ ] 4.3 「提醒」那一列：`OV/next-step-conditions.ts` 的草稿、`OV/agreement-text.ts` 的無法判定，在 `singleAnnotator` 為真時換成說明（D4）；平台沒有給時當成假。先改 `OV/next-step-conditions.test.ts` 與 `OV/agreement-text.test.ts`：`[03-03-S451]` 三種、`[03-03-S452]` 四種的提醒列、`[03-03-S458]` 兩種、`[03-03-S465]` 的 1 位那一種沒有連結；中英文；列名不變；推進按鈕不因此停用；最少標記者數 2 與 3 的字和以前相同（`[03-03-S457]`）。驗證：兩個檔與 `OV/next-step-card.test.tsx`；「前端檢查」（等 4.1） [@frontend-developer]
+- [x] 4.3 「提醒」那一列：`OV/next-step-conditions.ts` 的草稿、`OV/agreement-text.ts` 的無法判定，在 `singleAnnotator` 為真時換成說明（D4）；平台沒有給時當成假。先改 `OV/next-step-conditions.test.ts` 與 `OV/agreement-text.test.ts`：`[03-03-S451]` 三種、`[03-03-S452]` 四種的提醒列、`[03-03-S458]` 兩種、`[03-03-S465]` 的 1 位那一種沒有連結；中英文；列名不變；推進按鈕不因此停用；最少標記者數 2 與 3 的字和以前相同（`[03-03-S457]`）。驗證：兩個檔與 `OV/next-step-card.test.tsx`；「前端檢查」（等 4.1） [@frontend-developer]
 
 ## 5. 前端：真的瀏覽器、樣式與文件
 

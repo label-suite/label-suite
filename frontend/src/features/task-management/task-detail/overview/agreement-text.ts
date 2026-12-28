@@ -20,6 +20,11 @@ export type FigureText = string | OverviewText;
 const EMPTY: OverviewText = { key: "overview.metrics.empty" };
 const NOT_COMPUTABLE: OverviewText = { key: "overview.metrics.notComputable" };
 
+/** Why there is no agreement at all with one annotator: the sampling settings' own sentence. */
+export const SINGLE_ANNOTATOR_NOTE: OverviewText = {
+  key: "settings.sampling.singleAnnotatorNote",
+};
+
 /** One output type's line in the round table. */
 export interface AgreementLine {
   /** The type's key, unique in the round. */
@@ -126,8 +131,11 @@ function belowTarget(
  * What to be reminded of before going on from this round: every output type
  * below its target, or that the round could not be decided; nothing when it
  * passed or has no IAA yet.
+ *
+ * @param singleAnnotator Whether the platform says one person did the whole
+ *   round, which is then why it could not be decided.
  */
-export function reminderTexts(round: TaskTrialRoundData): ReminderText[] {
+export function reminderTexts(round: TaskTrialRoundData, singleAnnotator = false): ReminderText[] {
   const { agreement, roundNo } = round;
   if (agreement === null) return [];
   if (agreement.result === "undetermined") {
@@ -135,7 +143,9 @@ export function reminderTexts(round: TaskTrialRoundData): ReminderText[] {
       {
         id: "undetermined",
         label: { key: "overview.conditions.labels.iaaUndetermined" },
-        value: { key: "overview.conditions.values.iaaUndetermined", values: { round: roundNo } },
+        value: singleAnnotator
+          ? SINGLE_ANNOTATOR_NOTE
+          : { key: "overview.conditions.values.iaaUndetermined", values: { round: roundNo } },
       },
     ];
   }
