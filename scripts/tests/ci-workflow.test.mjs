@@ -493,13 +493,17 @@ describe("C4: the parts of the database rounds (issue #1168)", () => {
   const SELECT =
     /^mkdir -p test-results && node \.\.\/scripts\/backend-test-parts\.mjs select \$\{\{ matrix\.part \}\} (\d+) test-results\/part-files\.txt$/;
 
-  for (const round of ["backend-sqlite", "backend-postgres"]) {
+  // PostgreSQL measures coverage, so it is the slower round and gets more machines (#1353).
+  for (const [round, parts] of [
+    ["backend-sqlite", [1, 2]],
+    ["backend-postgres", [1, 2, 3, 4, 5, 6]],
+  ]) {
     const name = `${round}-parts`;
 
-    test(`${name}: four parts under their own names, and a failing one cancels no other`, () => {
+    test(`${name}: ${parts.length} parts under their own names, and a failing one cancels no other`, () => {
       const found = job(name);
       assert.equal(found.name, `${round} (\${{ matrix.part }})`);
-      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: [1, 2, 3, 4] } });
+      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: parts } });
       assert.equal(found["timeout-minutes"], 60);
       assert.equal("continue-on-error" in found, false);
     });
@@ -865,9 +869,9 @@ describe("the backend pass record (issue #1039)", () => {
     assert.ok(check < write);
   });
 
-  test("the other SQLite parts run their tests on a miss, without the checks of part 1", () => {
+  test("the other SQLite part runs their tests on a miss, without the checks of part 1", () => {
     const { once, checks } = JOBS["backend-sqlite-parts"];
-    for (const part of [2, 3, 4]) {
+    for (const part of job("backend-sqlite-parts").strategy.matrix.part.slice(1)) {
       const steps = plan("backend-sqlite-parts", { hit: false, sameRepo: true, part });
       for (const pattern of once) assert.equal(runsCommand(steps, pattern), false);
       for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
@@ -1965,9 +1969,9 @@ describe("C2: the workflow reruns when a label is added or removed", () => {
 });
 
 describe("C3: coverage", () => {
-  // Five named files: coverage combine fails when one of them is missing.
+  // Seven named files: coverage combine fails when one of them is missing.
   const combine =
-    /^uv run coverage combine \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.postgres\.4 \.coverage\.redis$/;
+    /^uv run coverage combine \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.postgres\.4 \.coverage\.postgres\.5 \.coverage\.postgres\.6 \.coverage\.redis$/;
 
   test("needs exactly changes and the four checks it judges", () => {
     assert.deepEqual([...job("coverage").needs].sort(), [

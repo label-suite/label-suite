@@ -397,8 +397,9 @@ jobs:
   # succeeds, so the required check stays green and coverage still combines measured files only.
   # Why a record cannot be forged is in agent-hook-contract §H7.
   #
-  # Each database round is split into four parallel parts by test file, and the job with the
-  # round's name judges them (#1168): scripts/backend-test-parts.mjs computes the split and
+  # Each database round is split into parallel parts by test file, and the job with the round's
+  # name judges them (#1168). PostgreSQL measures coverage and so takes far longer: it gets six
+  # parts and SQLite two, which ends both at about the same time (#1353). scripts/backend-test-parts.mjs computes the split and
   # checks that the parts together ran every test once. One part's failure does not cancel the
   # others.
   backend-sqlite-parts:
@@ -406,12 +407,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
-    # A part took 18 to 40 min on 2026-12-28, depending on the machine GitHub gave it (#1353).
+    # Of four parts, one took 18 to 40 min on 2026-12-28, depending on the machine (#1353).
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2]
     defaults:
       run:
         working-directory: backend
@@ -494,7 +495,7 @@ jobs:
 
       - name: Select the test files of this part
         if: steps.record.outputs.cache-hit != 'true'
-        run: mkdir -p test-results && node ../scripts/backend-test-parts.mjs select ${{ matrix.part }} 4 test-results/part-files.txt
+        run: mkdir -p test-results && node ../scripts/backend-test-parts.mjs select ${{ matrix.part }} 2 test-results/part-files.txt
 
       # TEST_DATABASE_URL is deliberately not set: this is the SQLite round, and
       # tests marked postgres skip here. Tests marked redis run in backend-redis;
@@ -599,12 +600,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
-    # A part took 18 to 40 min on 2026-12-28, depending on the machine GitHub gave it (#1353).
+    # Of four parts, one took 18 to 40 min on 2026-12-28, depending on the machine (#1353).
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: backend
@@ -679,7 +680,7 @@ jobs:
 
       - name: Select the test files of this part
         if: steps.record.outputs.cache-hit != 'true'
-        run: mkdir -p test-results && node ../scripts/backend-test-parts.mjs select ${{ matrix.part }} 4 test-results/part-files.txt
+        run: mkdir -p test-results && node ../scripts/backend-test-parts.mjs select ${{ matrix.part }} 6 test-results/part-files.txt
 
       - name: Test on PostgreSQL
         if: steps.record.outputs.cache-hit != 'true'
@@ -2181,7 +2182,8 @@ jobs:
         working-directory: backend
         run: >-
           uv run coverage combine
-          .coverage.postgres.1 .coverage.postgres.2 .coverage.postgres.3 .coverage.postgres.4
+          .coverage.postgres.1 .coverage.postgres.2 .coverage.postgres.3
+          .coverage.postgres.4 .coverage.postgres.5 .coverage.postgres.6
           .coverage.redis
 
       - name: Export the backend coverage as JSON
