@@ -3751,81 +3751,45 @@
     },
     {
       "id": "03-03-S130",
-      "status": "partial",
-      "issue": 1406,
-      "note": "Rewritten by a spec change (#1404): 1 can be stored now, and the message says >= 1. Today's test still proves the lower limit of 2. #1406 changes the limit and the test."
-    },
-    {
-      "id": "03-03-S449",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
-    },
-    {
-      "id": "03-03-S450",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+      "owner": "unit",
+      "note": "Three locations carry the ID; the component test (unit) owns it because it tries blank, 0, 1.5 and 1 in both languages on the screen. The browser journey repeats 0 and 1 over the real back end and reads the 1 in the view, and the integration test locks that the platform refuses 0 and -1 by itself."
     },
     {
       "id": "03-03-S451",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+      "owner": "unit",
+      "note": "The component tests own it because the Then is the sentence the reminder writes, in both languages; the integration test verifies the platform's answer behind it, whether really one person annotates."
     },
     {
       "id": "03-03-S452",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
-    },
-    {
-      "id": "03-03-S453",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+      "owner": "integration",
+      "note": "Integration owns it because the four kinds of output type are computed from real answers of one annotator and none fails; the component tests verify the words, in both languages, that no kind reads as below its target, and that the official run can start."
     },
     {
       "id": "03-03-S454",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+      "owner": "integration",
+      "note": "Both layers verify the Then; integration owns it because it reads the slots a real publication stored, while the unit test checks how the items are shared out."
     },
     {
       "id": "03-03-S455",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
-    },
-    {
-      "id": "03-03-S456",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+      "status": "partial",
+      "issue": 1259,
+      "note": "#1406 verifies (1), and the back end's half of (3): with reviews set by the test the round and the task can be completed. (2), the leader's own ruling on a dispute, waits for #1259; reviewing and completing the task from the screen, the rest of (3), waits for #1229."
     },
     {
       "id": "03-03-S457",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+      "owner": "integration",
+      "note": "Integration owns it because the values with 2 and 3 annotators are computed from real answers; the component test verifies the same figures and that no sentence about a single annotator appears."
     },
     {
       "id": "03-03-S458",
-      "status": "moved",
-      "issue": 1406,
-      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+      "owner": "integration",
+      "note": "Integration owns it because three annotators really submit different items and the platform answers that it is not one person; the component test verifies the usual sentence."
     },
     {
       "id": "03-03-S463",
       "status": "partial",
       "issue": 1258,
       "note": "#1414 verifies the two stages with the progress tab taken as open and the closed tab in unit tests (completion-conditions.test.ts); (1) and (2) on the screen wait for #1258, which opens the tab."
-    },
-    {
-      "id": "03-03-S465",
-      "status": "partial",
-      "issue": 1406,
-      "note": "#1414 verifies the rows with a minimum of 2 annotators (next-step-conditions.test.ts); a minimum of 1 annotator waits for #1406, which allows it."
     },
     {
       "id": "03-03-S467",
