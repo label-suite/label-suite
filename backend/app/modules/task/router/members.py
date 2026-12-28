@@ -32,7 +32,9 @@ from app.modules.task.router.common import (
     read_json_body,
 )
 from app.modules.task.schemas import (
+    DEFAULT_MEMBER_LIST_SORT,
     AssignableRole,
+    MemberListSort,
     TaskMemberData,
     TaskMemberInvitationCreate,
     TaskMemberOverviewData,
@@ -96,17 +98,21 @@ async def get_task_member_overview(
     _task_id: TaskId,
     grant: ManageGrant,
     service: Members,
+    sort: Annotated[
+        MemberListSort, Query(description="The column to order by and its direction.")
+    ] = DEFAULT_MEMBER_LIST_SORT,
     limit: Annotated[int, Query(ge=1, le=100, description="Members per page.")] = 20,
     offset: Annotated[int, Query(ge=0, description="Members to skip.")] = 0,
 ) -> ApiResponse[TaskMemberOverviewData]:
     """Return a task's member management tab in one read.
 
     Only callers who may manage the task's members get it. One page of the member list
-    (memberships and pending invitations, project leaders first, then by when they
-    joined), the review assignment counts, whether invitations can be sent, and the
-    search limits.
+    (memberships and pending invitations, project leaders first, then in the order asked
+    for, by default who joined first), the review assignment counts, whether invitations
+    can be sent, and the search limits. An invitation is ordered by its Email; a row without
+    a value in the chosen column comes last in both directions.
     """
-    data = await service.overview(grant, limit, offset)
+    data = await service.overview(grant, sort, limit, offset)
     no_store(response, by_language=False)
     return ok(data, request)
 

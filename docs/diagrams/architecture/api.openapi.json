@@ -19221,7 +19221,7 @@
     },
     "/api/v1/tasks/{taskId}/task-member-overview": {
       "get": {
-        "description": "Return a task's member management tab in one read.\n\nOnly callers who may manage the task's members get it. One page of the member list\n(memberships and pending invitations, project leaders first, then by when they\njoined), the review assignment counts, whether invitations can be sent, and the\nsearch limits.",
+        "description": "Return a task's member management tab in one read.\n\nOnly callers who may manage the task's members get it. One page of the member list\n(memberships and pending invitations, project leaders first, then in the order asked\nfor, by default who joined first), the review assignment counts, whether invitations\ncan be sent, and the search limits. An invitation is ordered by its Email; a row without\na value in the chosen column comes last in both directions.",
         "operationId": "getTaskMemberOverview",
         "parameters": [
           {
@@ -19233,6 +19233,28 @@
               "description": "The task ID.",
               "format": "uuid",
               "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The column to order by and its direction.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "joined_at.asc",
+              "description": "The column to order by and its direction.",
+              "enum": [
+                "name.asc",
+                "name.desc",
+                "review_load.asc",
+                "review_load.desc",
+                "joined_at.asc",
+                "joined_at.desc",
+                "last_active.asc",
+                "last_active.desc"
+              ],
+              "title": "Sort",
               "type": "string"
             }
           },

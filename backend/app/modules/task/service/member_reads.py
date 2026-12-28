@@ -29,6 +29,7 @@ from app.modules.task.schemas import (
     MEMBER_SEARCH_LIMIT,
     MEMBER_SEARCH_MIN_LENGTH,
     AssignableRole,
+    MemberListSort,
     TaskMemberData,
     TaskMemberOverviewData,
     TaskMemberPageData,
@@ -108,11 +109,14 @@ class TaskMemberReads:
         self._memberships = TaskMembershipRepository(db)
         self._rosters = ReviewRosterRepository(db)
 
-    async def overview(self, grant: AccessGrant, limit: int, offset: int) -> TaskMemberOverviewData:
+    async def overview(
+        self, grant: AccessGrant, sort: MemberListSort, limit: int, offset: int
+    ) -> TaskMemberOverviewData:
         """Return one page of the member list, the review assignments and the entry points.
 
         Args:
             grant: The ``task.members.manage`` grant of the task-scoped request.
+            sort: The column to order by and its direction; it has no effect yet.
             limit: The page size, 1 to 100.
             offset: The rows to skip, at least 0.
 
