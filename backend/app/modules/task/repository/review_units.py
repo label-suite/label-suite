@@ -153,6 +153,9 @@ def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
             AnnotationRecord.run_id == unit.run_id,
             AnnotationRecord.assignment_id == unit.assignment_id,
             AnnotationRecord.status == "submitted",
+            # Says nothing more, but the index holds the records that are not abandoned, and
+            # SQLite only uses it for a statement that says so.
+            AnnotationRecord.status != "abandoned",
         )
         .correlate(unit)
         .scalar_subquery()

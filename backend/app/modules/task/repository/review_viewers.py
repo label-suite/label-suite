@@ -85,6 +85,8 @@ def _submitted_record() -> ColumnElement[bool]:
         record.run_id == slot.task_run_id,
         record.assignment_id == slot.id,
         record.status == "submitted",
+        # As in ``review_units``: SQLite needs it to use the index.
+        record.status != "abandoned",
     )
 
 

@@ -312,6 +312,8 @@ class AnnotationWorkRepository:
                 AnnotationRecord.run_id == run_id,
                 AnnotationRecord.assignment_id == assignment_id,
                 AnnotationRecord.status == "submitted",
+                # As in ``review_units``: SQLite needs it to use the index.
+                AnnotationRecord.status != "abandoned",
             )
         )
 
