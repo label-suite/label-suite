@@ -5,7 +5,7 @@ The files are in the real storage. The rules of the headers are those of
 ``test_annotation_guideline_files.py``, because both routes send the same response.
 """
 
-import io
+import os
 import uuid
 from pathlib import Path
 from typing import Any
@@ -16,8 +16,6 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import Task
-from app.modules.task.service import GuidelineAttachmentFile
-from app.modules.task.service.guideline_files import GuidelineFileOpener
 from tests.support.annotation_guideline import stored_asset
 from tests.support.annotation_workspace import part_path, save_guideline
 from tests.support.avatars import png
@@ -196,21 +194,28 @@ async def test_the_file_is_closed_and_the_database_let_go_of_before_it_is_opened
     uploads: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """斷線後檔案有關: the response closes what the service opened, whoever goes away."""
+    """斷線後檔案有關: the response closes what the service opened, whoever goes away.
+
+    The file is the stored one, and it is watched where the operating system opens it.
+    """
     jia, version = await _reviewer(client, account_db, uploads)
-    stream = io.BytesIO(PDF)
-    pool = app.state.engine.pool
+    [stored] = [each for each in stored_files(uploads) if each.read_bytes() == PDF]
+    pool, fdopen = app.state.engine.pool, os.fdopen
     held: list[int] = []
+    streams: list[Any] = []
 
-    async def opened(*_: object) -> GuidelineAttachmentFile:
-        held.append(pool.checkedout())
-        return GuidelineAttachmentFile(stream, "a.pdf", "application/pdf", len(PDF))
+    def observed(descriptor: int, *how: Any, **more: Any) -> Any:
+        stream = fdopen(descriptor, *how, **more)
+        if os.path.sameopenfile(descriptor, reading.fileno()):
+            held.append(pool.checkedout())
+            streams.append(stream)
+        return stream
 
-    monkeypatch.setattr(GuidelineFileOpener, "open", opened)
-    with sent_statements(app.state.engine.sync_engine) as sent:
+    monkeypatch.setattr(os, "fdopen", observed)
+    with stored.open("rb") as reading, sent_statements(app.state.engine.sync_engine) as sent:
         response = await _open(jia, version, "annotator", 0)
 
     assert response.content == PDF
-    assert stream.closed
+    assert [each.closed for each in streams] == [True]
     assert held == [0]
     assert not [each for each in sent if each.startswith(("INSERT", "UPDATE"))]
