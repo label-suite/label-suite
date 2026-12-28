@@ -18,11 +18,13 @@ import {
   MARKS,
   NEXT_ITEM_LIMIT,
   STATES,
+  UNIT_LIMIT,
   judge,
   marksOf,
   ofRounds,
   report,
   triplesOf,
+  worstOf,
 } from "../measure-annotation-reads.mjs";
 
 /** The amounts of data the loader knows, as Python writes them. */
@@ -53,6 +55,7 @@ function problems(tier, change) {
           shown: read.shown,
           turns: read.turns,
           marks: read.marks,
+          branch: read.branch,
           bytes: read.least ?? 1,
         })),
       ),
@@ -357,6 +360,79 @@ test("the marks lie in the text the loader writes, one in every fourth turn", ()
   });
   assert.ok(sent.every((label, index) => label !== sent[index + 1]));
   assert.match(CONTENTS, /"t\{number:05\} made-up word"/);
+});
+
+describe("the review of a unit", () => {
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+
+  test("a unit has half a second, on both tiers and in both states", () => {
+    assert.equal(UNIT_LIMIT, 0.5);
+    const unit = at("review", "unit");
+    const slow = (measured) => (measured.review[unit].seconds = 0.51);
+
+    assert.deepEqual(problems("lite", slow), ["review (worked), unit: 0.51 s, limit 0.5 s"]);
+    assert.deepEqual(problems("production", slow), ["review (new), unit: 0.51 s, limit 0.5 s"]);
+  });
+
+  test("the frame and both ends of the left column have the limits of any other read", () => {
+    for (const read of ["frame", "frame, the last unit", "first page", "last page"])
+      assert.deepEqual(
+        problems("lite", (measured) => (measured.review[at("review", read)].seconds = 10.5)),
+        [`review (worked), ${read}: 10.50 s, limit 10 s`],
+      );
+  });
+
+  test("each is read three times, and the longest counts", () => {
+    const rounds = [0.1, 0.6, 0.2].map((seconds) => ({ status: 200, seconds }));
+
+    assert.deepEqual(worstOf(rounds), { status: 200, seconds: 0.6, longest: 0.6 });
+    assert.deepEqual(worstOf([rounds[0], { status: 409, seconds: 0 }]), {
+      status: 409,
+      seconds: 0,
+    });
+    for (const name of ["review", "review-arbiter"])
+      for (const read of CASES[name]("worked").filter(({ fresh }) => !fresh)) {
+        assert.equal(read.times, 3, read.name);
+        assert.equal(read.worst, true, read.name);
+      }
+  });
+
+  test("a reviewer has 20,000 units, and an arbiter 900 in dispute besides", () => {
+    assert.match(AMOUNTS, /"review": Case\(tasks=1, items=200_000, .*reviewers=10\)/);
+    assert.match(AMOUNTS, /"review-arbiter": Case\([^)]*settled=100_000, disputed=1_000\s*\)/);
+    const frame = (name) => CASES[name]("new")[at(name, "frame")];
+    assert.deepEqual([frame("review").total, frame("review").submitted], [20_000, 0]);
+    assert.deepEqual(
+      [frame("review-arbiter").total, frame("review-arbiter").submitted],
+      [20_900, 10_100],
+    );
+    assert.deepEqual(
+      problems("lite", (measured) => (measured.review[at("review", "frame")].total = 1)),
+      ["review (worked), frame: 1 rows, expected 20000"],
+    );
+  });
+
+  test("the unit has to be the one that can be reviewed, or ruled on", () => {
+    assert.deepEqual(
+      problems("lite", (measured) => (measured.review[at("review", "unit")].branch = "finalized")),
+      ["review (worked), unit: branch finalized, expected reviewable"],
+    );
+    const [unit] = CASES["review-arbiter"]("new").filter(({ name }) => name === "unit");
+    assert.equal(unit.branch, "arbitration");
+  });
+
+  test("the last page and the last unit are far down the column", () => {
+    const urls = CASES.review("worked").map(({ url }) => url(["T", "U", "I", "A"]));
+    const path = "/api/v1/tasks/T/acting-roles/reviewer/review-workspace";
+
+    for (const url of [
+      `${path}?runType=official_run`,
+      `${path}?runType=official_run&datasetItemId=I&annotatorId=A`,
+      `${path}-units?runType=official_run&limit=50&offset=19950`,
+      `${path}-units/U?runType=official_run`,
+    ])
+      assert.ok(urls.includes(url), url);
+  });
 });
 
 describe("the cases", () => {
