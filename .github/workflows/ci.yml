@@ -399,9 +399,9 @@ jobs:
   #
   # Each database round is split into parallel parts by test file, and the job with the round's
   # name judges them (#1168). PostgreSQL measures coverage and so takes far longer: it gets six
-  # parts and SQLite two, which ends both at about the same time (#1353). scripts/backend-test-parts.mjs computes the split and
-  # checks that the parts together ran every test once. One part's failure does not cancel the
-  # others.
+  # parts and SQLite two, which ends both at about the same time (#1353).
+  # scripts/backend-test-parts.mjs computes the split and checks that the parts together ran every
+  # test once. One part's failure does not cancel the others.
   backend-sqlite-parts:
     name: backend-sqlite (${{ matrix.part }})
     needs: changes
@@ -1013,9 +1013,11 @@ jobs:
           retention-days: 1
 
   # Each part is its own machine, so it has its own backend and SQLite file. The
-  # shards name the chromium project alone, because --shard splits only the
-  # projects named on the command line and runs their dependencies in full. The
-  # matrix projects change the global permission matrix and run one after
+  # chromium journeys are split over six parts by spec file and measured time
+  # (scripts/e2e-test-parts.mjs, #1353): --shard counts tests, and put every
+  # annotation journey in one part. A list of files limits only the project named
+  # on the command line; its dependencies run in full, so setup runs in every part.
+  # The matrix projects change the global permission matrix and run one after
   # another: they are a part of their own, which starts at the last of them and
   # so runs the earlier ones first. One part's failure does not cancel the others.
   e2e-parts:
@@ -1033,19 +1035,26 @@ jobs:
       matrix:
         include:
           - part: 1
-            select: --project=chromium --shard=1/6
+            project: chromium
+            split: 1 6
           - part: 2
-            select: --project=chromium --shard=2/6
+            project: chromium
+            split: 2 6
           - part: 3
-            select: --project=chromium --shard=3/6
+            project: chromium
+            split: 3 6
           - part: 4
-            select: --project=chromium --shard=4/6
+            project: chromium
+            split: 4 6
           - part: 5
-            select: --project=chromium --shard=5/6
+            project: chromium
+            split: 5 6
           - part: 6
-            select: --project=chromium --shard=6/6
+            project: chromium
+            split: 6 6
           - part: matrix
-            select: --project=matrix-corrupt
+            project: matrix-corrupt
+            split: 1 1
             without_chromium: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1068,11 +1077,22 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter e2e exec playwright install --with-deps chromium
 
+      # Read from the config itself, so its lists of ignored files are not repeated here.
+      - name: Select the spec files of this part
+        env:
+          E2E_WITHOUT_CHROMIUM: ${{ matrix.without_chromium }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-list.json
+        run: |
+          pnpm --filter e2e exec playwright test --list --reporter=json
+          node scripts/e2e-test-parts.mjs select ${{ matrix.project }} ${{ matrix.split }} "$PLAYWRIGHT_JSON_OUTPUT_FILE" "$RUNNER_TEMP/part-files.txt"
+
       - name: Run this part's e2e journeys
         env:
           E2E_WITHOUT_CHROMIUM: ${{ matrix.without_chromium }}
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-ran-${{ matrix.part }}.json
-        run: pnpm --filter e2e test ${{ matrix.select }} --reporter=list,html,json
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/part-files.txt"
+          pnpm --filter e2e test --project=${{ matrix.project }} "${files[@]}" --reporter=list,html,json
 
       - name: Upload the Playwright report
         if: failure()
@@ -2279,6 +2299,7 @@ jobs:
             scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
+            scripts/tests/e2e-test-parts.test.mjs \
             scripts/tests/measure-dataset-import.test.mjs \
             scripts/tests/nginx-task-limits.test.mjs \
             scripts/tests/measure-annotation-reads.test.mjs \
@@ -2329,6 +2350,7 @@ jobs:
             scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
+            scripts/tests/e2e-test-parts.test.mjs \
             scripts/tests/measure-dataset-import.test.mjs \
             scripts/tests/nginx-task-limits.test.mjs \
             scripts/tests/measure-annotation-reads.test.mjs \
