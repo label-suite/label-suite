@@ -192,8 +192,7 @@
       "pending": "Pending review",
       "disputed": "Disputed · not finalized, awaiting arbitration",
       "finalized": "Finalized · locked",
-      "none": "No submission yet",
-      "name": "Review unit status: {{state}}"
+      "none": "No submission yet"
     },
     "round": "Dry Run R{{round}}",
     "flow": {

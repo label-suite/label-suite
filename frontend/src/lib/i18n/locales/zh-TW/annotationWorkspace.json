@@ -192,8 +192,7 @@
       "pending": "待審",
       "disputed": "爭議中 · 未定稿，待仲裁",
       "finalized": "已定稿 · 已鎖定",
-      "none": "尚無已送出的標記",
-      "name": "審核單位狀態：{{state}}"
+      "none": "尚無已送出的標記"
     },
     "round": "試標 R{{round}}",
     "flow": {
