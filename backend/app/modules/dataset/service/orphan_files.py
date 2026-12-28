@@ -2,28 +2,22 @@
 
 A creation that loses its connection during the commit keeps its files, because the task may
 exist; a process that stops while it copies leaves a batch that was never published. Both are
-found here a day later. A reference is only ever written by the request that stored the file,
-or copied from an existing one, so a batch that nobody refers to after 24 hours never will be
-referred to: no list of candidates is needed, and every run starts from the beginning.
+found here a day later. ``StaleBatchSweeper`` goes through the files; which of them the datasets
+refer to is said here.
 """
 
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock, MonotonicClock, utc_now
-from app.core.upload_listing import (
-    MAX_ENTRY_BUDGET,
-    StaleUploadBatch,
-    UploadListCursor,
-    UploadListing,
-    UploadNamespace,
-)
-from app.core.upload_storage import UploadScope, UploadStorage, UploadStorageError
+from app.core.upload_listing import StaleUploadBatch, UploadListing
+from app.core.upload_storage import UploadStorage
+from app.core.upload_sweep import StaleBatchSweeper, SweepPolicy
 from app.modules.dataset.repository import StoredReferenceRepository
 from app.modules.dataset.stored_files import REVIEW_NAMESPACE, SOURCE_NAMESPACE
 
@@ -88,12 +82,19 @@ class OrphanFileService:
     ) -> None:
         self._db = db
         self._references = StoredReferenceRepository(db)
-        self._storage = storage
-        self._listing = listing
-        self._policy = policy or OrphanFilePolicy()
-        self._clock = clock
-        self._timer = timer
-        self._seen = self._deleted = self._failed = 0
+        bounds = policy or OrphanFilePolicy()
+        self._sweeper = StaleBatchSweeper(
+            storage=storage,
+            listing=listing,
+            policy=SweepPolicy(
+                minimum_age=bounds.minimum_age,
+                max_deletes=bounds.max_deletes,
+                page_size=bounds.page_size,
+                time_budget=bounds.time_budget,
+            ),
+            clock=clock,
+            timer=timer,
+        )
 
     def sweep(self) -> OrphanFileOutcome:
         """Delete what nobody refers to, within the bounds; run once per instance.
@@ -102,62 +103,17 @@ class OrphanFileService:
             sqlalchemy.exc.SQLAlchemyError: The references could not be read; nothing of that
                 page is deleted.
         """
-        cutoff = self._clock() - self._policy.minimum_age
-        deadline = self._timer() + self._policy.time_budget.total_seconds()
-        complete = True
-        for name in (SOURCE_NAMESPACE, REVIEW_NAMESPACE):
-            position: UploadListCursor | None = None
-            while True:
-                if self._timer() >= deadline or self._deleted >= self._policy.max_deletes:
-                    complete = False
-                    break
-                try:
-                    page = self._listing.list_stale_batches(
-                        UploadNamespace(name),
-                        cutoff,
-                        position,
-                        self._policy.page_size,
-                        MAX_ENTRY_BUDGET,
-                    )
-                except UploadStorageError:
-                    self._failed += 1
-                    complete = False
-                    break
-                left = self._delete_unused(name, page.items)
-                if page.complete:
-                    complete = complete and not left
-                    break
-                if page.resume_after is None or page.resume_after == position:
-                    complete = False
-                    break
-                position = page.resume_after
-        return OrphanFileOutcome(self._seen, self._deleted, self._failed, complete)
+        done = self._sweeper.sweep((SOURCE_NAMESPACE, REVIEW_NAMESPACE), self._object_keys)
+        return OrphanFileOutcome(done.seen, done.deleted, done.failed, done.complete)
 
-    def _delete_unused(self, namespace: str, batches: Sequence[StaleUploadBatch]) -> bool:
-        """Delete the unused batches of a page; return whether the limit left one behind."""
-        if not batches:
-            return False
-        owners = {batch.owner_key: _dataset_id(batch.owner_key) for batch in batches}
+    def _object_keys(self, batches: Collection[StaleUploadBatch]) -> Collection[str]:
+        owners = {_dataset_id(batch.owner_key) for batch in batches}
         try:
-            keys = self._references.object_keys(
-                {owner for owner in owners.values() if owner is not None}
+            return self._references.object_keys(
+                {owner for owner in owners if owner is not None}, {each.batch for each in batches}
             )
         finally:
             self._db.rollback()
-        used = {key.partition("-")[0] for key in keys}
-        for batch in batches:
-            self._seen += 1
-            if batch.batch in used:
-                continue
-            if self._deleted >= self._policy.max_deletes:
-                return True
-            try:
-                self._storage.delete_batch(UploadScope(namespace, batch.owner_key), batch.batch)
-            except UploadStorageError:
-                self._failed += 1
-            else:
-                self._deleted += 1
-        return False
 
 
 def _dataset_id(owner_key: str) -> uuid.UUID | None:

@@ -98,7 +98,12 @@ async def add_item(session):
     session.add(dataset)
     await session.flush()
     version = DatasetVersion(
-        id=uuid4(), dataset_id=dataset.id, version_no=1, state="draft", digest_salt="0" * 64
+        id=uuid4(),
+        dataset_id=dataset.id,
+        version_no=1,
+        state="draft",
+        digest_salt="0" * 64,
+        imported_by_user_id=user.id,
     )
     session.add(version)
     await session.flush()

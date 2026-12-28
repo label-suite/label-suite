@@ -27,6 +27,19 @@ from app.modules.task.repository.annotator_share import (
     ShareItemRow,
 )
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.export_cleanup import StoppedFile, TaskExportCleanupRepository
+from app.modules.task.repository.export_conditions import (
+    export_is_listed,
+    export_is_revoked,
+    export_is_visible,
+)
+from app.modules.task.repository.exports import (
+    AsyncTaskExportRepository,
+    ExportFileValues,
+    ExportRow,
+    ExportValues,
+    TaskExportRepository,
+)
 from app.modules.task.repository.guideline_confirmations import GuidelineConfirmationRepository
 from app.modules.task.repository.iaa_answers import (
     IaaAnswerPage,
@@ -68,11 +81,24 @@ from app.modules.task.repository.publications import (
     RoundValues,
     RunValues,
 )
+from app.modules.task.repository.review_drafts import ReviewDraftRepository
+from app.modules.task.repository.review_hand_out import ReviewHandOutRepository
+from app.modules.task.repository.review_units import (
+    ReviewLoad,
+    ReviewUnitColumns,
+    ReviewUnitRepository,
+    ReviewUnitRow,
+    ReviewUnitState,
+    UnitStateCounts,
+    review_units,
+    unit_state,
+)
 from app.modules.task.repository.rosters import (
     ReviewRosterRepository,
     RosterCounts,
     RosterEntry,
     RosterRow,
+    active_reviewers,
 )
 from app.modules.task.repository.rounds import (
     CurrentCycle,
@@ -80,6 +106,8 @@ from app.modules.task.repository.rounds import (
     LatestRound,
     TrialRoundRepository,
     TrialRoundRow,
+    read_current_cycle,
+    read_task_status,
 )
 from app.modules.task.repository.run_progress import RunProgressRepository, SlotCounts
 from app.modules.task.repository.sections import (
@@ -110,6 +138,16 @@ __all__ = [
     "RunPosition",
     "ShareItemRow",
     "AsyncIaaJobRepository",
+    "AsyncTaskExportRepository",
+    "ExportFileValues",
+    "ExportRow",
+    "ExportValues",
+    "StoppedFile",
+    "TaskExportCleanupRepository",
+    "TaskExportRepository",
+    "export_is_listed",
+    "export_is_revoked",
+    "export_is_visible",
     "CurrentCycle",
     "CycleRow",
     "CycleValues",
@@ -135,10 +173,23 @@ __all__ = [
     "MemberPage",
     "MemberRow",
     "GuidelineRow",
+    "ReviewDraftRepository",
+    "ReviewHandOutRepository",
+    "ReviewLoad",
     "ReviewRosterRepository",
+    "ReviewUnitColumns",
+    "ReviewUnitRepository",
+    "ReviewUnitRow",
+    "ReviewUnitState",
+    "UnitStateCounts",
+    "review_units",
+    "unit_state",
     "RosterCounts",
     "RosterEntry",
     "RosterRow",
+    "active_reviewers",
+    "read_current_cycle",
+    "read_task_status",
     "SamplingValues",
     "TaskSectionRepository",
     "ArchiveTarget",

@@ -135,6 +135,7 @@ class DatasetSealingService:
         )
         if reason is not None:
             raise DatasetNotSealableError(reason)
+        assert version.digest_salt is not None, "a draft always has a salt"  # noqa: S101
         digest = version_digest(self._key, version.digest_salt, [_facts(b) for b in batches])
         await versions.seal(version_id, digest, context.now)
         item_count = sum(batch.item_count for batch in batches)
