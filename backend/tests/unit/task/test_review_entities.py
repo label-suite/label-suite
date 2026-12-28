@@ -7,9 +7,8 @@ column the settings declare. The routes are in ``test_review_entities_sources.py
 """
 
 import copy
-import time
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar, SupportsIndex
 
 import pytest
 
@@ -269,15 +268,71 @@ def test_half_a_surrogate_pair_is_replaced_before_it_is_looked_for() -> None:
     assert declared_names(["\ud800x"], ONE, {}) == [Named("�x")]
 
 
-def test_a_whole_record_of_entities_is_found_at_once() -> None:
-    """One record is 1 MiB at most: half of it the text, half of it the names."""
-    text = "".join(f"{number:06}" for number in range(60_000))
-    names = [Named(f"{number:06}") for number in range(0, 60_000)]
-    names += [Named(f"n{number:05}") for number in range(20_000)]
+@pytest.mark.parametrize("taken", [15, 16, 17, 40])
+def test_a_name_is_found_behind_many_places_that_are_taken(taken: int) -> None:
+    """However many of its places others have, the first free one is its own."""
+    text = "台積電" * taken + "台積"
+    shown = [_mark("台積電", 3 * number) for number in range(taken)]
 
-    began = time.perf_counter()
+    found = _all(_item(text), shown=shown, declared=[Named("台積")])
+
+    assert found[taken:] == [_mark("台積", 3 * taken)]
+
+
+def test_a_name_whose_places_are_all_taken_has_none() -> None:
+    shown = [_mark("台積電", 3 * number) for number in range(40)]
+
+    assert _all(_item("台積電" * 40), shown=shown, declared=[Named("台積")])[40:] == [_mark("台積")]
+
+
+class _Watched(str):
+    """A text that counts how many of its characters are looked at."""
+
+    __slots__ = ()
+    looked_at: ClassVar[int] = 0
+
+    @classmethod
+    def _count(cls, characters: int) -> None:
+        cls.looked_at += characters
+
+    def __getitem__(self, key: SupportsIndex | slice) -> str:
+        part = super().__getitem__(key)
+        self._count(len(part))
+        return part
+
+    def find(self, sub: str, start: Any = 0, end: Any = None, /) -> int:
+        at = super().find(sub, start, end)
+        self._count((at if at >= 0 else len(self)) - (start or 0) + len(sub))
+        return at
+
+    def index(self, sub: str, start: Any = 0, end: Any = None, /) -> int:
+        at = self.find(sub, start, end)
+        if at < 0:
+            raise ValueError
+        return at
+
+    def __contains__(self, sub: object) -> bool:
+        return self.find(str(sub)) >= 0
+
+
+def _looked_at(size: int) -> int:
+    """Return how much of a text is looked at for ``size`` names it has and a third as many not."""
+    text = _Watched("".join(f"{number:06}" for number in range(size)))
+    names = [Named(f"{number:06}") for number in range(size)]
+    names += [Named(f"n{number:05}") for number in range(size // 3)]
+    _Watched.looked_at = 0
+
     found = _all(_item(text), declared=names)
 
     assert len(found) == len(names)
-    # Looking through the text once for every name took over ten seconds.
-    assert time.perf_counter() - began < 3
+    return _Watched.looked_at
+
+
+def test_four_times_as_many_entities_are_four_times_the_work() -> None:
+    """A record of 1 MiB has 60,000 of them. Looking through the text once for each name would be
+    sixteen times the work, and took over ten seconds. Characters are counted and not the time,
+    which says more of the machine."""
+    small, large = _looked_at(500), _looked_at(2_000)
+
+    assert small >= 500 * 6
+    assert large <= 4.5 * small

@@ -25,6 +25,10 @@ __all__ = ["Named", "declared_names", "relation_ends", "selectable_entities", "s
 _HEAD = 3
 """How many characters of a name are looked up first."""
 
+_KNOWN = 16
+"""How many places of a name in one text are remembered. The first ones can be taken by others, and
+looking through the rest of the text again for each such name takes many seconds in a long one."""
+
 
 @dataclass(frozen=True, slots=True)
 class Named:
@@ -163,7 +167,7 @@ type _Places = Mapping[str, Sequence[tuple[int, int]]]
 
 
 def _first_places(texts: Sequence[str], names: Iterable[str], *, is_dialogue: bool) -> _Places:
-    """Return where each name begins: first in each text, or the first two in a whole dialogue.
+    """Return where each name begins, in order: ``_KNOWN`` in each text, or two in a whole dialogue.
 
     All names are looked for in one walk: one walk for each takes many seconds in a long text.
     """
@@ -182,7 +186,8 @@ def _first_places(texts: Sequence[str], names: Iterable[str], *, is_dialogue: bo
                     if name not in alike:
                         continue
                     known = found.setdefault(name, [])
-                    if not known or (len(known) < 2 if is_dialogue else known[-1][0] != index):
+                    many = 2 if is_dialogue else _KNOWN
+                    if len(known) < many or (not is_dialogue and known[-many][0] != index):
                         known.append((index, start))
     return found
 
@@ -233,14 +238,23 @@ class _Entities:
     def _is_free(self, index: int, start: int, length: int) -> bool:
         return self._taken[index].find(1, start, start + length) < 0
 
+    def _free_after(self, name: str, index: int, start: int) -> int:
+        """Return the next free place of a name after ``start``, or -1."""
+        text = self._texts[index]
+        while (start := text.find(name, start + 1)) >= 0:
+            if self._is_free(index, start, len(name)):
+                return start
+        return -1
+
     def place_in_each(self, named: Named, firsts: Sequence[tuple[int, int]]) -> None:
         """Place the name in each text that has it but no entity of these words."""
-        for index, text in enumerate(self._texts):
+        for index in range(len(self._texts)):
             if named.text in self._named[index]:
                 continue
-            start = next((at for place, at in firsts if place == index), -1)
-            while start >= 0 and not self._is_free(index, start, len(named.text)):
-                start = text.find(named.text, start + 1)
+            starts = [at for place, at in firsts if place == index]
+            start = next((at for at in starts if self._is_free(index, at, len(named.text))), -1)
+            if start < 0 and len(starts) == _KNOWN:
+                start = self._free_after(named.text, index, starts[-1])
             if start >= 0:
                 self._place(named, index, start)
 
