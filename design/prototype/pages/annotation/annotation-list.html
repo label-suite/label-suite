@@ -168,6 +168,9 @@
     }
     /* 「進入」「快速繼續」「編輯」是換頁，所以是連結，長相照舊是按鈕（#1273）。 */
     a.btn, a.mini-btn { text-decoration: none; }
+    /* 尚未送出的入口一次最多多 20 個（#1480）：入口之間留空，「顯示更多」自成一列。 */
+    #taskInfoNotSubmittedNote .mini-btn { margin: 0 var(--space-xs) var(--space-xs) 0; }
+    .not-submitted-more { display: flex; }
     /* 停用的「快速繼續」用鍵盤仍然停得到（規格 04-01 §兩種入口並存 第 11 條），所以不用 disabled 屬性；
        長相與 button.css 的 :disabled 相同。 */
     .btn-primary[aria-disabled="true"],
@@ -373,8 +376,8 @@
     }
     /* Only record ids are unbroken tokens; status and answer text break at spaces. */
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(1) { overflow-wrap: anywhere; }
-    /* A label chip never breaks inside a word. */
-    .task-table:has(.reviewer-stats-cell) td:nth-child(6) .annotator-result-tag { white-space: nowrap; }
+    /* A label chip breaks inside a word only when that word alone is wider than the cell. */
+    .task-table:has(.reviewer-stats-cell) td:nth-child(6) .annotator-result-tag { max-width: 100%; overflow-wrap: break-word; }
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(1) { min-width: 100px; max-width: 120px; }
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(3) { min-width: 96px; max-width: 110px; }
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(6) { min-width: 100px; max-width: 140px; }
@@ -707,16 +710,15 @@
 <script src="../../assets/analytics.js"></script>
 <script src="../task-management/task-list.data.js"></script>
 <script src="../task-management/task-detail.data.js"></script>
-<!-- issue singyichen/label-suite#489: dashboard.assignments.js derives T014's reviewer IAA via
-     LabelSuiteAnnotationWorkspaceData.computeIaaAlpha() at load time, so
-     annotation-workspace.data.js must load first (dashboard.html already
-     orders them this way). -->
+<!-- dashboard.assignments.js 載入時就要用 task-config.data.js 的 IAA 門檻算出審核員摘要的 IAA，所以排在它後面。 -->
 <script src="../shared/annotation-history.js"></script>
 <script src="../shared/modal-focus.js"></script>
 <script src="annotation-workspace.data.js"></script>
+<script src="annotation-workspace.demo.js"></script>
 <script src="own-annotation.js"></script>
 <script src="trial-feedback.js"></script>
 <script src="guideline-window.js"></script>
+<script src="../task-management/task-config.data.js"></script>
 <script src="../dashboard/dashboard.assignments.js"></script>
 <script>
   /* ── i18n ─────────────────────────────────────────────────────── */
@@ -808,7 +810,8 @@
       dryRunFeedbackReasonTpl: '{name}：',
       dryRunFeedbackExcluded: '排除於資料集',
       dryRunFeedbackLater: '這一筆這次也要標，之後再顯示',
-      dryRunFeedbackShowMore: '顯示更多',
+      showMore: '顯示更多',
+      deletedAnnotator: '已刪除的使用者',
     },
     en: {
       pageTitle: 'Annotation List',
@@ -896,7 +899,8 @@
       dryRunFeedbackReasonTpl: '{name}: ',
       dryRunFeedbackExcluded: 'Excluded from the dataset',
       dryRunFeedbackLater: 'You will annotate this item again this time. This will be shown later.',
-      dryRunFeedbackShowMore: 'Show more',
+      showMore: 'Show more',
+      deletedAnnotator: 'Deleted user',
     }
   };
   function t(key, vars) {
@@ -978,7 +982,8 @@
       protectedFields: detailProfile.protected_fields || [],
       guidelineFiles: detailProfile.guidelineFiles || [],
       datasetRecords: detailProfile.datasetRecords || [],
-      materializedRuns: detailProfile.materializedRuns || null
+      materializedRuns: detailProfile.materializedRuns || null,
+      people: detailProfile.people || null
     };
   }
 
@@ -1053,11 +1058,15 @@
   }
 
   /* 退回草稿之後，舊一輪的審核單位不得算進目前的摘要（規格 04-01 §審核員的任務摘要 第 44 條）。 */
+  var DEMO_REVIEW = new URLSearchParams(window.location.search).get('sim_review') || '';
   function reviewSummaryOf(profile, runType) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
-    return isSentBackDraft(profile)
-      ? { total: 0, pending: 0, disputed: 0, finalized: 0, unfinalized: 0, coveragePct: 0 }
-      : data.computeReviewSummary(profile.id, runType);
+    if (isSentBackDraft(profile)) return data.summarizeReviewStatuses([]);
+    var summary = data.computeReviewSummary(profile.id, runType);
+    /* PROTOTYPE-ONLY（sim_review）：3,000 個審核單位只剩 1 個待審，或目前的單位全部已定稿。 */
+    if (DEMO_REVIEW === 'almost') summary = data.summarizeReviewStatuses(Array(2999).fill('finalized').concat(null));
+    if (DEMO_REVIEW === 'finalized') summary = data.summarizeReviewStatuses(Array(summary.total).fill('finalized'));
+    return summary;
   }
 
   function runTypeLabel(runType) {
@@ -1230,6 +1239,34 @@
       seed.datasetRecords[1] = Object.assign({}, records[1], { text: '這一段很長。'.repeat(200).slice(0, 1197) + '結尾語' });
       seed.datasetRecords[2] = Object.assign({}, records[2], { id: 'long-id-'.repeat(31).slice(0, 245) + 'zq-77' });
     }
+    /* 李小華改成和王小明同名，陳怡君的帳號已刪除，姓名後面才有短碼。 */
+    if (context.demo.people) seed.people = window.LabelSuiteWorkspaceDemo.NAMESAKES;
+    /* 45 筆沒有任何標記員送出的樣本；其中 `not-sent-07` 的標記作業全部被排除（04-01-S225）。 */
+    if (context.demo.notSubmitted) {
+      seed.datasetRecords = records.concat(Array.from({ length: 45 }, function (_, i) {
+        var record = Object.assign({}, records[0], { id: 'not-sent-' + String(i + 1).padStart(2, '0') });
+        Object.keys(seed.fieldRoleMap || {}).forEach(function (key) {
+          if (seed.fieldRoleMap[key] === 'input') record[key] = '還沒有人送出的第 ' + (i + 1) + ' 筆';
+          else delete record[key];
+        });
+        return record;
+      }));
+      seed.excludedSampleIds = ['not-sent-07'];
+    }
+    /* 第 1 筆改成單一維度加多維度評分、四位標記員：王小明的單一維度標了無法判定，多維度的 fluency 偏差超過 1.5 個標準差（04-01-S231）。 */
+    if (context.demo.tagColors && records.length) {
+      window.LabelSuiteTaskListData.tasks.forEach(function (task) {
+        if (task.id === context.taskId) task.outputTypes = ['single_dim', 'multi_dim'];
+      });
+      window.LabelSuiteAnnotationWorkspaceData.REVIEWER_MOCK_ROWS[context.taskId] = {
+        [window.LabelSuiteAnnotationWorkspaceData.getRecordId(records[0], 0)]: [
+          { annotator: '113450022', answers: { multi_dim: { fluency: 1, adequacy: 4 } }, bypass: { single_dim: true } },
+          { annotator: 'kioleemg12', answers: { single_dim: 4, multi_dim: { fluency: 5, adequacy: 4 } } },
+          { annotator: 'tony0950127', answers: { single_dim: 4, multi_dim: { fluency: 5, adequacy: 4 } } },
+          { annotator: 'reviewer_lin', answers: { single_dim: 2, multi_dim: { fluency: 5, adequacy: 4 } } }
+        ]
+      };
+    }
     /* 目前的回合已結束，回饋才會開放；理由在 renderDryRunFeedback() 清空。 */
     if (context.demo.feedbackNoReason) {
       window.LabelSuiteTaskListData.tasks.forEach(function (task) {
@@ -1347,6 +1384,9 @@
         rowNumber: params.get('sim_row_number') === '1',
         feedbackNoReason: params.get('sim_feedback_no_reason') === '1',
         longText: params.get('sim_long_text') === '1',
+        people: params.get('sim_people') === '1',
+        notSubmitted: params.get('sim_not_submitted') === '1',
+        tagColors: params.get('sim_tag_colors') === '1',
         leadTimeUnknown: params.get('sim_lead_time') === 'unknown'
       }
     };
@@ -1482,7 +1522,7 @@
       return (
         item.searchId.toLowerCase().indexOf(query) !== -1 ||
         item.statusLabel.toLowerCase().indexOf(query) !== -1 ||
-        (item.annotator || '').toLowerCase().indexOf(query) !== -1 ||
+        (item.annotatorName || '').toLowerCase().indexOf(query) !== -1 ||
         item.completedAt.toLowerCase().indexOf(query) !== -1 ||
         item.summarySearchText.toLowerCase().indexOf(query) !== -1 ||
         item.searchText.toLowerCase().indexOf(query) !== -1
@@ -1676,7 +1716,7 @@
       default:
         text = String(answer);
     }
-    return text.length > 40 ? text.slice(0, 39) + '…' : text;
+    return firstCharacters(text, 40);
   }
 
   /* Dimension result tags color by deviation from the sample's
@@ -1739,7 +1779,7 @@
       var annotatorSpan = document.createElement('span');
       annotatorSpan.className = 'annotator-username';
       annotatorSpan.setAttribute('data-testid', 'list-review-annotator');
-      annotatorSpan.textContent = item.annotator;
+      annotatorSpan.textContent = item.annotatorName + (item.annotatorCode ? ' ' + item.annotatorCode : '');
 
       var statusSpan = document.createElement('span');
       statusSpan.className = 'status-badge ' + reviewUnitBadgeClass(item.status);
@@ -1783,7 +1823,8 @@
       tr.appendChild(makeTd(statsEl, 'reviewer-stats-cell'));
       tr.appendChild(makeTd(buildSummaryCell(
         context, item.recordId,
-        { annotatorId: item.annotator, reviewerId: context.identity.reviewerId })));
+        { annotatorId: item.annotator, reviewerId: context.identity.reviewerId },
+        item.ownPending || (item.arbiterEntry && !item.mine))));
       tr.appendChild(makeTd(actionsDiv));
 
       tbodyEl.appendChild(tr);
@@ -1831,6 +1872,9 @@
         var identity = { annotatorId: mockRow.annotator, reviewerId: context.identity.reviewerId };
         var status = data.getReviewUnitStatus(
           profile.id, context.runType, recordId, identity, profile.outputTypes) || REVIEW_UNIT_STATUS.PENDING;
+        if (DEMO_REVIEW === 'finalized') status = REVIEW_UNIT_STATUS.FINALIZED;
+        var person = window.LabelSuiteWorkspaceDemo.personParts(profile, mockRow.annotator,
+          mockRows.map(function (row) { return row.annotator; }), t('deletedAnnotator'));
         var submittedAt = data.getSampleSubmittedAt(
           profile.id, 'annotator', context.runType, recordId, identity);
         var ownPending = window.LabelSuiteOwnAnnotation.isPending(
@@ -1839,6 +1883,8 @@
         units.push(Object.assign(ownPending ? {} : { mockRow: mockRow, mockRows: mockRows, rowIdx: rowIdx }, {
           recordId: recordId,
           annotator: mockRow.annotator,
+          annotatorName: person.name,
+          annotatorCode: person.code,
           arbiterEntry: status === REVIEW_UNIT_STATUS.DISPUTED &&
             data.isArbiterCandidate(profile.id, context.runType, recordId, identity),
           ownPending: ownPending,
@@ -1895,7 +1941,8 @@
       mine[unit.sample_id + '\u0000' + unit.annotator_id] = true;
     });
     return units.filter(function (unit) {
-      return mine[unit.recordId + '\u0000' + unit.annotator] === true || unit.arbiterEntry ||
+      unit.mine = mine[unit.recordId + '\u0000' + unit.annotator] === true;
+      return unit.mine || unit.arbiterEntry ||
         window.LabelSuiteAnnotationWorkspaceData.isArbitrationSubmitted(
           context.taskId, context.runType, unit.recordId,
           { annotatorId: unit.annotator, reviewerId: reviewerId }, context.profile.outputTypes);
@@ -1908,9 +1955,9 @@
      reviewer acts. `at` is already sorted ascending by getSampleHistory, so
      the last element is the newest event.
 
-     Returns null when the sample has no events at all; the caller renders
-     the empty state from that, because a zero total and a 1970 date would
-     each be a false statement about a sample nobody has touched. */
+     Returns null when the sample has no events at all; the cell then stays
+     empty (#1338), because `-`, a zero total and a 1970 date would each be a
+     false statement about a sample nobody has touched. */
   function buildSampleSummary(context, recordId, identity) {
     var events = window.LabelSuiteAnnotationWorkspaceData.getSampleHistory(
       context.profile.id, context.runType, recordId, identity,
@@ -1956,25 +2003,20 @@
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
-  function buildSummaryCell(context, recordId, identity) {
+  /* `hideLeadTime`：可仲裁而不歸他的列，和自己還沒送出標記的列，沒有累計耗時那一行，也不寫「未知」（規格 04-01 第 59 條）。 */
+  function buildSummaryCell(context, recordId, identity, hideLeadTime) {
     var summary = buildSampleSummary(context, recordId, identity);
     var wrap = document.createElement('div');
     wrap.className = 'list-summary';
+    if (!summary) return wrap;
 
-    /* `read` is only called when there is a summary, so each line states its
-       value once instead of guarding the empty case a second time. */
     function line(testId, attrName, read) {
       var el = document.createElement('span');
       el.className = 'list-summary-line';
       el.setAttribute('data-testid', testId);
-      if (summary) {
-        var value = read(summary, el);
-        el.textContent = value[0];
-        el.setAttribute(attrName, value[1]);
-      } else {
-        el.textContent = '-';
-        el.setAttribute('data-empty', 'true');
-      }
+      var value = read(summary, el);
+      el.textContent = value[0];
+      el.setAttribute(attrName, value[1]);
       wrap.appendChild(el);
     }
 
@@ -1991,7 +2033,7 @@
     line('list-summary-last-activity', 'data-at', function (s) { return [formatActivityAt(s.at), s.at]; });
     /* FR-088 visibility: no annotator-facing path may carry a duration, so
        the annotator view omits the element rather than blanking it. */
-    if (context.role === 'reviewer') {
+    if (context.role === 'reviewer' && !hideLeadTime) {
       line('list-summary-lead-time', 'data-lead-time-ms', function (s) {
         return [
           window.LabelSuiteAnnotationHistory.formatLeadTime(s.totalLeadMs, CURRENT_LANG),
@@ -2223,6 +2265,18 @@
      the list gives no way to reach them). This note makes that specific
      gap explicit and links straight into each such sample's workspace,
      which already renders the correct empty state (issue singyichen/label-suite#307). */
+  var NOT_SUBMITTED_PAGE_SIZE = 20;
+  var NOT_SUBMITTED_SHOWN = NOT_SUBMITTED_PAGE_SIZE;
+
+  /* 沒有任何標記員送出的樣本，依清單順序；標記作業全部被排除的不算（規格 04-01 第 35 條）。 */
+  function listNotSubmittedItems(context) {
+    var skipped = {};
+    buildAllReviewUnitRows(context).forEach(function (unit) { skipped[unit.recordId] = true; });
+    (window.LabelSuiteTaskDetailData.profiles[context.taskId].excludedSampleIds || [])
+      .forEach(function (sampleId) { skipped[sampleId] = true; });
+    return listRunItems(context).filter(function (runItem) { return !skipped[runItem.sampleId]; });
+  }
+
   function renderNotSubmittedNote(context, profile) {
     var noteEl = document.getElementById('taskInfoNotSubmittedNote');
     if (!noteEl) return;
@@ -2233,13 +2287,7 @@
       return;
     }
 
-    var recordIdsWithUnits = {};
-    buildAllReviewUnitRows(context).forEach(function (unit) {
-      recordIdsWithUnits[unit.recordId] = true;
-    });
-    var notSubmittedItems = listRunItems(context)
-      .filter(function (runItem) { return !recordIdsWithUnits[runItem.sampleId]; });
-
+    var notSubmittedItems = listNotSubmittedItems(context);
     if (notSubmittedItems.length === 0) {
       noteEl.classList.add('hidden');
       return;
@@ -2250,7 +2298,7 @@
     textSpan.textContent = t('notSubmittedNoteTpl', { count: notSubmittedItems.length });
     noteEl.appendChild(textSpan);
 
-    notSubmittedItems.forEach(function (runItem) {
+    notSubmittedItems.slice(0, NOT_SUBMITTED_SHOWN).forEach(function (runItem) {
       var entryBtn = document.createElement('button');
       entryBtn.type = 'button';
       entryBtn.className = 'mini-btn';
@@ -2263,6 +2311,21 @@
       });
       noteEl.appendChild(entryBtn);
     });
+
+    /* 一次 20 個，按「顯示更多」再列 20 個；焦點移到新列出的第一個（同 renderFeedbackRows）。 */
+    if (NOT_SUBMITTED_SHOWN >= notSubmittedItems.length) return;
+    var moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'btn btn-secondary slim not-submitted-more';
+    moreBtn.setAttribute('data-testid', 'list-not-submitted-more');
+    moreBtn.textContent = t('showMore');
+    moreBtn.addEventListener('click', function () {
+      var from = NOT_SUBMITTED_SHOWN;
+      NOT_SUBMITTED_SHOWN += NOT_SUBMITTED_PAGE_SIZE;
+      renderNotSubmittedNote(context, profile);
+      noteEl.querySelectorAll('[data-testid="list-not-submitted-entry"]')[from].focus();
+    });
+    noteEl.appendChild(moreBtn);
   }
 
   function renderTaskInfo(context, profile) {
@@ -2291,13 +2354,14 @@
     /* 審核覆蓋率 100% is not "done": a covered unit may still be awaiting
        quorum, modified or disputed, so only a fully finalized task counts
        as completed for a reviewer (issue singyichen/label-suite#310/singyichen/label-suite#450).
-       #1273：一個審核單位都沒有不是「都定稿了」，徽章是「進行中」。 */
+       #1273：一個審核單位都沒有不是「都定稿了」，徽章是「進行中」。
+       還有標記沒送出時也是「進行中」（規格 04-01 第 47 條，Q62）；示範資料只看得出整筆沒有人送出的。 */
     var stats = findAssignmentStats(profile.id, context.role);
     var ownProgress = reviewSummary
       ? null
       : annotatorProgress(profile, context.runType, context.identity, stats);
     var isCompleted = reviewSummary
-      ? reviewSummary.total > 0 && reviewSummary.unfinalized === 0
+      ? reviewSummary.total > 0 && reviewSummary.unfinalized === 0 && listNotSubmittedItems(context).length === 0
       : ownProgress.allSubmitted;
 
     /* Count follows the materialized run context when the profile declares
@@ -2582,7 +2646,7 @@
     more.type = 'button';
     more.className = 'btn btn-secondary slim dry-run-feedback-more';
     more.setAttribute('data-testid', 'ws-dry-run-feedback-more');
-    more.textContent = t('dryRunFeedbackShowMore');
+    more.textContent = t('showMore');
     function add(from) {
       group.rows.slice(from, shown).forEach(function (row) { body.insertBefore(buildFeedbackRow(profile, row), more); });
       more.classList.toggle('hidden', shown >= group.rows.length);
