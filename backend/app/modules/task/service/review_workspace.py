@@ -25,7 +25,11 @@ from app.modules.task.errors import ReviewOwnItemPendingError
 from app.modules.task.item_summary import RunItem
 from app.modules.task.output_settings import OutputSettingsCatalog
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
-from app.modules.task.repository import AnnotationTaskRepository, AnnotationTaskRow
+from app.modules.task.repository import (
+    AnnotationTaskRepository,
+    AnnotationTaskRow,
+    ReviewUnitRow,
+)
 from app.modules.task.repository.review_guidelines import (
     GroupGuideline,
     ReviewGuidelineRepository,
@@ -44,6 +48,7 @@ from app.modules.task.schemas.review_workspace import (
     ReviewCurrentUnitData,
     ReviewGuidelineGroupData,
     ReviewWorkspaceData,
+    ReviewWorkspaceSampleData,
     ReviewWorkspaceUnitContentData,
     ReviewWorkspaceUnitData,
 )
@@ -187,12 +192,84 @@ class ReviewWorkspaceService:
     async def units(
         self, grant: AccessGrant, run_type: RunType, limit: int, offset: int, locale: str
     ) -> PaginatedResponse[ReviewWorkspaceUnitData]:
-        """Return one page of the left column.
+        """Return one page of the left column, in list order.
+
+        Args:
+            grant: The grant of a reviewer.
+            run_type: The stage; empty when it has not started.
+            limit: The page size, at most 100.
+            offset: How many of the caller's units to skip; past the end the page is empty.
+            locale: The request's language, for the counts in a summary.
 
         Raises:
-            NotFoundError: There is nothing to read yet.
+            NotFoundError: The task or the role cannot be seen any more.
+            ValueError: The grant names no task or no acting role.
+            Exception: Whatever a read raises, unchanged.
         """
-        raise NotFoundError
+        total, rows = 0, list[ReviewWorkspaceUnitData]()
+        async with read_snapshot(self._db):
+            row = await find_granted_task(self._tasks, grant)
+            run_id = row.run_id(run_type)
+            if run_id is not None:
+                viewer = await self._viewers.viewer(
+                    row.task_id, grant.principal.user_id, row.membership_id
+                )
+                total = (await self._shares.counts(viewer, run_id)).units
+                if offset < total:
+                    found = await self._shares.page(viewer, row.task_id, run_id, limit, offset)
+                    rows = await self._rows(row, run_id, viewer, found, offset, locale)
+        return PaginatedResponse[ReviewWorkspaceUnitData](
+            items=rows, total=total, limit=limit, offset=offset
+        )
+
+    async def _rows(
+        self,
+        row: AnnotationTaskRow,
+        run_id: uuid.UUID,
+        viewer: ReviewViewer,
+        units: Sequence[ReviewUnitRow],
+        offset: int,
+        locale: str,
+    ) -> list[ReviewWorkspaceUnitData]:
+        """Return the rows of a page; how many statements that takes does not depend on it."""
+        items = {
+            each.dataset_item_id: RunItem(each.dataset_item_id, each.list_position)
+            for each in units
+        }
+        per_item = await self._shares.units_per_item(viewer, run_id, items)
+        owed = await self._viewers.own_open_items(run_id, viewer.user_id, items)
+        names = await annotator_names(self._db, await self._items.submitters(run_id, items))
+        headers = await self._texts.unit_headers(
+            frozen_settings(row),
+            list(items.values()),
+            locale,
+            named=await self._is_named(row, [each.assignment_id for each in units]),
+        )
+        samples = {
+            item_id: ReviewWorkspaceSampleData(
+                dataset_item_id=item_id,
+                sample_id=headers[item_id].label,
+                unit_count=per_item[item_id],
+                summary=headers[item_id].summary.text,
+                turn_count=headers[item_id].summary.turn_count,
+                speaker_count=headers[item_id].summary.speaker_count,
+            )
+            for item_id in items
+        }
+        return [
+            ReviewWorkspaceUnitData(
+                unit_id=each.assignment_id,
+                position=position,
+                annotator=_annotator(
+                    each.annotator_membership_id,
+                    names[each.dataset_item_id, each.annotator_membership_id],
+                ),
+                state=each.state,
+                blocked=each.dataset_item_id in owed,
+                sample=samples[each.dataset_item_id],
+            )
+            for position, each in enumerate(units, start=offset + 1)
+        ]
 
     async def unit(
         self, grant: AccessGrant, run_type: RunType, unit_id: str
