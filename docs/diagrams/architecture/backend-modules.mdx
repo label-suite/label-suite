@@ -4864,7 +4864,7 @@ sequenceDiagram
 - **決策草稿**：每一個決策記它看的那一種答案的指紋，標記員改過的那一種不還原。全部的拒絕先以只讀決定，通過才開寫入的交易、鎖單位並再查一次，所以從等待的長短看不出有沒有人在動；不鎖名額，所以不擋標記員送出。不更新最後活動、不寫歷程，別人看不出他有動作。
 - **受審的答案**：只經 `reviewed_answer` 讀已送出的那一份；看的是哪一版只給雜湊，看不出標記員存過幾次。
 - **差異比對**：純函式 `answer_diff.py`，合併鍵用 `answer_values.py` 的 `merge_key`；只看登錄的形狀，和前端跑同一份案例檔。
-- **純關係任務的實體**：純函式 `review_entities.py`，合起標記員看得到的、他送出的與設定宣告的；宣告的欄位用途要是輸入或背景參考。任務有實體辨識時不讀任何宣告欄位。
+- **純關係任務的實體**：純函式 `review_entities.py`，合起標記員看得到的、他送出的與設定宣告的；宣告的欄位用途要是輸入或背景參考。任務有實體辨識時不讀任何宣告欄位。沒有位置的名稱由 `name_search.py` 一次走完題目就全部找到（Aho-Corasick），不管名稱有多少、開頭或結尾像不像，工作量只跟題目與名稱的總長度走。
 - **標記員的姓名**：同一筆有同名時加短碼，由帳號識別碼算出、不存；已刪除的帳號用刪除短碼。
 
 | 層 | 檔案 | 做什麼 |
@@ -4872,7 +4872,7 @@ sequenceDiagram
 | Router | `router/review_workspace.py` | 五個端點 |
 | Service | `service/review_workspace.py`、`service/review_unit_reader.py`、`service/review_drafts.py`、`service/review_viewer.py` | 外框與左欄；一個單位的內容；存決策草稿；檢視者的事實與分支 |
 | Service | `service/reviewed_answer.py`、`service/review_guideline.py`、`service/workspace_parts.py` | 受審的答案；兩組說明；兩種角色共用的回應組裝 |
-| 純函式 | `review_branch.py`、`answer_diff.py`、`review_entities.py`、`decision_payload.py` | 見上 |
+| 純函式 | `review_branch.py`、`answer_diff.py`、`review_entities.py`、`name_search.py`、`decision_payload.py` | 見上 |
 | Repository | `repository/reviewer_share.py`、`repository/review_viewers.py`、`repository/review_guidelines.py`、`repository/review_drafts.py` | 他那一份單位；自己還沒送出的與同一筆的標記員；兩組說明；本人的草稿 |
 | 跨模組 | `account` 的 `service/account_codes.py` | 由帳號識別碼算出的短碼；刪除短碼用同一組字元 |
 

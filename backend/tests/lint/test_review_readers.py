@@ -121,6 +121,7 @@ def test_the_files_behind_the_review_are_found() -> None:
         "repository/search_texts.py",
         "review_branch.py",
         "review_entities.py",
+        "name_search.py",
         "service/member_directory.py",
         "service/review_facts.py",
         "service/workspace_parts.py",
