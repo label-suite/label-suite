@@ -969,7 +969,7 @@ describe("C8: the e2e checks that run once", () => {
   });
 
   test("no part repeats them", () => {
-    assert.doesNotMatch(JSON.stringify(job("e2e-parts")), /test:static|node --test|--list/);
+    assert.doesNotMatch(JSON.stringify(job("e2e-parts")), /test:static|node --test/);
   });
 
   test("leaves the opt-in sample task stack test out of CI", () => {
@@ -985,19 +985,21 @@ describe("C8: the e2e checks that run once", () => {
 });
 
 describe("C8: the e2e parts (issue #1165)", () => {
-  const JOURNEYS = /\bpnpm --filter e2e test \$\{\{ matrix\.select \}\}/;
+  const JOURNEYS =
+    /^mapfile -t files < "\$RUNNER_TEMP\/part-files\.txt"\npnpm --filter e2e test --project=\$\{\{ matrix\.project \}\} "\$\{files\[@\]\}" /;
+  const SELECT =
+    /^pnpm --filter e2e exec playwright test --list --reporter=json\nnode scripts\/e2e-test-parts\.mjs select \$\{\{ matrix\.project \}\} \$\{\{ matrix\.split \}\} "\$PLAYWRIGHT_JSON_OUTPUT_FILE" "\$RUNNER_TEMP\/part-files\.txt"\s*$/;
 
-  test("are six shards of the chromium project and one part with the matrix projects", () => {
-    // --shard splits only the projects named on the command line, so each shard names chromium
-    // alone. matrix-corrupt is the last of the chained matrix projects and pulls in the others.
+  test("are the chromium project in six by spec file and one part with the matrix projects", () => {
+    // A list of files limits only the project named on the command line. matrix-corrupt is the last of the chained matrix projects and pulls in the others.
     assert.deepEqual(job("e2e-parts").strategy.matrix.include, [
-      { part: 1, select: "--project=chromium --shard=1/6" },
-      { part: 2, select: "--project=chromium --shard=2/6" },
-      { part: 3, select: "--project=chromium --shard=3/6" },
-      { part: 4, select: "--project=chromium --shard=4/6" },
-      { part: 5, select: "--project=chromium --shard=5/6" },
-      { part: 6, select: "--project=chromium --shard=6/6" },
-      { part: "matrix", select: "--project=matrix-corrupt", without_chromium: "true" },
+      { part: 1, project: "chromium", split: "1 6" },
+      { part: 2, project: "chromium", split: "2 6" },
+      { part: 3, project: "chromium", split: "3 6" },
+      { part: 4, project: "chromium", split: "4 6" },
+      { part: 5, project: "chromium", split: "5 6" },
+      { part: 6, project: "chromium", split: "6 6" },
+      { part: "matrix", project: "matrix-corrupt", split: "1 1", without_chromium: "true" },
     ]);
   });
 
@@ -1017,6 +1019,7 @@ describe("C8: the e2e parts (issue #1165)", () => {
       requireStep("e2e-parts", /\bpnpm install --frozen-lockfile\b/),
       sync,
       requireStep("e2e-parts", /\bplaywright install --with-deps chromium\b/),
+      requireStep("e2e-parts", SELECT),
       requireStep("e2e-parts", JOURNEYS),
     ];
     assert.deepEqual(
@@ -1024,6 +1027,18 @@ describe("C8: the e2e parts (issue #1165)", () => {
       [...order].sort((a, b) => a - b),
     );
     assert.match(job("e2e-parts").steps[sync].run, /\bcd backend\b/);
+  });
+
+  test("the files come from the config's own list, read the way the journeys run", () => {
+    const { steps } = job("e2e-parts");
+    const select = steps[requireStep("e2e-parts", SELECT)];
+    const journeys = steps[requireStep("e2e-parts", JOURNEYS)];
+    assert.equal(select.env.E2E_WITHOUT_CHROMIUM, journeys.env.E2E_WITHOUT_CHROMIUM);
+    assert.notEqual(
+      select.env.PLAYWRIGHT_JSON_OUTPUT_FILE,
+      journeys.env.PLAYWRIGHT_JSON_OUTPUT_FILE,
+    );
+    assert.doesNotMatch(JSON.stringify(steps), /--shard/);
   });
 
   test("the journeys step writes the JSON report the e2e job counts", () => {
@@ -2267,6 +2282,7 @@ describe("C9: scripts-tests", () => {
     "ci-changed-paths",
     "check",
     "dev",
+    "e2e-test-parts",
     "ci-workflow",
     "compare-prototype-impl",
     "compare-prototype-styles",

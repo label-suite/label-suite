@@ -144,7 +144,7 @@ updatedAt: '2026-11-28'
 | job | 做什麼 | 上限 |
 | :--- | :--- | :--- |
 | `e2e-checks` | 只跑一次的靜態檢查、樣式比對與範例任務的瀏覽器測試，並列出全部測試的清單 | 25 分鐘 |
-| `e2e (1)`～`e2e (6)` | `chromium` 專案以 `--shard` 分成六份 | 各 60 分鐘 |
+| `e2e (1)`～`e2e (6)` | `chromium` 專案依 spec 檔的實測耗時分成六份 | 各 60 分鐘 |
 | `e2e (matrix)` | 會改全域權限矩陣的三個專案，依原順序一個接一個跑 | 40 分鐘 |
 | `e2e` | 彙總：前兩類 job 的結果，加上 `scripts/check-e2e-parts.mjs` 的比對 | 5 分鐘 |
 
@@ -161,7 +161,10 @@ updatedAt: '2026-11-28'
 | 整次執行被取消 | 失敗（條件用 `always()`，因為略過會被當成通過） |
 | 全部成功，但有測試沒有任何一份跑到、被標 skip、同時在兩份跑（`setup` 除外），跑了清單以外的測試，或某一份沒有跑 `setup` | 失敗，列出測試名稱 |
 
-- `--shard` 只切指令點名的專案，它依賴的專案每一份都會整個跑，所以六份都只點名 `chromium`
+- **分配**：每一份先以 `playwright test --list` 從設定檔取得 `chromium` 的 spec 檔，再由 `scripts/e2e-test-parts.mjs select` 算出同一個結果：由重到輕，依序放進目前最輕的一份（與後端測試共用 `split`）。檔案不拆開。不用 `--shard`，因為它只讓各份的測試數相同，較慢的標記作業旅程會集中在同一份
+- **權重**：在 `e2e/part-weights.json`，每個 spec 檔列出實測秒數；不在清單上的新檔以 `others`（平均）計算，不必登記。權重只影響平衡，不影響跑哪些測試；少跑或重複跑的測試由彙總的比對擋下
+- **更新權重**：最慢的一份明顯多於其他份時，在一次全綠的執行後一天內執行 `gh run download <執行編號> -p 'e2e-ran-*' -D <目錄>`（這些 artifact 只留一天），再執行 `node scripts/e2e-test-parts.mjs weigh chromium <目錄>`，以輸出取代 `e2e/part-weights.json`
+- 檔案清單只限制指令點名的專案，它依賴的專案每一份都會整個跑，所以每一份都有 `setup`
 - `e2e (matrix)` 點名最後一個專案 `matrix-corrupt`，前兩個由相依順序帶出；`E2E_WITHOUT_CHROMIUM=true` 讓它們接在 `setup` 之後，不必先跑 `chromium`。這個變數只有這一份設，本機不設時仍是一次跑完全部、順序不變，兩種順序由 `e2e/static/playwright-projects.test.mjs` 檢查
 - 新增專案時，要讓某一份跑到它，否則 `e2e` 會因為清單對不上而失敗
 
@@ -209,7 +212,7 @@ updatedAt: '2026-11-28'
 | 全域觸發（全部都跑） | `.github/**`、lockfile、根目錄的 `package.json` 與 `pnpm-workspace.yaml`、`backend/pyproject.toml`、Prettier 與 lint-staged 設定、兩份覆蓋率基準、`scripts/ci-changed-paths.mjs`、`scripts/ci-backend-inputs.mjs`、`.nvmrc`、根目錄的 `.gitignore` |
 | `backend-sqlite`、`backend-postgres`（含各份）、`backend-redis` | `backend/**`、`frontend/src/lib/i18n/locales/**`、覆蓋率與 skip 的三支檢查腳本、`scripts/backend-test-parts.mjs`，以及根目錄的 Python 工具設定檔（`pyproject.toml`、`ruff.toml`、`mypy.ini`、`setup.cfg`、`pytest.ini`、`uv.toml`、`.python-version` 等，目前都不存在） |
 | `frontend`、`coverage` | `backend/**`、`frontend/**`、`design/system/tokens/**`，以及同樣四支腳本與根目錄的 Python 工具設定檔（涵蓋後端群組的每條路徑，`coverage` 才不會在只跑後端時被略過） |
-| `e2e-checks`、`e2e (<份>)`、`e2e` | 同上，另加 `e2e/**`、樣式比對的兩支腳本、它們的瀏覽器測試與 `scripts/serve-prototype.mjs`，以及 `scripts/check-e2e-parts.mjs` |
+| `e2e-checks`、`e2e (<份>)`、`e2e` | 同上，另加 `e2e/**`、樣式比對的兩支腳本、它們的瀏覽器測試與 `scripts/serve-prototype.mjs`，以及 `scripts/check-e2e-parts.mjs` 與 `scripts/e2e-test-parts.mjs` |
 | `api-contract` | `backend/**`、`frontend/src/api/**`、`frontend/orval.config.ts`、`frontend/package.json`、`docs/diagrams/architecture/api.openapi.json` |
 | `docs-site` | `docs/**`、`.notecraft/**`、`design/**` |
 | `scripts-tests`、`scripts-tests-windows` | `scripts/**` |
@@ -423,6 +426,7 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | `chromium` 的六份改依每個 spec 檔的實測耗時分配，權重簽入 `e2e/part-weights.json`；後端分份權重依只有 PostgreSQL 統計覆蓋率之後的實跑重算（[§H7](#h7-ci重跑必要檢查)） | 以 `--shard` 依測試數分：標記作業旅程集中在 `e2e (2)`，該份 36 分鐘，其他份 15 到 20 分鐘 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-28 | `backend-sqlite` 各份不統計覆蓋率，通過紀錄只存 JUnit 報告；SQLite 輪改為兩份、PostgreSQL 輪改為六份，分份權重依測試資料庫改為複製之後的實跑重算（[§H7](#h7-ci重跑必要檢查)） | 兩個資料庫輪各四份，都統計並存下覆蓋率檔；權重是 2026-12-22 的實跑 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-28 | 兩個資料庫輪與 `chromium` 的每一份，上限由 40 分鐘改為 60 分鐘；`frontend` 由 15 分鐘改為 30 分鐘（[§H7](#h7-ci重跑必要檢查)） | 40 與 15 分鐘：有一份後端跑了 39 分 46 秒才通過，前端有兩次全部通過卻在最後被切斷 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-24 | `chromium` 專案的 E2E 由四份改為六份（`e2e (1)`～`e2e (6)`），每份上限仍 40 分鐘（[§H7](#h7-ci重跑必要檢查)） | 四份：2026-12-24 實測各份 21、25、21 與約 30 分鐘，之後還會有更多旅程 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
