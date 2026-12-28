@@ -55,7 +55,7 @@
 
 ## 6. 整合檢查
 
-- [ ] 6.1 把 `origin/main` 合進分支，共用檔案照 5.1 處理；在對方那邊有意義上的不同時停下來回報。跑「後端檢查」、「前端檢查」、`pnpm check:specs`、`pnpm exec openspec validate user-list-controls --strict`；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案（前置的單還沒合併時，以它們的分支比）；`uv.lock`、`pnpm-lock.yaml` 沒有因本單改變。完整的測試以 PR 的 CI 確認（等 5.4、5.5、5.6） [@frontend-developer]
+- [ ] 6.1 把 `origin/main` 合進分支，共用檔案照 5.1 處理；在對方那邊有意義上的不同時停下來回報。跑「後端檢查」、「前端檢查」、`pnpm check:specs`、`pnpm exec openspec validate user-list-controls --strict`；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案（前置的單還沒合併時，以它們的分支比）；`uv.lock`、`pnpm-lock.yaml` 沒有因本單改變。完整的測試以 PR 的 CI 確認（等 5.4、5.5、5.6）（留著：由主 session 在合併前以 pull request 的 CI 確認） [@frontend-developer]
 
 ## Workflow follow-up
 
