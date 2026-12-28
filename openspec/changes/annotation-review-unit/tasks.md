@@ -4,16 +4,16 @@
 
 ## 怎麼分工
 
-| 線   | 群組    | 只改這些                                                                                                                                    | 什麼時候開始                      |
-| :--- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------- |
-| 後端 | 1       | 契約：`backend/`、`openapi.json`、`frontend/src/api/generated/`                                                                             | 先做；提交之後兩半才開始          |
-| 後端 | 2、3、4 | `backend/`、`docs/diagrams/`（`frontend-routes.mdx` 除外）、`scripts/`、`critical-coverage.json` 的後端清單                                 | 群組 1 之後，依序                 |
-| 前端 | 5、6、7 | `frontend/src/`（`api/generated/` 除外）、`design/system/`（原型與 token 除外）、`frontend-routes.mdx`、`critical-coverage.json` 的前端清單 | 群組 1 之後，依序；**和後端同時** |
-|      | 8       | 關卡，不改功能                                                                                                                              | 2 到 7 都完成之後                 |
-| 前端 | 9、10   | `e2e/`、本 change 的 `style-map.json` 與 `ui-design.md` 的數值，與審查要修的前端                                                            | 關卡 8.1 通過之後，依序           |
-|      | 11      | 不改功能，只檢查                                                                                                                            | 全部完成後                        |
+| 線   | 群組    | 只改這些                                                                                                                                    | 什麼時候開始            |
+| :--- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------- |
+| 後端 | 1       | 契約：`backend/`、`openapi.json`、`frontend/src/api/generated/`                                                                             | 先做                    |
+| 後端 | 2、3、4 | `backend/`、`docs/diagrams/`（`frontend-routes.mdx` 除外）、`scripts/`、`critical-coverage.json` 的後端清單                                 | 群組 1 之後，依序       |
+| 前端 | 5、6、7 | `frontend/src/`（`api/generated/` 除外）、`design/system/`（原型與 token 除外）、`frontend-routes.mdx`、`critical-coverage.json` 的前端清單 | 群組 4 完成之後，依序   |
+|      | 8       | 關卡，不改功能                                                                                                                              | 2 到 7 都完成之後       |
+| 前端 | 9、10   | `e2e/`、本 change 的 `style-map.json` 與 `ui-design.md` 的數值，與審查要修的前端                                                            | 關卡 8.1 通過之後，依序 |
+|      | 11      | 不改功能，只檢查                                                                                                                            | 全部完成後              |
 
-一個 worktree，同時最多一位後端與一位前端。各自以路徑 `git add`，不同時提交，不用 `git stash`。每個 task 的檢查通過就提交一次。**契約要改時兩邊都停**：後端改 `api-contract.md` 並重新產生，提交之後前端再接。
+一個 worktree，**同時只有一位**，照群組的編號做（`AGENTS.md` §SDD Workflow）。以路徑 `git add`，不用 `git stash`。每個 task 的檢查通過就提交一次。前端做到一半發現契約要改時停下來：後端改 `api-contract.md`、程式並重新產生，提交之後前端再接。
 
 共同約定：
 
@@ -31,13 +31,13 @@
 - 讀內容的檔案寫好的那個 task 就加進 `critical-coverage.json` 的 `answer-isolation`；漏列時 `BT/lint/test_answer_isolation_paths.py` 會失敗
 - 假資料的記號用 `CANARY-` 開頭。不在 worktree 建置文件站，文件只跑 `pnpm check:specs`
 
-## 1. 契約先定（兩半開始之前）
+## 1. 契約先定
 
 - [ ] 1.1 併入最新的 `origin/main`，只看 `ea02d6192` 之後的變動（規劃在 2026-12-28 已照那一版對過）：規格 04-02、04-01、07-01 的 75 列；`specs/` 的 MODIFIED 和 `openspec/specs/` 逐條比；sd §分層與類別「沿用、不改」的函式還在。把「相同／不同」寫進 issue #1228；不同就停下回報，不自己轉接。驗證：`pnpm exec openspec validate annotation-review-unit --strict`；`cd backend && uv run alembic heads` 只有一個，本單不動它 [@backend-developer]
 - [ ] 1.2 五個端點的型別、授權與錯誤：`TK/schemas/review_workspace.py`、`TK/router/review_workspace.py`、`TK/router/common.py` 的 `REVIEW_GRANT`、`TK/errors.py` 的三個 `409` 與兩種語言的訊息；body 授權之後才以 `read_json_body` 讀，上限 256 KiB，超過用現有的 `AnnotationRequestTooLargeError`。service 先只丟 `NotFoundError`，不丟 `NotImplementedError`，外洩掃描才跑得完。先寫失敗的 `IT/test_review_authorization.py`：「每一種進不來的人」與 `422`、`413` 的形狀；`BT/unit/task/test_review_schemas.py` 鎖住五個回應的欄位、可不可以是空值，並確認標記員的回應沒有多欄位。同一次把五個 `operationId` 登記進 `BT/support/leak_calls.py`（路徑的作用角色依操作換成 `reviewer`，`Target` 多一個單位）。接著 `pnpm api:sync`，產生的契約與型別一起提交，逐欄核對 `api-contract.md`。驗證：以上兩輪；`BT/integration/test_dataset_leak_scan.py` 兩輪；`cd backend && uv run pytest tests/unit/test_openapi.py tests/unit/test_openapi_components.py tests/unit/test_openapi_tags.py`；`pnpm --filter frontend typecheck`；「後端檢查」（D1、D11） [@backend-developer]
 - [ ] 1.3 兩邊共用的差異比對案例 `BT/contracts/answer_diff_cases.json`：一例給形狀、兩份作答、各段或各則文字、期望的差異項與它的文字；含每一種作答形狀、項目對、對話串、沒有位置、😀、只換順序、兩邊無法判定。先寫失敗的 `BT/unit/task/test_answer_diff_cases.py`：每一份作答都過得了 `check_answer_payload`、少一種形狀就失敗。驗證：該檔與「後端檢查」（D5；等 1.2） [@backend-developer]
 
-## 2. 後端：不讀資料庫的規則（和群組 5 到 7 同時）
+## 2. 後端：不讀資料庫的規則
 
 - [ ] 2.1 差異比對：`TK/answer_diff.py`，合併鍵用 `TK/answer_values.py` 現有的 `merge_key`、`answer_entries`，不另寫；`TK/answer_revision.py` 加 `review_revision`。先寫失敗的 `BT/unit/task/test_answer_diff.py`：`[04-02-S218]`、`[04-02-S219]`、`[04-02-S294]`、`[04-02-S295]`、`[04-02-S296]`、`[04-02-S305]`、`[04-02-S333]`、`[04-02-S334]`、`[04-02-S335]`、`[04-02-S336]`、`[04-02-S352]`、`[04-02-S353]`、「只換順序是相同」「無法判定的比法」「虛構的輸出類型照樣比」；指紋和順序無關、改了無法判定的理由會變；`BT/unit/task/test_answer_revision.py` 加「雜湊看不出版本」。驗證：以上、現有的 `BT/unit/task/test_answer_values.py`（不改）；「後端檢查」（D5、D10） [@backend-developer]
 - [ ] 2.2 六個分支與草稿的內容：`TK/review_branch.py`、`TK/decision_payload.py`。先寫失敗的 `BT/unit/task/test_review_branch.py`：「判斷的順序」走遍每一種組合、重新加入的人落在未指派、可以審而狀態不是待審時丟錯；`BT/unit/task/test_decision_payload.py`：只還原指紋相符的、個數、取消的不在裡面、看不懂的舊內容不還原也不報錯。`BT/support/review_units.py` 的 `add_review_draft` 改用真的形狀。驗證：以上與用到它的 `IT/test_review_draft_release.py`、`test_review_assignment_isolation.py` 兩輪；「後端檢查」（D4、D6；等 2.1） [@backend-developer]
@@ -49,15 +49,15 @@
 - [ ] 3.2 他是誰、標記員怎麼稱呼：`TK/repository/review_viewers.py`、`TK/service/review_viewer.py`、`TK/service/member_directory.py` 的 `annotator_names`、`backend/app/modules/account/service/member_accounts.py` 的 `code` 屬性。先寫失敗的 `IT/test_review_viewer.py`：在不在名冊、是不是仲裁者、帳號審過、重新加入的人、自己還沒送出的那幾筆（沒動過、只存草稿、已送出、被排除、別的回合），並和 `HistoryRepository.units_of_items` 的 `open_work` 逐例相同；`IT/test_review_annotator_names.py`：「四種標記員」的資料面、使用中的短碼每次相同、和刪除之後的不同。驗證：兩輪；帳號模組既有的測試不改；「後端檢查」（Q3；等 3.1） [@backend-developer]
 - [ ] 3.3 他那一份：`TK/repository/reviewer_share.py`，順序只用 `review_units`。先寫失敗的 `IT/test_reviewer_share.py`：「只列三種單位」、一頁、排第幾、第一個能開的、筆數與已送出、一筆在左欄幾列、被排除的不算、分頁的邊界。驗證：兩輪；「後端檢查」（sd §左欄有哪些；等 3.2） [@backend-developer]
 - [ ] 3.4 外框：`TK/service/review_workspace.py` 的 `open`、`TK/repository/review_guidelines.py`、`TK/service/item_texts.py` 的 `unit_headers`。用 `id` 還是列號取自 `SearchTextRepository.named_by_id`。先寫失敗的 `IT/test_review_workspace_open.py`：「網址的每一種」「一個單位都沒有」、每一個都要先送出自己的、「有一筆的 id 不能用」、沒有準備好的顯示列號、兩組說明、筆數與已送出。每一種都斷言先送出自己的在找標記員之前。驗證：兩輪；`IT/test_annotation_item_*.py` 不改；「後端檢查」（D2、D7；等 3.3） [@backend-developer]
-- [ ] 3.5 左欄：`ReviewWorkspaceService.units`。先寫失敗的 `IT/test_review_workspace_units.py`：分組跨頁、每一組的人數不隨頁變、停用的列照列而且沒有答案、三種單位都在、筆數等於外框的、對話串的則數與人數、查詢次數固定。驗證：兩輪；「後端檢查」（等 3.4） [@backend-developer]
+- [ ] 3.5 左欄：`ReviewWorkspaceService.units`。先寫失敗的 `IT/test_review_workspace_units.py`：分組跨頁、每一組的人數不隨頁變、「停用的列只有該有的」（鎖住恰好有哪些鍵）、三種單位都在、筆數等於外框的、對話串的則數與人數、查詢次數固定。驗證：兩輪；「後端檢查」（等 3.4） [@backend-developer]
 - [ ] 3.6 一個單位：`ReviewWorkspaceService.unit`、`TK/service/reviewed_answer.py`、`TK/repository/annotation_work.py` 的 `submitted_record`、`TK/repository/review_drafts.py` 的 `find`、`TK/service/item_texts.py` 的 `declared_values`。先寫失敗的 `IT/test_review_workspace_unit.py`：「每一種畫面拿得到的」「記號看不出改過幾次」「自己標的那一筆歸自己審」「對話串一則一則給」「標記員還沒送出的內容不給」「讀到一半有人動作」；`IT/test_review_entities_sources.py`，都經真的匯入與路由：「三處合起來給一份實體」（四種）「宣告的實體在兩段都找到」「宣告的實體兩段都找不到」「宣告的實體只在一段找到」「對話串裡出現好幾次的不猜」「有實體辨識時不讀宣告的欄位」（監聽送往資料庫的參數）。驗證：兩輪；「後端檢查」（D6、D10；等 3.5） [@backend-developer]
-- [ ] 3.7 存草稿：`TK/service/review_drafts.py`、`TK/repository/review_drafts.py` 的 `save`，步驟照 sd §存一次，鎖住單位是寫入那個交易的第一句，它的結果到先送出自己的之後才看。先寫失敗的 `IT/test_review_drafts.py`：存、改理由、「取消也存得下來」「每一種不能存的單位」「重送同一份不算衝突」「換人又換回來後舊的記號無效」、只有改過的那一種不還原而且個數是 1、500 與 501 個字、落單的代理字元、內容相同不多寫。驗證：兩輪；`BT/lint/test_review_draft_access.py` 不放寬；「後端檢查」（D3、D4；等 3.6） [@backend-developer]
+- [ ] 3.7 存草稿：`TK/service/review_drafts.py`、`TK/repository/review_drafts.py` 的 `save`，步驟照 sd §存一次：四種拒絕先以只讀決定，再開寫入的交易，`lock_unit` 是它的第一句，鎖住之後以同一組函式再查一次。先寫失敗的 `IT/test_review_drafts.py`：存、改理由、「取消也存得下來」「每一種不能存的單位」「重送同一份不算衝突」「換人又換回來後舊的記號無效」、只有改過的那一種不還原而且個數是 1、500 與 501 個字、落單的代理字元、內容相同不多寫、帶舊的答案記號照存而下次不還原。驗證：兩輪；`BT/lint/test_review_draft_access.py` 不放寬；「後端檢查」（D3、D4；等 3.6） [@backend-developer]
 - [ ] 3.8 說明檔案：`TK/service/review_guideline.py`，開檔案用現有的 `GuidelineFileOpener`、`GuidelineFileResponse`，標記員的 `TK/service/annotation_guideline.py` 不改。先寫失敗的 `IT/test_review_guideline_files.py`：「兩組檔案各讀一次」「審核員讀檔案的規則相同」、儲存故障、斷線後檔案有關。驗證：該檔與 `IT/test_annotation_guideline_files.py`、`test_annotation_guideline_isolation.py` 兩輪；契約零差異；「後端檢查」（等 3.7） [@backend-developer]
 
 ## 4. 後端：證明、量測與文件
 
 - [ ] 4.1 先送出自己的，三處都一樣：先寫失敗的 `IT/test_review_own_item_first.py`：「三個操作說的都一樣」（五種單位乘三個操作，逐字相同、沒有寫入，紀錄檔沒有內容）、「送出之後照常」。另故意把檢查移到看單位之後，確認會紅，不提交。驗證：兩輪；「後端檢查」（D2） [@backend-developer]
-- [ ] 4.2 同時發生，兩種資料庫都用兩條真的連線（SQLite 用磁碟上的檔案）：先寫 `IT/test_review_draft_race.py`：「兩條連線同時存」（第一次存、都帶舊記號）、換人與存草稿的兩種先後、標記員送出不等存草稿、第一份草稿與送出審核（用 `BT/support/review_units.py` 的替身）。用另一條連線拿著鎖控制先後，不用睡；每一則有時限。驗證：兩輪各連跑 10 次；把 `lock_unit` 換成只讀的鎖時 SQLite 會紅、拿掉記號的比對時會紅，都試過、不提交，寫在 PR（D3；等 4.1） [@backend-developer]
+- [ ] 4.2 同時發生，兩種資料庫都用兩條真的連線（SQLite 用磁碟上的檔案）：先寫 `IT/test_review_draft_race.py`：「兩條連線同時存」（第一次存、都帶舊記號）、換人與存草稿的兩種先後、標記員送出不等存草稿、第一份草稿與送出審核（用 `BT/support/review_units.py` 的替身）、「拒絕不必等別人的寫入」（另一條連線拿著單位不放，兩種拒絕都要在放開之前回來）、「檢查之後才被指派標記」（停在兩段之間）。用另一條連線拿著鎖控制先後，不用睡；每一則有時限。驗證：兩輪各連跑 10 次；把 `lock_unit` 換成只讀的鎖時 SQLite 會紅、拿掉記號的比對時會紅、把 `lock_unit` 移到檢查之前時「拒絕不必等」會紅、拿掉鎖住之後的重查時「剛被指派」會紅，都試過、不提交，寫在 PR（D3；等 4.1） [@backend-developer]
 - [ ] 4.3 別人看不出來：先寫失敗的 `IT/test_review_draft_blind.py`：`[04-02-S222]`，存之前與存之後，另一位審核員、仲裁者、專案負責人、標記員各讀工作區、清單與成員管理，並以 `HistoryReader.timeline`、`activity` 讀歷程，逐字相同；`last_activity_at` 不變；歷程、稽核都沒有新列；`REVIEW_STANDINGS` 在存之前與之後都說「單位指派給他」。驗證：兩輪；`IT/test_history_reader_*.py` 不改（sd V8；等 4.2） [@backend-developer]
 - [ ] 4.4 誰拿得到什麼與答案隔離：先寫失敗的 `IT/test_review_access_matrix.py`，照 ac §誰拿到什麼 每一格一次，列出拿到的鍵；`IT/test_review_isolation.py`：`[04-02-S313]`、`[03-02-S254]`（以 `BT/support/annotation_world.py` 的兩份資料集，五個操作、每一個單位、每一種拒絕、兩種語言逐字比對，**比對前不得排序**；兼任專案負責人再一次）、「比對真的抓得到差異」（兩個常駐的反例，不改產品的程式）、「兼任的人看到的相同」。`BT/support/leak_scan.py` 的 `MAY_SELECT` 只替 `getReviewWorkspaceUnit`、`updateReviewDraft` 放行草稿的 `decision_payload`，先在 `BT/unit/test_leak_scan_rules.py` 寫失敗的反例（另外三個取它、這兩個取送出過的審核內容、任何一個取分類清單）；`BT/integration/test_dataset_leak_scan.py` 讓受派的審核員走到五個操作。驗證：兩輪；「後端檢查」（D7、D10；等 4.3） [@backend-developer]
 - [ ] 4.5 靜態檢查：把 `BT/lint/test_annotation_list_readers.py` 沿著匯入找檔案的那一段搬到 `BT/support/reader_reach.py`，再寫 `BT/lint/test_review_readers.py`：「審核讀受審的答案只有一處」的三種樣本與現有的程式；標記員那一側的規則與名單不放寬，多擋一項「用到審核的程式」。`BT/lint/test_answering_no_type_names.py` 的 `BACKEND` 加本單的檔案。驗證：以上；「後端檢查」（sd V11、D10；等 4.4） [@backend-developer]
@@ -66,11 +66,11 @@
 - [ ] 4.8 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx`：`annotation_review_draft.decision_payload` 的結構拿掉「規劃」。沒有表、欄或 migration。驗證：`pnpm check:er && pnpm check:specs`（等 3.7） [@dba]
 - [ ] 4.9 依實作校正 `docs/diagrams/architecture/` 的 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm check:specs`；契約零差異；`BT/integration/test_exported_document.py`；「後端檢查」（等 4.7、4.8） [@backend-developer]
 
-## 5. 前端：規則與零件（和群組 2 到 4 同時）
+## 5. 前端：規則與零件（等群組 4）
 
 - [ ] 5.1 共用的零件多收可以不給的 prop，不給時和現在相同：`AW/answering/output-block.tsx`、`control-adapters.tsx`（不問理由、可以選的實體）、`AC/relation-control.tsx`（要列出來的實體）、`AW/submission/action-row.tsx`（沒有按鈕）、`unsaved-dialog.tsx`（字與每一筆怎麼寫）、`AW/workspace-breadcrumb.tsx`、`sample-navigation.tsx`（字）；`AW/sample-column.tsx` 的外框抽成 `AW/list-column.tsx`，`AW/use-row-list.ts` 改收列的識別碼。先在各自的測試檔寫失敗的一則。驗證：以上與「標記員沒有變」「前端檢查」；`node scripts/check-component-reuse.mjs`（D8） [@frontend-developer]
 - [ ] 5.2 差異比對：`RV/answer-diff.ts`，比送出的形狀。先寫失敗的 `RV/answer-diff.test.ts`，讀 `backend/tests/contracts/answer_diff_cases.json` 跑全部案例（「兩邊跑同一份案例」），少跑一種形狀就失敗。驗證：該檔與「前端檢查」；暫時改掉一邊的規則確認會紅，不提交（D5；等 5.1） [@frontend-developer]
-- [ ] 5.3 決策的規則與沒存的內容：`RV/review-decisions.ts`、`RV/unsaved-reviews.ts`、`RV/reviewed-answer.ts`。先寫失敗的同名測試：「三種決策各改一次答案」「快捷鍵一次決定全部」的結果、「取消無法判定回到受審的答案」、一個單位一份、任務與階段分開、答案改過之後那一種的修正內容不再用、關頁籤要列哪幾個單位（左欄的順序、最多 5 個）、只有存好的決策時不必問、內容沒有出現在主控台。`critical-coverage.json` 的前端清單加這三個。驗證：該三檔、`node --test scripts/tests/check-critical-coverage.test.mjs` 與「前端檢查」（D8；等 5.2） [@frontend-developer]
+- [ ] 5.3 決策的規則與沒存的內容：`RV/review-decisions.ts`、`RV/unsaved-reviews.ts`、`RV/reviewed-answer.ts`。先寫失敗的同名測試：「三種決策各改一次答案」「快捷鍵一次決定全部」的結果、「取消無法判定回到受審的答案」、一個單位一份、任務與階段分開、快照整份換或整份不換、「換回來時答案已經改過」留哪些丟哪些與個數、關頁籤要列哪幾個單位（左欄的順序、最多 5 個）、只有存好的決策時不必問、內容沒有出現在主控台。`critical-coverage.json` 的前端清單加這三個。驗證：該三檔、`node --test scripts/tests/check-critical-coverage.test.mjs` 與「前端檢查」（D8；等 5.2） [@frontend-developer]
 - [ ] 5.4 狀態軌與流程抽屜：`RV/review-status-track.tsx`、`RV/review-flow-sheet.tsx`；`design/system/components/review-status-track.md` 的實作路徑與 `design/system/MASTER.md`、`screen-inventory.md` 的對照。先寫失敗的 `RV/review-status-track.test.tsx`：`[04-02-S227]`、`[04-02-S228]`、`[04-02-S229]`、「還不知道走過哪一條路」、三種路線；`RV/review-flow-sheet.test.tsx`：焦點進出、`Esc`。驗證：該兩檔；`node scripts/check-component-reuse.mjs`；「前端檢查」（等 5.3） [@frontend-developer]
 - [ ] 5.5 原答案的文字：`RV/answer-text.tsx`。先寫失敗的同名測試：五種形狀、項目對、對話串寫出 `#n`、無法判定的理由有與沒有、很長的在框裡捲、帶記號的內容只當文字。驗證：該檔與「前端檢查」（等 5.4） [@frontend-developer]
 - [ ] 5.6 決策的字與清單上的那一句（Q5）：`common` 語言檔的 `annotation.reviewDecisions` 加 `accepted`、`modified`，歷程的動作不變；`frontend/src/lib/annotation-address.ts` 的 `ListNotice` 多 `own_annotation_first`、`frontend/src/features/annotation/own-annotation-first.tsx`、`AL/use-annotation-list.ts`、`annotation-list-card.tsx`、`annotation-list-view.tsx`。先寫失敗的測試：`annotation-address.test.ts`、`AL/annotation-list-card.test.tsx`：「說明記在網址上而且只給審核員」「換條件就不再說明」、朗讀一次；原本「沒有可處理」與 `history-actions.test.ts` 的測試不改。驗證：`src/lib`、`src/features/annotation`、`src/app/annotation-list-page*.test.tsx`；「前端檢查」（等 5.5） [@frontend-developer]
@@ -84,21 +84,21 @@
 
 ## 7. 前端：接起來的頁面
 
-- [ ] 7.1 讀取：`RV/review-reads.ts`、`RV/use-review-workspace.ts` 把讀取折成畫面狀態，快取鍵用 `AW/annotation-workspace-cache.ts`。先寫失敗的 `RV/use-review-workspace.test.tsx`：照 ac 的錯誤表逐列、「連續換單位只畫最後一個」、失去角色與先送出自己的之後快取裡什麼都沒有、重讀不蓋掉決策與修正內容、重讀只有一次。加進 `critical-coverage.json` 的前端清單。驗證：該檔、`src/lib/i18n`、「標記員沒有變」（D1） [@frontend-developer]
-- [ ] 7.2 存草稿：`RV/use-decision-draft.ts`。先寫失敗的同名測試（假的時鐘）：打字停下才存、離開欄位與換單位馬上存、一個單位一次一個請求、5、15、30、60 秒再試、網路恢復馬上試、「不確定有沒有存入時不會誤判」、別的視窗較新之後不再試、被拒絕時重讀並丟掉、「只有改過的那一種要重新做」的通知只說一次、「重新整理後修正過的那幾種要重來」。驗證：該檔與「前端檢查」（D4；等 7.1） [@frontend-developer]
+- [ ] 7.1 讀取：`RV/review-reads.ts`、`RV/use-review-workspace.ts` 把讀取折成畫面狀態，快取鍵用 `AW/annotation-workspace-cache.ts`。先寫失敗的 `RV/use-review-workspace.test.tsx`：照 ac 的錯誤表逐列、「連續換單位只畫最後一個」、失去角色與先送出自己的之後快取裡什麼都沒有、「舊的決策不會配上新的記號」（背景重讀到新的 `answer.revision`，答案、記號、決策、修正內容與草稿的記號都還是原本那一份；**由這一則主責**）、重讀只有一次。加進 `critical-coverage.json` 的前端清單。驗證：該檔、`src/lib/i18n`、「標記員沒有變」（D1） [@frontend-developer]
+- [ ] 7.2 存草稿：`RV/use-decision-draft.ts`。先寫失敗的同名測試（假的時鐘）：打字停下才存、離開欄位與換單位馬上存、一個單位一次一個請求、5、15、30、60 秒再試、網路恢復馬上試、「不確定有沒有存入時不會誤判」、別的視窗較新之後不再試、「背景重讀不會蓋掉別的視窗」、存草稿送的是快照的記號、被拒絕時重讀並丟掉、「只有改過的那一種要重新做」的通知只說一次、「重新整理後修正過的那幾種要重來」。驗證：該檔與「前端檢查」（D4；等 7.1） [@frontend-developer]
 - [ ] 7.3 頁面接起來：`RV/review-workspace-view.tsx`、`RV/use-decision-shortcuts.ts`、`PG/reviewer-workspace.tsx`；`PG/annotation-workspace-page.tsx` 依角色二選一，標記員那一支搬到 `PG/annotator-workspace.tsx`；`APP/annotation-workspace-shortcuts.ts`、`APP/router.tsx`。先寫失敗的 `APP/annotation-workspace-page.review.test.tsx`：`[04-02-S204]`、`[04-02-S205]`、`[04-02-S331]`、`[04-02-S337]`（兩種，沒有存草稿的請求）、`[04-02-S12]`、`[04-02-S14]`、`[04-02-S15]`、`[04-02-S45]`、`[04-02-S387]`、`[04-02-S31]`、`[04-02-S168]`、`[07-01-S51]`、「不該觸發的時候」「審核員回到自己的清單」「換審核單位時兩個值一起換」「審核員在標記工作區的瀏覽器標題」「開著的時候不自己換」「沒存下來時不說會自動存」。驗證：該檔、`src/app/router.test.tsx`、`src/app/app-shell-layout.sidebar-roles.test.tsx`、`src/features/app-shell`、「標記員沒有變」（D8；等 7.2） [@frontend-developer]
 - [ ] 7.4 兩組說明：`AW/task-guide.tsx`、`guideline-column.tsx`、`guideline-drawer.tsx`、`guideline-file-list.tsx`、`guideline-files-context.ts`、`use-guideline-file.ts` 收一到兩組與讀哪一個端點。先寫失敗的測試，放 `APP/annotation-workspace-page.review-guides.test.tsx`：`[04-02-S381]`、兩組的檔案各讀自己的端點、沒有內容的那一區不出現。驗證：該檔、`src/app/annotation-workspace-page.guideline.test.tsx`（不改）、「標記員沒有變」（等 7.3） [@frontend-developer]
 - [ ] 7.5 關頁籤：`PG/use-workspace-unsaved.ts`、`APP/app-root.tsx` 多看 `RV/unsaved-reviews.ts`。先寫失敗的 `APP/annotation-workspace-page.review-unsaved.test.tsx`：`[04-02-S416]`、`[04-02-S417]`（四種、(3) 兩種原因、兩種語言）、「關了不會不見的就不問」（含非作用中的頁籤與「全部關閉」）、「放棄變更只丟掉沒存的」、登入結束時清掉。驗證：該檔、`src/app/app-root.tabs.test.tsx`、`src/app/annotation-workspace-page.unsaved.test.tsx`（不改）（D8；等 7.4） [@frontend-developer]
 
 ## 8. 關卡：第一次審查
 
-- [ ] 8.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 前後端都不低於 90%；再由主 session 以 `codex exec` 審查，特別看：先送出自己的三處有沒有先看到單位、別人看不看得出他有動作、記號說不說得出次數、兩個視窗與換人、掃描的放行、宣告欄位什麼時候會讀、兩份差異比對、標記員的回應與畫面有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（D11） [@backend-developer]
+- [ ] 8.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 前後端都不低於 90%；再由主 session 以 `codex exec` 審查，特別看：先送出自己的三處有沒有先看到單位或先等鎖、舊決策會不會配上新的記號、別人看不看得出他有動作、記號說不說得出次數、兩個視窗與換人、掃描的放行、宣告欄位什麼時候會讀、兩份差異比對、標記員的回應與畫面有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（D11） [@backend-developer]
 
 ## 9. E2E（依序）
 
 - [ ] 9.1 準備資料與最短的一則：新增 `e2e/shared/annotation-review.ts`（以產品的操作建立任務、標記員以 `e2e/shared/annotation-submission.ts` 真的送出、單位由平台分派，含同一筆兩位同名與一位已刪除帳號的標記員、對話串；以網址開啟單位、選決策、改答案的操作）；`e2e/shared/task_db.py` 只加「把一個單位改派給另一位審核員」與「把單位寫成爭議中或已定稿」，防護不變。新增 `e2e/annotation/annotation-review-draft.spec.ts` 的 `[04-02-S220]`。驗證：每一種準備各做一次並以端點讀回；該則 `--repeat-each=3` 通過；`pnpm --filter e2e test:static` [@frontend-developer]
 - [ ] 9.2 新增 `e2e/annotation/annotation-review-unit.spec.ts`：`[04-02-S19]`、`[04-02-S25]`（用 `e2e/shared/tab-history.ts`，上一頁停在目前的單位、頁籤數不變）、`[04-02-S26]`、`[04-02-S240]`（五種、兩種語言；換一筆與重新整理後短碼相同）、`[04-02-S379]`、`[04-02-S386]`（三種、兩種語言，另檢查收到的資料）、`[07-01-S03]`、`[07-01-S104]`（(4) 審核員在工作區）；帶記號的受保護欄位不在畫面、網址與瀏覽器儲存。驗證：以自己的埠、`--repeat-each=3` 通過（等 9.1） [@frontend-developer]
-- [ ] 9.3 同檔 `annotation-review-draft.spec.ts` 加 `[04-02-S418]`（真的斷線與兩個瀏覽器分頁；兩種語言）、開著的時候改派後按 `A`、對話串改一則再重新整理。驗證：同 9.2（等 9.2） [@frontend-developer]
+- [ ] 9.3 同檔 `annotation-review-draft.spec.ts` 加 `[04-02-S418]`（真的斷線與兩個瀏覽器分頁；兩種語言）、開著的時候改派後按 `A`、開著的時候標記員改了答案再切回頁籤、存、重新載入、對話串改一則再重新整理。驗證：同 9.2（等 9.2） [@frontend-developer]
 - [ ] 9.4 新增 `e2e/annotation/annotation-review-layout.spec.ts`：`[04-02-S202]`（兩種標籤個數、三種寬度，逐顆量高與面積）、`[04-02-S213]`（三種寬度，中文與英文；量兩組與兩個理由欄的位置，每組三顆同一行而且一樣高，按鈕裡的字最多兩行、沒有被切掉）、「三種寬度都審得完」，1024 另驗一次。vitest 沒有版面，這兩條只在這裡證明。驗證：同 9.2（等 9.3） [@frontend-developer]
 
 ## 10. 原型對照與第二次審查
@@ -140,7 +140,7 @@ S308、S309、S311、S419 的平台那一半（給哪些實體）在 3.6 以補�
 - `acceptance-verifier` 覆蓋 75 條：71 條完整、4 條「部分驗證」，另加 03-02-S254。寫明爭議中與已定稿的單位是準備的資料、「查看差異」的 12 條以共用規則為證據；量測的數字與 `coverage` 的實測值貼進 `acceptance.md`。
 - `ops` 更新 `scenario-ledger.json`：71 條結清；部分的 4 條指向上面的接手單；03-02-S254 改指向 #1258，不整筆結清。
 - `ops` 在接手的 issue 加移交清單：
-  - #1229：S206、S332；S409 (2) 的通知已經有了；拿掉操作列過渡的兩句，給 `ActionRow` 按鈕；送出時以 `review_revision` 比對；`answer_diff.py` 與 `RV/answer-diff.ts` 直接用；給出走過哪一條路；送出後清掉草稿與那個單位沒存的內容
+  - #1229：拒絕先以只讀決定再拿鎖；送出的是畫面那一份快照的 `answer.revision`、決策與修正內容，不是最後讀到的；S206、S332；S409 (2) 的通知已經有了；拿掉操作列過渡的兩句，給 `ActionRow` 按鈕；送出時以 `review_revision` 比對；`answer_diff.py` 與 `RV/answer-diff.ts` 直接用；給出走過哪一條路；送出後清掉草稿與那個單位沒存的內容
   - #1350：S236、S313 的 (3)；仲裁的版面；左欄加上「他裁定過的」，改 `TK/repository/reviewer_share.py` 一處；爭議中的單位多了之後照 4.7 的數字決定要不要部分索引
   - #776：清單的列用 `TK/repository/reviewer_share.py`；「先送出自己的標記」那一句移到資訊卡與清單之間
 - issue #1228 的實作事項都有落點：草稿不寫歷程（4.3）、歷程的接點（#1327 已接，4.3 證明）、決策的字（5.6）、受審答案的版本（2.1、3.6）、升版前已送出的作答（#1327 的 migration 已處理，沒有人接手的單位落在未指派）、對話串（3.6、6.2、9.3）。
