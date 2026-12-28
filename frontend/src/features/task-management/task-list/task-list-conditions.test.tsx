@@ -7,10 +7,10 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { chooseFilter } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 import { CURRENT_SESSION_URL, sessionBody } from "@/test/session-fixtures";
 
-import { chooseFilter } from "./filters.test-helper";
 import { LIST_PATH, renderTaskList } from "./render-task-list.test-helper";
 import {
   CATALOG_URL,

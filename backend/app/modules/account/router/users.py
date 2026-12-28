@@ -22,6 +22,7 @@ from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse, PaginatedResponse
 from app.modules.account.schemas import (
+    DEFAULT_USER_LIST_SORT,
     AccountChangeData,
     AccountStatus,
     AccountStatusUpdateRequest,
@@ -32,6 +33,7 @@ from app.modules.account.schemas import (
     UpdatedUserData,
     UserCreateRequest,
     UserListKeyword,
+    UserListSort,
     UserUpdateRequest,
 )
 from app.modules.account.service import (
@@ -97,15 +99,22 @@ async def list_users(
     ] = None,
     role: Annotated[SystemRole | None, Query(description="Keep one system role.")] = None,
     status: Annotated[AccountStatus | None, Query(description="Keep one status.")] = None,
+    sort: Annotated[
+        UserListSort, Query(description="The column to order by and its direction.")
+    ] = DEFAULT_USER_LIST_SORT,
     limit: Annotated[int, Query(ge=1, le=100, description="Page size.")] = 20,
     offset: Annotated[int, Query(ge=0, description="Matches to skip.")] = 0,
 ) -> ApiResponse[PaginatedResponse[ManagedUserData]]:
-    """List every account of the platform, newest first.
+    """List the accounts of the platform, newest first unless another order is asked for.
 
     The keyword matches part of the name or the Email, ignoring case; percent signs,
-    underscores and backslashes are plain characters.
+    underscores and backslashes are plain characters. Deleted accounts are listed only when
+    their status is asked for; they have no name and no Email, so they come last in both
+    directions of these two columns.
     """
-    page = await service.list_users(keyword=q, role=role, status=status, limit=limit, offset=offset)
+    page = await service.list_users(
+        keyword=q, role=role, status=status, sort=sort, limit=limit, offset=offset
+    )
     return ok(page, request)
 
 

@@ -11,9 +11,9 @@ import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { chooseFilter, filterButton, filterOptions } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 
-import { chooseFilter, filterButton, filterOptions } from "./filters.test-helper";
 import { LIST_PATH, renderTaskList } from "./render-task-list.test-helper";
 import {
   CATALOG_URL,

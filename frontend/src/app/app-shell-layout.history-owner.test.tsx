@@ -11,8 +11,8 @@ import { describe, expect, it } from "vitest";
 
 import { clearWorkspaceTabs } from "@/features/app-shell";
 import { TASK_NAME } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
-import { chooseFilter } from "@/features/task-management/task-list/filters.test-helper";
 import { DASHBOARD_HREF, TASK_LIST_HREF } from "@/lib/route-paths";
+import { chooseFilter } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 import { signedOutHandlers } from "@/test/session-fixtures";
 
