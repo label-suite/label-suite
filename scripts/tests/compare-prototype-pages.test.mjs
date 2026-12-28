@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -41,7 +41,8 @@ test("the command needs one batch and a place for the pictures", () => {
   const args = parseArgs(["task-management", "--out", "/tmp/x", "--views", "list, new-"]);
   assert.deepEqual(args, {
     batch: "task-management",
-    out: "/tmp/x",
+    // Windows puts a drive before it.
+    out: resolve("/tmp/x"),
     views: ["list", "new-"],
     list: false,
   });
