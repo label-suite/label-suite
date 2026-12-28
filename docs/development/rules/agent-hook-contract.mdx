@@ -144,7 +144,7 @@ updatedAt: '2026-11-28'
 | job | 做什麼 | 上限 |
 | :--- | :--- | :--- |
 | `e2e-checks` | 只跑一次的靜態檢查、樣式比對與範例任務的瀏覽器測試，並列出全部測試的清單 | 25 分鐘 |
-| `e2e (1)`～`e2e (6)` | `chromium` 專案以 `--shard` 分成六份 | 各 40 分鐘 |
+| `e2e (1)`～`e2e (6)` | `chromium` 專案以 `--shard` 分成六份 | 各 60 分鐘 |
 | `e2e (matrix)` | 會改全域權限矩陣的三個專案，依原順序一個接一個跑 | 40 分鐘 |
 | `e2e` | 彙總：前兩類 job 的結果，加上 `scripts/check-e2e-parts.mjs` 的比對 | 5 分鐘 |
 
@@ -171,8 +171,8 @@ updatedAt: '2026-11-28'
 
 | job | 做什麼 | 上限 |
 | :--- | :--- | :--- |
-| `backend-sqlite (1)`～`backend-sqlite (4)` | 各跑約四分之一的測試檔；第 1 份另外先跑只需一次的 `ruff`、`mypy`、`lint-imports` 與架構 lint | 各 40 分鐘 |
-| `backend-postgres (1)`～`backend-postgres (4)` | 同樣的分法，每份有自己的 PostgreSQL 服務，任何 skipped 都讓那一份失敗 | 各 40 分鐘 |
+| `backend-sqlite (1)`～`backend-sqlite (4)` | 各跑約四分之一的測試檔；第 1 份另外先跑只需一次的 `ruff`、`mypy`、`lint-imports` 與架構 lint | 各 60 分鐘 |
+| `backend-postgres (1)`～`backend-postgres (4)` | 同樣的分法，每份有自己的 PostgreSQL 服務，任何 skipped 都讓那一份失敗 | 各 60 分鐘 |
 | `backend-sqlite`、`backend-postgres` | 彙總：四份的結果，加上 `scripts/backend-test-parts.mjs check` 的比對 | 各 10 分鐘 |
 
 以測試檔為單位分配，同一個檔不拆開。新增測試檔不必登記，下一次執行就會分到某一份；分配的理由見 [ADR-003 的 D1](../adr/003-backend-architecture.mdx#d1-前後端放在同一個-repo)。
@@ -422,6 +422,7 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 兩個資料庫輪與 `chromium` 的每一份，上限由 40 分鐘改為 60 分鐘；`frontend` 由 15 分鐘改為 30 分鐘（[§H7](#h7-ci重跑必要檢查)） | 40 與 15 分鐘：有一份後端跑了 39 分 46 秒才通過，前端有兩次全部通過卻在最後被切斷 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-24 | `chromium` 專案的 E2E 由四份改為六份（`e2e (1)`～`e2e (6)`），每份上限仍 40 分鐘（[§H7](#h7-ci重跑必要檢查)） | 四份：2026-12-24 實測各份 21、25、21 與約 30 分鐘，之後還會有更多旅程 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | `hooks` 的 macOS 只在改到工具檔或 `changes` 失敗時加入，其餘改動跑 ubuntu 與 Windows（[§H7](#h7-ci重跑必要檢查)） | `hooks` 每次都在三個平台各跑一次 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | `e2e-checks` 上限 10 分鐘改 25 分鐘、`e2e (1)`～`e2e (matrix)` 25 分鐘改 40 分鐘、`compose` 20 分鐘改 35 分鐘，因為安裝 Chromium 平常 20 到 30 秒、有一次花了 12.5 分鐘（[§H7](#h7-ci重跑必要檢查)） | 上限 10、25、20 分鐘 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
