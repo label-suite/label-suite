@@ -84,6 +84,11 @@ tells whether a new file has the same columns."""
 _SIZE = re.compile(r"dataset_import_batch\.source_byte_size\b")
 _NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
 
+_OWN_DRAFT = re.compile(r"annotation_review_draft\.decision_payload")
+"""What a reviewer decided and has not sent. Only he reads it, by his membership
+(``tests/lint/test_review_draft_access.py``); that nobody else learns of it is shown by
+``test_review_draft_blind.py``."""
+
 _BOUND = r"(?:\?|\$\d+::[A-Z][A-Z ]*)"
 """One bound value as SQLite and as PostgreSQL gets it; ``:v`` in the statements below."""
 
@@ -126,6 +131,8 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
     "createTaskPublication": (_PUBLIC_LIST,),
+    "getReviewWorkspaceUnit": (_OWN_DRAFT,),
+    "updateReviewDraft": (_OWN_DRAFT,),
     # The whole statements first: the others take a part out, after which they match no more.
     "updateTaskDataset": (*_REPLACING, _PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE),
 }
@@ -133,7 +140,8 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
 or use while editing a draft and, only for ``getTaskDataset``, the name and size of its files
 (spec 05-03-S68, #1200). A change of the files needs the sizes for the limit of them all, and
 a publication has to know whether the items' ``id`` is public in every file, because it prepares
-how the annotation list names them and what it is searched by (#1338)."""
+how the annotation list names them and what it is searched by (#1338). A reviewer reads and saves
+his own unsent decisions (#1228); none of his operations may select anything of a dataset."""
 
 _NAMES_RECORDS = frozenset({"updateTaskBasicInfo", "updateTaskDataset"})
 _DECLARED = re.compile(r"payload\.dataset\.files\.\d+(?=\.|$)")

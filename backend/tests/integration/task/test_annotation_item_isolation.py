@@ -155,7 +155,7 @@ async def test_an_annotator_sees_no_ground_truth_anywhere(
 async def test_an_annotator_and_a_reviewer_get_nothing_protected(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[03-02-S254] Scenario: 標記員與審核員拿不到受保護的資料: the titles and summaries, with
+    """Scenario: 標記員與審核員拿不到受保護的資料: the titles and summaries, with
     three kinds of protected columns and a document as the evidence of the review."""
     task = await add_ready_task(
         client, account_db, status="dry_run_in_progress", files=[marked_file(5)]

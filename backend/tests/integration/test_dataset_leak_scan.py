@@ -54,6 +54,7 @@ from tests.support.leak_scene import (
     PAGES_OF_ANNOTATORS,
     PEOPLE,
     PREFILLED,
+    REVIEWS,
     ROLES,
     WRITES_OF_ANNOTATORS,
     Scene,
@@ -61,11 +62,15 @@ from tests.support.leak_scene import (
     call_everything,
     leave_an_orphan,
     marked_task,
+    owe,
     plain_task,
     read_guideline,
     read_pages,
+    review,
+    review_refused,
     shape_of,
     target_of,
+    with_reviewer,
 )
 from tests.support.publications import published, send_publication
 from tests.support.task_create_dataset import send_dataset
@@ -306,8 +311,8 @@ async def test_a_member_learns_nothing_of_a_changed_dataset(
     watch: Watch,
     kind: str,
 ) -> None:
-    """[03-02-S254] Scenario: 標記員與審核員拿不到受保護的資料 (what exists today; items are
-    #1279 and #1228, prefilled labels #778, the lists #1338 and the results #1258)."""
+    """Scenario: 標記員與審核員拿不到受保護的資料 (what exists today; items are #1279 and
+    ``test_review_isolation.py``, prefilled labels #778, the lists #1338, the results #1258)."""
     person, file = PEOPLE[kind], marked_file(5)
     larger = replace(file, content=file.content.ljust(SIZE))
     changed = await Draft(scene.owner, scene.ready.id).replace([1], [larger], fieldRoles=ROLES)
@@ -473,3 +478,77 @@ async def test_no_record_of_any_outcome_holds_protected_content(
     assert "datasetFileSweep seen=3 deleted=1 failed=0 complete=true" in log
     assert any("sweep_orphan_dataset_files" in message for message in watch.messages)
     assert "deidentified" not in log and "sensitive_fields_protected" not in log
+
+
+# --- 審核員到得了的地方 -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("talks", [False, True], ids=["a text", "a dialogue"])
+async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
+    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch, talks: bool
+) -> None:
+    """Scenario: 全部端點的掃描: somebody whose review it is reaches all five, with the keys
+    of a task without a test set. Once he has the item to annotate himself, three are refused, and
+    the refusals and their statements give nothing away either."""
+    marked, shapes = await marked_task(scene.owner, db, talks=talks, prefilled=True), []
+    for task in (marked, await plain_task(scene.owner, db, talks=talks)):
+        annotator, email = f"a{task.id.hex}@example.com", f"r{task.id.hex}@example.com"
+        writing = await sign_in(http, db, annotator, Role(task.id, "annotator"))
+        reviewing = await sign_in(http, db, email, Role(task.id, "reviewer"))
+        await set_task(db, task.id, min_annotators=4)
+        await published(task)
+        target = await target_of(db, task, annotator)
+        by_annotator = Scan(writing, db, watch.engine)
+        pages = await read_pages(by_annotator, target)
+        await annotate(by_annotator, target, pages)
+        target = await with_reviewer(db, await target_of(db, task, annotator), email)
+
+        scan = Scan(reviewing, db, watch.engine)
+        told = await review(scan, target)
+        owing = Scan(reviewing, db, watch.engine)
+        await owe(db, target, email)
+        refused = await review_refused(owing, target)
+
+        assert set(scan.statuses) == set(owing.statuses) == set(REVIEWS)
+        assert set(scan.statuses.values()) == {200}
+        assert (scan.leaks, owing.leaks) == ([], [])
+        assert refused == {
+            "getReviewWorkspace": 409,
+            "listReviewWorkspaceUnits": 200,
+            "getReviewWorkspaceUnit": 409,
+            "updateReviewDraft": 409,
+            "getReviewGuidelineFile": 200,
+        }
+        unit = told["getReviewWorkspaceUnit"]
+        assert (unit["branch"], unit["unitId"]) == ("reviewable", str(target.unit))
+        assert unit["fields"] == pages["getAnnotationWorkspaceItem"]["fields"]
+        assert unit["draft"] is not None
+        assert "CANARY" not in json.dumps(told)
+        shapes.append(shape_of(told))
+    assert await watch.leaks() == []
+
+    assert shapes[0] == shapes[1]
+
+
+async def test_a_reviewers_page_that_gives_something_away_is_named(
+    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
+) -> None:
+    """The scan is worth something there as well: a protected value in an answer is found."""
+    task = await marked_task(scene.owner, db, prefilled=True)
+    writing = await sign_in(http, db, "a@example.com", Role(task.id, "annotator"))
+    reviewing = await sign_in(http, db, "r@example.com", Role(task.id, "reviewer"))
+    await set_task(db, task.id, min_annotators=4)
+    await published(task)
+    target = await target_of(db, task, "a@example.com")
+    by_annotator = Scan(writing, db, watch.engine)
+    await annotate(by_annotator, target, await read_pages(by_annotator, target))
+    target = await with_reviewer(db, await target_of(db, task, "a@example.com"), "r@example.com")
+
+    async def give_away(response: httpx.Response) -> None:
+        response.headers["X-Trace"] = CANARIES["answer"]
+
+    http.event_hooks["response"].append(give_away)
+    scan = Scan(reviewing, db, watch.engine)
+    await review(scan, target)
+
+    assert {leak.split(":")[0] for leak in scan.leaks} == set(REVIEWS)
