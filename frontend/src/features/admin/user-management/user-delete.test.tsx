@@ -31,7 +31,7 @@ import {
   userPageBody,
 } from "@/test/user-fixtures";
 
-import { emptyClear } from "./filters.test-helper";
+import { emptyClear } from "./clear-buttons.test-helper";
 import { renderUserManagement } from "./render-user-management.test-helper";
 
 /** The fake backend's accounts, newest first. */

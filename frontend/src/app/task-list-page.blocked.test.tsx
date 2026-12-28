@@ -12,10 +12,6 @@ import { describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
 import {
-  chooseFilter,
-  filterButton,
-} from "@/features/task-management/task-list/filters.test-helper";
-import {
   ACCESS_URL,
   CATALOG_URL,
   TASKS_URL,
@@ -29,6 +25,7 @@ import {
   viewDenied,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { chooseFilter, filterButton } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 import { SAMPLE_ADMIN, signedInHandler } from "@/test/session-fixtures";
 

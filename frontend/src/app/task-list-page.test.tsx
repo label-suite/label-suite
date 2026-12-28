@@ -10,12 +10,12 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { chooseFilter } from "@/features/task-management/task-list/filters.test-helper";
 import {
   TASKS_URL,
   pageBody,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { chooseFilter } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 
 import {

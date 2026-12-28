@@ -11,6 +11,7 @@ import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
+import { chooseFilter, filterButton, openOptions } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 import {
   CURRENT_SESSION_URL,
@@ -35,13 +36,7 @@ import {
   usersHandler,
 } from "@/test/user-fixtures";
 
-import {
-  chooseFilter,
-  emptyClear,
-  filterButton,
-  openOptions,
-  toolbarClear,
-} from "./filters.test-helper";
+import { emptyClear, toolbarClear } from "./clear-buttons.test-helper";
 import { renderUserManagement } from "./render-user-management.test-helper";
 import { SEARCH_DELAY_MS } from "./use-user-list-params";
 
@@ -262,7 +257,7 @@ describe("searching and filtering", () => {
     const view = renderUserManagement();
     await screen.findByRole("cell", { name: "Jason Huang" });
 
-    await chooseFilter(user, "狀態", "停用");
+    await chooseFilter("狀態", "停用", user);
     expect(view.location()).toBe("/admin/user-management?status=inactive");
     await user.click(await screen.findByRole("button", { name: "下一頁" }));
 
@@ -358,7 +353,7 @@ describe("the filter buttons", () => {
     await rows();
     expect(toolbarClear()).toBeNull();
 
-    await chooseFilter(user, "狀態", "停用");
+    await chooseFilter("狀態", "停用", user);
 
     expect(toolbarClear()).toBeVisible();
   });
@@ -385,7 +380,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     const before = listQueries.length;
 
     await user.clear(searchBox());
-    await chooseFilter(user, "狀態", "已刪除");
+    await chooseFilter("狀態", "已刪除", user);
 
     expect(view.location()).toBe("/admin/user-management?status=deleted");
     expect(searchBox()).toHaveValue("");
@@ -412,7 +407,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     const before = listQueries.length;
 
     await user.clear(searchBox());
-    await chooseFilter(user, "系統角色", "系統管理員");
+    await chooseFilter("系統角色", "系統管理員", user);
 
     expect(view.location()).toBe("/admin/user-management?role=super_admin");
     expect(searchBox()).toHaveValue("");
@@ -439,7 +434,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     const before = listQueries.length;
 
     await user.type(searchBox(), "new");
-    await chooseFilter(user, "狀態", "停用");
+    await chooseFilter("狀態", "停用", user);
 
     expect(view.location()).toBe("/admin/user-management?q=new&status=inactive");
     expect(searchBox()).toHaveValue("new");
@@ -728,8 +723,8 @@ describe("the URL's page", () => {
     const first = renderUserManagement();
     await screen.findByRole("cell", { name: "Alex Wang" });
     await user.type(searchBox(), "lin");
-    await chooseFilter(user, "系統角色", "平台成員");
-    await chooseFilter(user, "狀態", "啟用");
+    await chooseFilter("系統角色", "平台成員", user);
+    await chooseFilter("狀態", "啟用", user);
     await user.selectOptions(screen.getByRole("combobox", { name: "每頁顯示" }), "50 筆/頁");
     await user.click(await screen.findByRole("button", { name: "2" }));
     const url = first.location();
@@ -1104,7 +1099,7 @@ describe("loading and failure", () => {
     await screen.findByRole("cell", { name: "Rachel Su" });
 
     // Demoted elsewhere: the next read (here, a filter change) is refused.
-    await chooseFilter(user, "系統角色", "平台成員");
+    await chooseFilter("系統角色", "平台成員", user);
 
     // The guard observes the session query in the app; here its invalidation is the handover.
     await waitFor(() => {
@@ -1150,7 +1145,7 @@ describe("no read when the window regains focus or the connection comes back (sp
     expect(view.notices).toEqual([]);
 
     // The next operation is the one refused.
-    await chooseFilter(user, "系統角色", "平台成員");
+    await chooseFilter("系統角色", "平台成員", user);
 
     await waitFor(() => {
       expect(view.client.getQueryState(sessionKey)?.isInvalidated).toBe(true);

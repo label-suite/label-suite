@@ -9,11 +9,12 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { chooseFilter, filterButton, openOptions } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 import { CURRENT_SESSION_URL, SAMPLE_ADMIN, sessionBody } from "@/test/session-fixtures";
 import { USERS_URL, managedUser, userErrorResponse, userPageBody } from "@/test/user-fixtures";
 
-import { chooseFilter, filterButton, openOptions, toolbarClear } from "./filters.test-helper";
+import { toolbarClear } from "./clear-buttons.test-helper";
 import { renderUserManagement } from "./render-user-management.test-helper";
 
 const PATH = "/admin/user-management";
@@ -249,7 +250,7 @@ describe("換排序時讀取失敗", () => {
 
     expect(await retry()).toBeVisible();
     expect(document.body).toHaveFocus();
-    await chooseFilter(user, "狀態", "停用");
+    await chooseFilter("狀態", "停用", user);
     expect(await retry()).toBeVisible();
     expect(filterButton("狀態")).toHaveFocus();
   });

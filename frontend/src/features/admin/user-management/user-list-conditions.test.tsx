@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { chooseFilter, filterButton } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 import { CURRENT_SESSION_URL, SAMPLE_ADMIN, sessionBody } from "@/test/session-fixtures";
 import {
@@ -18,7 +19,7 @@ import {
   userPageBody,
 } from "@/test/user-fixtures";
 
-import { chooseFilter, emptyClear, filterButton, toolbarClear } from "./filters.test-helper";
+import { emptyClear, toolbarClear } from "./clear-buttons.test-helper";
 import { renderUserManagement } from "./render-user-management.test-helper";
 
 const PATH = "/admin/user-management";
@@ -48,12 +49,12 @@ describe("重查失敗後換條件", () => {
     await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" });
 
     down = true;
-    await chooseFilter(user, "狀態", "啟用");
+    await chooseFilter("狀態", "啟用", user);
     expect(await screen.findByText("載入中")).toBeInTheDocument();
     expect(screen.queryByRole("cell", { name: MEMBER_ROW.name ?? "" })).toBeNull();
 
     down = false;
-    await chooseFilter(user, "狀態", "停用");
+    await chooseFilter("狀態", "停用", user);
     expect(await screen.findByRole("cell", { name: DISABLED_ROW.name ?? "" })).toBeVisible();
     await waitFor(() => {
       expect(screen.queryByRole("cell", { name: MEMBER_ROW.name ?? "" })).toBeNull();
@@ -188,10 +189,10 @@ describe("載入失敗之後換條件", () => {
     const user = userEvent.setup();
     renderUserManagement();
     await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" });
-    await chooseFilter(user, "狀態", "啟用");
+    await chooseFilter("狀態", "啟用", user);
     await screen.findByText("平台暫時沒有回應，請稍後再試。");
 
-    await chooseFilter(user, "狀態", "停用");
+    await chooseFilter("狀態", "停用", user);
     expect(await screen.findByText("載入中")).toBeInTheDocument();
     expect(screen.queryByRole("cell", { name: MEMBER_ROW.name ?? "" })).toBeNull();
     slow.release();
