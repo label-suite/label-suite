@@ -104,7 +104,7 @@
 ## 10. 原型對照與第二次審查
 
 - [x] 10.1 校正 `style-map.json` 的前端 selector 與打開畫面的步驟（#776 之前清單是空的，以網址直接開），啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-review-unit/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，1440 與 390、淺色與深色、中文與英文。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
-- [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 8.1；主 session 以 `codex exec` 審查群組 9、10 與第一次之後的差異，特別看：換單位與改派時殘留什麼、草稿的再試、關頁籤問不問、標記員的畫面有沒有變、理由欄的說明有沒有和它同時出現。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
+- [x] 10.2 **第二次審查。** 本機檢查與 CI 同 8.1；主 session 以 `codex exec` 審查群組 9、10 與第一次之後的差異，特別看：換單位與改派時殘留什麼、草稿的再試、關頁籤問不問、標記員的畫面有沒有變、理由欄的說明有沒有和它同時出現。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
 
 ## 11. 最後核對
 

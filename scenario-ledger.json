@@ -1539,8 +1539,8 @@
     {
       "id": "03-02-S254",
       "status": "partial",
-      "issue": 1228,
-      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content; #778 verifies the prefilled labels (test_workspace_prefill_isolation.py); #1338 verifies the titles and summaries of the list (test_annotation_item_isolation.py). The reviewer's item content goes to #1228 and the results to #1258."
+      "issue": 1258,
+      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content; #778 verifies the prefilled labels (test_workspace_prefill_isolation.py); #1338 verifies the titles and summaries of the list (test_annotation_item_isolation.py). #1228 verifies the reviewer's item content (test_review_isolation.py). The results go to #1258."
     },
     {
       "id": "03-03-S370",
@@ -2453,7 +2453,7 @@
       "id": "04-02-S313",
       "status": "partial",
       "issue": 1350,
-      "note": "The annotation-workspace-open change (#1279) verifies (1) and (4) for the annotator, while (2) and (3) are not found on its endpoints (test_annotation_workspace_isolation.py); the reviewer goes to #1228 and the leader who settles an exception to #1350."
+      "note": "The annotation-workspace-open change (#1279) verifies (1) and (4) for the annotator (test_annotation_workspace_isolation.py), and the annotation-review-unit change (#1228) verifies (2), the reviewer (test_review_isolation.py); (3), the leader who settles an exception, goes to #1350."
     },
     {
       "id": "04-02-S326",
@@ -2475,9 +2475,9 @@
     },
     {
       "id": "04-02-S332",
-      "status": "moved",
-      "issue": 1228,
-      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+      "status": "partial",
+      "issue": 1229,
+      "note": "The annotation-review-unit change (#1228) verifies the two explanations and that nothing can be changed or arbitrated, off the roster and after joining again (review-unit.test.tsx); seeing what he sent himself goes to #1229."
     },
     {
       "id": "04-02-S333",
@@ -3516,6 +3516,12 @@
       "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
+      "id": "04-02-S206",
+      "status": "partial",
+      "issue": 1229,
+      "note": "The annotation-review-unit change (#1228) verifies that a finalized unit has no answering panel that can be used (review-unit.test.tsx); what the finalized card says goes to #1229."
+    },
+    {
       "id": "04-02-S207",
       "status": "moved",
       "issue": 1229,
@@ -3691,9 +3697,9 @@
     },
     {
       "id": "04-02-S236",
-      "status": "moved",
+      "status": "partial",
       "issue": 1350,
-      "note": "Listed by the split of #781 (#1352); no test yet. #1228 verifies the branch; #1350 completes it with the arbitration view."
+      "note": "The annotation-review-unit change (#1228) verifies that a disputed unit lands in the arbitration branch alone, without a review card or a finalized card (review-unit.test.tsx); the arbitration view goes to #1350."
     },
     {
       "id": "03-03-S253",
