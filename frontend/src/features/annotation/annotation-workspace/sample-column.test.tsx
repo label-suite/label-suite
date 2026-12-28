@@ -282,3 +282,15 @@ describe("捲動", () => {
     expect(queue.reach).toHaveBeenLastCalledWith("after");
   });
 });
+
+it("[04-02-S242] 標記員視角不分組: no group, and every item with its own summary", () => {
+  renderColumn({ queue: rowsOf(1, 3) });
+
+  expect(screen.queryByRole("group")).toBeNull();
+  expect(screen.queryByTestId("ws-unit-group")).toBeNull();
+  expect(screen.getAllByTestId("ws-sample-summary").map(({ textContent }) => textContent)).toEqual([
+    "CANARY-摘要 1",
+    "CANARY-摘要 2",
+    "CANARY-摘要 3",
+  ]);
+});
