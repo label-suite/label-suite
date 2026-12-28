@@ -64,11 +64,11 @@ sd §二、寫入的交易；`annotation-answer-lock` 的 `system-design.md` §�
 
 ### D5 收尾動作不移動任務的更新時間
 
-sd N10、§任務的更新時間。`ClosingActionRunner` 改用 `hold_task`：同一把鎖，寫回原值；回合結束時由狀態的寫入更新。
+sd N10、§任務的更新時間；A1。只有經過 `ClosingActionRunner` 的動作：它改用 `hold_task`，同一把鎖、寫回原值；回合結束時由狀態的寫入更新。別的 `lock_task` 不改。
 
-- **放棄**：讓它動。標記員的任務卡沒有原因地換位置；專案負責人的設定在有人審核時一直存不進去
+- **放棄**：讓它動。標記員從任務卡的順序看得出有人在什麼時候送出審核
 - **放棄**：只在送出審核這一處寫回。排除、仲裁與裁定會再遇到一次
-- **放棄**：任務卡改成別的排序。治不了設定存不進去，也要改規格
+- **放棄**：任務卡改成別的排序。要改主規格 `annotation-list-access`，任務列表的更新時間也仍然跟著每一次審核變
 - **代價**：改到 #1147 的共用程式。現在沒有產品的呼叫者；它的共用檢查全部重跑
 
 ### D6 定稿卡的責任鏈從歷程推，只給說得出去的
@@ -124,14 +124,14 @@ ui §元件樹。定稿卡與自己送出的那一張各自成檔，內容共用
 
 2026-12-28 照各分支改到的檔案看過。
 
-| 單             | 重疊的地方                                                                                                                                   | 怎麼對齊                                                                   |
-| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
-| #1228          | `router/review_workspace.py`、`schemas/review_workspace.py`、`service/review_unit_reader.py`、`repository/reviewer_share.py`、整個 `review/` | **它先合併**                                                               |
-| #1319          | `service/review_facts.py`、`BT/support/review_units.py`、`AW/submission/action-row.tsx`、`AW/use-sample-shortcuts.ts`、`BT/lint/` 的讀取檢查 | **它先合併**                                                               |
-| #1406（#1485） | 一個 migration、`e2e/task-management/single-annotator.spec.ts`、產生的 client                                                                | 它先合併；本單的 migration 接在它後面                                      |
-| #1258          | `ClosingActionRunner` 的呼叫者（排除作業）、`repository/review_units.py` 的讀取、`critical-coverage.json`、量測腳本、產生的 client           | 不能同時跑（都改後端 `task` 模組）。後合併的重新產生，並接上審核員三個數字 |
-| #1478、#736    | `repository/reviewer_share.py` 的「可處理」                                                                                                  | 後做的用本單那一段條件                                                     |
-| #1350、#1259   | `service/review_submission.py`、`conflict_chain.py`、定稿卡                                                                                  | 在本單之後                                                                 |
+| 單             | 重疊的地方                                                                                                                                   | 怎麼對齊                                                                        |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
+| #1228          | `router/review_workspace.py`、`schemas/review_workspace.py`、`service/review_unit_reader.py`、`repository/reviewer_share.py`、整個 `review/` | **它先合併**                                                                    |
+| #1319          | `service/review_facts.py`、`BT/support/review_units.py`、`AW/submission/action-row.tsx`、`AW/use-sample-shortcuts.ts`、`BT/lint/` 的讀取檢查 | **它先合併**                                                                    |
+| #1406（#1485） | 一個 migration、`e2e/task-management/single-annotator.spec.ts`、產生的 client                                                                | 它先合併；本單的 migration 接在它後面                                           |
+| #1258          | `ClosingActionRunner` 的呼叫者（排除作業）、`repository/review_units.py` 的讀取、`critical-coverage.json`、量測腳本、產生的 client           | 不能同時跑（都改後端 `task` 模組）。後合併的重新產生。審核員三個數字由 #1258 做 |
+| #1478、#736    | `repository/reviewer_share.py` 的「可處理」                                                                                                  | 後做的用本單那一段條件                                                          |
+| #1350、#1259   | `service/review_submission.py`、`conflict_chain.py`、定稿卡                                                                                  | 在本單之後                                                                      |
 
 **共用層**：`backend/app/core/`、`frontend/src/components/`、`frontend/src/lib/` 都不改；`frontend/src/app/` 只有 `annotation-workspace-shortcuts.ts` 一列與頁面測試；另改 `frontend/nginx.conf`、`critical-coverage.json` 與產生的 client。
 
