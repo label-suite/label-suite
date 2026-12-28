@@ -107,6 +107,7 @@
     finalized_excluded: ['reviewer'],
     finalized_custom: ['reviewer'],
     vote_during_edit: ['reviewer'],
+    rejoined: ['reviewer'],
     lead_time_unknown: ['reviewer'],
     draft_not_saved: ['reviewer'],
     draft_newer: ['reviewer'],
@@ -495,6 +496,12 @@
         /* 等畫面進到編輯之後才投票。 */
         setTimeout(function () { voteOnUnit(profile, context, unit, function () { return { choice: 'reject' }; }); }, 500);
       }, true);
+    },
+
+    /* 被移出名冊又重新加入的審核員：他審過的單位不再歸他。 */
+    rejoined: function (profile, context) {
+      profile.rejoinedReviewer = true;
+      seedReviewedUnit(profile, context, context.identity.reviewerId, 'approve');
     },
 
     /* 標記員的登入狀態因為閒置而失效：有起算時間，算不出耗時。 */

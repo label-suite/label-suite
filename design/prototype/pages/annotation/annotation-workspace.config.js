@@ -228,6 +228,7 @@
       flowRouteSameFinalized: '此單位經由「審核通過」直接定稿。',
       flowRouteDifferingDisputed: '此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。',
       flowRouteDifferingArbitrated: '此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。',
+      flowRouteRevised: '此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。',
       flowRouteDifferingException: '此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。',
       unitStateFinalizedNote: '已鎖定',
       unitStateAria: '審核單位狀態：{state}',
@@ -459,6 +460,7 @@
       flowRouteSameFinalized: 'This unit was finalized directly through “Review approved”.',
       flowRouteDifferingDisputed: 'This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.',
       flowRouteDifferingArbitrated: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.',
+      flowRouteRevised: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.',
       flowRouteDifferingException: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.',
       unitStateFinalizedNote: 'locked',
       unitStateAria: 'Review unit status: {state}',
@@ -5208,6 +5210,8 @@
      ARBITRATION branch above has already caught any disputed unit this
      reviewer may arbitrate, so no separate carve-out is needed here. */
   function isCurrentUnitAssigned() {
+    /* PROTOTYPE-ONLY（sim_state=rejoined）：被移出名冊又重新加入，以前的單位都不再歸他。 */
+    if (currentProfile.rejoinedReviewer) return false;
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var units = enumerateReviewUnits().map(function (unit) {
       return { sample_id: unit.recordId, annotator_id: unit.annotatorId };
@@ -6538,7 +6542,7 @@
      by that name); `mySubmission` is this reviewer's own -- getSubmission()
      cannot return SUBMITTED_DISPUTED without one (reviewUnitBlockReason()
      above already required it non-empty). */
-  function renderReviewSubmittedCard(preview, submission, mySubmission) {
+  function renderReviewSubmittedCard(preview, submission, mySubmission, readOnly) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
 
     var card = document.createElement('div');
@@ -6564,17 +6568,25 @@
     ));
     card.appendChild(buildReviewSubmittedDecisionSection(mySubmission));
 
-    if (hasArbitrationVote()) {
+    if (!readOnly && hasArbitrationVote()) {
       var frozen = document.createElement('p');
       frozen.className = 'rv-review-frozen';
       frozen.setAttribute('data-testid', 'ws-review-frozen-by-vote');
       frozen.textContent = t('reviewFrozenByVote');
       card.appendChild(frozen);
-    } else {
+    } else if (!readOnly) {
       card.appendChild(buildReviewEditMyDecisionBtn());
     }
 
     preview.appendChild(card);
+  }
+
+  /* 不在名冊上或單位不歸他的審核員：以前審過而且還在爭議中，看得到自己送出的那一份，沒有按鈕
+     （04-02-S332，#1229、#1491）；其他人只看得到標記員的答案。 */
+  function appendReadonlyReview(preview, submission, unitStatus) {
+    var mySubmission = getReviewerOwnSubmission();
+    if (unitStatus === 'disputed' && mySubmission) renderReviewSubmittedCard(preview, submission, mySubmission, true);
+    else preview.appendChild(buildReadonlyAnswers(submission));
   }
 
   /* Read-only review-gate callout (issue singyichen/label-suite#988): OFF_ROSTER, NOT_ASSIGNED and
@@ -6671,7 +6683,20 @@
      reach 已定稿 without ever having been rendered as 爭議中. Marking the
      lane keeps the branch legible; claiming a timestamped visit would be a
      claim the data cannot support. */
+  /* 審核員先送過「修正」或「無法裁決」，還沒有仲裁票時改判為全部通過而定稿的單位（規格 04-02 §審核狀態軌 第 2 條）。
+     最後的答案和標記員相同，所以車道是 'same'，要從歷程才看得出它經過爭議（#1229、#1491）。 */
+  function wasRevisedToApprove(unitStatus, lane) {
+    return unitStatus === 'finalized' && lane === 'same' &&
+      window.LabelSuiteAnnotationWorkspaceData.getSampleHistory(
+        currentProfile.id, currentRunType, currentSampleId, currentIdentity, { role: 'project_leader' }
+      ).some(function (event) {
+        return event.role === 'reviewer' && (event.action === 'modified' || event.action === 'bypassed');
+      });
+  }
+
   function buildReviewStatusTrack(unitStatus, lane) {
+    var revised = wasRevisedToApprove(unitStatus, lane);
+    if (revised) lane = 'differing';
     var route = REVIEW_TRACK_ROUTES[lane] || ['pending'];
     var position = route.indexOf(unitStatus);
 
@@ -6708,7 +6733,8 @@
        role, so the node list the track exposes is unchanged. */
     function branchLabel(branchKey, taken) {
       var label = document.createElement('span');
-      label.className = 'review-track-branch' + (taken ? ' done' : '');
+      /* 改判定稿的沒有經過仲裁：線走過，「仲裁後」三個字不標。 */
+      label.className = 'review-track-branch' + (taken && !(revised && branchKey === 'arbitrated') ? ' done' : '');
       label.setAttribute('data-branch', branchKey);
       label.textContent = t(TRACK_BRANCH_I18N_KEYS[branchKey]);
       return label;
@@ -6895,6 +6921,7 @@
   }
 
   function reviewFlowRouteSummaryKey(unitStatus, lane, exceptionPool) {
+    if (wasRevisedToApprove(unitStatus, lane)) return 'flowRouteRevised';
     if (lane === 'same' && unitStatus === 'finalized') return 'flowRouteSameFinalized';
     if (lane === 'differing' && unitStatus === 'finalized') {
       return Object.keys(exceptionPool).length ? 'flowRouteDifferingException' : 'flowRouteDifferingArbitrated';
@@ -7109,7 +7136,7 @@
       offRosterInputCard.setAttribute('data-testid', 'ws-input-content');
       offRosterInputCard.textContent = buildReviewerInputText(rawRecord, currentProfile.fieldRoleMap);
       preview.appendChild(offRosterInputCard);
-      preview.appendChild(buildReadonlyAnswers(submission));
+      appendReadonlyReview(preview, submission, unitStatus);
       return;
     }
     /* Unassigned read-only gate (issue singyichen/label-suite#921, FR-093): mirrors the OFF_ROSTER
@@ -7129,7 +7156,7 @@
       notAssignedInputCard.setAttribute('data-testid', 'ws-input-content');
       notAssignedInputCard.textContent = buildReviewerInputText(rawRecord, currentProfile.fieldRoleMap);
       preview.appendChild(notAssignedInputCard);
-      preview.appendChild(buildReadonlyAnswers(submission));
+      appendReadonlyReview(preview, submission, unitStatus);
       return;
     }
     /* Empty review unit gate (issue singyichen/label-suite#307): "truly empty" reuses the exact
