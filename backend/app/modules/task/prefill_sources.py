@@ -15,7 +15,7 @@ from typing import Protocol
 from app.modules.task.output_settings_rules import OutputSettingsEntry
 from app.modules.task.task_settings_rules import StoredSettings
 
-__all__ = ["WholeColumn", "prefill_sources"]
+__all__ = ["WholeColumn", "declared_column", "prefill_sources"]
 
 _LISTS = frozenset({"label_list", "label_paths"})
 
@@ -120,6 +120,26 @@ def prefill_sources(
     return {
         key: sources[key] for key in chosen if key in sources and _is_usable(facts[sources[key]])
     }
+
+
+def declared_column(
+    config: StoredSettings, facts: Mapping[str, WholeColumn], output_type: str
+) -> str | None:
+    """Return the column that names the entities of an output type the task does not have.
+
+    A reviewer chooses from them when he corrects relations (spec 04-02 §修正控制項的初始值要從哪裡
+    來 第 3 條). The column has to be one the annotator sees whole and has to have a value in every
+    record; otherwise there is none, and nothing says why.
+
+    Args:
+        config: The settings frozen for the cycle.
+        facts: The public columns of the whole dataset version; none when it was not counted.
+        output_type: The output type whose entities they are.
+    """
+    declared = config.prefill_fields.get(output_type)
+    if declared is None or declared not in facts or not facts[declared].complete:
+        return None
+    return declared if _may_be_declared(config, declared) else None
 
 
 def _may_be_declared(config: StoredSettings, column: str) -> bool:

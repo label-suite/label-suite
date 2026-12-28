@@ -12,7 +12,7 @@ transaction.
 import uuid
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from sqlalchemy import ColumnElement, CursorResult, Select, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +27,7 @@ from app.modules.task.models import (
     TaskRun,
     TaskRunItem,
 )
+from app.modules.task.work_states import ReviewUnitState
 
 __all__ = [
     "LIST_POSITION",
@@ -40,9 +41,6 @@ __all__ = [
     "review_units",
     "unit_state",
 ]
-
-type ReviewUnitState = Literal["pending", "disputed", "finalized"]
-"""How far a review unit is: nobody reviewed it, somebody did, or it is settled."""
 
 ReviewUnitColumns = tuple[
     uuid.UUID, uuid.UUID, int, int, uuid.UUID, uuid.UUID | None, ReviewUnitState, bool
@@ -155,6 +153,9 @@ def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
             AnnotationRecord.run_id == unit.run_id,
             AnnotationRecord.assignment_id == unit.assignment_id,
             AnnotationRecord.status == "submitted",
+            # Says nothing more, but the index holds the records that are not abandoned, and
+            # SQLite only uses it for a statement that says so.
+            AnnotationRecord.status != "abandoned",
         )
         .correlate(unit)
         .scalar_subquery()

@@ -29,6 +29,8 @@ __all__ = [
     "AnnotationSubmissionData",
     "AnnotationWriteData",
     "AnnotationWriteRequest",
+    "AnswerMark",
+    "AnswerValue",
 ]
 
 ANNOTATION_REQUEST_MAX_BYTES = 5 * 1024 * 1024
@@ -132,6 +134,9 @@ AnswerValue = Annotated[
     PlainSerializer(lambda value: value),
 ]
 """One of the five shapes as published; as a value, whatever JSON it is."""
+
+AnswerMark = Annotated[AnswerMarkData, WrapValidator(_unseen), PlainSerializer(lambda value: value)]
+"""A piece of the text on its own, published and given back in the same way."""
 
 
 class AnnotationOutputData(RequestModel):

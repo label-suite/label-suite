@@ -46,6 +46,7 @@ BACKEND = (
     "backend/app/modules/task/schemas/annotation_prefills.py",
     "backend/app/modules/task/schemas/annotation_workspace.py",
     "backend/app/modules/task/service/annotation_workspace.py",
+    "backend/app/modules/task/service/workspace_parts.py",
     "backend/app/modules/task/service/annotation_writes.py",
     "backend/app/modules/task/service/answer_lock.py",
     "backend/app/modules/task/service/iaa_answer_calculators.py",

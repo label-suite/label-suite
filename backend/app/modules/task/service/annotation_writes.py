@@ -70,7 +70,6 @@ from app.modules.task.repository import (
 from app.modules.task.schemas import AnnotationWriteRequest
 from app.modules.task.service.annotation_events import AllSubmitted, after_all_submitted
 from app.modules.task.service.annotation_tasks import find_granted_task, frozen_settings
-from app.modules.task.service.annotation_workspace import get_output_settings_catalog
 from app.modules.task.service.annotator_work import ShareKey
 from app.modules.task.service.answer_lock import AnswerLock, AnswerLockReader, AnswerTarget
 from app.modules.task.service.history_writer import record_history
@@ -79,6 +78,7 @@ from app.modules.task.service.problems import answer_error_details
 from app.modules.task.service.review_assignment import ReviewAssignment
 from app.modules.task.service.review_backlog import ReviewRun
 from app.modules.task.service.run_progress_reader import RunningRun, running_run
+from app.modules.task.service.workspace_parts import get_output_settings_catalog
 from app.modules.task.statuses import as_task_status
 from app.modules.task.work_states import RunType
 from app.modules.task.work_timing import work_timing
