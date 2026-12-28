@@ -16,6 +16,7 @@ import {
   taskHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import {
+  ENTITY,
   FREE_TEXT,
   MULTI,
   SINGLE,
@@ -381,6 +382,109 @@ describe("看得到但不能審", () => {
     expect(backend.unit(1).draft).toBeNull();
     await settled();
     expect(backend.count("draft")).toBe(1);
+  });
+});
+
+describe("畫面狀態", () => {
+  const problem = (words: string) => screen.findByText(words);
+
+  it("before the frame is there: 「載入中」, and nothing of the task, a count or a unit", async () => {
+    const release = backend.hold(({ part }) => part === "frame");
+    openAt(reviewUrl(1));
+    const root = await screen.findByTestId("ws-root");
+
+    expect(screen.getByTestId("ws-status")).toHaveTextContent("載入中");
+    expect(root.textContent).not.toMatch(/CANARY|\d|標記員1/);
+    act(release);
+    await screen.findByTestId("ws-review-card");
+  });
+
+  it("the whole page could not be read: 重試 brings it, and the focus goes to its title", async () => {
+    backend.trouble.set("frame", "broken");
+    openAt(reviewUrl(1));
+    await problem("標記工作區載入失敗");
+    expect(crumbs()).toEqual(["審核作業", `${TASK_ID}（試標）`]);
+    backend.trouble.clear();
+    await press("重試");
+    await screen.findByTestId("ws-review-card");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    });
+  });
+
+  it("the unit alone could not be read: the column stays in use, there is no row at the bottom", async () => {
+    backend.outputTypes = [ENTITY];
+    for (const unit of backend.units) {
+      unit.outputs = [
+        { outputType: ENTITY.key, value: null, bypassed: true, bypassReason: "CANARY-太短" },
+      ];
+    }
+    backend.trouble.set("unit", "broken");
+    openAt(reviewUrl(1));
+    await problem("這一筆載入失敗");
+    await settled();
+    expect(actions()).toBeNull();
+    expect(row("樣本 s-3，標記員 標記員1，待審")).toBeVisible();
+    await userEvent.keyboard("a");
+    expect(backend.count("draft")).toBe(0);
+    backend.trouble.clear();
+    await press("重試");
+    await screen.findByTestId("ws-review-card");
+
+    // No card has the question for itself, so the first title of the cards is it.
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "標記員原答案：" })).toHaveFocus();
+    });
+  });
+
+  it("the column alone could not be read: the unit can be reviewed, there is no way on", async () => {
+    backend.trouble.set("queue", "broken");
+    openAt(reviewUrl(1));
+    await problem("清單載入失敗");
+    await screen.findByTestId("ws-review-card");
+    expect(button("下一筆")).toHaveAttribute("aria-disabled", "true");
+    backend.trouble.clear();
+    await press("重試");
+    await screen.findByTestId("ws-unit-list");
+
+    await waitFor(() => {
+      expect(row("樣本 s-1，標記員 標記員1，待審")).toHaveFocus();
+    });
+  });
+
+  it.each([
+    ["the platform closed the reviewer's cell", "denied", "無法開啟標記工作區"],
+    ["the task cannot be seen any more", "notFound", "找不到這個任務"],
+  ] as const)(
+    "while it is open, %s: nothing of it stays, and there is no 重試",
+    async (_what, access, title) => {
+      await open();
+      await press("通過");
+      await settled();
+      backend.access = access;
+      await press("下一筆");
+
+      expect(await screen.findByRole("heading", { name: title })).toHaveFocus();
+      expect(screen.getByTestId("ws-root")).not.toHaveTextContent(/CANARY|標記員1/);
+      expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+      expect(crumbs()).toEqual(["審核作業"]);
+    },
+  );
+
+  it("the other stage starts from nothing", async () => {
+    await open();
+    await press("通過");
+    await settled();
+    await act(() => currentRouter().navigate(reviewUrl(1).replace("dry_run", "official_run")));
+    await waitFor(() => {
+      expect(screen.getByTestId("ws-unit-run")).toHaveTextContent("正式標記");
+    });
+    await settled();
+
+    expect(backend.asked.filter(({ url }) => url.includes("official_run")).length).toBeGreaterThan(
+      2,
+    );
   });
 });
 

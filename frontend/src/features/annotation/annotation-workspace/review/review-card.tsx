@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ReviewedOutputData } from "@/api/generated/label-suite.schemas";
@@ -44,6 +44,8 @@ export interface ReviewCardProps extends ReviewCardContext {
   questionShown: boolean;
   /** Whether it is read out here that a side of a pair has no content. */
   announced: boolean;
+  /** The card, for who looks for its first title. */
+  ref?: Ref<HTMLDivElement>;
 }
 
 /** The output types a card is about. */
@@ -92,6 +94,7 @@ export function ReviewCard(props: ReviewCardProps) {
       : block.output.name;
   return (
     <Card
+      ref={props.ref}
       role="region"
       aria-label={name}
       data-testid="ws-review-card"

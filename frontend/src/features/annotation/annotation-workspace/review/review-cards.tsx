@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState, type Ref } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 
 import { blocksOf, type OutputType } from "../answering/answer-blocks";
 import { fromStored, type AnswerSpan } from "../answering/answer-values";
 import { isQuestionShown, questionParts } from "../answering/output-controls";
+import { useFirstTitle } from "../answering/use-first-title";
 import { QuestionCard } from "../question-card";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { ReviewCard } from "./review-card";
@@ -26,7 +27,7 @@ export interface ReviewCardsProps {
   /** He left the field of a reason. */
   onReasonDone: () => void;
   /** The question's title, for the page that places the focus. */
-  titleRef?: Ref<HTMLHeadingElement>;
+  titleRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 /** The entities the platform gives, as the controls take them; one without a type has an empty one. */
@@ -42,7 +43,7 @@ function useEntities({ unit, item }: KeptReview): readonly AnswerSpan[] {
 }
 
 /** {@link ReviewCards} once the unit is there. */
-function Cards({ review, ...props }: Omit<ReviewCardsProps, "titleRef"> & { review: KeptReview }) {
+function Cards({ review, ...props }: ReviewCardsProps & { review: KeptReview }) {
   const { reviewKey: key, outputTypes, isDryRun, notify, onReasonDone } = props;
   const answer = useCorrection(key, review, notify);
   const entities = useEntities(review);
@@ -51,6 +52,8 @@ function Cards({ review, ...props }: Omit<ReviewCardsProps, "titleRef"> & { revi
     // The same words again are read out only when the text changes.
     setSaid((now) => (now === sentence ? `${sentence} ` : sentence));
   }, []);
+  const firstCard = useRef<HTMLDivElement>(null);
+  useFirstTitle(firstCard, props.titleRef);
   const blocks = blocksOf(outputTypes);
   const showsInput = questionParts(outputTypes).showsInput;
   const first = showsInput
@@ -58,9 +61,10 @@ function Cards({ review, ...props }: Omit<ReviewCardsProps, "titleRef"> & { revi
     : blocks.find((block) => "relation" in block || block.output.rendersInput);
   return (
     <>
-      {blocks.map((block) => (
+      {blocks.map((block, index) => (
         <ReviewCard
           key={block.key}
+          ref={index === 0 ? firstCard : undefined}
           block={block}
           item={review.item}
           reviewed={review.unit.answer.outputs}
@@ -93,8 +97,8 @@ function Cards({ review, ...props }: Omit<ReviewCardsProps, "titleRef"> & { revi
  * its entities share one. Everything of the unit is drawn from the one snapshot
  * that is kept of it.
  */
-export function ReviewCards({ titleRef, ...props }: ReviewCardsProps) {
-  const { outputTypes, itemNames } = props;
+export function ReviewCards(props: ReviewCardsProps) {
+  const { outputTypes, itemNames, titleRef } = props;
   const review = useReview(props.reviewKey);
   if (review === null) return null;
   return (
