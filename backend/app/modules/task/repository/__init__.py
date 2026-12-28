@@ -68,7 +68,6 @@ from app.modules.task.repository.listing import (
 )
 from app.modules.task.repository.member_writes import TaskMemberWriteRepository
 from app.modules.task.repository.memberships import (
-    MemberPage,
     MemberRow,
     TaskMembershipRepository,
     active_membership,
@@ -169,7 +168,6 @@ __all__ = [
     "IaaRunRow",
     "LIKE_ESCAPE",
     "LatestRound",
-    "MemberPage",
     "MemberRow",
     "GuidelineRow",
     "ReviewDraftRepository",
