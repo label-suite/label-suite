@@ -364,6 +364,48 @@ describe("審核員與快速審核", () => {
   });
 });
 
+describe("先送出自己的標記", () => {
+  const WORDS = "先送出自己的標記，才能審核這一筆";
+  const said = () =>
+    screen.getAllByRole("status").filter((region) => region.textContent === WORDS).length;
+
+  it("說明記在網址上而且只給審核員: it is there on opening, and read out once", async () => {
+    server.use(
+      taskDataHandler(
+        taskData({
+          actingRole: "reviewer",
+          itemCount: null,
+          workStats: null,
+          resumeDatasetItemId: null,
+        }),
+      ),
+      itemsPageHandler({ items: [] }),
+    );
+    openAt(`${REVIEWER_URL}&notice=own_annotation_first`);
+
+    expect(await screen.findByTestId("list-own-annotation-first")).toHaveTextContent(WORDS);
+    expect(screen.queryByText("目前尚無資料。")).toBeNull();
+    expect(screen.queryByText("這個任務沒有待你處理的審核")).toBeNull();
+    expect(currentQuery().get("notice")).toBe("own_annotation_first");
+    await waitFor(() => {
+      expect(said()).toBe(1);
+    });
+  });
+
+  it.each([
+    ["an annotator's address", `${TASK_URL}&notice=own_annotation_first`],
+    ["a notice nobody knows", `${REVIEWER_URL}&notice=another`],
+  ])("%s has none, and drops it", async (_what, url) => {
+    server.use(taskDataHandler(taskData()), itemsPageHandler({ items: [itemData()] }));
+    openAt(url);
+
+    await waitFor(() => {
+      expect(currentQuery().has("notice")).toBe(false);
+    });
+    expect(screen.queryByText(WORDS)).toBeNull();
+  });
+});
+
 describe("快速審核的朗讀", () => {
   it("reads one complete English text, with its own full stop and no Chinese mark", async () => {
     await changeInterfaceLanguage("en");

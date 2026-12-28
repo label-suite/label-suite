@@ -63,7 +63,10 @@
       "excluded": "Excluded",
       "rejected": "Returned in review"
     },
+    "ownAnnotationFirst": "Submit your own annotation before reviewing this item",
     "reviewDecisions": {
+      "accepted": "Approve",
+      "modified": "Modify",
       "bypassed": "Cannot adjudicate"
     }
   }

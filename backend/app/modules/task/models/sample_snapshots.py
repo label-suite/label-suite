@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.clock import utc_now
 from app.core.db import Base, UtcDateTime
+from app.modules.task.models.tasks import MIN_ANNOTATORS_FLOOR
 
 __all__ = ["TaskSampleSnapshot"]
 
@@ -30,7 +31,7 @@ class TaskSampleSnapshot(Base):
             "requested_sampling_value IS NULL OR requested_sampling_value >= 1",
             name="requested_sampling_value_positive",
         ),
-        CheckConstraint("min_annotators >= 2", name="min_annotators_minimum"),
+        CheckConstraint(f"min_annotators >= {MIN_ANNOTATORS_FLOOR}", name="min_annotators_minimum"),
         {"comment": "Immutable selection records of publications; no item content or answer."},
     )
 
@@ -62,7 +63,7 @@ class TaskSampleSnapshot(Base):
         comment="Agreement thresholds frozen at publication; an object, never JSON null.",
     )
     min_annotators: Mapped[int] = mapped_column(
-        Integer, comment="Fewest annotators per item, frozen at publication; at least 2."
+        Integer, comment="Fewest annotators per item, frozen at publication; at least 1."
     )
     selection_manifest_ref: Mapped[str] = mapped_column(
         Text,

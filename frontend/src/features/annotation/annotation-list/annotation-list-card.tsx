@@ -9,6 +9,7 @@ import { useRequestListFocus } from "@/lib/list-focus";
 import type { PageSize } from "@/lib/use-page-params";
 
 import { NoActionableReview } from "../no-actionable-review";
+import { OwnAnnotationFirst } from "../own-annotation-first";
 import type { ListArea } from "./annotation-list-area";
 import { AnnotationListEmpty } from "./annotation-list-empty";
 import { AnnotationLoadError } from "./annotation-load-error";
@@ -30,6 +31,8 @@ export interface AnnotationListCardProps {
   limit: PageSize;
   /** 「快速審核」 was pressed and nothing is left to review: the words replace the empty ones. */
   noActionable: boolean;
+  /** He was sent back because he has to annotate the item first: those words replace the empty ones. */
+  isOwnFirst?: boolean;
   /** The search box's keyword, which a change of the page takes along. */
   keyword?: string;
   /** Goes to another page. */
@@ -44,13 +47,16 @@ export interface AnnotationListCardProps {
 function ReviewerBlock({
   area,
   noActionable,
-}: Pick<AnnotationListCardProps, "area" | "noActionable">) {
+  isOwnFirst = false,
+}: Pick<AnnotationListCardProps, "area" | "noActionable" | "isOwnFirst">) {
   const { t } = useTranslation("common");
+  const isTold = noActionable || isOwnFirst;
 
   return (
     <div className="px-(--space-md)">
       {noActionable ? <NoActionableReview /> : null}
-      {area.kind === "skeleton" && !noActionable ? (
+      {isOwnFirst ? <OwnAnnotationFirst /> : null}
+      {area.kind === "skeleton" && !isTold ? (
         <div aria-busy="true" className="flex flex-col gap-(--space-sm) py-(--space-md)">
           <p role="status" className="sr-only">
             {t("annotation.loading")}
@@ -65,7 +71,7 @@ function ReviewerBlock({
           focusTarget={TABLE_TARGET}
         />
       ) : null}
-      {area.kind === "empty" && !noActionable ? (
+      {area.kind === "empty" && !isTold ? (
         <AnnotationListEmpty filtered={false} onClear={() => undefined} />
       ) : null}
     </div>
@@ -84,6 +90,7 @@ export function AnnotationListCard({
   address,
   limit,
   noActionable,
+  isOwnFirst,
   keyword,
   onPageChange,
   onLimitChange,
@@ -99,7 +106,7 @@ export function AnnotationListCard({
   return (
     <Card ref={root} className="min-w-0 gap-0 overflow-hidden py-0 shadow-none">
       {address.role === "reviewer" ? (
-        <ReviewerBlock area={area} noActionable={noActionable} />
+        <ReviewerBlock area={area} noActionable={noActionable} isOwnFirst={isOwnFirst} />
       ) : (
         <div aria-busy={area.kind === "skeleton" ? true : undefined}>
           {area.kind === "skeleton" ? (

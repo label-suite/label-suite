@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
-
 import { keepGuidelineFiles } from "./annotation-workspace-cache";
-import { IsReadingFirst, OpenGuidelineFile, kindOf } from "./guideline-files-context";
+import {
+  IsReadingFirst,
+  OpenGuidelineFile,
+  kindOf,
+  type GuidelineFile,
+} from "./guideline-files-context";
 import { GuidelineGateDialog } from "./guideline-gate-dialog";
 import {
   GuidelinePreviewDialog,
@@ -56,14 +59,14 @@ export function GuidelineLayer(props: GuidelineLayerProps) {
   }, [client, scope, guidelineId, preview]);
 
   const tell = useCallback(
-    (file: GuidelineFileData, traceId: string | null) => {
+    (file: GuidelineFile, traceId: string | null) => {
       const message = t("guide.cannotOpen", { name: file.fileName });
       notify({ variant: "error", message, traceId });
     },
     [t, notify],
   );
   const open = useCallback(
-    (file: GuidelineFileData, row: HTMLElement) => {
+    (file: GuidelineFile, row: HTMLElement) => {
       const kind = kindOf(file);
       if (kind === "other") tell(file, null);
       else if (guidelineId !== null) {
@@ -90,7 +93,7 @@ export function GuidelineLayer(props: GuidelineLayerProps) {
       {guidelines === null || preview === null ? null : (
         <GuidelinePreviewDialog
           // Another file is another window: whether it still holds is asked anew.
-          key={`${preview.opened.guidelineId}/${String(preview.opened.file.index)}`}
+          key={`${preview.opened.guidelineId}/${preview.opened.file.group ?? ""}/${String(preview.opened.file.index)}`}
           {...preview}
           guidelines={guidelines}
           onClose={close}

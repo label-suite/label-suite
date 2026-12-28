@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ItemReading } from "../annotation-workspace-cache";
@@ -11,6 +11,7 @@ import { useOpenAnswer } from "../submission/use-open-answer";
 import { AnnotationCard } from "./annotation-card";
 import { answerItem, type OutputType } from "./answer-blocks";
 import { questionParts } from "./output-controls";
+import { useFirstTitle } from "./use-first-title";
 
 /** Props of {@link ItemAnswering}. */
 export interface ItemAnsweringProps {
@@ -30,26 +31,6 @@ export interface ItemAnsweringProps {
   buttons?: ActionButtons;
   /** Where the focus goes after a retry: the first title there is. */
   titleRef?: RefObject<HTMLHeadingElement | null>;
-}
-
-/**
- * Hands the page the first title of the answers when the question has no card
- * of its own, because a control shows it.
- */
-function useFirstTitle(
-  card: RefObject<HTMLElement | null>,
-  titleRef: RefObject<HTMLHeadingElement | null> | undefined,
-): void {
-  useLayoutEffect(() => {
-    if (titleRef === undefined || titleRef.current !== null) return;
-    const first = card.current?.querySelector<HTMLHeadingElement>("h2, h3") ?? null;
-    if (first === null) return;
-    first.tabIndex = -1;
-    titleRef.current = first;
-    return () => {
-      titleRef.current = null;
-    };
-  }, [card, titleRef]);
 }
 
 /** What the row says is stored; a change of his comes first. */

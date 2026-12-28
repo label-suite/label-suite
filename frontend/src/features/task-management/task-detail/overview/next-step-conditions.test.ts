@@ -276,6 +276,85 @@ describe("nextStepConditions while waiting for the IAA confirmation", () => {
   });
 });
 
+describe("the reminder of a single annotator", () => {
+  const ALONE: ConditionChanges = { annotators: { required: 1, actual: 1 } };
+  const SEVERAL: ConditionChanges = { annotators: { required: 1, actual: 3 } };
+  const NOTE = {
+    zh: "只有 1 位標記員時，無法計算標記員之間的一致性（IAA）。",
+    en: "With only 1 annotator, agreement between annotators (IAA) can't be computed.",
+  };
+  const LATER = {
+    zh: "第一回合結束後才會計算，不阻擋發布",
+    en: "Computed after the first round ends; does not block publishing",
+  };
+  const UNDECIDED = {
+    zh: "R1 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合",
+    en: "R1 IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round",
+  };
+
+  /** The reminder rows as [name, value], in both languages. */
+  function told(overview: TaskOverviewData) {
+    const rows = (t: typeof zhText) =>
+      nextStepConditions(overview, t)
+        .flatMap((group) => group.items)
+        .filter((item) => item.status === "reminder")
+        .map((item) => [item.label, item.value]);
+    return { zh: rows(zhText), en: rows(enText) };
+  }
+
+  function draftAs(changes: ConditionChanges, singleAnnotator: boolean) {
+    return draftOverview({ publications: [draftOption(changes, { singleAnnotator })] });
+  }
+
+  function waitingAs(changes: ConditionChanges, singleAnnotator: boolean) {
+    return waitingOverview({
+      rounds: [computedRound([OUTPUTS.uncomputable], { annotatorsPerItem: 1 })],
+      publications: [
+        officialOption(changes, { singleAnnotator }),
+        nextRoundOption(changes, { singleAnnotator }),
+      ],
+    });
+  }
+
+  it.each<[string, TaskOverviewData, typeof NOTE]>([
+    ["one annotator and one is enough", draftAs(ALONE, true), NOTE],
+    ["the same with free text alone", draftAs(ALONE, false), LATER],
+    ["two annotators and two needed", draftAs({ annotators: { required: 2 } }, false), LATER],
+  ])("[03-03-S451] 草稿的提醒說明只有一位標記員: %s", (_name, overview, expected) => {
+    expect(told(overview)).toEqual({
+      zh: [["IAA 提醒", expected.zh]],
+      en: [["IAA reminder", expected.en]],
+    });
+  });
+
+  it("[03-03-S452] 一位標記員的回合只提醒算不出來", () => {
+    expect(told(waitingAs(ALONE, true))).toEqual({
+      zh: [["IAA 無法判定", NOTE.zh]],
+      en: [["IAA cannot be determined", NOTE.en]],
+    });
+  });
+
+  it("[03-03-S458] 好幾位標記員時不說只有一位: a draft and a waiting task", () => {
+    expect(told(draftAs(SEVERAL, false)).zh).toEqual([["IAA 提醒", LATER.zh]]);
+    expect(told(waitingAs(SEVERAL, false))).toEqual({
+      zh: [["IAA 無法判定", UNDECIDED.zh]],
+      en: [["IAA cannot be determined", UNDECIDED.en]],
+    });
+  });
+
+  it("keeps the usual sentences when an older platform does not tell", () => {
+    const overviews = [draftAs(ALONE, true), waitingAs(ALONE, true)];
+    for (const { publications } of overviews) {
+      for (const each of publications ?? []) Reflect.deleteProperty(each, "singleAnnotator");
+    }
+
+    expect(overviews.map((each) => told(each).zh)).toEqual([
+      [["IAA 提醒", LATER.zh]],
+      [["IAA 無法判定", UNDECIDED.zh]],
+    ]);
+  });
+});
+
 describe("counts of a thousand and more", () => {
   it("have a separator in the rows met and unmet", () => {
     const overview = waitingOverview({
@@ -483,10 +562,16 @@ describe("where a condition that is not met can be dealt with", () => {
     );
   });
 
-  it("[03-03-S465] 已滿足與提醒的列沒有連結", () => {
+  it.each([
+    ["two annotators", 2, false],
+    ["one annotator", 1, true],
+  ])("[03-03-S465] 已滿足與提醒的列沒有連結: %s", (_name, count, singleAnnotator) => {
     const overview = draftOverview({
       publications: [
-        draftOption({ annotators: { required: 2, actual: 2 } }, { unselectedReviewerCount: 1 }),
+        draftOption(
+          { annotators: { required: count, actual: count } },
+          { unselectedReviewerCount: 1, singleAnnotator },
+        ),
       ],
     });
     const items = nextStepConditions(overview, zhText).flatMap((group) => group.items);

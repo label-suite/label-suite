@@ -34,7 +34,7 @@ from app.core import db as core_db
 from app.core.config import DatabaseSettings
 from app.core.worker_db import WorkerDatabase
 from app.modules.account.models import User
-from tests.conftest import make_test_database_settings, run_alembic
+from tests.conftest import make_test_database_settings, migrate_to_head
 from tests.integration.conftest import clear_accounts
 
 pytestmark = pytest.mark.integration
@@ -164,7 +164,7 @@ async def test_a_lite_write_locked_past_the_timeout_is_rolled_back_and_released(
     )
     engine = core_db.create_engine(settings)
     try:
-        await run_alembic(engine, "upgrade", "head")
+        await migrate_to_head(engine)
     finally:
         await engine.dispose()
     database = WorkerDatabase(settings, busy_timeout_seconds=1)
@@ -214,7 +214,7 @@ async def test_a_lite_worker_write_waits_for_the_other_writer_and_then_succeeds(
     settings = DatabaseSettings(database_url=None, sqlite_path=tmp_path / "lite.db")
     engine = core_db.create_engine(settings)
     try:
-        await run_alembic(engine, "upgrade", "head")
+        await migrate_to_head(engine)
     finally:
         await engine.dispose()
     database = WorkerDatabase(settings)

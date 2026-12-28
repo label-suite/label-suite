@@ -82,7 +82,7 @@
 | [password-eye-toggle.md](components/password-eye-toggle.md) | `components/password-input.tsx` | 無 |
 | [progress-bar.md](components/progress-bar.md) | `components/ui/progress.tsx` | `#progress` |
 | [proto-toggle-bar.md](components/proto-toggle-bar.md) | 未實作 | 無 |
-| [review-status-track.md](components/review-status-track.md) | 未實作 | 無 |
+| [review-status-track.md](components/review-status-track.md) | `features/annotation/annotation-workspace/review/review-status-track.tsx` | 無 |
 | [sheet.md](components/sheet.md) | `components/ui/sheet.tsx` | `#sheet` |
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
 | [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |
@@ -217,8 +217,8 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 ### b3 接手時要先讀的
 
 1. G-01、G-03、G-28、G-33、G-34 已有裁定，不要重開；G-37～G-45 的待決問題等維護者。
-2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:911`、`:3806`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2463`、`:2533`，`annotation-list.html:2197`）。
-3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4868`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
+2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:911`、`:3788`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2445`、`:2515`，`annotation-list.html:2248`）。
+3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4850`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
 4. **別批的使用關係要保留**（鐵律 5）。
 
 ### b3 的成果

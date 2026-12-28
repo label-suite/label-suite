@@ -55,6 +55,8 @@
     "help": "This reason is written into the history on submit, visible to the reviewer.",
     "linked": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}.",
     "linkedCleared": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}. Triples cleared: {{n}}.",
+    "linkedAlone": "{{relation}} is marked undecidable too.",
+    "linkedAloneCleared": "{{relation}} is marked undecidable too. Triples cleared: {{n}}.",
     "missing": "Give a reason for marking this undecidable"
   },
   "prefill": {
@@ -162,5 +164,112 @@
     "more": " and more",
     "cancel": "Cancel",
     "discard": "Discard changes"
+  },
+  "review": {
+    "heading": "Review - {{task}} - {{unit}}",
+    "unit": "{{sample}} · {{annotator}}",
+    "place": "Review unit {{unit}}",
+    "sampleOnly": "Review unit {{sample}}",
+    "progress": "My review submissions {{done}} / {{total}} review units",
+    "nameWithCode": "{{name}} #{{code}}",
+    "deleted": "Deleted user #{{code}}",
+    "group": {
+      "count": "{{n}} annotators",
+      "countOne": "{{n}} annotator",
+      "name": "Sample {{sample}}, {{count}}"
+    },
+    "row": {
+      "name": "Sample {{sample}}, annotator {{annotator}}, {{state}}",
+      "blocked": "{{name}}, {{reason}}"
+    },
+    "state": {
+      "pending": "Pending review",
+      "disputed": "Disputed",
+      "finalized": "Finalized",
+      "none": "No submission yet"
+    },
+    "pill": {
+      "pending": "Pending review",
+      "disputed": "Disputed · not finalized, awaiting arbitration",
+      "finalized": "Finalized · locked",
+      "none": "No submission yet"
+    },
+    "round": "Dry Run R{{round}}",
+    "flow": {
+      "open": "Flow & current status",
+      "title": "Flow & current status",
+      "close": "Close flow and current status",
+      "description": "Shows this review unit’s current stage and possible routes.",
+      "pending": "This unit is pending review; its next route has not been determined.",
+      "approved": "This unit was finalized directly through “Review approved”.",
+      "disputed": "This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.",
+      "arbitration": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.",
+      "exception": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition."
+    },
+    "track": {
+      "label": "Review unit status",
+      "current": "Now: ",
+      "approved": "Review approved",
+      "disputed": "Modified or cannot adjudicate",
+      "arbitrated": "After arbitration"
+    },
+    "guidance": {
+      "open": "Review decision guidance",
+      "text": "Approve: the item is finalized as it stands, and in an official run that value becomes the final answer. Modify: your correction does not take effect immediately; the item enters the dispute pool for arbitration. Cannot adjudicate: the item also enters the dispute pool, and an arbiter adopting the reviewer side settles it as undecidable. Neither a dry run nor an official run sends the sample back to the annotator to redo it.",
+      "dryRun": "{{text}} A dry-run finalization produces no final answer; it only aggregates agreement and the modification rate."
+    },
+    "original": {
+      "label": "Annotator's original answer: ",
+      "named": "{{name}}　Annotator's original answer: ",
+      "none": "(none)",
+      "separator": ", ",
+      "score": "{{name}} {{value}}",
+      "span": "{{label}} “{{text}}” ",
+      "type": " ({{type}})",
+      "arrow": " → ",
+      "quoted": "“{{text}}”"
+    },
+    "correction": "Direct correction (reviewer's corrected answer)",
+    "merged": "{{entity}}, {{relation}}",
+    "decision": {
+      "group": "{{name}}, review decision",
+      "all": "All set to {{decision}}",
+      "cleared": "All decisions cleared"
+    },
+    "reason": {
+      "label": "Reason (optional)",
+      "placeholder": "Explain the reason",
+      "visible": "After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers."
+    },
+    "notice": {
+      "reset": "The direct correction changed, so the matching review decision was reset — please re-confirm before submitting",
+      "lost": "The direct correction was lost on reload, so the matching review decision was reset — please re-confirm before submitting",
+      "outdated": "The annotator has changed this answer. Decisions to redo: {{n}}",
+      "notSaved": "Your last decision wasn't saved and will be lost if you reload.",
+      "newer": "This unit has newer decisions from another tab, so nothing was saved this time. Please reload."
+    },
+    "action": {
+      "region": "State of the review decisions",
+      "draft": "Your decisions are saved as a draft. You can't submit the review yet.",
+      "closed": "You can't submit the review yet."
+    },
+    "unsaved": {
+      "title": "Discard unsaved review changes?",
+      "description": "Review units with unsaved changes: {{n}} ({{list}}). These changes will be lost if you close this tab."
+    },
+    "blocked": {
+      "title": "Cannot submit review",
+      "off_roster": "You are no longer on this task's reviewer roster. You can still view the units and history you reviewed, but you can no longer submit review decisions.",
+      "not_assigned": "This review unit is not assigned to you. You can view its content, but you cannot submit a review decision."
+    },
+    "empty": {
+      "title": "Nothing to review yet",
+      "description": "This annotator has not submitted this sample yet; there is nothing to review."
+    },
+    "guide": {
+      "annotator": "For annotators",
+      "reviewer": "For reviewers"
+    },
+    "shortcuts": "Review"
   }
 }

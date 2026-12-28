@@ -1356,7 +1356,7 @@
      "name": "min_annotators",
      "type": "integer",
      "required": "required",
-     "note": "最少標記者數；CHECK >= 2（ck_task_min_annotators_minimum）；伺服器預設 2。來源：03-03：大於等於 2。03-02 建立時不收，新任務與既有任務都從 2 開始"
+     "note": "最少標記者數；CHECK >= 1（ck_task_min_annotators_minimum）；伺服器預設 2。來源：03-03：大於等於 1，預設 2。03-02 建立時不收，新任務與既有任務都從 2 開始"
     },
     {
      "name": "isolation_enabled",
@@ -1402,7 +1402,7 @@
      "note": "更新時間；索引 ix_task_updated_at_id (updated_at, id)（排序用，id 是打破同值的尾鍵）。來源：03-01：預設由新到舊排序"
     }
    ],
-   "description": "**已落地**：Alembic revision `c5917723a094`（第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）、Alembic revision `be8c6af4c475`（第二批四欄：`current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`）、Alembic revision `5fc62f3609c4`（第三批兩欄：`min_annotators`、`reset_setting_keys`）、Alembic revision `8d09a515c4bb`（第四批一欄：`target_agreement_overrides`）、Alembic revision `e2c94b7d10a6`（第五批一欄：`current_run_cycle_id`）與 Alembic revision `a7c3e5190b42`（第六批一欄：`dataset_version_id`）\n\n**只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。\n\n**兩欄是本專案新增的，原始規劃完全沒有：** `archived_at` 與 `archived_by_user_id`。原始 `task` 的 15 欄裡**沒有任何封存欄**，而 [03-01](/notes/specs/03-task-management/01-task-list#資料欄位) 明寫封存後「資料留著供查核與復原」。\n\n**這張表分批落地。** 第一批只有任務列表、刪除草稿任務與任務層授權用到的九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`；第二批是建立任務寫入的 `current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`，與 `task_guideline_version`、`task_creation_request` 在同一個 revision 落地，那個 revision 只在 `task` 沒有列時升級或降級；第三批是 `min_annotators`、`reset_setting_keys`，與 `task_reviewer_roster_member`、`task_member_invitation` 在同一個 revision 以 `ADD COLUMN` 加上、不重建 `task`；第四批 `target_agreement_overrides` 與第五批 `current_run_cycle_id` 各自一個 revision，第六批 `dataset_version_id` 和 `dataset` 組同一個 revision，都以 `ADD COLUMN` 加上；其餘欄位隨各自依賴的表落地，之後才補的 `NOT NULL` 欄位要帶伺服器預設值。\n\n**兩個「當前版本指標」是延後複合 FK，不是普通 FK；`current_run_cycle_id` 是單欄延後 FK。** 任務與它的設定版本互相參照（任務指向當前版本、版本指向擁有任務），所以建立時要在**同一個交易**裡預配置 UUID、兩邊都寫完才檢查。複合而不是單欄，是為了擋住「當前版本屬於另一個任務」——這和 `dataset_version` 的父版本同一個理由。延後的 FK 是 `DEFERRABLE INITIALLY DEFERRED`，刪除行為只能是 NO ACTION（PostgreSQL 的 RESTRICT 不能延後）。\n\n**規格來源**：[03-01](/notes/specs/03-task-management/01-task-list#資料欄位)、[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
+   "description": "**已落地**：Alembic revision `c5917723a094`（第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）、Alembic revision `be8c6af4c475`（第二批四欄：`current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`）、Alembic revision `5fc62f3609c4`（第三批兩欄：`min_annotators`、`reset_setting_keys`）、Alembic revision `8d09a515c4bb`（第四批一欄：`target_agreement_overrides`）、Alembic revision `e2c94b7d10a6`（第五批一欄：`current_run_cycle_id`）與 Alembic revision `a7c3e5190b42`（第六批一欄：`dataset_version_id`）、Alembic revision `b7e2c94d1a60`（`min_annotators` 的檢查改成至少 1）\n\n**只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。\n\n**兩欄是本專案新增的，原始規劃完全沒有：** `archived_at` 與 `archived_by_user_id`。原始 `task` 的 15 欄裡**沒有任何封存欄**，而 [03-01](/notes/specs/03-task-management/01-task-list#資料欄位) 明寫封存後「資料留著供查核與復原」。\n\n**這張表分批落地。** 第一批只有任務列表、刪除草稿任務與任務層授權用到的九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`；第二批是建立任務寫入的 `current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`，與 `task_guideline_version`、`task_creation_request` 在同一個 revision 落地，那個 revision 只在 `task` 沒有列時升級或降級；第三批是 `min_annotators`、`reset_setting_keys`，與 `task_reviewer_roster_member`、`task_member_invitation` 在同一個 revision 以 `ADD COLUMN` 加上、不重建 `task`；第四批 `target_agreement_overrides` 與第五批 `current_run_cycle_id` 各自一個 revision，第六批 `dataset_version_id` 和 `dataset` 組同一個 revision，都以 `ADD COLUMN` 加上；其餘欄位隨各自依賴的表落地，之後才補的 `NOT NULL` 欄位要帶伺服器預設值。\n\n**兩個「當前版本指標」是延後複合 FK，不是普通 FK；`current_run_cycle_id` 是單欄延後 FK。** 任務與它的設定版本互相參照（任務指向當前版本、版本指向擁有任務），所以建立時要在**同一個交易**裡預配置 UUID、兩邊都寫完才檢查。複合而不是單欄，是為了擋住「當前版本屬於另一個任務」——這和 `dataset_version` 的父版本同一個理由。延後的 FK 是 `DEFERRABLE INITIALLY DEFERRED`，刪除行為只能是 NO ACTION（PostgreSQL 的 RESTRICT 不能延後）。\n\n**規格來源**：[03-01](/notes/specs/03-task-management/01-task-list#資料欄位)、[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
   },
   {
    "name": "task_config_version",
@@ -2049,7 +2049,7 @@
      "name": "min_annotators",
      "type": "integer",
      "required": "required",
-     "note": "發布時的最少標記者數；CHECK >= 2。來源：同上。試標的每一筆恰好指派給這麼多位"
+     "note": "發布時的最少標記者數；CHECK >= 1。來源：同上。試標的每一筆恰好指派給這麼多位"
     },
     {
      "name": "selection_manifest_ref",
@@ -2077,7 +2077,7 @@
      "fk": "users"
     }
    ],
-   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**憑證只是憑證，真正的成員在 `task_run_item`。** 這一點要寫清楚，否則會有人以為刪掉 `task_run_item` 還能從憑證重建——憑證只有摘要與指向 `task_run_item` 的參照，**不是資料來源**。\n\n**這張表沒有自己的條文，而那是對的**：整節沒有指回 `docs/specs/` 的連結，欄位的「規格來源」欄寫的是設計理由而不是規格引用——因為它的結構是從別頁的規則推出來的。它和不持有業務資料的那三頁規格同類，不另找依據也不硬補一條（[盤點總帳 D11](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。"
+   "description": "**已落地**：Alembic revision `4ae0a68be1b3`、Alembic revision `b7e2c94d1a60`（`min_annotators` 的檢查改成至少 1）\n\n**憑證只是憑證，真正的成員在 `task_run_item`。** 這一點要寫清楚，否則會有人以為刪掉 `task_run_item` 還能從憑證重建——憑證只有摘要與指向 `task_run_item` 的參照，**不是資料來源**。\n\n**這張表沒有自己的條文，而那是對的**：整節沒有指回 `docs/specs/` 的連結，欄位的「規格來源」欄寫的是設計理由而不是規格引用——因為它的結構是從別頁的規則推出來的。它和不持有業務資料的那三頁規格同類，不另找依據也不硬補一條（[盤點總帳 D11](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。"
   },
   {
    "name": "task_run",
@@ -2302,7 +2302,7 @@
      "note": "最後改動"
     }
    ],
-   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位) 的「審核單位」就是「任務的某個回合 × 某一筆指派」**，所以這張表是審核單位定址的一半。\n\n**規格來源**：[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位)（`:732`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1192`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。\n\n**沒有 `status` 欄，這是刻意的。** [03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。\n\n**寫入者**：發布時由系統建立；受派者的成員資格被停用或移除時，系統在同一個交易把他還沒有已提交紀錄的名額改回空值，已提交的名額保留受派者；重新指派由專案負責人。重新啟用不把名額還給原受派者。"
+   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位) 的「審核單位」就是「任務的某個回合 × 某一筆指派」**，所以這張表是審核單位定址的一半。\n\n**規格來源**：[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位)（`:742`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1192`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。\n\n**沒有 `status` 欄，這是刻意的。** [03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。\n\n**寫入者**：發布時由系統建立；受派者的成員資格被停用或移除時，系統在同一個交易把他還沒有已提交紀錄的名額改回空值，已提交的名額保留受派者；重新指派由專案負責人。重新啟用不把名額還給原受派者。"
   },
   {
    "name": "task_annotation_exclusion",

@@ -10,25 +10,36 @@ import type { TaskMemberData } from "@/api/generated/label-suite.schemas";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { leaderRow, memberRow, reviewerRow } from "./member-fixtures.test-helper";
+import { MemberListSorting } from "./member-list-sorting";
 import { MemberListTable } from "./member-list-table";
+import { DEFAULT_SORT } from "./use-member-list-params";
 
 const NONE: ReadonlySet<string> = new Set();
 
 function renderTable(rows: TaskMemberData[], canManageMembers = true, resending = NONE) {
   render(
-    <MemberListTable
-      rows={rows}
-      busy={false}
-      canManageMembers={canManageMembers}
-      invitationAvailable
-      pending={null}
-      resending={resending}
-      onRemove={vi.fn()}
-      onToggle={vi.fn()}
-      onResend={vi.fn()}
-    />,
+    <MemberListSorting sort={DEFAULT_SORT} onSort={vi.fn()}>
+      <MemberListTable
+        rows={rows}
+        busy={false}
+        canManageMembers={canManageMembers}
+        invitationAvailable
+        pending={null}
+        resending={resending}
+        onRemove={vi.fn()}
+        onToggle={vi.fn()}
+        onResend={vi.fn()}
+      />
+    </MemberListSorting>,
   );
   return screen.getByRole("table");
+}
+
+/** The buttons of the rows; the heads have some that sort the list. */
+function rowButtons(table: HTMLElement): HTMLElement[] {
+  return within(table)
+    .queryAllByRole("button")
+    .filter((button) => button.closest("td") !== null);
 }
 
 function cells(row: HTMLElement): string[] {
@@ -134,11 +145,9 @@ describe("MemberListTable", () => {
 
     expect(within(table).queryByRole("combobox")).not.toBeInTheDocument();
     expect(within(table).getByText("專案負責人")).toHaveAttribute("data-variant", "neutral");
-    expect(
-      within(table)
-        .getAllByRole("button")
-        .every((button) => /^(移除|停用|啟用)$/.test(button.textContent)),
-    ).toBe(true);
+    expect(rowButtons(table).every((button) => /^(移除|停用|啟用)$/.test(button.textContent))).toBe(
+      true,
+    );
   });
 
   it("names a deleted account by its code", () => {
@@ -150,6 +159,6 @@ describe("MemberListTable", () => {
   it("offers no action without the member management cell", () => {
     const table = renderTable([memberRow()], false);
 
-    expect(within(table).queryByRole("button")).not.toBeInTheDocument();
+    expect(rowButtons(table)).toEqual([]);
   });
 });

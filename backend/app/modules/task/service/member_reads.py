@@ -2,10 +2,12 @@
 
 ``TaskMemberReads`` holds the reads of member management: the member tab's overview, the
 account search and the confirmation's numbers; ``TaskMemberService`` adds the changes on
-top. Accounts are read only through ``member_directory``. Every work number (a reviewer's
-load, the review assignment block, the confirmation's counts) is read from
-``workload.TASK_WORKLOAD`` at call time, so all of them come from one derivation and a later
-change replaces the source without touching member management. Nothing here writes.
+top. The overview reads everything from one ``read_snapshot`` and orders the rows as the
+response shows them (``member_list_order``) before the page is cut out. Accounts are read only
+through ``member_directory``. Every work number (a reviewer's load, the review assignment
+block, the confirmation's counts) is read from ``workload.TASK_WORKLOAD`` at call time, so all
+of them come from one derivation and a later change replaces the source without touching member
+management. Nothing here writes.
 """
 
 import uuid
@@ -15,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
+from app.core.db import read_snapshot
 from app.core.errors import NotFoundError
 from app.modules.task.invitation_validity import sent_after
 from app.modules.task.repository import (
@@ -29,6 +32,7 @@ from app.modules.task.schemas import (
     MEMBER_SEARCH_LIMIT,
     MEMBER_SEARCH_MIN_LENGTH,
     AssignableRole,
+    MemberListSort,
     TaskMemberData,
     TaskMemberOverviewData,
     TaskMemberPageData,
@@ -41,6 +45,7 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service import member_directory, workload
 from app.modules.task.service.member_directory import MemberAccount
+from app.modules.task.service.member_list_order import MEMBER_LIST_ORDER
 from app.modules.task.service.ready_roster import assignable, ready_roster
 from app.modules.task.service.workload import OpenWork
 
@@ -108,11 +113,17 @@ class TaskMemberReads:
         self._memberships = TaskMembershipRepository(db)
         self._rosters = ReviewRosterRepository(db)
 
-    async def overview(self, grant: AccessGrant, limit: int, offset: int) -> TaskMemberOverviewData:
+    async def overview(
+        self, grant: AccessGrant, sort: MemberListSort, limit: int, offset: int
+    ) -> TaskMemberOverviewData:
         """Return one page of the member list, the review assignments and the entry points.
+
+        All of it is from one moment. The whole list is read, whichever page is asked for, and
+        the review assignments keep their own order.
 
         Args:
             grant: The ``task.members.manage`` grant of the task-scoped request.
+            sort: The column to order by and its direction.
             limit: The page size, 1 to 100.
             offset: The rows to skip, at least 0.
 
@@ -122,37 +133,42 @@ class TaskMemberReads:
             LookupError: A member's account cannot be read; a server fault.
             Exception: Whatever a read raises, unchanged.
         """
+        async with read_snapshot(self._db):
+            return await self._overview(grant, sort, limit, offset)
+
+    async def _overview(
+        self, grant: AccessGrant, sort: MemberListSort, limit: int, offset: int
+    ) -> TaskMemberOverviewData:
         task_id = await self._open_task(grant)
-        page = await self._memberships.page_members(
-            task_id, limit, offset, sent_after(self._clock())
-        )
+        rows = await self._memberships.list_members(task_id, sent_after(self._clock()))
         reviewers = await self._rosters.effective(task_id)
-        people = {r.user_id for r in page.rows if r.user_id is not None}
+        people = {r.user_id for r in rows if r.user_id is not None}
         people.update(r.user_id for r in reviewers)
         accounts = await member_directory.accounts(self._db, people)
-        reviewer_rows = {r.id for r in page.rows if r.task_role == "reviewer" and r.user_id}
+        reviewer_rows = {r.id for r in rows if r.task_role == "reviewer" and r.user_id}
         source = workload.TASK_WORKLOAD
         work = await source.open_work(
             self._db, task_id, {*reviewer_rows, *(r.membership_id for r in reviewers)}
         )
         leaders = await self._memberships.active_count(task_id, "project_leader")
-        items = [
+        pools = await source.review_pools(self._db, task_id)
+        shown = [
             member_data(
                 row,
                 accounts.get(row.user_id) if row.user_id is not None else None,
                 work.get(row.id) if row.id in reviewer_rows else None,
                 last_active_leader=is_last_leader(row, leaders),
             )
-            for row in page.rows
+            for row in rows
         ]
-        pools = await source.review_pools(self._db, task_id)
+        items = (await MEMBER_LIST_ORDER.sort(shown, sort))[offset : offset + limit]
         return TaskMemberOverviewData(
             members=TaskMemberPageData(
                 items=items,
-                total=page.total,
+                total=len(rows),
                 limit=limit,
                 offset=offset,
-                has_more=offset + len(items) < page.total,
+                has_more=offset + len(items) < len(rows),
             ),
             review_assignments=TaskReviewAssignmentsData(
                 unassigned_reviews=pools.unassigned_reviews,

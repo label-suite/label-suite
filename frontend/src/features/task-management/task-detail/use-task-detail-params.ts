@@ -13,8 +13,8 @@
  * exceptions: `section` belongs to the settings tab and is dropped under any
  * other tab, also when switching away (task-settings-edit design D13); and once
  * the roles are known and do not include the project leader,
- * `tab=member-management` is dropped with `mm_page` and `mm_limit`, and the
- * page is told once (S03). `task_id` is read, never written.
+ * `tab=member-management` is dropped with `mm_page`, `mm_limit` and `mm_sort`,
+ * and the page is told once (S03). `task_id` is read, never written.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router";
@@ -45,8 +45,8 @@ const TASK_ID = "task_id";
 /** The settings tab's own parameter, kept only under that tab. */
 const SECTION = "section";
 const SETTINGS_TAB = "settings" satisfies TaskDetailTab;
-/** Member management's own page parameters, dropped with its tab on a reviewer's redirect. */
-const MEMBER_PAGE_PARAMS = ["mm_page", "mm_limit"] as const;
+/** Member management's own parameters, dropped with its tab on a reviewer's redirect. */
+const MEMBER_LIST_PARAMS = ["mm_page", "mm_limit", "mm_sort"] as const;
 
 /** `official`, or `r` plus a positive integer without a leading zero. */
 const STAGE_VALUE = /^(?:official|r[1-9][0-9]*)$/;
@@ -76,7 +76,7 @@ export function tidyTaskDetailSearch(
   if (tidy.has(TAB) && (tab === null || tab === "overview")) tidy.delete(TAB);
   if (tab === MEMBER_MANAGEMENT_TAB && lacksMemberManagement(roles)) {
     tidy.delete(TAB);
-    for (const name of MEMBER_PAGE_PARAMS) tidy.delete(name);
+    for (const name of MEMBER_LIST_PARAMS) tidy.delete(name);
   }
   if (readTab(tidy.get(TAB)) !== SETTINGS_TAB) tidy.delete(SECTION);
   const stage = tidy.get(STAGE);

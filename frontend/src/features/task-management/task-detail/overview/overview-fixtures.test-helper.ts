@@ -201,6 +201,7 @@ export function draftOption(
       revisionNotesRequired: false,
       arbiterMissing: false,
       unselectedReviewerCount: 0,
+      singleAnnotator: false,
       conditions: conditions(
         [...PEOPLE, { key: "officialPoolAfterSampling", met: true, required: 20, actual: 99 }],
         changes,
@@ -222,6 +223,7 @@ export function nextRoundOption(
       revisionNotesRequired: true,
       arbiterMissing: false,
       unselectedReviewerCount: 0,
+      singleAnnotator: false,
       conditions: conditions(
         [
           ...PEOPLE,
@@ -247,6 +249,7 @@ export function officialOption(
       revisionNotesRequired: false,
       arbiterMissing: false,
       unselectedReviewerCount: 0,
+      singleAnnotator: false,
       conditions: conditions(
         [
           ...PEOPLE,

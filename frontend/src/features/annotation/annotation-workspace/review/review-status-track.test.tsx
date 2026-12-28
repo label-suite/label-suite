@@ -1,0 +1,77 @@
+/**
+ * Where a unit is on its way (spec 04-02 §審核狀態軌; review-workspace
+ * 「狀態軌恰三個節點」).
+ */
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { ReviewStatusTrack, type ReviewRoute, type UnitState } from "./review-status-track";
+
+const track = () => screen.getByRole("list", { name: "審核單位狀態" });
+const nodes = () => within(track()).getAllByTestId("review-track-node");
+const looks = () => nodes().map((node) => node.dataset.state);
+/** The branches a unit walked, by their words. */
+const walked = () =>
+  screen
+    .getAllByTestId("review-track-branch")
+    .filter(({ dataset }) => dataset.state === "done")
+    .map(({ textContent }) => textContent);
+
+describe("ReviewStatusTrack", () => {
+  it("[04-02-S227] 狀態軌恰三節點", () => {
+    render(<ReviewStatusTrack state="pending" route={null} />);
+
+    expect(within(track()).getAllByRole("listitem")).toHaveLength(3);
+    expect(nodes().map(({ textContent }) => textContent)).toEqual([
+      "目前：待審",
+      "爭議中",
+      "已定稿",
+    ]);
+  });
+
+  it("[04-02-S228] 分支標籤讀得到: each one after the node its road begins at", () => {
+    render(<ReviewStatusTrack state="disputed" route={null} />);
+
+    expect(
+      within(track())
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent),
+    ).toEqual(["待審審核通過修正或無法裁決", "目前：爭議中仲裁後", "已定稿"]);
+    for (const label of screen.getAllByTestId("review-track-branch")) {
+      expect(label.closest("[aria-hidden=true]")).toBeNull();
+    }
+  });
+
+  it.each([
+    ["pending", "目前：待審"],
+    ["disputed", "目前：爭議中"],
+    ["finalized", "目前：已定稿"],
+  ] satisfies [UnitState, string][])("[04-02-S229] 目前節點有文字標示: %s", (state, words) => {
+    render(<ReviewStatusTrack state={state} route={null} />);
+
+    const current = nodes().filter((node) => node.getAttribute("aria-current") === "step");
+    expect(current.map(({ textContent }) => textContent)).toEqual([words]);
+  });
+
+  it("還不知道走過哪一條路: only the node is marked, no road is", () => {
+    render(<ReviewStatusTrack state="finalized" route={null} />);
+
+    expect(looks()).toEqual(["todo", "todo", "current"]);
+    expect(walked()).toEqual([]);
+  });
+
+  it.each([
+    ["approved", "finalized", ["done", "todo", "current"], ["審核通過"]],
+    ["arbitration", "finalized", ["done", "done", "current"], ["修正或無法裁決", "仲裁後"]],
+    ["exception", "finalized", ["done", "done", "current"], ["修正或無法裁決", "仲裁後"]],
+    ["arbitration", "disputed", ["done", "current", "todo"], ["修正或無法裁決"]],
+  ] satisfies [ReviewRoute, UnitState, string[], string[]][])(
+    "the road %s of a unit that is %s",
+    (route, state, expected, roads) => {
+      render(<ReviewStatusTrack state={state} route={route} />);
+
+      expect(looks()).toEqual(expected);
+      expect(walked()).toEqual(roads);
+    },
+  );
+});

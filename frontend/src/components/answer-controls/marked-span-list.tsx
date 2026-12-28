@@ -14,7 +14,7 @@ import { type RowPlace, useRowSteps } from "./use-row-steps";
 
 /** One listed mark. */
 export interface MarkedSpan {
-  /** The type's name. */
+  /** The type's name; empty for one without a type, which has no badge. */
   label: string;
   /** The marked text. */
   text: string;
@@ -103,15 +103,17 @@ function SpanRow({ span, named, place, onDelete }: SpanRowProps) {
         "rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)",
       )}
     >
-      <span
-        style={cssVar("--badge-color", span.color)}
-        className={cn(
-          "min-w-0 rounded-(--radius-sm) bg-(--badge-color) px-1.5 py-px text-(length:--text-label) font-bold wrap-anywhere text-primary-foreground",
-          named ? "@sm:max-w-2/5" : "max-w-2/5",
-        )}
-      >
-        {span.label}
-      </span>
+      {span.label === "" ? null : (
+        <span
+          style={cssVar("--badge-color", span.color)}
+          className={cn(
+            "min-w-0 rounded-(--radius-sm) bg-(--badge-color) px-1.5 py-px text-(length:--text-label) font-bold wrap-anywhere text-primary-foreground",
+            named ? "@sm:max-w-2/5" : "max-w-2/5",
+          )}
+        >
+          {span.label}
+        </span>
+      )}
       <span className="min-w-0 flex-1 truncate text-foreground">{span.text}</span>
       <Position span={span} />
       {onDelete === undefined ? null : (

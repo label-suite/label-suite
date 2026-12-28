@@ -6,8 +6,8 @@ production app with mail configured, and ``publish`` records queued mail. These
 apps use a single fake store for all three counters, so no count reaches Redis.
 ``sweeps`` runs the profile-avatar orphan sweep on a worker that shares the migrated
 test database, over a private storage root under ``tmp_path``. ``audit_db`` is
-``account_db`` for tests that write audit records: audit rows cannot be deleted and
-restrict deleting the accounts they name, so it resets the audit schema around the test;
+``account_db`` for tests that write audit records: the numbers of the records start at 1
+in every test;
 ``audit_client`` serves the harness app on top of it and stops before the reset on exit;
 ``mail_client`` does the same for the production app with mail configured, where
 ``resend`` answers the provider's API at the network boundary and ``publish`` records

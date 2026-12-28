@@ -11,7 +11,7 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
-import type { AnnotationWorkspaceModel } from "@/features/annotation";
+import type { AnnotationWorkspaceModel, ReviewWorkspaceModel } from "@/features/annotation";
 import {
   consumeFresh,
   getWorkspaceTabsSnapshot,
@@ -20,8 +20,19 @@ import {
   reportTaskName,
   useActiveTabFresh,
 } from "@/features/app-shell";
-import { listHrefFromWorkspace } from "@/lib/annotation-address";
+import { listHrefFromWorkspace, listHrefWithNotice } from "@/lib/annotation-address";
 import { ANNOTATION_LIST_PATH } from "@/lib/route-paths";
+
+/** The task's list; it says why when a reviewer has to annotate the item himself first. */
+function listOf(
+  screen: ReviewWorkspaceModel["screen"] | { kind: string },
+  search: URLSearchParams,
+) {
+  const isOwed = "isOwed" in screen && screen.isOwed;
+  return isOwed
+    ? listHrefWithNotice(search, "own_annotation_first")
+    : listHrefFromWorkspace(search);
+}
 
 /**
  * Leaves for the list, or marks the tab: its task's name, whether it stands on
@@ -30,14 +41,17 @@ import { ANNOTATION_LIST_PATH } from "@/lib/route-paths";
  * @param model What the workspace's hook decided.
  * @returns Whether the page is about to go to the list.
  */
-export function useWorkspaceTabMarks({ task, screen }: AnnotationWorkspaceModel): boolean {
+export function useWorkspaceTabMarks({
+  task,
+  screen,
+}: Pick<AnnotationWorkspaceModel | ReviewWorkspaceModel, "task" | "screen">): boolean {
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const fresh = useActiveTabFresh();
   const { kind } = screen;
   const leaving = kind === "leave" || (kind === "notFound" && fresh);
   // Without a task the list itself says that none was chosen; its entry mark would list tasks instead.
-  const listHref = task === null ? ANNOTATION_LIST_PATH : listHrefFromWorkspace(search);
+  const listHref = task === null ? ANNOTATION_LIST_PATH : listOf(screen, search);
 
   useEffect(() => {
     if (!leaving) return;

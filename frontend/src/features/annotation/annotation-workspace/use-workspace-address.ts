@@ -10,6 +10,7 @@ import {
   readSample,
   readTaskAddress,
   replaceSample,
+  replaceUnit,
   tidyWorkspaceSearch,
   type TaskAddress,
 } from "@/lib/annotation-address";
@@ -22,6 +23,8 @@ export interface WorkspaceAddress {
   sample: string | null;
   /** Puts another item in the address, by replacing. */
   replace: (datasetItemId: string) => void;
+  /** Puts another review unit in the address, by replacing: the item and its annotator together. */
+  replaceUnit: (datasetItemId: string, annotatorId: string) => void;
 }
 
 /** Reads the workspace's address and keeps it tidy. */
@@ -56,5 +59,11 @@ export function useWorkspaceAddress(): WorkspaceAddress {
     },
     [write],
   );
-  return { task, sample, replace };
+  const replaceBoth = useCallback(
+    (datasetItemId: string, annotatorId: string) => {
+      write(replaceUnit(latest.current, datasetItemId, annotatorId));
+    },
+    [write],
+  );
+  return { task, sample, replace, replaceUnit: replaceBoth };
 }

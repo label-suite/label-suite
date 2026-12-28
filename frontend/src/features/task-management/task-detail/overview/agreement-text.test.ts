@@ -14,6 +14,7 @@ import { agreementLines, latestIaaText, reminderTexts, roundResult } from "./agr
 import {
   OUTPUTS,
   computedRound,
+  enText,
   outputData,
   roundData,
   zhText,
@@ -186,6 +187,84 @@ describe("a computed round", () => {
     ).reminders;
 
     expect(reminder).toContain("低於目標 0.90");
+  });
+});
+
+const ONLY_ONE = {
+  zh: "IAA 無法判定：只有 1 位標記員時，無法計算標記員之間的一致性（IAA）。",
+  en: "IAA cannot be determined: With only 1 annotator, agreement between annotators (IAA) can't be computed.",
+};
+const uncomputableNoTarget = { ...uncomputable, threshold: null };
+
+/** The reminders of `round`, told whether one person did all of it, in both languages. */
+function remindersOf(round: TaskTrialRoundData, single?: boolean) {
+  const texts = reminderTexts(round, single);
+  return {
+    zh: texts.map(({ label, value }) => `${words(label)}：${words(value)}`),
+    en: texts.map(
+      ({ label, value }) =>
+        `${enText(label.key, { ...label.values })}: ${enText(value.key, { ...value.values })}`,
+    ),
+  };
+}
+
+describe("a round one annotator did alone", () => {
+  it.each<[string, TaskOutputAgreementData[], Partial<ReturnType<typeof written>>]>([
+    [
+      "one with a target",
+      [uncomputable],
+      { tile: "無法計算", lines: ["無法計算｜無法計算"], result: "undetermined" },
+    ],
+    [
+      "two with a target",
+      [uncomputable, { ...uncomputable, name: "多標籤" }],
+      {
+        tile: "0/2 達標",
+        lines: ["關係識別 無法計算｜無法計算", "多標籤 無法計算｜無法計算"],
+        result: "undetermined",
+      },
+    ],
+    [
+      "one without a target",
+      [uncomputableNoTarget],
+      { tile: "不適用", lines: ["無法計算｜無法計算"], result: "undetermined" },
+    ],
+  ])("[03-03-S452] 一位標記員的回合只提醒算不出來: %s", (_name, outputs, expected) => {
+    const round = computedRound(outputs, { annotatorsPerItem: 1 });
+
+    expect(written(round)).toMatchObject(expected);
+    expect(remindersOf(round, true)).toEqual({ zh: [ONLY_ONE.zh], en: [ONLY_ONE.en] });
+  });
+
+  it("[03-03-S452] 一位標記員的回合只提醒算不出來: free text alone keeps its own sentence", () => {
+    const round = computedRound([notMeasured], { annotatorsPerItem: 1 });
+
+    expect(remindersOf(round, false).zh).toEqual([NOT_DECIDED]);
+  });
+
+  it("[03-03-S458] 好幾位標記員時不說只有一位", () => {
+    const round = computedRound([uncomputable], { annotatorsPerItem: 1 });
+
+    expect(written(round)).toEqual({
+      tile: "無法計算",
+      lines: ["無法計算｜無法計算"],
+      result: "undetermined",
+      reminders: [NOT_DECIDED],
+    });
+  });
+
+  it.each([
+    [2, null, "—"],
+    [3, 0.0432, "0.04"],
+  ])("[03-03-S457] 兩位以上的任務沒有變: %d annotators", (annotatorsPerItem, std, shown) => {
+    const round = computedRound([outputData({ std })], { annotatorsPerItem });
+
+    expect(written(round)).toEqual({
+      tile: "0.81",
+      lines: [`0.81｜${shown}`],
+      result: "passed",
+      reminders: [],
+    });
   });
 });
 

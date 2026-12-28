@@ -4,7 +4,7 @@ description: 'main 上後端會回的每一個錯誤碼：HTTP 狀態、i18n 訊
 category: '架構'
 tags: [架構, 後端, API, 錯誤碼]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-24'
+updatedAt: '2026-12-28'
 ---
 
 # 錯誤碼
@@ -209,6 +209,16 @@ updatedAt: '2026-12-24'
 - 作答裡的 `U+0000` 是 `422 VALIDATION_FAILED`、代碼 `invalid_characters`，位置到 `outputs.<第幾項>.value` 為止。
 - `ANNOTATION_INVALID` 的規則代碼 `not_markable` 只在輸入是至少有一個物件的清單、任務沒有設定對話串欄位，而那一項有標記時出現，位置是 `outputs.<第幾項>`。對話串的位置沿用 `segment_missing`（沒有記第幾則，或那一則不存在）、`out_of_text`、`text_mismatch` 與 `overlap`，不含文字、編號或則數。
 
+### task 的審核工作區
+
+| 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 | 哪些端點 |
+| :--- | :--- | :--- | :--- | :--- |
+| `REVIEW_OWN_ITEM_PENDING` | 409 | `task.review_own_item_pending` | `service/review_viewer.py`（讀單位與存草稿共用）、`service/review_workspace.py`（外框）：自己也被指派標記同一筆，還沒送出；先於單位的狀態，不附題目、答案或姓名 | `getReviewWorkspace`、`getReviewWorkspaceUnit`、`updateReviewDraft` |
+| `REVIEW_UNIT_NOT_REVIEWABLE` | 409 | `task.review_unit_not_reviewable` | `service/review_drafts.py`：單位不歸他、他不在名冊上，或不是待審；不說是哪一種 | `updateReviewDraft` |
+| `REVIEW_DRAFT_CONFLICT` | 409 | `task.review_draft_conflict` | `service/review_drafts.py`：另一個視窗存過較新的決策；不附那一份 | `updateReviewDraft` |
+
+五個端點另外回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`；`updateReviewDraft` 另有 CSRF 的拒絕，與內容超過 256 KiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）。看不到任務、不是審核員、單位不在現在的回合，都是同一個 `NOT_FOUND`。路徑上的識別碼格式不對也是。不歸他的單位開得了，不是錯誤。
+
 ### 換資料集
 
 沒有新的錯誤碼：`updateTaskDataset`、`createTaskDatasetImpact`、`getTaskDataset` 與 `getTaskLabelPreview` 只回既有的碼。
@@ -268,6 +278,8 @@ updatedAt: '2026-12-24'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 審核工作區的三個 `409` 已落地並依實作校正：碼、HTTP 狀態、訊息鍵與端點和規劃相同；自己還沒送出的那一個由 `service/review_viewer.py` 判斷，讀單位與存草稿共用（[§task 的審核工作區](#task-的審核工作區)） | 同日規劃列的「規劃中」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
+| 2026-12-28 | 審核工作區（規劃，待實作後依程式校正）：三個新的 `409`，內容太大沿用標記作答的碼（[§task 的審核工作區](#task-的審核工作區)） | 無 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-24 | 匯出檔的下載已落地並依實作校正：八個碼、HTTP 狀態、訊息鍵與訊息和規劃相同；補上已封存時由哪一段產生（[§task 的匯出檔下載](#task-的匯出檔下載)） | 規劃中的一節 | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-24 | 匯出檔下載的規劃修訂：多 `TASK_EXPORT_TOO_LARGE`，一共八個；撤銷改成每次下載現算，已封存任務的專案負責人也得到 `TASK_EXPORT_REVOKED`；英文照規格與原型的字（[§task 的匯出檔下載](#task-的匯出檔下載)） | 七個碼；撤銷是寫一次的記號；已封存一律 `NOT_FOUND` | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 59 條 |
 | 2026-12-24 | 標記員的說明檔案與確認已落地並依實作校正：沒有新的碼，附件不在儲存裡是 `NOT_FOUND`；補上 `runType` 的 `VALIDATION_FAILED` 與內文太大的 `TASK_SETTINGS_REQUEST_TOO_LARGE`（[§task 的說明檔案與確認](#task-的說明檔案與確認)） | 規劃列與「規劃中」 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |

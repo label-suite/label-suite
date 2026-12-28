@@ -5,13 +5,25 @@
  */
 import { createContext } from "react";
 
-import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
+import type {
+  GuidelineFileData,
+  ReviewGuidelineGroupDataGroup,
+} from "@/api/generated/label-suite.schemas";
+
+/** Whom instructions are for. */
+export type GuidelineGroup = ReviewGuidelineGroupDataGroup;
+
+/** A file of the instructions; a reviewer has two groups of them, which both count from 0. */
+export interface GuidelineFile extends GuidelineFileData {
+  /** Its group; absent where there is one only. */
+  group?: GuidelineGroup;
+}
 
 /**
  * Opens a file of the instructions; nothing does outside of the layer. The row
  * that was pressed gets the focus back: Safari gives a pressed button none.
  */
-export const OpenGuidelineFile = createContext<(file: GuidelineFileData, row: HTMLElement) => void>(
+export const OpenGuidelineFile = createContext<(file: GuidelineFile, row: HTMLElement) => void>(
   () => undefined,
 );
 

@@ -4,9 +4,12 @@ import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router";
 
 import {
+  hasLosableReviews,
   hasUnsavedAnswers,
   pruneUnsavedAnswers,
+  pruneUnsavedReviews,
   subscribeUnsavedAnswers,
+  subscribeUnsavedReviews,
 } from "@/features/annotation";
 import {
   clearWorkspaceTabs,
@@ -78,7 +81,9 @@ function useNoticesOfTheSignIn(accountId: string | null | undefined): void {
  *
  * It forgets the annotations nobody saved the same way, and while there are
  * any it has the browser ask before a reload, whichever page is shown
- * (annotation-submission design D5): they are in memory only.
+ * (annotation-submission design D5): they are in memory only. So are a
+ * reviewer's corrections and the decisions that could not be saved
+ * (annotation-review-unit ui-design §頁籤); his saved decisions are not asked about.
  *
  * The first account read after a full page load, and every change of account
  * after that, deletes New Task's reload saves of any other account; once
@@ -134,14 +139,17 @@ export function AppRoot() {
         const live = tabs.map((tab) => tab.id);
         pruneUnsavedWork(live);
         pruneUnsavedAnswers(live);
+        pruneUnsavedReviews(live);
         if (!tabs.some((tab) => tab.display.kind === "taskNew")) clearTaskNewDraft();
       }),
     [],
   );
 
   const answersUnsaved = useSyncExternalStore(subscribeUnsavedAnswers, () => hasUnsavedAnswers());
+  const reviewsUnsaved = useSyncExternalStore(subscribeUnsavedReviews, () => hasLosableReviews());
+  const isAsking = answersUnsaved || reviewsUnsaved;
   useEffect(() => {
-    if (!answersUnsaved) return;
+    if (!isAsking) return;
     const ask = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
@@ -149,7 +157,7 @@ export function AppRoot() {
     return () => {
       window.removeEventListener("beforeunload", ask);
     };
-  }, [answersUnsaved]);
+  }, [isAsking]);
 
   useEffect(() => {
     if (pathname !== mark.current.checkedPathname) {

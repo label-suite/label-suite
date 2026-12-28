@@ -27,7 +27,7 @@ import { MissingContent } from "../missing-content";
 import { countText } from "../numbers";
 import { problemText, scoreProblems } from "./answer-check";
 import type { AnswerItem, OutputType } from "./answer-blocks";
-import type { AnswerValue } from "./answer-values";
+import { placedSpans, type AnswerSpan, type AnswerValue } from "./answer-values";
 import {
   labelsFor,
   limitFor,
@@ -62,6 +62,11 @@ export interface AnswerControlProps {
   notes?: ReactNode;
   /** Only to be looked at: it can be read and selected, and nothing can be changed. */
   readOnly?: boolean;
+  /**
+   * The entities a relation may connect, which are listed too; absent, they are
+   * the ones the item came with. Only relations look at it.
+   */
+  entities?: readonly AnswerSpan[];
 }
 
 /** One of several labels. */
@@ -205,15 +210,15 @@ export function EntityAnswer(props: AnswerControlProps) {
 
 /** Relations between the entities the item came with. */
 export function RelationAnswer(props: AnswerControlProps) {
-  const { output, item, answer, onChange, announced, notes, readOnly } = props;
+  const { output, item, answer, onChange, announced, notes, readOnly, entities: listed } = props;
   const { t } = useTranslation("annotationWorkspace");
   const { keyboardSelect, duplicateMessage, onAnnounce } = useControlWords(props.announce);
   const sources = useSources(item);
   const given = answer.start.value;
-  const entities = useMemo(
-    () => (given.kind === "triples" ? entitiesOf(given.triples) : []),
-    [given],
-  );
+  const entities = useMemo(() => {
+    if (listed === undefined) return given.kind === "triples" ? entitiesOf(given.triples) : [];
+    return placedSpans({ spans: listed }).map((each) => ({ ...each, text: each.text ?? "" }));
+  }, [given, listed]);
   if (answer.value.kind !== "triples") return null;
   return (
     <RelationControl
@@ -226,13 +231,14 @@ export function RelationAnswer(props: AnswerControlProps) {
       onAnnounce={onAnnounce}
       {...sources}
       entities={entities}
+      listed={listed}
       types={relationTypesFor(output)}
       triples={answer.value.triples}
       onTriples={(triples) => {
         onChange({ kind: "triples", triples });
       }}
       notice={
-        entities.length === 0 && item.missing.length === 0 ? (
+        (listed ?? entities).length === 0 && item.missing.length === 0 ? (
           <Alert variant="info" role="note" data-testid="ws-no-entities">
             <Info aria-hidden="true" />
             <AlertDescription>{t("answer.noEntities")}</AlertDescription>

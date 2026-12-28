@@ -537,8 +537,7 @@
     var derived = {};
     Object.keys(entry).forEach(function (key) { derived[key] = entry[key]; });
     derived.detail = workspaceData.formatReviewSummary(summary, entry.iaa);
-    /* The same ratio coveragePct rounds, kept unrounded so the row can show one decimal. */
-    derived.progress = summary.total === 0 ? 0 : ((summary.total - summary.pending) / summary.total) * 100;
+    derived.progress = summary.coveragePct;
     derived.reviewDisputed = summary.disputed;
     return derived;
   }

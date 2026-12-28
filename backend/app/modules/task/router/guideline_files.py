@@ -1,9 +1,50 @@
-"""The response that sends a guideline file (router layer; an exception to the envelope, A1)."""
+"""What the two routes that send a guideline file share (router layer).
+
+The response, which is an exception to the envelope (A1), and how the file is named: its place and
+its version are taken as text, so that a malformed one is the same not found as one that does not
+exist.
+"""
+
+import re
+
+from fastapi import Request
 
 from app.modules.task.router.file_response import FILE_RESPONSES, PrivateFileResponse
 from app.modules.task.service import GuidelineAttachmentFile
 
-__all__ = ["FILE_RESPONSES", "GuidelineFileResponse"]
+__all__ = [
+    "FILE_RESPONSES",
+    "VERSION_REQUIRED",
+    "GuidelineFileResponse",
+    "file_place",
+    "guideline_version",
+]
+
+_PLACE = re.compile(r"0|[1-9][0-9]{0,8}")
+_VERSION = "guidelineId"
+VERSION_REQUIRED: dict[str, object] = {
+    "parameters": [
+        {
+            "name": _VERSION,
+            "in": "query",
+            "required": True,
+            "description": "The version the workspace was opened with.",
+            "schema": {"type": "string"},
+        }
+    ]
+}
+"""Documented as required but read by the route itself: a declared parameter that is missing would
+be a ``422``, and here it has to be the same not found as every other version."""
+
+
+def file_place(index: str) -> int | None:
+    """Return the place a path names, or ``None`` when it is none."""
+    return int(index) if _PLACE.fullmatch(index) else None
+
+
+def guideline_version(request: Request) -> str | None:
+    """Return the version a request names, as it came."""
+    return request.query_params.get(_VERSION)
 
 
 class GuidelineFileResponse(PrivateFileResponse):
