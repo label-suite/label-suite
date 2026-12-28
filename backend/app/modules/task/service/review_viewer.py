@@ -7,35 +7,20 @@ is known of a unit: whoever is refused for that must not learn whether there is 
 
 import uuid
 from collections.abc import Collection
-from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.repository import ReviewUnitRow
 from app.modules.task.repository.review_viewers import ReviewViewerRepository
-from app.modules.task.review_branch import BranchFacts, ReviewBranch, review_branch
+from app.modules.task.review_branch import (
+    BranchFacts,
+    ReviewBranch,
+    ReviewViewer,
+    review_branch,
+)
 from app.modules.task.service.review_facts import reviewed_by
 
 __all__ = ["ReviewViewer", "ReviewViewerReader"]
-
-
-@dataclass(frozen=True, slots=True)
-class ReviewViewer:
-    """A reviewer as one task knows him.
-
-    Attributes:
-        user_id: The account. What he annotated, reviewed or ruled on goes by it.
-        membership_id: His present membership. What is assigned to him goes by it.
-        membership_ids: Every membership as a reviewer the account has or had in the task.
-        on_roster: Whether he is on the roster now.
-        can_arbitrate: Whether he is there as an arbiter.
-    """
-
-    user_id: uuid.UUID
-    membership_id: uuid.UUID
-    membership_ids: frozenset[uuid.UUID]
-    on_roster: bool
-    can_arbitrate: bool
 
 
 class ReviewViewerReader:

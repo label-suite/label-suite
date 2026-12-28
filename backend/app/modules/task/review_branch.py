@@ -6,13 +6,14 @@ saving a draft all go by this one answer, so they never disagree. A pure functio
 himself is decided before any of this and is no branch.
 """
 
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
 from app.modules.task.work_states import ReviewUnitState
 
-__all__ = ["BranchFacts", "ReviewBranch", "UnitBranch", "review_branch"]
+__all__ = ["BranchFacts", "ReviewBranch", "ReviewViewer", "UnitBranch", "review_branch"]
 
 UnitBranch = Literal[
     "reviewable", "arbitration", "own_dispute", "finalized", "off_roster", "not_assigned"
@@ -23,6 +24,25 @@ ReviewBranch = Literal[
     "reviewable", "arbitration", "own_dispute", "finalized", "off_roster", "empty", "not_assigned"
 ]
 """``UnitBranch``, or ``empty`` when the annotator has not submitted anything."""
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewViewer:
+    """A reviewer as one task knows him.
+
+    Attributes:
+        user_id: The account. What he annotated, reviewed or ruled on goes by it.
+        membership_id: His present membership. What is assigned to him goes by it.
+        membership_ids: Every membership as a reviewer the account has or had in the task.
+        on_roster: Whether he is on the roster now.
+        can_arbitrate: Whether he is there as an arbiter.
+    """
+
+    user_id: uuid.UUID
+    membership_id: uuid.UUID
+    membership_ids: frozenset[uuid.UUID]
+    on_roster: bool
+    can_arbitrate: bool
 
 
 @dataclass(frozen=True, slots=True)

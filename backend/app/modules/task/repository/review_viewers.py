@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
-from sqlalchemy import and_, select
+from sqlalchemy import Select, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
@@ -21,7 +21,7 @@ from app.modules.task.models import (
 )
 from app.modules.task.repository.slot_states import join_slot_state, slot_state
 
-__all__ = ["ReviewViewerRepository", "ReviewerMembership"]
+__all__ = ["ReviewViewerRepository", "ReviewerMembership", "own_open_slots"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +37,25 @@ class ReviewerMembership:
     id: uuid.UUID
     on_roster: bool
     can_arbitrate: bool
+
+
+def own_open_slots(run_id: uuid.UUID, user_id: uuid.UUID) -> Select[uuid.UUID]:
+    """Return the statement of the items an account still has to annotate itself in a run.
+
+    A slot nobody began and one with a saved draft count; one that is submitted, excluded or held
+    by somebody else does not. It is the condition of ``UnitRow.open_work``. Whoever uses it names
+    the items, so that the slots are found by a whole key.
+    """
+    slot, member = TaskAnnotationAssignment, TaskMembership
+    return join_slot_state(
+        select(slot.dataset_item_id)
+        .select_from(slot)
+        .outerjoin(member, member.id == slot.assignee_membership_id)
+    ).where(
+        slot.task_run_id == run_id,
+        member.user_id == user_id,
+        slot_state().in_(("draft", "pending")),
+    )
 
 
 class ReviewViewerRepository:
@@ -82,9 +101,6 @@ class ReviewViewerRepository:
     ) -> frozenset[uuid.UUID]:
         """Return which of the items the account still has to annotate itself in the run.
 
-        A slot nobody began and one with a saved draft count; one that is submitted, excluded or
-        held by somebody else does not. It is the condition of ``UnitRow.open_work``.
-
         Args:
             run_id: The run.
             user_id: The account, whatever membership holds the slot.
@@ -93,17 +109,9 @@ class ReviewViewerRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        slot, member = TaskAnnotationAssignment, TaskMembership
         found = await self._session.scalars(
-            join_slot_state(
-                select(slot.dataset_item_id)
-                .select_from(slot)
-                .outerjoin(member, member.id == slot.assignee_membership_id)
-            ).where(
-                slot.task_run_id == run_id,
-                slot.dataset_item_id.in_(item_ids),
-                member.user_id == user_id,
-                slot_state().in_(("draft", "pending")),
+            own_open_slots(run_id, user_id).where(
+                TaskAnnotationAssignment.dataset_item_id.in_(item_ids)
             )
         )
         return frozenset(found)
