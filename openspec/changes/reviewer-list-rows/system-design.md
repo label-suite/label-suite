@@ -72,7 +72,8 @@ classDiagram
   class ReviewerSearchRepository {
     <<repository>>
     +candidates(viewer ReviewViewer, run_id UUID, config_version_id UUID, asked AskedUnits) Sequence~UnitCandidate~
-    +annotators(task_id UUID) Mapping~UUID, UUID~
+    +authors(viewer ReviewViewer, run_id UUID) Mapping~UUID, UUID~
+    +co_submitters(viewer ReviewViewer, run_id UUID, authors Collection~UUID~) Mapping~UUID, UUID~
   }
   class ReviewListAnswerRepository {
     <<repository>>
@@ -134,10 +135,10 @@ classDiagram
 | 完成時間，照裝置的時區                            | 程式，同標記員                               |
 | 標記員那一格的字：姓名，和**那一列有顯示**的短碼  | 見下                                         |
 
-**姓名**：`annotators(task_id)` 先取這個任務現在與以前的標記員資格（幾十位；不從作答去找，那要走遍整次執行），經 `member_directory` 拿姓名與短碼，在程式裡比，得到兩組資格：
+**姓名**：`authors` 先以 `within_share` 取**他這次執行那一份單位**不重複的作者，再經 `member_directory` 拿這幾位的姓名與短碼，在程式裡比。不讀任務的成員名單：以前的成員會一直累積，和這次執行無關的人也不該被讀到。得到兩組資格：
 
 1. 姓名本身符合的：作者是他的單位都算
-2. 只有整格的字（`{姓名} #{短碼}`）符合的：那一列要真的顯示短碼才算。已刪除的帳號一定顯示；有同名的，要同一筆樣本另有一位同名的人也送出過，用一句相關子查詢看
+2. 只有整格的字（`{姓名} #{短碼}`）符合的：那一列要真的顯示短碼才算。已刪除的帳號一定顯示；有同名的，要同一筆樣本另有一位同名的人也送出過，用一句相關子查詢看。那位同名的人可能不在他的單位裡，所以只在有這一組時多問一句 `co_submitters`：這幾位作者的單位所在的樣本還有誰送出過，同樣從他那一份出發
 
 寫成整格的字只有一個函式 `search_rules.annotator_words(name, code, locale, *, with_code)`，已刪除的帳號寫「已刪除的使用者」。**A-1 改成不比對短碼時，只把呼叫端的 `with_code` 改成 `False`，第 2 組就是空的**，已刪除的帳號也搜不到。前端與平台的字由 `BT/contracts/test_list_labels.py` 比對。
 
@@ -149,15 +150,15 @@ classDiagram
 
 `answer_excerpt.py` 只看 `answer_formats.py` 登錄的呈現方式，不看輸出類型的名稱（Hard Rule 5）：
 
-| 呈現方式    | 寫法                                                         | 沒作答 |
-| :---------- | :----------------------------------------------------------- | :----- |
-| `labels`    | 名稱以 `, ` 隔開；階層標籤寫完整路徑 `上層 / 下層`           | `null` |
-| `scores`    | 一個維度寫數字；好幾個照設定的順序寫 `[4, 5.5]`              | `null` |
-| `spans`     | `文字(類型)`，以 `, ` 隔開                                   | `null` |
-| `relations` | `主體-關係-客體`，以 `, ` 隔開；沒有關係類型時用觸發詞的文字 | `null` |
-| `text`      | 原文                                                         | `null` |
+| 呈現方式    | 寫法                                                                                   | 沒作答 |
+| :---------- | :------------------------------------------------------------------------------------- | :----- |
+| `labels`    | 名稱以 `, ` 隔開；階層標籤寫完整路徑 `上層 / 下層`                                     | `null` |
+| `scores`    | 一個維度寫數字；好幾個照設定的順序寫 `[4, 5.5]`                                        | `null` |
+| `spans`     | 一個實體一行：`文字`、`(類型)` 兩段，沒有逗號                                          | `null` |
+| `relations` | 一筆關係一行，同一種形式：`主體→`、`客體`、`(關係)` 三段；沒有關係類型時用觸發詞的文字 | `null` |
+| `text`      | 原文                                                                                   | `null` |
 
-以 Unicode 碼位計，最多 40 個，超過的取前 40 個加「…」。寫滿就停，不先組出整段。
+回應是 `lines`：一行一個陣列，裡面是依序相連的幾段，**先在段與段之間換行**，單獨一段就比格子寬時才在段內斷開；`text`、`labels`、`scores` 是一行一段，照一般的文字換行。40 個碼位算全部各段的總和，不算換行；超過的在第 40 個之後接「…」，後面的行不列。寫滿就停，不先組出整段。
 
 ## 標記分布統計
 
@@ -177,14 +178,16 @@ class OutputStatistics:
     bypassed: int
     labels: tuple[LabelCount, ...]           # 路徑、次數；labels 與 spans
     dimensions: tuple[DimensionStatistics, ...]  # 名稱、mean、std、lower、upper，不四捨五入
-    relations: tuple[RelationCount, ...]     # 摘要、第一次出現的位置、關係的名稱、次數
+    relations: tuple[RelationCount, ...]     # 摘要、第一次出現的位置、次數；沒有文字
 ```
 
 - 母體標準差；上下界是平均 ± 1.5 倍；同次數依設定的順序，關係依第一次出現的位置
 - 只有計算：不 import `service/`、`repository/`、`schemas/` 與資料庫；`BT/lint/test_answer_reader_only.py` 先建這一半的檢查
 - **本單不寫 `band_of`**，那是標記結果的著色，由 #1258 加
-- **這一頁的關係以關係的名稱合計**（`causes×6`），把同名的 `relations` 相加，和標記結果每一種關係各佔一行的數字加總相同。寫法各自照自己的頁（規格 04-01 第 71 條）
-- 回應裡每一種輸出類型最多 50 個標籤，其餘以 `hasMore` 說還有；名稱最多 40 個碼位加「…」
+- **這一頁的關係以關係的名稱合計**（`causes×6`）；同一份算法換一個鍵，結果等於把標記結果每一種關係的次數依名稱加起來。寫法各自照自己的頁（規格 04-01 第 71 條）
+- **計數的記憶體是固定的**，照 #1258 `system-design.md` §作答內容的上限：關係只記 16 位元組的摘要、次數與第一次出現的位置（名額序號、在那一份裡的順序），不留文字；同一筆超過 500,000 種時依摘要分成幾份、各讀一遍。先做的那一張就寫成這樣，不先寫一個把每一種都放在記憶體的版本
+- 這一頁以關係的名稱當鍵（`OutputTally` 的參數 `relations_by`，`relation` 或 `name`），用同一個計數器，不同時數兩種。每一份各取最多的 10 個再合起來，同一個名稱一定在同一份裡。只有要列出的那幾個，才依第一次出現的位置回去讀文字，一頁合成一句
+- 回應裡每一種輸出類型最多列出現次數最多的 **10** 個，同次數照上面的順序，其餘以 `hasMore` 說還有；名稱最多 40 個碼位加「…」。完整的統計在任務詳情的標記結果
 
 ## 著色
 
@@ -209,7 +212,8 @@ class OutputStatistics:
 - 上限：每一次讀取 PostgreSQL 5 秒、SQLite 10 秒；`getReviewItem` 20 秒。1 GB、2 顆 CPU 的容器，三次取最高
 - 資料：200,000 筆、50 位成員（40 位標記員、10 位審核員）。沿用 `review`、`review-arbiter` 的資料，另加一種試標：每筆 3 位標記員、600,000 個單位、每位審核員 60,000 個
 - PostgreSQL 量兩種狀態：剛寫好還沒有統計、統計之後。`IT/test_review_list_volume.py` 照 `test_review_volume.py`：20 筆與 200,000 筆的句數相同；統計之後才加的一次執行，沒有任何一句走過的列超過整次執行的三倍；讀作答與名額的句子不隨執行變大
-- 最大的作答：一頁 100 筆、每筆 20 份、每份 5 MiB，後端的記憶體最多 700 MB
+- 以前的成員：另一份資料多 5,000 位離開的標記員，搜尋的時間與讀到的帳號數不得變多
+- 最大的作答：一頁 100 筆、每筆 20 份、每份 5 MiB，後端的記憶體最多 700 MB；另有一筆 20 份各 5 MiB、**每一筆關係都不同**的，在限制記憶體的行程裡讀，2 份與 20 份的高點相差不到 20 MB
 - 超過任何一個上限就停下回報，不自己調上限、改成只搜一部分或加索引。最可能要的是只收爭議中的部分索引，那要 migration，由維護者決定
 
 ## 關鍵情境
@@ -247,8 +251,8 @@ sequenceDiagram
   participant DB
   Client->>Router: GET review-units?search=王小明&timeZone=Asia/Taipei
   Router->>Search: find(...)
-  Search->>Repository: 這個任務的標記員資格
-  Repository->>DB: 現在與以前的，只有識別碼
+  Search->>Repository: 他這一份單位的作者
+  Repository->>DB: 不重複的作者，從 within_share 出發
   Search->>Search: 姓名、短碼、狀態的字先在程式裡比
   Search->>Repository: candidates(作者、狀態、備妥的字)
   Repository->>DB: 他的單位裡符合的，照清單順序

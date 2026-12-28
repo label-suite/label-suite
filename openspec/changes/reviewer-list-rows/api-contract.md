@@ -98,22 +98,22 @@
 
 `ReviewListResultData`：
 
-| 欄位         | 型別                                                | nullable | 說明                                                        |
-| :----------- | :-------------------------------------------------- | :------- | :---------------------------------------------------------- |
-| `outputType` | string                                              | 否       | 名稱取自 `getAnnotationTask` 的 `outputTypes`               |
-| `text`       | string                                              | 是       | 最多 40 個碼位，超過加「…」；`null` 是沒作答，或 `bypassed` |
-| `bypassed`   | boolean                                             | 否       | 標了「無法判定」；不給理由                                  |
-| `tone`       | `"within"` \| `"over_one"` \| `"over_one_and_half"` | 是       | 評分偏離平均幾個標準差；不是評分或 `bypassed` 時 `null`     |
+| 欄位         | 型別                                                | nullable | 說明                                                                                                                      |
+| :----------- | :-------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------------------------ |
+| `outputType` | string                                              | 否       | 名稱取自 `getAnnotationTask` 的 `outputTypes`                                                                             |
+| `lines`      | string[][]                                          | 是       | 一行一個陣列，裡面的幾段依序相連，畫面先在段與段之間換行；合計最多 40 個碼位，超過加「…」；`null` 是沒作答，或 `bypassed` |
+| `bypassed`   | boolean                                             | 否       | 標了「無法判定」；不給理由                                                                                                |
+| `tone`       | `"within"` \| `"over_one"` \| `"over_one_and_half"` | 是       | 評分偏離平均幾個標準差；不是評分或 `bypassed` 時 `null`                                                                   |
 
 `ReviewListStatisticsData`：
 
-| 欄位           | 型別                                                               | nullable | 說明                                                                            |
-| :------------- | :----------------------------------------------------------------- | :------- | :------------------------------------------------------------------------------ |
-| `outputType`   | string                                                             | 否       |                                                                                 |
-| `presentation` | `"labels"` \| `"scores"` \| `"spans"` \| `"relations"` \| `"text"` | 否       | 畫面照它選寫法，不看 `outputType`                                               |
-| `counts`       | `{ name: string, count: integer }[]`                               | 否       | 由多到少，最多 50 個；評分與文字是空陣列                                        |
-| `hasMore`      | boolean                                                            | 否       | 還有沒列出的標籤                                                                |
-| `dimensions`   | `{ name: string \| null, mean, std, lower, upper }[]`              | 否       | 依設定的順序，沒有四捨五入；只有一個維度時 `name` 是 `null`；沒有人評的維度不列 |
+| 欄位           | 型別                                                               | nullable | 說明                                                                                           |
+| :------------- | :----------------------------------------------------------------- | :------- | :--------------------------------------------------------------------------------------------- |
+| `outputType`   | string                                                             | 否       |                                                                                                |
+| `presentation` | `"labels"` \| `"scores"` \| `"spans"` \| `"relations"` \| `"text"` | 否       | 畫面照它選寫法，不看 `outputType`                                                              |
+| `counts`       | `{ name: string, count: integer }[]`                               | 否       | 次數最多的最多 10 個，由多到少，同次數照設定的順序，關係照第一次出現的順序；評分與文字是空陣列 |
+| `hasMore`      | boolean                                                            | 否       | 還有沒列出的標籤                                                                               |
+| `dimensions`   | `{ name: string \| null, mean, std, lower, upper }[]`              | 否       | 依設定的順序，沒有四捨五入；只有一個維度時 `name` 是 `null`；沒有人評的維度不列                |
 
 `counts` 與 `dimensions` 都空、而且 `presentation` 不是 `text`：沒有可統計的答案，寫「（無）」。
 
@@ -145,7 +145,12 @@
       "review": {
         "answersDeferred": false,
         "results": [
-          { "outputType": "single_dimension", "text": "5", "bypassed": false, "tone": "over_one" }
+          {
+            "outputType": "single_dimension",
+            "lines": [["5"]],
+            "bypassed": false,
+            "tone": "over_one"
+          }
         ],
         "statistics": [
           {

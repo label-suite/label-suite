@@ -87,6 +87,42 @@
               }
             }
           ]
+        },
+        {
+          "name": "爭議中的狀態",
+          "prototype": "#sampleRows >> .status-badge.status-saved >> nth=0",
+          "frontend": "[data-testid=list-review-state][data-state=disputed] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "序列標註 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?role=reviewer&run_type=official_run&task_id=T006"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=list-task-picker] >> role=link[name=/序列/]"
+          }
+        ],
+        "path": "/annotation/annotation-list"
+      },
+      "elements": [
+        {
+          "name": "序列標註的標籤",
+          "prototype": ".annotator-result-tag >> nth=0",
+          "frontend": "[data-testid=list-review-answer] >> [data-slot=result-tag] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-family": "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+              }
+            }
+          ]
         }
       ]
     },
