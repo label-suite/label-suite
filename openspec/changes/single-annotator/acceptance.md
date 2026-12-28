@@ -162,7 +162,7 @@ E1 的依據是 F6 取值通則（已棄用的色票改用替代色票），屬�
    - `cd backend && uv run alembic upgrade head`
    - `CORS_ALLOWED_ORIGINS=http://localhost:5173 CELERY_TASK_ALWAYS_EAGER=true IAA_STAND_IN_ENABLED=false uv run uvicorn app.main:create_app --factory --port 8000`
    - `VITE_API_BASE_URL=http://localhost:8000 pnpm --filter frontend dev`，開 `http://localhost:5173`
-2. **用什麼身分登入**：建立一個測試帳號，密碼自己取：`cd backend && echo '<密碼>' | uv run python ../e2e/shared/account_db.py add --email solo@example.com --name 一個人`，再從登入頁登入。失敗路徑用的標記員帳號也這樣建立，再由負責人加進任務。
+2. **用什麼身分登入**：建立一個測試帳號，密碼自己取：`cd backend && echo '<密碼>' | PYTHONPATH=. uv run python ../e2e/shared/account_db.py add --email solo@example.com --name 一個人`，再從登入頁登入。失敗路徑用的標記員帳號也這樣建立，再由負責人加進任務。
 3. **準備**：建立一個單一標籤、7 筆資料、每回合 2 筆的任務；在「成員管理」把自己加成標記員與審核員；在「設定 › 審核設定」勾選自己。
 4. **逐步與預期**：
    - 概覽：「標記員還差 1 位」，「新增試標回合 R1」不能按
