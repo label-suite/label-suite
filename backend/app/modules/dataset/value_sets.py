@@ -17,14 +17,15 @@ __all__ = [
     "ReviewOutcome",
 ]
 
-type DatasetVersionState = Literal["draft", "sealed"]
+type DatasetVersionState = Literal["draft", "sealed", "content_deleted"]
 type DeclaredSplit = Literal["train", "validation", "test"]
 type ReviewOutcome = Literal[
     "no_sensitive_content", "sensitive_fields_protected", "deidentified_before_upload"
 ]
 
-DATASET_VERSION_STATES: tuple[DatasetVersionState, ...] = ("draft", "sealed")
-"""States of a dataset version; the only transition is ``draft`` to ``sealed``."""
+DATASET_VERSION_STATES: tuple[DatasetVersionState, ...] = ("draft", "sealed", "content_deleted")
+"""States of a dataset version. It only goes forward: a draft is sealed, and a sealed version that
+was replaced and never used by a run loses its content."""
 
 DECLARED_SPLITS: tuple[DeclaredSplit, ...] = ("train", "validation", "test")
 """Splits a source file may declare for a record, after the spellings are normalised."""

@@ -24,11 +24,7 @@ from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db
 from app.core.errors import NotFoundError
-from app.modules.dataset.service import (
-    MAX_CONCURRENT_SCANS,
-    check_version,
-    usable_columns,
-)
+from app.modules.dataset.service import MAX_CONCURRENT_SCANS, check_version, usable_columns
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS, TaskCreationOptions
 from app.modules.task.errors import (
     TaskSettingsConflictError,
@@ -53,6 +49,7 @@ from app.modules.task.service.dataset_import_plan import (
     dataset_problems,
     kept_scan,
 )
+from app.modules.task.service.dataset_rereading import DatasetVersionGoneError
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.settings import TaskSettingsService, stored_settings_of
 from app.modules.task.service.settings_write import (
@@ -185,6 +182,8 @@ class TaskSettingsUpdateService:
         try:
             row, stored = await self._load(grant, draft.revision)
             planned = await self._planned(draft, row, stored, locale)
+        except DatasetVersionGoneError:
+            raise TaskSettingsConflictError from None
         finally:
             await self._db.rollback()
         return impact_data(planned.resets)
@@ -242,6 +241,8 @@ class TaskSettingsUpdateService:
             if planned.resets.resets and not update.acknowledge_resets:
                 raise TaskSettingsResetUnconfirmedError
             return await self._write(grant, row, update.name, payload, planned.resets)
+        except DatasetVersionGoneError:
+            await self._writer.explain_replaced(grant, row.id)
         except BaseException:
             await self._db.rollback()
             raise

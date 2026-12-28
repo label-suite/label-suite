@@ -151,6 +151,7 @@ async def test_without_an_export_it_goes_down_and_up_again(
 ) -> None:
     """Scenario: 沒有匯出時可以還原與再升級, with the empty directory of a task left over."""
     await _chain(export_engine)
+    await run_alembic(export_engine, "downgrade", EXPORT_REVISION)
     (root / "task-export" / ("a" * 32)).mkdir(mode=0o700, parents=True)
     (root / "task-export").chmod(0o700)
     shape, rows, _ = await _state(export_engine)
@@ -161,7 +162,7 @@ async def test_without_an_export_it_goes_down_and_up_again(
     assert revision == PARENT_REVISION
     assert shape.keys() - down.keys() == NAMES
     assert rows_down == {name: found for name, found in rows.items() if name not in NAMES}
-    await run_alembic(export_engine, "upgrade", "head")
+    await run_alembic(export_engine, "upgrade", EXPORT_REVISION)
     assert (await _state(export_engine))[:2] == (shape, rows)
 
 

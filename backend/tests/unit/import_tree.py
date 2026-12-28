@@ -79,6 +79,16 @@ DATASET_IMPORT_PLAN_EXEMPTION = (
 DATASET_UPDATE_EXEMPTION = "app.modules.task.service.dataset_update -> app.modules.dataset.service"
 """A cross-module import ``pyproject.toml`` lets through (#1200, ADR-003 D12)."""
 
+DATASET_REREADING_EXEMPTION = (
+    "app.modules.task.service.dataset_rereading -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1295, ADR-003 D12)."""
+
+DATASET_REMOVAL_EXEMPTION = (
+    "app.modules.task.service.dataset_removal -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1295, ADR-003 D12)."""
+
 SETTINGS_UPDATE_EXEMPTION = (
     "app.modules.task.service.settings_update -> app.modules.dataset.service"
 )
@@ -99,6 +109,8 @@ DATASET_EXEMPTIONS = {
     DATASET_READING_EXEMPTION: "#1200",
     DATASET_IMPORT_PLAN_EXEMPTION: "#1200",
     DATASET_UPDATE_EXEMPTION: "#1200",
+    DATASET_REREADING_EXEMPTION: "#1295",
+    DATASET_REMOVAL_EXEMPTION: "#1295",
     SETTINGS_UPDATE_EXEMPTION: "#1200",
     ITEM_TEXTS_EXEMPTION: "#773",
     IAA_TEXT_LENGTHS_EXEMPTION: "#1419",

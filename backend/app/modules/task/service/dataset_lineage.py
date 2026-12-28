@@ -21,6 +21,7 @@ from app.modules.task.schemas import (
     TaskDatasetSourceData,
     TaskDatasetVersionData,
 )
+from app.modules.task.service.dataset_rereading import reread_when_replaced
 
 __all__ = ["TaskDatasetLineageService", "get_task_dataset_lineage_service"]
 
@@ -71,9 +72,12 @@ class TaskDatasetLineageService:
         Raises:
             NotFoundError: The grant names no task.
         """
-        task_id: uuid.UUID | None = grant.task_id
+        task_id = grant.task_id
         if task_id is None:
             raise NotFoundError
+        return await reread_when_replaced(lambda: self._lineage(task_id))
+
+    async def _lineage(self, task_id: uuid.UUID) -> TaskDatasetLineageData:
         version_id = await self._tasks.dataset_version_of(task_id)
         found = None if version_id is None else await version_lineage(self._db, version_id)
         return TaskDatasetLineageData(version=None if found is None else _version(found))
