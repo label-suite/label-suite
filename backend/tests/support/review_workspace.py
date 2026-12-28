@@ -1,18 +1,29 @@
 """Reading and writing review units through the real routes (spec 04-02, #1228).
 
-``call`` sends one of the five operations a reviewer has in the workspace. The decisions are made
+``call`` sends one of the five operations a reviewer has in the workspace, and ``Reviewer`` is one
+who is signed in to a run of ``review_floor``. The decisions are made
 up and hold no ground-truth answer (Hard Rule 6).
 """
 
 import json
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.passwords import PasswordHasher
+from app.modules.account.models import User
+from app.modules.task.models import TaskMembership
+from tests.factories.accounts import PLAIN
+from tests.support.annotation_list import ok_data
 from tests.support.annotation_workspace import part_path
 from tests.support.browser import Browser
+from tests.support.history import add_person, add_slot_on, submit_slot
+from tests.support.review_floor import Floor
 
 __all__ = [
     "DRAFT",
@@ -23,7 +34,10 @@ __all__ = [
     "OPERATIONS",
     "UNIT",
     "UNITS",
+    "Reviewer",
+    "as_reviewer",
     "call",
+    "rename",
     "decision",
     "draft_body",
 ]
@@ -120,3 +134,76 @@ async def call(
         headers=headers,
         **more,
     )
+
+
+@dataclass(frozen=True)
+class Reviewer:
+    """A signed-in reviewer of a floor, who reads and saves through the real routes."""
+
+    floor: Floor
+    browser: Browser
+    member: uuid.UUID
+    user_id: uuid.UUID
+
+    async def ask(self, operation: str, **how: Any) -> httpx.Response:
+        """Send an operation for the floor's stage; ``how`` is that of ``call``."""
+        how = {"runType": self.floor.kind} | how
+        return await call(self.browser, self.floor.ready.id, operation, **how)
+
+    async def frame(
+        self, item: object = None, annotator: object = None, **how: Any
+    ) -> dict[str, Any]:
+        """Return the frame for an address with this item and this annotator."""
+        named = {"datasetItemId": item, "annotatorId": annotator}
+        return ok_data(await self.ask(FRAME, **named, **how))
+
+    async def column(self, **how: Any) -> dict[str, Any]:
+        """Return a page of the left column."""
+        return ok_data(await self.ask(UNITS, **how))
+
+    async def unit(self, unit: object, **how: Any) -> dict[str, Any]:
+        """Return one unit."""
+        return ok_data(await self.ask(UNIT, unit=unit, **how))
+
+    async def save(
+        self, unit: object, *decisions: dict[str, Any], revision: str, **how: Any
+    ) -> httpx.Response:
+        """Save these decisions on a unit."""
+        return await self.ask(DRAFT, unit=unit, content=draft_body(decisions, revision), **how)
+
+    async def owes(self, slot: uuid.UUID, status: str | None = None) -> uuid.UUID:
+        """Give the reviewer a slot of the item ``slot`` is on, to annotate himself.
+
+        Without ``status`` nobody began it; ``saved`` leaves a draft and ``submitted`` an answer.
+        """
+        db, task_id = self.floor.db, self.floor.ready.id
+        own = await db.scalar(
+            select(TaskMembership.id).where(
+                TaskMembership.task_id == task_id,
+                TaskMembership.user_id == self.user_id,
+                TaskMembership.task_role == "annotator",
+            )
+        )
+        if own is None:
+            own = (await add_person(db, task_id, "annotator", user_id=self.user_id)).membership_id
+        added = await add_slot_on(db, slot, own)
+        if status is not None:
+            await submit_slot(db, added, status=status)
+        return added
+
+
+async def as_reviewer(client: httpx.AsyncClient, floor: Floor, member: uuid.UUID) -> Reviewer:
+    """Sign a reviewer of the floor in."""
+    user = await floor.db.get_one(User, await floor.user_of(member))
+    user.hashed_password = await PasswordHasher().hash(PLAIN)
+    await floor.db.commit()
+    browser = Browser(client)
+    assert (await browser.sign_in(user.email)).status_code == 201
+    return Reviewer(floor, browser, member, user.id)
+
+
+async def rename(db: AsyncSession, member: uuid.UUID, name: str) -> None:
+    """Give the account of a membership this name, and commit."""
+    owner = select(TaskMembership.user_id).where(TaskMembership.id == member)
+    await db.execute(update(User).where(User.id == owner.scalar_subquery()).values(name=name))
+    await db.commit()

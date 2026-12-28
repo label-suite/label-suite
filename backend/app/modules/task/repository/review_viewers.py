@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
-from sqlalchemy import Select, and_, select
+from sqlalchemy import ColumnElement, Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
@@ -18,10 +18,17 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskMembership,
     TaskReviewerRosterMember,
+    TaskRunItem,
 )
 from app.modules.task.repository.slot_states import join_slot_state, slot_state
 
-__all__ = ["ReviewViewerRepository", "ReviewerMembership", "own_open_slots"]
+__all__ = [
+    "ItemAnnotator",
+    "ItemSlot",
+    "ReviewViewerRepository",
+    "ReviewerMembership",
+    "own_open_slots",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +44,65 @@ class ReviewerMembership:
     id: uuid.UUID
     on_roster: bool
     can_arbitrate: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ItemSlot:
+    """A slot that was not excluded, with its item.
+
+    Attributes:
+        slot_id: The slot.
+        item_id: The item.
+        position: The item's place in the run's list, from 1.
+    """
+
+    slot_id: uuid.UUID
+    item_id: uuid.UUID
+    position: int
+
+
+@dataclass(frozen=True, slots=True)
+class ItemAnnotator:
+    """Who submitted a slot of an item or, before that, who holds it.
+
+    Attributes:
+        slot_id: The slot.
+        membership_id: The annotator's membership.
+        user_id: The account.
+        submitted: Whether it was submitted; a draft is not told apart from nothing.
+    """
+
+    slot_id: uuid.UUID
+    membership_id: uuid.UUID
+    user_id: uuid.UUID
+    submitted: bool
+
+
+def _submitted_record() -> ColumnElement[bool]:
+    """Return the condition that joins the submitted record of a slot."""
+    slot, record = TaskAnnotationAssignment, AnnotationRecord
+    return and_(
+        record.run_id == slot.task_run_id,
+        record.assignment_id == slot.id,
+        record.status == "submitted",
+    )
+
+
+def _slots(run_id: uuid.UUID) -> Select[uuid.UUID, uuid.UUID, int]:
+    """Select the slots of a run that were not excluded, with the place of their item."""
+    slot, listed = TaskAnnotationAssignment, TaskRunItem
+    return (
+        select(slot.id, slot.dataset_item_id, listed.list_position)
+        .join(
+            listed,
+            and_(
+                listed.task_run_id == slot.task_run_id,
+                listed.dataset_item_id == slot.dataset_item_id,
+            ),
+        )
+        .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
+        .where(slot.task_run_id == run_id, TaskAnnotationExclusion.id.is_(None))
+    )
 
 
 def own_open_slots(run_id: uuid.UUID, user_id: uuid.UUID) -> Select[uuid.UUID]:
@@ -116,6 +182,53 @@ class ReviewViewerRepository:
         )
         return frozenset(found)
 
+    async def first_slot(self, run_id: uuid.UUID, item_id: uuid.UUID) -> ItemSlot | None:
+        """Return the first slot of an item of the run; ``None`` when all of them were excluded.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        query = _slots(run_id).where(slot.dataset_item_id == item_id).order_by(slot.slot_no)
+        row = (await self._session.execute(query.limit(1))).one_or_none()
+        return None if row is None else ItemSlot(*row)
+
+    async def slot(self, run_id: uuid.UUID, slot_id: uuid.UUID) -> ItemSlot | None:
+        """Return a slot of the run with its item; ``None`` when it is another's or excluded.
+
+        It does not tell whether anybody submitted it.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        query = _slots(run_id).where(TaskAnnotationAssignment.id == slot_id)
+        row = (await self._session.execute(query)).one_or_none()
+        return None if row is None else ItemSlot(*row)
+
+    async def annotators(self, run_id: uuid.UUID, item_id: uuid.UUID) -> list[ItemAnnotator]:
+        """Return the annotators of an item by slot, without excluded slots and those of nobody.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot, record, member = TaskAnnotationAssignment, AnnotationRecord, TaskMembership
+        whose = func.coalesce(record.author_membership_id, slot.assignee_membership_id)
+        rows = await self._session.execute(
+            select(slot.id, member.id, member.user_id, record.id.is_not(None))
+            .select_from(slot)
+            .outerjoin(record, _submitted_record())
+            .outerjoin(member, member.id == whose)
+            .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
+            .where(
+                slot.task_run_id == run_id,
+                slot.dataset_item_id == item_id,
+                member.id.is_not(None),
+                TaskAnnotationExclusion.id.is_(None),
+            )
+            .order_by(slot.slot_no)
+        )
+        return [ItemAnnotator(*row) for row in rows]
+
     async def submitters(
         self, run_id: uuid.UUID, item_ids: Collection[uuid.UUID]
     ) -> dict[uuid.UUID, Mapping[uuid.UUID, uuid.UUID]]:
@@ -134,14 +247,7 @@ class ReviewViewerRepository:
         rows = await self._session.execute(
             select(slot.dataset_item_id, member.id, member.user_id)
             .select_from(slot)
-            .outerjoin(
-                record,
-                and_(
-                    record.run_id == slot.task_run_id,
-                    record.assignment_id == slot.id,
-                    record.status == "submitted",
-                ),
-            )
+            .outerjoin(record, _submitted_record())
             .outerjoin(member, member.id == record.author_membership_id)
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
             .where(
