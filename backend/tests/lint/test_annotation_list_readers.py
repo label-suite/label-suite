@@ -9,7 +9,8 @@ module or through its package, nor name the column of the answers or take a whol
 dataset module is reached through ``service/item_texts.py`` alone. One read may give out an answer:
 a question has the caller's own with it, which comes through ``service/own_answer.py`` alone, and
 the frame and the left column may not use that either. The responses themselves are
-held by the two schema tests of the pages and by the isolation tests.
+held by the two schema tests of the pages and by the isolation tests. Of the reviews only
+``service/answer_lock.py`` may ask, and only for two yes or no (annotation-answer-lock).
 
 It follows import statements and does not claim to see an import made at run time or an object
 handed in; that no answer gets out is proved by the isolation tests, with real answers.
@@ -99,6 +100,15 @@ REVIEW = frozenset(
 )
 """A reviewer's side of the workspace, which has files of its own so that nothing here uses it."""
 
+FACTS = "service/review_facts.py"
+"""What the rest of the program may ask about a review."""
+MAY_ASK: Mapping[str, frozenset[str]] = {
+    "service/answer_lock.py": frozenset({"review_lock"}),
+    "service/history_reader.py": frozenset({"RecordedStandings"}),
+}
+"""Who here may ask, and for what. The first says why the caller's own answer cannot be changed
+and gets two yes or no; the second is for a viewer who acts as a reviewer."""
+
 
 def _columns_of_reviewers(tree: ast.Module) -> set[str]:
     """Return the columns of the reviewers' instructions that are read from the table.
@@ -125,6 +135,22 @@ def _uses_own_answer(path: str, tree: ast.Module) -> bool:
             if is_method or isinstance(node, ast.ImportFrom):
                 allowed |= {id(each) for each in ast.walk(node)}
     return any(OWN_ANSWER in names_in(node) for node in ast.walk(tree) if id(node) not in allowed)
+
+
+def _facts(files: Mapping[str, str]) -> frozenset[str]:
+    """Return the names ``FACTS`` gives out, and its own as a module."""
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    made = {node.name for node in parsed(files[FACTS]).body if isinstance(node, kinds)}
+    return frozenset(name for name in made if not name.startswith("_"))
+
+
+def _asks_too_much(path: str, source: str, facts: frozenset[str]) -> list[str]:
+    """Return what a file asks about a review although it must not."""
+    said = {name for node in ast.walk(parsed(source)) for name in names_in(node)}
+    asked = said & facts
+    if path not in MAY_ASK and "review_facts" in said:
+        asked = asked | {"review_facts"}
+    return [f"{path}: the review ({name})" for name in sorted(asked - MAY_ASK.get(path, set()))]
 
 
 def problems(path: str, source: str) -> list[str]:
@@ -154,8 +180,10 @@ def all_problems(files: Mapping[str, str]) -> list[str]:
 
     The models declare the columns, and which of them a file names is checked there.
     """
-    reached = _reached(files)
+    reached, facts = _reached(files), _facts(files)
     found = [f"{path}: the review" for path in sorted(reached & REVIEW)]
+    for path in sorted(reached - {FACTS}):
+        found += _asks_too_much(path, files[path], facts)
     return found + [
         problem
         for path in sorted(reached)
@@ -167,6 +195,41 @@ def all_problems(files: Mapping[str, str]) -> list[str]:
 def test_both_pages_reach_for_nothing_they_must_not() -> None:
     """Scenarios: 三種越界都被擋下; 工作區的三種越界都被擋下 (the program as it is)."""
     assert all_problems(program()) == []
+
+
+def test_the_lock_of_an_answer_is_reached_and_asks_for_two_facts() -> None:
+    """The exception is worth something: it is behind the read of a question and used there."""
+    files = program()
+
+    assert _reached(files) >= {"service/answer_lock.py", FACTS}
+    assert _facts(files) >= {"find_unit", "lock_unit", "review_lock", "reviewed_by"}
+    assert "review_lock" in files["service/answer_lock.py"]
+
+
+@pytest.mark.parametrize(
+    ("path", "line"),
+    [
+        ("service/answer_lock.py", "from app.modules.task.service.review_facts import {name}"),
+        ("service/answer_lock.py", "told = review_facts.{name}"),
+        ("service/own_answer.py", "from app.modules.task.service.review_facts import {name}"),
+        ("service/annotation_items.py", "from app.modules.task.service import {name} as told"),
+    ],
+)
+def test_the_lock_of_an_answer_gets_two_facts_and_no_more(path: str, line: str) -> None:
+    """Scenario: 標記員的讀取只問得到兩個是非: any other function of the same file."""
+    names = ("find_unit", "lock_unit", "reviewed_by", "RecordedStandings")
+    files = program()
+    files[path] += "".join(f"\n{line.format(name=name)}\n" for name in names)
+
+    assert {f"{path}: the review ({name})" for name in names} <= set(all_problems(files))
+
+
+def test_nothing_else_asks_whether_an_answer_was_reviewed() -> None:
+    """Scenario: 標記員的讀取只問得到兩個是非: the two facts in the frame."""
+    files, frame = program(), "service/annotation_workspace.py"
+    files[frame] += "\nfrom app.modules.task.service.review_facts import review_lock as told\n"
+
+    assert f"{frame}: the review (review_lock)" in all_problems(files)
 
 
 def test_the_files_behind_the_pages_are_found() -> None:
