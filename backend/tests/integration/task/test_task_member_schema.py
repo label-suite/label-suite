@@ -194,12 +194,14 @@ async def test_a_new_task_takes_two_annotators_and_no_reset_keys_from_the_server
     assert tuple(row) == (2, [])
 
 
-async def test_a_minimum_of_one_annotator_is_rejected(task_engine: AsyncEngine) -> None:
+async def test_a_minimum_of_one_annotator_is_the_least(task_engine: AsyncEngine) -> None:
     user_id, _ = await _seed(task_engine)
 
+    async with task_engine.begin() as conn:
+        await _write_task(conn, user_id, min_annotators=1)
     with pytest.raises(DBAPIError, match="ck_task_min_annotators_minimum"):
         async with task_engine.begin() as conn:
-            await _write_task(conn, user_id, min_annotators=1)
+            await _write_task(conn, user_id, min_annotators=0)
 
 
 async def test_an_existing_task_reads_two_annotators_after_the_upgrade(
