@@ -12,6 +12,7 @@ import {
   annotatorStatusFilter,
   listHref,
   listHrefFromWorkspace,
+  listHrefWithNotice,
   readListAddress,
   readTaskAddress,
   replaceSample,
@@ -534,5 +535,36 @@ describe("the list and the workspace round-trip", () => {
     for (const change of changes) {
       expect(queryOf(listHref(change)).has("notice")).toBe(false);
     }
+  });
+});
+
+describe("說明記在網址上而且只給審核員", () => {
+  const FIRST = "own_annotation_first";
+  const at = (role: string) =>
+    new URLSearchParams(
+      `task_id=${TASK}&sample_id=${ITEM}&role=${role}&run_type=dry_run&annotator_id=a-1&page=2`,
+    );
+
+  it("goes back to the list with why, and everything else as it was", () => {
+    const back = queryOf(listHrefWithNotice(at("reviewer"), FIRST));
+
+    expect(back.get("notice")).toBe(FIRST);
+    expect(back.get("page")).toBe("2");
+    expect(back.has("sample_id")).toBe(false);
+    expect(readListAddress(back).notice).toBe(FIRST);
+    expect(tidyListSearch(back).get("notice")).toBe(FIRST);
+  });
+
+  it("an annotator's address and one without a task never have it", () => {
+    expect(queryOf(listHrefWithNotice(at("annotator"), FIRST)).has("notice")).toBe(false);
+    expect(queryOf(listHrefWithNotice(new URLSearchParams(), FIRST)).has("notice")).toBe(false);
+    const annotator = new URLSearchParams(`task_id=${TASK}&role=annotator&notice=${FIRST}`);
+    expect(tidyListSearch(annotator).has("notice")).toBe(false);
+  });
+
+  it("goes with every change of the view", () => {
+    const back = queryOf(listHrefWithNotice(at("reviewer"), FIRST));
+
+    expect(writeListSearch(back, { page: 1 }).has("notice")).toBe(false);
   });
 });
