@@ -9,7 +9,9 @@ and holds no ground-truth answer (Hard Rule 6).
 """
 
 import uuid
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import (
@@ -81,6 +83,7 @@ async def review_unit(
     times: int = 1,
     settled: bool = False,
     at: datetime = REVIEWED_AT,
+    decided: Mapping[str, Any] | None = None,
 ) -> None:
     """Leave ``times`` reviews of the unit by ``reviewer``, the last one at ``at``; commit.
 
@@ -91,6 +94,7 @@ async def review_unit(
         times: How often they sent it.
         settled: Whether the last review finalized the unit.
         at: When it was sent.
+        decided: What each of them decided; nothing without it.
     """
     await db.execute(
         update(AnnotationReviewUnit)
@@ -107,7 +111,7 @@ async def review_unit(
             assignment_id=assignment_id,
             version=version,
             answer_version=1,
-            decision_payload={"outputs": []},
+            decision_payload=dict(decided or {"outputs": []}),
             submitted_at=at,
         )
         for version in range(1, times + 1)

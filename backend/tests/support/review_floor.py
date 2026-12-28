@@ -62,6 +62,7 @@ async def _sending(
     *outputs: dict[str, Any],
     action: Action = "submission",
     revision: str | None = None,
+    locale: str = "en",
 ) -> Coroutine[Any, Any, httpx.Response]:
     """Return the request that writes an answer to a slot through the real route, not sent yet.
 
@@ -85,7 +86,7 @@ async def _sending(
         csrf=True,
         params={"runType": kind},
         content=json.dumps(write_body(outputs or (label(),), revision or current)),
-        headers={"Content-Type": "application/json", "Accept-Language": "en"},
+        headers={"Content-Type": "application/json", "Accept-Language": locale},
     )
 
 
