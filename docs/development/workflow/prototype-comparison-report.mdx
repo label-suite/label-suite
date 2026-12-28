@@ -13,17 +13,17 @@ tags: [prototype, comparison, report]
 
 ## 第一批的結果
 
-任務列表與新增任務共 56 個狀態都比完，沒有錯誤；有 26 筆未知差異與 18 組看得到的已知差異。
+任務列表與新增任務共 56 個狀態都比完，沒有錯誤；有 28 筆未知差異與 18 組看得到的已知差異。
 
 | 項目 | 數 |
 | :--- | ---: |
 | 比對的狀態 | 56（任務列表 18、新增任務 38；含手機寬、深色與英文） |
-| 未知差異 | 26（腳本列出 18、看圖發現 8） |
+| 未知差異 | 28（腳本列出 20、看圖發現 8） |
 | 已知差異 | 18 組，來自 14 份 `ui-design.md` 的 154 筆例外 |
 | 已登記、還沒有裁定的例外 | 16 筆，見 [§已登記但還沒有裁定](#已登記但還沒有裁定) |
 
-任務列表的篩選按鈕、表頭排序、搜尋、分頁、空白、載入失敗與刪除，兩邊的控制項、文字與操作結果都相同，差的只有外觀與刪除之後的焦點。
-新增任務多一步「欄位分類」（產品才有），其他步驟的操作結果相同。
+任務列表的篩選按鈕、表頭排序、搜尋、分頁、空白、載入失敗與刪除，兩邊的控制項與文字都相同，差的只有外觀與刪除之後的焦點（U11）。
+新增任務多一步「欄位分類」（產品才有），其他步驟走得到同樣的地方；不同的是換步之後的焦點（U10）。
 
 ## 未知差異
 
@@ -37,6 +37,7 @@ tags: [prototype, comparison, report]
 | U01 | 單維度與多維度的「維度名稱、最小值、最大值、間距」沒有必填的紅色 `*`；原型有，產品其他必填欄位也有 | [03-02 §每一種輸出類型的設定欄位](../../specs/03-task-management/02-task-new.mdx#每一種輸出類型的設定欄位)：四個都是必填 | `new-config-single-dim`、`new-config-multi-dim` |
 | U02 | 多標籤的「標籤選項」旁邊沒有「?」。原型的說明是「所有層級皆可選 — 父、子標籤可分別勾選，系統會保留其分類位置。」 | 沒有寫這個「?」；分支可以被選是規則（[§階層標籤的編輯與選取](../../specs/03-task-management/02-task-new.mdx#階層標籤的編輯與選取)第 4 條） | `new-config-multi-label-hierarchical` |
 | U20（看圖） | 欄位預覽的儲存格最寬 240px、字 14px，一句話放不完就變成「…」；原型 320px、12px，同一句看得完。沒有用途的欄，原型的內容更淡 | 沒有寫寬度 | `new-basics-filled` |
+| U28 | 資料裡有預標記的三元組時，產品在預覽列出來，可以改類型或刪除；原型用同一份資料時寫「（尚無三元組，請從上方新增）」 | [03-02 §從資料集帶入預設值](../../specs/03-task-management/02-task-new.mdx#從資料集帶入預設值)第 1 條「關係識別帶入實際的三元組」、第 10 條依每一欄的形狀對應：和產品相同。#761 的裁定只寫多維度與語意類型，沒有寫三元組 | `new-config-relation-identification` |
 | U07 | 「選取吸附」的下方一直顯示一句說明；原型沒有這一句 | 有這條規則（[§每一種輸出類型的設定欄位](../../specs/03-task-management/02-task-new.mdx#每一種輸出類型的設定欄位)），沒有說畫面要寫出來 | `new-config-sequence-tagging` |
 | U08 | 自由文字的「輸入區說明」「作答區說明」清空後沒有提示文字；原型有 | 沒有寫 | `new-config-free-text` |
 
@@ -46,6 +47,7 @@ tags: [prototype, comparison, report]
 | :--- | :--- | :--- | :--- |
 | U06 | 面板與預覽的標題是「單維度」「多維度」；原型是「單維度回歸」「多維度回歸」 | [03-02 §每一種輸出類型的設定欄位](../../specs/03-task-management/02-task-new.mdx#每一種輸出類型的設定欄位)：「單維度」「多維度」，和產品相同 | `new-config-single-dim` |
 | U09 | 任務名稱的英文例子是 `… sentiment labeling`；原型是 `… sentiment classification` | 只給中文的例子（[§任務名稱](../../specs/03-task-management/02-task-new.mdx#任務名稱)） | `new-basics-blank-english` |
+| U27 | 多標籤的設定內容（YAML）裡，產品把空的鍵也寫出來：每個分支多一行 `color: null`，每個葉節點多一行 `children: []`；原型不寫。鍵的順序相同 | [03-02 §設定檔工具：範本、上傳與設定內容](../../specs/03-task-management/02-task-new.mdx#設定檔工具範本上傳與設定內容)只要求來回不失真，沒有寫要列出哪些鍵、照什麼順序。[§階層標籤的編輯與選取](../../specs/03-task-management/02-task-new.mdx#階層標籤的編輯與選取)第 4 條：分支不能設顏色 | `new-config-multi-label-hierarchical` |
 | U13 | 已選標籤的移除鈕念成 `emotion › negative › sad`；原型用 `/`。畫面上看不到 | 沒有寫 | `new-config-multi-label-hierarchical` |
 
 ### 外觀
@@ -63,7 +65,7 @@ tags: [prototype, comparison, report]
 | U04 | 按鈕的字重是 500；原型 600 | 沒有寫；`2026-12-23-trial-rounds` 的 W1 問的是同一題 | 每一頁 |
 | U05 | 目前頁碼的字重 400、左右沒有內距；原型 500、8px | 沒有寫 | `list-default` |
 | U14 | 設定內容的 `YAML`、`JSON` 兩顆是墨色字；原型是靛藍 | 沒有寫 | `new-config-single-label` |
-| U15 | 輸入框、下拉、選項晶片與程式碼區的內距、框與圓角小幅不同，例如用途下拉的圓角 8px 對 4px、晶片的框 1px 對 1.5px | 沒有寫 | `new-basics-filled` |
+| U15 | 輸入框、下拉、選項晶片與程式碼區的字級、內距、框與圓角小幅不同，例如晶片的字 14px 對 13px（13px 有 token，不屬於「取最接近的一階」）、用途下拉的圓角 8px 對 4px、晶片的框 1px 對 1.5px | 沒有寫 | `new-basics-filled` |
 
 ### 焦點與螢幕閱讀器
 
@@ -99,13 +101,13 @@ tags: [prototype, comparison, report]
 | K08 | 每一種輸出類型一顆範本按鈕 | [E1](https://github.com/label-suite/label-suite/issues/761#issuecomment-7686847213) |
 | K09 | 位置的終點不算在範圍內 | 規格 03-02 Q50 |
 | K10 | 三種輸出類型的「允許無法判定」固定開啟，並寫出原因 | [W3](https://github.com/label-suite/label-suite/issues/1392#issuecomment-8013324939) |
-| K11 | 三元組與語意類型從形狀相符的欄位帶入；原型只讀第一個輸出欄位 | [E5](https://github.com/label-suite/label-suite/issues/761#issuecomment-7686847213) |
+| K11 | 語意類型從形狀相符的欄位帶入；原型只讀第一個輸出欄位 | [E5](https://github.com/label-suite/label-suite/issues/761#issuecomment-7686847213) |
 | K12 | 抽樣筆數依實際筆數預填，填錯即時說明 | [E1、E2、E9](https://github.com/label-suite/label-suite/issues/762#issuecomment-7754063396) |
 | K13 | 筆數沒過時「下一步」停用 | [E9](https://github.com/label-suite/label-suite/issues/762#issuecomment-7754063396) |
 | K14 | 附件被擋下時指名檔案，移除鈕帶檔名 | [E5、C4](https://github.com/label-suite/label-suite/issues/762#issuecomment-7754063396) |
 | K15 | 停用按鈕的外觀 | [E5](https://github.com/label-suite/label-suite/issues/760#issuecomment-7668410361) |
-| K16 | 設定內容裡 `single_dimension`、`multi_dimension` 的寫法 | `2026-12-12-task-new-output-settings` 的 clarification Q13 |
-| K17 | 沒有 token 的字級取最接近的一階 | [同 K01](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7938831220) |
+| K16 | 設定內容裡兩個鍵的名稱是 `single_dimension`、`multi_dimension`；原型是 `single_dim`、`multi_dim` | `2026-12-12-task-new-output-settings` 的 clarification Q13 |
+| K17 | 用途下拉的字 12px，原型 11px：沒有 token 的字級取最接近的一階 | [同 K01](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7938831220) |
 | K18 | 移除鈕沿用共用按鈕的框與大小 | [同 K02](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949) |
 :::
 
@@ -144,7 +146,7 @@ tags: [prototype, comparison, report]
 
 | # | 問題 | 卡住什麼 | 誰決定 |
 | :--- | :--- | :--- | :--- |
-| 1 | [§未知差異](#未知差異)的 26 筆，各自改產品、改原型、補規格，還是接受 | 差異清單要歸類；接受的移到已知 | 維護者 |
+| 1 | [§未知差異](#未知差異)的 28 筆，各自改產品、改原型、補規格，還是接受 | 差異清單要歸類；接受的移到已知 | 維護者 |
 | 2 | [§已登記但還沒有裁定](#已登記但還沒有裁定)的 16 筆，是否接受 | 同上 | 維護者 |
 
 ### 已登記但還沒有裁定

@@ -151,6 +151,16 @@ document.getElementById("t").addEventListener("mouseup", () => {
   ]);
 });
 
+test("a control's text of several lines is compared line by line", async (t) => {
+  if (skip) return t.skip(skip);
+  const code = (...lines) => `<textarea aria-label="Code">${lines.join("\n")}</textarea>`;
+  const { found } = await run(t, {
+    prototype: code("a:", "  b: 1", "  c: 2"),
+    product: code("a:", "  b: 1", "  color: null", "  c: 2"),
+  });
+  assert.deepEqual(found, ['text "Code" only in the product:   color: null']);
+});
+
 test("what is hidden or ignored is left out, and only the asked parts are compared", async (t) => {
   if (skip) return t.skip(skip);
   const given = {

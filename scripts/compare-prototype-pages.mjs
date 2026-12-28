@@ -11,6 +11,7 @@
 // language, and the same thing is done on both. Then four things are compared:
 //   control   every control a person can see: its kind, its name and its state
 //   words     every line of text a person can see outside the controls
+//   text      a control's text of several lines, line by line with its indentation
 //   result    where the steps led: the address, the open dialog, the focus and
 //             whether the page scrolls sideways
 //   style     the computed styles of the elements a state names, with the rules
@@ -35,7 +36,7 @@
 //
 // This is no CI gate: it is run by hand when a page is finished.
 
-import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs as parse } from "node:util";
@@ -54,7 +55,7 @@ import { startStack } from "./prototype-pages/stack.mjs";
 const BATCHES = fileURLToPath(new URL("prototype-pages/", import.meta.url));
 const SIDES = ["prototype", "frontend"];
 const LANGUAGES = ["zh", "en"];
-const PARTS = ["control", "words", "result", "style"];
+const PARTS = ["control", "words", "text", "result", "style"];
 const USAGE =
   "usage: node scripts/compare-prototype-pages.mjs <batch> --out <dir> [--views <text,...>] [--list]";
 
@@ -102,7 +103,10 @@ function parseEntry(entry, at, link) {
   for (const key of ["id", "what", link])
     if (typeof entry[key] !== "string" || entry[key] === "")
       throw new Error(`${at}.${key} must be a text`);
-  if (!(entry.match instanceof RegExp)) throw new Error(`${at}.match must be a pattern`);
+  const whole = (one) =>
+    typeof one === "string" ? one !== "" : one instanceof RegExp && /^\^.*\$$/s.test(one.source);
+  if (!Array.isArray(entry.match) || entry.match.length === 0 || !entry.match.every(whole))
+    throw new Error(`${at}.match must be a list of whole lines, or patterns from ^ to $`);
   if (entry.views !== undefined && !(entry.views instanceof RegExp))
     throw new Error(`${at}.views must be a pattern`);
   if (entry.in !== undefined) oneOf(entry.in, PARTS, `${at}.in`);
@@ -243,7 +247,8 @@ function readPage({ ignore, scaffold, ids }) {
     if (element.localName === "select")
       states.push(`value ${tidy(element.selectedOptions[0]?.textContent ?? "")}`);
     else if (["input", "textarea"].includes(element.localName) && !checks) {
-      states.push(`value ${tidy(element.value).slice(0, 200)}`);
+      const several = element.value.trimEnd().includes("\n");
+      states.push(several ? "text of several lines" : `value ${tidy(element.value)}`);
       if (element.placeholder) states.push(`placeholder ${tidy(element.placeholder)}`);
     }
     return states;
@@ -265,6 +270,16 @@ function readPage({ ignore, scaffold, ids }) {
     name: nameOf(element),
     states: statesOf(element),
   }));
+
+  const texts = elements
+    .filter((element) => element.localName === "textarea" && element.value.trimEnd().includes("\n"))
+    .map((element) => ({
+      name: nameOf(element),
+      lines: element.value
+        .trimEnd()
+        .split("\n")
+        .map((line) => line.trimEnd()),
+    }));
 
   // One line per box of text: the text nodes whose nearest element that is not
   // drawn inline is the same.
@@ -292,6 +307,7 @@ function readPage({ ignore, scaffold, ids }) {
   return {
     controls,
     words: [...lines.values()].map(tidy),
+    texts,
     result: {
       address: query.map(([n, value]) => `${n}=${ids.includes(n) ? "…" : value}`).join("&"),
       dialog: dialogs.join(" | "),
@@ -365,6 +381,20 @@ export function comparePages(prototype, frontend) {
   for (const line of gone) add("words", `only in the prototype: ${line}`);
   for (const line of added) add("words", `only in the product: ${line}`);
 
+  for (const { name, lines } of prototype.texts) {
+    const other = frontend.texts.find((text) => text.name === name)?.lines ?? [];
+    const [less, more] = unmatched(lines, other, (line) => line);
+    for (const line of less) add("text", `"${name}" only in the prototype: ${line}`);
+    for (const line of more) add("text", `"${name}" only in the product: ${line}`);
+    // What both have, in the order each has it.
+    const common = (all, alone) => {
+      const [kept] = unmatched(all, alone, (line) => line);
+      return kept.join("\n");
+    };
+    if (common(lines, less) !== common(other, more))
+      add("text", `"${name}" has its lines in another order`);
+  }
+
   for (const [name, value] of Object.entries(prototype.result)) {
     const other = frontend.result[name];
     if (other !== value) add("result", `${name}: ${value || "none"} -> ${other || "none"}`);
@@ -378,7 +408,7 @@ export function entryFor(list, { view, part, line }) {
     (entry) =>
       (entry.in === undefined || entry.in === part) &&
       (entry.views === undefined || entry.views.test(view)) &&
-      entry.match.test(line),
+      entry.match.some((one) => (typeof one === "string" ? one === line : one.test(line))),
   );
 }
 
@@ -419,11 +449,15 @@ export function formatReport({ sorted, errors, refused, views, batch, whole }) {
   const unseen = whole
     ? [...batch.known, ...batch.open].filter((e) => !sorted.some((d) => d.id === e.id))
     : [];
-  const count = (list) => list.filter((e) => sorted.some((d) => d.id === e.id)).length;
+  // K04-on and K04-off are one difference, registered apart for two states.
+  const count = (list) => {
+    const seen = list.filter((e) => sorted.some((d) => d.id === e.id));
+    return new Set(seen.map(({ id }) => id.split("-")[0])).size;
+  };
   return [
     "# Prototype and product",
     "",
-    `${views} view(s): ${fresh.length} new, ${count(batch.open)} open and ${count(batch.known)} known entries, ${errors.length} error(s)`,
+    `${views} view(s): ${fresh.length} new, ${count(batch.open)} open and ${count(batch.known)} known difference(s), ${errors.length} error(s)`,
     "",
     ...errors.map((error) => `- ERROR ${error}`),
     ...(errors.length > 0 ? [""] : []),
@@ -613,7 +647,7 @@ export async function main(argv, env = process.env) {
     });
     const whole = views.length === batch.views.length;
     const report = formatReport({ ...outcome, views: views.length, batch, whole });
-    copyFileSync(stack.log, join(args.out, "servers.log"));
+    writeFileSync(join(args.out, "servers.log"), stack.printed());
     writeFileSync(join(args.out, "report.md"), report);
     writeFileSync(join(args.out, "report.json"), `${JSON.stringify(outcome, null, 2)}\n`);
     console.log(report.split("\n")[2]);

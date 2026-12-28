@@ -2,6 +2,10 @@
 // line, the batch, how two pages are compared, how a difference is sorted, and
 // the environment the product under comparison starts in.
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -12,7 +16,14 @@ import {
   parseBatch,
   sortDifferences,
 } from "../compare-prototype-pages.mjs";
-import { ownEnvironment } from "../prototype-pages/stack.mjs";
+import {
+  freePorts,
+  makeRunFolder,
+  ownEnvironment,
+  PortTaken,
+  serve,
+  withFreePorts,
+} from "../prototype-pages/stack.mjs";
 import taskManagement, { prototypeTasks } from "../prototype-pages/task-management.mjs";
 
 const VIEW = {
@@ -22,7 +33,7 @@ const VIEW = {
 };
 const batch = (view = {}, rest = {}) => ({ views: [{ ...VIEW, ...view }], ...rest });
 const RESULT = { address: "", dialog: "", focus: "", "scrolls sideways": "no" };
-const page = (given = {}) => ({ controls: [], words: [], result: RESULT, ...given });
+const page = (given = {}) => ({ controls: [], words: [], texts: [], result: RESULT, ...given });
 const control = (kind, name, ...states) => ({ kind, name, states });
 const lines = (a, b) => comparePages(page(a), page(b)).map(({ part, line }) => `${part} ${line}`);
 
@@ -44,7 +55,7 @@ test("a batch gets its defaults, and an unknown key or value names its place", (
   assert.equal(views[0].width, 1470);
   assert.equal(views[0].theme, "light");
   assert.equal(views[0].as, "main");
-  assert.deepEqual(views[0].parts, ["control", "words", "result", "style"]);
+  assert.deepEqual(views[0].parts, ["control", "words", "text", "result", "style"]);
   assert.deepEqual(known, []);
   assert.throws(() => parseBatch(batch({ colour: 1 })), /views\[0\] \(v\): unknown key colour/);
   assert.throws(() => parseBatch(batch({ theme: "blue" })), /theme must be one of/);
@@ -59,13 +70,14 @@ test("a state only the product has needs no prototype side", () => {
 });
 
 test("a known difference needs a ruling, an open one what the spec says", () => {
-  const entry = { id: "K1", what: "w", match: /x/ };
+  const entry = { id: "K1", what: "w", match: ["x"] };
   assert.throws(() => parseBatch(batch({}, { known: [entry] })), /known\[0\]\.ruling/);
   assert.throws(() => parseBatch(batch({}, { open: [entry] })), /open\[0\]\.spec/);
-  assert.throws(
-    () => parseBatch(batch({}, { known: [{ ...entry, ruling: "r", match: "x" }] })),
-    /match must be a pattern/,
-  );
+  for (const match of [/^x$/, [], [""], [/x/], [/^x/], [/x$/]])
+    assert.throws(
+      () => parseBatch(batch({}, { known: [{ ...entry, ruling: "r", match }] })),
+      /match must be a list of whole lines/,
+    );
   const twice = { known: [{ ...entry, ruling: "r" }], open: [{ ...entry, spec: "s" }] };
   assert.throws(() => parseBatch(batch({}, twice)), /two entries have the id K1/);
 });
@@ -122,8 +134,8 @@ test("where the steps led is compared", () => {
 
 test("a difference is known, open or new, and an entry can be about some views", () => {
   const lists = {
-    known: [{ id: "K1", what: "w", ruling: "r", match: /^a/, views: /^list/, in: "words" }],
-    open: [{ id: "O1", what: "w", spec: "s", match: /^a/ }],
+    known: [{ id: "K1", what: "w", ruling: "r", match: ["a"], views: /^list/, in: "words" }],
+    open: [{ id: "O1", what: "w", spec: "s", match: ["a"] }],
   };
   const sorted = sortDifferences(
     [
@@ -151,14 +163,16 @@ test("a difference is known, open or new, and an entry can be about some views",
 test("the report folds the views of one difference and names entries nothing matches", () => {
   const lists = {
     known: [
-      { id: "K1", what: "first", ruling: "https://ruling", match: /^a/ },
-      { id: "K2", what: "second", ruling: "https://other", match: /^zz/ },
+      { id: "K1", what: "first", ruling: "https://ruling", match: ["a"] },
+      { id: "K1-b", what: "first again", ruling: "https://ruling", match: ["b"] },
+      { id: "K2", what: "second", ruling: "https://other", match: ["zz"] },
     ],
     open: [],
   };
   const differences = ["v1", "v2"].flatMap((view) => [
     { view, part: "words", line: "a" },
     { view, part: "words", line: "b" },
+    { view, part: "words", line: "c" },
   ]);
   const given = {
     sorted: sortDifferences(differences, lists),
@@ -168,18 +182,149 @@ test("the report folds the views of one difference and names entries nothing mat
     batch: lists,
   };
   const report = formatReport({ ...given, whole: true });
-  assert.match(report, /- words · b {2}\[v1, v2\]/);
+  assert.match(report, /- words · c {2}\[v1, v2\]/);
+  assert.match(report, /2 new, 0 open and 1 known difference/);
   assert.match(report, /### K1 first\n\nhttps:\/\/ruling/);
   assert.match(report, /## Entries nothing matches\n\n- K2 second/);
   assert.doesNotMatch(formatReport({ ...given, whole: false }), /Entries nothing matches/);
 });
 
-test("the product starts without the developer's own data and secrets", () => {
-  const env = ownEnvironment(
-    { PATH: "/bin", DATABASE_URL: "x", REDIS_URL: "x", AUTH_SECRET: "x", COMPARE_PASSWORD: "x" },
-    { REDIS_URL: "closed" },
+test("a text of several lines is compared line by line, with its order", () => {
+  const text = (...all) => ({ texts: [{ name: "YAML", lines: all }] });
+  assert.deepEqual(lines(text("a:", "  b: 1"), text("a:", "  b: 1")), []);
+  assert.deepEqual(lines(text("a:", "  b: 1"), text("a:", "  b: 1", "  c: null")), [
+    'text "YAML" only in the product:   c: null',
+  ]);
+  assert.deepEqual(lines(text("b: 1", "c: 2"), text("c: 2", "b: 1")), [
+    'text "YAML" has its lines in another order',
+  ]);
+  assert.deepEqual(lines(text("a:", "  b: 1"), text("a:", "b: 1")), [
+    'text "YAML" only in the prototype:   b: 1',
+    'text "YAML" only in the product: b: 1',
+  ]);
+});
+
+test("the product gets only what it needs to run, and nothing of the developer's", () => {
+  const secrets = ["DATABASE_URL", "AUTH_SECRET", "DATASET_DIGEST_KEY", "COMPARE_PASSWORD"];
+  const given = { PATH: "/bin", HOME: "/h", REDIS_URL: "x", MADE_UP_TOMORROW: "x" };
+  for (const name of secrets) given[name] = "x";
+  assert.deepEqual(ownEnvironment(given, { REDIS_URL: "closed" }), {
+    PATH: "/bin",
+    HOME: "/h",
+    REDIS_URL: "closed",
+  });
+});
+
+test("each run has a folder of its own and removes only that one", () => {
+  const runs = mkdtempSync(join(tmpdir(), "compare-runs-"));
+  try {
+    writeFileSync(join(runs, "of-an-e2e-run"), "");
+    mkdirSync(join(runs, "prototype-comparison"));
+    const removals = [];
+    const [first, second] = [1, 2].map(() => makeRunFolder((step) => removals.push(step), runs));
+    assert.notEqual(first, second);
+    writeFileSync(join(first, "a.db"), "");
+    removals[0]();
+    assert.deepEqual(
+      readdirSync(runs).sort(),
+      ["of-an-e2e-run", "prototype-comparison", basename(second)].sort(),
+    );
+  } finally {
+    rmSync(runs, { recursive: true, force: true });
+  }
+});
+
+test("free ports are never the same one", async () => {
+  const ports = await freePorts(20);
+  assert.equal(new Set(ports).size, 20);
+});
+
+test("a port that was taken is tried again with new ones, another error is not", async () => {
+  const seen = [];
+  let next = 1;
+  const find = async () => [next++, next++];
+  const start = async (ports) => {
+    seen.push(ports);
+    if (seen.length < 3) throw new PortTaken("taken");
+    return ports;
+  };
+  assert.deepEqual(await withFreePorts(start, { find }), [5, 6]);
+  const never = async () => {
+    throw new PortTaken("taken");
+  };
+  await assert.rejects(withFreePorts(never, { find, attempts: 2 }), PortTaken);
+  const broken = async () => {
+    seen.push("broken");
+    throw new Error("broken");
+  };
+  await assert.rejects(withFreePorts(broken, { find }), /broken/);
+  assert.equal(seen.filter((entry) => entry === "broken").length, 1);
+});
+
+test("a server on a port somebody else has is a taken port, not a started one", async () => {
+  // The other program answers on the port, which must not pass for our server.
+  const other = createServer((request, response) => response.end("ok"));
+  await new Promise((done) => other.listen(0, "localhost", done));
+  const { port } = other.address();
+  const folder = mkdtempSync(join(tmpdir(), "compare-serve-"));
+  const code = `require("node:http").createServer((q, r) => r.end("ok")).listen(${port}, "localhost", () => console.log("running on ${port}"))`;
+  const server = serve("fake", process.execPath, ["-e", code], {
+    cwd: folder,
+    env: process.env,
+    log: join(folder, "fake.log"),
+    listening: `running on ${port}`,
+  });
+  try {
+    await assert.rejects(server.up(`http://localhost:${port}`), PortTaken);
+  } finally {
+    await server.stop();
+    await new Promise((done) => other.close(done));
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+const lists = parseBatch(taskManagement);
+const statusOf = (view, part, line) => sortDifferences([{ view, part, line }], lists)[0].id;
+
+test("what only looks like a registered difference stays new", () => {
+  const code = '"YAML / JSON 設定"';
+  const single = "new-config-single-dim";
+  assert.equal(
+    statusOf(single, "text", `${code} only in the prototype:   - type: single_dim`),
+    "K16",
   );
-  assert.deepEqual(env, { PATH: "/bin", REDIS_URL: "closed" });
+  for (const [view, part, line] of [
+    // The ruling is about the two keys, not about other keys or their order.
+    [single, "text", `${code} only in the product:       scale: 5`],
+    [single, "text", `${code} has its lines in another order`],
+    [
+      "new-config-relation-identification",
+      "text",
+      `${code} only in the prototype:         - causes`,
+    ],
+    ["new-config-relation-identification", "words", "only in the product: hates"],
+    ["new-config-relation-identification", "words", "only in the product: 高血壓 (0,4)"],
+    ["new-config-entity-recognition", "words", "only in the product: (2, 5)"],
+    [
+      "new-config-multi-label-hierarchical",
+      "text",
+      `${code} only in the product:           color: ""`,
+    ],
+    // A choice that got lost on one side.
+    ["new-basics-filled", "control", 'only in the product: checkbox "分類"'],
+    ["new-startup", "control", 'only in the product: switch "資料隔離"'],
+    ["new-config-single-label", "control", 'differs: button "negative" -> button "negative" (on)'],
+    ["new-config-single-label", "control", 'only in the prototype: textbox "" (value lost)'],
+    // Another value of a property that is registered, and another property.
+    ["new-basics-filled", "style", "next button padding: 10px 20px -> 0px 40px"],
+    ["new-basics-filled", "style", "next button border-radius: 8px -> 0px"],
+    ["list-default", "style", "title font-size: 28px -> 20px"],
+    ["list-delete-failed", "style", "error notice color: rgb(255 255 255) -> rgb(0 0 0)"],
+    // The right words on a page they are not registered for.
+    ["list-default", "words", "only in the product: 5"],
+    ["list-default", "control", 'only in the product: button "刪除"'],
+  ])
+    assert.equal(statusOf(view, part, line), null, `${view}: ${line}`);
 });
 
 test("the task management batch is valid and shows the prototype's own tasks", () => {
