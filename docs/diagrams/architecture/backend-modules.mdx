@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-24'
+updatedAt: '2026-12-28'
 ---
 
 # 後端模組與基礎建設
@@ -6013,7 +6013,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 - 正式（PostgreSQL）：API 的 URL 是 `postgresql+asyncpg://`、worker 的同步 URL 是 `postgresql+psycopg2://`（`sync_database_url()` 只換前綴，查詢字串原樣帶過去），所以 `DATABASE_URL` 的查詢參數要兩個驅動都認得（例如 asyncpg 的 `ssl` 與 psycopg2 的 `sslmode` 不通用）；連線逾時 `POSTGRES_CONNECT_TIMEOUT_SECONDS`（5 秒）、`pool_pre_ping=True`，資料庫重啟後第一個請求不會拿到失效連線（出處見已歸檔的 [backend-skeleton `design.md`](https://github.com/label-suite/label-suite/blob/main/openspec/changes/archive/2026-11-20-backend-skeleton/design.md) D8）
 - 兩層都 `hide_parameters=True`
 - sessionmaker 設 `expire_on_commit=False`：service commit 之後，組回應時物件還讀得到
-- 測試：有設 `TEST_DATABASE_URL` 就用 PostgreSQL，否則每個測試用暫存的 SQLite 檔；兩者都先對測試庫跑 `alembic upgrade head`
+- 測試：有設 `TEST_DATABASE_URL` 就用 PostgreSQL，否則每個測試用暫存的 SQLite 檔；兩者都從 head 開始，每個行程只跑一次 migration（做法見 [testing-agent-rules §T5](../../development/rules/testing-agent-rules.mdx#t5-隔離清理與生命週期)）
 :::
 
 ### 共用的 schema 基底
@@ -6540,6 +6540,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 測試資料庫每個行程只跑一次 migration（[§資料庫雙層](#資料庫雙層)） | 每個測試都對測試庫跑 `alembic upgrade head` | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-28 | 最少標記者數可以是 1：下限與預設拆成兩個常數；「是不是真的只有一位標記員」由概覽判斷一次，理由是前端缺送出的人數與草稿的輸出類型，分兩邊寫容易不一致；發布、指派與 IAA 的程式都不必改（[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 下限和預設是同一個常數，都是 2 | [#1406](https://github.com/label-suite/label-suite/issues/1406)、規格 03-03 §概覽 第 36 條 |
 | 2026-12-24 | 帳號列表可以依姓名、Email 或建立時間排：一句讀出全部符合的帳號，換成回應的樣子之後才在記憶體裡排與切頁，理由是已刪除帳號存著的替代值不能影響順序；建立時間相同時依看得到的內容（[§account](#account)） | 資料庫依建立時間排、同時間依識別碼，另一句算總數 | [#1372](https://github.com/label-suite/label-suite/issues/1372) |
 | 2026-12-24 | 任務列表可以依任務名稱與更新時間排序：一句讀完看得到的任務，在記憶體裡排好再切頁，因為文字不能交給資料庫排；同分依看得到的每一欄，最後才是識別碼（[§03-01 任務列表](#03-01-任務列表)） | 由資料庫依 `updated_at DESC, id DESC` 排序與分頁，另一句數總數；`TaskPage` | [#1371](https://github.com/label-suite/label-suite/issues/1371) |

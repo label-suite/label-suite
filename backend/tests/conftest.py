@@ -2,7 +2,10 @@
 
 The test database is PostgreSQL when ``TEST_DATABASE_URL`` is set and a SQLite
 file under ``tmp_path`` otherwise (design D10). ``db_engine`` only provides an
-engine; ``migrated_engine`` builds on it and runs ``alembic upgrade head``.
+engine; ``migrated_engine`` builds on it and brings the database to head with
+``migrate_to_head``, which migrates once per process and gives every new SQLite file a copy.
+A test of the migrations themselves takes ``db_engine`` and calls ``run_alembic``, which always
+migrates.
 
 Under ``pytest -n`` (pytest-xdist) every worker gets its own PostgreSQL database so
 no two processes share one (pytest-xdist design D4). At import time the module
@@ -30,18 +33,21 @@ import io
 import logging
 import os
 import secrets
+import shutil
 import tempfile
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import ExitStack
+from functools import cache
 from pathlib import Path
 
 import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy import Connection, make_url
+from sqlalchemy import Connection, inspect, make_url, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -247,10 +253,72 @@ async def run_alembic(engine: AsyncEngine, action: str, revision: str) -> None:
         await conn.run_sync(_run_alembic, action, revision)
 
 
+_HEAD_FILE_DIRECTORY = tempfile.TemporaryDirectory(prefix="label-suite-head-")
+"""Where this process keeps the SQLite file it migrated, removed when the process ends."""
+
+
+@cache
+def _head_revision() -> str | None:
+    return ScriptDirectory.from_config(alembic_config()).get_current_head()
+
+
+@cache
+def _head_file() -> Path:
+    """Return a SQLite file at head that nothing has open, migrating it on the first call.
+
+    It is copied only after its connection is closed: the migrations commit at the very end, and
+    closing the last connection moves everything from the ``-wal`` file into the file itself.
+    """
+    path = Path(_HEAD_FILE_DIRECTORY.name) / "head.db"
+    engine = create_sync_engine(DatabaseSettings(database_url=None, sqlite_path=path))
+    try:
+        with engine.begin() as connection:
+            _run_alembic(connection, "upgrade", "head")
+    finally:
+        engine.dispose()
+    assert not path.with_name(f"{path.name}-wal").exists()
+    return path
+
+
+def _is_at_head(connection: Connection) -> bool:
+    if not inspect(connection).has_table("alembic_version"):
+        return False
+    versions = connection.execute(text("SELECT version_num FROM alembic_version")).scalars()
+    return list(versions) == [_head_revision()]
+
+
+def _copy_head_file(engine: AsyncEngine) -> bool:
+    """Give a SQLite engine whose file does not exist yet a copy; return whether it did."""
+    if engine.dialect.name != "sqlite":
+        return False
+    assert engine.url.database is not None
+    path = Path(engine.url.database)
+    if path.exists():
+        return False
+    shutil.copyfile(_head_file(), path)
+    return True
+
+
+async def migrate_to_head(engine: AsyncEngine) -> None:
+    """Bring the database of ``engine`` to head, migrating only when nothing else will do.
+
+    A SQLite file that does not exist yet becomes a copy of this process's migrated file, and a
+    database at head is left as it is. Anything else, such as a new PostgreSQL database or one a
+    migration test left at another revision, runs ``alembic upgrade head``.
+    ``tests/integration/test_database_at_head.py`` proves a copy is what the migrations make.
+    """
+    if _copy_head_file(engine):
+        return
+    async with engine.connect() as conn:
+        if await conn.run_sync(_is_at_head):
+            return
+    await run_alembic(engine, "upgrade", "head")
+
+
 @pytest.fixture
 async def migrated_engine(db_engine: AsyncEngine) -> AsyncEngine:
-    """Return the test database engine after ``alembic upgrade head``."""
-    await run_alembic(db_engine, "upgrade", "head")
+    """Return the test database engine at head (``migrate_to_head``)."""
+    await migrate_to_head(db_engine)
     return db_engine
 
 

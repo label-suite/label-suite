@@ -25,8 +25,8 @@ async def dataset_engine(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncEng
 async def audited_engine(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
     """Yield ``dataset_engine``'s database for tests that seal a version.
 
-    Sealing writes an audit record, which nobody can delete and which restricts deleting the
-    account it names, so the audit table is rebuilt around the test.
+    Sealing writes an audit record, so the database is emptied around the test and the numbers
+    of the records start at 1.
     """
     await reset_audit_schema(migrated_engine)
     yield migrated_engine
