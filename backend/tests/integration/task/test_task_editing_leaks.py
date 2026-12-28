@@ -12,12 +12,15 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import bindparam, select
+from sqlalchemy.dialects import sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
 from app.modules.dataset.models.private_items import DatasetItemPrivate
 from app.modules.dataset.repository.json_text import json_member_as_text
+from app.modules.task.models import AnnotationReviewRevision
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from tests.factories.datasets import CANARIES
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import (
@@ -216,11 +219,19 @@ MEMBERS = {
 """The one member an operation may take out of the classification or the content digests."""
 
 
+OWN_DRAFTS = {"getReviewWorkspaceUnit", "updateReviewDraft"}
+"""What a reviewer reads his own unsent decisions with (spec 04-02 §決策草稿). It is no content of a
+dataset and no answer of anybody else: the exception is one whole statement with his membership."""
+
+
 def test_no_other_operation_may_read_more() -> None:
-    assert set(MAY_SELECT) == set(MEMBERS)
+    assert set(MAY_SELECT) == set(MEMBERS) | OWN_DRAFTS
+    assert not OWN_DRAFTS & set(MEMBERS)
 
 
-@pytest.mark.parametrize("operation", [*MEMBERS, "getTask", "getTaskSettingsDetail"])
+@pytest.mark.parametrize(
+    "operation", [*MEMBERS, *sorted(OWN_DRAFTS), "getTask", "getTaskSettingsDetail"]
+)
 def test_each_operation_reads_what_it_is_allowed_and_nothing_next_to_it(operation: str) -> None:
     """Every exception by itself, and then with each protected column selected beside it."""
     kinds = {
@@ -243,6 +254,43 @@ def test_each_operation_reads_what_it_is_allowed_and_nothing_next_to_it(operatio
         for name in passed:
             both = str(select(_member(kinds[name], name), column))
             assert forbidden_statement(both, operation), column.key
+
+
+DRAFT = AnnotationReviewDraft
+_READ = select(DRAFT.id, DRAFT.version, DRAFT.decision_payload)
+_UNIT, _HIS = DRAFT.assignment_id == bindparam("a"), DRAFT.reviewer_membership_id == bindparam("b")
+_VALID = DRAFT.invalidated_at.is_(None)
+
+
+def _sent(statement: Any) -> str:
+    """Return a statement in one line as SQLite gets it."""
+    return " ".join(str(statement.compile(dialect=sqlite.dialect())).split())
+
+
+@pytest.mark.parametrize("operation", sorted(OWN_DRAFTS))
+def test_a_reviewer_reads_his_own_draft_and_nothing_next_to_it(operation: str) -> None:
+    own = _READ.where(_UNIT, _HIS, _VALID)
+    others = {
+        "everybody's": _READ,
+        "anybody's on the unit": _READ.where(_UNIT, _VALID),
+        "one that ended": _READ.where(_UNIT, _HIS),
+        "his or another": _READ.where(_UNIT, _HIS | _VALID),
+        "the payload alone": select(DRAFT.decision_payload).where(_UNIT, _HIS, _VALID),
+        "with whose it is": own.add_columns(DRAFT.reviewer_membership_id),
+        "what was sent": select(AnnotationReviewRevision.decision_payload),
+    } | {column.key: own.add_columns(column) for column in PROTECTED}
+
+    assert not forbidden_statement(_sent(own), operation)
+    for what, each in others.items():
+        assert forbidden_statement(_sent(each), operation), what
+
+
+def test_no_other_operation_reads_a_draft_of_decisions() -> None:
+    own = _sent(_READ.where(_UNIT, _HIS, _VALID))
+    known = {operation.id for operation in operations(DOCUMENT)}
+
+    assert known > OWN_DRAFTS
+    assert {name for name in known if not forbidden_statement(own, name)} == OWN_DRAFTS
 
 
 def _member(column: Any, key: Any) -> Any:

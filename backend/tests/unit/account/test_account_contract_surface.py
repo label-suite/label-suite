@@ -10,6 +10,7 @@ reclaim, orphan sweep, scan position and its candidates.
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +85,45 @@ def test_no_operation_lets_anyone_see_or_drive_it(
             assert word not in surface, (path, method, word)
 
 
+_PART = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
+"""One word of a camelCase or snake_case name."""
+
+
+def _says(name: str, word: str) -> bool:
+    """Whether a word of ``name`` begins with ``word``, also when that runs over several words.
+
+    ``lockedUntil``, ``isLocked`` and ``failureCount`` say theirs; ``blocked`` does not say locked.
+    """
+    parts = [part.lower() for part in _PART.findall(name)]
+    return any("".join(parts[start:]).startswith(word) for start in range(len(parts)))
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("lockedUntil", "locked"),
+        ("isLocked", "locked"),
+        ("locked", "locked"),
+        ("is_locked", "locked"),
+        ("isIPLocked", "locked"),
+        ("LoginLockoutData", "lockout"),
+        ("unlockedAt", "unlock"),
+        ("loginAttempts", "attempt"),
+        ("signInFailureCount", "failurecount"),
+        ("lastPurgedAt", "purge"),
+        ("DailyJobRunData", "dailyjob"),
+        ("avatarScanCursor", "scancursor"),
+    ],
+)
+def test_a_name_that_says_it_is_found(name: str, word: str) -> None:
+    assert _says(name, word)
+
+
+@pytest.mark.parametrize("name", ["blocked", "isBlocked", "blockedReason", "blocker", "lock"])
+def test_a_word_that_only_holds_the_letters_is_not(name: str) -> None:
+    assert not any(_says(name, word) for word in LOCKOUT_WORDS)
+
+
 @pytest.mark.parametrize(
     "words",
     [LOCKOUT_WORDS, PURGE_WORDS, AVATAR_RECLAIM_WORDS],
@@ -93,6 +133,6 @@ def test_no_schema_carries_a_count_a_lock_or_a_purge(
     document: dict[str, Any], words: tuple[str, ...]
 ) -> None:
     for name, schema in document["components"]["schemas"].items():
-        fields = " ".join([name, *schema.get("properties", {})]).lower()
-        for word in words:
-            assert word not in fields, (name, word)
+        for field in (name, *schema.get("properties", {})):
+            for word in words:
+                assert not _says(field, word), (name, field, word)

@@ -84,13 +84,20 @@ tells whether a new file has the same columns."""
 _SIZE = re.compile(r"dataset_import_batch\.source_byte_size\b")
 _NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
 
-_OWN_DRAFT = re.compile(r"annotation_review_draft\.decision_payload")
-"""What a reviewer decided and has not sent. Only he reads it, by his membership
-(``tests/lint/test_review_draft_access.py``); that nobody else learns of it is shown by
-``test_review_draft_blind.py``."""
-
 _BOUND = r"(?:\?|\$\d+::[A-Z][A-Z ]*)"
 """One bound value as SQLite and as PostgreSQL gets it; ``:v`` in the statements below."""
+
+_DRAFT = "annotation_review_draft"
+_OWN_DRAFT = re.compile(
+    r"^SELECT :d\.id, :d\.version, :d\.decision_payload FROM :d WHERE :d\.assignment_id = :v"
+    r" AND :d\.reviewer_membership_id = :v AND :d\.invalidated_at IS NULL$".replace(
+        ":d", _DRAFT
+    ).replace(":v", _BOUND)
+)
+"""What one reviewer decided on one unit and has not sent, whole: without his membership in the
+condition it does not match (spec 04-02 §決策草稿 第 1、2 條: a reviewer gets his own back).
+Which file may read it is held by ``tests/lint/test_review_draft_access.py``; that nobody else
+learns of it is shown by ``test_review_draft_blind.py``."""
 
 _REPLACING = tuple(
     re.compile(rf"^{statement.replace(':v', _BOUND)}$")
