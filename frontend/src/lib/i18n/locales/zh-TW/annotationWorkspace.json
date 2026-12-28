@@ -164,5 +164,113 @@
     "more": " 等",
     "cancel": "取消",
     "discard": "放棄變更"
+  },
+  "review": {
+    "heading": "審核作業 - {{task}} - {{unit}}",
+    "unit": "{{sample}} · {{annotator}}",
+    "place": "審核單位 {{unit}}",
+    "sampleOnly": "審核單位 {{sample}}",
+    "progress": "我已送出審核 {{done}} / {{total}} 個審核單位",
+    "nameWithCode": "{{name}} #{{code}}",
+    "deleted": "已刪除的使用者 #{{code}}",
+    "group": {
+      "count": "{{n}} 位標記員",
+      "countOne": "{{n}} 位標記員",
+      "name": "樣本 {{sample}}，{{count}}"
+    },
+    "row": {
+      "name": "樣本 {{sample}}，標記員 {{annotator}}，{{state}}",
+      "blocked": "{{name}}，{{reason}}"
+    },
+    "state": {
+      "pending": "待審",
+      "disputed": "爭議中",
+      "finalized": "已定稿",
+      "none": "尚無已送出的標記"
+    },
+    "pill": {
+      "pending": "待審",
+      "disputed": "爭議中 · 未定稿，待仲裁",
+      "finalized": "已定稿 · 已鎖定",
+      "none": "尚無已送出的標記",
+      "name": "審核單位狀態：{{state}}"
+    },
+    "round": "試標 R{{round}}",
+    "flow": {
+      "open": "流程與目前狀態",
+      "title": "流程與目前狀態",
+      "close": "關閉流程與目前狀態",
+      "description": "顯示此審核單位目前所在階段與可能路線",
+      "pending": "此單位目前待審，尚未決定後續路線。",
+      "approved": "此單位經由「審核通過」直接定稿。",
+      "disputed": "此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。",
+      "arbitration": "此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。",
+      "exception": "此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。"
+    },
+    "track": {
+      "label": "審核單位狀態",
+      "current": "目前：",
+      "approved": "審核通過",
+      "disputed": "修正或無法裁決",
+      "arbitrated": "仲裁後"
+    },
+    "guidance": {
+      "open": "審核決策說明",
+      "text": "通過：該項直接定稿，正式標記中即成為最終答案。修正：你的修正不會立即生效，該項進入爭議池待仲裁。無法裁決：同樣進入爭議池，仲裁者採用審核員側即定案為無法判定。試標與正式標記皆不會將樣本送回給標記員重做。",
+      "dryRun": "試標的定稿只彙總一致性與被修改率，不產生最終答案。"
+    },
+    "original": {
+      "label": "標記員原答案：",
+      "named": "{{name}}　標記員原答案：",
+      "none": "（無）",
+      "separator": "、",
+      "score": "{{name}} {{value}}",
+      "span": "{{label}}「{{text}}」",
+      "type": "（{{type}}）",
+      "arrow": " → ",
+      "quoted": "「{{text}}」"
+    },
+    "correction": "直接修正（審核員修正後答案）",
+    "merged": "{{entity}}、{{relation}}",
+    "decision": {
+      "group": "{{name}}，審核決策",
+      "all": "全部選為「{{decision}}」",
+      "cleared": "已取消全部決策"
+    },
+    "reason": {
+      "label": "理由（選填）",
+      "placeholder": "請說明理由",
+      "visible": "這一回合結束後，標記員看得到你的姓名和這段理由。請不要寫出其他標記員的答案。"
+    },
+    "notice": {
+      "reset": "直接修正的值已變更，對應的審核決策已重置，請重新確認後再送出",
+      "lost": "偵測到直接修正的內容因重新整理而遺失，對應的審核決策已重置，請重新確認後再送出",
+      "outdated": "標記員改過答案，有 {{n}} 項決策要重新做。",
+      "notSaved": "剛才的決策沒有存下來，重新整理會不見。",
+      "newer": "這個單位在其他分頁已有較新的決策，這次沒有存下來。請重新載入。"
+    },
+    "action": {
+      "region": "審核決策的狀態",
+      "draft": "你的決策會自動存成草稿，目前還不能送出審核。",
+      "closed": "目前還不能送出審核。"
+    },
+    "unsaved": {
+      "title": "放棄還沒存下來的審核內容？",
+      "description": "還沒存下來的有 {{n}} 個審核單位：{{list}}。關閉後這些內容就沒了。"
+    },
+    "blocked": {
+      "title": "無法送出審核決策",
+      "off_roster": "你已不在本任務的審核員名冊中，可檢視自己審核過的內容與歷程，但無法再送出審核決策。",
+      "not_assigned": "這個審核單位未指派給你，可檢視內容但無法送出審核決策。"
+    },
+    "empty": {
+      "title": "暫無可審核內容",
+      "description": "此標記員尚未送出此樣本，暫無可審核的內容。"
+    },
+    "guide": {
+      "annotator": "提供給標記員",
+      "reviewer": "提供給審核員"
+    },
+    "shortcuts": "審核"
   }
 }
