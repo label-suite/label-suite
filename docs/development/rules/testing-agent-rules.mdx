@@ -230,7 +230,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | TypeScript strict 與 React Hooks | [frontend-agent-rules.mdx](frontend-agent-rules.mdx) F2、F3、F12 | `frontend`：`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck` |
 | import 邊界（前端分層、後端分層與單一入口） | F1、B1 與 B12 已建置的契約 | `backend-sqlite`：`uv run lint-imports`，另有「Check the architecture lint」步驟 `uv run pytest -m lint -p no:xdist tests/lint`（帳號寫入入口的靜態檢查，見 B16）；`frontend`：同上的 lint |
 | OpenAPI 與前端 client 的 drift | [api-agent-rules.mdx](api-agent-rules.mdx) A5 | `api-contract` |
-| migration 在 SQLite 與 PostgreSQL 兩層都能跑 | B6、B7 與本文 T4 | `backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis and not lint"` 平行執行且都不起 Redis（後者任何 skipped 即失敗）；`backend-redis` 以 Redis service 單一行程執行 `uv run pytest -m redis`（任何 skipped 即失敗） |
+| migration 在 SQLite 與 PostgreSQL 兩層都能跑 | B6、B7 與本文 T4 | `backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis and not lint"` 平行執行且都不起 Redis（後者任何 skipped 即失敗），只有 PostgreSQL 輪統計覆蓋率（見 [T10](#t10-覆蓋率)）；`backend-redis` 以 Redis service 單一行程執行 `uv run pytest -m redis`（任何 skipped 即失敗） |
 | 授權與答案隔離的回歸 | [security-agent-rules.mdx](security-agent-rules.mdx) S5、S10 與本文 T7 | 未建成 |
 | 依賴、secret 與 CORS 掃描 | `AGENTS.md` 硬性規則 7、8 與 ADR-028（SCA 加延後 SAST、Semgrep 擋 `allow_origins=["*"]`；ADR-028 已定方向） | `dependency-audit`（`uv run pip-audit`、`pnpm audit --prod --audit-level high`）與 `semgrep`（CORS 萬用來源、寫死的 secret） |
 
@@ -253,10 +253,11 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 :::note{title="T10 的反例與檢查方式" collapsible}
 - **反例**：把 `src/api/generated/` 算進分母（產物是工具產生的，覆蓋它沒有意義，而且會讓整體數字看起來很高）；為了讓百分比好看而刪掉一個會紅的測試
-- **檢查方式**：CI 的 `coverage` job 在 `backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend` 都完成後執行：合併九個後端覆蓋率檔（兩個資料庫輪各四份，加上 Redis 一份，缺任何一個就失敗），連同前端的 `coverage-summary.json`，交給 `node scripts/check-coverage.mjs`，和 repo 根目錄的 `coverage-baseline.json`（後端 `percentCovered`，前端 `statements` 與 `branches`，容許誤差 0.1 個百分點）比。依序檢查：（1）PR 的基準不得低於 base 分支的基準（任何一項較低或容許誤差變大即失敗）；（2）實測值不得低於「PR 的基準減容許誤差」。只能持平或上升。要調低基準，須由維護者在 PR 加 `coverage-baseline-lower` 標籤，第（1）步才放行
+- **檢查方式**：CI 的 `coverage` job 在 `backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend` 都完成後執行：合併五個後端覆蓋率檔（PostgreSQL 輪四份，加上 Redis 一份，缺任何一個就失敗），連同前端的 `coverage-summary.json`，交給 `node scripts/check-coverage.mjs`，和 repo 根目錄的 `coverage-baseline.json`（後端 `percentCovered`，前端 `statements` 與 `branches`，容許誤差 0.1 個百分點）比。依序檢查：（1）PR 的基準不得低於 base 分支的基準（任何一項較低或容許誤差變大即失敗）；（2）實測值不得低於「PR 的基準減容許誤差」。只能持平或上升。要調低基準，須由維護者在 PR 加 `coverage-baseline-lower` 標籤，第（1）步才放行
+- **只在 PostgreSQL 輪統計**：SQLite 輪照樣跑全部的測試，但不統計覆蓋率，因為統計分支讓測試時間變成約 2.5 倍。只有 SQLite 會走的分支因此算成未覆蓋，在「不得下降」與關鍵路徑兩項都一樣。本機的 `check` 在 SQLite 輪仍印出覆蓋率，因為它是唯一不需要伺服器的一輪
 - **後端測試沒跑時**：PR 沒動到後端測試讀的任何檔案（`scripts/ci-changed-paths.mjs` 的 `backend` 群組）時，兩個資料庫輪的八份、`backend-redis` 與兩個彙總 job 都被略過，`coverage` 照樣在 `frontend` 完成後執行，兩支檢查腳本改帶 `--skip-backend`：後端不重新量測、沿用基準值，前端照常比對，第（1）步照常比對全部欄位，關鍵路徑只判前端一層並為後端印 `SKIP`。兩份基準檔都是全域觸發，改到它們的 PR 一定會跑後端測試。`coverage` 只要 `frontend` 成功、workflow 沒有被取消就啟動，不看後端檢查的結果，由第一步判斷：`backend-sqlite`、`backend-postgres`、`backend-redis` 三個檢查不是「都成功」或「因 `backend` 群組沒改而都略過」時（失敗、只略過一部分，或 workflow 繼續跑而單一檢查以 cancelled 結束）`coverage` 失敗，因為被 `if:` 略過的 job 在必要檢查裡算通過。整個 workflow 被取消時 `coverage` 不啟動，這時必要的後端檢查是失敗或 cancelled，而不是成功或略過，合併照樣被擋下
-- **後端測試的輸入已全綠時**：每個跑後端測試的 job（資料庫輪的每一份各算一個）在測試全部通過（含 PostgreSQL 與 Redis 輪的「不得有 skipped」檢查）後，以 `actions/cache` 存一筆通過紀錄，鍵是 job 名稱加上 `scripts/ci-backend-inputs.mjs` 算出的輸入雜湊，內容含該 job 的覆蓋率檔，資料庫輪另含 JUnit 報告，供彙總 job 核對每個測試都跑過。之後同樣輸入的執行還原這筆紀錄、略過檢查步驟、上傳還原的覆蓋率檔並以成功結束，所以 `coverage` 仍判定後端「都成功」、照常合併九個實測的檔，不走 `--skip-backend`。雜湊範圍與防偽造的理由見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)
-- **更新基準是選擇性的**：實測上升時不失敗，`coverage` job 印出完整的建議基準檔並上傳為 artifact `coverage-baseline-suggested`；想把基準往上收，就把這個 artifact 原樣提交成 `coverage-baseline.json`，不收也照樣通過。數字只以 CI 的為準：腳本沒有 `--update`、不寫回 repo，本機的 `check` 指令不產出並合併 CI 的七個後端覆蓋率檔，數字對不上
+- **後端測試的輸入已全綠時**：每個跑後端測試的 job（資料庫輪的每一份各算一個）在測試全部通過（含 PostgreSQL 與 Redis 輪的「不得有 skipped」檢查）後，以 `actions/cache` 存一筆通過紀錄，鍵是 job 名稱加上 `scripts/ci-backend-inputs.mjs` 算出的輸入雜湊，PostgreSQL 輪與 Redis 含該 job 的覆蓋率檔，資料庫輪含 JUnit 報告，供彙總 job 核對每個測試都跑過。之後同樣輸入的執行還原這筆紀錄、略過檢查步驟、上傳還原的檔案並以成功結束，所以 `coverage` 仍判定後端「都成功」、照常合併五個實測的檔，不走 `--skip-backend`。雜湊範圍與防偽造的理由見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)
+- **更新基準是選擇性的**：實測上升時不失敗，`coverage` job 印出完整的建議基準檔並上傳為 artifact `coverage-baseline-suggested`；想把基準往上收，就把這個 artifact 原樣提交成 `coverage-baseline.json`，不收也照樣通過。數字只以 CI 的為準：腳本沒有 `--update`、不寫回 repo，本機的 `check` 指令不產出並合併 CI 的五個後端覆蓋率檔，數字對不上
 - **分母**：後端只量 `app/`（Alembic 不在其中）；前端量 `src/**`，排除 `src/api/generated/`、測試與設定檔
 - **關鍵路徑 90% 分支覆蓋**：「認證」（`authentication`）、「授權與權限檢查」（`authorization`）與「答案隔離」（`answer-isolation`）三項已建立。repo 根的 `critical-coverage.json` 列出每一項在後端與前端各算哪些檔案；同一個 `coverage` job 再執行 `node scripts/check-critical-coverage.mjs`，讀合併後的後端 `coverage.json` 與前端 `coverage-summary.json`，每項每層把分支數加總後算百分比，低於 90.0 就失敗；清單列到不存在的檔案也失敗。「不得下降」那一項檢查不受影響
 - **「答案隔離」漏列檔案時**：`backend/tests/lint/test_answer_isolation_paths.py` 從程式找出讀受保護內容、公開欄位內容或作答內容的後端檔案，沒有列在清單的「答案隔離」就失敗並點名；新增這種檔案的 PR 自己把它加進清單。這支測試讀 `critical-coverage.json`，所以該檔也算在後端測試的輸入雜湊裡
@@ -393,6 +394,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 後端覆蓋率只在 PostgreSQL 輪與 Redis 統計，合併五個檔；SQLite 輪照樣跑全部的測試（[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)）；理由是統計覆蓋率讓測試時間變成約 2.5 倍 | 兩個資料庫輪都統計，合併九個後端檔 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-28 | 測試資料庫每個行程只跑一次 migration，之後複製（SQLite）或刪資料列（PostgreSQL）（[T5](#t5-隔離清理與生命週期)）；理由是每個測試重跑 migration 占了整合測試一半以上的時間 | 每個測試從空的資料庫跑完全部 migration，寫稽核紀錄的再降級、升級一次 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-24 | CI 的旅程由五份改為七份：`chromium` 六份加矩陣一份（[T8](#t8-e2e-的選擇器設定與等待)） | 旅程分五份 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | 關鍵路徑 90% 分支覆蓋加第三項「答案隔離」，並由架構 lint 測試擋下漏列的後端檔案（[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)）；理由見 [ADR-006 的 D4](../adr/006-task-config-and-answer-isolation.mdx#d4-答案隔離涵蓋標記員能到達的每個出口) | 只有「認證」「授權與權限檢查」兩項，答案隔離標「尚未檢查」 | [#1279](https://github.com/label-suite/label-suite/issues/1279)、[#111](https://github.com/label-suite/label-suite/issues/111) |
