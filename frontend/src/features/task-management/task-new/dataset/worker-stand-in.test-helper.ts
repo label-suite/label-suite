@@ -16,6 +16,7 @@ import {
 } from "./analyze-dataset";
 import { scanPrefillBytes } from "./prefill-scan";
 import { decodeDatasetText } from "./record-source";
+import { checkSplitText } from "./split-check";
 
 /** One stand-in the test can drive. */
 export interface WorkerHandle {
@@ -70,7 +71,13 @@ export function workerStandIns(pageSize = PREVIEW_PAGE_CHARACTERS): WorkerStandI
           deliver({
             type: "preview",
             page: decoded.ok
-              ? previewDatasetPage(decoded.text, request.sourcePath, request.page, pageSize)
+              ? previewDatasetPage(
+                  decoded.text,
+                  request.sourcePath,
+                  request.page,
+                  pageSize,
+                  request.column,
+                )
               : null,
           });
           return;
@@ -79,8 +86,20 @@ export function workerStandIns(pageSize = PREVIEW_PAGE_CHARACTERS): WorkerStandI
           deliver({ type: "prefill", summary: scanPrefillBytes(bytes, request) });
           return;
         }
-        const { append, sourcePath } = request;
-        deliver({ type: "result", outcome: analyzeDatasetBytes(bytes, { append, sourcePath }) });
+        if (request.kind === "splitCheck") {
+          const { sourcePath: source, column } = request;
+          const decoded = decodeDatasetText(bytes);
+          deliver({
+            type: "splitCheck",
+            result: decoded.ok ? checkSplitText(decoded.text, { source, column }) : null,
+          });
+          return;
+        }
+        const { append, sourcePath, limits } = request;
+        deliver({
+          type: "result",
+          outcome: analyzeDatasetBytes(bytes, { append, sourcePath, limits }),
+        });
       },
       fail: () => {
         failure();

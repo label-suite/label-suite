@@ -3620,7 +3620,8 @@
    *   pending     = units nobody has reviewed yet
    *   disputed    = units sitting in the dispute pool
    *   unfinalized = total - finalized (pending units included: not final)
-   *   coveragePct = round((total - pending) / total * 100), 0 when total = 0
+   *   coveragePct = (total - pending) / total * 100 to one decimal, at most
+   *                 99.9 while a unit is pending, 0 when total = 0 (04-01 Q62)
    * 審核覆蓋率 is the share of units past 待審, NOT a completion rate
    * (issue singyichen/label-suite#310): a unit past MY review can still be approved-but-short-of-
    * quorum, modified or disputed, so 100% coverage must never be rendered
@@ -3631,7 +3632,10 @@
    * illustrative summary. The condition is the presence of data, never a
    * task id (Generalization-First). */
   function computeReviewSummary(taskId, runType) {
-    var statuses = listReviewUnitStatuses(taskId, runType);
+    return summarizeReviewStatuses(listReviewUnitStatuses(taskId, runType));
+  }
+
+  function summarizeReviewStatuses(statuses) {
     var counts = { pending: 0, approved: 0, modified: 0, disputed: 0, finalized: 0 };
     var derivable = false;
     statuses.forEach(function (status) {
@@ -3648,7 +3652,8 @@
       disputed: counts.disputed,
       finalized: counts.finalized,
       unfinalized: total - counts.finalized,
-      coveragePct: total === 0 ? 0 : Math.round(((total - counts.pending) / total) * 100),
+      coveragePct: total === 0 ? 0 :
+        Math.min(counts.pending ? 99.9 : 100, Math.round(((total - counts.pending) / total) * 1000) / 10),
       derivable: derivable,
     };
   }
@@ -3685,6 +3690,7 @@
       pending: '待審 {n} 個',
       disputed: '爭議中 {n} 個',
       iaa: 'IAA {n}',
+      iaaPassed: 'IAA {n}/{total} 達標',
       iaaNotComputable: 'IAA 無法計算',
     },
     en: {
@@ -3692,7 +3698,8 @@
       pending: '{n} pending',
       disputed: '{n} disputed',
       iaa: 'IAA {n}',
-      iaaNotComputable: 'IAA Not computable',
+      iaaPassed: 'IAA {n}/{total} passed',
+      iaaNotComputable: 'IAA unavailable',
     },
   };
 
@@ -3709,11 +3716,13 @@
       if (summary.pending > 0) push('pending', summary.pending);
       if (summary.disputed > 0) push('disputed', summary.disputed);
       /* IAA is tri-state (dataset-017 FR-039.4): a number renders at the
-         2-decimal precision used everywhere else; `null` means the caller
+         2-decimal precision used everywhere else, and a task with several
+         output types passes { passed, total } (04-01 Q61); `null` means the caller
          ran the derivation and it came back not computable, which must be
          stated rather than silently dropped; `undefined` means this task
          carries no IAA in its summary at all, so nothing is appended. */
       if (iaa === null) push('iaaNotComputable', '');
+      else if (iaa && iaa.total) push('iaaPassed', iaa.passed, iaa.total);
       else if (iaa !== undefined) push('iaa', Number(iaa).toFixed(2));
       result[lang] = parts.join(' · ');
     });
@@ -4372,6 +4381,7 @@
     isRosterReviewer: isRosterReviewer,
     getAssignedReviewUnits: getAssignedReviewUnits,
     computeReviewSummary: computeReviewSummary,
+    summarizeReviewStatuses: summarizeReviewStatuses,
     computeReviewWorkload: computeReviewWorkload,
     formatReviewSummary: formatReviewSummary,
     listRunItems: listRunItems,

@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sentForms } from "@/test/blob-stream";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 
 import { taskData } from "../../task-detail-fixtures.test-helper";
 import { renderSection } from "../section-harness.test-helper";
@@ -138,7 +139,7 @@ describe("useGuidelineSave", () => {
 
   it("keeps the edit with the stale line on TASK_SETTINGS_CONFLICT", async () => {
     guidelineHandler(() => settingsError(409, "TASK_SETTINGS_CONFLICT"));
-    const { user } = renderSection(<GuidelineSection />, DETAIL);
+    const { user, client } = renderSection(<GuidelineSection />, DETAIL);
     await user.click(screen.getByRole("button", { name: "編輯標記說明" }));
     await user.type(screen.getByLabelText("標記說明內容"), "，補充");
 
@@ -148,6 +149,10 @@ describe("useGuidelineSave", () => {
       "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。",
     );
     expect(document.body.textContent).not.toMatch(/CANARY-/);
+    // Nor do the attachments stay in the cache.
+    await waitFor(() => {
+      expect(heldVariables(client)).toEqual([]);
+    });
   });
 
   it("[03-03-S355] 說明超過字數時存不進去: sends nothing, focuses the text, keeps it and says the limit", async () => {

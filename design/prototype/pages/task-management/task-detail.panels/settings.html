@@ -43,7 +43,7 @@
       </div>
     </div>
 
-    <div class="overview-edit-form hidden" id="overviewEditForm">
+    <p class="dataset-upload-note" id="datasetUploadNote" role="status"></p><div class="overview-edit-form hidden" id="overviewEditForm">
       <div class="field-group">
         <label class="field-label" id="editTaskNameLabel" for="editTaskNameInput">任務名稱</label>
         <input class="input-number" id="editTaskNameInput" type="text" maxlength="100" placeholder="例：新聞標題情感分類" aria-describedby="editTaskNameCountWrap errTaskName" />
@@ -54,7 +54,7 @@
 
       <!-- Step 1 parity: dataset upload (shared task-config engine ids) -->
       <div class="field-group">
-        <label class="field-label" id="editDatasetLabel">資料集</label>
+        <label class="field-label" id="editDatasetLabel">資料集</label><div id="datasetNoneNote"></div>
         <div class="upload-zone" id="datasetUploadZone" role="button" tabindex="0">
           <svg class="upload-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
@@ -82,7 +82,7 @@
         <div class="field-error-msg" id="errDataset"></div>
       </div>
 
-      <!-- Step 1 parity: task-type flat multi-select (categories / input types / output types) -->
+      <section class="dataset-classification hidden" id="datasetClassification" aria-labelledby="dscTitle"></section><!-- Step 1 parity: task-type flat multi-select (categories / input types / output types) -->
       <div class="field-group">
         <label class="field-label" id="editTaskTypeLabel">任務類型</label>
         <div class="task-type-selector" id="taskTypeSelector" role="group" aria-labelledby="editTaskTypeLabel">
@@ -330,7 +330,7 @@
       <div id="samplingIaaSummaryList"></div>
       <div class="kv-dl-row">
         <span class="kv-dl-key" id="labelMinAnnotatorsControl">最少標記者數</span>
-        <span class="kv-dl-value" id="valueMinAnnotatorsControl"></span>
+        <span class="kv-dl-value"><span id="valueMinAnnotatorsControl"></span><span class="field-hint hidden" id="minAnnotatorsViewNote"></span></span>
       </div>
       <div class="kv-dl-row">
         <span class="kv-dl-key" id="labelIsolationControl">資料隔離狀態</span>
@@ -359,7 +359,7 @@
         </div>
         <div class="field-group">
           <label class="field-label" id="minAnnotatorsInputLabel" for="minAnnotatorsInput">最少標記者數</label>
-          <input class="input-number" id="minAnnotatorsInput" type="text" inputmode="numeric" pattern="[0-9]*" value="3" aria-describedby="minAnnotatorsError" />
+          <input class="input-number" id="minAnnotatorsInput" type="text" inputmode="numeric" pattern="[0-9]*" value="2" aria-describedby="minAnnotatorsEditNote minAnnotatorsError" /><p class="field-hint hidden" id="minAnnotatorsEditNote" role="status"></p>
           <!-- #766 B4：填 1 擋下並顯示錯誤。 -->
           <p class="inline-error" id="minAnnotatorsError" role="alert"></p>
         </div>

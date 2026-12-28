@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.core.clock import months_before
+from app.core.cookies import ENDED_SESSION_GRACE
 from app.modules.account.service.password_reset import PasswordResetPolicy
 from app.modules.account.service.registration import RegistrationPolicy
 from app.modules.account.service.retention import RetentionOutcome, RetentionPolicy
@@ -52,7 +53,7 @@ def test_the_defaults() -> None:
     policy = RetentionPolicy()
 
     assert policy.session_retention_months == 13
-    assert policy.token_grace_after_natural_end == timedelta(days=1)
+    assert policy.token_grace_after_natural_end == ENDED_SESSION_GRACE == timedelta(days=30)
     assert policy.batch_size == 500
     assert policy.time_budget == timedelta(seconds=240)
 
@@ -76,14 +77,14 @@ def test_the_spec_example_of_a_natural_end_is_due() -> None:
     assert _at(2025, 1, 10) <= cutoffs.seen_before
 
 
-def test_the_token_cutoffs_add_one_day_after_the_natural_end() -> None:
+def test_the_token_cutoffs_add_thirty_days_after_the_natural_end() -> None:
     now = _at(2026, 11, 30, 8)
     sessions = SessionPolicy()
 
     cutoffs = RetentionPolicy().token_cutoffs(now)
 
-    assert cutoffs.started_before == now - sessions.absolute_limit - timedelta(days=1)
-    assert cutoffs.seen_before == now - sessions.idle_limit - timedelta(days=1)
+    assert cutoffs.started_before == now - sessions.absolute_limit - timedelta(days=30)
+    assert cutoffs.seen_before == now - sessions.idle_limit - timedelta(days=30)
 
 
 def test_the_request_cutoffs_come_from_their_own_policies() -> None:

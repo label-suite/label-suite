@@ -1,9 +1,9 @@
 """What the overview says is left of the run in progress (spec task-overview "概覽給出目前這一次執行
 的條件與剩餘數", "還沒有人送出時審核與爭議不算完成"; api-contract §getTaskOverview).
 
-Real login and the real route. The slots, the submissions and the exclusions are rows; where a
-test needs more than "every submission awaits its review", it replaces ``REVIEW_PROGRESS`` the
-way #1229 will.
+Real login and the real route. The slots, the submissions with their review units and the
+exclusions are rows; where a test sets what the reviews have left, it replaces ``REVIEW_PROGRESS``
+(real units are in ``test_review_progress.py``).
 """
 
 from dataclasses import replace

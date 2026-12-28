@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../shared/button.css" />
   <link rel="stylesheet" href="../shared/empty-state.css" />
   <link rel="stylesheet" href="../shared/list-page.css" />
+  <link rel="stylesheet" href="../shared/list-controls.css" />
   <script src="../../assets/theme-fouc.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -51,9 +52,9 @@
     .page-header-actions { display: none; }
 
     /* ── Toolbar ─────────────────────────────────────────────── */
-    /* Shared list chrome lives in ../shared/list-page.css (singyichen/label-suite#1448). */
+    /* Shared list chrome lives in ../shared/list-page.css (singyichen/label-suite#1448);
+       the filter buttons, 清除篩選 and the sorting in ../shared/list-controls.css (#1368). */
     .toolbar-right { display: flex; align-items: center; gap: var(--space-sm); flex-shrink: 0; margin-left: auto; }
-    .filter-select { min-width: 140px; }
     /* ── Buttons ─────────────────────────────────────────────── */
     .btn {
       display: inline-flex; align-items: center; justify-content: center;
@@ -216,13 +217,6 @@
       .proto-toggle-bar { bottom: 92px; padding: 6px 12px; }
       .page-header { flex-direction: column; align-items: flex-start; }
       .page-header-actions { width: 100%; }
-      .toolbar { flex-direction: column; align-items: stretch; }
-      .toolbar-left { flex-direction: column; align-items: stretch; width: 100%; }
-      .toolbar-right { width: 100%; margin-left: 0; justify-content: flex-end; }
-      .search-wrap { width: 100%; min-width: 0; max-width: 100%; }
-      .filter-select { width: 100%; min-width: 0; }
-      .clear-btn { align-self: flex-start; }
-      .clear-btn.hide-clear { display: none; }
       .toast-container { bottom: 100px; right: 12px; left: 12px; }
       .toast { max-width: 100%; }
     }
@@ -246,6 +240,7 @@
 <div id="sharedSidebarMount"></div>
 <script src="../shared/sidebar.js"></script>
 <script src="../shared/modal-focus.js"></script>
+<script src="../shared/list-controls.js"></script>
 <script>
   /* 一次性的參數（`blocked` 擋下說明、`unauthorized` 無權限通知）要在 mountSidebar() 記下
      工作頁籤的網址之前就從網址拿掉，只留在這個變數裡：sidebar.js 在掛載當下記住網址，
@@ -306,28 +301,14 @@
       </div>
 
       <!-- Toolbar -->
-      <div class="toolbar" id="toolbar" role="search" aria-label="任務搜尋與篩選">
-        <div class="toolbar-left">
-          <select class="filter-select" id="outputTypeFilter" aria-label="依輸出類型篩選">
-            <option value="">全部輸出類型</option>
-          </select>
-          <select class="filter-select" id="runTypeFilter" aria-label="依標記階段篩選">
-            <option value="">全部標記階段</option>
-          </select>
-          <select class="filter-select" id="statusFilter" aria-label="依狀態篩選">
-            <option value="">全部狀態</option>
-            <option value="draft">草稿</option>
-            <option value="dry_run_in_progress">試標中</option>
-            <option value="waiting_iaa_confirmation">等待 IAA 確認</option>
-            <option value="official_run_in_progress">正式標記中</option>
-            <option value="completed">已完成</option>
-          </select>
-          <button class="clear-btn hide-clear" id="clearFiltersBtn" aria-label="清除篩選">
-            <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-            <span id="clearFiltersLabel">清除篩選</span>
-          </button>
+      <div class="list-tools" id="toolbar" role="search" aria-label="任務搜尋與篩選">
+        <div class="list-tools-filters">
+          <!-- 篩選按鈕與手機的排序按鈕由 shared/list-controls.js 畫（規格 03-01 §篩選按鈕、§表頭排序） -->
+          <div id="outputTypeFilter"></div>
+          <div id="runTypeFilter"></div>
+          <div id="statusFilter"></div>
+          <div id="sortMenu"></div>
+          <button class="clear-filters" type="button" id="clearFiltersBtn" hidden>清除篩選</button>
           <div class="search-wrap">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -447,7 +428,7 @@
       thStatus: '狀態', thUpdatedAt: '更新時間', thActions: '操作',
       actionEdit: '編輯',
       actionDelete: '刪除',
-      clearFiltersLabel: '清除篩選',
+      clearFiltersBtn: '清除篩選',
       emptyNoTasksTitle: '尚無任務',
       emptyNoTasksDesc: '你目前沒有任何任務。建立第一個任務以開始標記工作流程。',
       emptyNoTasksDescNoCreate: '你目前沒有任何任務。',
@@ -460,19 +441,13 @@
       loadingStatus: '載入中',
       searchPlaceholder: '搜尋',
       searchAriaLabel: '搜尋任務名稱、輸出類型、標記階段與狀態',
-      allOutputTypes: '全部輸出類型',
-      outputTypeFilterAria: '依輸出類型篩選',
-      runTypeFilterAria: '依標記階段篩選',
-      statusFilterAria: '依狀態篩選',
       outputTypeGroupAriaTpl: '輸出類型：{types}',
       outputTypeSeparator: '、',
       runTypeOptions: [
-        { value: '', label: '全部標記階段' },
         { value: 'dry_run', label: '試標' },
         { value: 'official_run', label: '正式標記' },
       ],
       statusOptions: [
-        { value: '', label: '全部狀態' },
         { value: 'draft', label: '草稿' },
         { value: 'dry_run_in_progress', label: '試標中' },
         { value: 'waiting_iaa_confirmation', label: '等待 IAA 確認' },
@@ -524,7 +499,7 @@
       thStatus: 'Status', thUpdatedAt: 'Updated', thActions: 'Actions',
       actionEdit: 'Edit',
       actionDelete: 'Delete',
-      clearFiltersLabel: 'Clear Filters',
+      clearFiltersBtn: 'Clear Filters',
       emptyNoTasksTitle: 'No tasks yet',
       emptyNoTasksDesc: "You don't have any tasks yet. Create your first task to start annotating.",
       emptyNoTasksDescNoCreate: "You don't have any tasks yet.",
@@ -537,19 +512,13 @@
       loadingStatus: 'Loading',
       searchPlaceholder: 'Search',
       searchAriaLabel: 'Search by task name, output type, annotation stage or status',
-      allOutputTypes: 'All output types',
-      outputTypeFilterAria: 'Filter by output type',
-      runTypeFilterAria: 'Filter by annotation stage',
-      statusFilterAria: 'Filter by status',
       outputTypeGroupAriaTpl: 'Output types: {types}',
       outputTypeSeparator: ', ',
       runTypeOptions: [
-        { value: '', label: 'All annotation stages' },
         { value: 'dry_run', label: 'Dry Run' },
         { value: 'official_run', label: 'Official Run' },
       ],
       statusOptions: [
-        { value: '', label: 'All statuses' },
         { value: 'draft', label: 'Draft' },
         { value: 'dry_run_in_progress', label: 'Dry Run in Progress' },
         { value: 'waiting_iaa_confirmation', label: 'Awaiting IAA Confirmation' },
@@ -632,9 +601,18 @@
   /* ── State ───────────────────────────────────────────────────── */
   /* 網址記頁次 `page`（從 1 起算），不記偏移量 `offset`（#730 Ready gate「照規格實作」第 2 項；
      task-list clarification D8）。 */
-  var state = { lang: 'zh', keyword: '', outputType: '', runType: '', status: '', limit: 20, page: 1, loadFailed: !TASK_LIST_DATA_READY };
+  /* 可以排序的欄位（規格 03-01 §表頭排序）；其餘表頭只有文字。更新時間比時刻，不比字串，
+     只有日期的種子和 ISO 時間才排得對。 */
+  var SORT_COLUMNS = [
+    { key: 'task_name', th: 'thTaskName', kind: 'name', label: function () { return t('thTaskName'); }, value: function (task) { return task.name; } },
+    { key: 'updated_at', th: 'thUpdatedAt', kind: 'date', label: function () { return t('thUpdatedAt'); }, value: getUpdatedTime },
+  ];
+  var DEFAULT_SORT = { key: 'updated_at', dir: 'desc' };
+  var listControls = [];
+  var state = { lang: 'zh', keyword: '', outputType: '', runType: '', status: '', sort: DEFAULT_SORT, limit: 20, page: 1, loadFailed: !TASK_LIST_DATA_READY };
   var pendingDeleteTaskId = null;
   var simulateDeleteFailure = false;
+  var simulateManyTasks = false;
   var toastTimer = null;
   var pageTaskRole = 'user';
   var pendingUnauthorizedToast = false;
@@ -781,13 +759,13 @@
       var kw = state.keyword.trim().toLowerCase();
       tasks = tasks.filter(function(tk) { return getTaskSearchText(tk).indexOf(kw) !== -1; });
     }
-    /* Q9 (label-suite/label-suite#170): DEFAULT_SORT = updated_at desc
-       (FR-004b). This page has no sort control, so the source default is
-       the only order there is. Copy first -- `tasks` is still TASKS itself
-       when no filter ran. Compare instants, so a date-only seed and an ISO
-       timestamp still sort chronologically. */
-    return tasks.slice().sort(function (a, b) {
-      return getUpdatedTime(b) - getUpdatedTime(a);
+    /* 預設更新時間新到舊（Q9）；比出來相同的列再依更新時間、名稱、標記階段與狀態，只用看得到的內容。 */
+    var column = SORT_COLUMNS.filter(function (item) { return item.key === state.sort.key; })[0];
+    return window.LabelSuiteListControls.sortRows(tasks, {
+      kind: column.kind,
+      dir: state.sort.dir,
+      value: column.value,
+      tie: function (a, b) { return getUpdatedTime(b) - getUpdatedTime(a) || window.LabelSuiteListControls.compareNames(a.name, b.name) || getTaskRunStage(a).localeCompare(getTaskRunStage(b)) || a.status.localeCompare(b.status); },
     });
   }
 
@@ -843,11 +821,14 @@
     /* Keep the prototype-only delete-failure simulation in the URL so a
        refresh or a shared link reproduces it, the way `view=error` does. */
     if (simulateDeleteFailure) p.set('sim_delete_error', '1');
+    if (simulateManyTasks) p.set('sim_many', '1');
     if (getDisplayedTaskRole() !== 'user') p.set('task_role', getDisplayedTaskRole());
     if (state.keyword) p.set('keyword', state.keyword);
     if (state.outputType) p.set('output_type', state.outputType);
     if (state.runType) p.set('run_stage', state.runType);
     if (state.status) p.set('status', state.status);
+    var sort = window.LabelSuiteListControls.writeSort(state.sort);
+    if (sort !== window.LabelSuiteListControls.writeSort(DEFAULT_SORT)) p.set('sort', sort);
     if (state.limit !== 20) p.set('limit', String(state.limit));
     if (state.page > 1) p.set('page', String(state.page));
     history.replaceState(null, '', p.toString() ? location.pathname + '?' + p.toString() : location.pathname);
@@ -1282,7 +1263,8 @@
 
     // Clear filter button
     var hasFilter = state.keyword.trim() || state.outputType || state.runType || state.status;
-    document.getElementById('clearFiltersBtn').classList.toggle('hide-clear', !hasFilter);
+    document.getElementById('clearFiltersBtn').hidden = !hasFilter;
+    listControls.forEach(function (control) { control.render(); });
 
     // Admin nav
     var systemRole = getCurrentSystemRole();
@@ -1302,7 +1284,7 @@
     var simpleIds = [
       'pageTitle', 'pageSubtitle', 'newTaskBtnLabel',
       'thTaskName', 'thTaskType', 'thRunType', 'thStatus', 'thUpdatedAt', 'thActions',
-      'clearFiltersLabel',
+      'clearFiltersBtn',
     ];
     simpleIds.forEach(function(id) {
       setTextContent(id, t(id));
@@ -1316,8 +1298,6 @@
     /* 只聽文字的人聽到的各區名稱逐字依 Q31，切換語言時一起換（規格 03-01 §語言切換 第 1 條）。 */
     document.getElementById('toolbar').setAttribute('aria-label', t('toolbarAria'));
     document.getElementById('taskTable').setAttribute('aria-label', t('tableAria'));
-    document.getElementById('runTypeFilter').setAttribute('aria-label', t('runTypeFilterAria'));
-    document.getElementById('statusFilter').setAttribute('aria-label', t('statusFilterAria'));
     document.getElementById('prevPageBtn').setAttribute('aria-label', t('prevPageAria'));
     document.getElementById('nextPageBtn').setAttribute('aria-label', t('nextPageAria'));
     setTextContent('loadingStatus', t('loadingStatus'));
@@ -1328,45 +1308,6 @@
     document.getElementById('searchInput').setAttribute('aria-label', t('searchAriaLabel'));
     document.getElementById('searchInput').value = state.keyword;
     document.getElementById('pageSizeSelect').value = String(state.limit);
-
-    var outputTypeSel = document.getElementById('outputTypeFilter');
-    outputTypeSel.setAttribute('aria-label', t('outputTypeFilterAria'));
-    while (outputTypeSel.firstChild) outputTypeSel.removeChild(outputTypeSel.firstChild);
-    var allOutputTypesOption = document.createElement('option');
-    allOutputTypesOption.value = '';
-    allOutputTypesOption.textContent = t('allOutputTypes');
-    allOutputTypesOption.selected = !state.outputType;
-    outputTypeSel.appendChild(allOutputTypesOption);
-    OUTPUT_TYPES.forEach(function(outputType) {
-      var opt = document.createElement('option');
-      opt.value = outputType.key;
-      opt.textContent = getOutputTypeLabel(outputType.key);
-      if (outputType.key === state.outputType) opt.selected = true;
-      outputTypeSel.appendChild(opt);
-    });
-
-    var runSel = document.getElementById('runTypeFilter');
-    var runOpts = t('runTypeOptions');
-    while (runSel.firstChild) runSel.removeChild(runSel.firstChild);
-    runOpts.forEach(function(o) {
-      var opt = document.createElement('option');
-      opt.value = o.value;
-      opt.textContent = o.label;
-      if (o.value === state.runType) opt.selected = true;
-      runSel.appendChild(opt);
-    });
-
-    // Status filter options
-    var sel = document.getElementById('statusFilter');
-    var opts = t('statusOptions');
-    while (sel.firstChild) sel.removeChild(sel.firstChild);
-    opts.forEach(function(o) {
-      var opt = document.createElement('option');
-      opt.value = o.value;
-      opt.textContent = o.label;
-      if (o.value === state.status) opt.selected = true;
-      sel.appendChild(opt);
-    });
 
     // User chip
     var sysRole = getDisplayedTaskRole();
@@ -1404,26 +1345,39 @@
     render();
   });
 
-  document.getElementById('outputTypeFilter').addEventListener('change', function(e) {
-    state.outputType = e.target.value;
-    state.page = 1;
-    trackAnalytics('prototype_task_list_filter_changed', { filter: 'output_type', value: state.outputType || '__all__' });
-    render();
+  /* 篩選按鈕與排序：控制項只讀寫 state 的一個值，畫面由 render() 重畫；換條件、換排序都回到第 1 頁。 */
+  function addFilter(id, field, labelKey, tracked, options) {
+    listControls.push(window.LabelSuiteListControls.filter(document.getElementById(id), {
+      label: function () { return t(labelKey); },
+      options: options,
+      lang: function () { return state.lang; },
+      get: function () { return state[field]; },
+      set: function (value) {
+        state[field] = value;
+        state.page = 1;
+        trackAnalytics('prototype_task_list_filter_changed', { filter: tracked, value: value || '__all__' });
+        render();
+      },
+    }));
+  }
+  addFilter('outputTypeFilter', 'outputType', 'thTaskType', 'output_type', function () {
+    return OUTPUT_TYPES.map(function (type) { return { value: type.key, label: getOutputTypeLabel(type.key) }; });
   });
-
-  document.getElementById('runTypeFilter').addEventListener('change', function(e) {
-    state.runType = e.target.value;
-    state.page = 1;
-    trackAnalytics('prototype_task_list_filter_changed', { filter: 'run_stage', value: state.runType || '__all__' });
-    render();
-  });
-
-  document.getElementById('statusFilter').addEventListener('change', function(e) {
-    state.status = e.target.value;
-    state.page = 1;
-    trackAnalytics('prototype_task_list_filter_changed', { filter: 'status', value: state.status || '__all__' });
-    render();
-  });
+  addFilter('runTypeFilter', 'runType', 'thRunType', 'run_stage', function () { return t('runTypeOptions'); });
+  addFilter('statusFilter', 'status', 'thStatus', 'status', function () { return t('statusOptions'); });
+  listControls.push(window.LabelSuiteListControls.sorting({
+    columns: SORT_COLUMNS,
+    host: document.getElementById('sortMenu'),
+    table: document.getElementById('taskTable'),
+    lang: function () { return state.lang; },
+    get: function () { return state.sort; },
+    set: function (sort) {
+      state.sort = sort;
+      state.page = 1;
+      trackAnalytics('prototype_task_list_sort_changed', { sort: window.LabelSuiteListControls.writeSort(sort) });
+      render();
+    },
+  }));
 
   function clearFilters() {
     state.keyword = '';
@@ -1434,6 +1388,7 @@
     document.getElementById('searchInput').value = '';
     trackAnalytics('prototype_task_list_filters_cleared');
     applyLang(state.lang);
+    document.getElementById('searchInput').focus();
   }
   document.getElementById('clearFiltersBtn').addEventListener('click', clearFilters);
 
@@ -1518,6 +1473,20 @@
   /* Escape-to-close is now handled by the LabelSuiteModalFocus trap
      (pages/shared/modal-focus.js), scoped to the modal itself. */
 
+  /* 原型專用（`sim_many=1`）：多 45 個任務，用來看換頁、同名與中文筆劃的順序；只在這一頁的記憶體。 */
+  function addManyTasks() {
+    var names = ['陳', 'beta', '丁', '2026', '林', 'Alpha', '王'];
+    var statuses = I18N.zh.statusOptions.map(function (item) { return item.value; });
+    for (var i = 0; i < 45; i++) {
+      TASKS.push({
+        id: 'S' + String(i + 1).padStart(3, '0'), name: names[i] || '同名的任務', sourceFile: '',
+        outputTypes: [OUTPUT_TYPES[i % OUTPUT_TYPES.length].key], runType: i % 2 ? 'dry_run' : 'official_run',
+        status: statuses[i % statuses.length], updatedAt: '2026-06-' + String(1 + i % 28).padStart(2, '0'),
+        canViewDetail: false, isMine: true, deletedAt: '',
+      });
+    }
+  }
+
   /* ── Init ────────────────────────────────────────────────────── */
   (function initStateFromUrl() {
     var q = new URLSearchParams(window.location.search);
@@ -1530,6 +1499,10 @@
     var outputType = q.get('output_type');
     var runStage = q.get('run_stage');
     var status = q.get('status');
+    simulateManyTasks = q.get('sim_many') === '1';
+    if (simulateManyTasks) addManyTasks();
+    /* 無效的排序（沒有這個欄位、欄位不能排序、方向不對）用預設，syncUrl() 把它從網址拿掉。 */
+    state.sort = window.LabelSuiteListControls.readSort(q.get('sort'), SORT_COLUMNS, DEFAULT_SORT);
     var limitQuery = q.get('limit');
     var pageQuery = q.get('page');
     var limit = limitQuery !== null && /^\d+$/.test(limitQuery) ? Number(limitQuery) : NaN;

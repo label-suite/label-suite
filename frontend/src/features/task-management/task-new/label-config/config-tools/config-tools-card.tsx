@@ -7,6 +7,7 @@ import type { ToastNotice } from "@/components/ui/toast";
 import { parseConfigText, type ConfigFormat } from "../config-document";
 import type { ConfigEditor } from "../config-editor";
 import type { TaskConfigCatalog } from "../validate-task-config";
+import { bypassFixedNotice } from "./bypass-fixed-notice";
 import { useConfigErrorText, type NamedOutputType } from "./config-error-text";
 import { ConfigEditorPanel } from "./config-editor";
 import type { UploadResult } from "./read-config-file";
@@ -33,13 +34,30 @@ export interface ConfigToolsCardProps {
   onEdit: (text: string) => void;
   /** Switches a synced editor's format (S170). */
   onFormat: (format: ConfigFormat) => void;
-  /** Saves the editor; true when everything was applied. */
-  onSave: () => boolean;
+  /**
+   * Saves the editor; the output types whose switch the text turned off and
+   * that stayed on, or null when nothing was applied.
+   */
+  onSave: () => readonly string[] | null;
   /** Raises a notice (the shell's toast). */
   notify: (notice: ToastNotice) => void;
 }
 
 const BYTES_PER_MB = 1024 * 1024;
+
+/** The error line's words for the last save, or null when it passed. */
+function useEditorError(
+  editor: ConfigEditor,
+  types: readonly NamedOutputType[],
+  catalog: TaskConfigCatalog,
+): string | null {
+  const errorText = useConfigErrorText();
+  const { problem } = editor;
+  if (problem === null) return null;
+  const parsed = problem.kind === "config" ? parseConfigText(editor.text, editor.format) : null;
+  const document = parsed !== null && "value" in parsed ? parsed.value : null;
+  return errorText(problem, { catalog, types, document });
+}
 
 /**
  * The config tool card under step two's columns (ui-design §設定檔工具卡; spec
@@ -61,17 +79,7 @@ export function ConfigToolsCard({
   notify,
 }: ConfigToolsCardProps) {
   const { t } = useTranslation("taskNew");
-  const errorText = useConfigErrorText();
-  const problem = editor.problem;
-  const parsed = problem?.kind === "config" ? parseConfigText(editor.text, editor.format) : null;
-  const error =
-    problem === null
-      ? null
-      : errorText(problem, {
-          catalog,
-          types,
-          document: parsed !== null && "value" in parsed ? parsed.value : null,
-        });
+  const error = useEditorError(editor, types, catalog);
 
   const upload = (result: UploadResult) => {
     if ("refused" in result) {
@@ -118,9 +126,10 @@ export function ConfigToolsCard({
         onEdit={onEdit}
         onFormat={onFormat}
         onSave={() => {
-          if (onSave()) {
+          const keptOn = onSave();
+          if (keptOn !== null) {
             notify({
-              variant: "success",
+              ...bypassFixedNotice(keptOn, types, t),
               message: t("labelConfig.configTools.saved"),
               placement: NOTICE_PLACEMENT,
             });

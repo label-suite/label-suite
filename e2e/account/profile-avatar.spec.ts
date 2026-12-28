@@ -331,7 +331,7 @@ for (const method of ["PATCH", "PUT"] as const) {
 }
 
 for (const method of ["PATCH", "PUT"] as const) {
-  test(`the first ${method} from an old form preserves the account signed in on another tab`, async ({
+  test(`the first ${method} from an old form is never sent once another account signed in on another tab, whose profile stays`, async ({
     page,
   }) => {
     const context = page.context();
@@ -365,31 +365,39 @@ for (const method of ["PATCH", "PUT"] as const) {
     await signIn(other, b);
     await expect(section(page).getByLabel("姓名")).toHaveValue("Pending name");
 
-    // Confirm this disposable test server enforces the account precondition before exercising
-    // the form. No unbound write may leave the browser, including when the client regresses.
-    const expected = "X-Expected-Account-Id";
-    const precondition = await context.request.get(origin + profileApi, {
-      headers: { [expected]: owner },
-    });
-    expect(precondition.status()).toBe(403);
-    expect(await precondition.json()).toMatchObject({ code: "PERMISSION_DENIED" });
+    // The platform refuses such a write by itself, whatever a page sends.
     const endpoint = method === "PATCH" ? profileApi : avatarApi;
-    await page.route("**" + endpoint, async (route) => {
-      const request = route.request();
-      if (request.method() === method && (await request.headerValue(expected)) !== owner)
-        return route.fulfill({ status: 412 });
-      return route.continue();
+    const fields = { name: "Pending name", contactInfo: "Pending contact" };
+    const cookies = await context.cookies();
+    const headers = {
+      "X-Expected-Account-Id": owner,
+      "X-CSRF-Token": cookies.find(({ name }) => name === "__Host-ls_csrf")?.value ?? "",
+    };
+    const refused =
+      method === "PATCH"
+        ? await context.request.patch(origin + endpoint, { headers, data: fields })
+        : await context.request.put(origin + endpoint, {
+            headers,
+            multipart: { ...fields, avatarAction: "remove" },
+          });
+    expect(refused.status()).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: "PERMISSION_DENIED" });
+
+    // The page asks who is signed in before it sends anything, and starts anew as that account.
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET") writes.push(`${request.method()} ${request.url()}`);
     });
-    const denied = page.waitForResponse(
-      (r) => r.request().method() === method && new URL(r.url()).pathname === endpoint,
-    );
     await save(page).click();
-    const result = await denied;
-    expect(result.status()).toBe(403);
-    expect(await result.json()).toMatchObject({ code: "PERMISSION_DENIED" });
+
+    await expect(page.locator("[data-slot='toast']")).toHaveText(
+      "已改用另一個帳號登入。上一個帳號還沒送出的內容已經清掉。",
+    );
     await expect(section(page).getByLabel("姓名")).toHaveValue(b.name);
     await expect(section(page).getByLabel("聯絡方式")).toHaveValue(original.contactInfo);
     await hasImage(preview(page), 47);
+    await expect(page.getByText("Pending", { exact: false })).toHaveCount(0);
+    expect(writes).toEqual([]);
     expect(await persistedProfile(context.request, origin)).toEqual(original);
   });
 }

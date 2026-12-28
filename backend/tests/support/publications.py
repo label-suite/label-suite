@@ -19,10 +19,13 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
+from app.modules.account.models import User
 from app.modules.task.models import (
     Task,
     TaskAnnotationAssignment,
+    TaskMembership,
     TaskReviewerRosterMember,
     TaskRun,
     TaskRunCycle,
@@ -46,6 +49,7 @@ __all__ = [
     "StoredRun",
     "add_ready_task",
     "add_team",
+    "close_account",
     "end_round",
     "left_behind",
     "next_round",
@@ -180,6 +184,21 @@ async def add_team(
     return team, roster
 
 
+async def close_account(
+    db: AsyncSession, membership_id: uuid.UUID, *, deleted: bool = False
+) -> None:
+    """Disable or delete the platform account of a member, who stays active in the task."""
+    gone = {"anonymized_code": "ABC234", "anonymized_at": utc_now()}
+    owner = select(TaskMembership.user_id).where(TaskMembership.id == membership_id)
+    await db.execute(
+        update(User)
+        .where(User.id == owner.scalar_subquery())
+        .values(is_active=False, **(gone if deleted else {}))
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+
+
 async def add_ready_task(
     client: httpx.AsyncClient,
     db: AsyncSession,
@@ -195,6 +214,7 @@ async def add_ready_task(
     status: TaskStatus = "draft",
     outputs: Sequence[str] = ("single_label",),
     overrides: Mapping[str, float] | None = None,
+    prepared: bool = True,
 ) -> ReadyTask:
     """Write a task with its team and sign its project leader in.
 
@@ -212,6 +232,7 @@ async def add_ready_task(
         status: The task status.
         outputs: The output types.
         overrides: The stored target thresholds by output type.
+        prepared: Whether the search texts are there already, as after an earlier publication.
     """
     creator = await add_user(db, email=f"creator-{uuid.uuid4().hex}@example.com", plain=None)
     config = dict(DEFAULT_CONFIG)
@@ -232,7 +253,11 @@ async def add_ready_task(
         .values(min_annotators=min_annotators, target_agreement_overrides=dict(overrides or {}))
     )
     await db.commit()
-    dataset = None if rows is None else await bind_dataset(db, task.id, rows=rows, files=files)
+    dataset = (
+        None
+        if rows is None
+        else await bind_dataset(db, task.id, rows=rows, files=files, prepared=prepared)
+    )
     team, roster = await add_team(
         db, task.id, annotators=annotators, reviewers=reviewers, arbiters=arbiters
     )

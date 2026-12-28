@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { previewContent } from "../draft-transitions";
 import {
   addDatasetFiles,
   closeDatasetPreview,
@@ -24,6 +25,9 @@ export function DatasetField() {
   const draft = useTaskNewDraft();
   const labelId = useId();
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null);
+
+  // 「看內容」 of the classification uses the same preview, in its own dialog.
+  const shown = draft.preview?.column == null ? draft.preview : null;
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-(--space-sm)">
@@ -53,14 +57,8 @@ export function DatasetField() {
       ) : null}
       <DatasetRejections notes={draft.blockedNotes} />
       <DatasetPreviewDialog
-        open={draft.preview !== null}
-        pages={draft.preview?.pages ?? []}
-        loading={(draft.preview?.jobId ?? null) !== null}
-        more={
-          draft.preview !== null &&
-          draft.preview.count !== null &&
-          draft.preview.pages.length < draft.preview.count
-        }
+        open={shown !== null}
+        {...previewContent(shown)}
         onLoadMore={loadMoreDatasetPreview}
         returnFocus={returnFocus}
         onClose={closeDatasetPreview}

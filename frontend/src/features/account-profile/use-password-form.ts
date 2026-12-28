@@ -19,6 +19,8 @@ import {
   useUpdateCurrentPassword,
 } from "@/api/generated/label-suite";
 
+import { useUnsentContent } from "@/lib/unsent-content";
+
 import { useReportAccessLoss } from "./access-loss-report";
 import type { Notify } from "./notice";
 import { checkNewPassword, type PasswordErrors } from "./password-rules";
@@ -100,6 +102,20 @@ function sectionFor(
   return { sentence, traceId: sentence === "error.unavailable" ? traceIdOf(error) : null };
 }
 
+/** The request; it is not kept once it is answered, since it holds the typed passwords. */
+function useRequest({ current, next, confirm }: PasswordValues) {
+  const unsent = useUnsentContent(current !== "" || next !== "" || confirm !== "");
+  const mutation = useUpdateCurrentPassword({
+    mutation: { gcTime: 0 },
+    request: { onSent: unsent.onSent },
+  });
+  const forget = () => {
+    unsent.onSettled();
+    mutation.reset();
+  };
+  return { mutation, forget };
+}
+
 /**
  * Holds the section's fields and sends them.
  *
@@ -109,9 +125,9 @@ function sectionFor(
 export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordForm {
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
-  const mutation = useUpdateCurrentPassword();
-  const reportAccessLoss = useReportAccessLoss();
   const [values, setValues] = useState<PasswordValues>(EMPTY);
+  const { mutation, forget } = useRequest(values);
+  const reportAccessLoss = useReportAccessLoss();
   const [errors, setErrors] = useState<PasswordErrors>({});
   const [currentError, setCurrentError] = useState<CurrentCredentialError>();
   // The section's sentence and its trace id live in one value, so one never outlives the other.
@@ -169,6 +185,7 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
         onError,
         onSettled: () => {
           sending.current = false;
+          forget();
         },
       },
     );

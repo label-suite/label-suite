@@ -6,9 +6,11 @@
   if (!I18N || !model || !global.LabelSuiteDatasetAnalysisView) return;
 
   var state = model.state;
+  var shared = global.LabelSuiteListControls;
   var toastTimer = null;
   var searchDebounceTimer = null;
   var view = null;
+  var listControls = [];
 
   function t(key) {
     var dictionary = I18N[state.lang] || I18N.zh;
@@ -52,6 +54,7 @@
       keyword: state.keyword,
       output_type: state.outputType,
       iaa_status: state.iaaStatus,
+      sort: shared.writeSort(state.sort),
       limit: state.limit,
       offset: state.offset,
       load_failed: state.loadFailed,
@@ -73,9 +76,11 @@
     if (state.keyword) params.set('keyword', state.keyword);
     if (state.outputType) params.set('output_type', state.outputType);
     if (state.iaaStatus) params.set('iaa_status', state.iaaStatus);
+    if (shared.writeSort(state.sort) !== shared.writeSort(model.DEFAULT_SORT)) params.set('sort', shared.writeSort(state.sort));
     if (state.limit !== 20) params.set('limit', String(state.limit));
     if (state.offset > 0) params.set('page', String(Math.floor(state.offset / state.limit) + 1));
     if (state.demoView) params.set('view', state.demoView); /* PROTOTYPE-ONLY */
+    if (state.demoMany) params.set('sim_many', '1'); /* PROTOTYPE-ONLY */
 
     var nextUrl = global.location.pathname;
     if (params.toString()) nextUrl += '?' + params.toString();
@@ -90,7 +95,7 @@
     [
       'pageTitle',
       'pageSubtitle',
-      'clearFiltersLabel',
+      'clearFiltersBtn',
       'thTaskName',
       'thTaskType',
       'thCompletion',
@@ -107,7 +112,7 @@
       });
     }
 
-    var toolbar = document.querySelector('.toolbar');
+    var toolbar = document.getElementById('toolbar');
     if (toolbar) toolbar.setAttribute('aria-label', t('toolbarAriaLabel'));
     var taskTable = document.getElementById('taskTable');
     if (taskTable) taskTable.setAttribute('aria-label', t('tableAriaLabel'));
@@ -117,35 +122,6 @@
       searchInput.placeholder = t('searchPlaceholder');
       searchInput.setAttribute('aria-label', t('searchAriaLabel'));
       searchInput.value = state.keyword;
-    }
-
-    var outputTypeFilter = document.getElementById('outputTypeFilter');
-    if (outputTypeFilter) {
-      outputTypeFilter.setAttribute('aria-label', t('outputTypeFilterAria'));
-      var outputTypeOptions = [
-        { value: '', label: t('allOutputTypes') },
-      ];
-      model.outputTypes.forEach(function (outputType) {
-        outputTypeOptions.push({
-          value: outputType.key,
-          label: state.lang === 'en' ? outputType.en : outputType.zh,
-        });
-      });
-      view.replaceSelectOptions(
-        outputTypeFilter,
-        outputTypeOptions,
-        state.outputType
-      );
-    }
-
-    var iaaStatusFilter = document.getElementById('iaaStatusFilter');
-    if (iaaStatusFilter) {
-      iaaStatusFilter.setAttribute('aria-label', t('iaaStatusFilterAria'));
-      view.replaceSelectOptions(
-        iaaStatusFilter,
-        t('iaaStatusOptions'),
-        state.iaaStatus
-      );
     }
 
     var pageSizeSelect = document.getElementById('pageSizeSelect');
@@ -179,6 +155,53 @@
     if (searchInput) searchInput.value = '';
     trackAnalytics('prototype_dataset_analysis_filters_cleared');
     applyLang(state.lang);
+    if (searchInput) searchInput.focus();
+  }
+
+  /* 篩選按鈕與表頭排序（規格 03-01 §篩選按鈕、§表頭排序；05-01 §已確認決議 Q11）。 */
+  function createListControls() {
+    function lang() { return state.lang; }
+    function filterOf(host, labelKey, field, name, options) {
+      return shared.filter(document.getElementById(host), {
+        lang: lang,
+        label: function () { return t(labelKey); },
+        options: options,
+        get: function () { return state[field]; },
+        set: function (value) {
+          state[field] = value;
+          state.offset = 0;
+          trackAnalytics('prototype_dataset_analysis_filter_changed', { filter: name, value: value || '__all__' });
+          view.render();
+        },
+      });
+    }
+    var heads = {
+      task_name: 'thTaskName',
+      completion: 'thCompletion',
+    };
+    listControls = [
+      filterOf('outputTypeFilter', 'thTaskType', 'outputType', 'output_type', function () {
+        return model.outputTypes.map(function (item) { return { value: item.key, label: model.getOutputTypeLabel(item.key) }; });
+      }),
+      filterOf('iaaStatusFilter', 'thIaaStatus', 'iaaStatus', 'iaa_status', function () {
+        return model.VALID_IAA_STATUSES.map(function (status) { return { value: status, label: tNested('iaaBadge', status) }; });
+      }),
+      shared.sorting({
+        columns: model.SORT_COLUMNS.map(function (column) {
+          return { key: column.key, kind: column.kind, th: heads[column.key], label: function () { return t(heads[column.key]); } };
+        }),
+        host: document.getElementById('sortMenu'),
+        table: document.getElementById('taskTable'),
+        lang: lang,
+        get: function () { return state.sort; },
+        set: function (sort) {
+          state.sort = sort;
+          state.offset = 0;
+          trackAnalytics('prototype_dataset_analysis_sort_changed');
+          view.render();
+        },
+      }),
+    ];
   }
 
   function bindEvents() {
@@ -195,32 +218,6 @@
           });
           view.render();
         }, 300);
-      });
-    }
-
-    var outputTypeFilter = document.getElementById('outputTypeFilter');
-    if (outputTypeFilter) {
-      outputTypeFilter.addEventListener('change', function (event) {
-        state.outputType = event.target.value;
-        state.offset = 0;
-        trackAnalytics('prototype_dataset_analysis_filter_changed', {
-          filter: 'output_type',
-          value: state.outputType || '__all__',
-        });
-        view.render();
-      });
-    }
-
-    var iaaStatusFilter = document.getElementById('iaaStatusFilter');
-    if (iaaStatusFilter) {
-      iaaStatusFilter.addEventListener('change', function (event) {
-        state.iaaStatus = event.target.value;
-        state.offset = 0;
-        trackAnalytics('prototype_dataset_analysis_filter_changed', {
-          filter: 'iaa_status',
-          value: state.iaaStatus || '__all__',
-        });
-        view.render();
       });
     }
 
@@ -300,7 +297,9 @@
       tNested: tNested,
       trackAnalytics: trackAnalytics,
       syncUrl: syncUrl,
+      drawListControls: function () { listControls.forEach(function (control) { control.render(); }); },
     });
+    createListControls();
     global.render = view.render;
     bindEvents();
 

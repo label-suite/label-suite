@@ -14,9 +14,10 @@ export function InstructionField({
   outputType,
   settings,
   onChange,
-  blocker,
+  messageAt,
 }: FieldEditorProps<TextField>) {
   const id = `${outputType}-${field.key}`;
+  const message = messageAt([field.key]);
   const value = settings[field.key];
 
   return (
@@ -27,6 +28,8 @@ export function InstructionField({
       required={field.required}
       hint={field.hint}
       hintId={`${id}-hint`}
+      id={id}
+      message={message}
       hintAsHelp
     >
       <Input
@@ -37,7 +40,7 @@ export function InstructionField({
         onChange={(event) => {
           onChange(field.key, event.target.value);
         }}
-        {...invalidProps(blocker, [field.key])}
+        {...invalidProps(id, message)}
       />
     </FieldFrame>
   );

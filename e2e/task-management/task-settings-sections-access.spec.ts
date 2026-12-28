@@ -387,6 +387,7 @@ test("標記員讀不到目標門檻與生效門檻: neither by the address nor 
         inputType: stored.inputType,
         outputTypes: ["entity_recognition", "free_text"],
         fieldRoles: stored.fieldRoles,
+        listTitle: stored.listTitle,
         threadFields: stored.threadFields,
       },
     }),

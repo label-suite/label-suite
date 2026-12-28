@@ -1,7 +1,7 @@
 /**
  * The member actions and what each one reads again (task-members-settings
  * design D7, D11, D13; ui-design §資料來源, §成員操作的狀態): add, invite,
- * disable or enable, remove, and the impact check that writes nothing. Every
+ * send an invitation again, disable or enable, remove, and the impact check that writes nothing. Every
  * action that succeeds invalidates the member overview, the task-role summary
  * and the task read (the front end cannot tell whether the row was the
  * caller's own); adding, disabling, enabling and removing a membership also
@@ -22,6 +22,7 @@ import {
   getGetTaskSettingsDetailQueryKey,
   getTaskMembershipImpact,
   useCreateTaskMemberInvitation,
+  useCreateTaskMemberInvitationMail,
   useCreateTaskMembership,
   useDeleteTaskMemberInvitation,
   useDeleteTaskMembership,
@@ -49,6 +50,8 @@ export interface MemberActions {
   add: (userId: string, role: TaskMemberInvitationCreateTaskRole) => Promise<MemberActionResult>;
   /** Invites `email` as `role`; the mail goes out first. */
   invite: (email: string, role: TaskMemberInvitationCreateTaskRole) => Promise<MemberActionResult>;
+  /** Sends one invitation again; the links of its earlier mails stop working. */
+  resend: (invitationId: string) => Promise<MemberActionResult>;
   /** Disables or enables one membership. */
   setStatus: (
     membershipId: string,
@@ -69,6 +72,7 @@ export function useMemberActions(taskId: string): MemberActions {
   const pathId = encodeURIComponent(taskId);
   const create = useCreateTaskMembership();
   const inviteMutation = useCreateTaskMemberInvitation();
+  const resendMutation = useCreateTaskMemberInvitationMail();
   const status = useUpdateTaskMembershipStatus();
   const removeMembership = useDeleteTaskMembership();
   const removeInvitation = useDeleteTaskMemberInvitation();
@@ -114,6 +118,10 @@ export function useMemberActions(taskId: string): MemberActions {
     invite: (email, taskRole) =>
       run("invite", ["overview"], () =>
         inviteMutation.mutateAsync({ taskId: pathId, data: { email, taskRole } }),
+      ),
+    resend: (invitationId) =>
+      run("resend", ["overview"], () =>
+        resendMutation.mutateAsync({ taskId: pathId, invitationId }),
       ),
     setStatus: (membershipId, next) =>
       run("status", membership, () =>

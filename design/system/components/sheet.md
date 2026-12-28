@@ -54,12 +54,12 @@ prototype 只有一個面板，在斷點自動換邊；實作的原語提供 `si
 | :--- | :--- |
 | 開啟時焦點移進面板（第一個可聚焦元素，通常是關閉鈕） | `shared/audit-drawer.js:75`–`:80`；`modal-focus.js:34`–`:39` |
 | Tab／Shift+Tab 困在面板內 | `modal-focus.js:47`–`:64` |
-| Esc 關閉 | `modal-focus.js:42`–`:45`；`admin/user-management.html:1262`–`:1267` |
+| Esc 關閉 | `modal-focus.js:42`–`:45`；`admin/user-management.html:1302`–`:1307` |
 | 點遮罩關閉：遮罩 `auditDrawerOverlay` 的 click 呼叫 `close`。這是唯讀面板，沒有要保護的輸入，所以與破壞性確認視窗不同（那邊點遮罩不關，見 [UXC-10](../ux-conventions.md#uxc-10-刪除分支要先確認)） | `shared/audit-drawer.js:63` |
 | 關閉後焦點回到開啟它的按鈕：開啟時把 `trigger` 交給 `LabelSuiteModalFocus.open`，`modal-focus.js` 存成 `_modalFocusReturnEl`，關閉時由 `LabelSuiteModalFocus.close` 讀回 `returnEl` 並聚焦 | `shared/audit-drawer.js:77`、`:93`；`modal-focus.js:32`、`:80`–`:84` |
 | 關閉時 `inert`，畫面外的關閉鈕不在 Tab 順序裡 | `shared/audit-drawer.js:89` |
 
-無障礙語意：面板是 `role="dialog"`、`aria-modal="true"`，以 `aria-labelledby` 指向標題（`shared/audit-drawer.js:36`–`:37`）；關閉鈕的可讀名稱是「關閉」（`data-close-label`，`admin/user-management.html:648`）；內容是唯讀資料時不需要 `aria-describedby`。
+無障礙語意：面板是 `role="dialog"`、`aria-modal="true"`，以 `aria-labelledby` 指向標題（`shared/audit-drawer.js:36`–`:37`）；關閉鈕的可讀名稱是「關閉」（`data-close-label`，`admin/user-management.html:644`）；內容是唯讀資料時不需要 `aria-describedby`。
 
 ## 樣式出處
 
@@ -81,5 +81,5 @@ prototype 只有一個面板，在斷點自動換邊；實作的原語提供 `si
 
 | 畫面 | 怎麼用 |
 | :--- | :--- |
-| `admin/user-management#modal-audit-log` | 某一列的異動紀錄（`user-management.html:615`、`:648`；共用檔 `shared/audit-drawer.js`） |
+| `admin/user-management#modal-audit-log` | 某一列的異動紀錄（`user-management.html:610`、`:644`；共用檔 `shared/audit-drawer.js`） |
 | `admin/role-settings#modal-audit-log` | 角色設定的操作紀錄（`role-settings.html:1178` 以 `<script src="../shared/audit-drawer.js">` 載入同一份共用檔，見 [`admin-role-settings.md`](../pages/admin-role-settings.md)） |

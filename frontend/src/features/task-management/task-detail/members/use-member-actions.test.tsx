@@ -108,6 +108,24 @@ describe("useMemberActions", () => {
     expect(invalidated().sort()).toEqual([OVERVIEW, ROLES, TASK].sort());
   });
 
+  it("sending an invitation again invalidates the list, the roles and the task", async () => {
+    const sent = vi.fn();
+    server.use(
+      http.post(
+        memberUrl(`task-member-invitations/${ID}/task-member-invitation-mails`),
+        async ({ request }) => {
+          sent(await request.text());
+          return OK();
+        },
+      ),
+    );
+    const { actions, invalidated } = setup();
+
+    expect(await actions.resend(ID)).toEqual({ ok: true });
+    expect(sent).toHaveBeenCalledExactlyOnceWith("");
+    expect(invalidated().sort()).toEqual([OVERVIEW, ROLES, TASK].sort());
+  });
+
   it("a refusal that changed the list reads the list and search again, not the roles", async () => {
     server.use(
       http.post(memberUrl("task-memberships"), () => memberError(409, "TASK_MEMBER_DUPLICATE")),

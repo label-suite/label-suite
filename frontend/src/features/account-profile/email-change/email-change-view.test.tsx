@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 import {
   CURRENT_PROFILE_URL,
   EMAIL_CHANGES_URL,
@@ -309,7 +310,7 @@ describe("有本地密碼時送出新 Email 先確認現有密碼", () => {
   it("[01-04-S114] 換 Email 時現有密碼錯誤: 現有密碼錯誤 under the current-password field", async () => {
     failSubmits("ACCOUNT_CURRENT_PASSWORD_INVALID", 400);
     const user = userEvent.setup();
-    renderEmailChangePage(SPEC_PROFILE);
+    const { client } = renderEmailChangePage(SPEC_PROFILE);
     await openInput(user);
 
     await submitWith(user, "new@example.com", "WrongPass1");
@@ -319,6 +320,9 @@ describe("有本地密碼時送出新 Email 先確認現有密碼", () => {
     expect(currentPasswordField()).toHaveAccessibleDescription(/現有密碼錯誤/);
     expect(currentPasswordField()).toHaveFocus();
     expect(newEmailField()).toHaveValue("new@example.com");
+    await waitFor(() => {
+      expect(heldVariables(client)).toEqual([]);
+    });
   });
 
   it("[01-04-S115] 換 Email 的輸錯次數與改密碼合計: the pause sentence under the current-password field", async () => {

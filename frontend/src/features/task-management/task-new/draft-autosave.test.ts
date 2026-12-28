@@ -7,7 +7,8 @@
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pauseTaskNewAutosave, startTaskNewAutosave } from "./draft-autosave";
+import { beginCreateAttempt, succeedCreateAttempt } from "./create/create-attempt-store";
+import { startTaskNewAutosave } from "./draft-autosave";
 import { createDraftPersistence, type DraftPersistence } from "./draft-persistence";
 import { purgeTaskNewSavedDrafts, setDraftPersistence } from "./draft-persistence-browser";
 import {
@@ -50,7 +51,6 @@ beforeEach(() => {
   saving = createDraftPersistence({ ...tabDeps(database, channelHub(), "tab-a"), tabIds });
   setDraftPersistence(saving);
   resetTaskNewDraft();
-  pauseTaskNewAutosave(false);
 });
 
 afterEach(() => {
@@ -67,24 +67,37 @@ describe("startTaskNewAutosave", () => {
     expect(owners()).toContain("account-a");
   });
 
-  it("另一個分頁換了帳號: A's content in memory is never saved for B, and B's reload is blank", async () => {
+  it("另一個分頁換了帳號: A's content is cleared and never saved for B, whose reload is blank", async () => {
     startTaskNewAutosave("account-a");
     setTaskName("A 的任務");
     await settle();
 
-    // Another tab signed in as B: this tab reads B, deletes A's saves, keeps memory (Q6).
-    startTaskNewAutosave("account-b");
+    // Another tab signed in as B: this tab reads B and lets go of what A had.
     purgeTaskNewSavedDrafts("account-b");
-    setTaskName("A 的任務，B 改過");
+    startTaskNewAutosave("account-b");
+    expect(getTaskNewDraft().taskName).toBe("");
     await settle();
 
-    expect(owners()).not.toContain("account-b");
+    expect(owners()).toEqual([]);
     expect(JSON.stringify([...database.entries.values()])).not.toContain("A 的任務");
     resetTaskNewDraft();
     await act(async () => {
       await restoreTaskNew("account-b", saving);
     });
     expect(getTaskNewDraft().taskName).toBe("");
+  });
+
+  it("saves nothing once the task is created, though the page still shows its content", async () => {
+    startTaskNewAutosave("account-a");
+    setTaskName("A 的任務");
+    beginCreateAttempt();
+    await settle();
+    await saving.clear();
+
+    succeedCreateAttempt("T-1");
+    await settle();
+
+    expect(database.entries.size).toBe(0);
   });
 
   it("saves for B again once A's content has been cleared", async () => {

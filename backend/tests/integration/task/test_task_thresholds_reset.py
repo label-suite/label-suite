@@ -52,7 +52,7 @@ WIDER = {
 
 def _draft(detail: dict[str, Any], **changes: Any) -> dict[str, Any]:
     names = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles")
-    return {name: detail[name] for name in (*names, "threadFields")} | changes
+    return {name: detail[name] for name in (*names, "listTitle", "threadFields")} | changes
 
 
 async def _task(

@@ -18,7 +18,7 @@ import {
   type WorkerStandIns,
 } from "./dataset/worker-stand-in.test-helper";
 import { draftConditions } from "./draft-conditions";
-import { FieldPreview } from "./field-preview/field-preview";
+import { DraftFieldPreview } from "./field-preview/draft-field-preview";
 import { OutputSelection } from "./output-selection/output-selection";
 import { StepOneBlockerBanner } from "./step-one-blocker-banner";
 import {
@@ -48,7 +48,7 @@ function Harness({ options }: HarnessProps) {
     <>
       <StepOneBlockerBanner message={conditions.banner === null ? null : text(conditions.banner)} />
       <DatasetField />
-      <FieldPreview options={options} />
+      <DraftFieldPreview options={options} />
       <OutputSelection
         options={options}
         inputTypeMessage={inputType === null ? null : text(inputType)}

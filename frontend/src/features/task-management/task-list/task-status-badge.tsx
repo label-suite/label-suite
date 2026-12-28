@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { TaskListItemStatus } from "@/api/generated/label-suite.schemas";
-import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { Badge, TASK_BADGE_SHAPE, type BadgeVariant } from "@/components/ui/badge";
 
 /**
  * The status colours (task-list ui-design §design token 對應): draft and dry
@@ -15,9 +15,6 @@ const STATUS_VARIANTS = {
   official_run_in_progress: "info",
   completed: "success",
 } as const satisfies Record<TaskListItemStatus, BadgeVariant>;
-
-/** The prototype's badges have the small radius, not the pill (task-list.html `.badge`). */
-export const TASK_BADGE_SHAPE = "rounded-(--radius-sm)";
 
 /** Props of {@link TaskStatusBadge}. */
 export interface TaskStatusBadgeProps {

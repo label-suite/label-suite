@@ -36,7 +36,7 @@ export interface SettingsSectionParam {
 }
 
 /** The query `search` with `section` selected; the default drops the parameter. */
-function withSection(search: URLSearchParams, section: SettingsSection): URLSearchParams {
+export function withSection(search: URLSearchParams, section: SettingsSection): URLSearchParams {
   const next = new URLSearchParams(search);
   if (section === DEFAULT_SECTION) next.delete(SECTION);
   else next.set(SECTION, section);

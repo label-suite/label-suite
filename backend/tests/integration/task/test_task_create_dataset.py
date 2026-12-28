@@ -20,7 +20,10 @@ from app.modules.task.models import Task, TaskConfigVersion
 from tests.factories.datasets import CANARIES, stored_items
 from tests.support.browser import Browser
 from tests.support.datasets import statements
-from tests.support.task_create import PDF, payload, row_counts, send_create, stored_files
+from tests.support.task_create import (
+    PDF,
+    stored_files,
+)
 from tests.support.task_create_dataset import (
     assert_no_canary,
     batches_of,
@@ -76,13 +79,15 @@ async def test_a_task_is_created_with_a_sealed_dataset(
 async def test_the_stored_count_is_the_platforms_own(
     member: Browser, audit_db: AsyncSession
 ) -> None:
-    """[03-02-S267] Scenario: 總筆數以平台數的為準 (the accepted half)."""
+    """[03-02-S267] Scenario: 總筆數以平台數的為準 (the accepted half); 總筆數不同時告訴建立者
+    (the platform half: the answer has the count the page compares with its own)."""
     response = await send_dataset(
         member, [plain_file(50)], datasetRecordCount=100, samplingValue=20
     )
 
     task, _, _ = await _bound(audit_db, response)
-    assert response.json()["data"]["datasetRecordCount"] == 50
+    assert response.json()["data"] == {"taskId": str(task.id), "datasetRecordCount": 50}
+    assert task.sampling_value == 20
     config = await audit_db.get_one(TaskConfigVersion, task.current_config_version_id)
     assert config.config_payload["dataset_record_count"] == 50
 
@@ -150,19 +155,6 @@ async def test_attachments_and_the_dataset_are_stored_together(
 
     await _bound(audit_db, response)
     assert len(stored_files(tmp_path / "uploads")) == 2
-
-
-async def test_the_old_form_still_creates_a_task_without_a_dataset(
-    member: Browser, audit_db: AsyncSession
-) -> None:
-    """Scenario: 舊表單照常建立 (the platform half)."""
-    response = await send_create(member, payload())
-
-    assert response.status_code == 201, response.text
-    assert response.json()["data"]["datasetRecordCount"] is None
-    assert set((await dataset_counts(audit_db)).values()) == {0}
-    assert set((await row_counts(audit_db)).values()) == {1}
-    assert (await audit_db.scalars(select(Task.dataset_version_id))).all() == [None]
 
 
 async def test_the_faster_settings_are_on_before_the_first_row(

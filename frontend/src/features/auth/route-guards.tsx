@@ -5,16 +5,18 @@
  *
  * All of them read the same "current session" query. Until it answers, only
  * the page background is drawn, so no page flashes before a redirect.
+ *
+ * A guard stays on screen from one of its pages to the next, and `<Navigate>`
+ * sends the visitor on only as it mounts. Its key is the history entry's, so an
+ * entry reached before the last redirect was drawn is sent on too, instead of
+ * leaving an empty page (public-route-redirect design D1).
  */
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
-
-import { getGetTaskRoleSummaryQueryKey } from "@/api/generated/label-suite";
 
 import { LANDING_PATH, LOGIN_PATH } from "./paths";
 import { useSessionState } from "./session-query";
-import { acceptTaskInvitation, readTaskInvitation } from "./task-invitation";
+import { readTaskInvitation, takeOpenedTaskInvitation } from "./task-invitation";
 
 /** The page background alone: what the guards and the Google callback show while waiting. */
 export function PageBackdrop() {
@@ -24,58 +26,53 @@ export function PageBackdrop() {
 /** Shows its child routes to signed-in people; sends everyone else to sign-in. */
 export function RequireAuthRoute() {
   const session = useSessionState();
+  const { key } = useLocation();
   if (session.data === undefined) {
     return <PageBackdrop />;
   }
   if (session.data.kind === "signedOut") {
-    return <Navigate replace to={LOGIN_PATH} />;
+    return <Navigate key={key} replace to={LOGIN_PATH} />;
   }
   return <Outlet />;
 }
 
 /**
- * Accepts the URL's task invitation once someone is signed in (task-members-settings
- * design D10), then reports it done; true at once when the URL carries none.
- * Only the sign-in page, where the mail's link lands, reads the parameter: the
- * other public pages under this guard never accept anything.
- * Whatever the answer, the person goes on, and the task-role summary is read again.
+ * Keeps the task invitation of the address for whoever signs in
+ * (invitation-expiry system-design §連結怎麼撐過登入). Only the sign-in page,
+ * where the mail's link lands, reads the parameter: the other public pages
+ * under this guard keep nothing. Going back to the address takes nothing again. A layout effect, so the code is kept before a
+ * signed-in visitor is sent on.
  */
-function useTaskInvitationAccepted(signedIn: boolean): boolean {
+function useTaskInvitationKept(): void {
   const [search] = useSearchParams();
   const { pathname } = useLocation();
   const token = pathname === LOGIN_PATH ? readTaskInvitation(search) : null;
-  const queryClient = useQueryClient();
-  const [done, setDone] = useState(false);
-  // StrictMode runs the effect twice; the invitation is sent once.
-  const started = useRef(false);
 
-  useEffect(() => {
-    if (!signedIn || token === null || started.current) return;
-    started.current = true;
-    void acceptTaskInvitation(token).then(async () => {
-      await queryClient.invalidateQueries({ queryKey: getGetTaskRoleSummaryQueryKey() });
-      setDone(true);
-    });
-  }, [signedIn, token, queryClient]);
+  // StrictMode runs the effect again after a signed-in visitor was sent on, when the
+  // browser is on another entry already.
+  const taken = useRef<string | null>(null);
 
-  return token === null || done;
+  useLayoutEffect(() => {
+    if (token === null || taken.current === token) return;
+    taken.current = token;
+    takeOpenedTaskInvitation(token);
+  }, [token]);
 }
 
 /**
  * Shows its child routes to signed-out visitors; sends signed-in people to the
- * landing page. A sign-in page opened from a task invitation mail first
- * accepts the invitation, for an email sign-in and an already signed-in
- * visitor alike, showing only the backdrop meanwhile.
+ * landing page. A task invitation's link is kept first and handled after the
+ * sign-in, on the way to the landing page.
  */
 export function PublicOnlyRoute() {
   const session = useSessionState();
-  const signedIn = session.data?.kind === "signedIn";
-  const invitationSettled = useTaskInvitationAccepted(signedIn);
+  const { key } = useLocation();
+  useTaskInvitationKept();
   if (session.data === undefined) {
     return <PageBackdrop />;
   }
-  if (signedIn) {
-    return invitationSettled ? <Navigate replace to={LANDING_PATH} /> : <PageBackdrop />;
+  if (session.data.kind === "signedIn") {
+    return <Navigate key={key} replace to={LANDING_PATH} />;
   }
   return <Outlet />;
 }
@@ -99,11 +96,12 @@ export function RootRedirect() {
  */
 export function RequireSystemAdminRoute() {
   const session = useSessionState();
+  const { key } = useLocation();
   if (session.data === undefined) {
     return <PageBackdrop />;
   }
   if (session.data.kind !== "signedIn" || session.data.user.role !== "super_admin") {
-    return <Navigate replace to={LANDING_PATH} />;
+    return <Navigate key={key} replace to={LANDING_PATH} />;
   }
   return <Outlet />;
 }

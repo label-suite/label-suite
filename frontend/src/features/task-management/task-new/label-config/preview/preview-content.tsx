@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 
-import { cn } from "@/lib/utils";
+import { DialogueThread } from "@/components/sample-content/dialogue-thread";
+import { SampleContent, type SampleContentValue } from "@/components/sample-content/sample-content";
 
 import type { PreviewContent } from "../preview-text";
-import { DialogueThread } from "./dialogue-thread";
 
 /** Props of {@link PreviewContentView}. */
 export interface PreviewContentViewProps {
@@ -15,9 +15,6 @@ export interface PreviewContentViewProps {
   testId?: string;
 }
 
-const BLOCK =
-  "min-h-10 rounded-(--radius-md) border border-border bg-card px-4 py-3.5 text-(length:--text-caption) leading-(--leading-body) whitespace-pre-wrap break-words text-foreground";
-
 /**
  * One preview text block (ui-design §預覽的共通規則): a string or JSON text
  * (with 「…」 when cut), the sample, an empty block for an empty value, the
@@ -25,28 +22,32 @@ const BLOCK =
  */
 export function PreviewContentView({ content, sample, testId }: PreviewContentViewProps) {
   const { t } = useTranslation("taskNew");
-  switch (content.kind) {
-    case "sample":
-      return (
-        <p data-testid={testId} className={BLOCK}>
-          {sample}
-        </p>
-      );
-    case "text":
-      return (
-        <p data-testid={testId} className={BLOCK}>
-          {content.truncated ? `${content.text}…` : content.text}
-        </p>
-      );
-    case "empty":
-      return <p data-testid={testId} data-empty="true" className={BLOCK} />;
-    case "omitted":
-      return (
-        <p data-testid={testId} data-omitted="true" className={cn(BLOCK, "text-muted-foreground")}>
-          {t("labelConfig.preview.omitted")}
-        </p>
-      );
-    case "dialogue":
-      return <DialogueThread turns={content.turns} hidden={content.hidden} />;
+  if (content.kind === "dialogue") {
+    const { turns, hidden } = content;
+    return (
+      <DialogueThread
+        turns={turns.map(({ id, speaker, text, truncated, root }) => ({
+          number: id,
+          speaker,
+          text: truncated ? `${text}…` : text,
+          indented: !root,
+        }))}
+        // Turns that were not brought back are said, never cut silently (M11).
+        more={hidden > 0 ? t("labelConfig.preview.moreTurns", { count: hidden }) : undefined}
+      />
+    );
   }
+  const shown = (): SampleContentValue => {
+    switch (content.kind) {
+      case "sample":
+        return { kind: "text", text: sample };
+      case "text":
+        return { kind: "text", text: content.truncated ? `${content.text}…` : content.text };
+      case "empty":
+        return { kind: "empty" };
+      case "omitted":
+        return { kind: "omitted", note: t("labelConfig.preview.omitted") };
+    }
+  };
+  return <SampleContent content={shown()} testId={testId} />;
 }

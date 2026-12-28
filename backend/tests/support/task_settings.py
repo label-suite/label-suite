@@ -30,7 +30,7 @@ from app.modules.task.task_create_rules import TaskCreateRules
 from app.modules.task.task_settings_rules import StoredSettings
 from tests.support.browser import Browser
 from tests.support.task_create import FilePart, form_parts, payload, send_create
-from tests.support.task_list import sign_in
+from tests.support.task_list import sign_in, stored_task
 
 __all__ = [
     "DETAIL_KEYS",
@@ -56,6 +56,8 @@ __all__ = [
     "fragments",
     "guideline_fields",
     "send_guideline",
+    "store_fragments",
+    "stored_payload",
     "stored_settings",
 ]
 
@@ -77,7 +79,7 @@ def stored_settings(
     return StoredSettings.from_payload(
         name=body.name,
         sampling_value=sampling_value,
-        payload=config_payload_of(body),
+        payload=config_payload_of(body, body.dataset_record_count, list(body.field_roles)),
         agreement_overrides=agreement_overrides or {},
         reset_setting_keys=reset_setting_keys,
     )
@@ -117,6 +119,7 @@ DETAIL_KEYS = {
     "inputType",
     "outputTypes",
     "fieldRoles",
+    "fieldOrder",
     "listTitle",
     "threadFields",
     "config",
@@ -131,7 +134,7 @@ DETAIL_KEYS = {
     "resetSettings",
     "totalItemCount",
 }
-"""The eighteen keys of ``getTaskSettingsDetail``'s ``data``."""
+"""The nineteen keys of ``getTaskSettingsDetail``'s ``data``."""
 
 
 def detail_path(task_id: uuid.UUID | str) -> str:
@@ -188,7 +191,7 @@ async def create_task(
     files: Sequence[FilePart] = (),
     **fields: Any,
 ) -> tuple[Browser, uuid.UUID]:
-    """Sign in a new account and create a draft task from ``payload(**fields)``.
+    """Sign in a new account and create a draft task from ``payload(**fields)``, with a dataset.
 
     Returns:
         The signed-in creator, now the task's project leader, and the task ID.
@@ -241,6 +244,33 @@ async def set_sampling(db: AsyncSession, task_id: uuid.UUID, value: int) -> None
     """Store the sample of a round on the task directly, as test set-up."""
     await db.execute(update(Task).where(Task.id == task_id).values(sampling_value=value))
     await db.commit()
+
+
+async def store_fragments(
+    db: AsyncSession, task_id: uuid.UUID, **changes: Mapping[str, Any]
+) -> None:
+    """Change stored settings fragments directly, by output type, as an old version held them.
+
+    ``build_config_payload`` turns on the switches that cannot be turned off, so no endpoint
+    stores a configuration that has one off.
+    """
+    version = await _current_version(db, task_id)
+    configs = version.config_payload["output_configs"]
+    changed = {key: {**configs[key], **fragment} for key, fragment in changes.items()}
+    version.config_payload = {**version.config_payload, "output_configs": {**configs, **changed}}
+    await db.commit()
+
+
+async def stored_payload(db: AsyncSession, task_id: uuid.UUID) -> dict[str, Any]:
+    """Return the ``config_payload`` of the task's current version, as committed now."""
+    return dict((await _current_version(db, task_id)).config_payload)
+
+
+async def _current_version(db: AsyncSession, task_id: uuid.UUID) -> TaskConfigVersion:
+    task = await stored_task(db, task_id)
+    return await db.get_one(
+        TaskConfigVersion, task.current_config_version_id, populate_existing=True
+    )
 
 
 def guideline_fields(detail: Mapping[str, Any], **changes: Any) -> dict[str, Any]:

@@ -1,9 +1,9 @@
 /**
- * The task list's six conditions live in the URL (task-list design decision 8;
+ * The task list's conditions and its order live in the URL (task-list design decision 8;
  * ui-design §網址上的查詢條件, §網址與 API 參數的換算): `keyword`,
- * `output_type`, `run_stage`, `status`, `limit` and `page`. The last two, the
+ * `output_type`, `run_stage`, `status`, `sort`, `limit` and `page`. The last two, the
  * tidying of the URL and every write go through `@/lib/use-page-params`; this
- * hook reads the other four and gives the shared hook the rules for them:
+ * hook reads the other five and gives the shared hook the rules for them:
  *
  * - Invalid values are dropped and the URL is tidied by replacing the history
  *   entry; parameters it does not know stay as they are (S07, S18–S20).
@@ -11,19 +11,25 @@
  *   stays in the URL as it is and nothing is sent (D21).
  * - Every write replaces the history entry (S73); a new keyword, filter or
  *   page size goes back to the first page.
- * - The search box's text is held here and written after a 300 ms pause.
+ * - The search box is `@/lib/use-keyword-box`: its text is written after a
+ *   300 ms pause, and every other change of a condition takes it along.
+ * - The order is no condition: clearing keeps it, and it alone does not make the
+ *   list a filtered one (S91, S92; task-list-controls design D5).
  * - A page past the last one is moved to the last page only right after a
  *   language switch (Q25, S66); otherwise the first page is loaded (S20, P1).
  */
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
 import {
   ListTasksAnnotationStage,
+  ListTasksSort,
   ListTasksStatus,
   type ListTasksParams,
 } from "@/api/generated/label-suite.schemas";
+import { readSort, writeSort, type ListSort } from "@/lib/list-sort";
+import { SEARCH_DELAY_MS, useKeywordBox, type KeywordComposition } from "@/lib/use-keyword-box";
 import {
   readPageParams,
   tidyPageSearch,
@@ -34,8 +40,7 @@ import {
   type RewriteOwnParams,
 } from "@/lib/use-page-params";
 
-/** How long typed text waits after the last keystroke before it is written. */
-export const SEARCH_DELAY_MS = 300;
+export { SEARCH_DELAY_MS };
 
 /** The longest keyword the list accepts (api-contract §listTasks). */
 export const KEYWORD_MAX_LENGTH = 200;
@@ -52,12 +57,19 @@ export const TASK_STATUSES = Object.values(ListTasksStatus);
 /** A task status the filter can name. */
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-/** The URL's names of the six conditions. */
+/** The columns the list can be sorted by, as the URL and the API name them. */
+export const SORT_COLUMNS = ["task_name", "updated_at"] as const;
+
+/** The list's own order: the newest update first. */
+export const DEFAULT_SORT: ListSort = { column: "updated_at", direction: "desc" };
+
+/** The URL's names of the conditions and the order. */
 const KEYS = {
   keyword: "keyword",
   outputType: "output_type",
   runStage: "run_stage",
   status: "status",
+  sort: "sort",
 } as const;
 
 /** The parsed conditions. */
@@ -70,13 +82,15 @@ export interface TaskListParams {
   runStage: RunStage | null;
   /** The status, or null for every status. */
   status: TaskStatus | null;
+  /** How the list is sorted. */
+  sort: ListSort;
   /** Rows per page. */
   limit: PageSize;
   /** The page, 1-based. */
   page: number;
 }
 
-/** The list's own parameters: the keyword and the three filters, without the page. */
+/** The list's own parameters: the keyword, the three filters and the order, without the page. */
 type TaskListFilters = Omit<TaskListParams, keyof PageParams>;
 
 function readStage(value: string | null): RunStage | null {
@@ -112,12 +126,13 @@ export function readTaskListParams(
     outputType: knownType ? outputType : null,
     runStage: readStage(search.get(KEYS.runStage)),
     status: readStatus(search.get(KEYS.status)),
+    sort: readSort(search.get(KEYS.sort), SORT_COLUMNS, DEFAULT_SORT),
     ...readPageParams(search),
   };
 }
 
 /**
- * Writes the four filters over `base`: every one at its default is left out,
+ * Writes the filters and the order over `base`: every one at its default is left out,
  * and parameters the list does not know keep their place.
  */
 function writeTaskListFilters(base: URLSearchParams, filters: TaskListFilters): URLSearchParams {
@@ -127,6 +142,7 @@ function writeTaskListFilters(base: URLSearchParams, filters: TaskListFilters): 
     [KEYS.outputType, filters.outputType],
     [KEYS.runStage, filters.runStage],
     [KEYS.status, filters.status],
+    [KEYS.sort, writeSort(filters.sort, DEFAULT_SORT)],
   ];
   for (const [key, value] of entries) {
     if (value === null) search.delete(key);
@@ -166,14 +182,18 @@ export function tidyTaskListSearch(
 
 /**
  * The API's parameters for the conditions (ui-design §網址與 API 參數的換算):
- * an empty keyword is not sent, and the page becomes an offset.
+ * an empty keyword and the default order are not sent, and the page becomes an
+ * offset.
  */
 export function toListTasksParams(params: TaskListParams): ListTasksParams {
+  const order = writeSort(params.sort, DEFAULT_SORT);
+  const sort = Object.values(ListTasksSort).find((each) => each === order);
   return {
     ...(params.keyword === "" ? {} : { keyword: params.keyword }),
     ...(params.outputType === null ? {} : { outputType: params.outputType }),
     ...(params.runStage === null ? {} : { annotationStage: params.runStage }),
     ...(params.status === null ? {} : { status: params.status }),
+    ...(sort === undefined ? {} : { sort }),
     ...toApiRange(params),
   };
 }
@@ -208,17 +228,21 @@ export interface TaskListParamsControl {
   text: string;
   /** Takes what the box shows; written, trimmed and from the first page, after {@link SEARCH_DELAY_MS}. */
   setText: (text: string) => void;
+  /** The input method's events for the box; a word still being chosen is not written. */
+  composition: KeywordComposition;
   /** Sets the output type filter and goes back to the first page. */
   setOutputType: (outputType: string | null) => void;
   /** Sets the annotation stage filter and goes back to the first page. */
   setRunStage: (runStage: RunStage | null) => void;
   /** Sets the status filter and goes back to the first page. */
   setStatus: (status: TaskStatus | null) => void;
+  /** Sets the order and goes back to the first page. */
+  setSort: (sort: ListSort) => void;
   /** Sets the page size and goes back to the first page. */
   setLimit: (limit: PageSize) => void;
   /** Goes to `page`, 1-based. */
   setPage: (page: number) => void;
-  /** Clears the keyword and the three filters and goes back to the first page; keeps the page size. */
+  /** Clears the keyword and the three filters and goes back to the first page; keeps the order and the page size. */
   clearFilters: () => void;
   /**
    * Fixes a page past the last one: the last page right after a language
@@ -229,10 +253,10 @@ export interface TaskListParamsControl {
   settleLanguage: () => void;
 }
 
-/** The setters that change the list's own parameters, and the box's text. */
+/** The setters that change the list's own parameters. */
 type FilterSetters = Pick<
   TaskListParamsControl,
-  "setText" | "setOutputType" | "setRunStage" | "setStatus" | "clearFilters"
+  "setOutputType" | "setRunStage" | "setStatus" | "setSort" | "clearFilters"
 >;
 
 /**
@@ -246,12 +270,6 @@ function useFilterSetters(
   setText: (text: string) => void,
 ): FilterSetters {
   return {
-    setText: useCallback(
-      (next: string) => {
-        setText(next.slice(0, KEYWORD_MAX_LENGTH));
-      },
-      [setText],
-    ),
     setOutputType: useCallback(
       (outputType) => {
         change({ outputType });
@@ -267,6 +285,12 @@ function useFilterSetters(
     setStatus: useCallback(
       (status) => {
         change({ status });
+      },
+      [change],
+    ),
+    setSort: useCallback(
+      (sort) => {
+        change({ sort });
       },
       [change],
     ),
@@ -288,17 +312,9 @@ export function useTaskListParams({
     () => readTaskListParams(search, outputTypeKeys),
     [search, outputTypeKeys],
   );
-  const [text, setText] = useState(params.keyword);
-  const [seenKeyword, setSeenKeyword] = useState(params.keyword);
   const [seenLanguage, setSeenLanguage] = useState(i18n.language);
   const [languageSwitched, setLanguageSwitched] = useState(false);
-  const typed = text.trim().slice(0, KEYWORD_MAX_LENGTH).trim();
 
-  // A keyword changed from outside (going back, clearing) replaces the box's text.
-  if (params.keyword !== seenKeyword) {
-    setSeenKeyword(params.keyword);
-    if (params.keyword !== typed) setText(params.keyword);
-  }
   // The one-time mark of Q25: only the next answer after a switch may stop on the last page.
   if (i18n.language !== seenLanguage) {
     setSeenLanguage(i18n.language);
@@ -306,42 +322,54 @@ export function useTaskListParams({
   }
 
   const tidyOwn = useMemo(() => changeFilters(outputTypeKeys, {}), [outputTypeKeys]);
-  const writeOwn = useMemo(
-    () => changeFilters(outputTypeKeys, { keyword: typed }),
-    [outputTypeKeys, typed],
-  );
-  const { isTidy, setPage, setLimit, update } = usePageParams({ tidyOwn, writeOwn });
+  const { isTidy, update } = usePageParams({ tidyOwn });
+  const box = useKeywordBox({
+    applied: params.keyword,
+    apply: (keyword) => {
+      update(changeFilters(outputTypeKeys, { keyword }), { page: 1 });
+    },
+    maxLength: KEYWORD_MAX_LENGTH,
+  });
+  const { keyword, noteWrite } = box;
 
-  /** Writes one change from the first page, the box's text as the keyword unless it sets one. */
+  /** Writes one change, the box's text as the keyword unless it sets one. */
+  const write = useCallback(
+    (filters: Partial<TaskListFilters>, pages: Partial<PageParams>) => {
+      noteWrite(filters.keyword);
+      update(changeFilters(outputTypeKeys, { keyword, ...filters }), pages);
+    },
+    [update, outputTypeKeys, keyword, noteWrite],
+  );
   const change = useCallback(
     (filters: Partial<TaskListFilters>) => {
-      update(changeFilters(outputTypeKeys, { keyword: typed, ...filters }), { page: 1 });
+      write(filters, { page: 1 });
     },
-    [update, outputTypeKeys, typed],
+    [write],
   );
-  const applyChange = useEffectEvent(change);
-
-  useEffect(() => {
-    if (typed === params.keyword) return;
-    const timer = window.setTimeout(() => {
-      applyChange({ keyword: typed });
-    }, SEARCH_DELAY_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [typed, params.keyword]);
 
   const filtered = hasConditions(params);
-  const setters = useFilterSetters(change, setText);
+  const setters = useFilterSetters(change, box.setText);
 
   return {
     params,
     ready: isTidy && outputTypeKeys !== null,
     filtered,
-    showClear: filtered || typed !== "",
-    text,
-    setPage,
-    setLimit,
+    showClear: filtered || keyword !== "",
+    text: box.text,
+    setText: box.setText,
+    composition: box.composition,
+    setPage: useCallback(
+      (page: number) => {
+        write({}, { page: Math.max(1, page) });
+      },
+      [write],
+    ),
+    setLimit: useCallback(
+      (limit: PageSize) => {
+        write({}, { limit, page: 1 });
+      },
+      [write],
+    ),
     ...setters,
     correctOverflow: useCallback(
       (totalPages: number) => {

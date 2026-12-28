@@ -20,6 +20,7 @@ that fails; there is no default allow (security-agent-rules S3):
 business conditions are protocols in ``app.core.authz_types``, re-exported here with the
 values passed between them; the modules holding the data implement them and ``app.main``
 puts the provider and the reader in ``app.state``. Nothing is cached.
+``app.core.authz_acting`` has the dependency for operations with a key per acting role.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -31,6 +32,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import Principal, get_current_principal
+from app.core.authz_paths import path_task_id, path_task_role
 from app.core.authz_types import (
     AccessCondition,
     AccessContext,
@@ -402,33 +404,12 @@ def require_permission(
         authorizer = get_authorizer(request)
         if task_id_param is not None and authorizer._memberships is None:  # noqa: SLF001 - same module
             raise RuntimeError("a task-scoped operation needs app.state.task_membership_reader")
-        task_id = _task_id(request, task_id_param)
-        acting_role = _acting_role(request, acting_role_param)
+        task_id = None if task_id_param is None else path_task_id(request, task_id_param)
+        acting_role = (
+            None if acting_role_param is None else path_task_role(request, acting_role_param)
+        )
         return await authorizer.authorize(
             principal, key, db, task_id=task_id, acting_role=acting_role, conditions=declared
         )
 
     return dependency
-
-
-def _path_value(request: Request, name: str) -> str:
-    if name not in request.path_params:
-        raise RuntimeError(f"path parameter {name!r} is not in the route")
-    return str(request.path_params[name])
-
-
-def _task_id(request: Request, name: str | None) -> UUID | None:
-    try:
-        return None if name is None else UUID(_path_value(request, name))
-    except ValueError:
-        raise NotFoundError from None
-
-
-def _acting_role(request: Request, name: str | None) -> TaskRole | None:
-    if name is None:
-        return None
-    value = _path_value(request, name)
-    role = next((role for role in TASK_ROLES if role == value), None)
-    if role is None:
-        raise NotFoundError
-    return role

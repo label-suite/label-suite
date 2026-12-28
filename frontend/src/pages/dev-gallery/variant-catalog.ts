@@ -5,8 +5,8 @@
  * these records, and the completeness test compares their keys with the
  * arrays at run time. The values below without a primitive array (Button
  * states, Input states, Switch states, Card parts, the Metric, Dialog, Popover,
- * Empty, Progress, Content Tabs, List Toolbar, Data Table, Pagination, Color
- * Dot, Accordion, Tooltip, Textarea and Breadcrumb samples) are declared by the
+ * Empty, Progress, Content Tabs, List Toolbar, List Filter, Data Table,
+ * Sortable Table Head, Pagination, Color Dot, Accordion, Tooltip, Textarea and Breadcrumb samples) are declared by the
  * catalog itself.
  */
 import type { AlertVariant } from "@/components/ui/alert";
@@ -17,6 +17,7 @@ import type { DialogSize } from "@/components/ui/dialog";
 import type { SeparatorOrientation } from "@/components/ui/separator";
 import type { SheetSide } from "@/components/ui/sheet";
 import type { SkeletonAnimation } from "@/components/ui/skeleton";
+import type { StatusPillTone } from "@/components/ui/status-pill";
 import type { ToastVariant } from "@/components/ui/toast";
 
 /** How the gallery shows one declared value. */
@@ -57,9 +58,10 @@ export const popoverSampleValues = ["basic"] as const;
 export const tooltipSampleValues = ["help", "navHint"] as const;
 /**
  * The Empty samples: the panel-sized empty state, the compact one-line notice
- * and the table-cell size (empty-state.md `.empty-state-cell`).
+ * the table-cell size (empty-state.md `.empty-state-cell`) and the whole-area
+ * size (`.empty-state-page`).
  */
-export const emptySampleValues = ["panel", "compact", "cell"] as const;
+export const emptySampleValues = ["panel", "compact", "cell", "page"] as const;
 /** The Progress sample: one named bar at a fixed value (task-new-basics D8). */
 export const progressSampleValues = ["bar"] as const;
 /** The Breadcrumb sample: a link, the separator `/` and the current page (task-detail-overview D9). */
@@ -73,8 +75,27 @@ export const breadcrumbSampleIdentifier = "3f2e1d0c-bbbb-4ccc-8ddd-0123456789ab"
  * navigation (task-detail-overview D9).
  */
 export const contentTabsSampleValues = ["links", "buttons", "arrowKeys"] as const;
-/** The List Toolbar sample: a search box, one select and an action. */
-export const listToolbarSampleValues = ["filters"] as const;
+/**
+ * The List Toolbar samples: a search box, one select and an action, stacked on
+ * a phone; the layout of the filter buttons; and the row a phone alone has
+ * (list-controls design D7).
+ */
+export const listToolbarSampleValues = ["filters", "withFilters", "sortOnly"] as const;
+/**
+ * The List Filter samples (list-controls design D7): one choice with nothing
+ * and with something chosen, a value without an option, no option at all,
+ * several people, and a range of days.
+ */
+export const listFilterSampleValues = [
+  "unset",
+  "set",
+  "missing",
+  "disabled",
+  "people",
+  "dateRange",
+] as const;
+/** The Sortable Table Head sample: three columns, of which one cannot be sorted. */
+export const sortHeadSampleValues = ["table"] as const;
 /** The Data Table sample: a two-row table in its scroll region. */
 export const dataTableSampleValues = ["rows"] as const;
 /** The Pagination sample: the summary, the page size and the page row. */
@@ -121,6 +142,8 @@ export type TraceIdSample = (typeof traceIdSampleValues)[number];
 export type BreadcrumbSample = (typeof breadcrumbSampleValues)[number];
 export type ContentTabsSample = (typeof contentTabsSampleValues)[number];
 export type ListToolbarSample = (typeof listToolbarSampleValues)[number];
+export type ListFilterSample = (typeof listFilterSampleValues)[number];
+export type SortHeadSample = (typeof sortHeadSampleValues)[number];
 export type DataTableSample = (typeof dataTableSampleValues)[number];
 export type PaginationSample = (typeof paginationSampleValues)[number];
 
@@ -182,6 +205,20 @@ export const variantCatalog = {
       official: {},
     } satisfies Record<BadgeVariant, Demo>,
   },
+  statusPill: {
+    tone: {
+      success: {},
+      warning: {},
+      error: {},
+      info: {},
+      cta: {},
+      primary: {},
+      official: {},
+      neutral: {},
+      muted: {},
+      ink: {},
+    } satisfies Record<StatusPillTone, Demo>,
+  },
   chip: {
     selection: { single: {}, multiple: {} } satisfies Record<ChipSelection, Demo>,
   },
@@ -230,7 +267,7 @@ export const variantCatalog = {
     animation: { pulse: {}, shimmer: {} } satisfies Record<SkeletonAnimation, Demo>,
   },
   empty: {
-    sample: { panel: {}, compact: {}, cell: {} } satisfies Record<EmptySample, Demo>,
+    sample: { panel: {}, compact: {}, cell: {}, page: {} } satisfies Record<EmptySample, Demo>,
   },
   progress: {
     sample: { bar: {} } satisfies Record<ProgressSample, Demo>,
@@ -245,7 +282,23 @@ export const variantCatalog = {
     sample: { links: {}, buttons: {}, arrowKeys: {} } satisfies Record<ContentTabsSample, Demo>,
   },
   listToolbar: {
-    sample: { filters: {} } satisfies Record<ListToolbarSample, Demo>,
+    sample: { filters: {}, withFilters: {}, sortOnly: {} } satisfies Record<
+      ListToolbarSample,
+      Demo
+    >,
+  },
+  listFilter: {
+    sample: {
+      unset: {},
+      set: {},
+      missing: {},
+      disabled: {},
+      people: {},
+      dateRange: {},
+    } satisfies Record<ListFilterSample, Demo>,
+  },
+  sortHead: {
+    sample: { table: {} } satisfies Record<SortHeadSample, Demo>,
   },
   dataTable: {
     sample: { rows: {} } satisfies Record<DataTableSample, Demo>,
@@ -270,11 +323,13 @@ export function galleryItem(component: string, axis: string, value: string): str
 }
 
 /**
- * The twenty-seven sections, in page order; ids are the anchors the nav links
- * to. Chip follows Badge and Progress follows Skeleton · Empty (task-new-basics
+ * The thirty sections, in page order; ids are the anchors the nav links
+ * to. Status Pill follows Badge (annotator-list-view), Chip follows it and
+ * Progress follows Skeleton · Empty (task-new-basics
  * D8); Color Dot follows Chip, Accordion follows Separator and Tooltip follows
  * Toast (task-new-output-settings D7); Breadcrumb sits between Sheet and
- * Content Tabs (task-detail-overview D9).
+ * Content Tabs (task-detail-overview D9); List Filter follows List Toolbar and
+ * Sortable Table Head follows Data Table (list-controls D7).
  */
 export const gallerySections = [
   "button",
@@ -282,6 +337,7 @@ export const gallerySections = [
   "label",
   "switch",
   "badge",
+  "status-pill",
   "chip",
   "color-dot",
   "alert",
@@ -299,7 +355,9 @@ export const gallerySections = [
   "breadcrumb",
   "content-tabs",
   "list-toolbar",
+  "list-filter",
   "data-table",
+  "sort-head",
   "pagination",
   "blocked",
   "trace-id",

@@ -10,10 +10,10 @@ back, personal data kept apart in ``pii_values`` and read back through ``summary
 worker's sync ``Session``.
 The business change is a ``users`` column, standing in for any module's data.
 
-Audit rows cannot be deleted, so the module shares one engine, resets the schema on entry
+Audit rows cannot be deleted, so the module shares one engine, resets the database on entry
 and exit (design D8) and asserts on row-count differences or its own targets. The worker
 database is disposed before the exit reset, so no open connection holds up its
-``DROP TABLE`` on PostgreSQL. Registries and the clock come in through the constructor;
+``ALTER TABLE`` on PostgreSQL. Registries and the clock come in through the constructor;
 nothing in ``app`` is patched.
 """
 

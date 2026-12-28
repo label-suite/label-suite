@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAccessLoss } from "@/api/api-error";
+import { classifyRejection } from "@/api/api-error";
 import { useListAccountChanges } from "@/api/generated/label-suite";
 import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
 import { EmptyCompact } from "@/components/ui/empty";
@@ -115,7 +115,7 @@ interface AuditLogContentProps {
 function AuditLogContent({ userId, onAccessLost }: AuditLogContentProps) {
   const { t } = useTranslation("admin");
   const query = useListAccountChanges(userId, { limit: AUDIT_LOG_LIMIT, offset: 0 });
-  const denied = isAccessLoss(query.error);
+  const denied = classifyRejection(query.error) === "denied";
 
   useEffect(() => {
     if (denied) onAccessLost();

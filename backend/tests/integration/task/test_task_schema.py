@@ -46,9 +46,7 @@ from app.modules.task.models import (
 )
 from tests.conftest import run_alembic
 from tests.factories.accounts import add_user
-from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, LATER_WORK_TABLES
-from tests.integration.conftest import clear_accounts
-from tests.integration.dataset_rows import DATASET_TABLES
+from tests.integration.conftest import reset_audit_schema
 
 pytestmark = pytest.mark.integration
 
@@ -168,19 +166,12 @@ CONSTRAINT_NAMES = {
 
 @pytest.fixture
 async def task_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """Yield the test database at an empty head and leave it at an empty head.
-
-    The rows are deleted before the closing ``downgrade base``: the task-creation revision
-    steps down only while ``task`` is empty.
-    """
-    await run_alembic(db_engine, "downgrade", "base")
-    await run_alembic(db_engine, "upgrade", "head")
+    """Yield the test database at an empty head and leave it at an empty head."""
+    await reset_audit_schema(db_engine)
     try:
         yield db_engine
     finally:
-        await clear_accounts(db_engine)
-        await run_alembic(db_engine, "downgrade", "base")
-        await run_alembic(db_engine, "upgrade", "head")
+        await reset_audit_schema(db_engine)
 
 
 def _table_names(connection: Connection) -> set[str]:
@@ -372,6 +363,8 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
     """
     async with async_sessionmaker(task_engine, expire_on_commit=False)() as db:
         user = await add_user(db, email="task-schema@example.test", plain=None)
+    async with task_engine.connect() as conn:
+        at_head = await conn.run_sync(_table_names)
     await run_alembic(task_engine, "downgrade", CEILING_FIX_REVISION)
     now = datetime.now(UTC)
     task_id, version_id = uuid.uuid4(), uuid.uuid4()
@@ -437,6 +430,5 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    later_tables = ANNOTATION_WORK_TABLES | LATER_WORK_TABLES | DATASET_TABLES
-    assert again == before | TASK_TABLES | later_tables
+    assert again == at_head
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)

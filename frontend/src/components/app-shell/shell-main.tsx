@@ -4,7 +4,12 @@ import { TraceIdLine } from "@/components/trace-id-line";
 import { Toast, ToastProvider, ToastViewport, type ToastPlacement } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-import { MOBILE_CONTENT_INSET, NOTICE_POSITION, NOTICE_POSITION_BOTTOM_END } from "./dimensions";
+import {
+  MOBILE_CONTENT_INSET,
+  NOTICE_POSITION,
+  NOTICE_POSITION_BOTTOM_END,
+  NOTICE_POSITION_TOP_CENTER,
+} from "./dimensions";
 import type { ShellNotice, ShellViewport, ShellWorkspaceTabs } from "./types";
 import { WorkspaceTabBar } from "./workspace-tab-bar";
 import { WORKSPACE_TAB_PANEL_ID, workspaceTabDomId } from "./workspace-tab-ids";
@@ -117,9 +122,11 @@ export function ShellMain(props: ShellMainProps) {
 
 /**
  * The notice's position classes: the shell's default spot (the bottom centre
- * of the main content), or the bottom-right corner when the notice asks for it.
+ * of the main content), or the bottom-right corner or the top centre when the
+ * notice asks for it.
  */
 function noticePosition(placement: ToastPlacement, desktop: boolean, collapsed: boolean): string {
+  if (placement === "top-center") return NOTICE_POSITION_TOP_CENTER;
   if (placement === "bottom-end") {
     return desktop ? NOTICE_POSITION_BOTTOM_END.desktop : NOTICE_POSITION_BOTTOM_END.mobile;
   }

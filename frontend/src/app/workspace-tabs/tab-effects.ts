@@ -29,6 +29,9 @@ import {
 /** Where focus goes: a model target, or the overview trigger (phone, design D6). */
 export type ShellFocusTarget = FocusTarget | { type: "overviewTrigger" };
 
+/** A notice of the tab layer: a tab rule's, close all's, or another account's arrival. */
+export type ShellNotice = TabNotice | "closeAllSkipped" | "accountChanged";
+
 /** A fresh model context: now, and random tab ids. */
 export function modelContext(): ModelContext {
   return { now: Date.now(), createId: () => crypto.randomUUID() };
@@ -70,7 +73,7 @@ export interface TabEffects {
   /** Moves focus to `target` once it is on screen. */
   focus: (target: ShellFocusTarget) => void;
   /** Shows a tab notice; `count` is close all's skipped count. */
-  notify: (notice: TabNotice | "closeAllSkipped", count?: number) => void;
+  notify: (notice: ShellNotice, count?: number) => void;
   /** The focus target not yet applied, or null. */
   pendingFocus: ShellFocusTarget | null;
   /** Forgets the pending focus target once applied. */
@@ -131,8 +134,12 @@ export function useTabEffects({ closeOverlays, liveScrollY }: TabEffectsOptions)
   );
 
   const notify = useCallback(
-    (notice: TabNotice | "closeAllSkipped", count = 0) => {
+    (notice: ShellNotice, count = 0) => {
       closeOverlays();
+      if (notice === "accountChanged") {
+        showToast({ variant: "warning", message: t("accountChanged") });
+        return;
+      }
       if (notice === "capBlocked") {
         showToast({
           variant: "warning",

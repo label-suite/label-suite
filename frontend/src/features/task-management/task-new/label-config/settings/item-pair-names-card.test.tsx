@@ -14,7 +14,7 @@ import { chosenOf, previewRecord } from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
 import { StepTwoCard } from "../step-two-card";
 
-const CONDITIONS = { canProceed: true, reason: null, problem: null };
+const CONDITIONS = { canProceed: true, reason: null, problem: null, problems: [] };
 const PAIR = previewRecord(
   { premise: "天氣很好", hypothesis: "外面在下雨" },
   { premise: "input", hypothesis: "input" },

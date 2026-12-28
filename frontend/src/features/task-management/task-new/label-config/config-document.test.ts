@@ -10,6 +10,7 @@ import {
   type ConfigDraft,
   type ConfigFormat,
   fromConfigDocument,
+  keptOnTypes,
   normalizeConfigDocument,
   parseConfigText,
   serializeConfig,
@@ -332,5 +333,43 @@ describe("parseConfigText: more syntax errors", () => {
   it("reads JSON that is also YAML", () => {
     expect(parseConfigText("[]", "json")).toEqual({ value: [] });
     expect(parseConfigText("", "yaml")).toEqual({ value: null });
+  });
+});
+
+describe("keptOnTypes", () => {
+  const documentOf = (values: Record<string, unknown>) => ({
+    input_type: "single_item",
+    outputs: Object.entries(values).map(([type, allow_bypass]) => ({
+      type,
+      config: allow_bypass === undefined ? {} : { allow_bypass },
+    })),
+  });
+  const KEYS = ["sequence_tagging", "single_label", "relation_identification"];
+
+  it("names the types whose switch was turned off and stays on, in the chosen order", () => {
+    const document = documentOf({
+      relation_identification: false,
+      single_label: false,
+      sequence_tagging: false,
+    });
+
+    expect(keptOnTypes(document, KEYS, CATALOG)).toEqual([
+      "sequence_tagging",
+      "relation_identification",
+    ]);
+  });
+
+  it.each([
+    ["on", true],
+    ["not written", undefined],
+    ["null", null],
+    ["a text", "no"],
+  ])("names none when it is %s", (_name, value) => {
+    expect(keptOnTypes(documentOf({ sequence_tagging: value }), KEYS, CATALOG)).toEqual([]);
+  });
+
+  it("reads nothing out of a document that is not shaped as one", () => {
+    for (const document of [null, "x", { outputs: 1 }, { outputs: [1, { type: 2 }] }])
+      expect(keptOnTypes(document, KEYS, CATALOG)).toEqual([]);
   });
 });

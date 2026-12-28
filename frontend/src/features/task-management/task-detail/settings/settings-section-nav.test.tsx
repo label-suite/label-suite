@@ -2,9 +2,9 @@
  * The section navigation (ui-design §元件樹 SettingsSectionNav, §響應式與 a11y;
  * spec task-settings 「設定分頁以五個區塊的導覽一次顯示一個區塊」): five tabs in
  * a fixed order, roving tabindex, arrows with Home and End, the switch
- * announced, and focus kept on the navigation across the page's remount.
+ * announced, and focus kept on the navigation.
  */
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -14,8 +14,12 @@ import type { SettingsSection } from "./use-settings-section";
 
 function renderNav(current: SettingsSection = "basic") {
   const onSelect = vi.fn<(section: SettingsSection) => void>();
-  render(<SettingsSectionNav current={current} onSelect={onSelect} />);
-  return { onSelect, user: userEvent.setup() };
+  const view = render(<SettingsSectionNav current={current} onSelect={onSelect} />);
+  /** Shows another section on the same navigation, as the settings tab does. */
+  const show = (next: SettingsSection) => {
+    view.rerender(<SettingsSectionNav current={next} onSelect={onSelect} />);
+  };
+  return { onSelect, show, user: userEvent.setup() };
 }
 
 function setNarrow(narrow: boolean) {
@@ -98,14 +102,30 @@ describe("SettingsSectionNav", () => {
     expect(onSelect.mock.calls.map(([section]) => section)).toEqual(["guideline", "basic"]);
   });
 
-  it("切換區塊會播報: the switch queued before the remount is announced, focus on the tab", () => {
-    queueSectionAnnouncement("labeling");
-    requestSettingsFocus(sectionNavId("labeling"));
+  it("切換區塊會播報: the queued switch is announced once it is shown, focus on the tab", () => {
+    const { show } = renderNav("basic");
+    act(() => {
+      queueSectionAnnouncement("labeling");
+      requestSettingsFocus(sectionNavId("labeling"));
+    });
 
-    renderNav("labeling");
+    show("labeling");
 
     expect(screen.getByRole("status")).toHaveTextContent("已切換到標記設定");
     expect(screen.getByRole("tab", { name: "標記設定" })).toHaveFocus();
+  });
+
+  it("falls silent when the section changes without a switch, so the next switch back is heard", () => {
+    const { show } = renderNav("basic");
+    queueSectionAnnouncement("labeling");
+    show("labeling");
+
+    show("basic");
+    expect(screen.getByRole("status")).toHaveTextContent("");
+
+    queueSectionAnnouncement("labeling");
+    show("labeling");
+    expect(screen.getByRole("status")).toHaveTextContent("已切換到標記設定");
   });
 
   it("announces nothing on a plain arrival", () => {

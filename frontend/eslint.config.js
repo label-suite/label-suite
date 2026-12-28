@@ -220,6 +220,7 @@ export default defineConfig(
             "separatorOrientationValues",
             "sheetSideValues",
             "skeletonAnimationValues",
+            "statusPillToneValues",
             "toastDurations",
             "toastVariantValues",
           ],

@@ -43,6 +43,7 @@ async def _basic(browser: Browser, task_id: uuid.UUID, **changes: Any) -> httpx.
         "outputTypes": detail["outputTypes"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": False,
         **changes,
     }

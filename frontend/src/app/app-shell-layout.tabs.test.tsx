@@ -815,7 +815,7 @@ describe("a close interrupted by switching away (design D4)", () => {
     });
   });
 
-  it("still closes after a same-path POP redrew the page with its confirmation open", async () => {
+  it("drops the close when a same-path POP changes the page with its confirmation open", async () => {
     const user = userEvent.setup();
     const memory = openAt("/u/1", "/u/1?view=2");
     await user.type(await screen.findByLabelText("draft"), "x");
@@ -828,9 +828,15 @@ describe("a close interrupted by switching away (design D4)", () => {
     await waitFor(() => {
       expect(url()).toBe("/u/1");
     });
-    await screen.findByLabelText("draft");
-    expect(screen.queryByRole("dialog", { name: "discard?" })).toBeNull();
+    // The page stays, its draft included; this one leaves its own dialog open.
+    expect(screen.getByLabelText("draft")).toHaveValue("x");
 
+    // An answer after the change is about content that is gone.
+    await user.click(screen.getByRole("button", { name: "discard" }));
+    expect(screen.queryByRole("dialog", { name: "discard?" })).toBeNull();
+    expect(await tabNames()).toEqual(["新增任務"]);
+
+    // Closing again asks again.
     await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
     await user.click(await screen.findByRole("button", { name: "discard" }));
     await waitFor(() => {
@@ -1125,6 +1131,22 @@ describe("a page told apart by named params keeps its page (workspace-tab-conten
     expect(url()).toBe(itemUrl(1));
     expect(itemPage.mounts).toBe(mounts);
     expectItemState(true);
+    expect(await tabNames()).toEqual(["標記 T-1"]);
+  });
+
+  it("starts the page anew at another item while it is blocked, so it is checked again", async () => {
+    const memory = openAt(itemUrl(1), itemUrl(2));
+    const page = await screen.findByTestId("item-page");
+    act(() => {
+      reportBlocked(true);
+    });
+
+    await act(async () => {
+      await memory.navigate(-1);
+    });
+
+    expect(await screen.findByRole("heading", { name: "T-1 item 1" })).toBeInTheDocument();
+    expect(screen.getByTestId("item-page")).not.toBe(page);
     expect(await tabNames()).toEqual(["標記 T-1"]);
   });
 

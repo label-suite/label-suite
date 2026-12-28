@@ -19,15 +19,19 @@ import {
   LIST_PATH,
   PHONE,
   boxOf,
+  chooseFilter,
+  chooseSort,
   expectAboveBottomNav,
   expectNoOverlap,
   expectNoSideScroll,
+  filterButton,
   listHeading,
   listUrl,
   admin,
   member,
   openList,
   rowOf,
+  sortButton,
   table,
   toast,
 } from "../shared/task-list-page.ts";
@@ -102,7 +106,12 @@ test.describe("who sees which tasks", () => {
     const panel = page.getByRole("tabpanel");
     await expect(panel.getByText(/我的任務|全平台任務|My tasks|All tasks/)).toHaveCount(0);
     // The toolbar holds the three filters, the search box and New Task, nothing that switches scope.
-    await expect(panel.getByRole("combobox")).toHaveCount(4);
+    await expect(panel.getByRole("search").getByRole("button")).toHaveText([
+      "輸出類型",
+      "標記階段",
+      "狀態",
+    ]);
+    await expect(panel.getByRole("combobox")).toHaveAccessibleName("每頁顯示");
     await expect(panel.getByRole("radio")).toHaveCount(0);
     await expect(panel.getByRole("switch")).toHaveCount(0);
     await expect(panel.getByRole("tablist")).toHaveCount(0);
@@ -236,22 +245,24 @@ test.describe("tags, notices and phones", () => {
 
     await search.fill(tag);
     await expect(page).toHaveURL(listUrl(`?keyword=${tag}`));
-    for (const [name, value] of [
-      ["依輸出類型篩選", "single_label"],
-      ["依標記階段篩選", ""],
-      ["依狀態篩選", "draft"],
-    ] as const) {
-      await panel.getByRole("combobox", { name }).selectOption(value);
-    }
+    await chooseFilter(page, "輸出類型", "單一標籤");
+    await chooseFilter(page, "標記階段", "試標");
+    await panel.getByRole("button", { name: "清除標記階段篩選" }).click();
+    await chooseFilter(page, "狀態", "草稿");
+    await chooseSort(page, "任務名稱：筆劃多到少");
+    await expect(page).toHaveURL(
+      listUrl(`?keyword=${tag}&output_type=single_label&status=draft&sort=task_name.desc`),
+    );
     await expect(summary(page)).toHaveText("共 25 筆 · 第 1 / 2 頁");
     await panel.getByRole("button", { name: "下一頁" }).click();
     await expect(summary(page)).toHaveText("共 25 筆 · 第 2 / 2 頁");
 
     const controls = [
       search,
-      panel.getByRole("combobox", { name: "依輸出類型篩選" }),
-      panel.getByRole("combobox", { name: "依標記階段篩選" }),
-      panel.getByRole("combobox", { name: "依狀態篩選" }),
+      filterButton(page, "輸出類型"),
+      filterButton(page, "標記階段"),
+      filterButton(page, "狀態"),
+      sortButton(page),
       panel.getByRole("link", { name: "新增任務" }),
     ];
     for (const control of controls) await expectAboveBottomNav(page, control);

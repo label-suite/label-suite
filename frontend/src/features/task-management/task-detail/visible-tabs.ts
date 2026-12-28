@@ -1,7 +1,9 @@
 /**
- * Which tabs a caller sees and how the tab row and its panel refer to each
+ * Which tabs a caller sees, which of them have their content, and how the tab row and its panel refer to each
  * other (spec 03-03 §六個分頁 第 1、2 條; ui-design §響應式與 a11y).
  */
+import type * as React from "react";
+
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
 
 import {
@@ -25,21 +27,44 @@ export function visibleTabs(roles: readonly TaskViewerDataRolesItem[]): TaskDeta
 }
 
 /**
- * The address of the tab a switch asked to focus. The workspace shell remounts
- * the page on every in-tab address change, so the focus a click, an arrow key
- * or 「前往成員管理」 gave is lost; the tab row drawn for that address takes it
- * back once ({@link takeTabFocus}).
+ * The tabs still to come (next-step-links design D5). This is the only list of
+ * them: a tab taken out of it draws its content, and what links to it appears.
  */
-let focusOnMount: string | null = null;
+const NOT_OPEN = [
+  "annotation-progress",
+  "annotation-results",
+  "work-log",
+] as const satisfies readonly TaskDetailTab[];
 
-/** Asks the tab row drawn next for `href` to focus its selected tab. */
+/** A tab with its content. */
+export type OpenTab = Exclude<TaskDetailTab, (typeof NOT_OPEN)[number]>;
+
+/** Whether `tab` has its content; else it says that it is not open yet. */
+export function isTabOpen(tab: TaskDetailTab): tab is OpenTab {
+  return !NOT_OPEN.some((each) => each === tab);
+}
+
+/** True for a click the browser should handle itself: a modifier or another button. */
+export function opensElsewhere(event: React.MouseEvent): boolean {
+  return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+}
+
+/**
+ * The address of the tab a switch asked to focus. A click or an arrow key on
+ * the row leaves the focus there by itself; 「前往成員管理」 and a switch after
+ * 「放棄變更」 start elsewhere, on an element that goes away, so the tab row
+ * takes the focus once it shows that address ({@link takeTabFocus}).
+ */
+let focusWhenShown: string | null = null;
+
+/** Asks the tab row to focus its selected tab once it shows `href`. */
 export function requestTabFocus(href: string): void {
-  focusOnMount = href;
+  focusWhenShown = href;
 }
 
 /** The address a switch asked to focus, taken once. */
 export function takeTabFocus(): string | null {
-  const href = focusOnMount;
-  focusOnMount = null;
+  const href = focusWhenShown;
+  focusWhenShown = null;
   return href;
 }

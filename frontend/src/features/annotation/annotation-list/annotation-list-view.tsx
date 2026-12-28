@@ -1,0 +1,236 @@
+import { useEffect, useRef } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
+
+import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
+import { ANNOTATOR_STATUSES } from "@/lib/annotation-address";
+import { dropListFocus, useRequestListFocus } from "@/lib/list-focus";
+import { DASHBOARD_HREF } from "@/lib/route-paths";
+
+import { AnnotationListCard } from "./annotation-list-card";
+import { AnnotationListHeader, type TrailEnd } from "./annotation-list-header";
+import { AnnotationLoadError } from "./annotation-load-error";
+import { AnnotationToolbar } from "./annotation-toolbar";
+import { useCompletionStatusWord } from "./completion-status-word";
+import { useFocusDestinations } from "./focus-destination";
+import { LIST_FOCUS_KEY } from "./list-focus-key";
+import { ListStatus } from "./list-status";
+import { RETRY_TITLE_TARGET, TABLE_TARGET } from "./pagination-focus";
+import { TaskInfoCard, TaskInfoCardSkeleton } from "./task-info-card";
+import { TaskPicker } from "./task-picker";
+import type { AnnotationListModel, AnnotationListScreen } from "./use-annotation-list";
+import type { AnnotationListParams } from "./use-annotation-list-params";
+
+/** Props of {@link AnnotationListView}. */
+export interface AnnotationListViewProps {
+  /** What the annotation list hook decided. */
+  model: AnnotationListModel;
+}
+
+/**
+ * A request belongs to one action and one address: it ends when the page turns into a final screen
+ * (not found, denied, no task chosen); a retry that fails again is served by the new error itself.
+ */
+function useEndFocusRequests(screen: AnnotationListScreen): void {
+  const final =
+    screen.kind === "notFound" || screen.kind === "denied" || screen.kind === "notSelected";
+  useEffect(() => {
+    if (final) dropListFocus(LIST_FOCUS_KEY);
+  }, [final]);
+}
+
+/** Clears the conditions and hands the focus to the table: both buttons that do it are gone after. */
+function useClearWithFocus(clear: () => void): () => void {
+  const request = useRequestListFocus(LIST_FOCUS_KEY);
+  const where = useFocusDestinations();
+  return () => {
+    request(TABLE_TARGET, { to: where.cleared() });
+    clear();
+  };
+}
+
+/** Props of {@link FilterRow}. */
+interface FilterRowProps {
+  /** The address, the search box and the ways to change them. */
+  params: AnnotationListParams;
+  /** Clears the conditions. */
+  onClear: () => void;
+}
+
+/** The annotator's filter row: the three completion states and the search. */
+function FilterRow({ params, onClear }: FilterRowProps) {
+  const { t } = useTranslation("annotationList");
+  const word = useCompletionStatusWord();
+  return (
+    <AnnotationToolbar
+      statuses={ANNOTATOR_STATUSES.map((value) => ({ value, label: word(value) }))}
+      allStatuses={t("toolbar.allStatuses")}
+      status={params.status}
+      text={params.text}
+      composition={params.composition}
+      showClear={params.showClear}
+      onStatusChange={params.setStatus}
+      onTextChange={params.setText}
+      onClear={onClear}
+    />
+  );
+}
+
+/** The screens an annotator's filter row stands on: his task is open, whatever the reads say. */
+const FILTERED_SCREENS: readonly AnnotationListScreen["kind"][] = ["loading", "failed", "task"];
+
+/** The breadcrumb's second level for a screen. */
+function trailEnd(screen: AnnotationListScreen, stage: (runType: string) => string): TrailEnd {
+  if (screen.kind === "loading") return { kind: "loading" };
+  if (screen.kind === "task") {
+    return { kind: "task", name: screen.task.taskName, stage: stage(screen.task.runType) };
+  }
+  return { kind: "none" };
+}
+
+/** The words for a screen that is not the task, in the one block under the header. */
+function Refusal({
+  screen,
+  focus,
+}: {
+  screen: Extract<AnnotationListScreen, { kind: "notFound" | "denied" }>;
+  focus: boolean;
+}) {
+  const { t } = useTranslation("annotationList");
+  const { t: tCommon } = useTranslation("common");
+  if (screen.kind === "denied") {
+    return (
+      <BlockedScreen
+        kind="denied"
+        headingLevel={2}
+        focusOnMount={focus}
+        title={t("denied.title")}
+        description={t("denied.description")}
+        backTo={DASHBOARD_HREF}
+        backLabel={t("denied.back")}
+      />
+    );
+  }
+  return (
+    <BlockedScreen
+      kind="notFound"
+      headingLevel={2}
+      focusOnMount={focus}
+      title={tCommon("annotation.notFound.title")}
+      description={
+        <Trans
+          t={tCommon}
+          i18nKey="annotation.notFound.description"
+          components={{ identifier: <BlockedIdentifier value={screen.taskId} /> }}
+        />
+      }
+      backTo={DASHBOARD_HREF}
+      backLabel={tCommon("annotation.notFound.back")}
+    />
+  );
+}
+
+/**
+ * The words 「快速審核」 was pressed and nothing is left, for screen readers: one
+ * region that is always there, its text set when the notice shows. Each press
+ * writes the address again, so the text is set again and read again.
+ */
+function NoticeStatus({ shown }: { shown: boolean }) {
+  const { t } = useTranslation("common");
+  const location = useLocation();
+
+  return (
+    <div role="status" className="sr-only">
+      {shown ? <span key={location.key}>{t("noActionableReview.announcement")}</span> : null}
+    </div>
+  );
+}
+
+/**
+ * The annotation list under its header (annotation-list-shell ui-design
+ * §各畫面): the picker for the entry mark, 「尚未選擇任務」 for an address that
+ * names nothing, and for one that names a task: the information card, an
+ * annotator's filter row and the list, or why there are none (loading, failure, not found, denied). The
+ * address alone decides which, never anything remembered.
+ */
+export function AnnotationListView({ model }: AnnotationListViewProps) {
+  const { t } = useTranslation("annotationList");
+  const { t: tCommon } = useTranslation("common");
+  const { params, screen } = model;
+  const { address } = params;
+  const guide = screen.kind === "picker" ? "picker" : address.role;
+  const end = trailEnd(screen, (runType) => tCommon(`runStage.${runType}`));
+
+  // An open page that turns into not found or denied moves focus to the heading; one opened on it does not.
+  const before = useRef<string | null>(null);
+  const focusRefusal = before.current === "task" || before.current === "failed";
+  useEffect(() => {
+    before.current = screen.kind;
+  });
+  useEndFocusRequests(screen);
+  const clear = useClearWithFocus(params.clearFilters);
+  const filters = address.role === "annotator" && FILTERED_SCREENS.includes(screen.kind);
+
+  return (
+    <>
+      <AnnotationListHeader guide={guide} role={address.role} end={end} />
+      {screen.kind === "picker" ? <TaskPicker params={params} /> : null}
+      {screen.kind === "notSelected" ? (
+        <BlockedScreen
+          kind="notFound"
+          headingLevel={2}
+          focusOnMount={focusRefusal}
+          title={t("notSelected.title")}
+          description={t("notSelected.description")}
+          backTo={DASHBOARD_HREF}
+          backLabel={t("notSelected.back")}
+        />
+      ) : null}
+      {screen.kind === "notFound" || screen.kind === "denied" ? (
+        <Refusal screen={screen} focus={focusRefusal} />
+      ) : null}
+      {screen.kind === "loading" ? <TaskInfoCardSkeleton /> : null}
+      {screen.kind === "task" ? <TaskInfoCard task={screen.task} address={screen.address} /> : null}
+      {filters ? (
+        <>
+          <FilterRow params={params} onClear={clear} />
+          <ListStatus area={screen.kind === "task" ? screen.area : null} view={address.view} />
+        </>
+      ) : null}
+      {screen.kind === "loading" ? (
+        <AnnotationListCard
+          area={{ kind: "skeleton" }}
+          address={screen.address}
+          limit={params.page.params.limit}
+          noActionable={false}
+          onPageChange={params.page.setPage}
+          onLimitChange={params.page.setLimit}
+          keyword={params.keyword}
+          onClearFilters={clear}
+        />
+      ) : null}
+      {screen.kind === "failed" ? (
+        <AnnotationLoadError
+          onRetry={screen.retry}
+          retrying={screen.retrying}
+          focusTarget={RETRY_TITLE_TARGET}
+        />
+      ) : null}
+      {screen.kind === "task" ? (
+        <>
+          <NoticeStatus shown={screen.noActionable} />
+          <AnnotationListCard
+            area={screen.area}
+            address={screen.address}
+            limit={params.page.params.limit}
+            noActionable={screen.noActionable}
+            onPageChange={params.page.setPage}
+            onLimitChange={params.page.setLimit}
+            keyword={params.keyword}
+            onClearFilters={clear}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}

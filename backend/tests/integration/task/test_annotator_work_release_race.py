@@ -18,7 +18,11 @@ import pytest
 from sqlalchemy import func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
-from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment
+from app.modules.task.models import (
+    AnnotationRecord,
+    AnnotationReviewUnit,
+    TaskAnnotationAssignment,
+)
 from tests.conftest import TEST_DATABASE_URL
 from tests.support.annotation_work import WHEN, add_run, add_slot, slot
 from tests.support.task_members import add_member, json_request, status_path
@@ -56,11 +60,9 @@ async def _submit_without_commit(
     conn: AsyncConnection, task_id: uuid.UUID, run_id: uuid.UUID, slot_id: uuid.UUID, a: uuid.UUID
 ) -> uuid.UUID:
     """Lock the slot and write a submitted record of it, leaving the transaction open."""
-    await conn.execute(
-        select(TaskAnnotationAssignment.id)
-        .where(TaskAnnotationAssignment.id == slot_id)
-        .with_for_update()
-    )
+    slot = TaskAnnotationAssignment
+    locked = select(slot.dataset_item_id).where(slot.id == slot_id).with_for_update()
+    item_id = (await conn.execute(locked)).scalar_one()
     record_id = uuid.uuid4()
     await conn.execute(
         insert(AnnotationRecord).values(
@@ -74,6 +76,11 @@ async def _submit_without_commit(
             status="submitted",
             saved_at=WHEN,
             submitted_at=WHEN,
+        )
+    )
+    await conn.execute(
+        insert(AnnotationReviewUnit).values(
+            assignment_id=slot_id, task_id=task_id, run_id=run_id, dataset_item_id=item_id
         )
     )
     return record_id

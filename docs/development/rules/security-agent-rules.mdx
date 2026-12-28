@@ -122,7 +122,7 @@ import AuthorizationAndAnswerBoundary from '@notes/components/authorization-and-
 
 :::note{title="S5 的反例與檢查方式" collapsible}
 - **反例**：錯誤訊息裡回「期望值是 X」；或 mock handler 直接複製一份含答案的真實回應
-- **檢查方式**：**待建置**。`acceptance-verifier` 的檢查清單已有這一項（以標記員身分逐端點斷言），但它要等有端點才跑得起來
+- **檢查方式**：分三層，都由 CI 跑。（1）`backend/tests/integration/test_dataset_leak_scan.py` 以帶記號的資料呼叫全部端點，本文、標頭、log 或 SQL 出現記號就失敗，新端點沒有登記也失敗；（2）標記員的頁面各有隔離測試（`backend/tests/integration/task/test_annotation_list_isolation.py` 等），比對只差受保護內容的兩份資料；（3）[T10](testing-agent-rules.mdx#t10-覆蓋率) 的「答案隔離」要求讀內容的檔案達 90% 分支覆蓋，漏列的檔案由 `backend/tests/lint/test_answer_isolation_paths.py` 點名。瀏覽器 bundle 與 source map **待建置**，由 `acceptance-verifier` 的檢查清單人工看
 :::
 
 ### S6 受控答案表與 worker 的讀取邊界
@@ -297,6 +297,7 @@ import AuthorizationAndAnswerBoundary from '@notes/components/authorization-and-
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | S5 的檢查方式寫明已有的三層自動檢查，含「答案隔離」的 90% 分支覆蓋（[S5](#s5-答案隔離的覆蓋面)） | S5 的檢查方式標「待建置」 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-11 | A07 列改寫成現況：停用、管理員改 Email、刪除帳號會加一 `credential_version` 並撤銷登入狀態，登入失敗鎖定只涵蓋 Email 加密碼登入，全域速率限制留給尚不存在的反向代理層，追蹤改指 #695，狀態維持部分涵蓋 | A07 列的「對應端點尚未實作」與「登入失敗鎖定與速率限制尚未實作」 | [#1017](https://github.com/label-suite/label-suite/issues/1017) |
 | 2026-12-07 | A09 不再寫 `audit_events` 尚未建立；異常告警的暫時接受風險只剩沒有部署環境一個理由，待 #695 完成後重新評估 | A09 的「model 與寫入函式尚未建立」與「稽核紀錄也還沒建立」 | [#945](https://github.com/label-suite/label-suite/issues/945) |
 | 2026-12-05 | S9 的禁止改成「刪除 `audit_events` 的列；以清除個資以外的方式更新它」，例外只有把 `pii_values` 從有值改成空值、其餘欄不變，且只經 `core.audit_retention.clear_personal_data`（[S9](#s9-稽核脫敏與保留)） | S9 的「更新或刪除 `audit_events` 的列」與「例外：無」 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge design D12 |

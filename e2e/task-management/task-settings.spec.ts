@@ -6,15 +6,24 @@
  * task through the real createTask API (shared/task-settings.ts) and signs in
  * through the real sign-in page.
  *
- * S93 is partial: this change checks that the dataset row has no file name
- * and reads 「—」; the total waits for dataset import (#737). Waits are
- * web-first assertions or expect.poll.
+ * The dataset row shows the total of the dataset the task was created with, and
+ * 「—」 only for a draft from before tasks had one. Waits are web-first
+ * assertions or expect.poll.
  */
+import { randomUUID } from "node:crypto";
+
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
-import { detailHref, detailTab, detailUrl, selectTab } from "../shared/task-detail-page.ts";
+import {
+  detailHref,
+  detailTab,
+  detailUrl,
+  nextStep,
+  openDetail,
+  selectTab,
+} from "../shared/task-detail-page.ts";
 import { DESKTOP, boxOf, expectNoSideScroll, member } from "../shared/task-list-page.ts";
 import {
   SECTIONS,
@@ -23,7 +32,9 @@ import {
   SINGLE_OUTPUT,
   TWO_OUTPUTS,
   chooseSection,
+  apiOrigin,
   createConfiguredTask,
+  csrfOf,
   openSettings,
   rowOf,
   rowsOf,
@@ -36,7 +47,7 @@ import {
   type SectionName,
   type TaskPayload,
 } from "../shared/task-settings.ts";
-import type { TestTask } from "../shared/tasks.ts";
+import { createOldDraft, journeyTag, type TestTask } from "../shared/tasks.ts";
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
@@ -194,9 +205,7 @@ test.describe("the basics in view", () => {
     }
   });
 
-  test("[03-03-S93] 基本資料的檢視只顯示筆數 (this change's half: no file name, the count reads —; the total waits for #737)", async ({
-    page,
-  }) => {
+  test("基本資料的檢視只顯示筆數: the dataset's own total and no file name", async ({ page }) => {
     const task = await leaderWith(page);
     await openSettings(page, task);
 
@@ -210,8 +219,39 @@ test.describe("the basics in view", () => {
       "建立時間",
       "最近更新時間",
     ]);
-    await expect(rowOf(card, "資料集").getByTestId("settings-row-value")).toHaveText("—");
+    await expect(rowOf(card, "資料集").getByTestId("settings-row-value")).toHaveText("100 筆");
     await expect(card).not.toContainText(/\.(json|jsonl|csv|xlsx)\b/);
+  });
+
+  test("舊草稿準備得出來: a draft without a dataset shows a dash, and why it cannot be published", async ({
+    page,
+  }) => {
+    const leader = member("舊草稿旅程");
+    const task = createOldDraft(leader, `舊草稿 ${journeyTag()}`);
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, leader);
+    await openSettings(page, task);
+
+    await expect(
+      rowOf(sectionCard(page, "基本資料"), "資料集").getByTestId("settings-row-value"),
+    ).toHaveText("—");
+
+    await openDetail(page, task.id, task.name);
+    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 —");
+    const publish = nextStep(page).getByRole("button", { name: "新增試標回合 R1" });
+    await expect(publish).toBeDisabled();
+    await expect(publish).toHaveAccessibleDescription(/這個任務還沒有資料集/);
+
+    // It is the only kind left: a creation without a dataset is refused.
+    const refused = await page.context().request.post(`${await apiOrigin(page)}/api/v1/tasks`, {
+      headers: { "X-CSRF-Token": await csrfOf(page), "Idempotency-Key": randomUUID() },
+      multipart: { payload: JSON.stringify({ ...SINGLE_OUTPUT, name: task.name }) },
+    });
+    expect(refused.status()).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      code: "TASK_CREATE_INVALID",
+      errors: [{ field: "payload.dataset", code: "incomplete_dataset" }],
+    });
   });
 });
 
