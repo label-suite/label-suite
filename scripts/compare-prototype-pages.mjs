@@ -104,11 +104,19 @@ function parseEntry(entry, at, link) {
     if (typeof entry[key] !== "string" || entry[key] === "")
       throw new Error(`${at}.${key} must be a text`);
   const whole = (one) =>
-    typeof one === "string" ? one !== "" : one instanceof RegExp && /^\^.*\$$/s.test(one.source);
+    typeof one === "string"
+      ? one !== ""
+      : one instanceof RegExp &&
+        /^\^.*\$$/s.test(one.source) &&
+        // m lets ^ and $ stand inside a text; g and y start where the last test ended.
+        !/[mgy]/.test(one.flags);
   if (!Array.isArray(entry.match) || entry.match.length === 0 || !entry.match.every(whole))
     throw new Error(`${at}.match must be a list of whole lines, or patterns from ^ to $`);
-  if (entry.views !== undefined && !(entry.views instanceof RegExp))
-    throw new Error(`${at}.views must be a pattern`);
+  if (
+    entry.views !== undefined &&
+    !(entry.views instanceof RegExp && !/[gy]/.test(entry.views.flags))
+  )
+    throw new Error(`${at}.views must be a pattern without the flags g and y`);
   if (entry.in !== undefined) oneOf(entry.in, PARTS, `${at}.in`);
   return entry;
 }

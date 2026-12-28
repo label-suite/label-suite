@@ -13,6 +13,8 @@ const SPEC_NEW = "docs/specs/03-task-management/02-task-new.mdx";
 const NEW = /^new-/;
 const BASICS = /^new-(basics|leave)-/;
 const CONFIG = /^new-config-/;
+const ENGLISH = /^new-basics-blank-english$/;
+const MEDICAL = /^new-config-medical-ner-re(-dark)?$/;
 const RELATIONS = /^new-config-(relation-identification|medical-ner-re(-dark)?)$/;
 
 const mine = (line) => `only in the prototype: ${line}`;
@@ -118,13 +120,34 @@ export const known = [
     match: [
       mine("依序完成四個步驟以建立標記任務"),
       theirs("依序完成五個步驟以建立標記任務"),
-      mine("Complete four steps to create an annotation task"),
-      theirs("Complete five steps to create an annotation task"),
-      ...[theirs("欄位分類"), theirs("Column classification"), theirs("5")],
-      // The number of the step one is on: the product is one further.
-      pattern("only in the prototype: [234]"),
+      ...[theirs("欄位分類"), theirs("5")],
     ],
   },
+  {
+    id: "K03-english",
+    what: "The same in English",
+    ruling: issue(1384, 8013324176),
+    views: ENGLISH,
+    in: "words",
+    match: [
+      mine("Complete four steps to create an annotation task"),
+      theirs("Complete five steps to create an annotation task"),
+      theirs("Column classification"),
+    ],
+  },
+  // The number of the step one is on: the product is one further.
+  ...[
+    ["2", CONFIG],
+    ["3", /^new-(startup|back-to-startup)/],
+    ["4", /^new-guidelines/],
+  ].map(([step, views]) => ({
+    id: `K03-step${step}`,
+    what: `The same, on the prototype's step ${step}`,
+    ruling: issue(1384, 8013324176),
+    views,
+    in: "words",
+    match: [mine(step)],
+  })),
   {
     id: "K04",
     what: "Step one: no title 任務類型, no （可多選）, no English beside a category",
@@ -157,6 +180,7 @@ export const known = [
     id: "K05",
     what: "The English title is New Task",
     ruling: issue(759, 7622856848),
+    views: ENGLISH,
     match: [mine("New task"), theirs("New Task")],
   },
   {
@@ -169,27 +193,48 @@ export const known = [
       theirs(`button "${file}"`),
     ]),
   },
-  {
-    id: "K07",
+  ...[
+    ["input", /^new-basics-(uploaded|dataset-preview|one-record)$/, [theirs("請先選擇輸入類型")]],
+    ["one-record", /^new-basics-one-record$/, [theirs("資料集至少要 2 筆資料，目前只有 1 筆")]],
+    [
+      "wrong-file",
+      /^new-basics-wrong-file$/,
+      [
+        mine("不支援此格式，請上傳 JSON 檔案（.json）"),
+        theirs("「notes.txt」：不支援此格式，請上傳 JSON 檔案（.json）"),
+      ],
+    ],
+  ].map(([part, views, match]) => ({
+    id: `K07-${part}`,
     what: "Step one says at once what is missing, and names the refused file",
     ruling: issue(759, 7626507412),
-    views: BASICS,
-    match: [
-      theirs("請先選擇輸入類型"),
-      theirs("資料集至少要 2 筆資料，目前只有 1 筆"),
-      mine("不支援此格式，請上傳 JSON 檔案（.json）"),
-      theirs("「notes.txt」：不支援此格式，請上傳 JSON 檔案（.json）"),
-    ],
-  },
-  {
-    id: "K08",
+    views,
+    match,
+  })),
+  // Only the button of a type the view has chosen.
+  ...[
+    ["single-label", /^new-config-single-label(-phone)?$/, ["單一標籤"]],
+    ["multi-label", /^new-config-multi-label-hierarchical$/, ["多標籤"]],
+    ["single-dim", /^new-config-single-dim$/, ["單維度"]],
+    ["multi-dim", /^new-config-multi-dim$/, ["多維度"]],
+    ["sequence", /^new-config-sequence-tagging$/, ["序列標註"]],
+    ["entity", /^new-config-entity-recognition$/, ["實體辨識"]],
+    ["relation", /^new-config-relation-identification$/, ["關係識別"]],
+    ["both", MEDICAL, ["實體辨識", "關係識別"]],
+    ["free-text", /^new-config-free-text$/, ["自由文字"]],
+  ].map(([part, views, types]) => ({
+    id: `K08-${part}`,
     what: "One template button for each chosen output type",
     ruling: issue(761, 7686847213),
-    views: CONFIG,
-    match: [
-      mine('button "套用範本：ABSA（實體辨識 + 關係識別）"'),
-      pattern(`only in the product: button "套用預設範本：${oneOf(OUTPUT_TYPES)}"`),
-    ],
+    views,
+    match: types.map((type) => theirs(`button "套用預設範本：${type}"`)),
+  })),
+  {
+    id: "K08-absa",
+    what: "No template button for the two types together",
+    ruling: issue(761, 7686847213),
+    views: MEDICAL,
+    match: [mine('button "套用範本：ABSA（實體辨識 + 關係識別）"')],
   },
   {
     id: "K09",
@@ -203,7 +248,8 @@ export const known = [
     id: "K10",
     what: "Three output types always allow 無法判定, and say why",
     ruling: issue(1392, 8013324939),
-    views: CONFIG,
+    views:
+      /^new-config-(sequence-tagging|entity-recognition|relation-identification|medical-ner-re(-dark)?)$/,
     match: [
       theirs('switch "允許無法判定 (Bypass)" (disabled, on)'),
       theirs("這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。"),

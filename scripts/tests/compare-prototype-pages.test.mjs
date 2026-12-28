@@ -73,11 +73,13 @@ test("a known difference needs a ruling, an open one what the spec says", () => 
   const entry = { id: "K1", what: "w", match: ["x"] };
   assert.throws(() => parseBatch(batch({}, { known: [entry] })), /known\[0\]\.ruling/);
   assert.throws(() => parseBatch(batch({}, { open: [entry] })), /open\[0\]\.spec/);
-  for (const match of [/^x$/, [], [""], [/x/], [/^x/], [/x$/]])
+  for (const match of [/^x$/, [], [""], [/x/], [/^x/], [/x$/], [/^x$/m], [/^x$/g], [/^x$/y]])
     assert.throws(
       () => parseBatch(batch({}, { known: [{ ...entry, ruling: "r", match }] })),
       /match must be a list of whole lines/,
     );
+  const moving = { ...entry, ruling: "r", views: /^v/g };
+  assert.throws(() => parseBatch(batch({}, { known: [moving] })), /views must be a pattern/);
   const twice = { known: [{ ...entry, ruling: "r" }], open: [{ ...entry, spec: "s" }] };
   assert.throws(() => parseBatch(batch({}, twice)), /two entries have the id K1/);
 });
@@ -310,6 +312,21 @@ test("what only looks like a registered difference stays new", () => {
       "text",
       `${code} only in the product:           color: ""`,
     ],
+    // A ruling about some output types says nothing about the others.
+    [
+      "new-config-single-label",
+      "control",
+      'only in the product: switch "允許無法判定 (Bypass)" (disabled, on)',
+    ],
+    [
+      "new-config-single-label",
+      "words",
+      "only in the product: 這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。",
+    ],
+    ["new-config-single-label", "control", 'only in the product: button "套用預設範本：多標籤"'],
+    ["new-config-single-label", "words", "only in the prototype: 4"],
+    ["new-basics-blank", "words", "only in the product: 請先選擇輸入類型"],
+    ["new-basics-blank", "words", "only in the product: New Task"],
     // A choice that got lost on one side.
     ["new-basics-filled", "control", 'only in the product: checkbox "分類"'],
     ["new-startup", "control", 'only in the product: switch "資料隔離"'],
