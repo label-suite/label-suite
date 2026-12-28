@@ -72,7 +72,7 @@ classDiagram
   class ReviewerSearchRepository {
     <<repository>>
     +candidates(viewer ReviewViewer, run_id UUID, config_version_id UUID, asked AskedUnits) Sequence~UnitCandidate~
-    +annotators(run_id UUID) Sequence~UUID~
+    +annotators(task_id UUID) Mapping~UUID, UUID~
   }
   class ReviewListAnswerRepository {
     <<repository>>
@@ -134,12 +134,12 @@ classDiagram
 | 完成時間，照裝置的時區                            | 程式，同標記員                               |
 | 標記員那一格的字：姓名，和**那一列有顯示**的短碼  | 見下                                         |
 
-**姓名**：`annotators(run_id)` 先取這次執行的標記員資格（一個任務幾十位），經 `member_directory` 拿姓名與短碼，在程式裡比，得到兩組資格：
+**姓名**：`annotators(task_id)` 先取這個任務現在與以前的標記員資格（幾十位；不從作答去找，那要走遍整次執行），經 `member_directory` 拿姓名與短碼，在程式裡比，得到兩組資格：
 
 1. 姓名本身符合的：作者是他的單位都算
 2. 只有整格的字（`{姓名} #{短碼}`）符合的：那一列要真的顯示短碼才算。已刪除的帳號一定顯示；有同名的，要同一筆樣本另有一位同名的人也送出過，用一句相關子查詢看
 
-寫成整格的字只有一個函式 `search_rules.annotator_words(name, code, locale, *, with_code)`，已刪除的帳號寫「已刪除的使用者」。**A-1 改成不比對短碼時，只把呼叫端的 `with_code` 改成 `False`，第 2 組就是空的**。前端與平台的字由 `BT/contracts/test_list_labels.py` 比對。
+寫成整格的字只有一個函式 `search_rules.annotator_words(name, code, locale, *, with_code)`，已刪除的帳號寫「已刪除的使用者」。**A-1 改成不比對短碼時，只把呼叫端的 `with_code` 改成 `False`，第 2 組就是空的**，已刪除的帳號也搜不到。前端與平台的字由 `BT/contracts/test_list_labels.py` 比對。
 
 自己還沒送出的那幾筆照樣搜得到，因為上面每一項都看得到；標記結果與統計從來不比對，沒有那條路。
 
@@ -247,8 +247,8 @@ sequenceDiagram
   participant DB
   Client->>Router: GET review-units?search=王小明&timeZone=Asia/Taipei
   Router->>Search: find(...)
-  Search->>Repository: 這次執行的標記員資格
-  Repository->>DB: 不重複的作者
+  Search->>Repository: 這個任務的標記員資格
+  Repository->>DB: 現在與以前的，只有識別碼
   Search->>Search: 姓名、短碼、狀態的字先在程式裡比
   Search->>Repository: candidates(作者、狀態、備妥的字)
   Repository->>DB: 他的單位裡符合的，照清單順序
