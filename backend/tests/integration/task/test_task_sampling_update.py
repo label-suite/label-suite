@@ -26,12 +26,14 @@ from app.modules.task.service import (
 )
 from tests.support.agreement import sampling_body
 from tests.support.browser import Browser
+from tests.support.member_audit import audit_events
 from tests.support.profile import assert_error
 from tests.support.task_authz import assert_status
-from tests.support.task_list import stored_task
+from tests.support.task_list import stored_task, user_id_of
 from tests.support.task_settings import (
     basic_info_path,
     create_task,
+    detail_path,
     read_detail,
     sampling_path,
     send,
@@ -47,8 +49,11 @@ async def _save(browser: Browser, task_id: uuid.UUID, **changes: Any) -> httpx.R
 
 async def _audit_rows(db: AsyncSession, task_id: uuid.UUID) -> int:
     await db.rollback()
+    # Creating the task sealed its dataset, which is a record too.
     count = await db.scalar(
-        select(func.count()).select_from(AuditEvent).where(AuditEvent.task_id == task_id)
+        select(func.count())
+        .select_from(AuditEvent)
+        .where(AuditEvent.task_id == task_id, AuditEvent.action != "dataset_version.sealed")
     )
     return count or 0
 
@@ -179,12 +184,63 @@ async def test_a_real_isolation_change_is_recorded_each_time(
     assert (last["before"], last["after"]) == (False, True)
     assert await _audit_rows(audit_db, task_id) == 2
     await audit_db.rollback()
-    rows = (await audit_db.scalars(select(AuditEvent).where(AuditEvent.task_id == task_id))).all()
+    of_task = select(AuditEvent).where(AuditEvent.task_id == task_id).order_by(AuditEvent.id)
+    sealed, *rows = (await audit_db.scalars(of_task)).all()
+    assert sealed.action == "dataset_version.sealed"
     assert {row.action for row in rows} == {"task.isolation_changed"}
     assert all(
         row.payload_summary["details"] == {"reason_code": "sampling_settings"} for row in rows
     )
     assert "@example.com" not in str([row.payload_summary for row in rows])
+
+
+async def test_each_isolation_change_is_recorded_and_only_the_last_is_shown(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """[03-03-S259] Off and on again: two records, and no answer carries the earlier one."""
+    leader, task_id = await create_task(audit_client, audit_db)
+    leader_id = await user_id_of(audit_db, "leader@example.com")
+
+    off = await _save(leader, task_id, isolationEnabled=False, confirmIsolationOff=True)
+    on = await _save(leader, task_id, isolationEnabled=True)
+
+    assert (off.status_code, on.status_code) == (200, 200), off.text + on.text
+    first, second = await audit_events(audit_db)
+    for event, before in ((first, True), (second, False)):
+        assert (event.action, event.task_id) == ("task.isolation_changed", task_id)
+        assert (event.actor_user_id, event.actor_role) == (leader_id, "user")
+        assert event.payload_summary == {
+            "changes": {"isolation_enabled": {"from": before, "to": not before}},
+            "details": {"reason_code": "sampling_settings"},
+        }
+    assert first.occurred_at < second.occurred_at
+    earlier = off.json()["data"]["sampling"]["isolationLastChange"]["changedAt"]
+    for path in (detail_path(task_id), f"/api/v1/tasks/{task_id}"):
+        read = await leader.request("GET", path)
+        assert read.status_code == 200, read.text
+        assert earlier not in read.text
+        assert read.text.count("isolationLastChange") <= 1
+    last = (await read_detail(leader, task_id))["sampling"]["isolationLastChange"]
+    assert (last["before"], last["after"]) == (False, True)
+
+
+async def test_changing_another_setting_of_a_draft_leaves_no_record(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """[03-03-S414] Scenario: 草稿期改設定不留紀錄."""
+    leader, task_id = await create_task(audit_client, audit_db)
+    assert (await _save(leader, task_id, minAnnotators=3)).status_code == 200
+    before = await audit_db.scalar(select(func.count()).select_from(AuditEvent))
+    await audit_db.commit()
+
+    response = await _save(leader, task_id, minAnnotators=2)
+
+    assert response.status_code == 200, response.text
+    sampling = response.json()["data"]["sampling"]
+    assert (sampling["minAnnotators"], sampling["isolationEnabled"]) == (2, True)
+    assert sampling["isolationLastChange"] is None
+    assert await audit_db.scalar(select(func.count()).select_from(AuditEvent)) == before
+    assert await audit_events(audit_db) == []
 
 
 async def test_a_save_clears_the_reset_mark_of_the_sample(
@@ -205,6 +261,7 @@ async def test_a_save_clears_the_reset_mark_of_the_sample(
             "outputTypes": ["single_label", "free_text"],
             "fieldRoles": detail["fieldRoles"],
             "threadFields": detail["threadFields"],
+            "listTitle": detail["listTitle"],
             "acknowledgeResets": True,
         },
     )

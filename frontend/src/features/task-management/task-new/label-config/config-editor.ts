@@ -16,6 +16,7 @@
  */
 import {
   fromConfigDocument,
+  keptOnTypes,
   normalizeConfigDocument,
   parseConfigText,
   serializeConfig,
@@ -102,13 +103,14 @@ export function switchEditorFormat(
  * Saves the editor's text.
  *
  * @returns the editor after the save and, when it passed, the values to write
- *   back all at once; null values when anything failed
+ *   back all at once with the output types whose switch the text turned off and
+ *   the platform keeps on; null when anything failed
  */
 export function saveEditor(
   editor: ConfigEditor,
   draft: ConfigDraft,
   catalog: TaskConfigCatalog,
-): { editor: ConfigEditor; values: ConfigValues | null } {
+): { editor: ConfigEditor; applied: { values: ConfigValues; keptOn: string[] } | null } {
   const parsed = parseConfigText(editor.text, editor.format);
   if (!("value" in parsed)) {
     return {
@@ -117,7 +119,7 @@ export function saveEditor(
         status: "error",
         problem: { kind: "syntax", error: parsed.syntaxError },
       },
-      values: null,
+      applied: null,
     };
   }
   const document = normalizeConfigDocument(parsed.value, catalog);
@@ -126,7 +128,7 @@ export function saveEditor(
   if (problem !== undefined) {
     return {
       editor: { ...editor, status: "error", problem: { kind: "config", problem } },
-      values: null,
+      applied: null,
     };
   }
   const values = fromConfigDocument(document, catalog);
@@ -138,6 +140,6 @@ export function saveEditor(
       problem: null,
       text: textOf(next, catalog, editor.format),
     },
-    values,
+    applied: { values, keptOn: keptOnTypes(parsed.value, draft.outputTypeKeys, catalog) },
   };
 }

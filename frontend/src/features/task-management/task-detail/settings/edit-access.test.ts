@@ -16,6 +16,8 @@ const LEADER: TaskViewerData = {
   canEditSettings: true,
   canManageMembers: true,
   canManageLifecycle: true,
+  canViewDataset: true,
+  canReplaceDataset: true,
 };
 const LEADER_CLOSED: TaskViewerData = { ...LEADER, canEditSettings: false };
 const LEADER_NO_MEMBERS: TaskViewerData = { ...LEADER, canManageMembers: false };
@@ -24,6 +26,8 @@ const REVIEWER: TaskViewerData = {
   canEditSettings: false,
   canManageMembers: false,
   canManageLifecycle: false,
+  canViewDataset: false,
+  canReplaceDataset: false,
 };
 const BOTH: TaskViewerData = { ...LEADER, roles: ["project_leader", "reviewer"] };
 

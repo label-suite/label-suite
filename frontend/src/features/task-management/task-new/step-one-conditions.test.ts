@@ -45,6 +45,7 @@ function ready(overrides: Partial<StepOneInput> = {}): StepOneInput {
     profile: profileFields(records),
     roles: new Map<string, FieldRole>([["text", "input"]]),
     minRecords: 2,
+    filesWithoutRecords: [],
     ...overrides,
   };
 }
@@ -70,6 +71,7 @@ describe("evaluateStepOne", () => {
     ["no file is uploaded", { files: { ready: 0, reading: 0 }, hasSource: false, profile: null }],
     ["a file is still reading", { files: { ready: 1, reading: 1 } }],
     ["there are fewer than 2 records", { profile: profileFields(recordsOf(1)) }],
+    ["a file has no records under the source", { filesWithoutRecords: ["b.json"] }],
     ["the input count is wrong", { inputType: PAIR }],
     [
       "an Input column has missing values",
@@ -85,6 +87,20 @@ describe("evaluateStepOne", () => {
     expect(result.canProceed).toBe(false);
     expect(result.banner).toBeNull();
     expect(result.fields.inputType).toBeNull();
+  });
+
+  it("names the first file without records in the banner, after the dataset's own conditions", () => {
+    const files = { filesWithoutRecords: ["b.json", "c.json"] };
+
+    expect(evaluateStepOne(ready(files)).banner).toEqual({
+      kind: "fileWithoutRecords",
+      key: "conditions.fileWithoutRecords",
+      params: { name: "b.json" },
+    });
+    expect(evaluateStepOne(ready({ ...files, profile: null })).banner?.kind).toBe("noRecords");
+    expect(evaluateStepOne(ready({ ...files, inputType: PAIR })).banner?.kind).toBe(
+      "fileWithoutRecords",
+    );
   });
 
   it("[03-02-S179] asks for an input type under the group and in the banner", () => {

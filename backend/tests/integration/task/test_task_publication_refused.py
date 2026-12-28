@@ -13,11 +13,16 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.dataset_items import DatasetBlockReason, DatasetItemSource
-from app.modules.task.models import Task, TaskMembership, TaskTrialRound
+from app.modules.task.models import (
+    Task,
+    TaskMembership,
+    TaskReviewerRosterMember,
+    TaskTrialRound,
+)
 from tests.support.browser import Browser
 from tests.support.dataset_source import ScriptedDatasetSource
 from tests.support.publications import (
@@ -25,6 +30,7 @@ from tests.support.publications import (
     LeftBehind,
     ReadyTask,
     add_ready_task,
+    close_account,
     end_round,
     left_behind,
     next_round,
@@ -184,6 +190,78 @@ async def test_a_missing_arbiter_does_not_stop_a_publication(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
 ) -> None:
     task = await add_ready_task(audit_client, audit_db, reviewers=1, arbiters=0)
+
+    assert (await published(task))["roundNo"] == 1
+
+
+SAME_WORDS = ("account", "disabled", "deleted")
+"""What a refusal over a platform account must not say."""
+
+
+@pytest.mark.parametrize("account", ["disabled", "deleted", "disabled, before the official run"])
+async def test_a_reviewer_whose_account_cannot_be_used_is_not_counted(
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    source: ScriptedDatasetSource,
+    account: str,
+) -> None:
+    """Scenario: 帳號已停用的審核員不算在發布檢查裡, (2) to (4); only the arbiter is left."""
+    if account.endswith("official run"):
+        task, body = await _waiting(audit_client, audit_db), official(1)
+    else:
+        task, body = await add_ready_task(audit_client, audit_db), dict(FIRST_ROUND)
+    await close_account(audit_db, task.reviewers[0], deleted=account == "deleted")
+
+    assert await _refused(audit_db, task, body) == [("", "non_arbiter_reviewers_short")]
+    refusal = (await send_publication(task.leader, task.id, body)).text
+    assert not any(word in refusal.lower() for word in SAME_WORDS)
+
+
+async def test_the_same_roster_with_usable_accounts_is_published(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
+) -> None:
+    """Scenario: 帳號已停用的審核員不算在發布檢查裡, (1)."""
+    task = await add_ready_task(audit_client, audit_db, reviewers=1, arbiters=1)
+
+    assert (await published(task))["roundNo"] == 1
+
+
+@pytest.mark.parametrize(
+    ("arbiters", "closed", "codes"),
+    [
+        pytest.param(0, (1,), [], id="one of two"),
+        pytest.param(
+            0, (0, 1), ["reviewers_short", "non_arbiter_reviewers_short"], id="both of them"
+        ),
+        pytest.param(1, (1,), [], id="the arbiter"),
+    ],
+)
+async def test_disabled_accounts_are_taken_off_the_reviewers(
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    source: ScriptedDatasetSource,
+    arbiters: int,
+    closed: tuple[int, ...],
+    codes: list[str],
+) -> None:
+    """Scenario: 帳號停用的審核員不算人數; the overview says the same as the publication."""
+    task = await add_ready_task(audit_client, audit_db, reviewers=2 - arbiters, arbiters=arbiters)
+    for position in closed:
+        await close_account(audit_db, task.reviewers[position])
+
+    assert await _unmet(task.leader, task.id, "dry_run") == codes
+    if codes:
+        assert await _refused(audit_db, task, FIRST_ROUND) == [("", code) for code in codes]
+    else:
+        assert (await published(task))["roundNo"] == 1
+
+
+async def test_an_annotator_whose_account_is_disabled_still_counts(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
+) -> None:
+    """Scenario: 帳號停用的標記員照舊算人數."""
+    task = await add_ready_task(audit_client, audit_db, annotators=3)
+    await close_account(audit_db, task.annotators[1])
 
     assert (await published(task))["roundNo"] == 1
 
@@ -359,6 +437,19 @@ async def _only_arbiter(db: AsyncSession, task: ReadyTask, source: ScriptedDatas
     await _disable(db, task.reviewers[0])
 
 
+async def _closed_account(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource) -> None:
+    await close_account(db, task.reviewers[0])
+
+
+async def _only_unselected(
+    db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource
+) -> None:
+    await db.execute(
+        delete(TaskReviewerRosterMember).where(TaskReviewerRosterMember.task_id == task.id)
+    )
+    await db.commit()
+
+
 async def _small_pool(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource) -> None:
     source.item_count = 20
 
@@ -383,6 +474,8 @@ async def _not_computed(db: AsyncSession, task: ReadyTask, source: ScriptedDatas
         _one_annotator_less,
         _no_reviewer,
         _only_arbiter,
+        _closed_account,
+        _only_unselected,
         _small_pool,
         _not_ready,
         _no_dataset,

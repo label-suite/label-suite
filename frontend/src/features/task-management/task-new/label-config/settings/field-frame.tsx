@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FieldError } from "@/components/field-error";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+import { errorIdOf, FIELD_ERROR_TEST_ID } from "./field-a11y";
 
 /** Props of {@link FieldFrame}. */
 export interface FieldFrameProps {
@@ -20,6 +23,10 @@ export interface FieldFrameProps {
   hintId: string;
   /** Show the hint in a 「?」 tooltip beside the label instead of below the control. */
   hintAsHelp?: boolean;
+  /** The field's id: its message's id starts with it. */
+  id: string;
+  /** What is wrong with the field, shown below the hint; null when nothing is. */
+  message: string | null;
   /** The control. */
   children: ReactNode;
 }
@@ -29,7 +36,8 @@ const LABEL_CLASSES = "text-(length:--text-label) font-medium text-foreground";
 /**
  * One settings field (ui-design §設定面板, §元件與 design token「欄位標籤、必填星號、提示」):
  * the label with a required star (and, for the instructions, a 「?」 help
- * button), the control, and the hint in the muted meta size below it.
+ * button), the control, the hint in the muted meta size below it, and last
+ * what is wrong with the field.
  */
 export function FieldFrame({
   htmlFor,
@@ -39,6 +47,8 @@ export function FieldFrame({
   hint,
   hintId,
   hintAsHelp = false,
+  id,
+  message,
   children,
 }: FieldFrameProps) {
   const { t } = useTranslation("taskNew");
@@ -75,6 +85,9 @@ export function FieldFrame({
           {hint}
         </p>
       ) : null}
+      <FieldError id={errorIdOf(id)} testId={FIELD_ERROR_TEST_ID} show={message !== null}>
+        {message ?? ""}
+      </FieldError>
     </div>
   );
 }

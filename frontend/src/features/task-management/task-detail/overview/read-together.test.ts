@@ -344,36 +344,18 @@ describe("the session the reading was started in is over", () => {
       http.get(taskUrl(), () => overviewError(401, "AUTH_REQUIRED"), { once: true }),
     );
     const cache = memberClient();
-    let end = (): void => undefined;
-    const stop = new QueryObserver(cache, {
-      queryKey: sessionKey,
-      staleTime: Infinity,
-      queryFn: async () => {
-        await new Promise<void>((resolve) => {
-          end = resolve;
-        });
-        drop(cache);
-        return { kind: "signedOut" };
-      },
-    }).subscribe(() => undefined);
     const older = readTaskAndOverview(cache, TASK_ID);
     await arrived(waiting, 1);
-    answer(waiting, 0, overviewError(401, "AUTH_REQUIRED"));
-    await waitFor(() => {
-      expect(cache.isFetching({ queryKey: sessionKey })).toBe(1);
-    });
     const newer = readTaskAndOverview(cache, TASK_ID);
     await arrived(waiting, 2);
-    end();
-    await waitFor(() => {
-      expect(cache.getQueryData(sessionKey)).toEqual({ kind: "signedOut" });
-    });
+    // The HTTP boundary asks who is signed in before it hands the 401 over.
+    change(cache, { kind: "signedOut" });
+    answer(waiting, 0, overviewError(401, "AUTH_REQUIRED"));
     answer(waiting, 1, overviewResponse(runningOverview()));
     await settle();
 
     expect(kept(cache)).toEqual([sessionKey]);
     expect(await Promise.all([older, newer])).toEqual([null, null]);
-    stop();
   });
 
   it.each([

@@ -3,7 +3,7 @@
  * 「推進按鈕只在需要的條件都滿足時可按」, 「審核員的下一步卡片唯讀且
  * 沒有條件清單」, 「草稿的條件清單逐列說明能不能發布」).
  */
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,12 +11,15 @@ import type {
   TaskOverviewData,
   TaskPublicationOptionData,
 } from "@/api/generated/label-suite.schemas";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
+import type { ConditionPlace } from "./condition-list";
 import { NextStepCard, type NextStepCardProps } from "./next-step-card";
 import { nextStepConditions } from "./next-step-conditions";
 import {
   draftOption,
   draftOverview,
+  enText,
   nextRoundOption,
   OUTPUTS,
   computedRound,
@@ -36,17 +39,19 @@ import type { LifecycleAction } from "./publish-store";
 function renderCard(overview: TaskOverviewData, props: Partial<NextStepCardProps> = {}) {
   const onPublish = vi.fn<(option: TaskPublicationOptionData) => void>();
   const onLifecycle = vi.fn<(action: LifecycleAction) => void>();
+  const onGo = vi.fn<(to: ConditionPlace) => void>();
   render(
     <NextStepCard
       nextStep={overviewModel(overview).nextStep}
       conditions={nextStepConditions(overview, zhText)}
+      travel={{ hrefFor: (to) => `/${to}`, onGo }}
       sending={null}
       onPublish={onPublish}
       onLifecycle={onLifecycle}
       {...props}
     />,
   );
-  return { onPublish, onLifecycle };
+  return { onPublish, onLifecycle, onGo };
 }
 
 /** The same overview as a reviewer reads it. */
@@ -111,6 +116,23 @@ describe("NextStepCard for a project leader", () => {
     expect(card().queryByText(/尚未開放|（唯讀）|只有專案負責人能操作/)).toBeNull();
   });
 
+  it("缺答案的說明在按鈕下方、條件清單上方, and the button can still be pressed", () => {
+    renderCard(draftOverview(), {
+      missingAnswers: { total: 60, files: [{ ordinal: 1, rows: [2] }] },
+    });
+
+    const alert = card().getByTestId("missing-answer-alert");
+    const publish = button("新增試標回合 R1");
+    const [condition] = card()
+      .getAllByRole("listitem")
+      .filter((item) => !alert.contains(item));
+    expect(publish.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(alert.compareDocumentPosition(condition ?? alert)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(publish).toBeEnabled();
+  });
+
   it("已完成任務的下一步卡片: the one sentence, no button and no conditions", () => {
     renderCard(waitingOverview({ status: "completed", publications: [], nextRoundNo: null }));
 
@@ -156,6 +178,90 @@ describe("NextStepCard for a project leader", () => {
       "未滿足 審核單位全部定稿 尚有 2 個審核單位未定稿 未滿足 最終例外池已處置 最終例外池尚有 1 項待處置",
     );
   });
+
+  /** The rows as [status word, label, value]; the value is null where the row has none. */
+  const rowTexts = () =>
+    card()
+      .getAllByRole("listitem")
+      .map((row) => [
+        within(row).getByTestId("condition-status").textContent,
+        within(row).getByTestId("condition-label").textContent,
+        within(row).queryByTestId("condition-value")?.textContent ?? null,
+      ]);
+
+  it.each([
+    {
+      language: "zh-TW",
+      t: zhText,
+      rows: [
+        ["已滿足", "沒有未指派的作業", null],
+        ["已滿足", "標註全部送出", null],
+        ["未滿足", "審核單位全部定稿", "尚有 2 個審核單位未定稿"],
+        ["已滿足", "爭議都已仲裁", null],
+        ["已滿足", "最終例外池已處置", null],
+      ],
+    },
+    {
+      language: "en",
+      t: enText,
+      rows: [
+        ["Met", "No unassigned assignments", null],
+        ["Met", "All annotations submitted", null],
+        ["Not met", "All review units finalized", "2 review unit(s) are not yet finalized"],
+        ["Met", "All disputes arbitrated", null],
+        ["Met", "Final exception pool handled", null],
+      ],
+    },
+  ] as const)(
+    "[03-03-S507] 試標中已滿足的條件不寫已完成: $language",
+    async ({ language, t, rows }) => {
+      await changeInterfaceLanguage(language);
+      const overview = runningOverview({ progress: trialProgress({ reviewsFinalized: 2 }) });
+      renderCard(overview, { conditions: nextStepConditions(overview, t) });
+
+      expect(rowTexts()).toEqual(rows);
+      expect(screen.getByTestId("next-step-card")).not.toHaveTextContent(/已完成|Done/);
+    },
+  );
+
+  it.each([
+    {
+      language: "zh-TW",
+      t: zhText,
+      complete: "標記完成",
+      met: "已滿足",
+      labels: [
+        "標註全部送出",
+        "審核單位全部定稿",
+        "爭議都已仲裁",
+        "最終例外池已處置",
+        "品質指標就緒",
+      ],
+    },
+    {
+      language: "en",
+      t: enText,
+      complete: "Mark complete",
+      met: "Met",
+      labels: [
+        "All annotations submitted",
+        "All review units finalized",
+        "All disputes arbitrated",
+        "Final exception pool handled",
+        "Quality metrics ready",
+      ],
+    },
+  ] as const)(
+    "[03-03-S508] 正式標記中已滿足的條件不寫已完成: $language",
+    async ({ language, t, complete, met, labels }) => {
+      await changeInterfaceLanguage(language);
+      renderCard(officialOverview(), { conditions: nextStepConditions(officialOverview(), t) });
+
+      expect(rowTexts()).toEqual(labels.map((label) => [met, label, null]));
+      expect(screen.getByTestId("next-step-card")).not.toHaveTextContent(/已完成|Done/);
+      expect(button(complete)).toBeEnabled();
+    },
+  );
 
   it("標記完成 once every condition is met", async () => {
     const { onLifecycle } = renderCard(officialOverview());
@@ -262,11 +368,61 @@ describe("NextStepCard for a project leader", () => {
     expect(card().queryByRole("button", { name: "重試計算" })).toBeNull();
   });
 
-  it("disables both while waiting when the dataset is not ready", () => {
+  it("只有資料集還沒準備好時可以按: a draft's button and both while waiting, the row still unmet", async () => {
     const change = { datasetReady: { met: false } };
-    renderCard(waitingWith(change, change));
+    const overviews: [TaskOverviewData, string[]][] = [
+      [draftOverview({ publications: [draftOption(change)] }), ["新增試標回合 R1"]],
+      [waitingWith(change, change), ["開始正式標記", "新增試標回合 R2"]],
+    ];
+    for (const [overview, names] of overviews) {
+      const { onPublish } = renderCard(overview);
+      const statuses = card()
+        .getAllByTestId("condition-status")
+        .map((status) => status.textContent);
+      expect(statuses).toContain("未滿足");
+      for (const name of names) {
+        expect(button(name)).toBeEnabled();
+        expect(button(name)).toHaveAccessibleDescription(/資料集還沒有準備好，暫時不能發布/);
+        await userEvent.setup().click(button(name));
+      }
+      expect(onPublish).toHaveBeenCalledTimes(names.length);
+      cleanup();
+    }
+  });
 
-    expect(button("開始正式標記")).toHaveAccessibleDescription(/資料集還沒有準備好/);
+  it("還沒有資料集時也可以按: the row says so, and the pool it cannot count is not another gap", async () => {
+    const change = { officialPoolAfterSampling: { met: false, actual: null } };
+    const { onPublish } = renderCard(draftOverview({ publications: [draftOption(change)] }));
+
+    expect(button("新增試標回合 R1")).toHaveAccessibleDescription(/這個任務還沒有資料集/);
+    await userEvent.setup().click(button("新增試標回合 R1"));
+    expect(onPublish).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, ConditionChanges]>([
+    ["an annotator", { annotators: { met: false, actual: 2 } }],
+    ["a reviewer", { reviewers: { met: false, actual: 0 } }],
+    ["a pool", { officialPoolAfterSampling: { met: false, actual: 0 } }],
+  ])("資料集沒準備好又缺%s時停用", (_, other) => {
+    renderCard(
+      draftOverview({ publications: [draftOption({ datasetReady: { met: false }, ...other })] }),
+    );
+
+    expect(button("新增試標回合 R1")).toBeDisabled();
+  });
+
+  it("disables a round while waiting when the pool is short as well", () => {
+    renderCard(
+      waitingWith(
+        { datasetReady: { met: false } },
+        {
+          datasetReady: { met: false },
+          officialPoolAfterSampling: { met: false, required: 20, actual: 0 },
+        },
+      ),
+    );
+
+    expect(button("開始正式標記")).toBeEnabled();
     expect(button("新增試標回合 R2")).toBeDisabled();
   });
 
@@ -364,5 +520,62 @@ describe("NextStepCard for a reviewer", () => {
     renderCard(asReviewer(runningOverview({ nextRoundNo: null })));
 
     expect(buttonNames()).toEqual(["新增試標回合（唯讀）"]);
+  });
+});
+
+describe("the links of the conditions", () => {
+  const NOBODY: ConditionChanges = {
+    reviewers: { met: false, actual: 0 },
+    nonArbiterReviewers: { met: false, actual: 0 },
+  };
+  const unselected = draftOverview({
+    publications: [draftOption(NOBODY, { unselectedReviewerCount: 1 })],
+  });
+
+  it("[03-03-S468] 停用的原因不含連結名稱", () => {
+    renderCard(unselected);
+
+    expect(button("新增試標回合 R1")).toBeDisabled();
+    expect(button("新增試標回合 R1")).toHaveAccessibleDescription(
+      "未滿足 啟用中審核員 ≥ 1 已有 1 位審核員，但還沒在審核設定勾選",
+    );
+    expect(card().getByRole("link", { name: "前往審核設定" })).toBeInTheDocument();
+  });
+
+  it("follow the value in their rows, in the rows' order, and say where they go", async () => {
+    const { onGo } = renderCard(
+      draftOverview({
+        publications: [
+          draftOption({
+            ...NOBODY,
+            officialPoolAfterSampling: { met: false, actual: null },
+            annotators: { met: false, actual: 2 },
+          }),
+        ],
+      }),
+    );
+    const links = card().getAllByRole("link");
+
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["前往基本資料", "/basic"],
+      ["前往成員管理", "/members"],
+      ["前往成員管理", "/members"],
+    ]);
+    expect(card().getAllByRole("listitem")[0]).toHaveTextContent(
+      "未滿足 正式標記池有剩餘 這個任務還沒有資料集 前往基本資料",
+    );
+
+    await userEvent.setup().click(card().getByRole("link", { name: "前往基本資料" }));
+    expect(onGo).toHaveBeenCalledExactlyOnceWith("basic");
+  });
+
+  it("還沒開放的分頁沒有連結, and a reviewer has none", () => {
+    renderCard(runningOverview({ progress: trialProgress({ submittedWork: 2 }) }));
+    expect(card().queryByRole("link")).toBeNull();
+    cleanup();
+
+    renderCard(asReviewer(unselected));
+    expect(card().queryByRole("link")).toBeNull();
+    expect(card().queryAllByRole("listitem")).toEqual([]);
   });
 });

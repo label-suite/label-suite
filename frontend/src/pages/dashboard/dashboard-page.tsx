@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router";
 
-import { BlockedNotice, useTaskRoleSource } from "@/features/app-shell";
+import { BlockedNotice, showToast, useTaskRoleSource, useToast } from "@/features/app-shell";
 import { LOGIN_PATH, useSessionState } from "@/features/auth";
 import {
   ActionEntrySection,
@@ -14,6 +14,7 @@ import {
   useDashboardEntryAccess,
   type DashboardView,
 } from "@/features/dashboard";
+import { takeInvalidInvitation, useInvalidInvitation } from "@/lib/invalid-invitation";
 
 /**
  * Where a Retry stands, for focus only (design D9; task-members-settings
@@ -23,6 +24,24 @@ import {
  * but `idle` lets the next layout-area mount take focus; a first load never does.
  */
 type RetryFocus = "idle" | "pending" | "settled";
+
+/**
+ * Says once that the invitation link the person opened had stopped working
+ * (invitation-expiry ui-design §儀表板的通知), whatever the page itself shows.
+ * The shell has one notice and no queue, so it waits here until none is on
+ * show, and gives way to a newer one like any other. The mark is taken as the
+ * notice is raised, so mounting again never repeats it.
+ */
+function useInvalidInvitationNotice(): void {
+  const { t } = useTranslation("dashboard");
+  const invalid = useInvalidInvitation();
+  const free = useToast() === null;
+
+  useEffect(() => {
+    if (!invalid || !free || !takeInvalidInvitation()) return;
+    showToast({ variant: "error", message: t("invitationInvalid"), placement: "bottom-end" });
+  }, [invalid, free, t]);
+}
 
 /**
  * /dashboard/dashboard (spec 02-01; dashboard-shell design D3, D9;
@@ -42,6 +61,7 @@ export function DashboardPage() {
   const session = useSessionState();
   const taskRoleState = useTaskRoleSource();
   const [retryFocus, setRetryFocus] = useState<RetryFocus>("idle");
+  useInvalidInvitationNotice();
 
   const systemRole = session.data?.kind === "signedIn" ? session.data.user.role : "";
   // Only a platform member whose task-role answer is "none anywhere" asks for card A's two cells.

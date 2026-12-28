@@ -12,6 +12,7 @@ import {
 
 import { completionConditions } from "./completion-conditions";
 import {
+  enText,
   officialOverview,
   officialProgress,
   roundData,
@@ -21,8 +22,8 @@ import {
   type ConditionsLeft,
 } from "./overview-fixtures.test-helper";
 
-/** The rows as [status, label, value]. */
-function rows(overview: TaskOverviewData): string[][] {
+/** The rows as [status, label, value]; a met one has no value. */
+function rows(overview: TaskOverviewData): (string | undefined)[][] {
   const groups = completionConditions(overview, zhText);
   expect(groups.map((group) => group.title)).toEqual(["這個動作需要"]);
   return groups.flatMap((group) =>
@@ -55,21 +56,21 @@ describe("a running trial round", () => {
 
   it("[03-03-S199] 待審核與待仲裁分開列: each in its own row, with its own count", () => {
     expect(trial({ reviewsFinalized: 2, disputesResolved: 1 })).toEqual([
-      ["met", "沒有未指派的作業", "已完成"],
-      ["met", "標註全部送出", "已完成"],
+      ["met", "沒有未指派的作業", undefined],
+      ["met", "標註全部送出", undefined],
       ["unmet", "審核單位全部定稿", "尚有 2 個審核單位未定稿"],
       ["unmet", "爭議都已仲裁", "尚有 1 個審核單位處於爭議中，須完成仲裁"],
-      ["met", "最終例外池已處置", "已完成"],
+      ["met", "最終例外池已處置", undefined],
     ]);
   });
 
   it("只剩審核時的清單", () => {
     expect(trial({ reviewsFinalized: 1 }).map(([status, , value]) => [status, value])).toEqual([
-      ["met", "已完成"],
-      ["met", "已完成"],
+      ["met", undefined],
+      ["met", undefined],
       ["unmet", "尚有 1 個審核單位未定稿"],
-      ["met", "已完成"],
-      ["met", "已完成"],
+      ["met", undefined],
+      ["met", undefined],
     ]);
   });
 
@@ -84,7 +85,7 @@ describe("a running trial round", () => {
   it("第一筆送出之後: one review left, and no dispute", () => {
     expect(trial({ submittedWork: 59, reviewsFinalized: 1 }).slice(2, 4)).toEqual([
       ["unmet", "審核單位全部定稿", "尚有 1 個審核單位未定稿"],
-      ["met", "爭議都已仲裁", "已完成"],
+      ["met", "爭議都已仲裁", undefined],
     ]);
   });
 
@@ -135,7 +136,7 @@ describe("an official run", () => {
       ["unmet", "審核單位全部定稿", "尚有 2 個審核單位未定稿"],
       ["unmet", "爭議都已仲裁", "尚有 2 個審核單位處於爭議中"],
       ["unmet", "最終例外池已處置", "最終例外池尚有 1 項待處置"],
-      ["met", "品質指標就緒", "已完成"],
+      ["met", "品質指標就緒", undefined],
     ]);
   });
 
@@ -189,4 +190,54 @@ describe("every unmet condition is explained", () => {
 
 it("has nothing for someone who gets no progress", () => {
   expect(completionConditions(runningOverview({ progress: null }), zhText)).toEqual([]);
+});
+
+describe("[03-03-S463] 進行中的條件連到標記進度", () => {
+  const LEFT: ConditionsLeft = {
+    assignedWork: 1,
+    submittedWork: 2,
+    reviewsFinalized: 3,
+    disputesResolved: 1,
+    exceptionsResolved: 4,
+  };
+  const links = (overview: TaskOverviewData, open: boolean, t = zhText) =>
+    completionConditions(overview, t, open).flatMap((group) =>
+      group.items.map((item) => item.link?.label),
+    );
+  const TRIAL = runningOverview({ progress: trialProgress(LEFT) });
+
+  it.each<[string, TaskOverviewData, number]>([
+    ["(1) a trial round", TRIAL, 5],
+    [
+      "a trial round nobody has submitted in, whose rows have no count",
+      runningOverview({
+        progress: trialProgress({ ...LEFT, reviewsFinalized: null, disputesResolved: null }),
+      }),
+      5,
+    ],
+    ["(2) an official run", officialOverview({ progress: officialProgress(LEFT) }), 4],
+  ])("%s, the tab open: every row not met", (_name, overview, count) => {
+    const linked = (t = zhText) => links(overview, true, t).filter((each) => each !== undefined);
+
+    expect(linked()).toEqual(Array<string>(count).fill("前往標記進度"));
+    expect(linked(enText)).toEqual(Array<string>(count).fill("Go to Annotation progress"));
+  });
+
+  it("(3) a trial round, the tab not open: the same values, and no link", () => {
+    const values = (open: boolean, t = zhText) =>
+      completionConditions(TRIAL, t, open).flatMap((group) =>
+        group.items.map(({ value }) => value),
+      );
+
+    expect(links(TRIAL, false)).toEqual(Array<undefined>(5).fill(undefined));
+    expect(values(false)).toEqual(values(true));
+    expect(links(TRIAL, false, enText)).toEqual(Array<undefined>(5).fill(undefined));
+    expect(values(false, enText)).toEqual(values(true, enText));
+  });
+
+  it("links no row that is met", () => {
+    expect(links(runningOverview({ progress: trialProgress({ submittedWork: 2 }) }), true)).toEqual(
+      [undefined, "前往標記進度", undefined, undefined, undefined],
+    );
+  });
 });

@@ -1,16 +1,18 @@
 {
   "title": "New Task",
-  "subtitle": "Complete four steps to create an annotation task",
+  "subtitle": "Complete five steps to create an annotation task",
   "steps": {
     "label": "Creation steps",
     "completed": "Completed",
     "basicInfo": "Basic info",
+    "classification": "Column classification",
     "labelConfig": "Label config",
     "startup": "Startup settings",
     "guidelines": "Guidelines"
   },
   "cards": {
     "basicInfo": "Basic info",
+    "classification": "Column classification",
     "labelConfig": "Label configuration",
     "startup": "Startup settings",
     "guidelines": "Annotation guidelines"
@@ -40,7 +42,32 @@
       "encoding": "\"{{name}}\" is not UTF-8 encoded. Convert it to UTF-8 and upload it again.",
       "notJson": "Unsupported format. Please upload a JSON file (.json).",
       "columns": "Column mismatch: \"{{name}}\" has different columns from the uploaded files.",
-      "unreadable": "\"{{name}}\" couldn't be read. Upload it again."
+      "unreadable": "\"{{name}}\" couldn't be read. Upload it again.",
+      "name": "The name \"{{name}}\" has characters that aren't allowed. Rename it and upload it again. Not allowed: \\ / : < > \" | ? *",
+      "files": "the dataset is over the limit of {{max}} files",
+      "totalSize": "the files together are over the {{max}} MB limit",
+      "records": "{{n}} records in total, over the limit of {{max}}",
+      "columnLimit": "over the limit of {{max}} columns",
+      "recordSize": "record {{n}} is over the {{max}} MB limit",
+      "refused": "\"{{name}}\" didn't pass the platform's check. Check its classification and content, then try again."
+    },
+    "platform": {
+      "duplicateField": "\"{{name}}\": record {{n}} has columns with the same name. Fix the source file and upload it again.",
+      "duplicateFieldOutside": "\"{{name}}\" has columns with the same name. Fix the source file and upload it again.",
+      "unsupportedNumber": "\"{{name}}\": record {{n}} has a number the platform can't store. Fix the source file and upload it again.",
+      "tooDeep": "\"{{name}}\": record {{n}} is nested more than 100 levels deep. Fix the source file and upload it again.",
+      "recordNotJson": "\"{{name}}\": record {{n}} isn't valid JSON. Fix the source file and upload it again.",
+      "unknownSplit": "\"{{name}}\": the data split of record {{n}} isn't train, validation or test. Fix the source file and upload it again.",
+      "missingValue": "\"{{name}}\": record {{n}} is missing a value in a column that has a role. Fix the source file and upload it again.",
+      "differsFromImported": "\"{{name}}\" has different columns from the imported files. Check it and upload it again.",
+      "importedMissing": "\"{{column}}\" has missing values in the imported data, for example record {{n}} of \"{{name}}\", so it can't be Input or Evidence. Set it to not used.",
+      "unusableColumn": "\"{{column}}\" isn't a column you can use. Choose another one.",
+      "filesChanged": "The file list differs from the one on the platform, so your changes were not saved. Press Cancel to discard them, then edit again.",
+      "rowSourceFixed": "To change the record source, remove the imported files first.",
+      "tooFewRecords": "The dataset needs at least {{min}} records.",
+      "tooManyFiles": "The dataset is over the limit of {{max}} files.",
+      "totalTooLarge": "The files together are over the {{max}} MB limit.",
+      "tooManyRecords": "The dataset is over the limit of {{max}} records."
     },
     "previewDialog": {
       "title": "Dataset Preview",
@@ -51,11 +78,11 @@
   },
   "fieldPreview": {
     "title": "Column preview · assign field roles",
-    "hint": "First 2 rows · assign Evidence / Input / Output role to each field · {{n}} rows total",
+    "hint": "First 2 rows · assign Evidence / Input / Output role to each field · {{n, number}} rows total",
     "source": {
       "label": "Record source",
-      "option": "{{path}} · {{n}} rows",
-      "candidates": "{{n}} candidate arrays detected",
+      "option": "{{path}} · {{n, number}} rows",
+      "candidates": "{{n, number}} candidate arrays detected",
       "unavailable": "No records found in \"{{name}}\" under record source \"{{path}}\"; its records are not counted."
     },
     "types": {
@@ -75,14 +102,15 @@
     },
     "roleLabel": "Role for: {{column}}",
     "feedback": {
-      "missing": "{{m}}/{{t}} rows empty",
+      "missing": "{{m, number}}/{{t, number}} rows empty",
       "examples": "e.g. {{refs}}",
       "separator": ", ",
-      "present": "All {{t}} rows present",
-      "coverage": "{{p}}/{{t}} rows pre-annotated"
+      "present": "All {{t, number}} rows present",
+      "coverage": "{{p, number}}/{{t, number}} rows pre-annotated",
+      "notPrefilled": "Records without a value: {{n, number}}. This column will not be used to prefill answers."
     },
     "cell": {
-      "array": "Array · {{n}} items",
+      "array": "Array · {{n, number}} items",
       "fullInPreview": "Open the preview for the full content"
     },
     "listTitle": {
@@ -91,7 +119,12 @@
       "firstItem": "{{column}} (first item text)",
       "reverted": "The selected field is no longer available; the list title was reset to auto.",
       "preview": "Labeling list preview",
-      "blank": "(empty)"
+      "blank": "(empty)",
+      "colon": ": ",
+      "items": "{{count}} items",
+      "itemsOne": "{{count}} item",
+      "fields": "{{count}} fields",
+      "fieldsOne": "{{count}} field"
     },
     "dialogue": {
       "title": "Dialogue fields ({{column}})",
@@ -116,12 +149,112 @@
     "inputType": "Choose an input type first.",
     "noRecords": "No records found: the JSON contains no recognizable array of objects",
     "tooFewRecords": "The dataset needs at least 2 records; it has {{count}}.",
+    "fileWithoutRecords": "\"{{name}}\" has no records in the current record source. Remove it or choose another source.",
     "inputCount": "The input type is {{name}}; assign exactly {{count}} Input field(s) (currently {{current}}).",
     "missing": "{{role}} field \"{{column}}\" is missing values in {{count}} records. Fill them in or set it to \"not used\".",
     "roles": {
       "input": "Input",
       "evidence": "Evidence"
     }
+  },
+  "classification": {
+    "intro": "Decide whether annotators can see each column. Annotators never see a protected column anywhere, and after import you can't read its content back from the platform either.",
+    "newFilesOnly": "Only the files you added this time need classification and review. Imported files don't.",
+    "status": {
+      "joined": "{{classification}} · {{review}}",
+      "classified_one": "{{n}} column classified",
+      "classified_other": "All {{n}} columns classified",
+      "unclassified_one": "{{n}} column not classified",
+      "unclassified_other": "{{n}} columns not classified",
+      "conflict": "Classification needs fixing",
+      "reviewed": "Review complete",
+      "notReviewed": "Review incomplete"
+    },
+    "summary": {
+      "counts": "Public <num>{{public}}</num> · Ground truth <num>{{answer}}</num> · Data split <num>{{split}}</num> · Personal or other <num>{{other}}</num> · <open>Not classified <openNum>{{unclassified}}</openNum></open>",
+      "markRest": "Mark the rest as \"Personal data or other\"",
+      "apply": "Apply this classification to the other files"
+    },
+    "table": {
+      "column": "Column",
+      "first": "First record",
+      "firstShort": "First record",
+      "role": "Role",
+      "roleFromBasics": "Role (set in Basic info)",
+      "kind": "Classification",
+      "label": "Column classification: {{name}}",
+      "kindOf": "Classification for {{column}}",
+      "viewContent": "View content",
+      "viewContentOf": "View content: {{column}}"
+    },
+    "kinds": {
+      "none": "Choose",
+      "public": "Public",
+      "answer": "Protected: ground truth",
+      "split": "Protected: data split",
+      "other": "Protected: personal data or other"
+    },
+    "roles": {
+      "unused": "Not used",
+      "input": "Input",
+      "evidence": "Evidence",
+      "output": "Output"
+    },
+    "hints": {
+      "hasRole": "This column has a role, so it can only be public.",
+      "nested": "All fields inside it become public too.",
+      "checking": "Checking this column's values…",
+      "noAnswer": "This file has no ground truth column.",
+      "noAnswerWithTest": "This file has a test set but no ground truth column. You can create the task, but you can't publish a trial round."
+    },
+    "problems": {
+      "unclassified": "Not classified yet. Choose public or protected.",
+      "unclassifiedIn": "\"{{column}}\" in {{file}} isn't classified yet. Choose public or protected.",
+      "role": "\"{{column}}\" has the role {{role}}, so it can't be protected. Make it public, or go back to Basic info and set its role to not used.",
+      "roleAbove": "\"{{column}}\" has the role {{role}}, so it can't be protected. Make it public, or set its role to not used above.",
+      "severalSplits": "A file can have only one data split column.",
+      "splitValues_one": "{{n}} record in \"{{column}}\" isn't train, validation or test. Fix the source file and upload it again.",
+      "splitValues_other": "{{n}} records in \"{{column}}\" aren't train, validation or test. Fix the source file and upload it again.",
+      "outcome": "Choose a review result.",
+      "contradiction": "No column is marked as protected yet. Change the classification or the review result.",
+      "basis": "Write the basis for the review.",
+      "basisTooLong": "The basis can be up to {{max}} characters. It has {{n}}."
+    },
+    "notes": {
+      "sourceChanged": "The record source changed. Classify the columns again.",
+      "titleReverted": "\"{{column}}\" is protected, so the list title was reset to auto.",
+      "applied_one": "Applied to {{n}} file. Complete the review for each one.",
+      "applied_other": "Applied to {{n}} files. Complete the review for each one.",
+      "marked_one": "Marked {{n}} column as \"Personal data or other\".",
+      "marked_other": "Marked {{n}} columns as \"Personal data or other\"."
+    },
+    "contentDialog": {
+      "title": "First record of \"{{column}}\""
+    },
+    "applyDialog": {
+      "title": "Apply to the other files?",
+      "description_one": "The classification of \"{{name}}\" will replace what you chose for the other {{n}} file. The personal data review isn't copied.",
+      "description_other": "The classification of \"{{name}}\" will replace what you chose for the other {{n}} files. The personal data review isn't copied.",
+      "confirm": "Apply"
+    },
+    "review": {
+      "title": "Personal data review: {{name}}",
+      "outcome": "Review result",
+      "outcomes": {
+        "no_sensitive_content": "This file has no personal data or sensitive content",
+        "sensitive_fields_protected": "It does, and those columns are marked as protected",
+        "deidentified_before_upload": "It did, and it was de-identified before upload"
+      },
+      "basis": "Basis for the review",
+      "basisHelp": "Write only the basis. Don't paste real personal data from the file. Up to {{max}} characters.",
+      "basisPlaceholder": "Example: which consent form or de-identification procedure, when, and who checked it",
+      "evidence": "Evidence (optional)",
+      "choose": "Choose file",
+      "evidenceHelp": "PDF, image (PNG, JPG, JPEG, WebP) or Markdown. Annotators and reviewers can't see it.",
+      "evidenceTaken": "\"{{name}}\" wasn't added because this file already has an evidence document. Remove it first to replace it.",
+      "evidenceLost": "Attach the evidence for \"{{name}}\" again after reloading. You can also continue without it."
+    },
+    "uploading": "Uploading and importing the dataset. Large files can take a few minutes. Don't close this tab."
   },
   "leave": {
     "title": "Leave this page?",
@@ -149,6 +282,9 @@
     "help": "Help: {{field}}",
     "enabled": "Enabled",
     "disabled": "Disabled",
+    "bypassFixed": "Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.",
+    "bypassNotApplied": "\"Unable to determine (Bypass)\" is always allowed for {{types}}, so the setting that turns it off was not applied.",
+    "bypassTypeSeparator": ", ",
     "dimension": {
       "name": "Dimension name",
       "min": "Min value",
@@ -160,7 +296,6 @@
     },
     "preview": {
       "evidence": "Background reference (Evidence)",
-      "text": "Text",
       "sample": "This is a sample text. Apply annotations with the current settings.",
       "sequenceSample": "The chairman of TSMC attended the forum in Taipei today.",
       "freeTextSample": "This is sample text for the free-text response preview.",
@@ -170,39 +305,8 @@
       },
       "omitted": "This column is too large to preview",
       "moreTurns": "…{{count}} more turns not shown",
-      "labelTypes": "Label types",
-      "markedSpans": "Marked spans",
-      "overlap": "The new selection overlaps existing mark(s): {{list}}. Please reselect.",
-      "overlapItem": "{{label}} \"{{text}}\"",
-      "entityTypes": "Entity Type",
-      "entityList": "Entity List",
-      "delete": "Del",
-      "relationType": "Relation Type",
-      "relationHelp": "Select text above, then click in order: entity → E1/Arg1, trigger word → Relation, entity → E2/Arg2, then Add.",
-      "slotE1": "E1: {{value}}",
-      "slotRel": "Rel: {{value}}",
-      "slotE2": "E2: {{value}}",
-      "selection": "Selection: {{value}}",
-      "none": "(none)",
-      "empty": "—",
-      "stepE1": "E1/Arg1",
-      "stepRel": "Relation",
-      "stepE2": "E2/Arg2",
-      "undo": "Undo",
-      "add": "Add",
-      "selectFirst": "Select text first",
-      "triples": "{{name}}",
-      "noTriples": "(No triples yet — add above)",
-      "typeButton": "type",
-      "typeBadge": "type: {{type}}",
       "noDimensions": "Add dimensions first",
       "unnamed": "(unnamed)",
-      "valueInput": "{{name}} value input",
-      "answerPlaceholder": "Type your answer here…",
-      "count": "{{count}} / {{max}}",
-      "unifiedTitle": "Unified preview",
-      "notEntity": "Selection is not an existing entity — select a highlighted entity",
-      "notMarked": "That selection isn't a marked entity. Mark the entity above first.",
       "entityNotice": "{{name}} needs entities already in the dataset. To mark entities yourself, go back to Step 1 and also select {{source}}.",
       "prefillRejected": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped.",
       "prefillRejectedInItem": "Pre-annotation offset ({{start}}, {{end}}) in \"{{name}}\" falls outside the text and was skipped.",
@@ -214,6 +318,7 @@
       "tooLong": "\"{{field}}\" cannot exceed {{max}} characters",
       "minNotBelowMax": "The minimum of \"{{name}}\" must be less than its maximum.",
       "stepNotPositive": "The step of \"{{name}}\" must be greater than 0.",
+      "stepTooLarge": "The step of \"{{name}}\" cannot be greater than the difference between its maximum and minimum ({{range}}).",
       "tooFewItems": "{{name}} needs at least one dimension.",
       "prefix": "{{n}}. {{name}}: {{message}}",
       "prefillReading": "Filling in defaults from the dataset. Please wait.",
@@ -282,23 +387,6 @@
         "not_from_root": "path doesn't start at a root and matches no full path",
         "too_many_values": "has more than 500 distinct values"
       }
-    },
-    "selector": {
-      "trigger": "Choose labels",
-      "triggerCount": "{{count}} selected — choose labels",
-      "title": "Choose hierarchical labels",
-      "close": "Close label selector",
-      "search": "Search label names (matches parent categories too)",
-      "options": "Available labels",
-      "noMatch": "No matching labels.",
-      "remove": "Remove {{path}}",
-      "added": "Added {{name}}, {{count}} selected",
-      "removed": "Removed {{name}}, {{count}} selected",
-      "overLimit": "Max selections ({{max}}) exceeds the {{count}} selectable nodes; treated as unlimited."
-    },
-    "bypass": {
-      "label": "Unable to determine (Bypass)",
-      "prefixed": "{{name}}: Unable to determine (Bypass)"
     },
     "configTools": {
       "title": "Start from a template or upload a config file",
@@ -384,12 +472,14 @@
     "submit": "Create task",
     "submitting": "Creating…",
     "succeeded": "Task created — opening task detail…",
+    "recordsDiffer": "{{n}} records were imported, not the {{m}} shown before.",
+    "notCleared": "What you entered is still stored in this browser. It will be cleared the next time you open the platform.",
     "failed": "The task wasn't created. Everything you entered is still here. Select Create task to try again.",
     "conflict": "This creation was already submitted with different content, so no new task was created. The earlier submission may have created a task. Check the task list first.",
     "permissionDenied": "You don't have permission to create tasks.",
-    "accountMismatch": "You switched accounts in another tab, so the task wasn't created. Reload and try again with the current account.",
-    "configInvalid": "Step 2 settings didn't pass the check: {{n}}. {{name}}: {{reason}}. Select Back to fix them.",
-    "configInvalidRoot": "Step 2 settings didn't pass the check: {{reason}}. Select Back to fix them."
+    "configInvalid": "Step 3 settings didn't pass the check: {{n}}. {{name}}: {{reason}}. Select Back to fix them.",
+    "configInvalidRoot": "Step 3 settings didn't pass the check: {{reason}}. Select Back to fix them.",
+    "tooLarge": "The files sent are too large, so the task wasn't created. Remove some files and try again."
   },
   "restore": {
     "dataset": "Select the dataset files again after reloading.",

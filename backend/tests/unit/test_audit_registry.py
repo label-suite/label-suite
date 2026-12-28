@@ -30,6 +30,7 @@ from app.core.audit_registry import (
     AuditRegistry,
     is_forbidden_field_name,
 )
+from app.core.permissions import TASK_ROLES
 from app.modules.task.statuses import TASK_STATUSES
 
 STATUS = AuditFieldSpec("status", pii=False)
@@ -82,6 +83,15 @@ USER_ACTIONS: dict[str, tuple[str, dict[str, tuple[bool, int, frozenset[str] | N
 the two Google link actions of the account's own settings and sign-in."""
 
 
+MEMBER_ACTIONS = ("member.added", "member.deactivated", "member.activated", "member.removed")
+
+
+EXPORT_ACTIONS = tuple(
+    f"task_export.{done}" for done in ("created", "downloaded", "source_deleted")
+)
+"""There is none for a revoked export: that is no action (export-files R12)."""
+
+
 def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -> None:
     assert [spec.action for spec in AUDIT_ACTIONS] == [
         *USER_ACTIONS,
@@ -89,7 +99,58 @@ def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -
         "task.isolation_changed",
         "task.status_changed",
         "dataset_version.sealed",
+        "task.archived",
+        *MEMBER_ACTIONS,
+        *EXPORT_ACTIONS,
     ]
+
+
+def test_archiving_a_task_registers_an_event_without_a_field() -> None:
+    spec = AUDIT_REGISTRY.get("task.archived")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == ("task", "event", "required")
+    assert spec.fields == ()
+
+
+@pytest.mark.parametrize("action", MEMBER_ACTIONS)
+def test_a_member_action_registers_the_account_and_the_task_role_only(action: str) -> None:
+    """The strings are compared here, because ``core`` may not import the task module."""
+    spec = AUDIT_REGISTRY.get(action)
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == (
+        "task_membership",
+        "event",
+        "required",
+    )
+    assert {
+        field.name: (field.pii, field.max_length, field.allowed_values) for field in spec.fields
+    } == {"user_id": (False, 36, None), "task_role": (False, 256, frozenset(TASK_ROLES))}
+    assert not any(is_forbidden_field_name(field.name) for field in spec.fields)
+
+
+@pytest.mark.parametrize("action", EXPORT_ACTIONS)
+def test_an_export_action_registers_its_format_and_its_rows_only(action: str) -> None:
+    """Scenario: 三種動作的稽核, what each may hold."""
+    spec = AUDIT_REGISTRY.get(action)
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == ("task_export", "event", "required")
+    assert [(field.name, field.pii) for field in spec.fields] == [
+        ("format", False),
+        ("row_count", False),
+    ]
+    for rows in (0, 48_213, None):
+        entry = AuditEntry(
+            action=action,
+            target_type="task_export",
+            target_id=str(uuid.uuid4()),
+            actor=AuditActor.system(),
+            task_id=uuid.uuid4(),
+            details={"format": "json-min", "row_count": rows},
+        )
+        assert _recorded(entry).payload_summary == {"changes": {}, "details": entry.details}
 
 
 def test_the_sealing_of_a_dataset_registers_three_numbers_only() -> None:

@@ -73,8 +73,11 @@ export function MemberActionDialog({
         {copy === null ? null : (
           <>
             <DialogHeader>
-              <DialogTitle>{say(copy.title)}</DialogTitle>
-              <DialogDescription>{copy.body.map(say).join("")}</DialogDescription>
+              {/* An Email has no spaces: broken anywhere, a long one stays inside a phone's dialog. */}
+              <DialogTitle className="[overflow-wrap:anywhere]">{say(copy.title)}</DialogTitle>
+              <DialogDescription className="[overflow-wrap:anywhere]">
+                {copy.body.map(say).join("")}
+              </DialogDescription>
             </DialogHeader>
             {copy.warnings.map((warning) => (
               <Alert key={warning.key} variant="warning" role="note">

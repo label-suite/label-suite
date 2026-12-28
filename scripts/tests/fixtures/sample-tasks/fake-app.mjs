@@ -2,7 +2,8 @@
 //
 // It serves just enough of the sign-in page, the dashboard and the task API for seed.mjs to sign in
 // and send its create requests. Every request is recorded, and every created task with its file,
-// so a test can assert what was sent, that nothing was deleted, and how many tasks exist.
+// so a test can assert what was sent, that nothing was deleted, and how many tasks exist. Like the
+// platform it refuses a creation without a whole dataset.
 import { createServer } from "node:http";
 
 const escape = (text) =>
@@ -90,16 +91,20 @@ export async function startFakeApp(options = {}) {
     } else if (url.pathname === "/api/v1/tasks" && request.method === "POST") {
       const form = await new Response(bytes, { headers: request.headers }).formData();
       const sent = JSON.parse(form.get("payload"));
-      if (options.refused?.includes(sent.name)) {
-        response.writeHead(400, { "content-type": "application/json" }).end(
-          JSON.stringify({
-            code: "TASK_CREATE_INVALID",
-            errors: [{ field: "datasetFiles.0", code: "columns_differ" }],
-          }),
-        );
+      const refuse = (field, code) =>
+        response
+          .writeHead(400, { "content-type": "application/json" })
+          .end(JSON.stringify({ code: "TASK_CREATE_INVALID", errors: [{ field, code }] }));
+      const sources = form.getAll("datasetFiles");
+      if (sources.length === 0 || sent.dataset?.files.length !== sources.length) {
+        refuse("payload.dataset", "incomplete_dataset");
         return;
       }
-      const file = form.get("datasetFiles");
+      if (options.refused?.includes(sent.name)) {
+        refuse("datasetFiles.0", "columns_differ");
+        return;
+      }
+      const [file] = sources;
       const records = JSON.parse(await file.text());
       files.push({ name: file.name, records });
       tasks.push(sent.name);

@@ -1449,7 +1449,7 @@
     'one-below': { outputs: [{ type: 'single_label', agreement: 0.62, std: 0.1 }] },
     'one-below-close': { outputs: [{ type: 'single_label', agreement: 0.798, std: 0.04 }] },
     'one-uncomputable': { outputs: [{ type: 'single_label', agreement: null, std: null }] },
-    'one-no-target': { outputs: [{ type: 'sequence_tagging', agreement: 0.72, std: 0.06 }] },
+    'one-annotator': { annotators: 1, outputs: [{ type: 'single_label', agreement: null, std: null }] }, 'one-annotator-many': { annotators: 1, outputs: [{ type: 'single_label', agreement: null, std: null }, { type: 'entity_recognition', agreement: null, std: null }] }, 'one-no-target': { outputs: [{ type: 'sequence_tagging', agreement: 0.72, std: 0.06 }] },
     'one-free-text': { outputs: [{ type: 'free_text', agreement: null, std: null }] },
     'many-passed': { outputs: [
       { type: 'single_label', agreement: 0.84, std: 0.05 },
@@ -1588,7 +1588,7 @@
       outputs: created.outputs || [],
       fieldRoleMap: created.fieldRoleMap || {},
       datasetFileName: created.datasetFileName || '',
-      datasetRecords: created.datasetRecords || [],
+      datasetRecords: created.datasetRecords || [], minAnnotators: 2, /* 新任務的預設（03-03 §抽樣設定 第 22 條） */
       list_title_field: created.list_title_field ?? null,
       guidelineFiles: DEFAULT_GUIDELINE_FILES
     };

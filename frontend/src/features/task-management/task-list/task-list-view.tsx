@@ -115,10 +115,17 @@ interface DeleteTarget {
  * right.
  */
 export function TaskListView({ model, notify, notice }: TaskListViewProps) {
-  const { params } = model;
   const [target, setTarget] = useState<DeleteTarget | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const deletedRef = useRef(false);
+  const params = {
+    ...model.params,
+    // Both 「清除篩選」 go away once pressed; the table is there throughout.
+    clearFilters: () => {
+      model.params.clearFilters();
+      tableRegion(cardRef.current)?.focus({ preventScroll: true });
+    },
+  };
   const removeTask = useDeleteTask({
     notify,
     onDeleted: () => {
@@ -144,6 +151,7 @@ export function TaskListView({ model, notify, notice }: TaskListViewProps) {
         showClear={params.showClear}
         canCreateTask={model.canCreateTask}
         onTextChange={params.setText}
+        composition={params.composition}
         onOutputTypeChange={params.setOutputType}
         onRunStageChange={params.setRunStage}
         onStatusChange={params.setStatus}

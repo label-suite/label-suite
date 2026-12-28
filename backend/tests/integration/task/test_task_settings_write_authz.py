@@ -67,6 +67,7 @@ def _basic_info(detail: dict[str, Any]) -> dict[str, Any]:
         "outputTypes": detail["outputTypes"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": False,
     }
 

@@ -68,8 +68,8 @@ interface PendingClose {
  * Calls a page's confirmation, settling as cancelled if the page goes away
  * before answering, so the close flow is never left waiting: when no
  * confirmation is registered for the tab any more, or when `cancel` is
- * called (the page left the screen, even if a new instance of it then
- * registered again, as after a same-path POP; or its content changed).
+ * called: the page left the screen, even if a new instance of it then
+ * registered again, or it stayed and its address changed, as after Back.
  */
 function askWhileRegistered(
   tabId: string,

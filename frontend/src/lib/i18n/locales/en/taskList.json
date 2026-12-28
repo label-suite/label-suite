@@ -25,13 +25,9 @@
   },
   "row": {
     "edit": "Edit",
-    "delete": "Delete",
-    "outputTypesLabel": "Output types: {{names}}",
-    "outputTypesSeparator": ", "
+    "delete": "Delete"
   },
   "stages": {
-    "dry_run": "Dry Run",
-    "official_run": "Official Run",
     "none": "No List Yet"
   },
   "statuses": {

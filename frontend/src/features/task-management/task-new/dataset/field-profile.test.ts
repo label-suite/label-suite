@@ -9,7 +9,9 @@ import { datasetSample, type CaseName } from "./dataset-samples.test-helper";
 import {
   MISSING_REFS_CAP,
   isMissingValue,
+  completeColumns,
   mergeSummaries,
+  outputCounts,
   profileFields,
   summarizeRecords,
   type SourceSummary,
@@ -179,6 +181,30 @@ describe("summarizeRecords and mergeSummaries (the Worker's compact result)", ()
     expect(note?.missingRefs).toEqual(["b", "c"]);
   });
 
+  it("counts the empty lists of a column too, which stay missing", () => {
+    const spans = [[], [[]], [null], {}, null, "", 0, []];
+
+    const [column] = summarized(spans.map((value) => ({ spans: value }))).fields;
+
+    expect(column?.[1]).toMatchObject({ present: 3, missing: 5, emptyLists: 2 });
+    expect(column?.[1].types).toEqual(["array", "number"]);
+  });
+
+  it("adds the empty lists up over the files, none for a file without the column", () => {
+    const merged = mergeSummaries([
+      summarized([{ spans: [] }, { spans: [1] }]),
+      summarized([{ spans: [] }, { spans: [] }]),
+      summarized([{ text: "a" }]),
+    ]);
+
+    expect(merged.profile.fields.get("spans")).toMatchObject({
+      present: 1,
+      missing: 4,
+      emptyLists: 3,
+    });
+    expect(merged.profile.fields.get("text")?.emptyLists).toBe(0);
+  });
+
   it("keeps the object-array columns any file has", () => {
     const merged = mergeSummaries([
       summarized([{ turns: "x" }]),
@@ -186,5 +212,31 @@ describe("summarizeRecords and mergeSummaries (the Worker's compact result)", ()
     ]);
 
     expect(merged.objectArrayColumns).toEqual(["turns"]);
+  });
+});
+
+describe("outputCounts (an output's empty list is a value, spec 03-02 Q54)", () => {
+  it("moves the empty lists from the missing records to those with a value", () => {
+    const profile = field(profileFields([{ v: [] }, { v: [1] }, { v: null }, { v: [] }]), "v");
+
+    expect([profile.present, profile.missing]).toEqual([1, 3]);
+    expect(outputCounts(profile)).toEqual({ present: 3, missing: 1 });
+  });
+
+  it("is complete for a column of nothing but empty lists", () => {
+    expect(outputCounts(field(profileFields([{ v: [] }, { v: [] }]), "v"))).toEqual({
+      present: 2,
+      missing: 0,
+    });
+  });
+
+  it("names the columns that have a value in every record as an output", () => {
+    const profile = profileFields([
+      { whole: 0, lists: [], gap: "a" },
+      { whole: false, lists: [1], gap: null },
+    ]);
+
+    expect([...completeColumns(profile)]).toEqual(["whole", "lists"]);
+    expect(completeColumns(null).size).toBe(0);
   });
 });

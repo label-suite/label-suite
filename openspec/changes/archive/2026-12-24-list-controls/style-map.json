@@ -1,0 +1,270 @@
+{
+  "views": [
+    {
+      "name": "filter button states",
+      "width": 1470,
+      "prototype": {
+        "url": "components-showcase.html"
+      },
+      "frontend": {
+        "url": "/dev/gallery"
+      },
+      "elements": [
+        {
+          "name": "filter button, nothing chosen",
+          "prototype": "#comp-listfilter .filter:not(.is-set) > .filter-btn:not(.is-hover):not(.is-focus):not([disabled])",
+          "frontend": "[data-gallery-item=\"list-filter:sample:unset\"] [data-slot=filter-trigger]"
+        },
+        {
+          "name": "filter button, chosen",
+          "prototype": "#comp-listfilter .filter.is-set > .filter-btn",
+          "frontend": "[data-gallery-item=\"list-filter:sample:set\"] [data-slot=filter-trigger]"
+        },
+        {
+          "name": "filter clear button",
+          "prototype": "#comp-listfilter .filter-remove",
+          "frontend": "[data-gallery-item=\"list-filter:sample:set\"] [data-slot=filter-remove]"
+        },
+        {
+          "name": "filter button, disabled",
+          "prototype": "#comp-listfilter .filter-btn[disabled]",
+          "frontend": "[data-gallery-item=\"list-filter:sample:disabled\"] [data-slot=filter-trigger]"
+        }
+      ]
+    },
+    {
+      "name": "single choice panel",
+      "width": 1470,
+      "prototype": {
+        "url": "components-showcase.html"
+      },
+      "frontend": {
+        "url": "/dev/gallery",
+        "steps": [
+          {
+            "click": "[data-gallery-item=\"list-filter:sample:unset\"] [data-slot=filter-trigger]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "filter button, open",
+          "prototype": "#comp-listfilter .filter-btn.is-hover",
+          "frontend": "[data-gallery-item=\"list-filter:sample:unset\"] [data-slot=filter-trigger]"
+        },
+        {
+          "name": "single choice panel",
+          "prototype": "#comp-listfilter .filter-panel[role=listbox]",
+          "frontend": "[data-slot=popover-content]"
+        },
+        {
+          "name": "single choice option",
+          "prototype": "#comp-listfilter [role=option] >> nth=2",
+          "frontend": "[data-slot=popover-content] [role=option] >> nth=2"
+        }
+      ]
+    },
+    {
+      "name": "single choice panel, chosen option with the focus",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-list.html?status=draft",
+        "steps": [
+          {
+            "click": "#statusFilter .filter-btn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/dev/gallery",
+        "steps": [
+          {
+            "click": "[data-gallery-item=\"list-filter:sample:set\"] [data-slot=filter-trigger]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "single choice option, chosen",
+          "prototype": "#statusFilter [role=option][aria-selected=true]",
+          "frontend": "[data-slot=popover-content] [role=option][aria-selected=true]"
+        }
+      ]
+    },
+    {
+      "name": "several choices panel",
+      "width": 1470,
+      "prototype": {
+        "url": "components-showcase.html"
+      },
+      "frontend": {
+        "url": "/dev/gallery",
+        "steps": [
+          {
+            "click": "[data-gallery-item=\"list-filter:sample:people\"] [data-slot=filter-trigger]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "several choices option, ticked",
+          "prototype": "#comp-listfilter [role=checkbox] >> nth=1",
+          "frontend": "[data-slot=popover-content] [role=checkbox] >> nth=1"
+        },
+        {
+          "name": "several choices option, not ticked",
+          "prototype": "#comp-listfilter [role=checkbox] >> nth=2",
+          "frontend": "[data-slot=popover-content] [role=checkbox] >> nth=2"
+        },
+        {
+          "name": "tick box, ticked",
+          "prototype": "#comp-listfilter .filter-check >> nth=1",
+          "frontend": "[data-slot=filter-check] >> nth=1"
+        },
+        {
+          "name": "tick box, not ticked",
+          "prototype": "#comp-listfilter .filter-check >> nth=2",
+          "frontend": "[data-slot=filter-check] >> nth=2"
+        }
+      ]
+    },
+    {
+      "name": "range of days panel",
+      "width": 1470,
+      "prototype": {
+        "url": "components-showcase.html"
+      },
+      "frontend": {
+        "url": "/dev/gallery",
+        "steps": [
+          {
+            "click": "[data-gallery-item=\"list-filter:sample:dateRange\"] [data-slot=filter-trigger]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "range panel",
+          "prototype": "#comp-listfilter .filter-range",
+          "frontend": "[data-slot=popover-content]"
+        },
+        {
+          "name": "range month row",
+          "prototype": "#comp-listfilter .filter-range-head",
+          "frontend": "[data-slot=range-head]"
+        },
+        {
+          "name": "range month button",
+          "prototype": "#comp-listfilter .filter-range-head button >> nth=0",
+          "frontend": "[data-slot=range-head] button >> nth=0"
+        },
+        {
+          "name": "range weekday",
+          "prototype": "#comp-listfilter .filter-range-days b >> nth=0",
+          "frontend": "[data-slot=range-weekday] >> nth=0"
+        },
+        {
+          "name": "range day",
+          "prototype": "#comp-listfilter .filter-range-days button >> nth=2",
+          "frontend": "[data-slot=popover-content] [aria-label=\"2026-12-03\"]"
+        },
+        {
+          "name": "range day, an end",
+          "prototype": "#comp-listfilter .filter-range-days button >> nth=15",
+          "frontend": "[data-slot=popover-content] [aria-label=\"2026-12-16\"]"
+        },
+        {
+          "name": "range day, between",
+          "prototype": "#comp-listfilter .filter-range-days button >> nth=9",
+          "frontend": "[data-slot=popover-content] [aria-label=\"2026-12-10\"]"
+        },
+        {
+          "name": "range help",
+          "prototype": "#comp-listfilter .filter-range-help",
+          "frontend": "[data-slot=range-help]"
+        }
+      ]
+    },
+    {
+      "name": "sortable head",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-list.html"
+      },
+      "frontend": {
+        "url": "/dev/gallery"
+      },
+      "elements": [
+        {
+          "name": "sortable head cell",
+          "prototype": ".sort-table th >> nth=0",
+          "frontend": "[data-gallery-item=\"sort-head:sample:table\"] th >> nth=0"
+        },
+        {
+          "name": "plain head cell beside sortable ones",
+          "prototype": ".sort-table th:not(:has(.sort-btn)) >> nth=0",
+          "frontend": "[data-gallery-item=\"sort-head:sample:table\"] th >> nth=1"
+        },
+        {
+          "name": "sort button",
+          "prototype": ".sort-table th:not([aria-sort]) .sort-btn",
+          "frontend": "[data-gallery-item=\"sort-head:sample:table\"] th >> nth=0 >> button"
+        },
+        {
+          "name": "sort button, sorted by",
+          "prototype": ".sort-table th[aria-sort] .sort-btn",
+          "frontend": "[data-gallery-item=\"sort-head:sample:table\"] th[aria-sort] button"
+        }
+      ]
+    },
+    {
+      "name": "filter toolbar",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-list.html?status=draft"
+      },
+      "frontend": {
+        "url": "/dev/gallery"
+      },
+      "elements": [
+        {
+          "name": "clear all button",
+          "prototype": "#clearFiltersBtn",
+          "frontend": "[data-gallery-item=\"list-toolbar:sample:withFilters\"] [data-slot=list-toolbar-clear]"
+        },
+        {
+          "name": "toolbar search box",
+          "prototype": "#searchInput",
+          "frontend": "[data-gallery-item=\"list-toolbar:sample:withFilters\"] input[type=search]"
+        }
+      ]
+    },
+    {
+      "name": "filter toolbar on a phone",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-list.html?status=draft"
+      },
+      "frontend": {
+        "url": "/dev/gallery"
+      },
+      "elements": [
+        {
+          "name": "toolbar search box on a phone",
+          "prototype": "#searchInput",
+          "frontend": "[data-gallery-item=\"list-toolbar:sample:withFilters\"] input[type=search]"
+        },
+        {
+          "name": "sort button of the toolbar on a phone",
+          "prototype": "#sortMenu .filter-btn",
+          "frontend": "[data-gallery-item=\"list-toolbar:sample:withFilters\"] [data-slot=sort-menu-trigger]"
+        },
+        {
+          "name": "filter clear button on a phone",
+          "prototype": "#statusFilter .filter-remove",
+          "frontend": "[data-gallery-item=\"list-toolbar:sample:withFilters\"] [data-slot=filter-remove]"
+        }
+      ]
+    }
+  ]
+}

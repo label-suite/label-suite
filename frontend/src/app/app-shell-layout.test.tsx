@@ -101,7 +101,7 @@ async function openLanding(path = LANDING): Promise<AppRouter> {
 }
 
 /** A signed-in path with no page yet: it goes through `/` back to the landing page. */
-const UNBUILT_PAGE = "/annotation/annotation-list";
+const UNBUILT_PAGE = "/dataset/dataset-analysis-list";
 
 /** Moves to a page not built yet and waits until the redirect chain is back on the landing page. */
 async function walkRedirectChain(current: AppRouter): Promise<void> {
@@ -271,7 +271,7 @@ describe("the sidebar while the task-role source is not ready (dashboard-shell d
     },
   );
 
-  it("[07-01-S14] 在別的任務有角色時點擊標記作業: a click while the source is loading goes on, not back to the landing page", async () => {
+  it("在別的任務有角色時點擊標記作業: a click while the source is loading goes on, not back to the landing page", async () => {
     const user = userEvent.setup();
     // The click reads the newest summary, which finds a role in another task.
     server.use(taskRoleSummaryHandler(["annotator"]));

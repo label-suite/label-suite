@@ -18,6 +18,8 @@ const MAX_BYTES = 1000;
 /** A compact result, as a Worker sends it. */
 const SUMMARY = { candidates: [], sourcePath: null, source: null };
 
+const READ_LIMITS = { maxColumns: 1_000, maxRecordBytes: 1_048_576 };
+
 /** A Worker stand-in: records what it was sent and lets the test answer. */
 class FakeWorker implements DatasetWorkerPort {
   requests: DatasetWorkerRequest[] = [];
@@ -66,6 +68,7 @@ function setup() {
     blocked: vi.fn<DatasetReaderEvents["blocked"]>(),
     preview: vi.fn<DatasetReaderEvents["preview"]>(),
     prefill: vi.fn<NonNullable<DatasetReaderEvents["prefill"]>>(),
+    splitCheck: vi.fn<NonNullable<DatasetReaderEvents["splitCheck"]>>(),
   };
   const reader = createDatasetReader({
     createWorker: () => {
@@ -74,6 +77,7 @@ function setup() {
       return worker;
     },
     maxBytes: () => MAX_BYTES,
+    readLimits: () => READ_LIMITS,
     appendContext: () => ({ sourcePath: ["train"], columns: ["id"] }),
     events,
   });
@@ -95,6 +99,7 @@ describe("createDatasetReader", () => {
       file: null,
       append: { sourcePath: ["train"], columns: ["id"] },
       sourcePath: null,
+      limits: READ_LIMITS,
     });
 
     workers[0]?.accept();
@@ -170,6 +175,19 @@ describe("createDatasetReader", () => {
     expect(events.blocked).toHaveBeenCalledWith("a", "encoding", { kind: "read", id: 1 });
   });
 
+  it("passes on which record the Worker found too large, and sends it the limits", () => {
+    const { reader, workers, events } = setup();
+    reader.enqueue("a", file("a.json"));
+    expect(workers[0]?.requests[0]).toMatchObject({ kind: "summarize", limits: READ_LIMITS });
+
+    workers[0]?.send({
+      type: "result",
+      outcome: { status: "blocked", reason: "recordSize", n: 7 },
+    });
+
+    expect(events.blocked).toHaveBeenCalledWith("a", "recordSize", { kind: "read", id: 1 }, 7);
+  });
+
   it("reports progress in increasing whole percents, then analyzing", () => {
     const { reader, workers, events } = setup();
     reader.enqueue("a", file("a.json"));
@@ -211,6 +229,7 @@ describe("createDatasetReader", () => {
       file: null,
       append: null,
       sourcePath: ["test"],
+      limits: READ_LIMITS,
     });
     workers[0]?.accept();
     expect(events.accepted).toHaveBeenCalledWith("a", SUMMARY, {
@@ -378,5 +397,74 @@ describe("createDatasetReader: the prefill job", () => {
 
     expect(reader.enqueue("a", file("a.json", MAX_BYTES + 1), JOB)).toEqual({ jobId: 1 });
     expect(workers).toHaveLength(1);
+  });
+});
+
+describe("the check of a data split column", () => {
+  const JOB = { kind: "splitCheck", sourcePath: ["train"], column: "split" } as const;
+
+  it("asks a Worker of its own and passes its answer on with the job", () => {
+    const { reader, workers, events } = setup();
+
+    expect(reader.enqueue("a", file("a.json"), JOB)).toEqual({ jobId: 1 });
+    expect({ ...workers[0]?.requests[0], file: null }).toEqual({
+      ...JOB,
+      requestId: 1,
+      file: null,
+    });
+    workers[0]?.send({ type: "progress", loaded: 5, total: 10 });
+    workers[0]?.send({ type: "splitCheck", result: { invalid: 2, hasTest: true } });
+
+    expect(events.splitCheck).toHaveBeenCalledWith(
+      "a",
+      { invalid: 2, hasTest: true },
+      { ...JOB, id: 1 },
+    );
+    expect(workers[0]?.terminated).toBe(true);
+  });
+
+  it("says null, not blocked, when the Worker fails or answers something else", () => {
+    const { reader, workers, events } = setup();
+
+    reader.enqueue("a", file("a.json"), JOB);
+    workers[0]?.fail();
+    reader.enqueue("a", file("a.json"), JOB);
+    workers[1]?.accept();
+    reader.enqueue("b", file("b.json"));
+    workers[2]?.send({ type: "splitCheck", result: { invalid: 0, hasTest: false } });
+
+    expect(events.splitCheck.mock.calls.map(([id, result]) => [id, result])).toEqual([
+      ["a", null],
+      ["a", null],
+    ]);
+    expect(events.blocked.mock.calls.map(([id]) => id)).toEqual(["b"]);
+  });
+
+  it("reports nothing once it is cancelled", () => {
+    const { reader, workers, events } = setup();
+    reader.enqueue("a", file("a.json"), JOB);
+
+    reader.cancel("a");
+    workers[0]?.send({ type: "splitCheck", result: { invalid: 0, hasTest: false } });
+
+    expect(events.splitCheck).not.toHaveBeenCalled();
+    expect(workers[0]?.terminated).toBe(true);
+  });
+});
+
+describe("the preview of one column", () => {
+  it("names the column in the request and in the answer's job", () => {
+    const { reader, workers, events } = setup();
+    const job = { kind: "preview", sourcePath: ["train"], page: 0, column: "turns" } as const;
+
+    reader.enqueue("a", file("a.json"), job);
+    workers[0]?.send({ type: "preview", page: { text: "[]", index: 0, count: 1 } });
+
+    expect(workers[0]?.requests[0]).toMatchObject({ kind: "preview", column: "turns" });
+    expect(events.preview).toHaveBeenCalledWith(
+      "a",
+      { text: "[]", index: 0, count: 1 },
+      { ...job, id: 1 },
+    );
   });
 });

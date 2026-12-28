@@ -12,6 +12,7 @@ import {
   ListToolbarSearch,
   NativeSelect,
 } from "@/components/ui/list-toolbar";
+import type { KeywordComposition } from "@/lib/use-keyword-box";
 
 const ROLE_VALUES: readonly ManagedUserDataRole[] = Object.values(ManagedUserDataRole);
 /**
@@ -34,6 +35,8 @@ export interface UserListToolbarProps {
   status: ManagedUserDataStatus | null;
   /** Takes what the search box now shows. */
   onTextChange: (text: string) => void;
+  /** The input method's events of the search box. */
+  composition: KeywordComposition;
   /** Applies a role filter. */
   onRoleChange: (role: ManagedUserDataRole | null) => void;
   /** Applies a status filter. */
@@ -61,6 +64,7 @@ export function UserListToolbar(props: UserListToolbarProps) {
         onChange={(event) => {
           props.onTextChange(event.target.value);
         }}
+        {...props.composition}
       />
       <NativeSelect
         aria-label={t("toolbar.roleFilter")}

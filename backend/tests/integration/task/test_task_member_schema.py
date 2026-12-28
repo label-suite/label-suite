@@ -33,6 +33,7 @@ from app.modules.task.models import (
     TaskConfigVersion,
     TaskGuidelineVersion,
     TaskMemberInvitation,
+    TaskMemberInvitationTrace,
     TaskMembership,
     TaskReviewerRosterMember,
 )
@@ -316,3 +317,30 @@ async def test_an_invitation_cannot_offer_the_project_leader_role(
                 insert(TaskMemberInvitation),
                 [_invitation(task_id, user_id, task_role="project_leader")],
             )
+
+
+async def test_a_trace_keeps_one_row_per_link_with_an_allowed_role_and_outcome(
+    task_engine: AsyncEngine,
+) -> None:
+    """The trace table of ``c3f1a9d07e52``: its key, its two CHECKs and its task."""
+    _, task_id = await _seed(task_engine)
+    row = {
+        "token_hash": "b" * 64,
+        "task_id": task_id,
+        "task_role": "reviewer",
+        "outcome": "resent",
+    }
+
+    async def write(**overrides: Any) -> None:
+        async with task_engine.begin() as conn:
+            await conn.execute(insert(TaskMemberInvitationTrace), [row | overrides])
+
+    with pytest.raises(DBAPIError, match="ck_task_member_invitation_trace_task_role_allowed"):
+        await write(task_role="project_leader")
+    with pytest.raises(DBAPIError, match="ck_task_member_invitation_trace_outcome_allowed"):
+        await write(outcome="expired")
+    with pytest.raises(IntegrityError):
+        await write(task_id=uuid.uuid4())
+    await write()
+    with pytest.raises(IntegrityError):
+        await write(outcome="removed")

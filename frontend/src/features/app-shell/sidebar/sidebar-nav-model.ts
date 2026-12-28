@@ -66,6 +66,13 @@ export interface SidebarNavInput {
   clickTimeHeldRoles?: ReadonlySet<TaskRole>;
   /** The deepest route's declaration; null marks no item current (the router test forbids it). */
   route: SidebarRouteDeclaration | null;
+  /**
+   * Where 標記作業 and 審核作業 go inside the annotation module while the page
+   * has a readable task (07-01 Q34): the list's own address, so the same task
+   * and view come back. Absent everywhere else, where the link carries the
+   * entry mark only.
+   */
+  annotationHref?: string;
 }
 
 /** Why and where a plain click is sent instead of the item's own target. */
@@ -147,6 +154,8 @@ function lacksDatasetRole(heldRoles: ReadonlySet<TaskRole>): boolean {
 
 /** What the roles decide for one of the two checked items. */
 interface CheckedItemInput {
+  /** The link of the annotation item inside the module; see {@link SidebarNavInput.annotationHref}. */
+  annotationHref: string | undefined;
   /** The roles the sidebar shows. */
   taskRoles: TaskRoleAnswer;
   /** Whether those roles are a ready answer. */
@@ -158,6 +167,7 @@ interface CheckedItemInput {
 }
 
 function annotationEntry({
+  annotationHref,
   taskRoles,
   known,
   clickTimeHeldRoles,
@@ -171,7 +181,7 @@ function annotationEntry({
   return {
     key: "annotation",
     labelKey,
-    href: exception ? TASK_LIST_HREF : ANNOTATION_HREF,
+    href: exception ? TASK_LIST_HREF : (annotationHref ?? ANNOTATION_HREF),
     current,
     disabled: disabled ? { hintKey: "navHint.annotation" } : null,
     // Rule 1: any task role in any task lets the person in.
@@ -235,7 +245,8 @@ function adminEntry(route: SidebarRouteDeclaration | null): SidebarNavEntry {
  *   and the role label key.
  */
 export function buildSidebarNav(input: SidebarNavInput): SidebarNavModel {
-  const { systemRole, taskRoles, taskRolesStatus, clickTimeHeldRoles, route } = input;
+  const { systemRole, taskRoles, taskRolesStatus, clickTimeHeldRoles, route, annotationHref } =
+    input;
   const currentKey = route?.navKey ?? null;
   const plain = (key: NavKey, labelKey: string, href: string): SidebarNavEntry => ({
     key,
@@ -246,6 +257,7 @@ export function buildSidebarNav(input: SidebarNavInput): SidebarNavModel {
     blocked: null,
   });
   const checked = (key: NavKey): CheckedItemInput => ({
+    annotationHref,
     taskRoles,
     known: taskRolesStatus === "ready",
     clickTimeHeldRoles,

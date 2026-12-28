@@ -21,6 +21,8 @@ import { useLocation, useSearchParams } from "react-router";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
 
+import { withSection, type SettingsSection } from "./settings/use-settings-section";
+
 /** The six tabs, in their fixed order (spec 03-03 §六個分頁 第 1 條). */
 export const TASK_DETAIL_TABS = [
   "overview",
@@ -98,21 +100,26 @@ export interface TaskDetailParams {
   tab: TaskDetailTab;
   /** A valid `ap_stage`, or null. */
   stage: string | null;
-  /** Switches to `tab` by pushing a history entry; the overview drops `tab`. */
-  selectTab: (tab: TaskDetailTab) => void;
-  /** The address of `tab` on this page, for a tab link's `href`. */
-  tabHref: (tab: TaskDetailTab) => string;
+  /**
+   * Switches to `tab`, the settings tab also to `section`, by pushing one
+   * history entry; the overview drops `tab`.
+   */
+  selectTab: (tab: TaskDetailTab, section?: SettingsSection) => void;
+  /** The address {@link selectTab} goes to with the same arguments, for a link's `href`. */
+  tabHref: (tab: TaskDetailTab, section?: SettingsSection) => string;
 }
 
 /**
  * The query `search` with `tab` selected; the overview drops the parameter,
- * and every tab but settings drops `section`.
+ * and every tab but settings drops `section`. Settings keeps the section in
+ * the query unless it is given one.
  */
-function withTab(search: string, tab: TaskDetailTab): URLSearchParams {
+function withTab(search: string, tab: TaskDetailTab, section?: SettingsSection): URLSearchParams {
   const next = new URLSearchParams(search);
   if (tab === "overview") next.delete(TAB);
   else next.set(TAB, tab);
   if (tab !== SETTINGS_TAB) next.delete(SECTION);
+  else if (section !== undefined) return withSection(next, section);
   return next;
 }
 
@@ -129,7 +136,11 @@ export function useTaskDetailParams({
   const notifiedFor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (tidyText === search.toString()) return;
+    if (tidyText === search.toString()) {
+      // The page stays on screen: arriving at the same address again is told again.
+      notifiedFor.current = null;
+      return;
+    }
     if (redirected && notifiedFor.current !== search.toString()) {
       notifiedFor.current = search.toString();
       onReviewerRedirect();
@@ -138,14 +149,14 @@ export function useTaskDetailParams({
   }, [tidyText, search, redirected, setSearch, onReviewerRedirect]);
 
   const selectTab = useCallback(
-    (tab: TaskDetailTab) => {
-      setSearch(withTab(tidyText, tab));
+    (tab: TaskDetailTab, section?: SettingsSection) => {
+      setSearch(withTab(tidyText, tab, section));
     },
     [tidyText, setSearch],
   );
   const tabHref = useCallback(
-    (tab: TaskDetailTab) => {
-      const query = withTab(tidyText, tab).toString();
+    (tab: TaskDetailTab, section?: SettingsSection) => {
+      const query = withTab(tidyText, tab, section).toString();
       return query === "" ? pathname : `${pathname}?${query}`;
     },
     [tidyText, pathname],

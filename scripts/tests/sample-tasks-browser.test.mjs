@@ -114,6 +114,37 @@ describe("the create requests", () => {
   });
 });
 
+describe("the fake app", () => {
+  test("refuses a creation without a whole dataset, as the platform does", async () => {
+    const app = await startFakeApp();
+    const file = () => new File(["[]"], "a.json", { type: "application/json" });
+    const post = async (payload, files) => {
+      const form = new FormData();
+      form.append("payload", JSON.stringify(payload));
+      for (const one of files) form.append("datasetFiles", one);
+      return fetch(`${app.origin}/api/v1/tasks`, { method: "POST", body: form });
+    };
+    try {
+      const requests = [
+        await post({ name: "neither" }, []),
+        await post({ name: "no file", dataset: { files: [{}] } }, []),
+        await post({ name: "no declaration" }, [file()]),
+        await post({ name: "one for two", dataset: { files: [{}] } }, [file(), file()]),
+      ];
+      for (const response of requests) {
+        assert.equal(response.status, 400);
+        assert.deepEqual(await response.json(), {
+          code: "TASK_CREATE_INVALID",
+          errors: [{ field: "payload.dataset", code: "incomplete_dataset" }],
+        });
+      }
+      assert.deepEqual([app.created, app.files, app.tasks], [[], [], []]);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe("a create request that fails", () => {
   test("is reported by its codes and does not stop the other samples", async (t) => {
     if (skip) return t.skip(skip);

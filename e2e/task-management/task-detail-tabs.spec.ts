@@ -53,7 +53,13 @@ import {
   tabs,
   toast,
 } from "../shared/task-list-page.ts";
-import { action, fillStepOne, newTaskTab, openNew } from "../shared/task-new-page.ts";
+import {
+  action,
+  fillStepOne,
+  newTaskTab,
+  openNew,
+  toLabelConfig,
+} from "../shared/task-new-page.ts";
 import {
   createTask,
   createTasks,
@@ -215,8 +221,7 @@ test.describe("arriving from the task list and New Task", () => {
     await signIn(page, member("建立後前往旅程"));
     await openNew(page);
     await fillStepOne(page, recordsUpload(10), name);
-    await action(page, "下一步").click();
-    await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+    await toLabelConfig(page);
     await action(page, "下一步").click();
     await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
     await page.getByRole("spinbutton", { name: "每回合抽樣筆數" }).fill("1");

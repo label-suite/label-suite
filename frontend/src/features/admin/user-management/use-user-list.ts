@@ -1,18 +1,21 @@
 /**
  * The account list as one value (user-management ui-design §畫面狀態): the
- * skeleton on the first read only; after that a change of page or filter
- * keeps the old rows and marks the table busy. A refusal for lack of access
- * is reported to the caller and shows nothing; any other failure is the
- * error state with Retry. A page past the last page is moved back to the
+ * skeleton on the first read, and whenever there are no rows to keep; a
+ * change of page or filter keeps the old rows and marks the table busy. Only
+ * the answer for the current parameters may say that nothing matches or that
+ * the page is past the last one. A refusal for lack of access
+ * (`403 PERMISSION_DENIED`) is reported to the caller and shows nothing; any
+ * other failure is the error state with Retry. A page past the last page is moved back to the
  * first page (ui-design §URL 狀態), also after the last row of the last page
  * is deleted; the old rows or the skeleton stay until then.
  */
 import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { isAccessLoss, traceIdOf } from "@/api/api-error";
+import { classifyRejection, traceIdOf } from "@/api/api-error";
 import { useListUsers } from "@/api/generated/label-suite";
 import type { ListUsersParams, ManagedUserData } from "@/api/generated/label-suite.schemas";
+import { useKeepsOldRows } from "@/lib/use-keeps-old-rows";
 import { toApiRange } from "@/lib/use-page-params";
 
 import type { UserListParams } from "./use-user-list-params";
@@ -76,9 +79,12 @@ export function useUserList({
     query: { enabled, placeholderData: keepPreviousData },
   });
   const { error, data, refetch } = query;
-  const denied = isAccessLoss(error);
+  const denied = classifyRejection(error) === "denied";
   const page = data?.data;
-  const pastLastPage = page !== undefined && page.items.length === 0 && page.total > 0;
+  const rowCount = page?.items.length ?? 0;
+  const { isPlaceholderData, isError } = query;
+  const pastLastPage = page !== undefined && !isPlaceholderData && rowCount === 0 && page.total > 0;
+  const keepsOldRows = useKeepsOldRows({ isPlaceholderData, isError, rowCount });
 
   useEffect(() => {
     if (denied) onAccessLost();
@@ -100,7 +106,7 @@ export function useUserList({
       traceId: traceIdOf(error),
     };
   }
-  if (page === undefined || pastLastPage) {
+  if (page === undefined || pastLastPage || !keepsOldRows) {
     return { status: "loading" };
   }
   return {
@@ -108,6 +114,6 @@ export function useUserList({
     users: page.items,
     total: page.total,
     pageCount: Math.max(1, page.totalPages),
-    busy: query.isPlaceholderData || query.isFetching,
+    busy: isPlaceholderData || query.isFetching,
   };
 }

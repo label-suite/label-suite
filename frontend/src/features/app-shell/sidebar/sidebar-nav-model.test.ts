@@ -355,7 +355,7 @@ describe("blocking at the click, from the roles read then (07-01 §進入模組�
     });
   });
 
-  it("[07-01-S14] 側欄半段: does not block 標記作業 when the click-time read holds a role in another task", () => {
+  it("側欄半段: does not block 標記作業 when the click-time read holds a role in another task", () => {
     const model = build({
       taskRoles: answer(["annotator"]),
       clickTimeHeldRoles: new Set(["annotator"]),
@@ -482,7 +482,7 @@ describe("the task-role source's answer for the current task (07-01, task-member
     expect(model.roleLabelKey).toBe("role.projectLeader");
   });
 
-  it("[07-01-S05] 標記員看到標記作業（側欄半段）: the current task's annotator reads 標記作業, a clickable link to the annotation list; the page half goes to #773", () => {
+  it("標記員看到標記作業（側欄半段）: the current task's annotator reads 標記作業, a clickable link to the annotation list; the page half goes to #773", () => {
     const model = build({ taskRoles: answer(["annotator"], "annotator") });
 
     expect(item(model, "annotation")).toMatchObject({
@@ -493,9 +493,43 @@ describe("the task-role source's answer for the current task (07-01, task-member
     });
   });
 
-  it("[07-01-S06] 標記員的角色標示讀作標記員（側欄半段）: the current task's annotator is labelled 標記員; the page half goes to #773", () => {
+  it("標記員的角色標示讀作標記員（側欄半段）: the current task's annotator is labelled 標記員; the page half goes to #773", () => {
     const model = build({ taskRoles: answer(["annotator"], "annotator") });
 
     expect(model.roleLabelKey).toBe("role.annotator");
+  });
+});
+
+describe("the annotation link inside the annotation module (annotation-list-shell 8.5; 07-01 Q34)", () => {
+  const CURRENT =
+    "/annotation/annotation-list?task_id=T&role=annotator&run_type=dry_run&q=a&notice=no_actionable_review";
+
+  it("uses the link it is given for 標記作業 and 審核作業 when the page reports a task", () => {
+    const annotator = build({
+      annotationHref: CURRENT,
+      taskRoles: answer(["annotator"], "annotator"),
+    });
+    const reviewer = build({
+      annotationHref: CURRENT,
+      taskRoles: answer(["reviewer"], "reviewer"),
+    });
+
+    expect(item(annotator, "annotation").href).toBe(CURRENT);
+    expect(item(annotator, "annotation").labelKey).toBe("nav.annotation");
+    expect(item(reviewer, "annotation").href).toBe(CURRENT);
+    expect(item(reviewer, "annotation").labelKey).toBe("nav.review");
+  });
+
+  it("falls back to the entry mark without a given link, and never changes 例外處置's target", () => {
+    expect(item(build(), "annotation").href).toBe(ANNOTATION_HREF);
+    const leader = build({
+      annotationHref: CURRENT,
+      taskRoles: answer(["project_leader"], "project_leader"),
+    });
+    expect(item(leader, "annotation").href).toBe("/task-management/task-list");
+  });
+
+  it("is still the entry mark only, with no task in it, for any other build", () => {
+    expect(ANNOTATION_HREF).toBe("/annotation/annotation-list?entry=nav");
   });
 });

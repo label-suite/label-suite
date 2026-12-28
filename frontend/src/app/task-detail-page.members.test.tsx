@@ -4,10 +4,10 @@
  * 與沒有未儲存變更」「成員清單的頁碼記在網址的 mm_page 與 mm_limit」). MSW only
  * drives the screen states; whether an action is allowed is the backend's.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
@@ -23,6 +23,7 @@ import {
   taskData,
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import { server } from "@/test/msw-server";
+import { SESSION_REFRESH_URL, sessionCreatedResponse } from "@/test/session-fixtures";
 
 import { DETAIL_URL, answerTask, currentUrl, openAt } from "./task-detail-page.test-helper";
 
@@ -30,8 +31,8 @@ const MEMBERS_URL = `${DETAIL_URL}&tab=member-management`;
 const DETAIL_TAB = `詳情 ${TASK_NAME}`;
 const THREE = [leaderRow(), memberRow({ name: "林小華" }), memberRow({ name: "陳大文" })];
 
-/** Answers the overview in turn (the last answer repeats). */
-function answerOverview(...answers: (Response | ReturnType<typeof overviewData>)[]) {
+/** Answers the overview in turn (the last answer repeats) and returns the request count. */
+function answerOverview(...answers: (Response | ReturnType<typeof overviewData>)[]): () => number {
   let count = 0;
   server.use(
     http.get(memberUrl("task-member-overview"), () => {
@@ -41,6 +42,7 @@ function answerOverview(...answers: (Response | ReturnType<typeof overviewData>)
       return answer instanceof Response ? answer.clone() : HttpResponse.json(envelope(answer));
     }),
   );
+  return () => count;
 }
 
 function detailTab() {
@@ -76,6 +78,29 @@ describe("member management in the shell", () => {
       await screen.findByRole("heading", { level: 2, name: "無權限檢視此任務" }, { timeout: 3000 }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+  });
+
+  it("a 401 while the sign-in is good stops at the tab's Retry, and nothing is read by itself", async () => {
+    // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+    const cookie = vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
+    onTestFinished(() => {
+      cookie.mockRestore();
+    });
+    const user = userEvent.setup();
+    server.use(http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()));
+    const taskReads = answerTask(taskData());
+    const reads = answerOverview(memberError(401, "AUTH_REQUIRED"));
+    openAt(MEMBERS_URL);
+
+    expect(await screen.findByText("這個分頁載入失敗", {}, { timeout: 3000 })).toBeInTheDocument();
+    const before = [taskReads(), reads()];
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect([taskReads(), reads()]).toEqual(before);
+    expect(screen.getByRole("heading", { level: 1, name: TASK_NAME })).toBeInTheDocument();
+
+    answerOverview(overviewData(THREE));
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    expect(await screen.findByText("林小華")).toBeInTheDocument();
   });
 
   it("asks nothing on leaving or closing after typing a search and an invitation", async () => {

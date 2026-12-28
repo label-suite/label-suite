@@ -67,6 +67,7 @@
     "profileLink": "前往個人設定"
   },
   "signOut": "登出",
+  "accountChanged": "已改用另一個帳號登入。上一個帳號還沒送出的內容已經清掉。",
   "workspaceTabs": {
     "tablist": "工作頁籤",
     "closeTab": "關閉 {{title}}",

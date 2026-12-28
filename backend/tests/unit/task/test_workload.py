@@ -1,10 +1,8 @@
 """Unit tests for the task workload source (submission-tables design D7; clarification Q6).
 
 ``TASK_WORKLOAD`` is ``RecordedWorkload``: open annotations come from the annotation work
-tables, while the review numbers and the three review pools stay zero until the review
-tables land. Asking for no memberships, or for the review pools, reads nothing, so a
-session that refuses every call is enough here; the counts themselves are integration
-tests.
+tables and the review numbers from the review units. Asking for no memberships reads nothing, so
+a session that refuses every call is enough here; the counts themselves are integration tests.
 """
 
 import uuid
@@ -15,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.service.workload import (
     TASK_WORKLOAD,
     RecordedWorkload,
-    ReviewPools,
     TaskWorkloadReader,
 )
 
@@ -39,9 +36,3 @@ async def test_no_members_read_nothing() -> None:
     work = await RecordedWorkload().open_work(NO_SESSION, uuid.uuid4(), [])
 
     assert dict(work) == {}
-
-
-async def test_every_review_pool_is_empty_without_reading() -> None:
-    pools = await RecordedWorkload().review_pools(NO_SESSION, uuid.uuid4())
-
-    assert pools == ReviewPools(unassigned_reviews=0, disputes_pending=0, exceptions_pending=0)

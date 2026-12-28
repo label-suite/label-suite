@@ -19,7 +19,7 @@ export function TagListEditor({
   outputType,
   settings,
   onChange,
-  blocker,
+  messageAt,
 }: FieldEditorProps<TagListField>) {
   const { t } = useTranslation("taskNew");
   const [draft, setDraft] = useState("");
@@ -28,6 +28,7 @@ export function TagListEditor({
     ? raw.filter((tag): tag is string => typeof tag === "string")
     : [];
   const id = `${outputType}-${field.key}`;
+  const message = messageAt([field.key]);
 
   const commit = () => {
     const tag = draft.trim().replace(/,+$/, "").trim();
@@ -50,6 +51,8 @@ export function TagListEditor({
       required={field.required}
       hint={field.hint}
       hintId={`${id}-hint`}
+      id={id}
+      message={message}
     >
       <div className="flex min-h-11 flex-wrap items-start gap-1.5 rounded-(--radius-md) border border-input bg-card p-(--space-sm) focus-within:border-ring">
         {tags.map((tag, index) => (
@@ -77,13 +80,12 @@ export function TagListEditor({
           id={id}
           value={draft}
           placeholder={field.placeholder ?? undefined}
-          aria-describedby={field.hint === null ? undefined : `${id}-hint`}
           className="min-w-24 flex-1 bg-transparent py-0.5 text-(length:--text-caption) text-foreground outline-none"
           onChange={(event) => {
             setDraft(event.target.value);
           }}
           onKeyDown={onKeyDown}
-          {...invalidProps(blocker, [field.key])}
+          {...invalidProps(id, message, field.hint === null ? null : `${id}-hint`)}
         />
       </div>
     </FieldFrame>

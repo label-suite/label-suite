@@ -1,0 +1,74 @@
+{
+  "named": "{{label}}: {{value}}",
+  "clear": "Clear {{label}} filter",
+  "several": "{{first}} and {{rest}} more",
+  "between": "{{from}} to {{to}}",
+  "since": "From {{from}}",
+  "until": "Until {{to}}",
+  "pickStart": "Pick a start date",
+  "pickEnd": "Now pick an end date",
+  "previousMonth": "Previous month",
+  "nextMonth": "Next month",
+  "month": "{{name}} {{year}}",
+  "months": {
+    "1": "January",
+    "2": "February",
+    "3": "March",
+    "4": "April",
+    "5": "May",
+    "6": "June",
+    "7": "July",
+    "8": "August",
+    "9": "September",
+    "10": "October",
+    "11": "November",
+    "12": "December"
+  },
+  "weekdays": {
+    "0": "Su",
+    "1": "Mo",
+    "2": "Tu",
+    "3": "We",
+    "4": "Th",
+    "5": "Fr",
+    "6": "Sa"
+  },
+  "sort": "Sort",
+  "sortNamed": "Sort, {{sort}}",
+  "clickToSort": "Click to sort",
+  "sorted": "Sorted by {{label}}: {{direction}}",
+  "directions": {
+    "date": {
+      "asc": "oldest first",
+      "desc": "newest first"
+    },
+    "name": {
+      "asc": "fewest strokes first",
+      "desc": "most strokes first"
+    },
+    "text": {
+      "asc": "A to Z",
+      "desc": "Z to A"
+    },
+    "number": {
+      "asc": "low to high",
+      "desc": "high to low"
+    },
+    "rate": {
+      "asc": "low to high",
+      "desc": "high to low"
+    },
+    "duration": {
+      "asc": "shortest first",
+      "desc": "longest first"
+    },
+    "id": {
+      "asc": "low to high",
+      "desc": "high to low"
+    },
+    "severity": {
+      "asc": "least severe first",
+      "desc": "most severe first"
+    }
+  }
+}

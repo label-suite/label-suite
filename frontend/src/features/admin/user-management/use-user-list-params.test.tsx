@@ -302,4 +302,116 @@ describe("useUserListParams while typed text waits for the pause (issue #952)", 
     passThePause();
     expect(view.location()).toBe("/admin/user-management?limit=50");
   });
+
+  it("停頓之後接著打不掉字: a letter typed while the applied keyword reaches the URL stays", () => {
+    const view = typedAt("/admin/user-management?role=user&page=2", "li");
+    const { setText } = view.result.current;
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+      setText("lin");
+    });
+    expect(view.location()).toBe("/admin/user-management?role=user&q=li");
+    expect(view.result.current.text).toBe("lin");
+    passThePause();
+    expect(view.location()).toBe("/admin/user-management?role=user&q=lin");
+  });
+
+  it("a page correction that carries the box's text keeps what is typed after it", () => {
+    const view = typedAt("/admin/user-management?page=9", "li");
+    const { setPage, setText } = view.result.current;
+
+    act(() => {
+      setPage(1);
+      setText("lin");
+    });
+    expect(view.location()).toBe("/admin/user-management?q=li");
+    expect(view.result.current.text).toBe("lin");
+  });
+
+  it("keeps a letter typed right after a filter or the page size took the waiting text along", () => {
+    const view = typedAt("/admin/user-management", "l");
+
+    act(() => {
+      view.result.current.setStatus("active");
+      view.result.current.setText("li");
+    });
+    expect(view.location()).toBe("/admin/user-management?q=l&status=active");
+    expect(view.result.current.text).toBe("li");
+
+    act(() => {
+      view.result.current.setLimit(50);
+      view.result.current.setText("lin");
+    });
+    expect(view.location()).toBe("/admin/user-management?q=li&status=active&limit=50");
+    expect(view.result.current.text).toBe("lin");
+  });
+
+  it("keeps a letter typed right after the filters were cleared", () => {
+    const view = typedAt("/admin/user-management?q=old&role=user", "old");
+
+    act(() => {
+      view.result.current.clearFilters();
+      view.result.current.setText("n");
+    });
+    expect(view.location()).toBe("/admin/user-management");
+    expect(view.result.current.text).toBe("n");
+  });
+});
+
+describe("useUserListParams and an input method (page-url-params)", () => {
+  it("選字途中不寫進網址: another condition takes the settled text, and the chosen word is written once", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = renderAt("/admin/user-management?q=old");
+
+    act(() => {
+      view.result.current.composition.onCompositionStart();
+    });
+    act(() => {
+      view.result.current.setText("oldㄒㄧ");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS * 2);
+    });
+    act(() => {
+      view.result.current.setStatus("active");
+    });
+    expect(view.location()).toBe("/admin/user-management?q=old&status=active");
+    expect(view.result.current.text).toBe("oldㄒㄧ");
+
+    act(() => {
+      view.result.current.composition.onCompositionEnd({ currentTarget: { value: "old新" } });
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+    expect(view.visits.map((visit) => decodeURIComponent(visit))).toEqual([
+      "POP ?q=old",
+      "REPLACE ?q=old&status=active",
+      "REPLACE ?q=old新&status=active",
+    ]);
+  });
+});
+
+describe("useUserListParams and a keyboard that keeps an English word open", () => {
+  it("writes the word after the pause, though it is still open", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = renderAt("/admin/user-management");
+
+    act(() => {
+      view.result.current.composition.onCompositionStart();
+    });
+    act(() => {
+      view.result.current.composition.onCompositionUpdate({ data: "apple" });
+    });
+    act(() => {
+      view.result.current.setText("apple");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+
+    expect(view.location()).toBe("/admin/user-management?q=apple");
+    expect(view.result.current.text).toBe("apple");
+  });
 });

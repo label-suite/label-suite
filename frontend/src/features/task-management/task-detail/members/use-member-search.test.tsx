@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
+import { SESSION_REFRESH_URL, sessionCreatedResponse } from "@/test/session-fixtures";
 
 import { TASK_ID } from "../task-detail-fixtures.test-helper";
 import { envelope, memberError, memberUrl, searchItem } from "./member-fixtures.test-helper";
@@ -147,6 +148,19 @@ describe("useMemberSearch", () => {
 
     await waitFor(() => {
       expect(result.current.search.state.kind).toBe("results");
+    });
+  });
+
+  it("fails, and can be sent again, on a 401 while the sign-in is still good", async () => {
+    server.use(http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()));
+    handler(() => memberError(401, "AUTH_REQUIRED"));
+    const { result } = setup();
+    act(() => {
+      result.current.search.setKeyword("小明");
+    });
+
+    await waitFor(() => {
+      expect(result.current.search.state).toEqual({ kind: "failed" });
     });
   });
 

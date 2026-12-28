@@ -13,6 +13,9 @@ A feature registers a daily job in two places here, and nowhere else: its task m
 ``TASK_MODULES`` and one ``DailyJob`` in ``DAILY_JOBS``. The task is named by string, so
 this module never imports a business module. Every daily job takes no argument, is
 idempotent, sets ``ignore_result=True`` and ends within 300 seconds.
+
+A feature that stores which sign-in session something was done in registers a source in
+``SESSION_REFERENCE_SOURCES``, also by string, so the daily purge keeps those sessions.
 """
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app
@@ -22,7 +25,7 @@ from app.scheduler.beat import LabelSuiteScheduler
 from app.scheduler.jobs import DailyJob, build_beat_schedule
 from app.scheduler.observability import install_daily_job_log
 
-__all__ = ["DAILY_JOBS", "TASK_MODULES", "celery_app"]
+__all__ = ["DAILY_JOBS", "SESSION_REFERENCE_SOURCES", "TASK_MODULES", "celery_app"]
 
 TASK_MODULES = [
     "app.mail.tasks",
@@ -59,15 +62,37 @@ DAILY_JOBS: tuple[DailyJob, ...] = (
     ),
     DailyJob(name="fail_overdue_iaa_jobs", task="app.modules.task.tasks.fail_overdue_iaa_jobs"),
     DailyJob(
+        name="assign_all_waiting_reviews",
+        task="app.modules.task.tasks.assign_all_waiting_reviews",
+    ),
+    DailyJob(
+        name="requeue_stand_in_iaa_rounds",
+        task="app.modules.task.tasks.requeue_stand_in_iaa_rounds",
+    ),
+    DailyJob(
         name="sweep_orphan_dataset_files",
         task="app.modules.dataset.tasks.sweep_orphan_dataset_files",
     ),
+    DailyJob(
+        name="purge_unused_search_texts",
+        task="app.modules.task.tasks.purge_unused_search_texts",
+    ),
+    DailyJob(name="clean_up_task_exports", task="app.modules.task.tasks.clean_up_task_exports"),
 )
 """The daily jobs beat triggers at ``DAILY_JOBS_UTC_TIME``, in registration order."""
+
+SESSION_REFERENCE_SOURCES: tuple[str, ...] = (
+    "app.modules.task.service.history_session_references:HistorySessionReferences",
+)
+"""What may refer to a sign-in session; ``purge_login_sessions`` loads each and asks them all.
+
+Import-linter does not see these strings; ``tests/unit/test_worker_assembly.py`` loads them.
+"""
 
 _settings = load_settings(WorkerSettings)
 celery_app: LabelSuiteCelery = create_celery_app(_settings)
 celery_app.conf.include = TASK_MODULES
+celery_app.conf.session_reference_sources = SESSION_REFERENCE_SOURCES
 celery_app.conf.beat_schedule = build_beat_schedule(
     DAILY_JOBS, _settings.daily_jobs_utc_time, utc_now
 )

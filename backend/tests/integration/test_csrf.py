@@ -164,6 +164,21 @@ async def test_an_allowed_origin_may_send_the_task_create_headers(
     assert "*" not in allowed
 
 
+async def test_an_allowed_origin_may_send_the_expected_revision(client: httpx.AsyncClient) -> None:
+    """``updateTaskDataset`` sends ``X-Expected-Revision`` (#1200 api-contract)."""
+    headers = {
+        "Origin": ALLOWED_ORIGIN,
+        "Access-Control-Request-Method": "PUT",
+        "Access-Control-Request-Headers": "x-csrf-token,x-expected-revision",
+    }
+
+    response = await client.options("/api/v1/tasks/any/task-dataset", headers=headers)
+
+    assert response.status_code == 200
+    assert "x-expected-revision" in response.headers["Access-Control-Allow-Headers"].lower()
+    assert "*" not in response.headers["Access-Control-Allow-Headers"]
+
+
 async def test_an_unlisted_origin_gets_no_allow_origin(client: httpx.AsyncClient) -> None:
     response = await client.options("/api/v1/sessions", headers=_preflight("http://evil.example"))
 

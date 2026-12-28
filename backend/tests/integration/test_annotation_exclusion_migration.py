@@ -28,11 +28,11 @@ TABLE = "task_annotation_exclusion"
 COLUMNS = ["id", "assignment_id", "excluded_by_user_id", "excluded_at", "reason"]
 
 
-def test_the_revision_is_the_head_and_sits_on_the_dataset_revision() -> None:
+def test_the_revision_sits_on_the_dataset_revision() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(EXCLUSION_REVISION)
 
-    assert script.get_heads() == [EXCLUSION_REVISION]
+    assert len(script.get_heads()) == 1
     assert revision is not None
     assert revision.down_revision == DATASET_REVISION
 
@@ -113,6 +113,7 @@ async def test_stepping_down_with_an_exclusion_drops_only_the_table_and_up_resto
                 }
             ],
         )
+    await run_alembic(exclusion_engine, "downgrade", EXCLUSION_REVISION)
     async with exclusion_engine.connect() as conn:
         before = await conn.run_sync(_shapes)
 

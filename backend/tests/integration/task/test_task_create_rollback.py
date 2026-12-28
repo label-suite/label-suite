@@ -78,11 +78,16 @@ class SecondStageFails(UploadStorage):
 def failing(app: FastAPI, request: pytest.FixtureRequest) -> Iterator[str]:
     def service(http: Request, db: Annotated[AsyncSession, Depends(get_db)]) -> TaskCreateService:
         root = http.app.state.settings.upload_storage_root
+        datasets = http.app.state.dataset_import_service
         if request.param == "writing the rows":
             return TaskCreateService(
-                db, storage=UploadStorage(root), rules=RULES, requests=BrokenRepository(db)
+                db,
+                storage=UploadStorage(root),
+                rules=RULES,
+                requests=BrokenRepository(db),
+                datasets=datasets,
             )
-        return TaskCreateService(db, storage=SecondStageFails(root), rules=RULES)
+        return TaskCreateService(db, storage=SecondStageFails(root), rules=RULES, datasets=datasets)
 
     # nosemgrep: label-suite-test-dependency-overrides -- T6 a failing write or storage
     app.dependency_overrides[get_task_create_service] = service

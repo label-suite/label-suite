@@ -16,7 +16,11 @@ import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { isRecord } from "@/lib/type-guards";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+// Without it Node 26 cannot send the chosen file, and the save fails by itself.
+import "@/test/blob-stream";
+import { heldVariables } from "@/test/mutation-variables";
 import {
   CURRENT_PROFILE_URL,
   SPEC_PROFILE,
@@ -189,6 +193,54 @@ describe("avatar drafts", () => {
     },
   );
 
+  it.each([
+    ["saved", () => HttpResponse.json(profileBody())],
+    ["refused", () => profileErrorResponse("PERMISSION_DENIED", 403)],
+  ])(
+    "an answer to an earlier session of the same account changes nothing (%s)",
+    async (_, answer) => {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reached = 0;
+      server.use(
+        http.put(endpoint, async () => {
+          reached += 1;
+          await held;
+          return answer();
+        }),
+      );
+      const client = renderSection();
+      select(pngFile);
+      await userEvent.click(saveButton());
+      await waitFor(() => {
+        expect(reached).toBe(1);
+      });
+      // Still under way: nothing has failed by itself.
+      expect(screen.getByRole("button", { name: "載入中" })).toBeDisabled();
+      expect(screen.queryByRole("alert")).toBeNull();
+      const cancel = vi.spyOn(client, "cancelQueries");
+      const write = vi.spyOn(client, "setQueryData");
+
+      // The account signs in again: its id is the same, its session is not.
+      act(() => {
+        endSession(client);
+      });
+      release();
+      await waitFor(() => {
+        expect(heldVariables(client)).toEqual([]);
+        expect(saveButton()).toBeEnabled();
+      });
+
+      expect(cancel).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(notices).toEqual([]);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByTestId("avatar-preview").querySelector("img")).toBeInTheDocument();
+    },
+  );
+
   it("sends one file form with the text fields, preserves its draft on failure and retries", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
@@ -199,7 +251,7 @@ describe("avatar drafts", () => {
       ),
     );
     try {
-      renderSection();
+      const client = renderSection();
       await user.type(contactField(), "Contact");
       select(pngFile);
       const preview = screen.getByTestId("avatar-preview");
@@ -207,11 +259,15 @@ describe("avatar drafts", () => {
       select(null);
       await user.click(saveButton());
       expect(await screen.findByRole("alert")).toHaveTextContent(UNAVAILABLE);
+      await waitFor(() => {
+        expect(heldVariables(client)).toEqual([]);
+      });
       expect(preview.querySelector("img")?.src).toMatch(/^blob:/);
       expect(contactField()).toHaveValue("Contact");
       await user.click(saveButton());
       await waitFor(() => {
         expect(notices).toHaveLength(1);
+        expect(heldVariables(client)).toEqual([]);
       });
       const uploads = fetchSpy.mock.calls.filter(([, init]) => init?.method === "PUT");
       expect(uploads).toHaveLength(2);

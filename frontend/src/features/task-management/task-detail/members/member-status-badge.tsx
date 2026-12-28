@@ -8,6 +8,7 @@ const VARIANTS: Readonly<Record<TaskMemberDataStatus, BadgeVariant>> = {
   active: "role",
   disabled: "neutral",
   invited: "neutral",
+  invitation_expired: "neutral",
 };
 
 /** Props of {@link MemberStatusBadge}. */
@@ -16,7 +17,7 @@ export interface MemberStatusBadgeProps {
   status: TaskMemberDataStatus;
 }
 
-/** A row's status — 啟用, 停用 or 邀請中 — as a badge with its word (ui-design §元件樹 MemberStatusBadge). */
+/** A row's status — 啟用, 停用, 邀請中 or 邀請已過期 — as a badge with its word (ui-design §元件樹 MemberStatusBadge). */
 export function MemberStatusBadge({ status }: MemberStatusBadgeProps) {
   const { t } = useTranslation("taskDetail");
   return <Badge variant={VARIANTS[status]}>{t(`members.statuses.${status}`)}</Badge>;

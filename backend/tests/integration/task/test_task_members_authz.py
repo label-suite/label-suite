@@ -32,6 +32,7 @@ from tests.support.task_members import (
     memberships_path,
     overview,
     overview_path,
+    resend_path,
     search_path,
     status_path,
 )
@@ -104,6 +105,12 @@ async def _uninvite(
     return await browser.request("DELETE", invitation_path(task_id, invitation), csrf=csrf)
 
 
+async def _send_again(
+    browser: Browser, task_id: Any, target: TaskMembership, csrf: bool = True
+) -> httpx.Response:
+    return await browser.request("POST", resend_path(task_id, INVITATIONS[target.id]), csrf=csrf)
+
+
 INVITATIONS: dict[uuid.UUID, uuid.UUID] = {}
 """The pending invitation ``_target`` writes next to each target membership."""
 
@@ -118,6 +125,7 @@ ENDPOINTS: list[Endpoint] = [
     # No mail service in this app: an authorized invitation gets past the cell and stops
     # at the deployment check, which only the project leader can reach.
     Endpoint("invite", _invite, ok=409),
+    Endpoint("send again", _send_again, ok=409),
     Endpoint("uninvite", _uninvite, ok=204),
 ]
 """Every member endpoint, each with a valid call."""
@@ -257,7 +265,7 @@ async def test_a_reviewer_with_a_malformed_membership_id_still_gets_only_a_refus
 WRITES = [
     endpoint
     for endpoint in ENDPOINTS
-    if endpoint.name in {"add", "status", "remove", "invite", "uninvite"}
+    if endpoint.name in {"add", "status", "remove", "invite", "send again", "uninvite"}
 ]
 
 

@@ -16,9 +16,17 @@ import {
   DataTableRow,
 } from "./data-table";
 
-function Sample({ busy = false }: { busy?: boolean }) {
+/** Props of {@link Sample}. */
+interface SampleProps {
+  /** New rows are on the way. */
+  busy?: boolean;
+  /** The table has sortable heads. */
+  sortable?: boolean;
+}
+
+function Sample({ busy = false, sortable }: SampleProps) {
   return (
-    <DataTable label="使用者列表" busy={busy}>
+    <DataTable label="使用者列表" busy={busy} sortable={sortable}>
       <DataTableHeader>
         <DataTableRow>
           <DataTableHead>姓名</DataTableHead>
@@ -73,5 +81,27 @@ describe("DataTable", () => {
 
     rerender(<Sample busy />);
     expect(screen.getByRole("table")).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("keeps the head's look unless the table is sortable, and then changes the whole row", () => {
+    const HEAD =
+      "border-b border-border px-5 py-3 text-[11px] font-semibold tracking-[0.05em] whitespace-nowrap text-muted-foreground uppercase";
+    const TABLE =
+      "w-full min-w-160 border-collapse text-left text-(length:--text-caption) whitespace-nowrap";
+    const { rerender } = render(<Sample />);
+    expect(screen.getByRole("table").className).toBe(TABLE);
+    expect(screen.getAllByRole("columnheader")[0]?.className).toBe(HEAD);
+
+    rerender(<Sample sortable />);
+    expect(screen.getByRole("table")).toHaveClass(
+      ...TABLE.split(" "),
+      "[&_th]:h-10.5",
+      "[&_th]:py-1",
+      "[&_th]:text-(length:--text-meta)",
+      "[&_th]:tracking-normal",
+      "[&_th]:normal-case",
+      "[&_th]:bg-surface-subtle",
+    );
+    expect(screen.getAllByRole("columnheader")[0]?.className).toBe(HEAD);
   });
 });

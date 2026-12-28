@@ -1,0 +1,120 @@
+/* task-detail.dataset.css
+ * 任務詳情「基本資料」的資料集：已匯入的檔案列、欄位分類與個資審查、等待說明、
+ * 「下一步」卡片的缺答案說明（#1409）。只給 task-detail.html；task-new.html 用的 task-config.css 不改。
+ * 分類表沿用欄位預覽的 .inline-dataset-preview-title／-wrap、.inline-preview-table、.inline-preview-type-badge。
+ */
+
+/* 已匯入的檔案：灰底，和剛加進來的新檔案（綠底）一眼分得出來；它不是按鈕，滑過不變色。 */
+.upload-file-preview.is-imported,
+.upload-file-preview.is-imported:hover { border-color: var(--color-border); background: var(--color-slate-50); cursor: default; }
+.upload-file-preview.is-imported .upload-file-icon { color: var(--color-ink-muted); }
+.upload-file-preview.is-imported .upload-file-name { color: var(--color-ink); }
+
+/* 說明框：同本頁訊息框的語意色。 */
+.dsc-alert { display: flex; align-items: flex-start; gap: var(--space-sm); padding: 10px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.dsc-alert.is-info { border-color: var(--color-info-border); background: var(--color-info-bg); color: var(--color-info); }
+.dsc-alert.is-warning { flex-direction: column; gap: 2px; border-color: var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning); }
+.dsc-alert.is-error { border-color: var(--color-error-border); background: var(--color-error-bg); color: var(--color-error); font-size: 13px; }
+.dsc-icon { display: inline-flex; flex: none; }
+.dsc-alert .dsc-icon { margin-top: 3px; }
+#datasetNoneNote:not(:empty) { margin-bottom: var(--space-xs); }
+
+/* 等待說明：標題列下方，桌面靠右、手機靠左；沒有字時不佔位置。 */
+.dataset-upload-note { margin: 0; font-size: 13px; color: var(--color-ink); text-align: right; }
+.dataset-upload-note:not(:empty) { margin-bottom: var(--space-sm); }
+
+/* 欄位分類：看自己的寬度，不滿 640px 時一欄一塊。 */
+.dataset-classification { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; padding-top: var(--space-md); border-top: 1px solid var(--color-border); }
+.dataset-classification.hidden { display: none; }
+.dataset-classification > div:empty { display: none; }
+.dataset-classification h3, .dataset-classification h4 { margin: 0; }
+.dsc-hint { display: block; margin: 0; font-size: 12px; line-height: 1.5; color: var(--color-ink-muted); }
+#dscNewFilesOnly { margin-top: var(--space-sm); }
+#dscNotes:not(:empty) { margin-top: var(--space-md); }
+.dsc-wrap { overflow-wrap: anywhere; }
+
+.dsc-files { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.dsc-file { display: flex; flex-direction: column; gap: 2px; max-width: 100%; min-width: 0; padding: var(--space-sm) 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-white); text-align: left; cursor: pointer; }
+.dsc-file[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft-bg); }
+.dsc-file-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--color-ink); }
+.dsc-file-status { font-size: 12px; color: var(--color-error); }
+.dsc-file[data-complete="true"] .dsc-file-status { color: var(--color-success); }
+
+.dsc-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.dsc-counts { margin: 0; font-size: 13px; color: var(--color-ink-muted); }
+.dsc-counts strong { font-weight: 600; color: var(--color-ink); }
+.dsc-counts .dsc-open, .dsc-counts .dsc-open strong { font-weight: 600; color: var(--color-error); }
+.dsc-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.dataset-classification .mini-btn { height: auto; min-height: 30px; padding: 4px 10px; white-space: normal; text-align: left; }
+.dataset-classification .mini-btn[aria-disabled="true"] { border-color: var(--color-border); color: var(--color-ink-muted); opacity: 0.6; cursor: not-allowed; }
+.dsc-file:focus-visible, .dsc-view-btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+
+.dsc-table { table-layout: fixed; }
+.dsc-table thead th:nth-child(1) { width: 21%; }
+.dsc-table thead th:nth-child(3) { width: 18%; }
+.dsc-table thead th:nth-child(4) { width: 29%; }
+.dsc-table tbody th, .dsc-table tbody td { max-width: none; padding: 8px 12px; border-bottom: 1px solid var(--color-border); background: transparent; vertical-align: top; text-align: left; white-space: normal; overflow: visible; overflow-wrap: anywhere; font-size: 13px; font-weight: 400; color: var(--color-ink); }
+.dsc-table tbody tr:last-child > * { border-bottom: none; }
+.dsc-table tbody tr.is-unclassified > *, .dsc-table tbody tr.is-unclassified:hover > * { background: var(--color-error-bg); }
+.dsc-col-name { margin-right: 6px; font-weight: 600; }
+.dsc-first { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--color-ink-muted); }
+.dsc-view-btn { margin-top: 2px; padding: 2px 0; border: none; background: none; font-size: 12px; font-weight: 600; color: var(--color-primary-strong); cursor: pointer; }
+.dsc-view-btn:hover { text-decoration: underline; }
+.dsc-kind { width: 100%; max-width: none; padding: 6px 8px; }
+.dsc-kind.error { border-color: var(--color-error); }
+.dsc-table .dsc-hint { margin-top: 4px; }
+.dsc-block-label { display: none; }
+@container (max-width: 639px) {
+  .dsc-table, .dsc-table tbody { display: block; }
+  .dsc-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dsc-table tbody tr { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-bottom: 1px solid var(--color-border); }
+  .dsc-table tbody tr:last-child { border-bottom: none; }
+  .dsc-table tbody tr.is-unclassified { background: var(--color-error-bg); }
+  .dsc-table tbody tr > th, .dsc-table tbody tr > td { display: block; padding: 0; border-bottom: none; }
+  .dsc-block-label { display: inline; margin-right: 8px; font-size: 12px; color: var(--color-ink-muted); }
+  .dsc-kind { margin-top: 4px; }
+  .dsc-actions { flex-direction: column; align-items: flex-start; }
+}
+#dscTable { position: relative; }
+
+.dsc-review { display: flex; flex-direction: column; gap: var(--space-sm); }
+.dsc-review-title { font-size: 14px; font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
+.dsc-review-box { display: flex; flex-direction: column; gap: var(--space-md); padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-slate-50); }
+.dsc-outcome { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.dsc-outcome legend { margin-bottom: 6px; padding: 0; }
+.dsc-radio { display: flex; align-items: flex-start; gap: var(--space-sm); font-size: 14px; line-height: 1.5; color: var(--color-ink); cursor: pointer; }
+.dsc-radio input { flex: none; margin: 4px 0 0; accent-color: var(--color-primary); }
+html[data-theme="dark"] .dsc-radio input { color-scheme: dark; }
+.dsc-field { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.dsc-field > .upload-file-preview { width: 100%; margin-top: 4px; }
+.dsc-required { margin-left: 2px; color: var(--color-error); }
+.dsc-rejected { font-size: 12px; color: var(--color-error); overflow-wrap: anywhere; }
+
+/* 「下一步」卡片：測試集缺答案，在按鈕之下、條件清單之上。 */
+#nextStepAlert:empty { display: none; }
+.dsc-missing { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--color-ink); }
+.dsc-missing p, .dsc-missing ul { margin: 0; }
+.dsc-missing .dsc-missing-title { font-size: 14px; font-weight: 600; color: var(--color-error); }
+.dsc-missing ul { display: flex; flex-direction: column; gap: 4px; padding: 0; list-style: none; }
+.dsc-missing li { display: flex; align-items: baseline; gap: 0 var(--space-md); }
+.dsc-missing-file { flex: none; font-weight: 500; }
+.dsc-missing-rows { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+/* 清單標題那一塊：窄的時候在來源列的框內換行，不超出去（引擎的樣式和凍結頁共用，只在這一頁補）。 */
+.inline-preview-source-bar > .inline-list-title-block { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
+.inline-list-title-block label { flex-wrap: wrap; max-width: 100%; }
+.inline-list-title-select { min-width: 0; max-width: min(280px, 100%); }
+
+/* 抽樣設定的檢視狀態：只有 1 位標記員的說明寫在數字下方（#1405）。 */
+#minAnnotatorsViewNote { display: block; }
+
+/* 「套用」的通知有第二句時另起一行。 */
+#toastMsg { min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .dataset-upload-note { text-align: left; }
+  .dsc-files { flex-direction: column; }
+}
+@media (max-width: 640px) {
+  .dsc-missing li { flex-direction: column; }
+}

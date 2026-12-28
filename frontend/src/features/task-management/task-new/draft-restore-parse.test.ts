@@ -12,7 +12,7 @@ import { parseSavedDraft } from "./draft-restore-parse";
 function saved(): Record<string, unknown> {
   return {
     draft: {
-      step: 3,
+      step: "startup",
       taskName: "情感分類",
       categoryKeys: ["classification"],
       inputTypeKey: "single_item",
@@ -32,6 +32,22 @@ function saved(): Record<string, unknown> {
       itemNames: [],
       itemNamesBasis: null,
       prefill: { basis: "basis-1" },
+      classification: {
+        files: [
+          {
+            kinds: new Map([
+              ["text", "public"],
+              ["name", "other"],
+            ]),
+            outcome: "sensitive_fields_protected",
+            basis: "逐筆抽查過",
+            evidence: 0,
+          },
+          null,
+        ],
+        sourceChanged: false,
+        revertedTitle: "name",
+      },
     },
     startup: { samplingRaw: "13", edited: true, prefilled: 12, isolationEnabled: false },
     guidelines: {
@@ -57,7 +73,7 @@ describe("parseSavedDraft", () => {
     const parsed = parseSavedDraft(saved());
 
     expect(parsed?.choices).toMatchObject({
-      step: 3,
+      step: "startup",
       taskName: "情感分類",
       sourcePath: ["items", 0],
       listTitle: { field: "text", stale: false },
@@ -78,6 +94,42 @@ describe("parseSavedDraft", () => {
     });
     expect(parsed?.attempt).toEqual({ key: "key-1", expectedAccountId: "account-a" });
   });
+
+  it("reads each file's classification and review back, an untouched file as nothing", () => {
+    const parsed = parseSavedDraft(saved())?.choices.classification;
+
+    expect(parsed?.files[0]?.kinds.get("name")).toBe("other");
+    expect(parsed?.files[0]).toMatchObject({
+      outcome: "sensitive_fields_protected",
+      basis: "逐筆抽查過",
+      evidence: 0,
+    });
+    expect(parsed?.files[1]).toBeNull();
+    expect(parsed).toMatchObject({ sourceChanged: false, revertedTitle: "name" });
+  });
+
+  it.each([
+    [1, "basicInfo"],
+    [2, "classification"],
+    [3, "classification"],
+    [4, "classification"],
+  ])(
+    "還原更新前畫面留下的內容: step %i of the four-step page comes back on %s, unclassified",
+    (step, name) => {
+      const { draft, ...rest } = saved();
+      const choices: Record<string, unknown> = {
+        ...(draft as Record<string, unknown>),
+        step,
+        classification: undefined,
+      };
+
+      const parsed = parseSavedDraft({ ...rest, draft: choices })?.choices;
+
+      expect(parsed?.step).toBe(name);
+      expect(parsed?.taskName).toBe("情感分類");
+      expect(parsed?.classification.files).toEqual([]);
+    },
+  );
 
   it("takes back the empty parts a fresh page has", () => {
     const fresh = with_(["draft", "sourcePath"], null);
@@ -108,6 +160,18 @@ describe("parseSavedDraft", () => {
     ["the attempt", ["attempt"], null],
     ["the draft", ["draft"], []],
     ["the step", ["draft", "step"], 5],
+    ["the step's name", ["draft", "step"], "review"],
+    ["the classification", ["draft", "classification"], undefined],
+    ["the classified files", ["draft", "classification", "files"], {}],
+    ["one file's classification", ["draft", "classification", "files", 0], 1],
+    ["a file's kinds", ["draft", "classification", "files", 0, "kinds"], {}],
+    ["a kind", ["draft", "classification", "files", 0, "kinds"], new Map([["text", "secret"]])],
+    ["a kind's column", ["draft", "classification", "files", 0, "kinds"], new Map([[1, "public"]])],
+    ["the review's result", ["draft", "classification", "files", 0, "outcome"], "fine"],
+    ["the review's basis", ["draft", "classification", "files", 0, "basis"], null],
+    ["the review's document", ["draft", "classification", "files", 0, "evidence"], "a.pdf"],
+    ["the changed source's note", ["draft", "classification", "sourceChanged"], 1],
+    ["the list title's column", ["draft", "classification", "revertedTitle"], 1],
     ["the task name", ["draft", "taskName"], 1],
     ["the categories", ["draft", "categoryKeys"], [1]],
     ["the input type", ["draft", "inputTypeKey"], 3],
@@ -160,7 +224,7 @@ describe("parseSavedDraft", () => {
     ["the item names' basis", ["draft", "itemNamesBasis"], 1],
     ["the prefill", ["draft", "prefill"], null],
     ["the prefill's basis", ["draft", "prefill", "basis"], 1],
-    ["step three", ["startup"], null],
+    ["the startup settings", ["startup"], null],
     ["the count", ["startup", "samplingRaw"], 13],
     ["whether it was edited", ["startup", "edited"], "yes"],
     ["data isolation", ["startup", "isolationEnabled"], 1],

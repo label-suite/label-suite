@@ -9,6 +9,7 @@ import { arriveAt, findSameTab, openOrSwitch, type Arrival, type OpenOutcome } f
 import {
   displayFor,
   findTab,
+  taskIdFor,
   withActive,
   withFresh,
   type ModelContext,
@@ -43,6 +44,12 @@ export interface ReconcileInput {
    * path is the page's own (第 4 條).
    */
   sidebarLink?: boolean;
+  /**
+   * The tab the history entry arrived at belongs to; null or left out when it
+   * is not known. It counts only for Back and Forward (tab-history-back
+   * system-design §判斷).
+   */
+  entryTabId?: string | null;
 }
 
 /** What to do. */
@@ -134,11 +141,28 @@ function withinActivePath(
 }
 
 /**
+ * Whether Back or Forward arrived at an entry known not to be the active
+ * tab's. The shell handles such an entry before the router hears of it; this
+ * is the second line, which keeps the tab from being rewritten.
+ */
+function entersOthersHistory({
+  state,
+  arrival,
+  navigationType,
+  singleTab,
+  entryTabId = null,
+}: ReconcileInput): boolean {
+  if (navigationType !== "POP" || singleTab === true || entryTabId === null) return false;
+  return !ownsEntry(state, arrival.url, entryTabId);
+}
+
+/**
  * Decides one location change (design D3, rows in order):
  * 1. the first judgement of this mount, or no active tab: the open rule;
  * 2. the tab layer's own navigation: mark that tab active;
  * 3. the active tab's page with another query, unless a sidebar link was
- *    followed: update it, or switch on a clash;
+ *    followed: update it, or switch on a clash; but Back or Forward to an
+ *    entry the active tab does not own goes back to the active tab;
  * 4. a POP to another page: go back to the active tab;
  * 5. anything else: the open rule.
  */
@@ -163,6 +187,9 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
   if (arrival.url === active.url) {
     return { action: "none", state, navigateTo: null, notice: null };
   }
+  if (entersOthersHistory(input)) {
+    return { action: "redirect", state, navigateTo: active.url, notice: null };
+  }
   if (staysOnPage(active, arrival) && input.sidebarLink !== true) {
     return withinActivePath(input, active.id, context);
   }
@@ -171,4 +198,90 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
     return { action: "redirect", state, navigateTo: active.url, notice: null };
   }
   return fromOpen(openOrSwitch(state, arrival, context, options), true);
+}
+
+/**
+ * Whether the location is `tab`'s own page with, at most, another view: the
+ * same identity when it is told apart by named params, and the same path and
+ * task otherwise. The task is read from both addresses; a route parameter is
+ * the same on the same path.
+ */
+function isOwnPage(tab: WorkspaceTab, { url, declaration, params }: Arrival): boolean {
+  if (typeof declaration.identity !== "string") return isSameParamsTab(tab, declaration, url);
+  return (
+    pathOf(url) === pathOf(tab.url) &&
+    taskIdFor(declaration, params, url) === taskIdFor(declaration, params, tab.url)
+  );
+}
+
+/**
+ * Whether Back or Forward may take the active tab to the entry at `url`, which
+ * belongs to tab `entryTabId` (tab-history-back system-design §規則): the
+ * entry is the active tab's own, and no other tab stands at that view state
+ * now. An entry nobody is known to own is not its own. At the active tab's own
+ * address there is nothing to change, and without an active tab the open rule
+ * decides.
+ */
+export function ownsEntry(
+  state: WorkspaceTabsState,
+  url: string,
+  entryTabId: string | null,
+): boolean {
+  const active = findTab(state, state.activeId);
+  if (active === undefined || active.url === url) return true;
+  return (
+    entryTabId === active.id && findSameTab(state, active.display, url, active.id) === undefined
+  );
+}
+
+/** What {@link pageStays} reads. */
+export interface PageStaysInput {
+  /** The tabs, which may not have taken the new location yet. */
+  state: WorkspaceTabsState;
+  /** The location now, with its declaration and params. */
+  arrival: Arrival;
+  /**
+   * The tab the page on screen belongs to since the last judgement; null
+   * while the tab layer still has to navigate itself.
+   */
+  pageTabId: string | null;
+  /** The location was reached by a plain click on a sidebar link. */
+  sidebarLink: boolean;
+  /** How the location was reached. */
+  navigationType: NavigationKind;
+}
+
+/**
+ * Whether the page may be drawn at this location, judged or not
+ * (list-page-stays-mounted system-design §一條規則). At the active tab's own
+ * address it always may. At another one it stays only when reconcileLocation
+ * is sure to do no more than rewrite the tab the page belongs to: the same
+ * tab, path and task, no other tab open at that view state, no sidebar link,
+ * and no blocked screen, which has to be checked anew. A page told apart by
+ * named params (workspace-tab-content design D1) keeps its blocked screen while it
+ * replaces its own address: refused at the next item, it goes back to the one
+ * it came from, which is not a person asking again.
+ */
+export function pageStays({
+  state,
+  arrival,
+  pageTabId,
+  sidebarLink,
+  navigationType,
+}: PageStaysInput): boolean {
+  const { url, declaration } = arrival;
+  const active = findTab(state, state.activeId);
+  if (active === undefined) return false;
+  if (active.url === url) return true;
+  if (pageTabId !== active.id || sidebarLink) return false;
+  const blocked = state.blockedIds.includes(active.id);
+  if (typeof declaration.identity !== "string") {
+    const asked = blocked && navigationType !== "REPLACE";
+    return !asked && isOwnPage(active, arrival);
+  }
+  return (
+    !blocked &&
+    isOwnPage(active, arrival) &&
+    findSameTab(state, displayFor(declaration, url), url, active.id) === undefined
+  );
 }

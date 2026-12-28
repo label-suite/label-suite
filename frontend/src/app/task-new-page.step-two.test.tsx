@@ -1,7 +1,7 @@
 /**
- * Step two through the real router, guards and shell (spec task-creation
- * 「第二步的設定在換步與切換頁籤時保留」; spec task-label-config
- * 「新增一種輸出類型不必改流程」「第二步分成標記設定與標記預覽兩塊」).
+ * The label settings through the real router, guards and shell (spec task-creation
+ * 「標記設定檔的設定在換步、切換頁籤與重新整理時保留」; spec task-label-config
+ * 「新增一種輸出類型不必改流程」「標記設定檔分成標記設定與標記預覽兩塊」).
  */
 import { act, screen, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
@@ -17,6 +17,7 @@ import {
   optionsBody,
   optionsHandler,
 } from "@/features/task-management/task-new/task-new-fixtures.test-helper";
+import { passClassification } from "@/features/task-management/task-new/task-new-host.test-helper";
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 import { i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
@@ -48,6 +49,7 @@ async function reachStepTwo(user: UserEvent, category: string, types: string[]) 
   for (const type of types) await user.click(screen.getByRole(kind, { name: type }));
   await user.click(screen.getByRole("radio", { name: "單一項目" }));
   await user.click(screen.getByRole("button", { name: "下一步" }));
+  await passClassification(user);
   return screen.findByRole("heading", { level: 2, name: "標記設定檔" });
 }
 
@@ -83,8 +85,8 @@ function withSentimentScore(): TaskCreationOptionsData {
   };
 }
 
-describe("TaskNewPage step two", () => {
-  it("切回頁籤還原第二步的設定: back from the dashboard on step two, settings kept, trial marks gone", async () => {
+describe("TaskNewPage label settings", () => {
+  it("切回頁籤還原標記設定檔的設定: back from the dashboard on the label settings, settings kept, trial marks gone", async () => {
     const user = userEvent.setup();
     openAt(NEW_PATH);
     await reachStepTwo(user, "分類", ["單一標籤"]);
@@ -111,7 +113,7 @@ describe("TaskNewPage step two", () => {
     expect(tabNames()).toEqual(["新增任務", "儀表板"]);
   });
 
-  it("[03-02-S143] (screen half) offers a new output type from the options, with its panel and slider, still four steps", async () => {
+  it("[03-02-S143] (screen half) offers a new output type from the options, with its panel and slider, still five steps", async () => {
     server.use(optionsHandler(() => HttpResponse.json(optionsBody(withSentimentScore()))));
     const user = userEvent.setup();
     openAt(NEW_PATH);
@@ -129,7 +131,7 @@ describe("TaskNewPage step two", () => {
     const steps = within(screen.getByRole("list", { name: "建立步驟" }))
       .getAllByRole("listitem")
       .filter((item) => item.getAttribute("aria-hidden") !== "true");
-    expect(steps).toHaveLength(4);
+    expect(steps).toHaveLength(5);
   });
 
   it.each([
@@ -140,7 +142,7 @@ describe("TaskNewPage step two", () => {
     ["關係識別", "序列", ["關係識別"], "relation_triples"],
     ["自由文字", "生成", ["自由文字"], "free_text"],
   ])(
-    "[03-02-S214] %s reaches step two with its panel and preview, and the defaults let Next go",
+    "[03-02-S214] %s reaches the label settings with its panel and preview, and the defaults let Next go",
     async (_name, category, types, preview) => {
       const user = userEvent.setup();
       openAt(NEW_PATH);
@@ -183,7 +185,7 @@ describe("TaskNewPage step two", () => {
     },
   );
 
-  it("切回頁籤還原第二步的設定 (設定內容區): the draft and its unsaved state stay, the bypass tick is cleared", async () => {
+  it("切回頁籤還原標記設定檔的設定 (設定內容區): the draft and its unsaved state stay, the bypass tick is cleared", async () => {
     const user = userEvent.setup();
     openAt(NEW_PATH);
     await reachStepTwo(user, "分類", ["單一標籤"]);

@@ -14,7 +14,9 @@ from collections.abc import Mapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authz import AccessGrant
+from app.core.clock import Clock, utc_now
 from app.core.errors import NotFoundError
+from app.modules.task.invitation_validity import sent_after
 from app.modules.task.repository import (
     MemberRow,
     ReviewRosterRepository,
@@ -39,6 +41,7 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service import member_directory, workload
 from app.modules.task.service.member_directory import MemberAccount
+from app.modules.task.service.ready_roster import assignable, ready_roster
 from app.modules.task.service.workload import OpenWork
 
 __all__ = ["TaskMemberReads", "is_last_leader", "member_data"]
@@ -95,10 +98,12 @@ class TaskMemberReads:
     Args:
         db: The request's session.
         mail_configured: Whether the deployment can send invitations.
+        clock: The time the invitations are judged at; read once per read of the list.
     """
 
-    def __init__(self, db: AsyncSession, *, mail_configured: bool) -> None:
+    def __init__(self, db: AsyncSession, *, mail_configured: bool, clock: Clock = utc_now) -> None:
         self._db = db
+        self._clock = clock
         self._mail_configured = mail_configured
         self._memberships = TaskMembershipRepository(db)
         self._rosters = ReviewRosterRepository(db)
@@ -118,7 +123,9 @@ class TaskMemberReads:
             Exception: Whatever a read raises, unchanged.
         """
         task_id = await self._open_task(grant)
-        page = await self._memberships.page_members(task_id, limit, offset)
+        page = await self._memberships.page_members(
+            task_id, limit, offset, sent_after(self._clock())
+        )
         reviewers = await self._rosters.effective(task_id)
         people = {r.user_id for r in page.rows if r.user_id is not None}
         people.update(r.user_id for r in reviewers)
@@ -214,9 +221,8 @@ class TaskMemberReads:
             )
         reviewer_short = False
         if row.task_role == "reviewer" and row.status == "active":
-            roster = [r for r in await self._rosters.effective(task_id) if r.selected]
-            plain = [r.membership_id for r in roster if not r.arbiter]
-            reviewer_short = plain == [row.id]
+            ready = assignable(await self._db.run_sync(ready_roster, task_id))
+            reviewer_short = not any(reviewer.membership_id != row.id for reviewer in ready)
         return TaskMembershipImpactData(
             open_annotations=work.open_annotations,
             pending_reviews=work.pending_reviews,

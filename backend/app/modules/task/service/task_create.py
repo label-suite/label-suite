@@ -14,8 +14,10 @@ Two sends of one creation that both find no record race to the unique key of
 ``(user_id, idempotency_key)``: the loser's write fails, it undoes its own batch and reads
 the winner's record. Creating a task writes no audit event; sealing its dataset does.
 
-With source files, ``create`` reads and checks them after the replay check, with no
-transaction open, then writes, seals and binds the dataset in the task's own transaction.
+The source files are read and checked after the replay check, with no transaction open, and
+the dataset is written, sealed and bound in the task's own transaction. A creation without a
+dataset is refused, but only after that check: a task made before every task had one is still
+recognised.
 """
 
 import uuid
@@ -38,20 +40,13 @@ from app.core.upload_storage import (
     UploadStorage,
 )
 from app.modules.dataset.service import (
-    ColumnNeeds,
     DatasetImportRefusedError,
     DatasetImportService,
     DatasetProblem,
-    FileClassification,
-    FilePlan,
-    FileReview,
     ImportContext,
     ImportPlan,
-    NamedColumn,
-    NestedFields,
     PreparedImport,
     StoredFiles,
-    UploadedFile,
     sealed_version,
     version_item_count,
 )
@@ -63,12 +58,18 @@ from app.modules.task.guideline_attachments import (
 from app.modules.task.models import TaskCreationRequest
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
-from app.modules.task.repository import TaskCreationRepository
+from app.modules.task.repository import TaskCreationRepository, TaskSettingsRepository
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     TaskCreateAttachment,
     TaskCreateDatasetFile,
     TaskCreateFields,
+)
+from app.modules.task.service.dataset_import_plan import (
+    column_needs,
+    dataset_problems,
+    file_plans,
+    uploads,
 )
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.task_create_files import (
@@ -89,7 +90,6 @@ from app.modules.task.task_create_rules import (
 from app.modules.task.task_dataset_rules import (
     check_dataset_parts,
     is_dataset_sent,
-    request_path,
     used_columns,
 )
 
@@ -106,45 +106,21 @@ def _invalid(problems: Sequence[CreateProblem]) -> TaskCreateInvalidError:
     return TaskCreateInvalidError(errors=problem_details(problems))
 
 
-def _uploads(files: Sequence[TaskCreateDatasetFile]) -> list[UploadedFile]:
-    return [UploadedFile(f.filename, f.stream, f.byte_size, f.sha256) for f in files]
-
-
 def _plan(fields: TaskCreateFields) -> ImportPlan:
-    """Turn what the request declares into an import, without a word about the task's kind."""
     assert fields.dataset is not None  # noqa: S101 - check_dataset_parts has passed
-    used = used_columns(fields)
-    needs = ColumnNeeds(
-        existing=tuple(NamedColumn(use.path, use.name) for use in used.columns),
-        nested=None
-        if used.thread is None
-        else NestedFields(
-            used.thread, tuple(NamedColumn(use.path, use.name) for use in used.thread_fields)
-        ),
-        public=used.public,
-        filled=used.filled,
+    used = used_columns(
+        fields.field_roles, fields.list_title, fields.thread_fields, prefix=("payload",)
     )
-    files = tuple(
-        FilePlan(
-            FileClassification(
-                public=tuple(file.classification.public),
-                answer=tuple(file.classification.answer),
-                split=tuple(file.classification.split),
-                other=tuple(file.classification.other),
-            ),
-            FileReview(file.review.outcome, file.review.basis),
-            file.review.evidence_index,
-        )
-        for file in fields.dataset.files
+    return ImportPlan(
+        tuple(fields.row_source), file_plans(fields.dataset.files), column_needs(used)
     )
-    return ImportPlan(tuple(fields.row_source), files, needs)
 
 
 def _dataset_problems(
     problems: Sequence[DatasetProblem], fields: TaskCreateFields, item_count: int | None = None
 ) -> list[CreateProblem]:
     """Return an import's problems at their places in the request, with the sample's."""
-    found = [CreateProblem(request_path(problem.path), problem.code) for problem in problems]
+    found = dataset_problems(problems)
     if item_count is not None and fields.sampling_value >= item_count:
         whole = sum(1 for problem in found if len(problem.path) == 1)
         found.insert(whole, CreateProblem(("payload", "samplingValue"), "out_of_range"))
@@ -158,8 +134,8 @@ class TaskCreateService:
         db: The async session of the current request.
         storage: The private upload storage the attachments go to.
         rules: The creation options and declarations a new request is checked against.
+        datasets: Takes in the dataset of a request.
         requests: The data access; a repository over ``db`` when omitted.
-        datasets: Takes in the dataset a request may hold; without it such a request fails.
         replay_window: How long a creation's ``Idempotency-Key`` replays it.
         clock: Where the current time comes from; read once per creation.
     """
@@ -170,8 +146,8 @@ class TaskCreateService:
         *,
         storage: UploadStorage,
         rules: TaskCreateRules,
+        datasets: DatasetImportService,
         requests: TaskCreationRepository | None = None,
-        datasets: DatasetImportService | None = None,
         replay_window: timedelta = CREATE_REPLAY_WINDOW,
         clock: Clock = utc_now,
     ) -> None:
@@ -197,10 +173,9 @@ class TaskCreateService:
 
         The caller was authorized for this request, replays included. Side effects on a
         new creation: five rows committed (task, configuration and guideline version 1,
-        the caller's active project-leader membership, the replay record) and the
-        attachments kept in the upload storage under the task's guideline scope. With a
-        dataset, its rows, a sealed first version bound to the task, one audit record and
-        its files are part of the same creation: all of it holds, or none.
+        the caller's active project-leader membership, the replay record), the dataset's
+        rows with a sealed first version bound to the task, one audit record, and the
+        attachments and the dataset's files kept in the upload storage: all of it, or none.
 
         Args:
             principal: The caller; becomes the creator and project leader.
@@ -216,14 +191,14 @@ class TaskCreateService:
 
         Raises:
             TaskCreateConflictError: This key made a task of other content within the window.
-            TaskCreateInvalidError: A new request breaks a rule or a file cannot be used.
+            TaskCreateInvalidError: A new request breaks a rule, has no whole dataset, or a
+                file cannot be used.
             UploadStorageError, sqlalchemy.exc.SQLAlchemyError: Storing, writing or committing
                 failed; nothing is kept, except the files when the result is unknown.
         """
         now = self._clock()
         parts = RequestFiles(attachments, dataset_files, review_evidence)
-        has_dataset = is_dataset_sent(fields, dataset_files, review_evidence)
-        digest = self._digest(principal.user_id, key, fields, parts, has_dataset)
+        digest = self._digest(principal.user_id, key, fields, parts)
         try:
             record = await self._requests.find_request(principal.user_id, key)
             replaced = record.id if record is not None else None
@@ -233,11 +208,10 @@ class TaskCreateService:
             await self._db.rollback()
         if replay is not None:
             return replay
-        plan = self._check(fields, parts, has_dataset)
-        prepared = await self._prepare(fields, parts, plan) if plan is not None else None
-        count = None if prepared is None else prepared.item_count
-        new = NewTask(principal, key, digest, fields, count, now)
+        prepared = await self._prepare(fields, parts, self._check(fields, parts))
+        count, order = prepared.item_count, prepared.public_columns
         try:
+            new = NewTask(principal, key, digest, fields, count, order, now)
             return await self._write(new, parts, prepared, replaced)
         except IntegrityError as exc:
             if exc.connection_invalidated:
@@ -247,13 +221,7 @@ class TaskCreateService:
                 raise
             return replay
         finally:
-            if prepared is not None:
-                prepared.close()
-
-    def _imports(self) -> DatasetImportService:
-        if self._datasets is None:
-            raise RuntimeError("dataset_import_service_missing")
-        return self._datasets
+            prepared.close()
 
     def _digest(
         self,
@@ -261,35 +229,30 @@ class TaskCreateService:
         key: uuid.UUID,
         fields: TaskCreateFields,
         parts: RequestFiles,
-        has_dataset: bool,
     ) -> str:
-        """Return the digest that recognises this request; keyed when it covers a dataset."""
-        if not has_dataset:
+        """Return the digest that recognises this request; keyed when it covers a dataset.
+
+        Without one it is the digest stored before datasets could be sent.
+        """
+        if not is_dataset_sent(fields, parts.sources, parts.evidence):
             return request_digest(fields, parts.attachments)
         content = request_content(fields, parts.attachments, parts.sources, parts.evidence)
-        return self._imports().request_digest(user_id, str(key), content)
+        return self._datasets.request_digest(user_id, str(key), content)
 
-    def _check(
-        self, fields: TaskCreateFields, parts: RequestFiles, has_dataset: bool
-    ) -> ImportPlan | None:
-        """Check all that needs no file content; return the import to do, if any.
+    def _check(self, fields: TaskCreateFields, parts: RequestFiles) -> ImportPlan:
+        """Check all that needs no file content; return the import to do.
 
         Raises:
             TaskCreateInvalidError: With every problem found.
         """
-        problems = check_task_create(
-            fields, parts.attachments, self._rules, has_dataset=has_dataset
-        )
-        if not has_dataset:
-            if problems:
-                raise _invalid(problems)
-            return None
-        dataset = check_dataset_parts(fields, parts.sources, parts.evidence)
-        plan = None
-        if not any(problem.code == "incomplete_dataset" for problem in dataset):
-            plan = _plan(fields)
-            found = self._imports().check(_uploads(parts.sources), _uploads(parts.evidence), plan)
-            dataset += _dataset_problems(found, fields)
+        problems = check_task_create(fields, parts.attachments, self._rules)
+        declared = 0 if fields.dataset is None else len(fields.dataset.files)
+        dataset = check_dataset_parts(declared, parts.sources, parts.evidence)
+        if any(problem.code == "incomplete_dataset" for problem in dataset):
+            raise _invalid([*problems, *dataset])
+        plan = _plan(fields)
+        found = self._datasets.check(uploads(parts.sources), uploads(parts.evidence), plan)
+        dataset += _dataset_problems(found, fields)
         if problems or dataset:
             raise _invalid([*problems, *dataset])
         return plan
@@ -305,7 +268,7 @@ class TaskCreateService:
         """
         problems: list[CreateProblem] = []
         try:
-            prepared = await self._imports().prepare(_uploads(parts.sources), plan)
+            prepared = await self._datasets.prepare(uploads(parts.sources), plan)
         except DatasetImportRefusedError as error:
             problems = _dataset_problems(error.problems, fields, error.item_count)
         if problems:
@@ -341,11 +304,11 @@ class TaskCreateService:
         self,
         new: NewTask,
         parts: RequestFiles,
-        prepared: PreparedImport | None,
+        prepared: PreparedImport,
+        dataset_id: uuid.UUID,
         files: CreationFiles[StoredFiles],
-    ) -> tuple[dict[str, list[StoredUpload]], uuid.UUID]:
+    ) -> tuple[dict[str, list[StoredUpload]], StoredFiles]:
         """Put every file into the storage, noting each batch in ``files`` as soon as it is."""
-        dataset_id = uuid.uuid4()
         problems: list[CreateProblem] = []
         stored: dict[str, list[StoredUpload]] = {group: [] for group in ATTACHMENT_GROUPS}
         if parts.attachments:
@@ -355,36 +318,34 @@ class TaskCreateService:
             if problems:
                 raise _invalid(problems)
             await to_thread.run_sync(batch.publish)
-        if prepared is not None:
-            problems = []
-            try:
-                files.dataset = await self._imports().store(
-                    prepared, _uploads(parts.evidence), dataset_id
-                )
-            except DatasetImportRefusedError as error:
-                problems = _dataset_problems(error.problems, new.fields)
-            if problems:
-                raise _invalid(problems)
-        return stored, dataset_id
+        try:
+            files.dataset = dataset = await self._datasets.store(
+                prepared, uploads(parts.evidence), dataset_id
+            )
+        except DatasetImportRefusedError as error:
+            problems = _dataset_problems(error.problems, new.fields)
+        if problems:
+            raise _invalid(problems)
+        return stored, dataset
 
     async def _write(
         self,
         new: NewTask,
         parts: RequestFiles,
-        prepared: PreparedImport | None,
+        prepared: PreparedImport,
         replaced: uuid.UUID | None,
     ) -> TaskCreateOutcome:
         files = CreationFiles[StoredFiles]()
+        dataset_id = uuid.uuid4()
         committing = False
         try:
-            stored, dataset_id = await self._store(new, parts, prepared, files)
+            stored, dataset = await self._store(new, parts, prepared, dataset_id, files)
             async with bulk_write(self._db):
                 if replaced is not None:
                     await self._requests.delete_request(replaced)
                 # Before the dataset: a second send loses here and not after writing every item.
                 await self._requests.add_task(*task_rows(new, stored, self._replay_window))
-                if prepared is not None and files.dataset is not None:
-                    await self._bind_dataset(new, prepared, files.dataset, dataset_id)
+                await self._bind_dataset(new, prepared, dataset, dataset_id)
             committing = True
             await self._db.commit()
         except BaseException as exc:
@@ -408,9 +369,10 @@ class TaskCreateService:
         """Write and seal the dataset, then bind the sealed version to the task."""
         actor = AuditActor.user(new.principal.user_id, new.principal.role)
         context = ImportContext(new.principal.user_id, actor, new.ids.task, new.now)
-        version = await self._imports().write(self._db, prepared, stored, dataset_id, context)
+        version = await self._datasets.write(self._db, prepared, stored, dataset_id, context)
         condition = sealed_version(version.version_id)
-        if not await self._requests.bind_dataset(new.ids.task, version.version_id, condition):
+        tasks = TaskSettingsRepository(self._db)
+        if not await tasks.bind_dataset(new.ids.task, version.version_id, condition):
             raise RuntimeError("dataset_version_not_sealed")
 
     async def _undo(self, files: CreationFiles[StoredFiles]) -> None:

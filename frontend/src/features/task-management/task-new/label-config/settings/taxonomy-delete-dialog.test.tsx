@@ -6,11 +6,11 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import type { TreeNode } from "@/components/answer-controls/answer-settings";
 import { i18n } from "@/lib/i18n";
 
 import { renderSettings } from "../label-config.test-helper";
 import type { OutputSettingsValue } from "../output-config";
-import type { TreeNode } from "./taxonomy-tree-model";
 
 const leaf = (id: string): TreeNode => ({ id, name: id, color: "#10B981", children: [] });
 const branch = (id: string, children: TreeNode[]): TreeNode => ({

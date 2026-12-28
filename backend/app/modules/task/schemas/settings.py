@@ -4,8 +4,8 @@ The requests are the whole of one section, camelCase only, with every undeclared
 refused; their checks against the stored settings are rules, not schema, so a value the
 rules refuse is a ``400``, not a ``422``.
 
-The detail is an explicit allowlist (security-agent-rules S4) of eighteen fields: the
-stored name, three choices, column roles, list title, thread columns, whole
+The detail is an explicit allowlist (security-agent-rules S4) of nineteen fields: the
+stored name, three choices, column roles and their order, list title, thread columns, whole
 configuration and configuration file name, the creator as named now, two times, the
 opaque ``revision``, the guideline, sampling and review sections with the reset marks, and the
 total of the bound dataset.
@@ -198,6 +198,8 @@ class TaskSettingsDetailData(ResponseModel):
         input_type: The chosen input type key.
         output_types: The chosen output type keys, in the task's order.
         field_roles: Each used column and its role; only names, never data.
+        field_order: The names of ``field_roles`` in the source file's order, because an object
+            does not keep one; settings stored before there was an order have any.
         list_title: The list-title column, or ``None`` for automatic.
         thread_fields: The thread columns, or ``None``.
         config: The whole configuration (snake_case keys, as ``createTask`` sends it).
@@ -219,6 +221,7 @@ class TaskSettingsDetailData(ResponseModel):
     input_type: str
     output_types: list[str]
     field_roles: dict[str, StoredFieldRole]
+    field_order: list[str]
     list_title: str | None
     thread_fields: TaskThreadFields | None
     config: dict[str, Any]
@@ -259,6 +262,7 @@ class TaskBasicInfoDraft(RequestModel):
         input_type: The chosen input type key.
         output_types: The chosen output type keys, in the task's order.
         field_roles: Each stored column and its role; ``unused`` columns stop being stored.
+        list_title: The list-title column, or ``None`` for automatic.
         thread_fields: The thread columns, or ``None`` when there is no thread.
     """
 
@@ -268,6 +272,7 @@ class TaskBasicInfoDraft(RequestModel):
     input_type: StrictStr
     output_types: list[StrictStr]
     field_roles: Annotated[dict[str, FieldRole], Field(max_length=FIELD_ROLES_MAX_KEYS)]
+    list_title: StrictStr | None
     thread_fields: TaskThreadFields | None
 
 

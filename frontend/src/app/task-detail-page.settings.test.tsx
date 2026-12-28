@@ -8,7 +8,7 @@
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
@@ -16,12 +16,18 @@ import {
   taskData,
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import {
+  jsonFile,
+  stubDatasetWorkers,
+} from "@/features/task-management/task-detail/settings/basic-info/basic-info.test-helper";
+import {
   basicInfoHandler,
+  datasetHandler,
   detailHandler,
   settingsData,
   settingsError,
   settingsOptionsHandler,
 } from "@/features/task-management/task-detail/settings/settings-fixtures.test-helper";
+import { finishAll } from "@/features/task-management/task-new/dataset/worker-stand-in.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import { signedOutHandlers } from "@/test/session-fixtures";
@@ -61,6 +67,10 @@ async function rename(user: UserEvent, name: string): Promise<HTMLElement> {
 beforeEach(() => {
   answerTask(taskData());
   server.use(detailHandler(settingsData()).handler, settingsOptionsHandler().handler);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("the settings tab in the shell", () => {
@@ -105,6 +115,48 @@ describe("the settings tab in the shell", () => {
 
     await user.click(screen.getByRole("tab", { name: DETAIL_TAB }));
     expect(await screen.findByLabelText(/任務名稱/)).toHaveValue("改到一半");
+  });
+
+  it("切到別的頁籤再回來: the new file, its half-done classification, the review and its document are all there", async () => {
+    const workers = stubDatasetWorkers();
+    server.use(datasetHandler().handler);
+    const user = userEvent.setup();
+    await editBasics(user);
+    await screen.findByText("complaints.json");
+    const records = [
+      { id: "n-1", message: "一", channel: "app", intent: "" },
+      { id: "n-2", message: "二", channel: "web", intent: "" },
+    ];
+    const [files] = document.querySelectorAll<HTMLInputElement>("input[type='file']");
+    if (files === undefined) throw new Error("no file input");
+    await user.upload(files, jsonFile("b.json", records));
+    await act(async () => {
+      await finishAll(workers);
+    });
+    const kind = (column: string) => screen.getByRole("combobox", { name: `${column} 的分類` });
+    await user.selectOptions(kind("id"), "other");
+    await user.selectOptions(kind("message"), "public");
+    await user.click(screen.getByRole("radio", { name: "有，相關欄位都已標成受保護" }));
+    await user.type(screen.getByRole("textbox", { name: "審查依據" }), "逐筆看過");
+    await user.upload(
+      screen.getByTestId("review-evidence-input"),
+      new File(["%PDF-1.4"], "review.pdf", { type: "application/pdf" }),
+    );
+
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByText("review.pdf")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: DETAIL_TAB }));
+
+    expect(await screen.findByTestId("dataset-file-row")).toHaveTextContent("b.json");
+    expect(screen.getAllByTestId("imported-file-row")).toHaveLength(2);
+    expect(kind("id")).toHaveValue("other");
+    expect(kind("message")).toHaveValue("public");
+    expect(kind("channel")).toHaveValue("");
+    expect(screen.getByRole("radio", { name: "有，相關欄位都已標成受保護" })).toBeChecked();
+    expect(screen.getByRole("textbox", { name: "審查依據" })).toHaveValue("逐筆看過");
+    expect(screen.getByText("review.pdf")).toBeInTheDocument();
   });
 
   it("點麵包屑離開也用頁內對話框: 取消 stays, 放棄變更 goes to the task list", async () => {
@@ -158,8 +210,13 @@ describe("the settings tab in the shell", () => {
   });
 
   it("goes to sign-in when the session is over at a save, instead of saying it failed", async () => {
+    // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+    vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
     const user = userEvent.setup();
+    server.use(datasetHandler().handler);
     await rename(user, "改過的名稱");
+    // Without its dataset the basics are refused on the page and nothing is sent.
+    await screen.findByText("complaints.json");
     server.use(
       ...signedOutHandlers(),
       basicInfoHandler(settingsError(401, "AUTH_REQUIRED")).handler,
@@ -171,6 +228,7 @@ describe("the settings tab in the shell", () => {
       expect(currentUrl()).toBe("/account/login");
     });
     expect(getWorkspaceTabsSnapshot().state.tabs).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it("設定分頁跟著介面語言切換: the navigation, the card and the dialog in English", async () => {

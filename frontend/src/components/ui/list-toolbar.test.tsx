@@ -7,7 +7,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { ListToolbar, ListToolbarActions, ListToolbarSearch, NativeSelect } from "./list-toolbar";
+import { Button } from "./button";
+import {
+  ListToolbar,
+  ListToolbarActions,
+  ListToolbarClear,
+  ListToolbarSearch,
+  NativeSelect,
+} from "./list-toolbar";
 
 describe("ListToolbar", () => {
   it("stacks its parts on a phone and lines them up from 768px", () => {
@@ -54,6 +61,77 @@ describe("ListToolbar", () => {
     const actions = screen.getByTestId("actions");
     expect(actions).toHaveClass("flex-row", "justify-end");
     expect(actions).not.toHaveClass("flex-col");
+  });
+});
+
+describe("the layouts a list chooses (list-controls design D6)", () => {
+  const PLAIN =
+    "flex flex-col items-stretch gap-(--space-sm) md:flex-row md:flex-wrap md:items-center";
+
+  it("沒有選用時不變: the row, the search box and the actions keep their classes", () => {
+    render(
+      <ListToolbar data-testid="bar">
+        <ListToolbarSearch aria-label="搜尋" />
+        <ListToolbarActions data-testid="actions" />
+      </ListToolbar>,
+    );
+
+    expect(screen.getByTestId("bar").className).toBe(PLAIN);
+    expect(screen.getByRole("searchbox").parentElement?.className).toBe(
+      "relative w-full md:max-w-90 md:min-w-55 md:flex-1",
+    );
+    expect(screen.getByRole("searchbox")).toHaveClass("h-10", "pl-9");
+    expect(screen.getByTestId("actions").className).toBe(
+      "flex flex-row flex-wrap justify-end gap-(--space-sm) md:ml-auto",
+    );
+  });
+
+  it("filters: what is in it lines up at 44px, 36px from 768px, the search box first on a phone", () => {
+    render(
+      <ListToolbar layout="filters" data-testid="bar">
+        <ListToolbarClear>清除篩選</ListToolbarClear>
+        <ListToolbarSearch aria-label="搜尋" />
+        <Button>新增</Button>
+      </ListToolbar>,
+    );
+
+    const bar = screen.getByTestId("bar");
+    expect(bar).toHaveClass("flex", "flex-wrap", "items-center");
+    expect(bar).not.toHaveClass("flex-col");
+    expect(bar).toHaveClass(
+      "[&_[data-slot=input]]:h-11",
+      "md:[&_[data-slot=input]]:h-9",
+      "[&_[data-slot=button]]:h-11",
+      "md:[&_[data-slot=button]]:h-9",
+      "[&_[data-slot=button]]:px-3.5",
+      "[&>[data-slot=list-toolbar-search]]:order-first",
+      "[&>[data-slot=list-toolbar-search]]:basis-full",
+      "md:[&>[data-slot=list-toolbar-search]]:order-none",
+      "md:[&>[data-slot=list-toolbar-search]]:basis-65",
+      "md:[&>[data-slot=list-toolbar-search]]:ml-auto",
+    );
+    // The order in the page stays: the filters, the search box, the action.
+    expect([...bar.children].map((each) => each.getAttribute("data-slot"))).toEqual([
+      "list-toolbar-clear",
+      "list-toolbar-search",
+      "button",
+    ]);
+  });
+
+  it("sort-only: the row is not there from 768px", () => {
+    render(<ListToolbar layout="sort-only" data-testid="bar" />);
+    expect(screen.getByTestId("bar")).toHaveClass("flex", "md:hidden");
+  });
+
+  it("ListToolbarClear is a plain button of the toolbar's height that the list handles", async () => {
+    const onClick = vi.fn();
+    render(<ListToolbarClear onClick={onClick}>清除篩選</ListToolbarClear>);
+    const clear = screen.getByRole("button", { name: "清除篩選" });
+
+    expect(clear).toHaveAttribute("type", "button");
+    expect(clear).toHaveClass("h-11", "md:h-9", "text-primary", "hover:underline");
+    await userEvent.setup().click(clear);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 
