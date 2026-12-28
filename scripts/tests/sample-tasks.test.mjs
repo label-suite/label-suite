@@ -73,7 +73,10 @@ describe("buildSampleTasks", () => {
   });
 });
 
-/** The answer columns docs/product/README.md lists, and the reference texts next to them. */
+/**
+ * Every column that gives an answer away: the ones docs/product/README.md lists, the reference
+ * texts next to them and the passages a label rests on (system-analysis of #1200).
+ */
 const ANSWERS = {
   "absa-va": ["gold_triplets", "incomplete_annotations"],
   "entity-recognition": ["gold_entities"],
@@ -108,6 +111,23 @@ describe("the classification sent with each dataset", () => {
       assert.deepEqual([...answer].sort(), [...ANSWERS[sample.name]].sort(), sample.name);
       for (const column of open) {
         assert.doesNotMatch(column, /gold|answer|label|spans|triple|entit/i, sample.name);
+      }
+    }
+  });
+
+  test("has an answer in every record of the snapshots, an empty list included", () => {
+    // Spec 05-03: a record of the test set has its answer when any answer column holds a value,
+    // and an empty list is one. No sample declares a split, so none has a test set by itself.
+    for (const sample of samples) {
+      const { answer, split } = sample.classification;
+      assert.deepEqual(split, [], sample.name);
+      const given = read(DATA_DIR, sample.name).length;
+      for (const [row, record] of sample.records.slice(0, given).entries()) {
+        const held = answer.map((column) => JSON.stringify(record[column] ?? null));
+        assert.ok(
+          held.some((value) => !["null", '""', "{}"].includes(value)),
+          `${sample.name}, record ${String(row + 1)}`,
+        );
       }
     }
   });

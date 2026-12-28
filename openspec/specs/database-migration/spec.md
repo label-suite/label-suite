@@ -369,9 +369,9 @@
 
 ### Requirement: 標記作業資料的九張表在兩種資料庫上可升可降
 
-接在任務成員遷移之後的遷移 SHALL 建立標記作業資料的九張表（發布與執行五張、指派名額、評分工作、標記紀錄、歷程事件），兩種資料庫上的欄位、約束名稱與索引相同，每個約束與索引都有明確名稱；三個 JSON 欄的 `None` MUST 存成 SQL `NULL`。一個名額至多一份沒有作廢的紀錄、一個任務至多一個未關閉的週期與字典列出的值域限制 MUST 由資料庫擋下。遷移 MUST NOT 修改既有表或寫入資料；降回前一版 MUST 只刪這九張表，有資料也不得失敗。
+接在任務成員遷移之後的遷移 SHALL 建立標記作業資料的九張表（發布與執行五張、指派名額、評分工作、標記紀錄、歷程事件），兩種資料庫上的欄位、約束名稱與索引相同，每個約束與索引都有明確名稱；三個 JSON 欄的 `None` MUST 存成 SQL `NULL`。一個名額至多一份沒有作廢的紀錄、一個任務至多一個未關閉的週期與字典列出的值域限制 MUST 由資料庫擋下。遷移 MUST NOT 修改既有表或寫入資料；降回前一版 MUST 只刪這九張表，有資料也不得失敗；途中經過標記歷程表之後的遷移時，先適用那一次遷移的降版條件。
 
-來源：ADR-003 D7、D10、D14；backend-agent-rules B6、B7；testing-agent-rules T4；資料表字典 §四、§六、§七；規格 03-03 §資料欄位、§移除與停用的後果；規格 04-02 §提交紀錄怎麼定址 第 1–8 條；clarification Q1–Q4、Q9。
+來源：ADR-003 D7、D10、D14；backend-agent-rules B6、B7；testing-agent-rules T4；資料表字典 §四、§六、§七；規格 03-03 §資料欄位、§移除與停用的後果；規格 04-02 §提交紀錄怎麼定址 第 1–8 條；clarification Q1–Q4、Q9。本次修改來源：issue #774；`system-design.md` §資料模型異動。
 
 #### Scenario: 升到最新後有九張標記作業表且沒有資料
 
@@ -392,7 +392,7 @@
 - **AND** `task_annotation_assignment`：`pk_task_annotation_assignment`、`uq_task_annotation_assignment_task_id_run_id_id`、`uq_task_annotation_assignment_run_id_item_id_slot_no`、`ix_task_annotation_assignment_task_id_assignee`、`fk_task_annotation_assignment_task_run`、`fk_task_annotation_assignment_task_run_item`、`fk_task_annotation_assignment_assignee`、`ck_task_annotation_assignment_slot_no_positive`
 - **AND** `submission`：`pk_submission`、`uq_submission_task_id_id`、`uq_submission_task_run_id_idempotency_key`、`fk_submission_task_run`、`fk_submission_submitted_by_membership`、`ck_submission_status_allowed`、`ck_submission_failed_has_code`、`ck_submission_finished_has_time`
 - **AND** `annotation_record`：`pk_annotation_record`、`ix_annotation_record_run_assignment_not_abandoned`、`ix_annotation_record_task_id_author_status`、`fk_annotation_record_assignment`、`fk_annotation_record_author_membership`、`ck_annotation_record_version_positive`、`ck_annotation_record_status_allowed`、`ck_annotation_record_submitted_has_time`、`ck_annotation_record_abandoned_has_time`
-- **AND** `annotation_history_event`：`pk_annotation_history_event`、`uq_annotation_history_event_run_assignment_event_no`、`ix_annotation_history_event_occurred_at`、`fk_annotation_history_event_assignment`、`fk_annotation_history_event_actor_membership`、`fk_annotation_history_event_account_session`、`ck_annotation_history_event_event_no_positive`、`ck_annotation_history_event_action_allowed`、`ck_annotation_history_event_snapshot_for_answer_changes`、`ck_annotation_history_event_one_source_at_most`、`ck_annotation_history_event_lead_time_pair`、`ck_annotation_history_event_lead_time_nonnegative`
+- **AND** `annotation_history_event`：`pk_annotation_history_event`、`uq_annotation_history_event_run_assignment_event_no`、`ix_annotation_history_event_occurred_at`、`ix_annotation_history_event_account_session_id`、`fk_annotation_history_event_assignment`、`fk_annotation_history_event_actor_membership`、`fk_annotation_history_event_account_session`、`ck_annotation_history_event_event_no_positive`、`ck_annotation_history_event_action_allowed`、`ck_annotation_history_event_snapshot_for_answer_changes`、`ck_annotation_history_event_one_source_at_most`、`ck_annotation_history_event_lead_time_nonnegative`
 
 #### Scenario: 九張表在兩種資料庫都能升級也能還原
 
@@ -542,3 +542,278 @@
 
 - **WHEN** 分別寫入同一筆指派的第二筆紀錄、`reason` 為空字串、指向不存在的指派、指向不存在的帳號，並刪除一筆有排除紀錄的指派
 - **THEN** 五次都被資料庫拒絕，兩種資料庫相同
+
+### Requirement: 標記歷程表的耗時、索引與只能追加的保護可升可降
+
+新的遷移 SHALL 只改 `annotation_history_event`：拿掉「起算時間與耗時同時有或同時沒有」的限制，加上登入紀錄的索引，並讓兩種資料庫都拒絕修改與刪除。其他欄位、限制、索引與既有事件 MUST NOT 改變。能降版時，降回前一版 SHALL 還原限制、拿掉索引與保護，事件一筆不少。
+
+來源：ADR-003 D7；backend-agent-rules B5、B6、B7；testing-agent-rules T4；資料表字典 §七「歷程事件」；`system-analysis.md` 第 7、19 題。
+
+#### Scenario: 有事件時升版只改這三件事
+
+- **WHEN** 在兩種資料庫的前一版寫入兩筆歷程事件，一筆起算時間與耗時都有、一筆都沒有，再升到新的一版
+- **THEN** 兩筆所有欄位不變；限制與索引的名稱和前一版相比，只少 `ck_annotation_history_event_lead_time_pair`、多 `ix_annotation_history_event_account_session_id`
+- **AND** 修改或刪除任一筆都被拒絕，其他表的欄位與限制不變
+
+#### Scenario: 起算時間與耗時的四種組合都存得下
+
+- **WHEN** 升版後分別寫入兩者都有、只有起算時間、都沒有、只有耗時的事件，再寫一筆耗時是 -1 的事件
+- **THEN** 前四筆成立，最後一筆被拒絕
+
+#### Scenario: 成對的事件可以降版再升版
+
+- **WHEN** 只有成對的事件時降回前一版，寫入一筆只有起算時間的事件，再升回新的一版
+- **THEN** 降版後那一次寫入被拒絕、索引與保護都不在；升回後原有事件一筆不少，又拒絕修改與刪除
+
+### Requirement: 有不成對的耗時時拒絕降版
+
+歷程表有任何一筆起算時間與耗時不成對的事件時，降到前一版或更早 MUST 失敗並說明原因，MUST NOT 替事件補值或刪除事件。失敗時限制、索引、只能追加的保護與全部事件 SHALL 維持原狀，資料庫仍在新的一版。
+
+來源：規格 04-02 §責任鏈與它誠實的那一句 第 9 條、§耗時 第 9 條；backend-agent-rules B6；`clarification.md` §交給後續產出 第 3 點。
+
+#### Scenario: 有未知耗時的事件時降版被拒絕
+
+- **WHEN** 在兩種資料庫上，歷程表分別有一筆只有起算時間、一筆只有耗時的事件，各降版一次
+- **THEN** 每一次都失敗並說明有不成對的耗時；事件與版本都不變，修改或刪除事件仍被拒絕
+
+### Requirement: SQLite 的升版與降版中斷後可以重跑
+
+在 SQLite 上，歷程表的升版或降版在任何一步中斷後，再執行一次 SHALL 完成，事件 MUST NOT 遺失，結果和沒有中斷過相同。
+
+來源：backend-agent-rules B6、B7；`clarification.md` P9。
+
+#### Scenario: 升版中斷後重跑
+
+- **WHEN** 在 SQLite 上，升版分別在新舊兩份表都在、只剩新的一份、以及已改名但還沒加上保護時中斷，再升版一次
+- **THEN** 三次都完成，事件一筆不少，限制、索引與只能追加的保護齊全
+
+#### Scenario: 降版中斷後重跑
+
+- **WHEN** 在 SQLite 上，降版分別在保護已拿掉、新舊兩份表都在、只剩新的一份時中斷，再降版一次
+- **THEN** 三次都完成，事件一筆不少，前一版的限制與索引齊全，沒有殘留的暫存表
+
+### Requirement: 整欄紀錄的欄位在兩種資料庫上可升可降
+
+新增的遷移 SHALL 為 `dataset_import_batch` 加上可空的 `public_column_facts`，兩種資料庫的欄位說明與資料表字典相同。升級 MUST NOT 補算既有的批次，也 MUST NOT 改動其他欄位、資料、限制與定版後不能改的保護。降回前一版 MUST 只拿掉這一欄，有已定版的資料時也不得失敗。
+
+來源：ADR-003 D7、D10；backend-agent-rules B6、B7；testing-agent-rules T4；資料表字典 `dataset_import_batch`；clarification Q10。
+
+#### Scenario: 有已定版的資料也能升級
+
+- **WHEN** 在前一版有一個已定版與一個草稿的資料集，升到新增這一欄的那一版
+- **THEN** 兩種資料庫都成功；既有批次的這一欄是空的，筆數、摘要與項目都不變
+
+#### Scenario: 整欄紀錄的欄位可以還原再升級
+
+- **WHEN** 承上，匯入一個有整欄紀錄的資料集，降回前一版，再升上來
+- **THEN** 兩種資料庫都成功；降回後只少這一欄；再升級後那個資料集的這一欄是空的，其他資料都在
+
+#### Scenario: 升降之後保護還在
+
+- **WHEN** 升級之後，與降回再升級之後，各嘗試修改已定版批次的筆數與整欄紀錄、刪除它的項目
+- **THEN** 兩種資料庫每一次都拒絕
+
+### Requirement: 標記清單搜尋用的字可升可降
+
+升級 SHALL 建立空的 `task_item_search_text`，並在 `annotation_history_event` 加一個以作業、操作者、序號排的索引；除此之外 MUST NOT 寫入資料或改變既有的表。降級 SHALL 只刪除這張表與這個索引。在 SQLite 上中斷之後再執行一次 SHALL 完成。兩種資料庫的欄位、約束名稱與結果 SHALL 相同。
+
+來源：`system-design.md` §資料模型異動；clarification Q8、P1；backend-agent-rules B6、B7。
+
+#### Scenario: 升到最新後有一張空的搜尋文字表
+
+- **WHEN** 資料庫已有每一種狀態的任務與執行，升到最新，降回前一版，再升一次
+- **THEN** 升級後多一張空表與一個索引，降級後兩者都不在，其他表的欄位與列都沒有變
+
+#### Scenario: 升降版中斷後可以重跑
+
+- **WHEN** 在 SQLite 上，升級在建表之後、降級在刪表之後，各在記下版本之前中斷，再執行一次
+- **THEN** 兩次都完成，和沒有中斷過相同
+
+### Requirement: 搜尋用的字一個設定版本一筆只有一份
+
+資料庫 SHALL 拒絕同一個設定版本、同一筆資料的第二列，指向不存在的設定版本或資料的列，以及只有數字沒有種類（或相反）的摘要筆數。設定版本或那一筆資料刪除時 SHALL 一起刪除。
+
+來源：`system-design.md` §資料模型異動；data-table-dictionary §task_item_search_text。
+
+#### Scenario: 搜尋用的字擋下不合法的列
+
+- **WHEN** 分別寫入同一筆的第二列、不存在的設定版本、不存在的資料、只有數字、只有種類、不認得的種類
+- **THEN** 六次都被資料庫拒絕，兩種資料庫相同
+
+#### Scenario: 資料刪除時搜尋用的字一起刪
+
+- **WHEN** 刪除一個沒有發布過、已經備妥的資料集版本的項目
+- **THEN** 它們的搜尋文字也不在了，其他版本的不變
+
+### Requirement: 說明確認紀錄表在兩種資料庫上可升可降
+
+升級 SHALL 建立空的 `task_guideline_confirmation`，恰有 `id`、`user_id`、`guideline_version_id`、`confirmed_at` 四欄，每欄不得為空；一個帳號對一個指引版本至多一列。它指向帳號與指引版本，兩者的列還被指向時 MUST NOT 刪得掉。既有的表與資料 MUST NOT 改變。降級 SHALL 只刪除這張表。兩種資料庫的欄位、約束名稱與結果 SHALL 相同。
+
+來源：規格 04-02 §上下文與身分「說明確認紀錄」、Q61；主規格「約束名稱在兩種資料庫一致」；`system-design.md` §資料模型異動。
+
+#### Scenario: 升到最新後有說明確認紀錄表且沒有資料
+
+- **WHEN** 資料庫已有任務、指引版本與回合，升級到最新
+- **THEN** 有 `task_guideline_confirmation`、0 列，其他表的列都和之前相同
+
+#### Scenario: 說明確認紀錄表可以還原再升級
+
+- **WHEN** 有確認紀錄時降回前一個版本再升級，SQLite 與 PostgreSQL 各一次
+- **THEN** 降級後只少這張表；再升級後結構和第一次相同，確認紀錄是空的
+
+#### Scenario: 一個帳號一版只有一列
+
+- **WHEN** 對同一個帳號與同一版寫入第二列；另一次直接刪除被指向的帳號或版本
+- **THEN** 都被資料庫擋下
+
+### Requirement: 審核的三張表在兩種資料庫上可升可降
+
+新的遷移 SHALL 建立 `annotation_review_unit`、`annotation_review_draft`、`annotation_review_submission_revision`，兩種資料庫的欄位、約束與索引名稱相同。一個名額至多一個審核單位、送出過審核就一定有審核員、審核次數和時間一致、定稿的一定送出過審核、一位審核員對一個單位至多一份有效草稿，MUST 由資料庫擋下。既有的表 MUST NOT 改變結構。
+
+來源：ADR-003 D7；backend-agent-rules B5、B6、B7；testing-agent-rules T4；資料表字典 `review` 組；`system-design.md` §資料模型異動。
+
+#### Scenario: 升到最新後有三張審核的表
+
+- **WHEN** 對空的 SQLite 與 PostgreSQL 各升到最新，再降回前一版、再升
+- **THEN** 三張表在升版後存在而且沒有任何列、名稱集合在兩邊相同；降版後都不在，其他表和前一版相同
+
+#### Scenario: 不合理的審核單位存不進去
+
+- **WHEN** 分別寫入：同一個名額的第二個單位、審核次數 1 而沒有審核員、次數 0 而有審核時間、次數 1 而沒有審核時間、次數 0 而已定稿、另一個任務的成員當審核員、同一個人對同一個單位的第二份有效草稿
+- **THEN** 兩種資料庫都拒絕這七次；把第一份草稿改成失效之後，第二份成立
+
+### Requirement: 升版時補分已經送出的單位
+
+升版 SHALL 替每一份已送出的標記各建一個審核單位。只有正在進行的回合 SHALL 補分：照第一次送出的先後，試標以資料筆、正式標記以單位，平均分給可以分派的人；沒有人時留著。任務不是草稿、在目前這一輪開始之後加入、啟用中而不在名冊上的審核員，SHALL 先排到名冊最後、不是仲裁者。草稿 MUST NOT 有單位。
+
+來源：`system-analysis.md` §上線之前就送出的；`clarification.md` Q3；backend-agent-rules B5（資料遷移）。
+
+#### Scenario: 之前送出的單位平均分好
+
+- **WHEN** 在前一版，正式標記中的任務有 3 位可以分派的審核員、7 份已送出與 1 份草稿；試標中的任務有 2 位審核員、4 筆資料各有 2 份已送出；升到最新
+- **THEN** 前者 7 個單位各有一位審核員，每人 2 或 3 個，草稿沒有單位；後者同一筆的兩個單位都是同一位，每人 2 筆
+
+#### Scenario: 不能接工作的人補分時也不接
+
+- **WHEN** 在前一版，名冊上有仲裁者、任務裡停用、平台帳號停用與平台帳號刪除的審核員各一位，另一個任務完全沒有可以分派的人，兩個任務都有已送出的紀錄；升到最新
+- **THEN** 那四位都沒有分到；沒有人可以分派的任務每個單位都沒有審核員
+
+#### Scenario: 後來加入的審核員補排進名冊
+
+- **WHEN** 在前一版，試標中的任務有三位不在名冊上的審核員：這一輪開始之前加入、開始之後加入、開始之後加入但已停用；草稿任務另有一位剛加入；升到最新
+- **THEN** 只有第二位排進名冊的最後、不是仲裁者，並分到還沒有人接手的單位
+
+#### Scenario: 較早的回合只建單位不分派
+
+- **WHEN** 在前一版，任務的第一輪已關閉、第二輪的 R1 已結束而 R2 進行中，三處都有已送出的紀錄；升到最新
+- **THEN** 三處都有單位；只有 R2 的有審核員
+
+### Requirement: SQLite 的這一次升版與降版中斷後可以重跑
+
+在 SQLite 上，這一次的升版或降版中斷之後，再執行一次 SHALL 完成，結果 SHALL 和沒有中斷過相同。中斷期間既有的標記與名冊 MUST NOT 遺失或重複。
+
+來源：backend-agent-rules B6、B7；`clarification.md` R3。
+
+#### Scenario: 升版中斷後重跑結果相同
+
+- **WHEN** 在 SQLite 上，同一份資料的升版分別在建完三張表之後、補分到一半時中斷，再升版一次；另一份沒有中斷
+- **THEN** 三份的單位、審核員與名冊都相同，沒有多出或少了任何一列
+
+#### Scenario: 降版中斷後重跑
+
+- **WHEN** 在 SQLite 上，還沒有任何審核，降版在刪掉一張表之後中斷，再降版一次
+- **THEN** 完成；三張表都不在，標記與名冊和降版前相同
+
+### Requirement: 有送出過的審核時拒絕降版
+
+有任何單位送出過審核，或存著任何一份審核內容時，降到前一版或更早 MUST 失敗並說明原因，什麼都不改。沒有時 SHALL 降得回去；補排進名冊的人留著。
+
+來源：規格 04-02 §責任鏈與它誠實的那一句 第 9 條；backend-agent-rules B6；`system-design.md` §資料模型異動。
+
+#### Scenario: 有審核紀錄時降版被拒絕
+
+- **WHEN** 在兩種資料庫上，一個單位送出過審核、有一份審核內容，降版一次；拿掉那個任務、只剩還沒審的單位與一份決策草稿，再降版一次
+- **THEN** 第一次失敗並說明已經有審核，三張表、觸發器與版本都不變；第二次成功，標記與名冊都還在
+
+#### Scenario: 只有審核內容時也拒絕降版
+
+- **WHEN** 在兩種資料庫上，存著一份審核內容，但那個單位的次數仍是 0，降版一次
+- **THEN** 失敗並說明已經有審核，那一份內容與三張表都還在
+
+### Requirement: 匯出的兩張表在兩種資料庫上可升可降
+
+接在目前最新版本之後的一個遷移 SHALL 建立 `task_export` 與 `task_export_run`，兩種資料庫的欄位、可空、約束名稱與索引相同，等於資料表字典所列。遷移 MUST NOT 修改既有的表或寫入資料。沒有匯出記錄，而且儲存裡沒有任何匯出的檔案（含沒有定稿的）時 SHALL 可以降級；有任何一筆記錄、任何檔案，或儲存讀不到時，MUST 停止降級並說明，什麼都不改。
+
+來源：ADR-003 D7、D10；backend-agent-rules B6、B7；testing-agent-rules T4；資料表字典 §八；規格 03-03 §匯出 第 17–20、53 條；system-design §資料模型異動；clarification R16。
+
+#### Scenario: 升到最新後有兩張匯出表且沒有資料
+
+- **WHEN** 對空的 SQLite 與 PostgreSQL 各升到最新
+- **THEN** 兩張表都在、沒有任何列；兩邊的欄位、可空、約束名稱與索引集合相同，每個名稱不重複、不超過 63 個字元，每張表與每一欄都有說明；既有的表和升級前相同
+
+#### Scenario: 沒有匯出時可以還原與再升級
+
+- **WHEN** 有任務、成員與回合但沒有匯出記錄也沒有匯出的檔案（只剩空的目錄），降回前一版，再升到最新
+- **THEN** 兩種資料庫都成功；降回後只少了兩張匯出表，既有的資料都還在；再升級後兩張表存在、沒有任何列
+
+#### Scenario: 有匯出記錄時停止降級
+
+- **WHEN** 有一筆匯出記錄，嘗試降級
+- **THEN** 遷移失敗，說明有幾筆與為什麼不能刪；記錄、檔案與遷移版本都沒有改變
+
+#### Scenario: 沒有匯出記錄但有沒人用的檔案時停止降級
+
+- **WHEN** 沒有任何匯出記錄，儲存裡分別有一個剛定稿、一個 25 小時前定稿、一批還沒定稿的匯出檔案，各嘗試降級一次；清掉之後再降級
+- **THEN** 前三次都失敗，說明有幾批、要先停掉 API 與 worker 再清；兩張表、檔案與遷移版本都沒有改變；清掉之後降級成功
+- **AND** 別的功能的檔案不影響降級，也沒有被改動
+
+#### Scenario: 儲存讀不到時停止降級
+
+- **WHEN** 沒有任何匯出記錄，儲存的根目錄不在，嘗試降級
+- **THEN** 遷移失敗，說明沒辦法確認有沒有匯出的檔案；表與遷移版本都沒有改變
+
+#### Scenario: 匯出的表擋下不合法的值
+
+- **WHEN** 在兩種資料庫上各直接寫入：狀態 `pending`、格式 `csv`、匯出類型 `some`、任務範圍 `all`、格式版本 0、條件版本 0、筆數 -1、大小 -1、期限不晚於匯出時間、處理中而有收尾時間、可下載而缺檔名、不是可下載而指到檔案、失敗而沒有失敗代碼、可下載而有失敗代碼、條件快照明確寫入 `None`、位置 0 的回合
+- **THEN** 兩種資料庫都拒絕這十六次寫入
+
+#### Scenario: 匯出的表擋下重複與跨任務的引用
+
+- **WHEN** 在兩種資料庫上各直接寫入：同一個任務、請求人、重試鍵的第二筆；同一筆匯出的同一個回合兩次；同一筆匯出的兩個回合用同一個位置；指到別的任務的回合
+- **THEN** 兩種資料庫都拒絕這四次寫入
+
+#### Scenario: 刪掉匯出記錄時納入的回合跟著刪
+
+- **WHEN** 刪掉一筆納入兩個回合的匯出記錄；再嘗試刪掉另一筆匯出仍納入的回合
+- **THEN** 前者連同兩列納入的回合一起不在，任務的回合本身還在；後者被拒絕
+
+### Requirement: 刪除版本內容的結構在兩種資料庫上可升可降
+
+這次遷移 SHALL 替 `dataset_version` 加上匯入的人與內容刪除時間、多一種狀態、對應的限制與保護，替 `task_run_item` 加上以項目查詢的索引。既有版本的匯入的人依序取定版稽核的操作者、最後一個來源檔的審查人、資料集的建立者。兩種資料庫的欄位、限制名稱、索引與保護 SHALL 相同；既有的列、外鍵與其他保護 MUST NOT 改變。
+
+來源：規格 05-03 §資料欄位、§兩種部署方式要有同樣的保護；ADR-003 D7；backend-agent-rules B5、B6、B7；testing-agent-rules T4；clarification Q10、P9；05-03-S76。
+
+#### Scenario: 有資料時可以升、降、再升
+
+- **WHEN** 兩種資料庫都有兩個已定版的版本，一個是另一個的父版本，底下有批次、項目與受保護紀錄，並有任務與回合指著它們；升版、降版、再升版
+- **THEN** 三步都成功；每一列與所有外鍵都在；降版之後的結構與每一列和升版前完全相同，定版的保護在每一步之後都有效
+
+#### Scenario: 補上匯入的人
+
+- **WHEN** 既有的三個版本分別有定版稽核、沒有稽核但有來源檔的審查人、兩者都沒有，升版
+- **THEN** 三個版本匯入的人依序是稽核的操作者、最後一個來源檔的審查人、資料集的建立者
+
+#### Scenario: 有內容已刪除的版本時拒絕降版
+
+- **WHEN** 有兩個內容已刪除的版本，嘗試降版
+- **THEN** 降版失敗，說明原因與有 2 個；資料、結構與版本紀錄都沒有改變
+
+#### Scenario: 結構不是預期的樣子時不改動
+
+- **WHEN** Lite 層的 `dataset_version` 結構和前一版遷移留下的不同，嘗試升版
+- **THEN** 升版失敗並說明原因，資料、結構與版本紀錄都沒有改變，資料庫仍能正常開啟
+
+#### Scenario: 狀態與欄位不合的版本寫不進去
+
+- **WHEN** 在兩種資料庫上各直接寫入：草稿而有刪除時間、草稿而沒有摘要的隨機值、沒有匯入的人、內容已刪除而仍有摘要、內容已刪除而沒有刪除時間、狀態是 `deleted`
+- **THEN** 兩種資料庫都拒絕這六次寫入

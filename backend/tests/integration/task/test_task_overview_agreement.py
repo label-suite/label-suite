@@ -26,6 +26,7 @@ from tests.support.closing import Closer, RunningTask, add_running_task, exclude
 from tests.support.iaa import RoundCase, round_state, run_task, use_calculator, value, worker_app
 from tests.support.lifecycle import closure, send_closure
 from tests.support.mail import PublishSpy
+from tests.support.output_entries import LABELS_ANSWER
 from tests.support.publications import (
     ReadyTask,
     add_ready_task,
@@ -176,6 +177,7 @@ def shorter_list(app: FastAPI) -> Iterator[None]:
                 "group": "single",
                 "name": {"zh-TW": "甲", "en": "Alpha"},
                 "iaa_metric": None,
+                **LABELS_ANSWER,
             }
         ]
     )

@@ -34,13 +34,13 @@ Data Table 是清單頁的通用表格：小號大寫表頭、單行儲存格，
 - 列 hover：表格本身不提供，各頁自訂。空列與錯誤列會用 `!important` 取消 hover。
 - 空：整列一個 Empty State，標題加說明。
 - 錯誤：`.error-row`。
-- 排序中：沒有排序指示的樣式，但 `ap_sort` 這類排序參數已存在（G-27）。
+- 排序中：表格加 `.sort-table`，目前那一欄的 `.sort-btn` 是主色加方向箭頭，方向寫在 `th` 的 `aria-sort`（原型的 `list-controls.css`，#1368）。
 - focus／disabled／載入中：沒有對應樣式；載入中由 Skeleton 處理。
 
 ## 該做／不該做
 
 - 該做：表格一律包在 `.task-table-wrap` 裡。
 - 該做：給 `th` 加 `scope="col"`，給表格加 `aria-label` 或 `<caption>`。
-- 該做：可排序的欄位補 `aria-sort` 與視覺指示，等 G-27 定案。
+- 該做：可排序的欄位用按鈕當表頭，並寫 `aria-sort`；一次只有一欄。
 - 不該做：用表格做版面排版。
 - 注意：橫向捲動的容器沒有 `tabindex="0"`，鍵盤無法捲動（G-27）。需要時參考 `role-settings` 的 `role="region" tabindex="0"` 寫法。

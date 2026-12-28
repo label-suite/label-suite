@@ -1,4 +1,4 @@
-"""The checks of a dataset sent with a create request that belong to the task (spec 03-02).
+"""The checks of a dataset sent with a request that belong to the task (spec 03-02, 03-03).
 
 The dataset module checks the files, their classification and their reviews without knowing
 what a task is. Here is what only the task knows: whether the parts belong together, what a
@@ -17,15 +17,19 @@ from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_EXTENSIO
 from app.modules.task.schemas import (
     DATASET_FILES,
     REVIEW_EVIDENCE,
+    FieldRole,
     TaskCreateDatasetFile,
     TaskCreateFields,
+    TaskThreadFields,
 )
 from app.modules.task.task_create_rules import CreateProblem, Path
 
 __all__ = [
+    "FILLED_ROLES",
     "ColumnUse",
     "PublicUseCode",
     "UsedColumns",
+    "check_dataset_change",
     "check_dataset_parts",
     "is_dataset_sent",
     "request_path",
@@ -36,8 +40,15 @@ _ROOTS: dict[str | int, Path] = {
     "files": ("payload", "dataset", "files"),
     "sources": (DATASET_FILES,),
     "evidence": (REVIEW_EVIDENCE,),
+    "dataset": ("payload", "dataset"),
+    "kept": ("dataset", "files"),
 }
-"""Where each part of an import is in the request."""
+"""Where each part of an import is in the request. A file imported before is not in it: its place
+starts at ``dataset`` and counts from 1, like that of a missing answer."""
+
+
+FILLED_ROLES = frozenset({"input", "evidence"})
+"""The roles whose columns need a value in every record."""
 
 
 @dataclass(frozen=True)
@@ -54,21 +65,22 @@ PublicUseCode = Literal["role_not_public", "list_title_not_public", "thread_fiel
 
 @dataclass(frozen=True)
 class UsedColumns:
-    """The columns a create request uses.
+    """The columns a task uses, by the request that says so.
 
     Attributes:
         columns: Every place that names one; a role's position is that of the key sent.
         public: The columns that must be public, by the code that reports one that is not.
         thread: The thread column, or ``None``.
         thread_fields: The fields inside each turn that are named.
-        filled: The columns that must have a value in every record: inputs and evidence.
+        filled: The places of the columns that must have a value in every record: inputs and
+            evidence.
     """
 
     columns: tuple[ColumnUse, ...]
     public: Mapping[PublicUseCode, frozenset[str]] = field(repr=False)
     thread: str | None = field(repr=False)
     thread_fields: tuple[ColumnUse, ...]
-    filled: frozenset[str] = field(repr=False)
+    filled: tuple[ColumnUse, ...]
 
 
 def is_dataset_sent(
@@ -81,23 +93,23 @@ def is_dataset_sent(
 
 
 def check_dataset_parts(
-    fields: TaskCreateFields,
+    declared_count: int,
     files: Sequence[TaskCreateDatasetFile],
     evidence: Sequence[TaskCreateDatasetFile],
 ) -> list[CreateProblem]:
     """Check a request that has some part of a dataset, without reading a file.
 
     Args:
-        fields: The validated ``payload``.
+        declared_count: How many source files the ``payload`` declares.
         files: The source files.
         evidence: The supporting documents.
 
     Returns:
         ``incomplete_dataset`` alone when the parts do not belong together, so half a
-        dataset is never taken for a task without one. Otherwise each supporting document of
+        dataset is never taken for none. Otherwise each supporting document of
         another format or over its size.
     """
-    if fields.dataset is None or not files or len(fields.dataset.files) != len(files):
+    if declared_count != len(files) or not files:
         return [CreateProblem(("payload", "dataset"), "incomplete_dataset")]
     problems: list[CreateProblem] = []
     for document in evidence:
@@ -109,36 +121,81 @@ def check_dataset_parts(
     return problems
 
 
+def check_dataset_change(
+    sent: Sequence[int],
+    found: Sequence[int],
+    source_count: int,
+    new_file_count: int,
+    *,
+    same_row_source: bool,
+    path: Path = (),
+) -> list[CreateProblem]:
+    """Check which imported files a save keeps, before anything is known of the new ones.
+
+    Args:
+        sent: The source orders to keep, as sent.
+        found: Those of them the task's version has, ascending and each once.
+        source_count: How many source files that version has; 0 without a dataset.
+        new_file_count: How many new files there are.
+        same_row_source: The records are where they were when the kept files were imported.
+        path: Where the section is in the request.
+
+    Returns:
+        ``dataset_required`` or ``dataset_unchanged``, then ``unknown_source``, then
+        ``row_source_fixed``.
+    """
+    problems: list[CreateProblem] = []
+    if not sent and not new_file_count:
+        problems.append(CreateProblem((*path, "dataset"), "dataset_required"))
+    elif not new_file_count and len(found) == source_count and list(sent) == list(found):
+        problems.append(CreateProblem((*path, "dataset"), "dataset_unchanged"))
+    if list(sent) != list(found):
+        problems.append(CreateProblem((*path, "dataset", "keptSources"), "unknown_source"))
+    if sent and not same_row_source:
+        problems.append(CreateProblem((*path, "rowSource"), "row_source_fixed"))
+    return problems
+
+
 def request_path(path: Path) -> Path:
     """Return where a problem of the dataset module is in the request."""
     return (*_ROOTS[path[0]], *path[1:]) if path and path[0] in _ROOTS else path
 
 
-def used_columns(fields: TaskCreateFields) -> UsedColumns:
-    """Return every column a create request uses and where it names it.
+def used_columns(
+    field_roles: Mapping[str, FieldRole],
+    list_title: str | None,
+    thread: TaskThreadFields | None,
+    prefix: Path = (),
+) -> UsedColumns:
+    """Return every column a request uses and where it names it.
 
     A column without a role (``unused``) is not used: the task does not store it, so nothing
     is lost when the files do not have it.
+
+    Args:
+        field_roles: Each column and its role as sent.
+        list_title: The list-title column, or ``None`` for automatic.
+        thread: The thread column and its fields, or ``None``.
+        prefix: Where the three are in the request.
     """
-    roles = [
-        (index, name, role)
-        for index, (name, role) in enumerate(fields.field_roles.items())
+    uses = [
+        (ColumnUse((*prefix, "fieldRoles", index), name), role)
+        for index, (name, role) in enumerate(field_roles.items())
         if role != "unused"
     ]
-    columns = [ColumnUse(("payload", "fieldRoles", index), name) for index, name, _ in roles]
+    columns = [use for use, _ in uses]
     public: dict[PublicUseCode, frozenset[str]] = {
-        "role_not_public": frozenset(name for _, name, _ in roles)
+        "role_not_public": frozenset(use.name for use in columns)
     }
-    if fields.list_title is not None:
-        columns.append(ColumnUse(("payload", "listTitle"), fields.list_title))
-        public["list_title_not_public"] = frozenset({fields.list_title})
-    thread = fields.thread_fields
+    if list_title is not None:
+        columns.append(ColumnUse((*prefix, "listTitle"), list_title))
+        public["list_title_not_public"] = frozenset({list_title})
     inside: list[ColumnUse] = []
     if thread is not None:
-        columns.append(ColumnUse(("payload", "threadFields", "column"), thread.column))
+        columns.append(ColumnUse((*prefix, "threadFields", "column"), thread.column))
         public["thread_field_not_public"] = frozenset({thread.column})
         inside = [
-            ColumnUse(("payload", "threadFields", alias), name)
+            ColumnUse((*prefix, "threadFields", alias), name)
             for alias, name in (
                 ("text", thread.text),
                 ("speaker", thread.speaker),
@@ -152,5 +209,5 @@ def used_columns(fields: TaskCreateFields) -> UsedColumns:
         public=public,
         thread=None if thread is None else thread.column,
         thread_fields=tuple(inside),
-        filled=frozenset(name for _, name, role in roles if role in ("input", "evidence")),
+        filled=tuple(use for use, role in uses if role in FILLED_ROLES),
     )

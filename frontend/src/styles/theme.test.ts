@@ -120,6 +120,9 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   "--overlay": "var(--color-overlay)",
   // The heading typeface of `font-heading` and `heading-card` (prototype-headings-dialog D2).
   "--heading-font": "var(--font-serif-display)",
+  // The icon of a Markdown file (annotation-workspace-instructions ui-design): only token names.
+  "--file-markdown": "var(--color-file-markdown)",
+  "--file-markdown-bg": "var(--color-surface)",
 };
 
 /**
@@ -136,6 +139,8 @@ const KNOWN_COLLISIONS = [
   "--color-error",
   "--color-error-bg",
   "--color-error-border",
+  // text-file-markdown must be a utility; it compiles to var(--file-markdown), which is the token itself.
+  "--color-file-markdown",
   "--color-info",
   "--color-info-bg",
   "--color-info-border",
@@ -180,6 +185,12 @@ describe("theme.css, the semantic mapping layer", () => {
     expect(dark.has("--overlay")).toBe(false);
     expect(Array.from(stripComments(tokensCss).matchAll(/--color-overlay\s*:/g))).toHaveLength(1);
     expect(declarationsOf(tokensCss, ":root").get("--color-overlay")).toBe("rgba(0, 0, 0, 0.5)");
+  });
+
+  it("gives the icon of a Markdown file another ground in the dark theme, and nothing else", () => {
+    expect(Object.fromEntries(dark)).toEqual({
+      "--file-markdown-bg": "var(--color-primary-soft-bg)",
+    });
   });
 
   it("maps every semantic variable listed in ui-design.md, and nothing else", () => {

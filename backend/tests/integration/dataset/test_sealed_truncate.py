@@ -4,8 +4,8 @@
 Other tables refer to three of the four (``task_run_item`` to the items, ``task`` and
 ``task_run_cycle`` to the versions), and PostgreSQL refuses to truncate a table without those
 that refer to it before any trigger runs. The cases here use ``CASCADE``, which takes them
-along, and the last test switches the trigger off to show that nothing else refuses. SQLite
-has no ``TRUNCATE``.
+along. Append-only tables are among them and refuse too, so the last test switches off every such
+trigger the database has but one, to see each one refuse alone. SQLite has no ``TRUNCATE``.
 """
 
 import pytest
@@ -23,6 +23,12 @@ pytestmark = [
 ]
 
 PROTECTED = ("dataset_version", "dataset_import_batch", "dataset_item", "dataset_item_private")
+OTHER_TRIGGERS = text(
+    "SELECT format('ALTER TABLE %s DISABLE TRIGGER %I', tgrelid::regclass, tgname) FROM pg_trigger"
+    " WHERE NOT tgisinternal AND tgtype & 32 <> 0 AND tgrelid <> CAST(:own AS text)::regclass"
+)
+"""How to switch off what refuses ``TRUNCATE`` (32 in ``tgtype``) on every table but one."""
+
 REFUSED = "dataset tables cannot be truncated"
 
 
@@ -44,18 +50,17 @@ async def test_a_dataset_table_is_not_truncated(dataset_engine: AsyncEngine, tab
 async def test_each_table_is_protected_by_its_own_trigger_alone(
     dataset_engine: AsyncEngine, table: str
 ) -> None:
-    """With the other three triggers off it is refused; with its own off too, it is emptied."""
+    """With every other trigger off it is refused; with its own off too, it is emptied."""
     user_id = await write_user(dataset_engine, "truncate-own@example.test")
     await write_version(dataset_engine, user_id, sealed=True)
     before = await read_rows(dataset_engine)
     truncate = text(f"TRUNCATE {table} CASCADE")
 
     async with dataset_engine.connect() as conn:
-        for other in PROTECTED:
-            if other != table:
-                await conn.execute(
-                    text(f"ALTER TABLE {other} DISABLE TRIGGER {other}_reject_truncate")
-                )
+        others = (await conn.scalars(OTHER_TRIGGERS, {"own": table})).all()
+        assert len(others) >= len(PROTECTED) - 1
+        for switch_off in others:
+            await conn.execute(text(switch_off))
         with pytest.raises(IntegrityError, match=REFUSED):
             async with conn.begin_nested():
                 await conn.execute(truncate)

@@ -1,0 +1,23 @@
+/* annotation-workspace.answering.css
+ * 標記員作答區的間距、鍵盤圈選與說明（#1416）。審核員的修正區用同一套圈選，不受影響。
+ */
+
+/* 題目是項目對時，兩個小標和圈選區的小標同一個樣子。 */
+.item-pair-column .item-pair-label { margin-bottom: var(--space-xs); font-size: 12px; font-weight: 600; color: var(--color-ink-muted); overflow-wrap: anywhere; }
+
+/* 標記區塊之間 24px，沒有分隔線。 */
+#annotationPreview .ws-block-gap { margin-top: var(--space-lg); }
+
+/* 用鍵盤圈選原文。說明那一行一直留著位置，焦點離開時下面的類型鈕才不會移動；只能用手指的裝置不留。 */
+.ws-span-text[tabindex]:focus { outline: none; }
+.ws-span-text[tabindex]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.ws-span-cursor { position: relative; }
+.ws-span-cursor::before { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--color-primary); }
+.ws-span-cursor[data-side="before"]::before { left: -1px; }
+.ws-span-cursor[data-side="after"]::before { right: -1px; }
+.ws-span-help { margin: calc(var(--space-xs) - var(--space-sm)) 0 0; font-size: 12px; line-height: 1.5; color: var(--color-ink-muted); visibility: hidden; }
+[role="group"] > .ws-span-help { margin-top: var(--space-xs); }
+.ws-span-help.is-shown { visibility: visible; }
+@media (pointer: coarse) { .ws-span-help:not(.is-shown) { display: none; } }
+
+.ws-cascade-note { margin: var(--space-xs) 0 var(--space-sm); font-size: 12px; line-height: 1.5; color: var(--color-ink-muted); }

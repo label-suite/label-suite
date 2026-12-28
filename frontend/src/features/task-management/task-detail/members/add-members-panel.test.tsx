@@ -1,5 +1,5 @@
 /**
- * 「加入成員」 (spec task-members 「成員管理分頁由上而下是加入成員、目前成員清單
+ * 「加入成員」 (spec task-members 「成員管理分頁由上而下是加入成員、成員清單
  * 與審核指派」「加入成員只有兩個入口」; S348): only the search and the Email
  * invite, no candidate list, and search still usable without a mail service.
  */

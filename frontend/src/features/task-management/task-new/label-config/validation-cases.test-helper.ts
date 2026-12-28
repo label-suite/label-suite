@@ -89,7 +89,7 @@ function fieldFromCase(raw: unknown): SettingField {
       return { ...common, kind: "choice", options, default: options[0]?.value ?? "" };
     }
     case "boolean":
-      return { ...common, kind: "boolean", default: false };
+      return { ...common, kind: "boolean", default: false, alwaysOn: false };
     case "number":
       return {
         ...common,

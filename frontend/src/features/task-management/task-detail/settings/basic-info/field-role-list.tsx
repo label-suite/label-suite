@@ -12,12 +12,19 @@ import {
 } from "@/components/ui/data-table";
 import { NativeSelect } from "@/components/ui/list-toolbar";
 
-import { fieldRoleValues, type FieldRole } from "../../../task-new/field-role";
+import {
+  fieldRoleValues,
+  roleOf,
+  type FieldRole,
+  type FieldRoles,
+} from "../../../task-new/field-role";
 
 /** Props of {@link FieldRoleList}. */
 export interface FieldRoleListProps {
-  /** Each stored column and its role, in stored order. */
-  roles: Readonly<Record<string, FieldRole>>;
+  /** The stored columns in the source file's order (`fieldOrder`). */
+  order: readonly string[];
+  /** Each column's role. */
+  roles: FieldRoles;
   /** The id of the first role select, where a check moves focus. */
   firstSelectId: string;
   /** The message under the table, or null. */
@@ -33,24 +40,26 @@ function isFieldRole(value: string): value is FieldRole {
 /**
  * The field role table of the basics editor (ui-design §元件樹 FieldRoleList;
  * W3, U3): one row per stored column with its name and a role select, and no
- * record, value or type badge, since the dataset is not on the platform. The
- * table scrolls in its own frame on a narrow screen.
+ * record, value or type badge: it is shown only to a project leader who may
+ * not view the dataset (dataset-classify ui-design N15). The table scrolls in its own frame on a narrow screen.
  */
-export function FieldRoleList({ roles, firstSelectId, error, onChange }: FieldRoleListProps) {
+export function FieldRoleList({
+  order,
+  roles,
+  firstSelectId,
+  error,
+  onChange,
+}: FieldRoleListProps) {
   const { t } = useTranslation("taskNew");
   const { t: td } = useTranslation("taskDetail");
   const titleId = useId();
   const errorId = useId();
-  const columns = Object.keys(roles);
 
   return (
     <div className="flex min-w-0 flex-col gap-(--space-sm)">
       <h3 id={titleId} className="text-(length:--text-meta) font-semibold text-foreground">
         {t("fieldPreview.title")}
       </h3>
-      <p className="text-(length:--text-meta) text-muted-foreground">
-        {td("settings.basic.fieldRolesNote")}
-      </p>
       <DataTable
         labelledBy={titleId}
         className="min-w-0"
@@ -64,7 +73,7 @@ export function FieldRoleList({ roles, firstSelectId, error, onChange }: FieldRo
           </DataTableRow>
         </DataTableHeader>
         <DataTableBody>
-          {columns.map((column, index) => (
+          {order.map((column, index) => (
             <DataTableRow key={column}>
               <DataTableCell className="font-mono">{column}</DataTableCell>
               <DataTableCell>
@@ -73,7 +82,7 @@ export function FieldRoleList({ roles, firstSelectId, error, onChange }: FieldRo
                   size="sm"
                   wrapperClassName="min-w-30"
                   aria-label={t("fieldPreview.roleLabel", { column })}
-                  value={roles[column]}
+                  value={roleOf(roles, column)}
                   onChange={(event) => {
                     if (isFieldRole(event.target.value)) onChange(column, event.target.value);
                   }}

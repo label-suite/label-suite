@@ -9,8 +9,9 @@
  *
  * No journey talks to Google: the Google round trip is stubbed the way
  * google-callback.spec.ts does it, with a real session of the invitee as the
- * completion's answer, so the stashed code is accepted on the callback page.
- * Waits are web-first assertions or expect.poll.
+ * completion's answer; the code the sign-in page kept for the browser tab is
+ * accepted after the callback, on the way to the dashboard. Links that no
+ * longer work are task-invitation-expiry.spec.ts's. Waits are web-first assertions or expect.poll.
  */
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 
@@ -149,6 +150,8 @@ test("[03-03-S171] 已登入的受邀者點連結就變啟用", async ({ page, b
 });
 
 test("[03-03-S347] 用別的 Email 登入不算接受邀請", async ({ page, browser, mailbox }) => {
+  // A leader and two more devices, each signing in: more than one journey's time on a busy machine.
+  test.slow();
   const task = await leaderWith(page);
   const invitee = createAccount({ name: "真正的受邀者" });
   const stranger = createAccount({ name: "拿到連結的別人" });

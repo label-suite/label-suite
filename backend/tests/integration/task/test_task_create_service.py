@@ -9,6 +9,8 @@ test. "Nothing left" means no row in any of the five tables and no file in the s
 """
 
 import asyncio
+import hashlib
+import io
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -16,7 +18,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 import pytest
-from sqlalchemy import event, func, select
+from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -29,9 +31,11 @@ from app.core.upload_storage import (
     UploadStorage,
     UploadStorageError,
 )
+from app.modules.dataset.service import DatasetImportService
+from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS
 from app.modules.task.errors import TaskCreateConflictError, TaskCreateInvalidError
-from app.modules.task.guideline_attachments import guideline_scope
+from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_POLICY, guideline_scope
 from app.modules.task.models import (
     Task,
     TaskConfigVersion,
@@ -42,11 +46,25 @@ from app.modules.task.models import (
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository import TaskCreationRepository
-from app.modules.task.schemas import TaskCreateAttachment, TaskCreateFields
+from app.modules.task.schemas import (
+    TaskCreateAttachment,
+    TaskCreateDatasetFile,
+    TaskCreateFields,
+)
 from app.modules.task.service import TaskCreateOutcome, TaskCreateService
 from app.modules.task.task_create_rules import TaskCreateRules
 from tests.factories.accounts import add_user
-from tests.support.task_create import MARKDOWN, PDF, attachment, payload
+from tests.factories.datasets import DIGEST_KEY
+from tests.support.task_create import (
+    MARKDOWN,
+    PDF,
+    attachment,
+    fitting_file,
+    payload,
+    row_counts,
+    stored_files,
+    with_dataset,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -54,7 +72,6 @@ RULES = TaskCreateRules.from_configuration(
     TASK_CREATION_OPTIONS, OUTPUT_SETTINGS_CATALOG, OUTPUT_TYPE_CATALOG
 )
 NOW = datetime(2026, 12, 16, 8, 0, tzinfo=UTC)
-TABLES = (Task, TaskConfigVersion, TaskGuidelineVersion, TaskMembership, TaskCreationRequest)
 
 
 class CountingStorage(UploadStorage):
@@ -120,6 +137,20 @@ async def _principal(db: AsyncSession, email: str = "creator@example.com") -> Pr
     return Principal(user_id=user.id, session_id=uuid.uuid4(), role="user")
 
 
+def _source(fields: TaskCreateFields) -> TaskCreateDatasetFile:
+    """Return the source file that ``_fields`` declared, as the form hands it on."""
+    content = fitting_file(fields.model_dump(mode="json", by_alias=True)).content
+    digest = hashlib.sha256(content).hexdigest()
+    return TaskCreateDatasetFile(0, "made-up.json", io.BytesIO(content), len(content), digest)
+
+
+class Creation(TaskCreateService):
+    """The service as the router calls it: with the source file of the payload."""
+
+    async def create(self, *args: Any, **kwargs: Any) -> TaskCreateOutcome:
+        return await super().create(*args, dataset_files=[_source(args[2])], **kwargs)
+
+
 def _service(
     db: AsyncSession,
     storage: UploadStorage,
@@ -127,11 +158,14 @@ def _service(
     requests: TaskCreationRepository | None = None,
     clock: Callable[[], datetime] = lambda: NOW,
 ) -> TaskCreateService:
-    return TaskCreateService(db, storage=storage, rules=RULES, requests=requests, clock=clock)
+    datasets = DatasetImportService(storage, DIGEST_KEY, GUIDELINE_ATTACHMENT_POLICY)
+    return Creation(
+        db, storage=storage, rules=RULES, requests=requests, datasets=datasets, clock=clock
+    )
 
 
 def _fields(**overrides: Any) -> TaskCreateFields:
-    return TaskCreateFields.model_validate(payload(**overrides))
+    return TaskCreateFields.model_validate(with_dataset(payload(**overrides))[0])
 
 
 def _two_groups() -> tuple[TaskCreateAttachment, ...]:
@@ -142,23 +176,10 @@ def _two_groups() -> tuple[TaskCreateAttachment, ...]:
     )
 
 
-async def _counts(db: AsyncSession) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for model in TABLES:
-        counts[model.__tablename__] = (
-            await db.scalar(select(func.count()).select_from(model))
-        ) or 0
-    return counts
-
-
-def _files(root: Path) -> list[Path]:
-    return [path for path in root.rglob("*") if path.is_file()] if root.exists() else []
-
-
 async def _assert_nothing_left(db: AsyncSession, root: Path) -> None:
     await db.rollback()
-    assert set((await _counts(db)).values()) == {0}
-    assert _files(root) == []
+    assert set((await row_counts(db)).values()) == {0}
+    assert stored_files(root) == []
 
 
 async def test_a_creation_writes_five_rows_and_two_separate_guideline_groups(
@@ -230,7 +251,8 @@ async def test_both_groups_empty_still_make_guideline_version_one(
         guideline = await db.get_one(TaskGuidelineVersion, task.current_guideline_version_id)
     assert (guideline.version_no, guideline.annotator_guideline_text) == (1, "")
     assert guideline.annotator_guideline_assets == guideline.reviewer_guideline_assets == []
-    assert _files(tmp_path / "uploads") == []
+    [source] = stored_files(tmp_path / "uploads")
+    assert SOURCE_NAMESPACE in source.parts
 
 
 @pytest.mark.parametrize("fail_at", [1, 2, 3])
@@ -303,12 +325,14 @@ async def test_the_same_content_again_returns_the_first_task_without_writing(
         first = await _service(db, storage).create(principal, key, _fields(), _two_groups())
     staged = storage.staged
     async with sessions() as db:
-        before = await _counts(db)
+        before = await row_counts(db)
     async with sessions() as db:
         again = await _service(db, storage).create(principal, key, _fields(), _two_groups())
-        assert await _counts(db) == before
+        assert await row_counts(db) == before
 
-    assert again == TaskCreateOutcome(task_id=first.task_id, replayed=True)
+    assert again == TaskCreateOutcome(
+        task_id=first.task_id, replayed=True, dataset_record_count=100
+    )
     assert storage.staged == staged
 
 
@@ -325,7 +349,7 @@ async def test_other_content_with_the_same_key_is_a_conflict(
         async with sessions() as db:
             with pytest.raises(TaskCreateConflictError):
                 await _service(db, storage).create(principal, key, changed, ())
-            assert (await _counts(db))["task"] == 1
+            assert (await row_counts(db))["task"] == 1
 
 
 async def test_after_the_replay_window_the_same_key_creates_a_new_task(
@@ -346,7 +370,7 @@ async def test_after_the_replay_window_the_same_key_creates_a_new_task(
     assert second.replayed is False
     assert second.task_id != first.task_id
     async with sessions() as db:
-        assert (await _counts(db))["task"] == 2
+        assert (await row_counts(db))["task"] == 2
         request = (await db.scalars(select(TaskCreationRequest))).one()
     assert (request.task_id, request.created_at) == (second.task_id, later)
 
@@ -368,7 +392,9 @@ async def test_exactly_at_the_end_of_the_window_is_no_longer_a_replay(
             principal, key, _fields(), ()
         )
 
-    assert just_before == TaskCreateOutcome(task_id=first.task_id, replayed=True)
+    assert just_before == TaskCreateOutcome(
+        task_id=first.task_id, replayed=True, dataset_record_count=100
+    )
     assert at_end.replayed is False
 
 
@@ -443,10 +469,10 @@ async def test_two_simultaneous_sends_of_one_creation_make_one_task(
     assert sorted(o.replayed for o in outcomes) == [False, True]
     assert outcomes[0].task_id == outcomes[1].task_id
     async with sessions() as db:
-        assert (await _counts(db))["task"] == 1
+        assert (await row_counts(db))["task"] == 1
     async with sessions() as db:
         task = await db.get_one(Task, outcomes[0].task_id)
         guideline = await db.get_one(TaskGuidelineVersion, task.current_guideline_version_id)
-    assert len(_files(tmp_path / "uploads")) == len(guideline.annotator_guideline_assets) + len(
-        guideline.reviewer_guideline_assets
-    )
+    attached = guideline.annotator_guideline_assets + guideline.reviewer_guideline_assets
+    # One set of attachments and one source file.
+    assert len(stored_files(tmp_path / "uploads")) == len(attached) + 1

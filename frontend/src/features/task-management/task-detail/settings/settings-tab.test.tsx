@@ -28,6 +28,7 @@ import {
   settingsOptionsHandler,
   type SettingsAnswer,
 } from "./settings-fixtures.test-helper";
+import { storedDataset } from "./basic-info/basic-dataset";
 import { SettingsTab } from "./settings-tab";
 
 const KEY = settingsEditKey("tab-1", TASK_ID);
@@ -46,6 +47,11 @@ function renderTab(
   url = DETAIL,
 ) {
   server.use(detailHandler(answer).handler, settingsOptionsHandler().handler);
+  return renderOver(task, url);
+}
+
+/** Renders the tab over the handlers the test has set; `leave` shows another tab, `enter` this one again. */
+function renderOver(task: TaskDetailData, url: string) {
   const props = {
     guardLeave: vi.fn((proceed: () => void) => {
       proceed();
@@ -54,15 +60,26 @@ function renderTab(
     onAccessLoss: vi.fn(),
     notify: vi.fn(),
   };
-  render(
-    <QueryClientProvider client={createQueryClient()}>
+  const client = createQueryClient();
+  const page = (shown: boolean) => (
+    <QueryClientProvider client={client}>
       <MemoryRouter useTransitions={false} initialEntries={[url]}>
-        <SettingsTab task={task} editKey={KEY} {...props} />
+        {shown ? <SettingsTab task={task} editKey={KEY} {...props} /> : null}
         <Probe />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { ...props, user: userEvent.setup() };
+  const view = render(page(true));
+  return {
+    ...props,
+    user: userEvent.setup(),
+    leave: () => {
+      view.rerender(page(false));
+    },
+    enter: () => {
+      view.rerender(page(true));
+    },
+  };
 }
 
 afterEach(() => {
@@ -96,6 +113,38 @@ describe("SettingsTab", () => {
     await waitFor(() => {
       expect(location).toBe(`${DETAIL}&section=review`);
     });
+  });
+
+  it("不重新掛載也播報: every switch is announced on the same navigation", async () => {
+    const { user } = renderTab();
+    const nav = await screen.findByRole("tablist", { name: "設定區塊" });
+
+    for (const name of ["抽樣設定", "標記說明"]) {
+      await user.click(within(nav).getByRole("tab", { name }));
+      expect(await screen.findByText(`已切換到${name}`)).toBeInTheDocument();
+      expect(screen.getAllByText(/^已切換到/)).toHaveLength(1);
+      expect(within(nav).getByRole("tab", { name })).toHaveFocus();
+    }
+    expect(screen.getByRole("tablist", { name: "設定區塊" })).toBe(nav);
+  });
+
+  it("切區塊不重讀設定: only leaving the tab and coming back reads again, once", async () => {
+    const detail = detailHandler(settingsData());
+    server.use(detail.handler, settingsOptionsHandler().handler);
+    const { user, leave, enter } = renderOver(taskData(), DETAIL);
+
+    await user.click(await screen.findByRole("tab", { name: "抽樣設定" }));
+    await screen.findByRole("tabpanel", { name: "抽樣設定" });
+    expect(detail.requests()).toHaveLength(1);
+
+    leave();
+    enter();
+    await waitFor(() => {
+      expect(detail.requests()).toHaveLength(2);
+    });
+    await user.click(await screen.findByRole("tab", { name: "審核設定" }));
+    await screen.findByRole("tabpanel", { name: "審核設定" });
+    expect(detail.requests()).toHaveLength(2);
   });
 
   it("五個區塊的編輯入口依角色、對應的權限與任務狀態呈現: a draft's three later sections are open to the leader", async () => {
@@ -150,16 +199,14 @@ describe("SettingsTab", () => {
         categoryKeys: [],
         inputTypeKey: null,
         outputTypeKeys: [],
-        fieldRoles: {},
-        threadEnabled: false,
+        data: storedDataset(settingsData()),
       },
       draft: {
         name: "b",
         categoryKeys: [],
         inputTypeKey: null,
         outputTypeKeys: [],
-        fieldRoles: {},
-        threadEnabled: false,
+        data: storedDataset(settingsData()),
       },
       outcome: null,
     });

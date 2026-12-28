@@ -1,0 +1,103 @@
+{
+  "title": "標記清單",
+  "guide": {
+    "annotator": "請先選擇要處理的資料筆次，再進入標記作業頁。",
+    "reviewer": "請先選擇要審查的資料筆次，再進入審核作業頁。",
+    "picker": "選一個任務，查看它的資料清單。"
+  },
+  "status": {
+    "completed": "已完成",
+    "inProgress": "進行中"
+  },
+  "quick": {
+    "continue": "快速繼續",
+    "review": "快速審核",
+    "noTarget": "目前尚無資料。"
+  },
+  "summary": {
+    "label": "任務資訊",
+    "rate": "完成率 {{rate}}%",
+    "today": "今日完成 {{count}} 筆",
+    "speed": "平均速度 {{value}} 分/筆",
+    "speedUnknown": "平均速度 未知",
+    "trial": "第 {{cycle}} 輪 · 試標回合 R{{round}} · 本回合清單 {{count}} 筆",
+    "trialOne": "第 {{cycle}} 輪 · 試標回合 R{{round}} · 本回合清單 {{count}} 筆",
+    "official": "共 {{count}} 筆資料",
+    "officialOne": "共 {{count}} 筆資料",
+    "progressName": "{{task}} 的完成率",
+    "trialPlace": "第 {{cycle}} 輪 · 試標回合 R{{round}}"
+  },
+  "picker": {
+    "label": "可挑的任務",
+    "open": "進入",
+    "openName": "進入 {{task}}（{{role}}）",
+    "empty": {
+      "title": "目前沒有可處理的標記任務",
+      "description": "專案負責人把你加入任務、指派為標記員或審核員，並發布任務之後，任務會出現在這裡。",
+      "back": "回儀表板"
+    },
+    "loadError": {
+      "title": "可挑的任務載入失敗",
+      "description": "請重試，或稍後再回到這一頁。",
+      "retry": "重試"
+    }
+  },
+  "notSelected": {
+    "title": "尚未選擇任務",
+    "description": "未指定任務，請回到儀表板重新選擇任務。",
+    "back": "回儀表板"
+  },
+  "denied": {
+    "title": "無法開啟標記清單",
+    "description": "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。",
+    "back": "回儀表板"
+  },
+  "loadError": {
+    "title": "標記清單載入失敗",
+    "description": "請重試，或稍後再回到這一頁。"
+  },
+  "toolbar": {
+    "label": "標記清單搜尋與篩選",
+    "statusFilter": "依完成狀態篩選",
+    "allStatuses": "全部完成狀態",
+    "search": "搜尋 ID、完成狀態、完成時間與資料內容",
+    "searchPlaceholder": "搜尋"
+  },
+  "found": {
+    "many": "找到 {{n}} 筆",
+    "one": "找到 {{n}} 筆"
+  },
+  "table": {
+    "label": "標記清單",
+    "columns": {
+      "id": "ID",
+      "status": "完成狀態",
+      "completedAt": "完成時間",
+      "summary": "文本摘要",
+      "activity": "處理狀況",
+      "actions": "操作"
+    },
+    "statuses": {
+      "pending": "待處理"
+    },
+    "edit": "編輯",
+    "editName": "編輯 {{id}}",
+    "expand": "展開全文",
+    "expandName": "展開全文：{{id}}",
+    "collapse": "收合",
+    "collapseName": "收合：{{id}}"
+  },
+  "empty": {
+    "none": "目前尚無資料。",
+    "filtered": "找不到符合條件的資料。",
+    "clear": "清除篩選"
+  },
+  "pagination": {
+    "label": "分頁",
+    "previous": "上一頁",
+    "next": "下一頁",
+    "pageSize": "每頁筆數",
+    "info": "共 {{total}} 筆 · 第 {{page}} / {{pages}} 頁",
+    "pageSizeOption": "{{size}} / 頁"
+  }
+}

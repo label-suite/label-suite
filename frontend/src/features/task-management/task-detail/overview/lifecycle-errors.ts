@@ -138,8 +138,7 @@ function unmetConditions(
   if (!errors.some((item) => CONDITION_CODES.has(item.code))) return [];
   return completionConditions(overview, t)
     .flatMap((group) => group.items)
-    .filter((item) => item.status === "unmet")
-    .map((item) => item.value);
+    .flatMap(({ status, value }) => (status === "unmet" && value !== undefined ? [value] : []));
 }
 
 function reasonProblemOf(errors: readonly ErrorDetail[]): ReasonProblem | null {

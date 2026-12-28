@@ -1,8 +1,8 @@
 """Counting what is left of one run (spec task-lifecycle "任一條件沒滿足就維持試標中", "讀不到的數字
 不當成零"; system-design §五種數字).
 
-The slots, the records and the exclusions are real rows; the reviews come from the source that
-stands until #1229 records them, or from fixed numbers.
+The slots, the records, the exclusions and the review units are real rows; ``test_review_progress``
+has what the units leave open.
 """
 
 import uuid
@@ -16,12 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.modules.task.models import TaskMembership
 from app.modules.task.repository import AnnotationWorkRepository
 from app.modules.task.run_progress import ReviewCounts, RunProgress
-from app.modules.task.service import REVIEW_PROGRESS, RunProgressReader
+from app.modules.task.service import RunProgressReader
 from tests.support.annotation_work import add_record
 from tests.support.closing import (
     FixedReviews,
     add_running_task,
-    assert_review_counts_hold,
     exclude,
     submit,
 )
@@ -43,10 +42,11 @@ async def test_every_slot_is_counted_once_in_the_order_of_the_spec(
     await exclude(account_db, task, 1)
     await exclude(account_db, task, 5)
 
-    progress = await RunProgressReader(account_db).read(task.id, task.work.run_id)
+    reader = RunProgressReader(account_db, reviews=FixedReviews())
+    progress = await reader.read(task.id, task.work.run_id)
 
     assert progress == RunProgress(
-        unassigned=2, unsubmitted=3, submitted=1, pending_review=1, disputed=0, exceptions=0
+        unassigned=2, unsubmitted=3, submitted=1, pending_review=0, disputed=0, exceptions=0
     )
 
 
@@ -112,7 +112,7 @@ async def test_the_slots_are_one_statement_read_before_the_reviews(
     await submit(account_db, task, 0)
     seen: list[str] = []
 
-    class RecordingReviews:
+    class RecordingReviews(FixedReviews):
         async def counts(self, *asked: Any) -> ReviewCounts:
             seen.append(f"reviews of {asked[3]}")
             return ReviewCounts(pending_review=0, disputed=1, exceptions=2)
@@ -130,19 +130,6 @@ async def test_the_slots_are_one_statement_read_before_the_reviews(
 
     assert seen == ["slots", "reviews of 1"]
     assert progress == RunProgress(5, 29, 1, 0, 1, 2)
-
-
-async def test_until_reviews_exist_every_submitted_slot_awaits_one(
-    client: httpx.AsyncClient, account_db: AsyncSession
-) -> None:
-    task = await add_running_task(client, account_db, held=3)
-    await submit(account_db, task, 0)
-    await submit(account_db, task, 1)
-    await exclude(account_db, task, 1)
-
-    left = await assert_review_counts_hold(REVIEW_PROGRESS, account_db, task.id, task.work.run_id)
-
-    assert left == ReviewCounts(pending_review=1, disputed=0, exceptions=0)
 
 
 async def test_excluded_work_is_not_open_work_of_its_member(

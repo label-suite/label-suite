@@ -25,6 +25,7 @@ from app.modules.task.output_settings import (
     validate_output_settings,
 )
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
+from tests.support.output_entries import LABELS_ANSWER
 
 Raw = dict[str, Any]
 
@@ -240,6 +241,7 @@ def test_every_problem_is_listed_at_once() -> None:
 def _catalog(*keys: str) -> OutputTypeCatalog:
     return OutputTypeCatalog.from_entries(
         {"key": key, "group": "single", "name": {"zh-TW": key, "en": key}, "iaa_metric": None}
+        | LABELS_ANSWER
         for key in keys
     )
 

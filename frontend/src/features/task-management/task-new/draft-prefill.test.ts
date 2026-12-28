@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { mergeSummaries, summarizeRecords } from "./dataset/field-profile";
 import type { PrefillFileSummary } from "./dataset/prefill-scan";
 import { prefillLimits } from "./draft-jobs";
 import { prefillProgress, receivePrefill, resetPrefill, startPrefill } from "./draft-prefill";
@@ -83,6 +84,41 @@ describe("receivePrefill", () => {
     expect(done.prefill).toMatchObject({ progress: 100, jobIds: [], version: 1 });
     expect(done.prefill.plan).not.toBeNull();
     expect(["done", "failed"]).toContain(done.prefill.status);
+  });
+});
+
+describe("receivePrefill: a column without a value somewhere", () => {
+  /** What the prefill of two one-column files gives the single label. */
+  function planOf(...files: Record<string, unknown>[][]) {
+    const summaries = files.map((records) => {
+      const summary = summarizeRecords(records);
+      if (summary === null) throw new Error("the records exceed the summary budget");
+      return summary;
+    });
+    const draft = getTaskNewDraft();
+    const { profile } = mergeSummaries(summaries);
+    const ids = files.map((_, index) => String(index));
+    const started = startPrefill(
+      {
+        ...draft,
+        inputTypeKey: "single_item",
+        outputTypeKeys: ["single_label"],
+        dataset: { ...draft.dataset, profile },
+      },
+      "basis",
+      ids,
+      [],
+    );
+    return files.reduce(
+      (current, records, index) =>
+        receivePrefill(current, String(index), fileOf(records, ["label"]), OPTIONS_ZH),
+      started,
+    ).prefill.plan;
+  }
+
+  it("asks every file whether the column is complete, not only the one being read", () => {
+    expect(planOf([{ label: "a" }], [{ label: "b" }])?.firstValues).toHaveLength(1);
+    expect(planOf([{ label: "a" }], [{ label: "b" }, { text: "x" }])?.firstValues).toEqual([]);
   });
 });
 

@@ -5,6 +5,8 @@
  * something invalidates it. The last overview stays on screen while it is read
  * again, and when that fails. A lost permission (`403 PERMISSION_DENIED`, `404
  * NOT_FOUND`) is the page's, and then the last overview is not shown any more.
+ * A `401` with a good sign-in is a failure of this tab: the page would read
+ * everything again, over and over.
  *
  * It is also read again when the interface language changes, since the backend
  * names the output types; and together with the task, once, when the header
@@ -15,7 +17,7 @@ import { useIsFetching, useQueryClient, type QueryClient } from "@tanstack/react
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { classifyRejection, isAccessLoss } from "@/api/api-error";
+import { classifyRejection } from "@/api/api-error";
 import {
   getGetTaskOverviewQueryKey,
   getGetTaskQueryKey,
@@ -89,7 +91,7 @@ export function useTaskOverview(taskId: string, header?: HeaderTask): TaskOvervi
   const { data, error } = useGetTaskOverview(pathId, {
     query: { queryFn: (context) => readOverview(pathId, context) },
   });
-  const lost = isAccessLoss(error) || classifyRejection(error) === "notFound";
+  const lost = classifyRejection(error) !== "other";
   const overview = lost ? null : (data?.data ?? null);
   useReadOnLanguageChange(pathId);
   useReadOnDisagreement(pathId, overview, header);

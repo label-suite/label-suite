@@ -110,9 +110,9 @@
 
 ### Requirement: 已登入的人不會看到只給未登入的人的頁面
 
-已有可通行登入狀態的人開啟 `/account/login`、`/account/register`、`/account/forgot-password` 或 `/account/reset-password` 時，畫面 SHALL 以取代歷史紀錄的方式前往 `/dashboard/dashboard`，不顯示登入頁、註冊頁、申請頁或設定密碼頁；開啟 `/account/register` 時不論這個部署有沒有設定寄信服務，表單與說明卡都 MUST NOT 出現。開啟 `/account/reset-password` 時，網址 fragment 的連結值 MUST NOT 被讀取、檢查或使用，那條連結仍然可用。開啟帶 `taskInvitation` 參數的 `/account/login` 時，畫面 SHALL 在前往 `/dashboard/dashboard` 之前以那個參數值送出一次接受邀請，不論結果或請求是否失敗都前往同一個落點，MUST NOT 顯示登入卡或任何邀請說明。
+已有可通行登入狀態的人開啟 `/account/login`、`/account/register`、`/account/forgot-password` 或 `/account/reset-password` 時，畫面 SHALL 以取代歷史紀錄的方式前往 `/dashboard/dashboard`，不顯示登入頁、註冊頁、申請頁或設定密碼頁；開啟 `/account/register` 時不論這個部署有沒有設定寄信服務，表單與說明卡都 MUST NOT 出現。開啟 `/account/reset-password` 時，網址 fragment 的連結值 MUST NOT 被讀取、檢查或使用，那條連結仍然可用。開啟帶 `taskInvitation` 參數的 `/account/login` 時，畫面 SHALL 直接前往 `/dashboard/dashboard`，並在畫出儀表板之前以那個參數值送出一次接受邀請，不論結果或請求是否失敗都停在同一個落點，MUST NOT 顯示登入卡；連結失效時的說明見 `task-invitations`「失效的邀請連結在儀表板說明一次」。
 
-來源：規格 01-01 §登入頁 第 9 條、§已確認決議 Q3；Scenario「已登入的人開登入頁直接進儀表板」；Issue #719 決定表 sa-5／7；規格 01-02 §使用角色、§邊界情況「沒有設定寄信服務時，已經登入的人開註冊頁」；Scenario「沒有設定寄信服務時已登入者開註冊頁前往儀表板」；規格 01-03 §使用角色 說明（比照 01-01 Q3）；reset-password clarification D10；`/account/google/callback` 移出這一組，見「Google 回程頁不經過守門」（profile-settings `ui-design.md` §待決問題 2、`system-design.md` T1）；規格 03-03 §成員管理 第 11、29 條、Scenario 03-03-S171、S347；本 change clarification Q6。
+來源：規格 01-01 §登入頁 第 9 條、§已確認決議 Q3；Scenario「已登入的人開登入頁直接進儀表板」；Issue #719 決定表 sa-5／7；規格 01-02 §使用角色、§邊界情況「沒有設定寄信服務時，已經登入的人開註冊頁」；Scenario「沒有設定寄信服務時已登入者開註冊頁前往儀表板」；規格 01-03 §使用角色 說明（比照 01-01 Q3）；reset-password clarification D10；`/account/google/callback` 移出這一組，見「Google 回程頁不經過守門」（profile-settings `ui-design.md` §待決問題 2、`system-design.md` T1）；規格 03-03 §成員管理 第 11、29 條、Scenario 03-03-S171、S347；task-members-settings clarification Q6；規格 03-03 Scenario 03-03-S439；invitation-expiry clarification Q6。
 
 #### Scenario: 已登入的人開登入頁直接進儀表板
 
@@ -143,12 +143,17 @@
 #### Scenario: 已登入的受邀者點連結就變啟用
 
 - **WHEN** 已登入的使用者開啟 `/account/login?taskInvitation=abc123`
-- **THEN** 送出了一次 body 為 `{ "token": "abc123" }` 的接受邀請，之後網址是 `/dashboard/dashboard`，畫面從頭到尾沒有出現登入卡，瀏覽器上一頁不會回到 `/account/login`
+- **THEN** 網址是 `/dashboard/dashboard`，畫出儀表板之前送出了一次 body 為 `{ "token": "abc123" }` 的接受邀請，畫面從頭到尾沒有出現登入卡，瀏覽器上一頁不會回到 `/account/login`
 
 #### Scenario: 接受邀請失敗也照原落點
 
 - **WHEN** 已登入的使用者開啟 `/account/login?taskInvitation=abc123`，接受邀請回 `500`
 - **THEN** 網址是 `/dashboard/dashboard`，畫面沒有錯誤或邀請說明，使用者仍是登入狀態
+
+#### Scenario: 已登入的人點失效的連結
+
+- **WHEN** 已登入的使用者開啟 `/account/login?taskInvitation=dead`，接受邀請回 `{ "accepted": false, "linkInvalid": true }`
+- **THEN** 網址是 `/dashboard/dashboard`，沒有出現登入卡，儀表板顯示「邀請已失效，請聯絡專案負責人重寄。」
 
 ### Requirement: 根路徑與不存在的路徑依登入狀態導向
 
@@ -258,3 +263,36 @@
 
 - **WHEN** 沒有任何 cookie 的訪客開啟 `/account/verify-email-change#token=<任意字串>`
 - **THEN** 網址停在 `/account/verify-email-change`，送出前沒有被帶到 `/account/login`
+
+### Requirement: 每一次回到只給未登入的人的頁面都會轉走
+
+已登入的人每一次來到登入頁、註冊頁、申請頁或設定密碼頁，不論前一次轉走是不是剛發生，畫面 SHALL 再以取代歷史紀錄的方式前往 `/dashboard/dashboard`，MUST NOT 停在空白畫面。歷史紀錄的筆數 MUST NOT 增加，最後 SHALL 停在儀表板，MUST NOT 來回轉個不停；帶 `taskInvitation` 的連結 MUST NOT 因此再取用一次。
+
+來源：規格 01-01 §登入頁 第 9 條、§已確認決議 Q3；Scenario「已登入的人開登入頁直接進儀表板」；Issue #1457。
+
+#### Scenario: 連按兩次上一頁也會進儀表板
+
+- **WHEN** 使用者先開登入頁、再開註冊頁，之後登入並停在儀表板；他按上一頁回到註冊頁，在自動轉走之後、畫面還沒重畫之前再按一次上一頁
+- **THEN** 網址是 `/dashboard/dashboard`，看得到儀表板，沒有登入卡、註冊表單或空白畫面
+- **AND** 歷史紀錄的筆數沒有增加，網址停在儀表板之後不再改變
+
+#### Scenario: 連按兩次上一頁不再取用邀請連結
+
+- **WHEN** 同上，第一筆是帶 `taskInvitation` 的登入頁，那條連結已經處理過
+- **THEN** 停在儀表板，沒有再送出接受邀請，也沒有再出現邀請的通知
+
+### Requirement: 每一次回到看不到的頁面都會轉走
+
+登入狀態已結束的人每一次來到需要登入的頁面，畫面 SHALL 以取代歷史紀錄的方式前往 `/account/login`；已登入而不是系統管理員的人每一次來到只給系統管理員的頁面，SHALL 前往 `/dashboard/dashboard`。不論前一次轉走是不是剛發生都一樣，MUST NOT 停在空白畫面，歷史紀錄的筆數 MUST NOT 增加。
+
+來源：規格 01-01 §登入頁 第 8 條、§已確認決議 Q7；規格 02-01 §業務流程「進入儀表板拿到自己的版面」E1；主規格 `user-management`「沒有權限的訪客導向可用的頁面」；Issue #1457。
+
+#### Scenario: 登入狀態結束後連按兩次上一頁回到登入頁
+
+- **WHEN** 使用者依序看過任務列表與個人設定，之後登入狀態結束、停在登入頁；他按上一頁回到個人設定，在自動轉走之後、畫面還沒重畫之前再按一次上一頁
+- **THEN** 網址是 `/account/login`，看得到登入頁，沒有空白畫面；歷史紀錄的筆數沒有增加，網址不再改變
+
+#### Scenario: 被降級的管理員連按兩次上一頁回到儀表板
+
+- **WHEN** 系統管理員在同一個頁籤依序看過使用者管理的第 1 頁與第 2 頁，之後被降為平台成員、停在儀表板；他按上一頁回到第 2 頁，在自動轉走之後、畫面還沒重畫之前再按一次上一頁
+- **THEN** 網址是 `/dashboard/dashboard`，看得到儀表板，沒有空白畫面；歷史紀錄的筆數沒有增加，網址不再改變

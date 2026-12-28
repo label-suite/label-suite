@@ -2,7 +2,7 @@
  * Where focus goes in the taxonomy tree (ui-design §階層標籤樹 鍵盤、刪除;
  * spec task-label-config 「用鍵盤走訪標籤樹」; clarification Q9). Pure.
  */
-import type { NodePath, TreeNode } from "./taxonomy-tree-model";
+import type { NodePath, TreeNode } from "@/components/answer-controls/answer-settings";
 
 /** The focus key of 「新增根標籤」. */
 export const ADD_ROOT = "add-root";

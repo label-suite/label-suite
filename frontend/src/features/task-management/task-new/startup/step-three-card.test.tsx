@@ -1,5 +1,5 @@
 /**
- * Step three 「啟動設定」 inside the New Task body (ui-design §第三步「啟動設定」;
+ * The startup step 「啟動設定」 inside the New Task body (ui-design §第三步「啟動設定」;
  * spec task-creation 「第三步的提示與抽樣筆數欄位」「抽樣筆數依大分類預填」
  * 「抽樣筆數沒過時下一步不能點」「資料隔離開關」). The real store, the real
  * view and MSW's creation options; the dataset is read by Worker stand-ins and
@@ -80,14 +80,14 @@ async function fillStepOne(count: number, types: [category: string, ...outputs: 
   });
 }
 
-/** Enters step three through the store, as passing step two does. */
+/** Enters the startup settings through the store, as passing the label settings does. */
 async function enterStepThree(): Promise<HTMLElement> {
   act(() => {
-    setStep(2);
+    setStep("labelConfig");
   });
   await act(async () => {
     await finishAll(standIns);
-    setStep(3);
+    setStep("startup");
   });
   return screen.getByRole("heading", { level: 2, name: /啟動設定|Startup settings/ });
 }
@@ -203,7 +203,7 @@ describe("抽樣筆數依大分類預填", () => {
     expect(field()).toHaveValue(12);
 
     act(() => {
-      setStep(1);
+      setStep("basicInfo");
       const first = getTaskNewDraft().files[0];
       if (first !== undefined) removeDatasetFile(first.id);
     });
@@ -221,7 +221,7 @@ describe("抽樣筆數依大分類預填", () => {
     await typeCount(user, "30");
 
     act(() => {
-      setStep(1);
+      setStep("basicInfo");
       const first = getTaskNewDraft().files[0];
       if (first !== undefined) removeDatasetFile(first.id);
     });
@@ -295,7 +295,7 @@ describe("抽樣筆數沒過時下一步不能點", () => {
     expect(field()).toHaveDisplayValue("2.5");
   });
 
-  it("不能點的下一步用鍵盤也按不到: Tab to it and Enter keeps step three", async () => {
+  it("不能點的下一步用鍵盤也按不到: Tab to it and Enter keeps the startup settings", async () => {
     const user = await reachStepThree();
     await typeCount(user, "0");
 
@@ -308,7 +308,7 @@ describe("抽樣筆數沒過時下一步不能點", () => {
 
     expect(next()).not.toHaveFocus();
     expect(screen.getByRole("heading", { level: 2, name: "啟動設定" })).toBeInTheDocument();
-    expect(getTaskNewDraft().step).toBe(3);
+    expect(getTaskNewDraft().step).toBe("startup");
     expect(field()).toHaveValue(0);
   });
 });
@@ -333,7 +333,7 @@ describe("資料隔離開關", () => {
     await user.click(screen.getByRole("button", { name: "上一步" }));
     await act(async () => {
       await finishAll(standIns);
-      setStep(3);
+      setStep("startup");
     });
     expect(screen.getByRole("switch", { name: "資料隔離" })).not.toBeChecked();
   });

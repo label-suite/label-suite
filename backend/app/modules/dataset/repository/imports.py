@@ -49,9 +49,10 @@ class DatasetImportRepository:
         version_no: int,
         digest_salt: str,
         now: datetime,
+        user_id: uuid.UUID,
         parent_version_id: uuid.UUID | None = None,
     ) -> None:
-        """Add a draft version.
+        """Add a draft version that ``user_id`` imports.
 
         Raises:
             sqlalchemy.exc.IntegrityError: The dataset already has a draft or this number.
@@ -65,6 +66,7 @@ class DatasetImportRepository:
                 state="draft",
                 digest_salt=digest_salt,
                 created_at=now,
+                imported_by_user_id=user_id,
             )
         )
 

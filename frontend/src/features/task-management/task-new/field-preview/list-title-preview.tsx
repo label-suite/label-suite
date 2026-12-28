@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ListTitleLine } from "./list-title";
+import { listTitleText, type ListTitleLine } from "./list-title";
 
 /** Props of {@link ListTitlePreview}. */
 export interface ListTitlePreviewProps {
@@ -14,7 +14,7 @@ export interface ListTitlePreviewProps {
  * first three items' titles, one per line, updated at once. An auto title
  * shows in full, as the labeling list shows it (第 6 條), wrapping even
  * inside an unbroken string; a chosen field's title arrives already cut at
- * 40 characters with 「…」 (第 7 條), so nothing is cut here.
+ * 40 characters with 「…」 (第 7 條), so CSS cuts nothing.
  */
 export function ListTitlePreview({ lines }: ListTitlePreviewProps) {
   const { t } = useTranslation("taskNew");
@@ -36,11 +36,7 @@ export function ListTitlePreview({ lines }: ListTitlePreviewProps) {
             data-testid="list-title-preview-item"
             className="min-w-0 text-(length:--text-caption) break-words [overflow-wrap:anywhere]"
           >
-            {line.kind === "text"
-              ? line.text
-              : line.kind === "blank"
-                ? t("fieldPreview.listTitle.blank")
-                : String(line.row)}
+            {listTitleText(line, t)}
           </li>
         ))}
       </ol>

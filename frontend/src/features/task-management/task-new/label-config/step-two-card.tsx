@@ -81,7 +81,11 @@ export function StepTwoCard({
               chosen={chosen}
               onChange={onChange}
               itemNames={itemNames}
-              blocker={{ problem: conditions.problem, blockerId: BLOCKER_ID }}
+              problems={{
+                first: conditions.problem,
+                all: conditions.problems,
+                blockerId: BLOCKER_ID,
+              }}
               footer={<StepTwoBlocker id={BLOCKER_ID} reason={conditions.reason} chosen={chosen} />}
             />
           }

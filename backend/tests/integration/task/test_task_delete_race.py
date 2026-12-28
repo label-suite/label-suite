@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment, TaskMembership
 from tests.factories.tasks import add_task
 from tests.support.annotation_work import WorkRun, add_record
+from tests.support.member_audit import audit_events
 from tests.support.publications import (
     add_ready_task,
     end_round,
@@ -112,3 +113,22 @@ async def test_a_draft_that_ran_a_round_is_archived_with_everything_it_holds(
     assert [item["id"] for item in listed.json()["data"]["items"]] == []
     assert await left_behind(audit_db) == before
     assert await audit_db.scalar(select(func.count()).select_from(AnnotationRecord)) == 1
+
+
+async def test_two_archives_at_once_write_one_record(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, migrated_engine: AsyncEngine
+) -> None:
+    """[03-01-S79] Scenario: 同時封存同一個任務只有一筆事件."""
+    task = await add_task(audit_db, created_by=await add_creator(audit_db))
+    leader = await sign_in(audit_client, audit_db, "a@example.com", Role(task.id, "project_leader"))
+    admin = await sign_in(audit_client, audit_db, "admin@example.com", system_role="super_admin")
+
+    async with held_task(migrated_engine, touch(task.id)):
+        one = await start_waiting(migrated_engine, delete_task(leader, task.id))
+        other = await start_waiting(migrated_engine, delete_task(admin, task.id))
+    responses = (await one, await other)
+
+    assert sorted(response.status_code for response in responses) == [204, 404]
+    (event,) = await audit_events(audit_db)
+    assert event.action == "task.archived"
+    assert event.actor_user_id == (await stored_task(audit_db, task.id)).archived_by_user_id

@@ -8,6 +8,7 @@
 import type {
   TaskDetailDataStatus,
   TaskOverviewData,
+  TaskPublicationConditionData,
   TaskPublicationCreate,
   TaskPublicationOptionData,
   TaskTrialRoundData,
@@ -228,7 +229,28 @@ function metricsOf(overview: TaskOverviewData): OverviewMetric[] {
   ];
 }
 
-/** A publishing button: it follows `canPublish`, and the rows it needs say why not. */
+/** Whether a condition is unmet only because there is no dataset, or it is not ready. */
+function isDatasetGap({ key, actual }: TaskPublicationConditionData): boolean {
+  if (key === "datasetReady") return true;
+  // Without a dataset the pool cannot be counted, which is no gap of its own.
+  return (key === "officialPool" || key === "officialPoolAfterSampling") && actual === null;
+}
+
+/**
+ * True when the dataset is all that stops `option`: the button can then be
+ * pressed, since only the refusal may say why, and which records lack an
+ * answer (spec 03-03 §概覽 第 18 條, Q123).
+ */
+function onlyDatasetStops({ conditions }: TaskPublicationOptionData): boolean {
+  const unmet = conditions.filter((condition) => !condition.met);
+  return unmet.length > 0 && unmet.every(isDatasetGap);
+}
+
+/**
+ * A publishing button. It follows `canPublish`, but for a dataset that is the
+ * only thing in the way (see {@link onlyDatasetStops}); the rows it needs say
+ * what is not met.
+ */
 function publishAction(
   overview: TaskOverviewData,
   kind: TaskPublicationOptionData["kind"],
@@ -236,12 +258,13 @@ function publishAction(
   needs: readonly ConditionGroupKey[],
 ): OverviewAction {
   const option = publicationOption(overview, kind);
+  const usable = option !== null && (option.canPublish || onlyDatasetStops(option));
   return {
     ...(kind === "official_run"
       ? { labelKey: "overview.actions.startOfficial" }
       : roundLabel(overview.nextRoundNo)),
     variant,
-    disabled: option?.canPublish !== true,
+    disabled: !usable,
     needs,
     reasonId: null,
     press: option === null ? null : { kind: "publish", option },

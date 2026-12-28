@@ -145,6 +145,25 @@ describe("刪除確認視窗", () => {
     expect(screen.getByRole("link", { name: DRAFT_NAME })).toBeVisible();
     expect(remove.count()).toBe(0);
   });
+
+  it("[03-01-S80] 取消不送請求: with the dialog open, 取消 sends no DELETE and the task stays listed", async () => {
+    const user = userEvent.setup();
+    const remove = deleteHandler(() => deleted());
+    serveTasks([taskItem({ name: DRAFT_NAME })]);
+    server.use(remove);
+    renderTaskList();
+    await screen.findByRole("link", { name: DRAFT_NAME });
+    const { dialog } = await openDialog(user, DRAFT_NAME);
+    expect(dialog).toBeVisible();
+
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(remove.count()).toBe(0);
+    expect(screen.getByRole("link", { name: DRAFT_NAME })).toBeVisible();
+  });
 });
 
 describe("刪除的結果", () => {
@@ -338,6 +357,33 @@ describe("刪除的結果", () => {
     expect(screen.getByText("刪除未完成，任務仍在列表上，請重試")).toBeVisible();
     expect(served.list.count()).toBe(reads);
     expect(screen.queryByText("尚無任務")).not.toBeInTheDocument();
+  });
+
+  it("[03-01-S81] the English notice after a 500: the sentence shows, the task stays and the list is not read again", async () => {
+    await changeInterfaceLanguage("en");
+    const user = userEvent.setup();
+    const served = serveTasks([taskItem({ name: DRAFT_NAME })]);
+    server.use(deleteHandler(() => taskErrorResponse("INTERNAL_ERROR", 500)));
+    const view = renderTaskList();
+    await screen.findByRole("link", { name: DRAFT_NAME });
+    const reads = served.list.count();
+
+    await user.click(within(rowOf(DRAFT_NAME)).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(view.notices).toEqual([
+        {
+          variant: "error",
+          message: "The task wasn't deleted and is still in the list. Try again.",
+          placement: "bottom-end",
+        },
+      ]);
+    });
+    expect(screen.getByRole("link", { name: DRAFT_NAME })).toBeVisible();
+    expect(served.list.count()).toBe(reads);
+    expect(screen.queryByText(/backend message/)).not.toBeInTheDocument();
   });
 
   it("[03-01-S76] 手動關掉錯誤通知: it goes at once and the task stays", async () => {

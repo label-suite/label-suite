@@ -1,4 +1,3 @@
-import type * as React from "react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,16 +8,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { TaskDetailTab } from "./use-task-detail-params";
 import {
   TASK_DETAIL_PANEL_ID,
+  opensElsewhere,
   requestTabFocus,
   takeTabFocus,
   taskDetailTabId,
   visibleTabs,
 } from "./visible-tabs";
-
-/** True for a click the browser should handle itself: a modifier or another button. */
-function opensElsewhere(event: React.MouseEvent): boolean {
-  return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
-}
 
 /** Props of {@link TaskDetailTabs}. */
 export interface TaskDetailTabsProps {
@@ -41,7 +36,7 @@ export function TaskDetailTabs({ roles, tab, onSelect, hrefFor }: TaskDetailTabs
   const { t } = useTranslation("taskDetail");
   const selectedHref = hrefFor(tab);
 
-  // A switch remounts the page; the row drawn for the asked address takes the focus back once.
+  // Once the row shows the address a switch asked for, its tab takes the focus, once.
   useEffect(() => {
     if (takeTabFocus() === selectedHref) document.getElementById(taskDetailTabId(tab))?.focus();
   }, [selectedHref, tab]);
@@ -58,7 +53,7 @@ export function TaskDetailTabs({ roles, tab, onSelect, hrefFor }: TaskDetailTabs
           onClick={(event) => {
             if (opensElsewhere(event)) return;
             event.preventDefault();
-            // Only a switch remounts the page; the shown tab keeps its focus.
+            // Asked for even here: 「放棄變更」 may come first and take the focus away.
             if (value !== tab) requestTabFocus(hrefFor(value));
             onSelect(value);
           }}

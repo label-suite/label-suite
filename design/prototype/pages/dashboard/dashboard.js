@@ -537,8 +537,7 @@
     var derived = {};
     Object.keys(entry).forEach(function (key) { derived[key] = entry[key]; });
     derived.detail = workspaceData.formatReviewSummary(summary, entry.iaa);
-    /* The same ratio coveragePct rounds, kept unrounded so the row can show one decimal. */
-    derived.progress = summary.total === 0 ? 0 : ((summary.total - summary.pending) / summary.total) * 100;
+    derived.progress = summary.coveragePct;
     derived.reviewDisputed = summary.disputed;
     return derived;
   }
@@ -964,6 +963,9 @@
     applyLang(lang);
     bindRetryButton();
     loadMembership();
+    /* 原型專用：`sim_invite_invalid=1` 是點了失效的邀請連結再登入。過期、已經重寄、已被移除都是同一句，不說是哪一種，
+       也不說是哪個任務、誰邀請的（規格 03-03 §邀請的期限與重寄 第 5 條、03-03-S418）。 */
+    if (new URLSearchParams(global.location.search).get('sim_invite_invalid') === '1') showToast('toastInviteInvalid', 'error');
   }
 
   dashboard.renderTaskLists = renderTaskLists;

@@ -143,28 +143,29 @@ class TaskCreateDataset(RequestModel):
 
 
 class TaskCreateFields(RequestModel):
-    """The four New Task steps as one request; every field but ``dataset`` is required.
+    """The New Task steps as one request.
 
     Attributes:
         name: The task name as typed.
         categories: The chosen category keys.
         input_type: The chosen input type key.
         output_types: The chosen output type keys, in the task's order.
-        config: The whole step-two configuration (``input_type``, ``item_names``,
+        config: The whole label configuration (``input_type``, ``item_names``,
             ``outputs``), keys in snake_case.
         field_roles: Each dataset column and what it is used for.
         list_title: The column shown as each record's title, or ``None`` for automatic.
         thread_fields: The thread columns, or ``None`` when there is no thread.
         row_source: The path to the records inside the dataset file.
         dataset_record_count: How many records the browser counted; neither checked nor
-            used when source files are sent, because the platform counts them.
+            used, because the platform counts them.
         sampling_value: Records sampled per round.
         isolation_enabled: Whether data isolation is on.
         annotator_guideline_text: The annotators' guideline text; may be empty.
         reviewer_guideline_text: The reviewers' guideline text; may be empty.
         force_guideline: Whether the guideline is shown before annotating starts.
-        dataset: The declarations of the source files; ``None`` or left out for a task
-            without a dataset.
+        dataset: The declarations of the source files. A new creation without them is
+            refused; they may be left out only so that a creation made before they were
+            needed is recognised when it is sent again.
     """
 
     name: StrictStr
@@ -249,8 +250,8 @@ class TaskCreatedData(ResponseModel):
 
     Attributes:
         task_id: The task ID.
-        dataset_record_count: How many records the platform counted, or ``None`` for a task
-            without a dataset.
+        dataset_record_count: How many records the platform counted; ``None`` only on a
+            replay of a task that has no dataset.
     """
 
     task_id: uuid.UUID

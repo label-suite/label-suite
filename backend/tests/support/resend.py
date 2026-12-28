@@ -10,10 +10,11 @@ takes the next scripted answer: a status code (answered with a JSON body), an
 ``(status, body)`` pair. When the script runs out, every further request gets ``200``.
 """
 
+import asyncio
 import json
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any
 
@@ -63,11 +64,26 @@ class FakeResend:
         self.delay_seconds = 0.0
         self.message_id = "provider-1"
         self._lock = threading.Lock()
+        self._meanwhile: Callable[[], None] | None = None
 
     def script(self, *answers: Answer) -> "FakeResend":
         """Queue ``answers`` and return the stand-in, for chaining."""
         self.answers.extend(answers)
         return self
+
+    def while_sending(self, change: Callable[[], Coroutine[Any, Any, None]]) -> None:
+        """Run ``change`` once on the calling loop while the next mail is on its way.
+
+        The app sends from a worker thread, so its loop is free for it. An error in ``change``
+        reaches the app as an error of the sending.
+        """
+        loop = asyncio.get_running_loop()
+
+        def meanwhile() -> None:
+            self._meanwhile = None
+            asyncio.run_coroutine_threadsafe(change(), loop).result(timeout=30)
+
+        self._meanwhile = meanwhile
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Route Resend's endpoint to this stand-in for the rest of the test."""
@@ -97,6 +113,8 @@ class FakeResend:
                 )
             )
             answer: Answer = self.answers.pop(0) if self.answers else 200
+        if self._meanwhile is not None:
+            self._meanwhile()
         if self.delay_seconds:
             time.sleep(self.delay_seconds)
         if isinstance(answer, type):

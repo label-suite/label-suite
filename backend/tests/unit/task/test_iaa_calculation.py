@@ -8,6 +8,7 @@ and failure records print nothing about the round (spec "沒有預期的錯誤�
 import math
 import pickle
 import uuid
+from typing import Any
 
 import pytest
 
@@ -20,6 +21,7 @@ from app.modules.task.iaa_calculation import (
     RETRIES_EXHAUSTED,
     ROUND_UNAVAILABLE,
     IaaOutcome,
+    IaaTarget,
     IaaTicket,
     PermanentIaaError,
     TransientIaaError,
@@ -79,6 +81,51 @@ def test_a_refused_reason_is_not_echoed() -> None:
         PermanentIaaError("CANARY-answer-text")
 
     assert "CANARY-answer-text" not in str(excinfo.value)
+
+
+def test_what_an_outcome_does_not_say_is_empty() -> None:
+    outcome = IaaOutcome(value=0.5, uncomputable_reason=None, input_digest=DIGEST)
+
+    assert (outcome.std, outcome.annotator_count, outcome.item_count) == (None, None, None)
+    assert outcome.targets == ()
+
+
+@pytest.mark.parametrize("number", [math.nan, math.inf, -math.inf])
+def test_a_spread_or_a_target_that_is_no_number_is_refused(number: float) -> None:
+    with pytest.raises(ValueError, match="finite"):
+        IaaOutcome(value=0.5, uncomputable_reason=None, input_digest=DIGEST, std=number)
+    with pytest.raises(ValueError, match="finite"):
+        IaaTarget(status="computed", value=number, uncomputable_reason=None, dimension="d")
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"status": "computed", "value": None, "uncomputable_reason": None, "dimension": "d"},
+        {"status": "uncomputable", "value": 0.5, "uncomputable_reason": "a", "dimension": "d"},
+        {"status": "excluded", "value": None, "uncomputable_reason": None, "path": ("a",)},
+        {"status": "uncomputable", "value": None, "uncomputable_reason": "A b", "dimension": "d"},
+        {"status": "computed", "value": 0.5, "uncomputable_reason": None},
+        {
+            "status": "computed",
+            "value": 0.5,
+            "uncomputable_reason": None,
+            "dimension": "CANARY",
+            "path": ("CANARY",),
+        },
+    ],
+)
+def test_a_target_is_one_label_or_one_dimension_with_one_result(wrong: dict[str, Any]) -> None:
+    with pytest.raises(ValueError) as excinfo:
+        IaaTarget(**wrong)
+
+    assert "CANARY" not in str(excinfo.value)
+
+
+def test_a_target_does_not_show_its_name() -> None:
+    target = IaaTarget(status="computed", value=0.5, uncomputable_reason=None, path=("CANARY",))
+
+    assert "CANARY" not in repr(target)
 
 
 @ERRORS

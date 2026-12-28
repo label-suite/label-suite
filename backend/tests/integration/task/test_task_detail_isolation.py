@@ -69,6 +69,8 @@ async def test_an_annotator_who_reviews_reads_no_canary(
         "canEditSettings",
         "canManageMembers",
         "canManageLifecycle",
+        "canViewDataset",
+        "canReplaceDataset",
     }
     assert data["viewer"]["roles"] == ["reviewer", "annotator"]
 

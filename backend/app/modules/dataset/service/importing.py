@@ -26,6 +26,7 @@ from app.modules.dataset.classification import (
     FileReview,
     ItemParts,
 )
+from app.modules.dataset.column_facts import stored_facts
 from app.modules.dataset.digests import new_salt, request_digest, source_digest
 from app.modules.dataset.import_plan import ImportPlan, UploadedFile, check_plan
 from app.modules.dataset.manifest import StoredClassification, write_manifest
@@ -238,7 +239,9 @@ class DatasetImportService:
         imports = DatasetImportRepository(db)
         version_id = uuid.uuid4()
         await imports.add_dataset(dataset_id, context.account_id, context.now)
-        await imports.add_draft(version_id, dataset_id, 1, new_salt(), context.now)
+        await imports.add_draft(
+            version_id, dataset_id, 1, new_salt(), context.now, context.account_id
+        )
         await self.add_files(db, version_id, 1, prepared, stored, context)
         return version_id
 
@@ -297,6 +300,7 @@ class DatasetImportService:
                     "reviewed_at": context.now,
                     "missing_answer_count": file.missing_answer_count,
                     "missing_answer_rows": list(file.missing_answer_rows),
+                    "public_column_facts": stored_facts(file.column_facts),
                     "created_at": context.now,
                 }
             )

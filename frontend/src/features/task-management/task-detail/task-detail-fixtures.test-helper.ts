@@ -75,6 +75,8 @@ export function taskData({
       canEditSettings: leader,
       canManageMembers: leader,
       canManageLifecycle: leader,
+      canViewDataset: leader,
+      canReplaceDataset: leader,
     },
   };
 }

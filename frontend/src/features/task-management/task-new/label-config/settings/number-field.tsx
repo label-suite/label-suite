@@ -10,9 +10,10 @@ export function NumberEditor({
   outputType,
   settings,
   onChange,
-  blocker,
+  messageAt,
 }: FieldEditorProps<NumberField>) {
   const id = `${outputType}-${field.key}`;
+  const message = messageAt([field.key]);
   const value = settings[field.key];
 
   return (
@@ -23,6 +24,8 @@ export function NumberEditor({
       required={field.required}
       hint={field.hint}
       hintId={`${id}-hint`}
+      id={id}
+      message={message}
     >
       <Input
         id={id}
@@ -35,7 +38,7 @@ export function NumberEditor({
         onChange={(event) => {
           onChange(field.key, numberOrNull(event.target));
         }}
-        {...invalidProps(blocker, [field.key])}
+        {...invalidProps(id, message, field.hint === null ? null : `${id}-hint`)}
       />
     </FieldFrame>
   );

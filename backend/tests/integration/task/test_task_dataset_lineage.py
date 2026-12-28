@@ -20,21 +20,17 @@ from app.core.clock import utc_now
 from app.core.worker_db import WorkerDatabase
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
 from app.modules.dataset.service.scoring_access import ScoringReader
-from app.modules.dataset.service.sealing import DatasetSealingService
 from app.modules.task.models import Task
 from tests.conftest import make_test_database_settings
 from tests.factories.datasets import (
-    DIGEST_KEY,
     SourceFile,
-    import_context,
     source_file,
 )
-from tests.factories.tasks import add_membership
+from tests.factories.tasks import add_draft_without_dataset, add_membership
 from tests.support.browser import Browser
-from tests.support.dataset_drafts import draft_service
+from tests.support.dataset_change import Draft
 from tests.support.profile import assert_error
 from tests.support.publications import overview_path, send_publication
-from tests.support.task_create import payload, send_create
 from tests.support.task_create_dataset import (
     assert_no_canary,
     canary_request,
@@ -188,7 +184,7 @@ async def test_two_source_files(leader: Browser, audit_db: AsyncSession) -> None
     assert [
         (s["ordinal"], s["recordPath"], s["preprocessingVersion"], s["itemCount"])
         for s in version["sources"]
-    ] == [(1, "$", "dataset-reader/1", 98), (2, "$", "dataset-reader/1", 0)]
+    ] == [(1, "$", "dataset-reader/2", 98), (2, "$", "dataset-reader/2", 0)]
     for digest in (version["digest"], *(source["digest"] for source in version["sources"])):
         assert HEX.fullmatch(digest)
     assert_no_canary(response)
@@ -222,9 +218,10 @@ async def test_the_file_name_and_size_are_told_to_nobody(
         assert not re.search(r"(?i)sourceName|byteSize|fileSize", said)
 
 
-async def test_a_task_without_a_dataset(leader: Browser) -> None:
+async def test_a_task_without_a_dataset(leader: Browser, audit_db: AsyncSession) -> None:
     """Scenario: 沒有資料集的任務."""
-    task_id = await _created(await send_create(leader, payload()))
+    user = await user_id_of(audit_db, "leader@example.com")
+    task_id = (await add_draft_without_dataset(audit_db, user)).id
 
     response = await leader.request("GET", _path(task_id))
 
@@ -243,26 +240,13 @@ async def test_the_same_files_in_two_tasks(leader: Browser) -> None:
     assert first["sources"][0]["digest"] != other["sources"][0]["digest"]
 
 
-async def test_only_the_version_in_use_can_be_read(
-    leader: Browser, audit_db: AsyncSession, tmp_path: Path
-) -> None:
-    """Scenario: 換過版本之後看不到舊版本.
-
-    No endpoint replaces files yet (#1200), so the successor is made and bound by the services.
-    """
+async def test_only_the_version_in_use_can_be_read(leader: Browser) -> None:
+    """Scenario: 換過版本之後看不到舊版本."""
     old = plain_file(name="CANARY-OLD.json")
     task_id = await _created(await send_dataset(leader, [old, plain_file(name="kept.json")]))
     first = await _version(leader, task_id)
-    base = uuid.UUID(first["versionId"])
-    context = import_context(await user_id_of(audit_db, "leader@example.com"), task_id=task_id)
-    successor = await draft_service(tmp_path / "uploads").open_successor(
-        audit_db, base, [2], None, None, context
-    )
-    await DatasetSealingService(DIGEST_KEY).seal(audit_db, successor, context.for_sealing())
-    await audit_db.execute(
-        update(Task).where(Task.id == task_id).values(dataset_version_id=successor)
-    )
-    await audit_db.commit()
+    changed = await Draft(leader, task_id).replace([2])
+    assert changed.status_code == 200, changed.text
 
     response = await leader.request("GET", _path(task_id))
 

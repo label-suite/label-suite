@@ -17,14 +17,15 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import Engine, event, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import Engine, event, select, update
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.audit import AuditEvent
 from app.core.config import Settings
 from app.modules.dataset.service import AnswerGaps
 from app.modules.task.dataset_items import DatasetBlockReason, DatasetItemSource
-from tests.factories.datasets import SourceFile, source_file
+from app.modules.task.models import TaskMembership
+from tests.factories.datasets import SourceFile, source_file, stored_items
 from tests.factories.tasks import add_membership
 from tests.support.dataset_source import ScriptedDatasetSource
 from tests.support.publications import (
@@ -38,6 +39,7 @@ from tests.support.publications import (
 )
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, sign_in, stored_task, user_id_of
+from tests.support.task_lock import held_task, start_waiting, touch
 
 pytestmark = pytest.mark.integration
 
@@ -135,6 +137,54 @@ async def test_what_counts_as_an_answer(
         assert (await published(await ready(file)))["roundNo"] == 1
 
 
+def _answers(*answers: dict[str, object], columns: Collection[str] = (LABEL,)) -> SourceFile:
+    """Return 26 answered test records followed by one for each of ``answers``."""
+    given = [dict.fromkeys(columns, "a")] * 26 + list(answers)
+    rows = [{"text": "t", SPLIT: "test", **answer} for answer in given]
+    return source_file(rows, public=["text"], answer=list(columns), split=[SPLIT])
+
+
+def _all_empty() -> SourceFile:
+    rows = [{"text": "t", LABEL: [], SPLIT: "test"}] * 30
+    return source_file(rows, public=["text"], answer=[LABEL], split=[SPLIT])
+
+
+@pytest.mark.parametrize(
+    ("file", "rows"),
+    [
+        (_answers({LABEL: []}), []),
+        (_all_empty(), []),
+        (_answers({LABEL: [], SECOND: None}, columns=(LABEL, SECOND)), []),
+        (_answers({LABEL: []}, {LABEL: None}), [28]),
+        (_answers({LABEL: {}}), [27]),
+        (_answers({}, {LABEL: ""}, {LABEL: " \u3000"}, {LABEL: "b"}), [27, 28, 29]),
+    ],
+    ids=["one", "every", "of-two-columns", "next-to-null", "an-object", "the-others"],
+)
+async def test_an_empty_list_is_an_answer(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, file: SourceFile, rows: list[int]
+) -> None:
+    """[05-03-S77] Scenario: 標準答案是空清單時算有答案."""
+    task = await add_ready_task(audit_client, audit_db, files=[file])
+
+    if rows:
+        gaps = [NOT_READY, _total(len(rows)), *(_gap(1, row) for row in rows)]
+        assert await _refused(audit_db, task) == gaps
+    else:
+        assert (await published(task))["roundNo"] == 1
+
+
+async def test_an_empty_list_is_stored_as_the_answer(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    task = await add_ready_task(audit_client, audit_db, files=[_all_empty()])
+    assert task.dataset is not None
+
+    stored = await stored_items(audit_db, task.dataset.version_id)
+
+    assert [item.answer for item in stored] == [{LABEL: []}] * 30
+
+
 # --- 位置只告訴按下發布的專案負責人 -----------------------------------------------------
 
 
@@ -191,6 +241,48 @@ async def test_a_leader_who_also_annotates_is_told_the_total_only(
     codes = [code for _, code in await _refused(audit_db, task)]
     assert codes[0] == "annotators_short"
     assert codes.count("missing_answer") == 50
+
+
+@pytest.mark.parametrize("added", [True, False], ids=["added", "not-added"])
+async def test_the_roles_held_at_the_lock_decide(
+    app: FastAPI,
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    migrated_engine: AsyncEngine,
+    added: bool,
+) -> None:
+    """Scenario: 兼任標記員的負責人只看到總數 (decided with the roles held at the lock).
+
+    The other transaction locks the task, gives the leader the annotator role, or not, and
+    commits; the publication was authorized before and waits for that lock.
+    """
+    task = await add_ready_task(audit_client, audit_db, files=_sixty())
+    leader = await sign_in(
+        audit_client, audit_db, "both@example.com", Role(task.id, "project_leader")
+    )
+    both = await user_id_of(audit_db, "both@example.com")
+    membership = await add_membership(
+        audit_db,
+        task_id=task.id,
+        user_id=both,
+        task_role="annotator",
+        membership_status="disabled",
+    )
+    changes = [touch(task.id)]
+    if added:
+        annotator = update(TaskMembership).where(TaskMembership.id == membership.id)
+        changes.append(annotator.values(membership_status="active"))
+
+    with _statements(app) as sent:
+        async with held_task(migrated_engine, *changes):
+            waiting = await start_waiting(migrated_engine, send_publication(leader, task.id))
+        response = await waiting
+
+    body = assert_status(response, 400, "TASK_PUBLICATION_INVALID")
+    codes = [error["code"] for error in body["errors"]]
+    assert codes[:2] == ["dataset_not_ready", "missing_answer_total"]
+    assert codes[2:] == ([] if added else ["missing_answer"] * 50)
+    assert any("missing_answer_rows" in statement for statement in sent) is not added
 
 
 async def test_reviewers_and_annotators_are_told_nothing(

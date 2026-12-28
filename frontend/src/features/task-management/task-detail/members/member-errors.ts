@@ -5,12 +5,13 @@
  * (and its status for a lost permission) picks a language-file key; the
  * backend's `message` is never read. A task-level `403`/`404` goes to the
  * page's lost-permission handling; a `404` on one row means someone else
- * changed it, and the list is read again.
+ * changed it: the list is read again and the notice is a warning, since the
+ * person did nothing wrong (invitation-expiry clarification Q17).
  */
 import { classifyRejection, isAccessLoss, isApiError } from "@/api/api-error";
 
 /** Which member action failed. */
-export type MemberAction = "add" | "invite" | "status" | "remove" | "impact";
+export type MemberAction = "add" | "invite" | "resend" | "status" | "remove" | "impact";
 
 /** Where the sentence goes. */
 export type MemberErrorPlace = "toast" | "field" | "page";
@@ -26,6 +27,9 @@ export interface MemberErrorOutcome {
   /** True when the list (and the search) should be read again. */
   refresh: boolean;
 }
+
+/** Somebody else changed the row meanwhile: it may look different now, or be gone. */
+export const MEMBER_CHANGED_KEY = "members.notices.changed";
 
 const LOST: MemberErrorOutcome = { place: "page", key: "", variant: "error", refresh: false };
 
@@ -49,18 +53,26 @@ const INVITE: Readonly<Record<string, MemberErrorOutcome>> = {
   TASK_MEMBER_INVITATION_UNAVAILABLE: field("members.invite.unavailable"),
 };
 
+const RESEND: Readonly<Record<string, MemberErrorOutcome>> = {
+  TASK_MEMBER_INVITATION_NOT_SENT: toast("members.invite.notSent"),
+  TASK_MEMBER_INVITATION_UNAVAILABLE: toast("members.list.resendUnavailable", true),
+  NOT_FOUND: toast(MEMBER_CHANGED_KEY, true, "warning"),
+};
+
 const ROW: Readonly<Record<string, MemberErrorOutcome>> = {
   TASK_LAST_LEADER: toast("members.list.lastLeader", true),
-  NOT_FOUND: toast("members.notices.changed", true),
+  NOT_FOUND: toast(MEMBER_CHANGED_KEY, true, "warning"),
 };
 
 const IMPACT: Readonly<Record<string, MemberErrorOutcome>> = {
-  NOT_FOUND: toast("members.notices.changed", true),
+  NOT_FOUND: toast(MEMBER_CHANGED_KEY, true, "warning"),
 };
 
 const FALLBACK: Readonly<Record<MemberAction, MemberErrorOutcome>> = {
   add: toast("members.notices.addFailed"),
   invite: toast("members.notices.failed"),
+  // The mail may have gone out all the same, so the list is read again.
+  resend: toast("members.notices.failed", true),
   status: toast("members.notices.failed"),
   remove: toast("members.notices.failed"),
   impact: toast("members.notices.impactFailed"),
@@ -70,6 +82,7 @@ const FALLBACK: Readonly<Record<MemberAction, MemberErrorOutcome>> = {
 function codesOf(action: MemberAction): Readonly<Record<string, MemberErrorOutcome>> {
   if (action === "add") return ADD;
   if (action === "invite") return INVITE;
+  if (action === "resend") return RESEND;
   return action === "impact" ? IMPACT : ROW;
 }
 
@@ -78,7 +91,7 @@ export function memberErrorOutcome(action: MemberAction, error: unknown): Member
   if (!isApiError(error)) return FALLBACK[action];
   if (isAccessLoss(error)) return LOST;
   const rejection = classifyRejection(error);
-  const rowAction = action === "status" || action === "remove" || action === "impact";
+  const rowAction = action !== "add" && action !== "invite";
   if (rejection === "notFound" && !rowAction) return LOST;
   const code = rejection === "notFound" ? "NOT_FOUND" : error.code;
   return (code === null ? undefined : codesOf(action)[code]) ?? FALLBACK[action];

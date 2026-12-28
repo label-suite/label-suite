@@ -3,7 +3,8 @@
 
 Only the signed-in account's current Email equal to the invited Email accepts; then the
 account becomes an active member with the role and the invitation is settled. Every other
-case answers ``accepted: false`` and changes nothing. The answer never names the task.
+case answers ``accepted: false`` and changes nothing; ``linkInvalid`` says whether the link is
+dead (``test_task_invitation_expiry.py`` has every way it can be). The answer never names the task.
 """
 
 import uuid
@@ -15,7 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import Task, TaskMemberInvitation, TaskMembership
 from tests.support.browser import Browser
+from tests.support.invitations import ACCEPTED, LINK_INVALID, NOTHING_TO_SAY
 from tests.support.profile import assert_error
+from tests.support.random_text import without_random
+from tests.support.review_floor import add_floor
 from tests.support.task_authz import assert_status
 from tests.support.task_list import sign_in, user_id_of
 from tests.support.task_members import add_invitation, add_member
@@ -63,11 +67,35 @@ async def test_the_invited_email_accepts_and_becomes_an_active_member(
     response = await _accept(invitee)
 
     assert response.status_code == 200, response.text
-    assert response.json()["data"] == {"accepted": True}
+    assert response.json()["data"] == ACCEPTED
     assert response.headers["Cache-Control"] == "private, no-store"
     assert "Secret project" not in response.text and str(task_id) not in response.text
     assert await _state(account_db, task_id) == (0, ["active"])
     assert (await invitee.request("GET", f"/api/v1/tasks/{task_id}")).status_code == 200
+
+
+async def test_the_answer_is_the_same_when_reviews_were_waiting(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 接手審核時回應仍然相同."""
+    answers, waiting = [], ([], [None, None])
+    for number, pending in enumerate(waiting):
+        floor = await add_floor(
+            client, account_db, reviewers=0, pending=pending, slots=0, name=f"n{number}-"
+        )
+        leader = (await account_db.get_one(Task, floor.ready.id)).created_by_user_id
+        email, code = f"new{number}@example.com", f"{CODE}-{number}"
+        await add_invitation(account_db, floor.ready.id, email, "reviewer", leader, token=code)
+        invitee = await sign_in(client, account_db, email)
+
+        response = await _accept(invitee, code)
+
+        answers.append((without_random(response.text), response.json()["data"]))
+        taken = await floor.pending()
+        assert (sum(taken.values()), None in taken) == (len(pending), False)
+
+    assert answers[0] == answers[1]
+    assert answers[0][1] == ACCEPTED
 
 
 async def test_another_email_changes_nothing(
@@ -79,7 +107,7 @@ async def test_another_email_changes_nothing(
 
     response = await _accept(other)
 
-    assert response.json()["data"] == {"accepted": False}
+    assert response.json()["data"] == NOTHING_TO_SAY
     assert await _state(account_db, task_id) == (1, [])
 
 
@@ -96,8 +124,8 @@ async def test_an_unknown_or_removed_code_changes_nothing(
     await account_db.commit()
     removed = await _accept(invitee)
 
-    assert unknown.json()["data"] == {"accepted": False}
-    assert removed.json()["data"] == {"accepted": False}
+    assert unknown.json()["data"] == LINK_INVALID
+    assert removed.json()["data"] == LINK_INVALID
     assert await _state(account_db, task_id) == (0, [])
 
 
@@ -116,7 +144,7 @@ async def test_an_archived_task_cannot_be_joined(
 
     response = await _accept(invitee)
 
-    assert response.json()["data"] == {"accepted": False}
+    assert response.json()["data"] == LINK_INVALID
     assert await _state(account_db, task_id) == (1, [])
 
 
@@ -130,7 +158,7 @@ async def test_a_holder_of_the_role_settles_the_invitation_without_a_second_row(
 
     response = await _accept(invitee)
 
-    assert response.json()["data"] == {"accepted": True}
+    assert response.json()["data"] == ACCEPTED
     assert await _state(account_db, task_id) == (0, ["active"])
 
 

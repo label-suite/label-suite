@@ -9,6 +9,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { TaskDetailData, TaskSettingsDetailData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
@@ -21,7 +22,9 @@ import {
   REVISION,
   impactHandler,
   labelConfigHandler,
+  labelPreviewHandler,
   settingsData,
+  settingsError,
 } from "../settings-fixtures.test-helper";
 import { SettingsLeaveDialog } from "../settings-leave-dialog";
 import { useSettingsLeave } from "../use-settings-leave";
@@ -33,13 +36,19 @@ const DETAIL = settingsData();
 const CATALOG = taskConfigCatalog(OPTIONS_ZH);
 const STORED_TEXT = labelConfigText(labelValuesOf(DETAIL, CATALOG), DETAIL, CATALOG, "yaml");
 
-function Harness({ notify }: { notify: () => void }) {
+interface HarnessProps {
+  notify: () => void;
+  detail: TaskSettingsDetailData;
+  task: TaskDetailData;
+}
+
+function Harness({ notify, detail, task }: HarnessProps) {
   const leave = useSettingsLeave(KEY);
   return (
     <SettingsContext
       value={{
-        task: taskData(),
-        detail: DETAIL,
+        task,
+        detail,
         options: OPTIONS_ZH,
         editKey: KEY,
         guardLeave: leave.guardLeave,
@@ -53,14 +62,23 @@ function Harness({ notify }: { notify: () => void }) {
   );
 }
 
-function renderSection() {
+type PreviewAnswers = Parameters<typeof labelPreviewHandler>;
+
+function renderSection(
+  detail: TaskSettingsDetailData = DETAIL,
+  answers: PreviewAnswers = [null],
+  task: TaskDetailData = taskData(),
+) {
+  const preview = labelPreviewHandler(...answers);
+  server.use(preview.handler);
   const notify = vi.fn();
+  const client = createQueryClient();
   render(
-    <QueryClientProvider client={createQueryClient()}>
-      <Harness notify={notify} />
+    <QueryClientProvider client={client}>
+      <Harness notify={notify} detail={detail} task={task} />
     </QueryClientProvider>,
   );
-  return { notify, user: userEvent.setup() };
+  return { notify, client, preview, user: userEvent.setup() };
 }
 
 function textBox(): HTMLElement {
@@ -128,6 +146,85 @@ describe("LabelSettingsSection", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("a step larger than its range keeps 儲存 disabled until it is repaired", async () => {
+    const write = labelConfigHandler();
+    server.use(write.handler);
+    const { user } = renderSection(
+      settingsData({
+        outputTypes: ["single_dimension"],
+        config: {
+          input_type: "single_item",
+          outputs: [
+            {
+              type: "single_dimension",
+              config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+            },
+          ],
+        },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "編輯標記設定" }));
+    const save = () => screen.getByRole("button", { name: "儲存" });
+
+    expect(save()).toHaveAttribute("aria-disabled", "true");
+    await user.click(save());
+    expect(write.requests()).toHaveLength(0);
+
+    const step = screen.getByRole("spinbutton", { name: "間距" });
+    await user.clear(step);
+    await user.type(step, "5");
+    expect(save()).not.toHaveAttribute("aria-disabled");
+    await user.click(save());
+    await waitFor(() => {
+      expect(write.requests()).toHaveLength(1);
+    });
+  });
+
+  it("a wrong step keeps 儲存 disabled under a text not applied yet; repaired, pressing it says to apply first", async () => {
+    const write = labelConfigHandler();
+    server.use(write.handler);
+    const { notify, user } = renderSection(
+      settingsData({
+        outputTypes: ["single_dimension"],
+        config: {
+          input_type: "single_item",
+          outputs: [
+            {
+              type: "single_dimension",
+              config: { dimension_name: "流暢度", min: 1, max: 6, step: 1, allow_bypass: true },
+            },
+          ],
+        },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "編輯標記設定" }));
+    const save = () => screen.getByRole("button", { name: "儲存" });
+    const step = screen.getByRole("spinbutton", { name: "間距" });
+    await user.type(textBox(), "# typed");
+
+    await user.clear(step);
+    await user.type(step, "7");
+
+    expect(save()).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("step-two-blocker")).toHaveTextContent(
+      "1. 單維度：「流暢度」的間距不能大於最大值與最小值的差（5）",
+    );
+    // The card itself shows that its text is not applied.
+    expect(screen.getByText("設定內容改過還沒套用，先按「套用」才能切換寫法。")).toBeVisible();
+
+    await user.clear(step);
+    await user.type(step, "5");
+    expect(save()).not.toHaveAttribute("aria-disabled");
+    await user.click(save());
+
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "設定內容改過還沒套用，請先按「套用」再按「儲存」。",
+      }),
+    );
+    expect(write.requests()).toHaveLength(0);
+  });
+
   it("sends an applied upload's file name", async () => {
     const write = labelConfigHandler();
     server.use(write.handler);
@@ -162,5 +259,99 @@ describe("LabelSettingsSection", () => {
       expect(screen.getByRole("button", { name: "編輯標記設定" })).toHaveFocus();
     });
     expect(screen.queryByRole("textbox", { name: "YAML / JSON 設定" })).toBeNull();
+  });
+});
+
+describe("the preview's record", () => {
+  const RECORD = {
+    inputColumns: ["message"],
+    evidenceColumns: ["channel"],
+    content: JSON.stringify({ message: "第一筆的訊息", channel: "第一筆的管道" }),
+  };
+  const pressEdit = { name: "編輯標記設定" };
+
+  it("[03-03-S115] 預覽不取 Output 欄位 的畫面: the Input's text, the Evidence only where a type shows it", async () => {
+    const single = settingsData({
+      categories: ["classification"],
+      outputTypes: ["single_label"],
+      config: { ...DETAIL.config, outputs: [DETAIL.config.outputs].flat().slice(0, 1) },
+    });
+    const { user } = renderSection(single, [RECORD]);
+    await user.click(screen.getByRole("button", pressEdit));
+
+    expect(await screen.findByText("第一筆的訊息")).toBeInTheDocument();
+    expect(screen.queryByText("第一筆的管道")).toBeNull();
+    expect(screen.queryByText(/範例文本/)).toBeNull();
+    expect(document.body.textContent).not.toContain("intent");
+  });
+
+  it("shows the Evidence beside free text", async () => {
+    const { user } = renderSection(DETAIL, [RECORD]);
+    await user.click(screen.getByRole("button", pressEdit));
+
+    expect(await screen.findByText("第一筆的管道")).toBeInTheDocument();
+  });
+
+  it("[03-03-S114] 對話串的標記預覽一則一列: number, speaker and text", async () => {
+    const turns = [
+      { n: "u1", who: "客戶", say: "還沒收到" },
+      { n: "u2", who: "客服", say: "我查一下" },
+      { n: "u3", who: "客戶", say: "謝謝" },
+    ];
+    const detail = settingsData({
+      threadFields: { column: "message", text: "say", speaker: "who", turnId: "n", replyTo: null },
+    });
+    const { user } = renderSection(detail, [
+      {
+        inputColumns: ["message"],
+        evidenceColumns: [],
+        content: JSON.stringify({ message: turns }),
+      },
+    ]);
+    await user.click(screen.getByRole("button", pressEdit));
+
+    for (const { n, who, say } of turns) {
+      const text = await screen.findByText(say);
+      const row = text.closest("li, tr, [data-testid*='turn']") ?? text.parentElement;
+      expect(row).toHaveTextContent(n);
+      expect(row).toHaveTextContent(who);
+    }
+    expect(document.body.textContent).not.toMatch(/\[object Object\]|"say"/);
+  });
+
+  it("reads it only in edit, and drops it from the cache on leaving", async () => {
+    const { user, client, preview } = renderSection(DETAIL, [RECORD]);
+    expect(preview.requests()).toHaveLength(0);
+    await user.click(screen.getByRole("button", pressEdit));
+    await screen.findByText("第一筆的訊息");
+
+    await user.click(screen.getByRole("button", { name: "取消" }));
+
+    const cached = client
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.state.data ?? null);
+    expect(JSON.stringify(cached)).not.toContain("第一筆");
+  });
+
+  it("沒有檢視的權限: sample text and why, without asking", async () => {
+    const task = taskData();
+    const viewer = { ...task.viewer, canViewDataset: false };
+    const { user, preview } = renderSection(DETAIL, [RECORD], { ...task, viewer });
+    await user.click(screen.getByRole("button", pressEdit));
+
+    expect(screen.getByText("你沒有查看資料集的權限。")).toBeInTheDocument();
+    expect(preview.requests()).toHaveLength(0);
+  });
+
+  it("讀取失敗: sample text, why, and 重試", async () => {
+    const { user } = renderSection(DETAIL, [settingsError(500, "INTERNAL_ERROR"), RECORD]);
+    await user.click(screen.getByRole("button", pressEdit));
+    expect(await screen.findByText(/讀不到資料集的第一筆，先用範例文本預覽。/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(await screen.findByText("第一筆的訊息")).toBeInTheDocument();
   });
 });

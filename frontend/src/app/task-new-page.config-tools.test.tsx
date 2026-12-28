@@ -1,6 +1,6 @@
 /**
  * The config tool card through the real router, guards and shell (spec
- * task-creation 「建立選項帶第二步的進階宣告」, the screen half; spec
+ * task-creation 「建立選項帶標記設定檔的進階宣告」, the screen half; spec
  * task-label-config 「範本按鈕」「項目對名稱」). MSW answers stand-in options
  * whose keys the frontend has never seen: the template buttons and the item
  * name card follow the declarations, not the keys (Hard Rule 5).
@@ -16,6 +16,7 @@ import {
   optionsBody,
   optionsHandler,
 } from "@/features/task-management/task-new/task-new-fixtures.test-helper";
+import { passClassification } from "@/features/task-management/task-new/task-new-host.test-helper";
 import { server } from "@/test/msw-server";
 
 import { NEW_PATH, openAt, stepOne, uploadFiles } from "./task-new-page.test-helper";
@@ -57,7 +58,7 @@ function pairFile(): File {
 }
 
 describe("TaskNewPage config tools", () => {
-  it("建立選項帶第二步的進階宣告: a template button and the item names follow the declarations", async () => {
+  it("建立選項帶標記設定檔的進階宣告: a template button and the item names follow the declarations", async () => {
     server.use(optionsHandler(() => HttpResponse.json(optionsBody(unseenOptions()))));
     const user = userEvent.setup();
     openAt(NEW_PATH);
@@ -70,6 +71,7 @@ describe("TaskNewPage config tools", () => {
     await user.click(screen.getByRole("radio", { name: "情緒樹" }));
     await user.click(screen.getByRole("radio", { name: "兩段文字" }));
     await user.click(screen.getByRole("button", { name: "下一步" }));
+    await passClassification(user);
     await screen.findByRole("heading", { level: 2, name: "標記設定檔" });
 
     const names = screen.getByRole("region", { name: "項目對名稱" });

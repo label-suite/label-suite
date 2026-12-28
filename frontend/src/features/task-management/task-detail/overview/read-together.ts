@@ -97,16 +97,14 @@ export async function readOverview(pathId: string, context: ReadContext): Promis
 }
 
 /**
- * Asks for the session again after a `401`, as the task list does. When it is
- * over, the guards go to sign-in and everything of the account is dropped.
- *
- * @returns False once the session is known to be over: read nothing more for it.
+ * Whether the session is over, after a `401`: the HTTP boundary has asked
+ * before it handed that over (session-expired design D1), so only the answer
+ * is looked at here. When it is over, the guards go to sign-in and everything
+ * of the account is dropped: read nothing more for it.
  */
-export async function recheckSession(client: QueryClient): Promise<boolean> {
-  const queryKey = getGetCurrentSessionQueryKey();
-  await client.invalidateQueries({ queryKey });
-  const session: unknown = client.getQueryData(queryKey);
-  return !(isRecord(session) && session.kind === "signedOut");
+export function isSignedOut(client: QueryClient): boolean {
+  const session: unknown = client.getQueryData(getGetCurrentSessionQueryKey());
+  return isRecord(session) && session.kind === "signedOut";
 }
 
 /** Why a settled read failed, or undefined. */
@@ -185,9 +183,7 @@ async function readBoth(client: QueryClient, pathId: string, shared: Shared): Pr
   const [task, overview] = await Promise.allSettled([getTask(pathId), getTaskOverview(pathId)]);
   if (ignored()) return;
   const reasons = [reasonOf(task), reasonOf(overview)];
-  const signedOut = reasons.some(isAuthError) && !(await recheckSession(client));
-  // The session can have ended, or another reading started, while it was asked for.
-  if (ignored()) return;
+  const signedOut = reasons.some(isAuthError) && isSignedOut(client);
   if (!signedOut && language !== getCurrentLanguage()) {
     void readBoth(client, pathId, shared);
     return;

@@ -45,6 +45,7 @@ def _draft(detail: dict[str, Any], **changes: Any) -> dict[str, Any]:
         "outputTypes": detail["outputTypes"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
     }
     body.update(changes)
     return body

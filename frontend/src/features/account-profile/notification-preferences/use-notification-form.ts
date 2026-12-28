@@ -16,6 +16,8 @@ import {
 } from "@/api/generated/label-suite";
 import type { NotificationPreferenceItem } from "@/api/generated/label-suite.schemas";
 
+import { useUnsentContent } from "@/lib/unsent-content";
+
 import { useReportAccessLoss } from "../access-loss-report";
 import type { Notify } from "../notice";
 
@@ -38,6 +40,14 @@ export interface NotificationForm {
   save: () => void;
 }
 
+/** Whether a switch stands otherwise than stored. */
+function differs(
+  draft: readonly NotificationPreferenceItem[],
+  stored: readonly NotificationPreferenceItem[],
+): boolean {
+  return JSON.stringify(draft) !== JSON.stringify(stored);
+}
+
 /**
  * Holds the draft and sends it.
  *
@@ -50,9 +60,10 @@ export function useNotificationForm(
 ): NotificationForm {
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
-  const mutation = useUpdateNotificationPreferences();
   const reportAccessLoss = useReportAccessLoss();
   const [draft, setDraft] = useState(events);
+  const unsent = useUnsentContent(differs(draft, events));
+  const mutation = useUpdateNotificationPreferences({ request: { onSent: unsent.onSent } });
   // The sentence and its trace id live in one value, so one never outlives the other.
   const [failure, setFailure] = useState<{ traceId: string | null } | null>(null);
   const sending = useRef(false);
@@ -80,6 +91,7 @@ export function useNotificationForm(
         },
         onSettled: () => {
           sending.current = false;
+          unsent.onSettled();
         },
       },
     );
