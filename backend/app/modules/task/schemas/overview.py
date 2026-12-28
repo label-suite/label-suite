@@ -202,6 +202,8 @@ class TaskPublicationOptionData(ResponseModel):
             never prevents publishing.
         unselected_reviewer_count: How many reviewers could review but are not on the review
             roster; it is no condition.
+        single_annotator: Whether really only one person annotates, so that no agreement between
+            annotators can be computed. It is no condition, and the same in every option.
         can_publish: Whether every condition is met.
         conditions: Every condition in a fixed order, the met ones included.
     """
@@ -211,6 +213,7 @@ class TaskPublicationOptionData(ResponseModel):
     revision_notes_required: bool
     arbiter_missing: bool
     unselected_reviewer_count: int
+    single_annotator: bool
     can_publish: bool
     conditions: list[TaskPublicationConditionData]
 

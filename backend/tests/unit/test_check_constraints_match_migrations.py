@@ -81,11 +81,18 @@ INVITATION_EXPIRY_MIGRATION = (
 EXPORT_MIGRATION = VERSIONS_DIR / "20261224_1752_671e782c4693_add_task_export_tables.py"
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
 REMOVAL_MIGRATION = VERSIONS_DIR / ("20261224_1800_f4b7d2c81e63_allow_deleted_dataset_versions.py")
+MINIMUM_MIGRATION = VERSIONS_DIR / "20261228_0900_b7e2c94d1a60_allow_one_annotator.py"
 REWRITTEN = {
-    "ck_dataset_version_state_allowed": "NEW_STATES",
-    "ck_dataset_version_sealed_fields_together": "NEW_FIELDS",
+    "ck_dataset_version_state_allowed": (DatasetVersion, REMOVAL_MIGRATION, "NEW_STATES"),
+    "ck_dataset_version_sealed_fields_together": (DatasetVersion, REMOVAL_MIGRATION, "NEW_FIELDS"),
+    "ck_task_min_annotators_minimum": (Task, MINIMUM_MIGRATION, "NEW_MINIMUM"),
+    "ck_task_sample_snapshot_min_annotators_minimum": (
+        TaskSampleSnapshot,
+        MINIMUM_MIGRATION,
+        "NEW_MINIMUM",
+    ),
 }
-"""The CHECKs the removal revision writes again, and the constant that holds each text."""
+"""The CHECKs a later revision writes again: the model, that revision and its constant."""
 REVIEW_MIGRATION = VERSIONS_DIR / "20261224_1500_e5a8c1d74f20_add_review_units.py"
 REVIEW_TABLES = tuple(
     model.__table__
@@ -223,7 +230,6 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             TASK_CREATION_MIGRATION,
             "ck_task_creation_request_expires_after_created",
         ),
-        (Task.__table__, TASK_MEMBER_MIGRATION, "ck_task_min_annotators_minimum"),
         (
             TaskMemberInvitation.__table__,
             TASK_MEMBER_MIGRATION,
@@ -281,11 +287,12 @@ def test_the_model_check_text_equals_the_migration_text(
     )
 
 
-@pytest.mark.parametrize(("name", "constant"), REWRITTEN.items())
-def test_a_check_that_was_written_again_equals_the_later_text(name: str, constant: str) -> None:
-    tree = ast.parse(REMOVAL_MIGRATION.read_text(encoding="utf-8"))
+@pytest.mark.parametrize("name", REWRITTEN)
+def test_a_check_that_was_written_again_equals_the_later_text(name: str) -> None:
+    model, migration, constant = REWRITTEN[name]
+    tree = ast.parse(migration.read_text(encoding="utf-8"))
 
-    assert model_check_text(DatasetVersion.__table__, name) == _module_level_string(tree, constant)
+    assert model_check_text(model.__table__, name) == _module_level_string(tree, constant)
 
 
 def test_the_lead_time_pair_is_gone_from_the_model_and_dropped_by_a_later_revision() -> None:

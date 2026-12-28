@@ -129,7 +129,7 @@ def test_every_item_gets_its_annotators_and_the_work_is_even_at_every_point() ->
 
 @pytest.mark.parametrize(
     ("member_count", "per_item"),
-    [(m, k) for m in (2, 3, 4, 5, 7, 10) for k in range(2, m + 1)] + [(23, 9), (40, 39)],
+    [(m, k) for m in (2, 3, 4, 5, 7, 10) for k in range(1, m + 1)] + [(1, 1), (23, 9), (40, 39)],
 )
 def test_every_prefix_is_balanced_for_every_team_size(member_count: int, per_item: int) -> None:
     items, members = _ids(60), _ids(member_count, "member")
@@ -141,6 +141,17 @@ def test_every_prefix_is_balanced_for_every_team_size(member_count: int, per_ite
         assert len(set(given[item])) == per_item == len(given[item])
         seen.extend(given[item])
         assert _spread(members, seen) <= 1
+
+
+def test_one_annotator_per_item_shares_the_items_out() -> None:
+    """[03-03-S454] Scenario: 最少一位時試標每一筆只給一個人."""
+    items, members = _ids(6), _ids(3, "member")
+
+    slots = assign_trial(items, members, 1)
+
+    assert [slot.item_id for slot in slots] == items
+    assert {slot.slot_no for slot in slots} == {1}
+    assert Counter(slot.member_id for slot in slots) == dict.fromkeys(members, 2)
 
 
 def test_the_people_who_annotate_together_vary() -> None:
