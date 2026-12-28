@@ -11,6 +11,7 @@ import { SettingsRow, SettingsRows } from "../basic-info/basic-info-view";
 import { AgreementMetricRows } from "./agreement-metric-rows";
 import { agreementRows } from "./agreement-rows";
 import { samplingWasReset } from "./sampling-form";
+import { SingleAnnotatorNote } from "./single-annotator-note";
 
 /** Below this many records per round the IAA is only descriptive (spec 03-03 §抽樣設定 第 6 條). */
 const SMALL_SAMPLE = 5;
@@ -44,7 +45,7 @@ export interface SamplingViewProps {
  * The sampling section's view (ui-design §元件樹 SamplingView; spec
  * task-settings 「抽樣設定的檢視」): the sample count (the latest round's once there is one) with its small-sample
  * advice and reset tag, one row per output type with its metric and threshold,
- * the minimum annotators, isolation, and its last change or 「尚無異動」 (W11).
+ * the minimum annotators (with its note when it is 1), isolation, and its last change or 「尚無異動」 (W11).
  */
 export function SamplingView({ detail, options }: SamplingViewProps) {
   const { t } = useTranslation("taskDetail");
@@ -82,6 +83,7 @@ export function SamplingView({ detail, options }: SamplingViewProps) {
       />
       <SettingsRow label={t("settings.sampling.rows.minAnnotators")}>
         {sampling.minAnnotators}
+        {sampling.minAnnotators === 1 ? <SingleAnnotatorNote /> : null}
       </SettingsRow>
       <SettingsRow label={t("settings.sampling.rows.isolation")}>
         {isolation(sampling.isolationEnabled)}

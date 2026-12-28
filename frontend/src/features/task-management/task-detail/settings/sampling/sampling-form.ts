@@ -98,6 +98,12 @@ function minAnnotatorsWrong(raw: string): boolean {
   return value < MIN_ANNOTATORS || value >= INT32_LIMIT;
 }
 
+/** True when the minimum as typed is 1, so the task may have a single annotator. */
+export function isSingleAnnotator(raw: string): boolean {
+  const text = raw.trim();
+  return WHOLE_NUMBER.test(text) && Number(text) === 1;
+}
+
 /** True when the stored settings say the sample count was reset to its default. */
 export function samplingWasReset(detail: TaskSettingsDetailData): boolean {
   return detail.resetSettings.includes("samplingValue");
