@@ -4595,7 +4595,8 @@ sequenceDiagram
 - **一個名額一份有效的紀錄**：重新指派在同一個交易把那個名額任何有效的紀錄作廢，已送出的也算；端點只收未指派的名額。作廢的是已送出的那一種時，還沒有人審過的審核單位與它的決策草稿一起刪除，接手的人第一次送出再成立一個；已經有人審過的不得作廢，由 `slot_actions.py` 判斷。
 - **作答內容的上限**：一個回應最多 8 MiB，一份一份串流讀；放不下的樣本或作答標出來，由 `getTaskAnnotationResult`、`getTaskAnnotationAnswer` 補讀，經同一個出口。統計由平台從那一筆全部的作答累加，記憶體不隨作答大小與人數變大，一個行程一次只算一筆樣本。
 - **上鎖**：任務 → 名額 → 作答紀錄；要刪審核單位時再接執行 → 單位 → 決策草稿。順序和 [§已知限制](#已知限制) 的相同。
-- **標記分布統計**：`answer_statistics.py` 與 `answer_names.py` 是純函式，不認得這兩個分頁與資料庫，審核員的清單用同一份；寫法與著色各頁自己決定。
+- **標記分布統計**：`answer_statistics.py` 的 `OutputTally` 與 `answer_names.py` 的 `LabelNames` 是純函式，不認得這兩個分頁與資料庫，審核員的清單用同一份；寫法與著色各頁自己決定，標記結果的在 `answer_bands.py`。
+- **成員進度表的審核員**：三個數字以 `review_units` 分組，數送出過審核與還沒有的審核單位，不和標記作業相加。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -4604,7 +4605,7 @@ sequenceDiagram
 | Service | `service/slot_actions.py` | 重新指派與排除 |
 | Service | `service/answer_access.py`、`service/own_submission_first.py`、`service/stage_runs.py`、`service/item_texts.py` | 答案的出口；先不顯示哪幾筆；選的是哪個階段；樣本的編號與摘要 |
 | Repository | `repository/annotation_progress.py`、`repository/annotation_results.py`、`repository/annotation_answers.py`、`repository/slot_writes.py`、`repository/slot_states.py` | 合計與清單；結果表；答案；動作的寫入；名額狀態的運算式 |
-| 純函式 | `answer_values.py`、`answer_names.py`、`answer_statistics.py`、`result_order.py`、`item_summary.py` | 答案的形狀；標籤的名稱；分布與上下界；兩張表的排序；編號與摘要 |
+| 純函式 | `answer_values.py`、`answer_names.py`、`answer_statistics.py`、`answer_bands.py`、`result_order.py`、`item_summary.py` | 答案的形狀；標籤的名稱；分布與上下界；兩張表的排序；編號與摘要 |
 
 ```mermaid
 classDiagram

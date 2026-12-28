@@ -148,7 +148,7 @@ ui §概覽的「前往標記進度」。#1414 的 `visible-tabs.ts` 是「哪�
 
 ### D15 標記分布統計只有一份
 
-sd §標記分布統計；規格 04-01 第 71 條、Q59。`answer_statistics.py` 與 `answer_names.py` 是任務模組最外層的純函式，不認得這兩個分頁，審核員清單（#1478）直接用。
+sd §標記分布統計；規格 04-01 第 71 條、Q59。`answer_statistics.py` 與 `answer_names.py` 是任務模組最外層的純函式，類別與方法的名稱以 #1478 `system-design.md` §標記分布統計 為準；標記結果的著色另放 `answer_bands.py`。它們，不認得這兩個分頁，審核員清單（#1478）直接用。
 
 - **放棄**：放在 `service/annotation_results.py` 裡。#1478 要用時得搬出來，或自己再寫一份
 - **代價**：介面要現在就定，不能帶這一頁的寫法與顏色
@@ -160,6 +160,13 @@ sd §作答內容的上限；clarification V10。上限 8 MiB，一份一份串�
 - **放棄**：截斷作答或統計。規格要每一筆關係各佔一行、答案不截
 - **放棄**：每次展開才讀作答。一般的任務也會變成一列一個請求
 - **代價**：多兩個端點；作答都很大的一頁要逐筆補，畫面一格一格出來
+
+### D17 審核員的三個數字由本單算
+
+sd §數字。以 #1327 的 `review_units` 分組數出已完成與待完成，#1229 送出審核之後自己會變。
+
+- **放棄**：留給 #1229。它的規劃不碰這張表，而來源早就在 `main`
+- **代價**：#1229 之前已完成都是 0；最後送出時間仍是 `—`
 
 ## 共用層
 
@@ -192,7 +199,8 @@ sd §作答內容的上限；clarification V10。上限 8 MiB，一份一份串�
 | #1319        | `annotation_writes.py` 旁的鎖與常駐文件的順序表；契約                                                                            | 它先。本單把自己的一列換成 sd §並行 的表，不改它的檔案                                                |
 | #1483        | `task_annotation_assignment` 多一欄；`annotation_writes.py`；遷移、字典與 ER 的總數                                              | 沒有先後。後合併的維護位置（sd §名額的位置），遷移改接                                                |
 | #1406        | 遷移、字典與 ER；`task_db.py`、`trial-rounds.ts`；`agreement-text.ts`（本單只用）                                                | 正在合併。併入後遷移接在它的 `b7e2c94d1a60` 或更後面                                                  |
-| #1478        | `answer_statistics.py`、`answer_names.py`、`review_viewers.py`                                                                   | 沒有先後。先做的建，後做的用同一份，不改算法                                                          |
+| #1229        | `ClosingActionRunner`、`review_units.py` 的讀取、量測腳本、`critical-coverage.json`                                              | 沒有先後。它送出審核之後，審核員的數字自己會變；重新指派與排除不依賴任務的更新時間會不會動            |
+| #1478        | `answer_statistics.py`、`answer_names.py`、`review_viewers.py`                                                                   | 沒有先後。先做的照它的 §標記分布統計 建，後做的用同一份，不改名稱與算法                               |
 | 其他後端的單 | `critical-coverage.json`、契約、常駐文件、各層的 `__init__.py`                                                                   | 後合併的重新產生，清單兩邊都留                                                                        |
 
 `main` 上只能有一個遷移的 head。本單的 revision 在開工與最後併入 `main` 時各核對一次，改接後重跑升降版。

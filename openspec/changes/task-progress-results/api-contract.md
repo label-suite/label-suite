@@ -185,20 +185,21 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 `TaskMemberProgressData`：`TaskMemberRefData` 的三個欄位，加上：
 
-| 欄位               | 型別                                      | nullable | 說明                                                                  |
-| :----------------- | :---------------------------------------- | :------- | :-------------------------------------------------------------------- |
-| `taskRole`         | `"annotator"` \| `"reviewer"`             | 否       | 同一個人兩個角色是兩列                                                |
-| `status`           | `"active"` \| `"disabled"` \| `"removed"` | 否       | 後兩種只有在這個階段提交過的標記員才會列                              |
-| `submittedCount`   | integer                                   | 是       | 審核員是 `null`（到 #1229）                                           |
-| `pendingCount`     | integer                                   | 是       | 指派給他、還沒提交、沒有排除的；審核員 `null`                         |
-| `assignmentCount`  | integer                                   | 是       | 前兩個相加；審核員 `null`                                             |
-| `submissionRate`   | number                                    | 是       | 同摘要的規則；分母是 0 或審核員時 `null`                              |
-| `averageSpeed`     | number                                    | 是       | #771 之前一律 `null`                                                  |
-| `lastSubmittedAt`  | string（date-time，UTC）                  | 是       | 他各筆**第一次送出**的時間裡最晚的；改過再送不變。沒有送出過是 `null` |
-| `insufficientData` | boolean                                   | 是       | 已提交不到 10 筆；審核員 `null`                                       |
-| `riskLevel`        | `"normal"` \| `"watch"` \| `"high"`       | 是       | #785 之前一律 `null`，畫面寫 `—`                                      |
+| 欄位               | 型別                                      | nullable | 說明                                                                             |
+| :----------------- | :---------------------------------------- | :------- | :------------------------------------------------------------------------------- |
+| `taskRole`         | `"annotator"` \| `"reviewer"`             | 否       | 同一個人兩個角色是兩列                                                           |
+| `status`           | `"active"` \| `"disabled"` \| `"removed"` | 否       | 後兩種只有在這個階段提交過的標記員，或送出過審核的審核員才會列                   |
+| `submittedCount`   | integer                                   | 否       | 標記員：已提交的標記作業。審核員：歸他、送出過審核的審核單位                     |
+| `pendingCount`     | integer                                   | 否       | 標記員：指派給他、還沒提交、沒有排除的。審核員：歸他、還沒有人送出審核的審核單位 |
+| `assignmentCount`  | integer                                   | 否       | 前兩個相加                                                                       |
+| `submissionRate`   | number                                    | 是       | 同摘要的規則，審核員用審核單位算；分母是 0 時 `null`                             |
+| `averageSpeed`     | number                                    | 是       | #771 之前一律 `null`                                                             |
+| `lastSubmittedAt`  | string（date-time，UTC）                  | 是       | 他各筆**第一次送出**的時間裡最晚的；改過再送不變。沒有送出過與審核員是 `null`    |
+| `insufficientData` | boolean                                   | 是       | 已提交不到 10 筆；審核員 `null`                                                  |
+| `riskLevel`        | `"normal"` \| `"watch"` \| `"high"`       | 是       | #785 之前一律 `null`，畫面寫 `—`                                                 |
 
 - 標記員各列的 `submittedCount` 相加等於摘要的 `submittedCount`；`pendingCount` 相加再加 `unassignedCount`，等於 `assignmentCount` 減 `submittedCount`。
+- 審核員的三個數是審核單位，和標記員的單位不同，不相加。各列的 `assignmentCount` 相加，再加沒有人接手的單位，等於摘要的 `submittedCount`。#1229 之前 `submittedCount` 都是 0。
 - `speed`：有值的標記員在前、有值的審核員在後，各自照方向；再來是沒有值的。#771 之前依 `speed` 排就是同分的順序
 - **同分**（#1370 的規則：看得到的每一欄，方向固定，沒有值在後）：`taskRole`（標記員、審核員）→ `submittedCount` 多到少 → `pendingCount` 少到多 → `averageSpeed` 高到低 → `lastSubmittedAt` 新到舊 → `name` → `status`（`active`、`disabled`、`removed`）→ 姓名原字，已刪除的用 `deletedCode` → `membershipId`（隨機）。其他欄由前兩個數字算出，不另外比。加入時間不在這張表上，不用
 
