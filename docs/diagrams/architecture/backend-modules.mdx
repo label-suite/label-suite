@@ -3139,7 +3139,7 @@ sequenceDiagram
 - **兩個狀態條件**：`TaskStatusCondition` 的兩個實例。`TASK_DRAFT_ONLY` 放行草稿，拒絕時 `409 TASK_NOT_DRAFT`；`TASK_GUIDELINE_WRITABLE` 放行草稿與等待 IAA 確認，拒絕時丟它自己的錯誤。等待 IAA 確認時送來的強制顯示與存著的不同，service 回 `409 TASK_NOT_DRAFT`、什麼都不寫，與「強制顯示只限草稿」同一個碼。
 - **寫入骨架**：三個儲存都是 [§03-03 調整任務設定](#03-03-調整任務設定) 那一套：讀、比 revision（`409 TASK_SETTINGS_CONFLICT`）、內容檢查（`400 TASK_SETTINGS_INVALID`，`errors` 只有路徑與代碼）、沒變就不寫、條件式 `UPDATE task`（狀態在放行集合裡、未封存、`updated_at` 等於帶回的值、呼叫者仍是有效專案負責人）、在同一個交易裡讀回、最後 commit。0 列時的原因由 `service/refusal.py` 的 `explain_refusal` 說明，基本資料與標記設定的 `_refusal` 改呼叫它。
 - **標記說明**：兩組說明文字各至多 10,000 字，每組附件至多 10 個、每個至多 20 MB，格式與內容檢查沿用 `guideline_attachments.py`；保留的附件以目前版本的序號指定，不能指到不存在的序號或重複，保留的超過 10 個時只回 `too_many_attachments`、不逐個檢查，新附件接在保留的之後。四個內容欄位（兩段文字與兩組附件清單）和目前版本逐項相同時不新增版本，新版本的 `content_digest` 照建立任務的算法存；只有強制顯示變了就只改 `task.force_guideline`。新附件先在共用上傳儲存裡這個任務的 scope stage 並 publish，commit 之後 retain，任何失敗都 rollback 交易與這一批上傳；被拿掉的附件不刪檔，舊版本仍參照它。
-- **抽樣設定**：抽樣筆數至少 1 而且小於設定版本裡宣告的資料集總筆數，最少標記者數至少 2。三個值與全部目標門檻都沒變而且沒有待清的重設標記時不寫入；儲存一律清掉抽樣設定這一區的重設標記。資料隔離從開到關而請求沒帶確認時回 `409`、不寫入；隔離真的變動時以 `AuditRecorder.record` 寫 `task.isolation_changed`（變更前後的 `isolation_enabled`，`details` 的 `reason_code` 只有 `sampling_settings`），值沒變不寫。
+- **抽樣設定**：抽樣筆數至少 1 而且小於設定版本裡宣告的資料集總筆數，最少標記者數至少 1。下限與新任務的預設（2）是 `models/tasks.py` 的兩個常數 `MIN_ANNOTATORS_FLOOR` 與 `DEFAULT_MIN_ANNOTATORS`，`task` 與 `task_sample_snapshot` 的檢查都用下限。三個值與全部目標門檻都沒變而且沒有待清的重設標記時不寫入；儲存一律清掉抽樣設定這一區的重設標記。資料隔離從開到關而請求沒帶確認時回 `409`、不寫入；隔離真的變動時以 `AuditRecorder.record` 寫 `task.isolation_changed`（變更前後的 `isolation_enabled`，`details` 的 `reason_code` 只有 `sampling_settings`），值沒變不寫。
 - **一致性指標與預設門檻的登錄**：`output_types.json` 每一項都要有 `iaa_metric`，三種寫法是三種狀態：`null` 是永久沒有自動指標；有兩種語言的 `name` 而沒有 `default_threshold` 是有指標、還沒有門檻；兩者都有才能填目標門檻。缺 `iaa_metric`、不是 `null` 也不是物件、名稱不全、有不認得的欄位（例如拼錯的 `default_threshold`），或 `default_threshold` 不是 0 到 1 的數字（含 `null`、布林與 NaN）時服務起不來，錯誤一次列出全部問題並指出是哪一個輸出類型。讀的人以 `OutputTypeCatalog.iaa_metric` 取，沒有門檻就是 `None`，不補任何數字；登錄一個新門檻只改這個檔案。指標名稱與預設門檻隨設定選項回傳（依語言），設定的讀取只帶每個輸出類型的目標門檻與生效門檻。會回整份設定的服務都由依賴 `get_output_type_catalog` 拿名單、傳給讀回用的 `TaskSettingsService`，讀取與每一個儲存的回應因此算出同一個生效門檻。
 - **目標門檻與生效門檻**：目標門檻存在 `task.target_agreement_overrides`。`agreement_targets.py` 的 `effective_targets` 是算生效門檻的唯一一處，不讀資料庫，依傳入的順序每個輸出類型回一個 `AgreementTarget`：沒有登錄預設門檻的輸出類型（含名單以外的）沒有生效門檻，存著舊的目標門檻也一樣；其餘有目標門檻取目標門檻（`0` 也算有填）、沒有取預設門檻。發布時的留存用它；一個回合達不達標看的是那份留存（`round_agreement`，見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)），之後改門檻不影響舊回合。儲存送整份門檻（請求必填，沒帶是 `422`，不會悄悄清掉），沒列到的輸出類型就是沒有填；列到不在任務裡或沒有預設門檻的輸出類型、重複，或值不在 0 到 1，整筆 `400 TASK_SETTINGS_INVALID`，每一個有問題的項目各回一筆，路徑是 `agreementThresholds.<序號>`，序號是送來那一份清單裡的位置，不回送送來的鍵或數字。值照送來的存，只有 `-0.0` 存成 `0.0`，因為 `jsonb` 沒有負零。
 - **重設標記**：`updateTaskBasicInfo` 確認重設、改了抽樣筆數時，同一個條件式 `UPDATE` 把 `sampling_value` 加進 `task.reset_setting_keys`；讀取回成 `resetSettings`，抽樣設定存過一次就清掉全部標記。被重設的門檻各記一個 `target_agreement_overrides.<輸出類型>`，讀取回成那個輸出類型的 `wasReset`；`updateTaskBasicInfo` 只標影響確認列出過的門檻，並在同一次寫入拿掉已離開任務的輸出類型的標記。
@@ -3291,7 +3291,7 @@ sequenceDiagram
   Service->>DB: find_settings(task_id)（TaskSettingsRepository）
   alt revision 不同
     Service-->>Client: 409 TASK_SETTINGS_CONFLICT（rollback）
-  else 抽樣筆數不在 1 到總筆數減 1，最少標記者數小於 2，或任何一個門檻不允許或不在 0 到 1
+  else 抽樣筆數不在 1 到總筆數減 1，最少標記者數小於 1，或任何一個門檻不允許或不在 0 到 1
     Service-->>Client: 400 TASK_SETTINGS_INVALID（rollback）
   else 隔離從開到關而沒帶 confirmIsolationOff
     Service-->>Client: 409 TASK_ISOLATION_OFF_UNCONFIRMED（rollback，不寫入）
@@ -3841,6 +3841,7 @@ sequenceDiagram
 - **條件清單**：`publication_checks.py` 的純函式；發布與概覽用同一份，兩種發布都在後端檢查全部條件。
 - **抽樣**：依 `SHA-256(種子 ‖ 項目識別碼)` 排序，取前 n 筆這一輪還沒用過的；湊不到、來源給的識別碼有重複或個數不符，都是 `SelectionShortageError`，以 `500` 整筆 rollback。清單位置就是這個排列的位置，與來源檔的順序無關。種子每一輪一顆，不進回應與 log。
 - **指派**：試標每筆恰好「最少標記者數」位，依序挑目前筆數最少、和這一筆已選的人最少一起做過、成員清單順序在前的標記員，讓一致性不只量到固定的幾組；正式標記每筆一位，依成員清單順序輪流。同一次發布裡，清單停在任何位置，每個人都最多差 1。項目與名額每 5,000 列一句 `INSERT`，句數不隨標記員數增加。
+- **只有一位標記員**：概覽的 `publications` 每一項帶同一個布林 `singleAnnotator`，由 `TaskOverviewService` 判斷，不是條件，也不影響能不能發布。草稿看存著的最少標記者數是 1、啟用中的標記員恰好 1 位、目前的輸出類型有自動指標；等待 IAA 確認時看最新回合凍結的是一筆一位、IAA 已算完、凍結的輸出類型有指標，都成立才以 `submitter_count` 多問一句「那一回合有幾個帳號送出過」。數帳號不數成員資格，因為移除後重新加入的仍是同一個人；不看輸出類型的名稱，也不回人數。
 - **資料集項目來源**：`dataset_items.py` 的 `DatasetItemSource` 只給版本、筆數、能不能發布與識別碼，型別上沒有答案、切分、受保護的值或公開內容。正式的實作是 `BoundDatasetSource`：讀任務綁定的版本，目前這一輪已經固定版本時讀那一個；經 `dataset` service 的 `version_facts` 取筆數、有沒有定版與有沒有缺答案（只有是或否），經 `version_item_ids` 取識別碼。沒有綁定就是沒有資料集，不能發布，也不拿建立時宣告的筆數代替。**缺答案的位置**：發布因測試集有紀錄缺答案被擋時，`TaskPublicationService` 才呼叫 `answer_gap_problems`，經 `dataset` service 的 `version_answer_gaps` 取總筆數與前 50 筆的來源順序、行序；鎖住任務之後在同一個交易重讀呼叫者的生效角色，那時是專案負責人而且不是標記員才讀位置，其餘只回總筆數。其他原因、成功的發布與概覽都不讀（[§dataset](#dataset)）。
 - **留存**：回合釘住指引版本與實際筆數；抽樣快照存每筆幾位、每個輸出類型的指標與生效門檻（`effective_targets`），沒有的存空值；不看輸出類型的名稱。
 - **搜尋的字**：寫入第一列之前確認這一版設定的字都備妥，不齊就放開鎖去備妥再從頭來，見 [§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)。
@@ -3857,7 +3858,7 @@ sequenceDiagram
 | Service | `service/conditions.py` | 第 4 步的 `TASK_LEADER_ONLY`（`TaskLeaderCondition`），看第 3 步檢查過的角色，不讀資料庫 |
 | Service | `service/status_changes.py`、`service/publication_events.py` | 轉換狀態並寫一筆紀錄；發布後的接點 |
 | Service | `service/dataset_sources.py` | `BoundDatasetSource`：任務綁定的版本，或目前這一輪固定的版本；`total_item_count` 給任務詳情與設定用的總筆數；`answer_gap_problems` 只在發布因缺答案被擋時取位置與總筆數 |
-| Repository | `repository/publications.py`、`repository/rounds.py` | 發布的寫入；目前這一輪與回合的讀取。不 commit |
+| Repository | `repository/publications.py`、`repository/rounds.py` | 發布的寫入；目前這一輪與回合的讀取，`submitter_count` 數一次執行裡送出過的帳號。不 commit |
 | 純函式 | `run_selection.py`、`publication_checks.py` | 抽樣與指派；條件清單、修訂紀錄的檢查與請求摘要 |
 | 介面 | `dataset_items.py` | `DatasetItemSource`、`DatasetBinding` |
 | Router | `router/common.py` 的 `idempotency_key` | 讀 `Idempotency-Key`，和 `createTask` 共用 |
@@ -6519,6 +6520,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 最少標記者數可以是 1：下限與預設拆成兩個常數；「是不是真的只有一位標記員」由概覽判斷一次，理由是前端缺送出的人數與草稿的輸出類型，分兩邊寫容易不一致；發布、指派與 IAA 的程式都不必改（[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 下限和預設是同一個常數，都是 2 | [#1406](https://github.com/label-suite/label-suite/issues/1406)、規格 03-03 §概覽 第 36 條 |
 | 2026-12-24 | 換檔後刪掉沒有用過的舊版本已落地並依實作校正：分層與規劃相同；草稿另記匯入的人；搜尋用的字隨項目由資料庫一起刪；備妥搜尋的字也包在 `whole_version` 裡，版本不見當成設定改過（[§dataset](#dataset)、[§03-03 換資料集](#03-03-換資料集)、[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)、[§每日排程](#每日排程)） | 2026-12-23 的規劃列與「規劃中」 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
 | 2026-12-24 | 匯出檔的保存與下載已落地並依實作校正：存檔的步驟只寫一份，API 端以 `run_sync` 使用，理由是失敗之後怎麼收尾寫兩份會不一致；三個條件獨立成檔；已封存的拒絕原因先確認角色才讀矩陣；清理的查詢自成一個 repository（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 規劃裡兩個 repository 各有收尾的方法 | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-24 | 匯出檔保存與下載的規劃修訂：被撤銷每次下載現算，不存、不刪檔；已封存任務的專案負責人得到「已被撤銷」，由端點自己的依賴換掉拒絕的原因，因為改共用的授權會影響每一個端點；記下是不是背景處理；送檔案的回應改從說明檔案那一個抽出（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 撤銷寫一次、不能復原，清理會刪掉它的檔案 | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 53 條 |
