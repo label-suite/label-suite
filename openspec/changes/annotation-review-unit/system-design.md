@@ -29,6 +29,7 @@
 | Schemas    | `schemas/review_workspace.py`     | 新增 | 明列欄位，不繼承標記員的 schema；共用的只有題目欄位、輸出類型設定、說明檔案與一筆作答（`AnnotationOutputData`）的形狀 |
 | Service    | `service/review_workspace.py`     | 新增 | `ReviewWorkspaceService`：外框、左欄、一個單位；只讀                                                                  |
 | Service    | `service/reviewed_answer.py`      | 新增 | 讀受審的答案，**審核讀作答的唯一一處**；只讀已送出的                                                                  |
+| Service    | `service/review_unit_reader.py`   | 新增 | `ReviewUnitReader`：一個單位讀什麼、組成什麼；從 `review_workspace.py` 分出，不超過 400 行                            |
 | Service    | `service/review_drafts.py`        | 新增 | `ReviewDraftService.save`，擁有交易                                                                                   |
 | Service    | `service/review_viewer.py`        | 新增 | `ReviewViewerReader`：在不在名冊、是不是仲裁者、自己還沒送出的那幾筆；一個單位落在哪一個分支                          |
 | Service    | `service/review_guideline.py`     | 新增 | 兩組說明的文字與檔案；開檔案用現有的 `GuidelineFileOpener`                                                            |
@@ -36,6 +37,7 @@
 | Service    | `service/item_texts.py`           | 修改 | 加 `unit_headers`（編號、摘要、則數、人數，一次讀）與 `declared_values`。仍是唯一向 `dataset` 要內容的地方            |
 | Service    | `service/member_directory.py`     | 修改 | `annotator_names`：姓名、刪除短碼、同名時的短碼                                                                       |
 | `account`  | `service/member_accounts.py`      | 修改 | `MemberAccount` 多一個算出來的 `code`，見[§標記員怎麼稱呼](#標記員怎麼稱呼)                                           |
+| `account`  | `service/account_codes.py`        | 新增 | 兩種短碼共用的字元與長度：刪除時隨機、使用中由識別碼算出；`user_deletion.py` 改用它                                   |
 | 純函式     | `review_branch.py`                | 新增 | 六個分支                                                                                                              |
 | 純函式     | `answer_diff.py`                  | 新增 | 差異項、差異項的文字、答案指紋；合併鍵用 `answer_values.py` 現有的 `merge_key` 與 `answer_entries`                    |
 | 純函式     | `answer_revision.py`              | 修改 | 加 `review_revision`：V10 的雜湊                                                                                      |
@@ -45,7 +47,7 @@
 | Repository | `repository/review_viewers.py`    | 新增 | 自己還沒送出的那幾筆；一筆資料已送出的標記員                                                                          |
 | Repository | `repository/review_guidelines.py` | 新增 | 一次執行釘住的兩組說明                                                                                                |
 | Repository | `repository/annotation_work.py`   | 修改 | 加 `submitted_record`；只由 `service/reviewed_answer.py` 用                                                           |
-| Repository | `repository/review_drafts.py`     | 修改 | 加 `find`、`save`，第一個必填參數都是 `reviewer_membership_id`（`tests/support/review_draft_check.py` 會擋）          |
+| Repository | `repository/review_drafts.py`     | 修改 | 加 `find`、`add`、`update`，第一個必填參數都是 `reviewer_membership_id`（`tests/support/review_draft_check.py` 會擋） |
 
 **沿用、不改**：`core/authz_acting.py` 的 `require_acting_permission`、`TASK_PUBLISHED`、`find_granted_task`、`frozen_settings`、`read_snapshot`、`workspace_outputs`、`item_fields`、`review_units`、`find_unit`、`lock_unit`、`reviewed_by`、`ReviewRosterRepository`、`read_json_body`。
 
@@ -124,9 +126,10 @@ classDiagram
     +units_per_item(viewer ReviewViewer, run_id UUID, item_ids Collection~UUID~) dict~UUID, int~
   }
   class ReviewDraftRepository {
-    <<repository，加兩個方法>>
+    <<repository，加三個方法>>
     +find(reviewer_membership_id UUID, assignment_id UUID) DraftRow | None
-    +save(reviewer_membership_id UUID, unit ReviewUnitRow, payload dict, expected DraftRow | None, now datetime) DraftRow
+    +add(reviewer_membership_id UUID, task_id UUID, run_id UUID, assignment_id UUID, payload dict, at datetime) DraftRow
+    +update(reviewer_membership_id UUID, stored DraftRow, payload dict, at datetime) DraftRow
   }
   class AnnotationReviewDraft {
     <<model，既有>>
