@@ -80,13 +80,13 @@ class ItemAnnotator:
 
 def _submitted_record() -> ColumnElement[bool]:
     """Return the condition that joins the submitted record of a slot."""
-    slot, record = TaskAnnotationAssignment, AnnotationRecord
+    slot = TaskAnnotationAssignment
     return and_(
-        record.run_id == slot.task_run_id,
-        record.assignment_id == slot.id,
-        record.status == "submitted",
+        AnnotationRecord.run_id == slot.task_run_id,
+        AnnotationRecord.assignment_id == slot.id,
+        AnnotationRecord.status == "submitted",
         # As in ``review_units``: SQLite needs it to use the index.
-        record.status != "abandoned",
+        AnnotationRecord.status != "abandoned",
     )
 
 
@@ -213,12 +213,12 @@ class ReviewViewerRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        slot, record, member = TaskAnnotationAssignment, AnnotationRecord, TaskMembership
-        whose = func.coalesce(record.author_membership_id, slot.assignee_membership_id)
+        slot, member = TaskAnnotationAssignment, TaskMembership
+        whose = func.coalesce(AnnotationRecord.author_membership_id, slot.assignee_membership_id)
         rows = await self._session.execute(
-            select(slot.id, member.id, member.user_id, record.id.is_not(None))
+            select(slot.id, member.id, member.user_id, AnnotationRecord.id.is_not(None))
             .select_from(slot)
-            .outerjoin(record, _submitted_record())
+            .outerjoin(AnnotationRecord, _submitted_record())
             .outerjoin(member, member.id == whose)
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
             .where(
@@ -245,12 +245,12 @@ class ReviewViewerRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        slot, record, member = TaskAnnotationAssignment, AnnotationRecord, TaskMembership
+        slot, member = TaskAnnotationAssignment, TaskMembership
         rows = await self._session.execute(
             select(slot.dataset_item_id, member.id, member.user_id)
             .select_from(slot)
-            .outerjoin(record, _submitted_record())
-            .outerjoin(member, member.id == record.author_membership_id)
+            .outerjoin(AnnotationRecord, _submitted_record())
+            .outerjoin(member, member.id == AnnotationRecord.author_membership_id)
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
             .where(
                 slot.task_run_id == run_id,
