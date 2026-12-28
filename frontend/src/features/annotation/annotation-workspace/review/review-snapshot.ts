@@ -1,0 +1,254 @@
+/**
+ * Everything a reviewer has of one unit, as one snapshot (annotation-review-unit
+ * D4; api-contract §一個單位在畫面上是一份快照): the answer under review with its
+ * marks, the entities, the correction, the decisions and the revision of the
+ * draft. The functions here give another whole and never a part, so decisions
+ * cannot come to stand beside the mark of an answer he has not seen. Where it is
+ * kept is `unsaved-reviews.ts`.
+ */
+import type {
+  ReviewAnnotatorData,
+  ReviewDecisionRequest,
+  ReviewWorkspaceUnitContentData,
+} from "@/api/generated/label-suite.schemas";
+import { sameValue } from "@/lib/same-value";
+
+import type { AnswerItem, OutputType } from "../answering/answer-blocks";
+import type { OutputAnswer } from "../answering/use-item-answer";
+import { sentAnswer } from "../submission/sent-answer";
+import type { StoredOutput } from "../submission/stored-answer";
+import { formOf, isSameAnswer } from "./answer-diff";
+import { afterEdit, decisionsToSave, type Decisions } from "./review-decisions";
+import { mergedCorrection, startOfCorrection } from "./reviewed-answer";
+
+/** What a unit is called. */
+export interface UnitTitle {
+  /** What the item is called. */
+  sampleId: string;
+  /** Whose work it is; null when that is not known. */
+  annotator: ReviewAnnotatorData | null;
+}
+
+/** A unit as it is opened. */
+export interface ReviewStart {
+  /** The unit as it was read. */
+  unit: ReviewWorkspaceUnitContentData;
+  /** What the task's settings hold, as one string. */
+  settings: string;
+  /** The task's output types, in order. */
+  outputTypes: readonly OutputType[];
+  /** The item as the controls look at it. */
+  item: AnswerItem;
+  title: UnitTitle;
+  /** Its place in the left column, from 1; null when it is not in there. */
+  position: number | null;
+}
+
+/** One save. Only the very same object is given a result. */
+export interface SentDraft {
+  /** The revision it goes with. */
+  revision: string;
+  decisions: readonly ReviewDecisionRequest[];
+}
+
+/**
+ * Why the decisions are not saved: no answer came, so it is tried again; the
+ * platform did not take them, so it is not; or another window saved newer ones.
+ */
+export type DraftTrouble = "failed" | "refused" | "newer";
+
+/** Everything of one unit; no part of it is ever replaced alone by what is read. */
+export interface KeptReview extends ReviewStart {
+  /** What the correction's controls hold. */
+  outputs: readonly OutputAnswer[];
+  /** The same as it is sent. */
+  content: readonly StoredOutput[];
+  /** The output types whose correction differs from the answer under review. */
+  edited: Readonly<Partial<Record<string, boolean>>>;
+  decisions: Decisions;
+  /** The revision the next save goes with; it comes from the opening or from his own save. */
+  revision: string;
+  /** The decisions that are known to be saved, or that he began with. */
+  saved: readonly ReviewDecisionRequest[];
+  /** What was sent last and has no known result; null when there is none. */
+  sent: SentDraft | null;
+  /** The decisions the platform did not take. */
+  refused: readonly ReviewDecisionRequest[] | null;
+  trouble: DraftTrouble | null;
+}
+
+/** What is to be told once a unit is open. */
+export interface OpeningNotes {
+  /** How many decisions were on an answer the annotator has changed. */
+  outdated: number;
+  /** A decision was on a correction that is gone. */
+  isLost: boolean;
+}
+
+/** A unit that was opened. */
+export interface OpenedReview {
+  review: KeptReview;
+  notes: OpeningNotes;
+}
+
+const NO_REVISION = "";
+const bodies = new WeakMap<KeptReview, readonly ReviewDecisionRequest[]>();
+
+/** The decisions as the next save would send them. */
+export function bodyOf(review: KeptReview): readonly ReviewDecisionRequest[] {
+  const known = bodies.get(review);
+  if (known !== undefined) return known;
+  const { outputTypes, decisions, edited, unit } = review;
+  const marks = Object.fromEntries(
+    unit.answer.outputs.map(({ outputType, answerMark }) => [outputType, answerMark]),
+  );
+  const body = decisionsToSave(
+    decisions,
+    outputTypes.map(({ key }) => key),
+    marks,
+    edited,
+  );
+  bodies.set(review, body);
+  return body;
+}
+
+/** Whether some decision is not known to be saved as it is now. */
+export function isUnsaved(review: KeptReview): boolean {
+  return review.sent !== null || !sameValue(review.saved, bodyOf(review));
+}
+
+/** Whether closing the tab would lose something. */
+export function isLosable(review: KeptReview): boolean {
+  return Object.values(review.edited).includes(true) || isUnsaved(review);
+}
+
+/** Whether it holds something not sent, saved or not. */
+export function isMarked(review: KeptReview): boolean {
+  return bodyOf(review).length > 0 || isLosable(review);
+}
+
+/** Which corrections differ from the answers under review. */
+function editedOf({ unit, outputTypes }: ReviewStart, content: readonly StoredOutput[]) {
+  return Object.fromEntries(
+    outputTypes.map((output) => {
+      const own = (each: { outputType: string }) => each.outputType === output.key;
+      const [before, after] = [unit.answer.outputs.find(own), content.find(own)];
+      const isEdited =
+        before !== undefined && after !== undefined && !isSameAnswer(before, after, formOf(output));
+      return [output.key, isEdited];
+    }),
+  );
+}
+
+/** The review with its correction, and what follows from it. */
+function corrected(start: ReviewStart, outputs: readonly OutputAnswer[]) {
+  const content = sentAnswer(outputs, start.outputTypes, start.item);
+  return { outputs, content, edited: editedOf(start, content) };
+}
+
+/** A unit nothing is kept of: the answer under review and what the platform saved. */
+export function begin(start: ReviewStart): OpenedReview {
+  const { unit, outputTypes, item } = start;
+  const draft = unit.branch === "reviewable" ? unit.draft : null;
+  const restored = (draft?.decisions ?? []).filter(({ edited }) => !edited);
+  const decisions = Object.fromEntries(
+    restored.map(({ outputType, decision, reason }) => [outputType, { decision, reason }]),
+  );
+  const review: KeptReview = {
+    ...start,
+    ...corrected(start, startOfCorrection(outputTypes, item, unit.answer.outputs)),
+    decisions,
+    revision: draft?.revision ?? NO_REVISION,
+    saved: [],
+    sent: null,
+    refused: null,
+    trouble: null,
+  };
+  return {
+    review: { ...review, saved: bodyOf(review) },
+    notes: {
+      outdated: draft?.outdatedCount ?? 0,
+      isLost: restored.length < (draft?.decisions.length ?? 0),
+    },
+  };
+}
+
+/** Whether what the platform has now is the save nobody answered. */
+function hasArrived({ sent }: KeptReview, { draft }: ReviewWorkspaceUnitContentData): boolean {
+  if (sent === null || draft === null) return false;
+  if (draft.decisions.length + draft.outdatedCount !== sent.decisions.length) return false;
+  return draft.decisions.every((saved) =>
+    sent.decisions.some(({ outputType, decision, reason, edited }) =>
+      sameValue(saved, { outputType, decision, reason, edited }),
+    ),
+  );
+}
+
+/** Puts what he holds of a unit over a newer reading of it. */
+function merge(kept: KeptReview, start: ReviewStart): OpenedReview {
+  const fresh = begin(start).review;
+  const markOf = ({ unit }: ReviewStart, key: string) =>
+    unit.answer.outputs.find(({ outputType }) => outputType === key)?.answerMark ?? null;
+  const changed = start.outputTypes
+    .map(({ key }) => key)
+    .filter((key) => markOf(kept, key) !== markOf(start, key));
+  const { outputs, dropped } = mergedCorrection(
+    start.outputTypes,
+    kept.outputs,
+    fresh.outputs,
+    new Set(changed),
+  );
+  const hasLeft = (key: string) => !dropped.has(key);
+  const decisions = Object.fromEntries(
+    Object.entries(kept.decisions).filter(([key]) => hasLeft(key)),
+  );
+  const outdated = [...dropped].filter((key) => (kept.decisions[key]?.decision ?? null) !== null);
+  const { sent, trouble } = kept;
+  const isSettled = hasArrived(kept, start.unit);
+  const known = isSettled && sent !== null ? sent.decisions : kept.saved;
+  const review: KeptReview = {
+    ...fresh,
+    ...corrected(start, outputs),
+    decisions,
+    saved: known.filter(({ outputType }) => hasLeft(outputType)),
+    sent: isSettled ? null : sent,
+    refused: kept.refused,
+    trouble: isSettled ? null : trouble,
+  };
+  return { review, notes: { outdated: outdated.length, isLost: false } };
+}
+
+/** What a unit is opened with, by what is kept of it and what was read for this opening. */
+export function opening(kept: KeptReview | null, start: ReviewStart): OpenedReview {
+  const { branch, draft } = start.unit;
+  const isHis = kept?.unit.branch === "reviewable" && branch === "reviewable" && draft !== null;
+  if (!isHis || kept.settings !== start.settings) return begin(start);
+  if (draft.revision === kept.revision || hasArrived(kept, start.unit)) return merge(kept, start);
+  if (!isLosable(kept)) return begin(start);
+  // Another window saved newer ones: what he holds stays whole, and is not saved over them.
+  const review: KeptReview = { ...kept, sent: null, trouble: "newer" };
+  return { review, notes: { outdated: 0, isLost: false } };
+}
+
+/**
+ * Changes the correction, and takes back the decisions that were about another
+ * answer.
+ *
+ * @returns The review, and the output types that lost their decision.
+ */
+export function withCorrection(
+  review: KeptReview,
+  outputs: readonly OutputAnswer[],
+): { review: KeptReview; reset: string[] } {
+  const next = corrected(review, outputs);
+  const changed = review.outputTypes.filter((output, index) => {
+    const [before, after] = [review.content[index], next.content[index]];
+    if (before === undefined || after === undefined) return false;
+    return !isSameAnswer(before, after, formOf(output));
+  });
+  const { decisions, reset } = afterEdit(
+    review.decisions,
+    changed.map(({ key }) => key),
+  );
+  return { review: { ...review, ...next, decisions }, reset };
+}
