@@ -1780,33 +1780,15 @@
   /* 審核員看到的人只有姓名（規格 04-02 §審核員視角的左欄 第 17 條，Q89）；其他角色照舊。
      回傳 { name, code }：帳號已刪除、或同一筆還有同名的標記員時才有短碼。 */
   function personParts(id, sampleId) {
-    var people = window.LabelSuiteWorkspaceDemo.people(currentProfile);
-    var person = currentRole === 'reviewer' && people[id];
-    if (!person) return { name: String(id), code: '' };
-    if (person.deleted) return { name: t('deletedAnnotator'), code: '#' + accountCode(id) };
-    var hasNamesake = sampleId != null && window.LabelSuiteAnnotationWorkspaceData.getReviewUnitRows(
+    if (currentRole !== 'reviewer') return { name: String(id), code: '' };
+    var siblingIds = sampleId == null ? [] : window.LabelSuiteAnnotationWorkspaceData.getReviewUnitRows(
       currentProfile.id, currentRunType, String(sampleId), state.selectedOutputTypes
-    ).some(function (row) {
-      var other = people[row.annotator];
-      return row.annotator !== id && other && !other.deleted && other.name === person.name;
-    });
-    return { name: person.name, code: hasNamesake ? '#' + accountCode(id) : '' };
+    ).map(function (row) { return row.annotator; });
+    return window.LabelSuiteWorkspaceDemo.personParts(currentProfile, id, siblingIds, t('deletedAnnotator'));
   }
   function annotatorLabel(id, sampleId) {
     var parts = personParts(id, sampleId);
     return parts.code ? parts.name + ' ' + parts.code : parts.name;
-  }
-  /* 短碼由帳號算出來，不另外存，同一個帳號每次都相同；字母不用容易看錯的 0、1、I、L、O。 */
-  function accountCode(id) {
-    var alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-    var hash = 2166136261;
-    var code = '';
-    Array.from(String(id)).forEach(function (ch) { hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0; });
-    for (var i = 0; i < 6; i += 1) {
-      hash = Math.imul(hash ^ (hash >>> 13), 1274126177) >>> 0;
-      code += alphabet[hash % alphabet.length];
-    }
-    return code;
   }
 
   function snapshotCurrentSample() {
