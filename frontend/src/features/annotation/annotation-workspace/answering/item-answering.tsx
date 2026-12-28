@@ -1,9 +1,11 @@
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ItemReading } from "../annotation-workspace-cache";
 import { QuestionCard } from "../question-card";
 import { ActionRow, type ActionButtons, type SaveState } from "../submission/action-row";
+import { reviewLockOf } from "../submission/answer-lock";
+import { LockNotice } from "../submission/lock-notice";
 import type { AnswerWrite } from "../submission/unsaved-answers";
 import { useAnswerFaults } from "../submission/use-answer-faults";
 import type { AnswerWrites } from "../submission/use-answer-writes";
@@ -12,6 +14,9 @@ import { AnnotationCard } from "./annotation-card";
 import { answerItem, type OutputType } from "./answer-blocks";
 import { questionParts } from "./output-controls";
 import { useFirstTitle } from "./use-first-title";
+
+/** His own answer as it was read. */
+type OwnAnswer = ItemReading["data"]["answer"];
 
 /** Props of {@link ItemAnswering}. */
 export interface ItemAnsweringProps {
@@ -33,18 +38,21 @@ export interface ItemAnsweringProps {
   titleRef?: RefObject<HTMLHeadingElement | null>;
 }
 
-/** What the row says is stored; a change of his comes first. */
-function stateOf(unsaved: boolean, savedAt: string | null): SaveState {
+/** What the row says is stored: the lock of a review first, then a change of his. */
+function stateOf({ savedAt, lock }: OwnAnswer, unsaved: boolean): SaveState {
+  const locked = reviewLockOf(lock);
+  if (locked !== null) return { kind: "locked", lock: locked };
   if (unsaved) return { kind: "changed" };
   return savedAt === null ? { kind: "never" } : { kind: "saved", at: savedAt };
 }
 
-/** The one line above the buttons, by what comes first (ui-design §一行說明的先後). */
+/** The one line above the buttons, by what comes first; a lock of a review is said above the question. */
 function useNote(
-  { status, changeableAfterSubmission }: ItemReading["data"]["answer"],
+  { status, changeableAfterSubmission, lock }: OwnAnswer,
   closed: boolean,
 ): string | null {
   const { t } = useTranslation("annotationWorkspace");
+  if (reviewLockOf(lock) !== null) return null;
   if (closed) return t("notice.closed");
   const submitted = status === "submitted";
   if (!changeableAfterSubmission) return t(submitted ? "notice.final" : "notice.finalAhead");
@@ -82,10 +90,12 @@ export function ItemAnswering(props: ItemAnsweringProps) {
   }, []);
   useFirstTitle(card, titleRef);
 
-  const closed = writes.isClosed(datasetItemId);
+  const { lock } = stored;
+  const closed = lock === "round_closed" || writes.isClosed(datasetItemId);
   const submitted = stored.status === "submitted";
-  const locked = closed || (submitted && !stored.changeableAfterSubmission);
+  const locked = lock !== null || closed || (submitted && !stored.changeableAfterSubmission);
   const note = useNote(stored, closed);
+  const noticeId = useId();
   const press = async (action: AnswerWrite) => {
     const now = open.contentNow();
     const notice = marks.check(action, now);
@@ -99,6 +109,7 @@ export function ItemAnswering(props: ItemAnsweringProps) {
   return (
     <>
       <div ref={area} className="flex min-w-0 flex-col gap-(--space-md)">
+        <LockNotice id={noticeId} lock={lock} />
         <QuestionCard
           fields={fields}
           itemNames={itemNames}
@@ -119,9 +130,10 @@ export function ItemAnswering(props: ItemAnsweringProps) {
         </p>
       </div>
       <ActionRow
-        state={stateOf(unsaved, stored.savedAt)}
+        state={stateOf(stored, unsaved)}
         writing={writing}
         note={note}
+        reasonId={reviewLockOf(lock) === null ? undefined : noticeId}
         saveOff={locked || submitted}
         submitOff={locked}
         buttons={buttons}

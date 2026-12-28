@@ -10,6 +10,7 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 
 import type {
+  AnnotationAnswerLock,
   AnnotationOutputData,
   AnnotationSubmissionDataResponse,
   AnnotationWorkspaceDataResponse,
@@ -87,6 +88,8 @@ export type Trouble =
   | "ANNOTATION_ROUND_CLOSED"
   | "ANNOTATION_ALREADY_SUBMITTED"
   | "ANNOTATION_SUBMISSION_FINAL"
+  | "ANNOTATION_IN_REVIEW"
+  | "ANNOTATION_FINALIZED"
   | "ANNOTATION_REQUEST_TOO_LARGE";
 
 /** A refusal of a write; its trace id is the one of the test's error. */
@@ -145,6 +148,8 @@ export interface WorkspaceBackend {
   round: string;
   /** Whether a submitted item may be changed: he has no other role in the task. */
   changeable: boolean;
+  /** Why an item cannot be changed, by the run's number; an item that is not here can. */
+  locks: Map<number, AnnotationAnswerLock>;
   /** The platform's time now. */
   now: string;
   /** Answers a write instead of the stand-in's own rules; undefined leaves it to them. */
@@ -211,6 +216,13 @@ const SINGLE_LABEL: AnnotationWorkspaceOutputTypeData = {
   settings: { label_options: [{ name: "positive", color: "#10B981" }] },
 };
 
+/** What a write of an answer that is locked is refused with. */
+const LOCK_REFUSALS = {
+  finalized: "ANNOTATION_FINALIZED",
+  round_closed: "ANNOTATION_ROUND_CLOSED",
+  in_review: "ANNOTATION_IN_REVIEW",
+} as const satisfies Record<AnnotationAnswerLock, Trouble>;
+
 /** A share of `count` items, numbered from 1. */
 export function workspaceBackend(count: number): WorkspaceBackend {
   const gates: { matches: (asked: Asked) => boolean; open: Promise<void> }[] = [];
@@ -228,6 +240,8 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     { revision }: AnnotationWriteRequest,
   ): Trouble | null {
     const wasSubmitted = backend.submitted.has(n) || backend.stored.get(n)?.status === "submitted";
+    const lock = backend.locks.get(n);
+    if (lock !== undefined && !(isSame && part === "submission")) return LOCK_REFUSALS[lock];
     if (wasSubmitted && !backend.changeable && !(isSame && part === "submission"))
       return "ANNOTATION_SUBMISSION_FINAL";
     if (wasSubmitted && part === "draft") return "ANNOTATION_ALREADY_SUBMITTED";
@@ -328,6 +342,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     stored: new Map(),
     round: "round-1",
     changeable: true,
+    locks: new Map(),
     now: "2026-12-23T06:05:00.000Z",
     answerWrite: null,
     losesAnswers: false,
@@ -457,7 +472,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
                 savedAt: backend.stored.get(n)?.savedAt ?? null,
                 outputs: backend.stored.get(n)?.outputs ?? null,
                 changeableAfterSubmission: backend.changeable,
-                lock: null,
+                lock: backend.locks.get(n) ?? null,
               },
             },
           };
