@@ -97,7 +97,7 @@ test("[04-02-S19] 麵包屑跟著換筆重畫: the third level is the unit he mo
   expect(place(unitAt(units, 3))).not.toBe(place(unitAt(units, 1)));
 });
 
-test("[04-02-S25] 翻筆不堆瀏覽器歷程, [04-02-S26] 重新整理停在同一筆", async ({
+test("[04-02-S25][04-02-S26] 翻筆不堆瀏覽器歷程；重新整理停在同一筆", async ({
   browser,
   page: leader,
 }) => {
@@ -345,7 +345,7 @@ test("[04-02-S386] 自己沒送出就開不了審核單位: the list says why, w
   expect(received.filter((body) => body.includes("CANARY"))).toEqual([]);
 });
 
-test("[07-01-S03] 審核員看到審核作業, [07-01-S104] 在標記模組裡點標記作業保留目前的任務 ((4) 審核員在標記工作區)", async ({
+test("[07-01-S03][07-01-S104] 審核員看到審核作業；在標記模組裡點標記作業保留目前的任務 ((4) 審核員在標記工作區)", async ({
   browser,
   page: leader,
 }) => {
