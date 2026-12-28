@@ -22,6 +22,7 @@ import { QuestionArea } from "./question-area";
 import { SampleColumn } from "./sample-column";
 import { SampleNavigation } from "./sample-navigation";
 import type { AnnotationWorkspaceModel } from "./use-annotation-workspace";
+import { lockedNotice, reviewLockOf } from "./submission/answer-lock";
 import type { AnswerWrites } from "./submission/use-answer-writes";
 import { useScrollRoom } from "./use-scroll-room";
 import { useSampleShortcuts, type SampleShortcut } from "./use-sample-shortcuts";
@@ -167,6 +168,23 @@ function WorkspaceColumns(props: WorkspaceColumnsProps) {
 }
 
 /**
+ * What a key says whose button is off: only that a review has locked the item
+ * (spec 04-02 §作答被鎖住的兩種情況 第 8 條). Every other reason stands above the buttons.
+ */
+function useLockedKeys(
+  screen: WorkspaceScreen,
+  { notify }: AnswerWrites,
+): (shortcut: SampleShortcut) => void {
+  const { t } = useTranslation("annotationWorkspace");
+  const question = screen.kind === "open" ? screen.question : null;
+  const lock = question?.kind === "ready" ? reviewLockOf(question.reading.data.answer.lock) : null;
+  return (shortcut) => {
+    if (lock === null || (shortcut !== "save" && shortcut !== "submit")) return;
+    notify(lockedNotice(lock, t));
+  };
+}
+
+/**
  * The annotation workspace (spec 04-02; annotation-workspace-open ui-design):
  * the breadcrumb, then his own list, the question and the guidelines, or one
  * block that says why there are none. It has no page header of its own; the
@@ -190,7 +208,7 @@ export function AnnotationWorkspaceView({ model, leaving }: AnnotationWorkspaceV
   const wasOpen = useWasOpen(screen.kind);
   useStickyTops(root, bar);
   useScrollRoom(bar, "top");
-  useSampleShortcuts(buttons);
+  useSampleShortcuts(buttons, useLockedKeys(screen, model.writes));
   useLedOn(screen, model.ledTo, ask);
 
   const opening = screen.kind === "loading" || screen.kind === "leave";

@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Button } from "@/components/ui/button";
 
-import { useSampleShortcuts } from "./use-sample-shortcuts";
+import { useSampleShortcuts, type SampleShortcut } from "./use-sample-shortcuts";
 
 interface PageProps {
   onStep: (by: -1 | 1) => void;
@@ -18,16 +18,18 @@ interface PageProps {
   onSubmit?: () => void;
   /** Neither of the two that write may be pressed. */
   off?: boolean;
+  /** Told of a key whose button is off. */
+  onOff?: (shortcut: SampleShortcut) => void;
   /** Something is open on top of the page. */
   overlay?: "dialog" | "alertdialog" | "menu" | "listbox";
 }
 
-function Page({ onStep, first = false, onSave, onSubmit, off = false, overlay }: PageProps) {
+function Page({ onStep, first = false, onSave, onSubmit, off = false, onOff, overlay }: PageProps) {
   const previous = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const save = useRef<HTMLButtonElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
-  useSampleShortcuts({ previous, next, save, submit });
+  useSampleShortcuts({ previous, next, save, submit }, onOff);
   return (
     <>
       <Button
@@ -120,6 +122,30 @@ describe("[04-02-S30] 首筆的方向鍵無作用", () => {
 
     expect(press(BACK)).toBe(true);
     expect(onStep).not.toHaveBeenCalled();
+  });
+});
+
+describe("按鈕停用時", () => {
+  const SAVE = { key: "s", code: "KeyS", ctrlKey: true };
+
+  it("tells which key it was, once for a press, and presses nothing", () => {
+    const [onOff, onSave] = [vi.fn(), vi.fn()];
+    render(<Page onStep={vi.fn()} onSave={onSave} off onOff={onOff} />);
+
+    expect(press(SAVE)).toBe(true);
+    expect(press({ ...SAVE, repeat: true })).toBe(true);
+    expect(onOff.mock.calls).toEqual([["save"]]);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("tells nothing of a button that is on, and nothing under a dialog", () => {
+    const onOff = vi.fn();
+    const { rerender } = render(<Page onStep={vi.fn()} onOff={onOff} />);
+    press(SAVE);
+    rerender(<Page onStep={vi.fn()} off onOff={onOff} overlay="dialog" />);
+    press(SAVE);
+
+    expect(onOff).not.toHaveBeenCalled();
   });
 });
 

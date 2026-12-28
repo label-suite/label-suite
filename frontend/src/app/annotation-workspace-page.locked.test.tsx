@@ -31,6 +31,7 @@ import {
   card,
   choice,
   notice,
+  noticed,
   open,
   press,
   row,
@@ -74,6 +75,17 @@ const WORDS: Record<ReviewLock, Record<Language, { title: string; why: string; s
     },
   },
 };
+/** What is told when a key is pressed that would save or submit. */
+const TOLD = {
+  finalized: {
+    "zh-TW": "此標記結果已定稿，無法再修改或送出",
+    en: "This annotation is finalized and can no longer be edited or submitted.",
+  },
+  in_review: {
+    "zh-TW": "此標記已進入審核，無法再修改或送出",
+    en: "This annotation is under review and can no longer be edited or submitted.",
+  },
+} as const;
 const ROUND_OVER = {
   "zh-TW": "這一回合已經結束，不能再修改或送出。",
   en: "This round has ended. You can no longer change or submit this item.",
@@ -234,6 +246,87 @@ describe("打開就鎖住", () => {
     const line = screen.getByTestId("ws-action-row");
     expect(line).not.toHaveTextContent(/尚未儲存|上次儲存於/);
     expect(line).not.toHaveTextContent(savedAt(SUBMITTED_AT));
+  });
+});
+
+const SAVE = "{Control>}s{/Control}";
+const SUBMIT = "{Meta>}{Enter}{/Meta}";
+const toldText = () => notice()?.querySelector("[data-slot=toast-text]")?.textContent ?? null;
+
+describe("鎖住時的快捷鍵", () => {
+  it.each(
+    LANGUAGES.flatMap((language) =>
+      (["finalized", "in_review"] as const).map((lock) => [lock, language] as const),
+    ),
+  )("[04-02-S149] 快捷鍵不能繞過定稿鎖 (%s, %s)", async (lock, language) => {
+    submitted(1, lock);
+    await open();
+    await speak(language);
+    const words = TOLD[lock][language];
+    for (const keys of [SAVE, SUBMIT]) {
+      await userEvent.keyboard(keys);
+      await noticed(words, lock === "finalized" ? "info" : "warning");
+      expect(toldText()).toBe(words);
+    }
+
+    // Pressed again and again there is still one notice.
+    await userEvent.keyboard(`${SAVE}${SAVE}${SUBMIT}`);
+    await settled();
+    expect(document.querySelectorAll("[data-slot=toast]")).toHaveLength(1);
+    expectLocked(lock, language);
+    expect(textBox()).toHaveValue("CANARY-先前送出的");
+    expect(writesOf(backend)).toEqual([]);
+  });
+
+  it("[04-02-S154] 定稿用資訊色不用提醒色: the notice above the question and the one a key brings", async () => {
+    submitted(1, "finalized");
+    submitted(2, "in_review");
+    await open(1);
+    const tones: (string | null)[][] = [];
+    for (const lock of ["finalized", "in_review"] as const) {
+      expectLocked(lock);
+      await userEvent.keyboard(SUBMIT);
+      await waitFor(() => {
+        expect(toldText()).toBe(TOLD[lock]["zh-TW"]);
+      });
+      tones.push(
+        [lockNotice(), notice()].map((each) => each?.getAttribute("data-variant") ?? null),
+      );
+      if (lock === "in_review") break;
+      await press("下一筆");
+      await screen.findByText("CANARY-題目 2");
+      await settled();
+    }
+
+    expect(tones).toEqual([
+      ["info", "info"],
+      ["warning", "warning"],
+    ]);
+  });
+
+  it.each([
+    [
+      "the round has ended",
+      () => {
+        submitted(1, "round_closed");
+      },
+    ],
+    [
+      "he also reviews",
+      () => {
+        submitted(1);
+        backend.changeable = false;
+      },
+    ],
+  ])("says nothing when %s: the line above the buttons does", async (_why, prepare) => {
+    prepare();
+    await open();
+    await userEvent.keyboard(`${SAVE}${SUBMIT}`);
+    await settled();
+
+    expect(notice()).toBeNull();
+    expect(note()).not.toBeNull();
+    expect(writesOf(backend)).toEqual([]);
   });
 });
 
