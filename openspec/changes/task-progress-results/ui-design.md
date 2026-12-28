@@ -9,7 +9,7 @@ change `task-progress-results`（issue #1258）的畫面設計：任務詳情的
 - `system-analysis.md` 的決定 1–11 與題目 1–4；主 session 2026-12-23 對本份的五項決定（下面寫成「本份決定」）
 - 長相：`design/prototype/pages/task-management/task-detail.html` 與 `task-detail.panels/annotation-progress.html`、`annotation-results.html`；2026-12-24 照 #1432 更新後的原型以 1470 與 390 重新看過、量過
 - 資料：`api-contract.md`（欄位、錯誤碼以它為準）與 `system-design.md`；2026-12-24 對齊過
-- 篩選按鈕與排序：規格 03-01 §篩選按鈕、§表頭排序（Q37–Q39）與規格 03-03 Q128；元件由 [#1369](https://github.com/label-suite/label-suite/issues/1369) 做，狀態、鍵盤、焦點與字都看 `openspec/changes/list-controls/ui-design.md`，本份只寫給它什麼
+- 篩選按鈕與排序：規格 03-01 §篩選按鈕、§表頭排序（Q37–Q39）與規格 03-03 Q128；元件由 [#1369](https://github.com/label-suite/label-suite/issues/1369) 做，狀態、鍵盤、焦點與字都看 `openspec/changes/archive/2026-12-24-list-controls/ui-design.md`，本份只寫給它什麼
 
 **量測的範圍**：樣式數值都是 `compare-prototype-impl.mjs --prototype-only` 量到的。版面與行為中，標「讀程式」的沒有在瀏覽器量過，驗收時要另外看。
 
@@ -76,7 +76,7 @@ change `task-progress-results`（issue #1258）的畫面設計：任務詳情的
 
 ### 概覽的「前往標記進度」
 
-[#1414](https://github.com/label-suite/label-suite/issues/1414) 在「下一步」卡片做五種條件的連結，連結只等這個分頁開放。本單開工前它要先合併；`NOT_OPEN` 由它建立。
+[#1414](https://github.com/label-suite/label-suite/issues/1414) 在「下一步」卡片做五種條件的連結，連結只等這個分頁開放。`NOT_OPEN` 已在 `main`。
 
 - **誰打開**：本單的前端。標記進度接上內容的那一個 commit，把 `annotation-progress` 從 `TD/visible-tabs.ts` 的 `NOT_OPEN` 拿掉；標記結果接上時拿掉 `annotation-results`。「這個分頁尚未開放」與連結都只看那一份清單，不必改卡片
 - **會怎樣**：作業未指派、標註未送出、審核單位未定稿、爭議中、例外待處置，未滿足時五列一起出現「前往標記進度」，只有專案負責人看得到
@@ -96,12 +96,12 @@ S463 的 (1)、(2) 與 S467 的 (5) 是 #1414 移交的畫面驗收，在本單�
 
 - 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`（已先改好，實作後依程式校正）
 
-| 節                                   | 異動     | 摘要                                                                                        |
-| :----------------------------------- | :------- | :------------------------------------------------------------------------------------------ |
-| §路由，任務詳情列                    | 修改     | 兩個分頁的內容、`ap_` 與 `ar_` 參數；尚未開放的只剩工時紀錄。**還缺 `ar_sort`**，實作時補上 |
-| §頁面與功能元件，`TaskDetailPage` 列 | 修改     | `progress/`、`results/`、`answers/` 三個資料夾                                              |
-| §已知限制，任務詳情列                | 修改     | 改成剩下的缺口：裁定、例外池、歷程、匯出、速度、品質旗標                                    |
-| §決策紀錄                            | 新增一列 | 2026-12-23，標為規劃                                                                        |
+| 節                                   | 異動     | 摘要                                                                            |
+| :----------------------------------- | :------- | :------------------------------------------------------------------------------ |
+| §路由，任務詳情列                    | 修改     | 兩個分頁的內容、`ap_` 與 `ar_` 參數；標為規劃中；做完之後尚未開放的只剩工時紀錄 |
+| §頁面與功能元件，`TaskDetailPage` 列 | 修改     | `progress/`、`results/`、`answers/` 三個資料夾                                  |
+| §已知限制，任務詳情列                | 修改     | 改成剩下的缺口：裁定、例外池、歷程、匯出、速度、品質旗標                        |
+| §決策紀錄                            | 新增一列 | 2026-12-23，標為規劃                                                            |
 
 ## 元件樹
 
@@ -124,7 +124,7 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
 │  │  ├─ ListSorting、SortMenu       data-table.md、list-toolbar.md：沿用 frontend/src/components/list-controls/（#1369），工具列用 sort-only 排列
 │  │  └─ MemberProgressTable       data-table.md：沿用 UI/data-table.tsx（加 #1369 的 sortable）；新建，放 TD/progress/member-progress-table.tsx
 │  │     ├─ 四個可排序的表頭        data-table.md：沿用 frontend/src/components/list-controls/sortable-head.tsx（#1369）
-│  │     ├─ 角色徽章            badge.md：沿用 TD/members/member-role-badge.tsx
+│  │     ├─ 角色徽章            badge.md：沿用 frontend/src/components/task-role-badge.tsx
 │  │     ├─ 「已停用」「已移除」 badge.md：沿用 UI/badge.tsx（neutral）
 │  │     ├─ 個人進度條          progress-bar.md：沿用 UI/progress.tsx
 │  │     ├─ QualityFlag        badge.md：沿用 UI/badge.tsx（neutral）；新建，放 TD/progress/quality-flag.tsx
@@ -147,7 +147,7 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
    │  │                        新建，放 TD/results/result-table-card.tsx
    │  ├─ 樣本 ID、完成時間的表頭 data-table.md：沿用 frontend/src/components/list-controls/sortable-head.tsx（#1369）；DataTable 加 sortable
    │  ├─ ResultRow                父列；新建，放 TD/results/result-row.tsx
-   │  │  └─ StageBadge         badge.md：沿用 UI/badge.tsx；新建，放 TD/results/stage-badge.tsx
+   │  │  └─ StageBadge badge.md：沿用 UI/badge.tsx；新建，放 TD/results/stage-badge.tsx（不用 components/run-stage-badge.tsx：原型這一頁的「正式標記」是主色，不是紫色）
    │  ├─ ResultAnswers         展開的那一格；新建，放 TD/results/result-answers.tsx
    │  └─ 分頁列                 pagination.md：沿用 frontend/src/components/list-pagination.tsx
    └─ ResultsEmpty             empty-state.md：沿用 UI/empty.tsx（圖示 FileText）；新建，放 TD/results/results-empty.tsx
@@ -169,7 +169,7 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
 | `TD/progress/use-slot-actions.ts`                                       | 新建。重新指派與排除：擋重複送出、送出後重讀、`401` 重查登入，沿用 #1147 的 `use-overview-action.ts`                                                                    |
 | `TD/progress/slot-errors.ts`                                            | 新建，純函式。錯誤碼對到通知與視窗去留，沿用 #1147 的 `action-failure.ts`                                                                                               |
 | `TD/progress/exclusion-store.ts`                                        | 新建。排除視窗看的是哪一筆、打的原因、是不是送出中；以工作頁籤加任務為鍵，只在記憶體                                                                                    |
-| `TD/unsaved-work.ts`                                                    | 加上 `exclusion-store.ts`。#1147 不改這個檔                                                                                                                             |
+| `TD/unsaved-work.ts`                                                    | 加上 `exclusion-store.ts`                                                                                                                                               |
 
 共用元件只動 `UI/metric.tsx`（`metric.md` 已有的 `.metric-desc`），元件展示頁同步加一個樣本。
 
@@ -388,8 +388,9 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
 - **「無法判定」**（本份決定）：標記值寫「無法判定」，中性色；分布統計多一項「無法判定 ×N」，評分的平均與標準差不算它。理由不在這兩個分頁出現
 - 一個任務有好幾種輸出類型時，依設定的順序一種一塊，前面寫類型名稱；只有一種時不寫名稱（G5）
 - 某一種類型沒有內容時那一塊是 `—`
-- 評分的顏色：先看有沒有任一維度高於上界，有就是紅；沒有才看任一低於下界，是藍；都在範圍內是綠。一個維度偏高、另一個偏低時是紅，箭頭與給讀螢幕的字也只有「高於範圍」，同原型。由後端的 `band` 給，`band` 是 `null` 就不上色：成員細項一律如此，看的人自己還沒送出的那一份也是（S398）。**紅與藍另外加 `ArrowUp`、`ArrowDown` 圖示**，三種都有給讀螢幕的字（N15–N17），不只靠顏色（F9）。少於四位標記員時算不出超界，全是綠色
+- 評分的顏色：先看有沒有任一維度高於上界，有就是紅；沒有才看任一低於下界，是藍；都在範圍內是綠。一個維度偏高、另一個偏低時是紅，箭頭與給讀螢幕的字也只有「高於範圍」，同原型。由後端的 `band` 給，`band` 是 `null` 就不上色：成員細項一律如此，看的人自己還沒送出的那一份也是（S398）。**紅與藍另外加 `ArrowUp`、`ArrowDown` 圖示**，三種都有給讀螢幕的字（N15–N17），不只靠顏色（F9）。少於四位標記員時算不出超界，全是綠色；只有一位標記員的任務（#1406）也是
 - 很長的答案換行，不截斷，也不把右邊的狀態擠掉。標籤保持內容的寬度，不拉成整列（規格 第 29 條）
+- 分布的數字和審核員清單（#1478）同一份算法，寫法與顏色各自照自己的頁：這裡看有沒有超出上下界，04-01 第 73 條看偏差幾個標準差，不互相套用
 - 所有答案都當純文字畫，不解析 HTML
 
 ### 自己還沒送出的那一筆

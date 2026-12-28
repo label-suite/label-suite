@@ -1,6 +1,6 @@
 # System Design
 
-本文件是 change `task-progress-results`（issue #1258）的後端設計，接在 #1147（change `task-lifecycle`）與 #1199（change `dataset-import`）後面。#1147、#1199、#1200、#774、#773、#1279、#778、#1317 都已合併，本文 2026-12-24 依 `main` 校正過。用詞沿用 `system-analysis.md`；「名額」是一份標記作業，也就是 `task_annotation_assignment` 的一列。欄位與錯誤碼的全文在 `api-contract.md`。
+本文件是 change `task-progress-results`（issue #1258）的後端設計，接在 #1147（change `task-lifecycle`）與 #1199（change `dataset-import`）後面。名稱 2026-12-28 照 `main` 的 `a57bbdadc` 逐一對過：#1147、#1199、#1200、#774、#773、#1279、#778、#1317、#1327、#1338、#1369、#1370、#1414、#1419 都已合併。本單在 **#1228 與 #1319 合併之後**才實作，用到 #1228 的地方照它的分支 `bbfc53f50` 寫，標「#1228」。用詞沿用 `system-analysis.md`；「名額」是一份標記作業，也就是 `task_annotation_assignment` 的一列。欄位與錯誤碼的全文在 `api-contract.md`。
 
 ## 決定
 
@@ -15,46 +15,49 @@
 | P7  | 樣本的文字與編號沿用 `ItemTextReader`，在 Python 挑欄位                                                                         | 在 SQL 用 JSON 運算子只取要的欄位：那一筆的**任何一欄**含 `U+0000` 時 PostgreSQL 會失敗（實測）                        |
 | P8  | 八種輸出類型在 `output_types.json` 各登錄一種呈現方式，共五種；程式只認呈現方式                                                 | 依輸出類型的名稱分支：新增一種就要改程式，違反 Hard Rule 5                                                             |
 | P9  | 不存統計或進度的快取，每次重算                                                                                                  | 存一份累計：讀取快，但每個寫入點都要維護，漏一個就永遠不準。代價是大任務讀得慢，見 §資料量                             |
-| P10 | 依樣本 ID 排序，靠存好的排序用字串，不在請求裡讀出每一筆的 `id`；見 §排序                                                       | 每次讀出 20 萬筆的 `id` 再排：#1338 量過，400 MB 的資料要 17 到 29 秒，超過上限。代價是要等 #1338 的表                 |
+| P10 | 依樣本 ID 排序，靠存好的排序用字串，不在請求裡讀出每一筆的 `id`；見 §排序                                                       | 每次讀出 20 萬筆的 `id` 再排：#1338 量過，400 MB 的資料要 17 到 29 秒，超過上限。代價是在 #1338 的表多存兩欄           |
+| P11 | 標記分布統計只有一份純函式，和審核員的清單（#1478）共用；見 §標記分布統計                                                       | 兩頁各算一次：規格 04-01 第 71 條要兩頁的數字相同，分開寫遲早不同                                                      |
+| P12 | 已送出的作答被作廢時，還沒有人審過的審核單位一起刪除；見 §作廢已送出的作答                                                      | 留著單位、只拿掉審核員：待審會一直多一個，試標結束不了；接手的人第一次送出還會撞到重複的單位                           |
 
 ## 分層與類別
 
-除了標明的一處，都在 `backend/app/modules/task/`。
+除了標明的，都在 `backend/app/modules/task/`。
 
-| 層           | 檔案                                                                                                                               | 狀態 | 做什麼                                                                                                                 |
-| :----------- | :--------------------------------------------------------------------------------------------------------------------------------- | :--- | :--------------------------------------------------------------------------------------------------------------------- |
-| 沿用（已建） | `output_types.json`、`answer_formats.py`、`answer_values.py`、`answer_settings.py`                                                 | 不改 | 呈現方式、作答的形狀與檢查、凍結設定裡的標籤與維度（#774、#778）                                                       |
-| 純函式       | `answer_names.py`                                                                                                                  | 新增 | 把存著的標籤路徑換成畫面上的名稱，見 §答案                                                                             |
-| 純函式       | `answer_statistics.py`                                                                                                             | 新增 | 一筆樣本的分布、每個維度的平均與上下界、每一個分數在界內或界外                                                         |
-| 純函式       | `item_summary.py`（#773、#1279）                                                                                                   | 不改 | `RunItem`、`sample_label`、`summarise`、`SUMMARY_MAX_LENGTH`；截斷已經在 `summarise` 裡                                |
-| 純函式       | `result_order.py`                                                                                                                  | 新增 | 成員進度表與標記結果可以排序的欄位、預設與同分的順序，見 §排序                                                         |
-| 純函式       | `run_progress.py`（#1147）                                                                                                         | 修改 | `RunProgress`、`ReviewCounts` 加 `arbitration_items`；`RunProgress` 另加 `excluded`                                    |
-| Service      | `service/answer_access.py`                                                                                                         | 新增 | `AnswerViewer`、`AnswerPolicy`、`AnswerReader`、接點 `ANSWER_POLICY`                                                   |
-| Service      | `service/own_submission_first.py`                                                                                                  | 新增 | `OwnSubmissionFirst`，和它自己的那一句 SQL 放在 `repository/own_submissions.py`；見 §自己還沒提交的那一筆              |
-| Service      | `service/stage_runs.py`                                                                                                            | 新增 | 目前這一輪有哪些階段、選的是哪一個、各自的結果，與這一輪凍結的設定（`config`）                                         |
-| Service      | `service/annotation_progress.py`                                                                                                   | 新增 | 摘要與成員進度表                                                                                                       |
-| Service      | `service/annotation_slots.py`                                                                                                      | 新增 | 未指派清單、成員標記細項                                                                                               |
-| Service      | `service/annotation_results.py`                                                                                                    | 新增 | 標記結果表與篩選的選項                                                                                                 |
-| Service      | `service/slot_actions.py`                                                                                                          | 新增 | 重新指派、排除                                                                                                         |
-| Service      | `service/item_texts.py`（#773、#1279、#1338）                                                                                      | 修改 | `ListText.summary` 改成可以是 `None`，見 §樣本編號與摘要；`service/annotation_items.py` 跟著改一處，標記清單的回應不變 |
-| Service      | `service/run_progress_reader.py`（#1147、#1327）                                                                                   | 修改 | `RunProgressReader.read` 帶出 `excluded` 與 `arbitration_items`；`unit_state` 由 #1327 放上 Protocol，本單直接用       |
-| Service      | `service/annotation_work.py`                                                                                                       | 修改 | 退回時把 `lapse.kind` 一起交給 repository；加 `own_records`，整頁讀一個人自己的有效紀錄，見 §自己還沒提交的那一筆      |
-| Repository   | `repository/slot_states.py`（#773）                                                                                                | 不改 | `slot_state()` 與 `join_slot_state()`，五個值照規格的順序                                                              |
-| Repository   | `repository/run_progress.py`（#1147）                                                                                              | 修改 | `SlotCounts` 加 `excluded`；它自己的 `CASE` 不換，#773 量過才這樣留                                                    |
-| Repository   | `repository/annotation_progress.py`、`repository/annotation_results.py`                                                            | 新增 | 每位成員的合計、未指派清單、一位成員的提交；結果表的樣本與子列。都不選 `answer_payload`                                |
-| Repository   | `repository/annotation_answers.py`                                                                                                 | 新增 | 依識別碼讀已提交的答案，每 1,000 份一句                                                                                |
-| Repository   | `repository/own_submissions.py`                                                                                                    | 新增 | 這一頁的樣本裡，看的人自己還有沒提交名額的是哪幾筆                                                                     |
-| Repository   | `repository/slot_writes.py`                                                                                                        | 新增 | 鎖一個名額、改受派者、寫排除紀錄；寫入的方法第一個參數都是 `LockedRun`                                                 |
-| Repository   | `repository/annotation_work.py`                                                                                                    | 修改 | `release_unsubmitted` 多寫兩欄；加 `own_records` 與 `abandon_live_record(locked, assignment_id)`，見 §重新指派與排除   |
-| Model        | `models/assignments.py`                                                                                                            | 修改 | 兩欄                                                                                                                   |
-| Router       | `router/annotation_progress.py`、`router/annotation_results.py`、`router/slot_actions.py`                                          | 新增 | 六個端點                                                                                                               |
-| Schemas      | `schemas/annotation_progress.py`、`schemas/annotation_results.py`、`schemas/slot_actions.py`                                       | 新增 | 明列欄位，見 `api-contract.md`                                                                                         |
-| 沿用（已建） | `dataset` 的 `public_values`、`iter_public_values`、`is_public_in_every_record`；`repository/public_items.py`、`public_columns.py` | 不改 | 只回點名的公開欄位；整份資料集的 `id` 能不能當編號（#773、#1279）                                                      |
-| core         | `core/audit_registry.py`                                                                                                           | 修改 | 兩個稽核動作                                                                                                           |
-| 入口         | `frontend/nginx.conf`                                                                                                              | 修改 | 三個 `POST` 路徑放寬到 3 MiB，見 §重新指派與排除                                                                       |
-| 沿用         | `ClosingActionRunner`、`RunProgressReader`、`round_agreement`、`REVIEW_PROGRESS`（#1147）                                          | —    | 鎖與完成檢查、五種數字、回合結果、審核的接點                                                                           |
-| 沿用         | `TrialRoundRepository`、`member_directory`、`TaskRoleReader`、`TASK_LEADER_ONLY`                                                   | 不改 | 目前這一輪、姓名、角色、第 4 步條件                                                                                    |
-| 沿用 core    | `require_permission`、`read_snapshot`、`AuditRecorder`、`Clock`                                                                    | 不改 | 搜過 `app/core/` 與 `app/modules/task/`：沒有「誰看得到答案」的判定，也沒有輸出類型的呈現方式可以沿用                  |
+| 層           | 檔案                                                                                                                               | 狀態 | 做什麼                                                                                                                                                           |
+| :----------- | :--------------------------------------------------------------------------------------------------------------------------------- | :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 沿用（已建） | `output_types.json`、`answer_formats.py`、`answer_values.py`、`answer_settings.py`                                                 | 不改 | 呈現方式、作答的形狀與檢查、凍結設定裡的標籤與維度（#774、#778）                                                                                                 |
+| 純函式       | `answer_names.py`                                                                                                                  | 新增 | 把存著的標籤路徑換成畫面上的名稱，見 §答案；#1478 共用                                                                                                           |
+| 純函式       | `answer_statistics.py`                                                                                                             | 新增 | 一筆樣本的分布、每個維度的平均與上下界、每一個分數在界內或界外；不讀資料庫、不認得 HTTP 與這兩個分頁，見 §標記分布統計                                           |
+| 純函式       | `item_summary.py`（#773、#1279、#1338）                                                                                            | 修改 | `SearchEntry` 多兩個排序值，由 `search_entry` 算，截法和 `sample_label` 相同；`RunItem`、`summarise`、`SUMMARY_MAX_LENGTH` 不變                                  |
+| 純函式       | `result_order.py`                                                                                                                  | 新增 | 成員進度表與標記結果可以排序的欄位、預設與同分的順序，見 §排序                                                                                                   |
+| 純函式       | `run_progress.py`（#1147）                                                                                                         | 修改 | `RunProgress`、`ReviewCounts` 加 `arbitration_items`；`RunProgress` 另加 `excluded`                                                                              |
+| Service      | `service/answer_access.py`                                                                                                         | 新增 | `AnswerViewer`、`AnswerPolicy`、`AnswerReader`、接點 `ANSWER_POLICY`                                                                                             |
+| Service      | `service/own_submission_first.py`                                                                                                  | 新增 | `OwnSubmissionFirst`；條件沿用 #1228 的 `own_open_slots`，不另寫一句，見 §自己還沒提交的那一筆                                                                   |
+| Service      | `service/stage_runs.py`                                                                                                            | 新增 | 目前這一輪有哪些階段、選的是哪一個、各自的結果，與這一輪凍結的設定（`config`）                                                                                   |
+| Service      | `service/annotation_progress.py`                                                                                                   | 新增 | 摘要與成員進度表                                                                                                                                                 |
+| Service      | `service/annotation_slots.py`                                                                                                      | 新增 | 未指派清單、成員標記細項                                                                                                                                         |
+| Service      | `service/annotation_results.py`                                                                                                    | 新增 | 標記結果表與篩選的選項                                                                                                                                           |
+| Service      | `service/slot_actions.py`                                                                                                          | 新增 | 重新指派、排除                                                                                                                                                   |
+| Service      | `service/item_texts.py`、`service/search_texts.py`、`repository/search_texts.py`（#773、#1279、#1338）                             | 修改 | `ListText.summary` 改成可以是 `None`，見 §樣本編號與摘要；`service/annotation_items.py` 跟著改一處，標記清單的回應不變。後兩個檔案寫入樣本編號的排序值，見 §排序 |
+| Service      | `service/run_progress_reader.py`、`service/review_progress.py`（#1147、#1327）                                                     | 修改 | `RunProgressReader.read` 帶出 `excluded` 與 `arbitration_items`，`RecordedReviews.counts` 的 `arbitration_items` 給 0；`unit_state` 已在 Protocol 上，直接用     |
+| Service      | `service/annotation_work.py`                                                                                                       | 修改 | 退回時把 `lapse.kind` 一起交給 repository；加 `own_records`，整頁讀一個人自己的有效紀錄，見 §自己還沒提交的那一筆                                                |
+| Repository   | `repository/slot_states.py`（#773）                                                                                                | 不改 | `slot_state()` 與 `join_slot_state()`，五個值照規格的順序                                                                                                        |
+| Repository   | `repository/run_progress.py`（#1147）                                                                                              | 修改 | `SlotCounts` 加 `excluded`；它自己的 `CASE` 不換，#773 量過才這樣留                                                                                              |
+| Repository   | `repository/annotation_progress.py`、`repository/annotation_results.py`                                                            | 新增 | 每位成員的合計、未指派清單、一位成員的提交；結果表的樣本與子列。都不選 `answer_payload`                                                                          |
+| Repository   | `repository/annotation_answers.py`                                                                                                 | 新增 | 依識別碼讀已提交的答案，每 1,000 份一句                                                                                                                          |
+| Repository   | `repository/review_viewers.py`（#1228）                                                                                            | 修改 | `own_open_slots` 與 `own_open_items` 改收好幾次執行；#1228 的呼叫端跟著改，行為不變                                                                              |
+| Repository   | `repository/slot_writes.py`                                                                                                        | 新增 | 鎖一個名額、改受派者、作廢有效的紀錄（`abandon_live_record`）、寫排除紀錄；寫入的方法第一個參數都是 `LockedRun`                                                  |
+| Repository   | `repository/review_hand_out.py`、`repository/review_drafts.py`（#1327）                                                            | 修改 | 各加一個刪除：`discard` 刪一個還沒有人審過的單位，`delete_of` 刪它的決策草稿；見 §作廢已送出的作答                                                               |
+| Repository   | `repository/annotation_work.py`                                                                                                    | 修改 | `release_unsubmitted` 多寫兩欄；加 `own_records`                                                                                                                 |
+| Model        | `models/assignments.py`                                                                                                            | 修改 | 兩欄                                                                                                                                                             |
+| Router       | `router/annotation_progress.py`、`router/annotation_results.py`、`router/slot_actions.py`                                          | 新增 | 六個端點                                                                                                                                                         |
+| Schemas      | `schemas/annotation_progress.py`、`schemas/annotation_results.py`、`schemas/slot_actions.py`                                       | 新增 | 明列欄位，見 `api-contract.md`                                                                                                                                   |
+| 沿用（已建） | `dataset` 的 `public_values`、`iter_public_values`、`is_public_in_every_record`；`repository/public_items.py`、`public_columns.py` | 不改 | 只回點名的公開欄位；整份資料集的 `id` 能不能當編號（#773、#1279）                                                                                                |
+| core         | `core/audit_registry.py`                                                                                                           | 修改 | 兩個稽核動作                                                                                                                                                     |
+| 入口         | `frontend/nginx.conf`                                                                                                              | 修改 | 兩個 `POST` 路徑放寬到 3 MiB，見 §重新指派與排除                                                                                                                 |
+| 沿用         | `ClosingActionRunner`、`RunProgressReader`、`round_agreement`、`REVIEW_PROGRESS`（#1147）                                          | —    | 鎖與完成檢查、五種數字、回合結果、審核的接點                                                                                                                     |
+| 沿用         | `TrialRoundRepository`、`member_directory`、`TaskRoleReader`、`TASK_LEADER_ONLY`                                                   | 不改 | 目前這一輪、姓名、角色、第 4 步條件                                                                                                                              |
+| 沿用 core    | `require_permission`、`read_snapshot`、`AuditRecorder`、`Clock`                                                                    | 不改 | 搜過 `app/core/` 與 `app/modules/task/`：沒有「誰看得到答案」的判定，也沒有輸出類型的呈現方式可以沿用                                                            |
 
 `ignore_imports` 不必加：`item_texts` 那一條已經在。姓名走既有的 `member_directory`。
 
@@ -269,7 +272,7 @@ class AnswerBatch:
 
 **規則**：同一次執行裡，看的人自己還有這一筆樣本的名額沒送出（還沒開始或只有草稿），這一筆**別人的**答案與統計就不在回應裡；標記結果與成員標記細項都照這一條。**他自己的那一份照樣給，草稿也給**（第 37 條、S398），但不帶 `band`，因為上下界是拿全體算的。他送出之後，下一次讀取就看得到別人的。其他樣本、狀態、送出時間、審核狀態、摘要、篩選、排序與標記進度的數字都照常。
 
-`OwnSubmissionFirst` 用一句 SQL 回答整頁：這一頁的樣本裡，有名額的受派者是這個帳號（比 `user_id`，不比成員資格）、沒有排除、也沒有已送出紀錄的，是哪幾筆。走名額的唯一鍵 `(task_run_id, dataset_item_id, slot_no)`，一頁最多 100 筆樣本。
+`OwnSubmissionFirst` 用一句 SQL 回答整頁：這一頁的樣本裡，有名額的受派者是這個帳號（比 `user_id`，不比成員資格）、沒有排除、也沒有已送出紀錄的，是哪幾筆。**這個條件 #1228 已經寫成 `repository/review_viewers.py` 的 `own_open_slots`**（審核員在工作區的同一條規則，規格 04-01 第 89 條），本單沿用，不另寫：把它的 `run_id` 改成收好幾次執行，因為標記結果的一頁可以同時有好幾個回合，分開問會讓句數隨回合數變多。走名額的唯一鍵 `(task_run_id, dataset_item_id, slot_no)`，一頁最多 100 筆樣本。#1228 到時沒有這個函式，就停下回報，不自己寫一份。
 
 **自己的那一份只有一條路，而且整頁一句**：先不顯示的樣本，`AnswerReader` 一次交給 `annotation_work.own_records(db, task_id, user_id, samples)`，不逐份呼叫 `current_record`。它和 `current_record` 放在同一個檔案、共用同一組條件：受派者就是作者、不是作廢的；差別是以 `task_membership.user_id` 認這個帳號，所以同一個人的兩列標記員資格一次讀完。回傳以名額識別碼為鍵的紀錄，最多 100 筆樣本，超過是 `ValueError`。別人的草稿仍然沒有任何查詢讀得到。
 
@@ -315,8 +318,8 @@ class AnswerBatch:
 
 **靜態檢查沿用已建的，不另寫一份**：
 
-- `tests/lint/test_answer_isolation_paths.py` 會找出每一個讀到 `answer_payload`、公開欄位或整列作答的檔案，沒有列進 `critical-coverage.json` 的「答案隔離」就失敗。本單要加 `service/answer_access.py`、`service/own_submission_first.py`、`repository/annotation_answers.py`、`repository/own_submissions.py`、`service/annotation_results.py`、`service/annotation_slots.py`、`answer_names.py`、`answer_statistics.py`，以及它指出的其他檔案（含 `service/annotation_writes.py`，#1317 移交）。涵蓋率門檻 90%
-- 本單只加它沒有的兩條（`tests/lint/test_answer_reader_only.py`，各附一個會失敗的反例）：讀別人作答的 `AnnotationAnswerRepository` 只能由 `service/answer_access.py` import；`AnswerViewer(` 只能出現在同一個檔案
+- `tests/lint/test_answer_isolation_paths.py` 會找出每一個讀到 `answer_payload`、公開欄位或整列作答的檔案，沒有列進 `critical-coverage.json` 的「答案隔離」就失敗。本單要加 `service/answer_access.py`、`service/own_submission_first.py`、`repository/annotation_answers.py`、`service/annotation_results.py`、`service/annotation_slots.py`、`answer_names.py`、`answer_statistics.py`，以及它指出的其他檔案（含 `service/annotation_writes.py`，#1317 移交）。涵蓋率門檻 90%
+- 本單只加它沒有的兩條（`tests/lint/test_answer_reader_only.py`，各附一個會失敗的反例；審核的 `reviewed_answer`（#1228）與 IAA 的讀取是另外兩條路，各有自己的檢查，不經這個出口）：`AnnotationAnswerRepository` 只能由 `service/answer_access.py` import；`AnswerViewer(` 只能出現在同一個檔案
 
 標記員用的清單與工作區**不得**呼叫這六個端點或 `AnswerReader`：它們有自己的回應，`tests/lint/test_annotation_list_readers.py` 會擋。
 
@@ -429,6 +432,18 @@ class AnswerBatch:
 - 存著的答案不符合形狀時，丟例外、回 `500`，log 只有名額識別碼。#1317 在寫入時驗證過，讀到不合的就是資料壞了，不得當成沒有作答
 - 測試用平台名單沒有的 `probe_output` 登錄成每一種呈現方式各跑一次
 
+### 標記分布統計
+
+規格 04-01 第 71 條、Q59：審核員清單（#1478）和標記結果用**同一份算法**，同一筆樣本兩頁的數字相同，寫法各自照自己的頁。所以算法放在 `backend/app/modules/task/answer_statistics.py`，兩張誰先做都用這一份：
+
+- **收什麼**：一種輸出類型的呈現方式、這一筆全部已送出的值、設定裡的標籤與維度的名稱與順序。**回什麼**：勾了「無法判定」的人數；每個標籤、類型或關係的次數；每個維度的平均、母體標準差、上界與下界（平均 ± 1.5 倍標準差）。都不四捨五入
+- 只有計算：不 import `service/`、`repository/`、`schemas/`、資料庫與 HTTP，不讀設定、不判斷誰看得到，也不產生文字。名稱由 `answer_names.py` 換，規則相同
+- **共用到這裡為止**。數字寫幾位、`·` 或換行、自由文字寫什麼，各自照自己的頁
+- **著色不共用**：標記結果看有沒有超出上下界（紅、藍是方向），04-01 第 73 條看偏差幾個標準差（紅、藍是程度），規格寫明不要互相套用。在界內或界外的判斷 `band_of` 只給標記結果
+- 給不給看由各自的呼叫端先決定：還沒送出的人那一筆，標記結果不把值交進來（`AnswerReader`），所以也沒有統計
+- 1 到 3 個人時母體標準差算不出超過 1.5 倍的人，所以不會有人在界外；只有 1 位標記員的任務（#1406）標準差是 0
+- 測試：每一種呈現方式的數字由 `tests/unit/task/test_answer_statistics.py` 主責；`tests/lint/test_answer_reader_only.py` 另擋這兩個檔案 import 上面不准的東西。04-01-S191 由 #1478 驗
+
 ## 作答的形狀
 
 已經建好，本單只讀。定義在字典 `annotation_record` §`answer_payload` 的結構；檢查在 `answer_values.py`、設定的讀法在 `answer_settings.py`、案例在 `backend/tests/contracts/answer_value_cases.json`（#774、#778、#1317）。位置以 Unicode 碼位計，前端的換算也已由 #778 做完；這兩個分頁的回應不帶位置。
@@ -455,16 +470,44 @@ class AnswerBatch:
 - **能派給誰**的規則寫成一個函式，清單的選項與第 4 步共用。只看任務裡的成員狀態、不看平台帳號，和發布時的指派相同
 - **原因的上限** 500 字是本文定的，見 O5
 - **排除紀錄**照 #1147 的五欄寫入。階段、回合、樣本由名額推得；名額的識別碼永遠不變，沒有任何程式會刪除或改它（S226、S228）
-- **一個名額只能有一份有效的紀錄**：重新指派在改受派者之前，同一個交易以 `abandon_live_record` 把那個名額**任何**還有效的紀錄轉成 `abandoned`，草稿與已送出的都算，作者與內容留著。不這樣做，接手的人在左欄會看到「已送出」，存與送都是 `500`（#1317 移交）
-  - 端點只收「未指派」的名額，而狀態的順序是已送出先於未指派，所以產品走得到的路徑上正常是 0 列；已送出的作業仍然不能改派（規格 §未指派的標記作業 第 13 條「已提交的紀錄保留」）。這一句是最後一道
-  - 測試：以準備資料做出「沒有受派者、有一份已送出」的名額，直接呼叫寫入函式，舊的轉成 `abandoned`，接手的人從空白開始，存草稿與送出都成功；經端點則是 `409 TASK_ANNOTATION_SLOT_CHANGED`
+- **一個名額只能有一份有效的紀錄**：重新指派在改受派者之前，同一個交易以 `abandon_live_record` 把那個名額**任何**還有效的紀錄轉成 `abandoned`，草稿與已送出的都算，作者與內容留著。不這樣做，接手的人在左欄會看到「已送出」，存與送都是 `500`（#1317 移交）。已送出的那一種見 §作廢已送出的作答
 - 重新指派改受派者與 `updated_at`；退回自誰與原因留著不清
 - **重送優先**：先看重送，再做其他檢查。重新指派看名額現在是不是在那個人名下、沒有排除；**他已經提交也算**，照樣回 `200`，因為要的結果成立了。排除看紀錄是不是同一個人、同樣的原因寫的。名額在**別人**名下、已被排除，或排除是別人寫的、原因不同：`409 TASK_ANNOTATION_SLOT_CHANGED`
-- **入口的大小**：後端對 JSON 內容的上限是 2 MiB，超過回自己的 `413`；但 Nginx 預設 1 MiB，會先回 HTML 的 `413`。`frontend/nginx.conf` 放寬到 3 MiB 的那一條路徑清單加上 `task-publications`（發布本來就漏了，在這裡一起修）、`task-annotation-reassignments` 與 `task-annotation-exclusions`。三條都要寫進 `scripts/tests/nginx-task-limits.test.mjs` 的名單，不然它會失敗。驗證：在 compose 對三條路徑各送一個 1.5 MiB 與一個 2 MiB 加 1 位元組的內容，都得到平台的錯誤外層
+- **入口的大小**：後端對 JSON 內容的上限是 2 MiB，超過回自己的 `413`；但 Nginx 預設 1 MiB，會先回 HTML 的 `413`。`frontend/nginx.conf` 放寬到 3 MiB 的那一條路徑清單加上 `task-annotation-reassignments` 與 `task-annotation-exclusions`，也寫進 `scripts/tests/nginx-task-limits.test.mjs` 的 `WIDENED`，不然它會失敗。**不動發布的路徑**：`main` 已經給它自己的一段（等 300 秒、維持一般上限），並由同一個測試逐字釘住。驗證：在 compose 對兩條路徑各送一個 1.5 MiB 與一個 2 MiB 加 1 位元組的內容，都得到平台的錯誤外層
 - **回應**帶任務現在的狀態，commit 之後另外讀一次，因為 `run` 不說有沒有觸發完成。前端用它判斷試標是不是跟著結束了
 - **稽核**：`task_annotation.reassigned`（新的受派者）與 `task_annotation.excluded`，都帶階段與回合、對象是名額；不含樣本、姓名與原因。不寫 `annotation_history_event`：它的 `excluded` 是例外池排除，不是這個
 - 寫入排除之前先鎖住名額、確認它仍未指派（第 5 步，#1147 移交）
 - 成員清單的未完成筆數、概覽的條件都從同一組表算，不必另外通知
+
+### 作廢已送出的作答
+
+審核單位在第一次送出時成立（#1327），主鍵就是名額。那一份作答之後若被作廢，單位還在：接手的人第一次送出時 `ReviewHandOutRepository.add` 會撞到重複的主鍵，得到 `500`；待審也會一直多一個，試標結束不了。
+
+**決定：作廢已送出的紀錄時，它的審核單位在同一個交易一起刪除**，連同審核員還沒送出的決策草稿。名額回到沒有送出過的樣子，接手的人第一次送出時照常成立一個新的單位並重新分派。
+
+| 單位                                       | 怎麼辦                                                                                                                                     |
+| :----------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| 還沒有人送出過審核（`review_version = 0`） | 鎖住單位 → 刪它的決策草稿（有效與失效的都刪，外鍵是 `RESTRICT`）→ 刪單位。沒有通知審核員；他開著的那一筆下一次存草稿會因為單位不在而被拒絕 |
+| 已經有人送出過審核                         | **不得作廢**：丟 `LookupError`，整筆退回。送出過的審核內容不能刪（觸發器擋），也不能留給另一個人的答案                                     |
+| 沒有單位                                   | 只有已送出才會有單位，所以是資料壞了，同樣丟 `LookupError`                                                                                 |
+
+- 沒有選的做法：把單位留著、清掉審核員。單位的定義是「第一次送出就成立」，完成檢查、清單與負荷都照這個定義數；留一個沒有作答的單位，每一處都要另外排除它。字典也寫明作廢的紀錄沒有單位
+- **產品走得到的路上不會發生**：端點只收「未指派」的名額，而狀態的順序是已送出先於未指派；已送出的作業不能改派（規格 §未指派的標記作業 第 13 條）。寫入函式仍然要處理，因為之後的功能會用它（#1259）
+- 草稿作廢不碰單位：沒有送出過就沒有單位
+- 標記歷程的事件不刪不改；IAA 只讀目前已送出的，所以不會讀到作廢的那一份
+- **測試**：`IT/test_annotation_reassignment_voided.py`，兩種資料庫。甲真的送出 → 直接準備成沒有受派者 → 以寫入函式作廢並派給乙 → 乙真的存草稿、送出。斷言：每一步都是 `2xx`；名額恰好一個單位、待審、有審核員；甲的那一份是 `abandoned`、內容不變；甲那一輪的決策草稿找不到；`assert_review_counts_hold` 成立。另跑：已經有人送出過審核的，整筆退回、一列都沒有變；作廢兩次再送出；經端點是 `409 TASK_ANNOTATION_SLOT_CHANGED`
+
+### 名額的位置（#1483）
+
+#1483 在 `task_annotation_assignment` 加 `open_position`：還等著送出時是清單位置，送出或排除之後是空的，給標記員找下一筆用。兩張都改這張表，沒有先後：
+
+| 本單的寫入               | 位置                               |
+| :----------------------- | :--------------------------------- |
+| 排除                     | 同一句或同一個交易寫成空的         |
+| 作廢已送出的紀錄         | 寫回 `task_run_item.list_position` |
+| 退回、作廢草稿、改受派者 | 不動：位置跟著名額，不跟著人       |
+
+**後合併的那一張維護它**。#1483 先合併：上表由本單做，測試加它的 `assert_open_positions`。本單先合併：#1483 自己在 1.3 補上這兩處，它的遷移依目前的狀態補值，已經涵蓋作廢後改派與已排除。兩張的遷移都接在合併時唯一的 head 後面。
 
 ### 退回時記下是誰
 
@@ -472,16 +515,32 @@ class AnswerBatch:
 
 ### 並行
 
-鎖的順序沿用既有的：`task` → 成員資格 → 名額 → 標記紀錄。
+鎖的順序只有一個，和 #1319 `system-design.md` §每一個寫入的人怎麼上鎖 相同：**任務 → 成員資格 → 名額 → 作答紀錄 → 執行 → 審核單位 → 決策草稿與修訂**，可以跳過，不可以倒過來。本單的每一個寫入（數字是先後）：
 
-| 同時發生                               | 結果                                                                                                                                                                                      |
-| :------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 兩位負責人處理同一筆                   | 後到的等任務的鎖，之後的每一句都看得到先到的結果：`409 TASK_ANNOTATION_SLOT_CHANGED`，什麼都沒寫。選了同一個人時見 P3                                                                     |
-| 選的人同時被停用或移除                 | 成員異動也鎖任務。停用在先：第 4 步拒絕。重新指派在先：接著的停用會把這個名額一起退回，來源成員變成新的那個人                                                                             |
-| 選的人同時在提交別的作業               | 提交不鎖任務，只鎖自己的成員列與自己的名額；這個名額還不是他的，兩邊不會互相等。改受派者時外鍵只拿成員列的 `KEY SHARE`，和提交改 `last_activity_at` 不衝突                                |
-| 舊分頁儲存或送出一個已經被退回的名額   | `AnnotationWriteService` 鎖住名額之後再問一次受派者是不是自己，不是就回找不到；兩邊都先鎖名額，不會交錯                                                                                   |
-| 排除是最後一件事，同時有人審完最後一個 | 兩個都經過 `run`，後到的看到全部做完，只轉換一次。必跑 `assert_two_last_actions_complete_once`；重送必跑 `assert_last_action_replays`                                                     |
-| 回合結束、任務完成或退回草稿           | 未指派又沒排除的名額會擋住試標完成與結案，退回草稿只能從等待 IAA 確認開始，所以正常流程裡名額一定先被處理掉，會得到 `TASK_ANNOTATION_SLOT_CHANGED`。`TASK_ANNOTATION_RUN_CLOSED` 是第二道 |
+| 誰寫                     | 任務 | 成員資格 | 名額                | 紀錄        | 執行         | 單位 | 草稿                    |
+| :----------------------- | :--- | :------- | :------------------ | :---------- | :----------- | :--- | :---------------------- |
+| 重新指派，產品走得到的   | 1    | —        | 2                   | 3 通常 0 列 | —            | —    | —                       |
+| 重新指派並作廢已送出的   | 1    | —        | 2                   | 3           | 4 `lock_run` | 5    | 6，接著刪已經鎖住的單位 |
+| 排除                     | 1    | —        | 2                   | —           | —            | —    | —                       |
+| 退回（停用、移除標記員） | 1    | 2 那一位 | 3 他的全部，依 `id` | 4           | —            | —    | —                       |
+
+- **不會繞成一圈**：每一列都由左往右。第 5、6 步之後再刪單位，動的是自己已經鎖住的那一列，不等別人；要動那幾份草稿的人得先拿到同一個單位
+- **看不見的鎖**：改受派者與寫來源成員時，外鍵在成員資格拿 `KEY SHARE`，排在名額之後。所有人對成員資格用的都是 `FOR NO KEY UPDATE`，兩者不衝突；不得有人改成 `FOR UPDATE`。排除紀錄與稽核指到 `users` 的外鍵可能要等正在改 Email 或刪除帳號的人；那些交易只在 `account` 模組裡，不會回頭要任務或名額，所以等得到。現在的每一筆稽核也是這樣
+- **先拿執行再碰單位**：背景的分派也是這個順序，所以不會把正在刪的單位分出去；拿到執行之後不再要任務、成員資格或名額
+- 排除之後的完成檢查寫回合與 IAA 的工作，排在全部的後面，和收尾動作原本就有的相同
+- 送出審核（#1229）也先鎖任務，所以和作廢不會同時進行；作廢在鎖住單位之後才看 `review_version`
+- #1319 的那張表已有本單的一列，只寫了任務與名額；實作時把它在 `backend-modules.mdx` 的那一列換成上表
+
+| 同時發生                                       | 結果                                                                                                                                                                                      |
+| :--------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 兩位負責人處理同一筆                           | 後到的等任務的鎖，之後的每一句都看得到先到的結果：`409 TASK_ANNOTATION_SLOT_CHANGED`，什麼都沒寫。選了同一個人時見 P3                                                                     |
+| 選的人同時被停用或移除                         | 成員異動也鎖任務。停用在先：第 4 步拒絕。重新指派在先：接著的停用會把這個名額一起退回，來源成員變成新的那個人                                                                             |
+| 選的人同時在提交別的作業                       | 提交不鎖任務，只鎖自己的成員列與自己的名額；這個名額還不是他的，兩邊不會互相等。改受派者時外鍵只拿成員列的 `KEY SHARE`，和提交改 `last_activity_at` 不衝突                                |
+| 舊分頁儲存或送出一個已經被退回的名額           | `AnnotationWriteService` 鎖住名額之後再問一次受派者是不是自己，不是就回找不到；兩邊都先鎖名額，不會交錯                                                                                   |
+| 作廢已送出的，同時審核員在存那個單位的決策草稿 | 草稿先：作廢等單位，之後連那一份一起刪。作廢先：存草稿的人鎖不到單位，被拒絕                                                                                                              |
+| 作廢已送出的，同時背景在分派同一次執行         | 兩邊都先鎖執行，整筆先後執行                                                                                                                                                              |
+| 排除是最後一件事，同時有人審完最後一個         | 兩個都經過 `run`，後到的看到全部做完，只轉換一次。必跑 `assert_two_last_actions_complete_once`；重送必跑 `assert_last_action_replays`                                                     |
+| 回合結束、任務完成或退回草稿                   | 未指派又沒排除的名額會擋住試標完成與結案，退回草稿只能從等待 IAA 確認開始，所以正常流程裡名額一定先被處理掉，會得到 `TASK_ANNOTATION_SLOT_CHANGED`。`TASK_ANNOTATION_RUN_CLOSED` 是第二道 |
 
 SQLite 只有一個寫入者，上面都是整筆先後執行。兩種資料庫都跑，PostgreSQL 用兩條真的連線。
 
@@ -698,7 +757,7 @@ sequenceDiagram
 
 ## 測試
 
-卡片的 45 列（S224–S234、S243–S246、S248–S254、S298、S301–S304、S306、S308–S310、S330、S419、S484–S495）加 5 條 partial，另有 S394–S399（O8）。後端整合測試用真的路由、兩種資料庫。「產品」是用產品的操作做出資料；「準備」是把資料直接寫進既有的表。#1317 之後標記員真的能送出，所以**標「準備」而只差提交的列，e2e 一律改用真的儲存與送出**（`e2e` 與 `tests/support/annotation_writes.py` 已有）；仍要準備的只有結束的回合、S226、S229、S230 與大量資料。
+51 列（S224–S234、S243–S246、S248–S254、S298、S301–S304、S306、S308–S310、S330、S394–S399、S419、S484–S495）加 7 條 partial。後端整合測試用真的路由、兩種資料庫。「產品」是用產品的操作做出資料；「準備」是把資料直接寫進既有的表。#1317 之後標記員真的能送出，所以**標「準備」而只差提交的列，e2e 一律改用真的儲存與送出**（`e2e` 與 `tests/support/annotation_writes.py` 已有）；仍要準備的只有結束的回合、S226、S229、S230 與大量資料。
 
 | 列                                       | 主責層與資料                                                      | 測什麼                                                                                                                                                     |
 | :--------------------------------------- | :---------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -706,14 +765,14 @@ sequenceDiagram
 | S232                                     | e2e；**準備**：到第二個回合與正式標記要先有完成的回合             | 切換回合，整塊換掉                                                                                                                                         |
 | S225                                     | integration；產品                                                 | 停用、已移除、審核員、已有同一筆、移除後加回來的人都不能選，直接送也被拒絕                                                                                 |
 | S226                                     | integration；產品的排除，**在資料庫看**                           | 送出排除之後讀那一列：排除者、時間、原因、名額；由名額推出階段、回合與樣本。沒有任何端點回傳它                                                             |
-| S227                                     | integration；**準備**                                             | 有提交又有排除：分母、分布都不含。IAA → #784                                                                                                               |
+| S227                                     | integration；**準備**                                             | 有提交又有排除：分母、分布都不含；IAA 那一半 #1419 已驗                                                                                                    |
 | S229、S230                               | integration；**準備**，產品永遠做不出來（矛盾 1），**在資料庫看** | 直接寫出「排除加未指派」「排除加已提交」兩種名額，以狀態運算式讀回來都是已排除，排除那一列還在；另跑排除、提交、受派者、草稿的全部組合，兩種資料庫結果相同 |
 | S233、S234、S253、S254                   | integration 管數字，e2e 管順序；**準備**                          | 摘要、概覽、成員管理、結果表四處對同一份資料一致；四項與六項分開、沒有相加                                                                                 |
 | S243、S244、S248、S487、S419 (3)         | e2e 管欄位與表頭，integration 管順序；**用真的送出**              | 欄位、預設排序、換排序、`資料不足`；改過再送時間不變                                                                                                       |
 | S245                                     | unit（給定四個速度）；依真的速度 → #771                           | 乙、甲、丁、丙；反方向是甲、乙、丁、丙                                                                                                                     |
 | S488、S489、S490、S491                   | integration，兩種資料庫；e2e 管表頭哪幾個可以點                   | 見 §排序；25 筆、每頁 20 筆；`10`、`2`、`b1`、`A3`                                                                                                         |
 | S484、S485、S486、S492、S493、S494、S495 | e2e；元件的行為由 #1369 的元件測試主責                            | 五顆篩選、多選的字、手機的排序、聽得到、重新整理、無效的網址                                                                                               |
-| S394–S399（帳上指向本單，見 O8）         | integration 管回應裡有什麼，e2e 管字                              | 兩種角色；自己的草稿看得到、沒有 `band`；別人的整個不在回應裡；兩位負責人的進度數字相同                                                                    |
+| S394–S399                                | integration 管回應裡有什麼，e2e 管字                              | 兩種角色；自己的草稿看得到、沒有 `band`；別人的整個不在回應裡；兩位負責人的進度數字相同                                                                    |
 | S246、S249、S250、S251、S330             | e2e；S330 用產品，其餘**準備**                                    | 展開、欄位、分頁獨立、換人回第 1 頁、剛加入的人                                                                                                            |
 | S252、S309                               | e2e；產品                                                         | 草稿任務，與剛發布還沒提交的任務                                                                                                                           |
 | S298、S302、S308                         | e2e；S298、S308 只要發布過，S302 **準備**                         | 篩選列、階段欄、沒有操作按鈕                                                                                                                               |
@@ -757,11 +816,11 @@ sequenceDiagram
 | `task_annotation_exclusion`  | 開始寫入，不改結構 | 照 #1147 的五欄                                                                                                                                                                                         | 無                                                          | 不需要；但從這時起，降到 #1147 之前會遺失排除證據                                                                               | 無                                                                                                                                                                                                                |
 | `annotation_record`          | 加一個索引         | 部分索引 `ix_annotation_record_run_assignment_status_submitted`（`run_id`、`assignment_id`、`status`、`submitted_at`，`status <> 'abandoned'`）。`answer_payload` 的 `value` 鍵名寫進字典，不是結構異動 | 無                                                          | 可以：`DROP INDEX`，沒有資料遺失                                                                                                | 兩邊同一句 `CREATE INDEX … WHERE`。建立時會擋住寫入，47 萬份連同另一個試用的索引約 4 秒                                                                                                                           |
 
-一個 revision，接在合併時的最後一個之後（今天是 `c3f1a9d07e52`；#1327 與 #1338 都會先加自己的）。既有資料不補值。
+一個 revision，接在合併時唯一的 head 之後（`main` 今天是 `f4b7d2c81e63`；#1406 的 `b7e2c94d1a60` 正在合併，#1483 也會加一個）。既有資料不補值。
 
-另有兩欄（O7、U3 已採用）：`task_item_search_text` 的 `label_sort_key` 與 `label_exact_key`，都是 `text` 可空，CHECK 兩欄同時為空或同時非空；空值是「這份清單顯示列號」或還沒補，由 `named_by_id` 分。降級拿掉兩欄，值可以重算。既有的列由 #1338 的補齊指令重算。那張表還沒有落地，字典等 #1338 合併之後再加。
+另有兩欄（O7、U3 已採用）：`task_item_search_text` 的 `label_sort_key` 與 `label_exact_key`，都是 `text` 可空，CHECK 兩欄同時為空或同時非空；空值是「這份清單顯示列號」或還沒補，由 `named_by_id` 分。降級拿掉兩欄，值可以重算。既有的列由 #1338 的補齊指令重算。字典與 ER 已寫成規劃中的兩欄。`annotation_review_unit`、`annotation_review_draft` 的結構不變，只是開始有刪除。
 
-字典的規模改成 435 欄、54 個單欄 FK；表數不變，索引不計數。
+字典的規模是 443 欄、57 個單欄 FK（`main` 是 439、56）；表數不變，索引不計數。
 
 ## 給使用者的介面說明
 
@@ -803,32 +862,33 @@ sequenceDiagram
 | :--------------------------------------------------------- | :-------------------------------------------------------------------------------- |
 | 大任務在 SQLite 上讀得慢，而且擋住別人寫入                 | 加上新索引；照 §資料量 的上限與兩種大小量，超過就停下來回報；另有寫入等得到的測試 |
 | 摘要與未指派清單是兩個請求，中間有人動作時，筆數可能差一次 | 兩邊用同一個狀態運算式；動作之後前端兩個一起重讀。每一個回應自己內部一定一致      |
-| #1327、#1338、#1369、#1370 還沒合併，介面可能再變          | 見 §從別張單拿什麼、要不要等；認領時對一次它們實際交付的名稱                      |
+| #1228、#1319 還沒合併，介面可能再變                        | 見 §從別張單拿什麼、要不要等；開工時對一次它們實際交付的名稱                      |
 
 ## 規劃之間的出入
 
-| #   | 出入                                                                             | 處理                                                                       |
-| :-- | :------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
-| C1  | 「尚無審核資料」要兩處共用                                                       | 已由 #1147 建成 `run_progress.review_data_exists`                          |
-| C2  | #1147 的 `ReviewCounts` 只有待審、爭議、例外；規格這一頁還要「待仲裁」的爭議項數 | 加必填的 `arbitration_items`                                               |
-| C3  | #1147 的 `run` 不說有沒有觸發完成；`ui-design.md` 要知道任務狀態變了沒有         | commit 之後另讀一次任務狀態，不改 `run`                                    |
-| C4  | `public_values` 會回內容                                                         | 已由 #773、#1279 建好並有自己的測試；本單只當呼叫端                        |
-| C5  | 樣本編號                                                                         | 由 #1338 的 `list_summaries` 給；`main` 上的 `labels` 會被它取代           |
-| C6  | 03-03 §資料欄位 說摘要只取輸入或背景；04-01 說取不到就退回 `id`                  | 兩張清單的退路不同，所以退路移到呼叫端，見 §樣本編號與摘要                 |
-| C7  | #1327 說 `unit_state` 收 `assignment_id`；本文原本寫收整個名額                   | 照 #1327                                                                   |
-| C8  | 規格 S245 要標記員與審核員分開排，#1370 只說「沒有值的排最後」                   | 分組是這張表自己的規則，寫在 `result_order.py`，在共用的排序參數之前先分組 |
+| #   | 出入                                                                             | 處理                                                             |
+| :-- | :------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| C1  | 「尚無審核資料」要兩處共用                                                       | 已由 #1147 建成 `run_progress.review_data_exists`                |
+| C2  | #1147 的 `ReviewCounts` 只有待審、爭議、例外；規格這一頁還要「待仲裁」的爭議項數 | 加必填的 `arbitration_items`                                     |
+| C3  | #1147 的 `run` 不說有沒有觸發完成；`ui-design.md` 要知道任務狀態變了沒有         | commit 之後另讀一次任務狀態，不改 `run`                          |
+| C4  | `public_values` 會回內容                                                         | 已由 #773、#1279 建好並有自己的測試；本單只當呼叫端              |
+| C5  | 樣本編號                                                                         | 由 #1338 的 `list_summaries` 給，它已取代 `labels`               |
+| C6  | 03-03 §資料欄位 說摘要只取輸入或背景；04-01 說取不到就退回 `id`                  | 兩張清單的退路不同，所以退路移到呼叫端，見 §樣本編號與摘要       |
+| C7  | #1327 說 `unit_state` 收 `assignment_id`；本文原本寫收整個名額                   | 照 #1327                                                         |
+| C8  | 規格 S245 要標記員與審核員分開排，#1370 只說「沒有值的排最後」                   | 用 #1370 的 `SortColumn.group`，分組的規則寫在 `result_order.py` |
 
 ### 從別張單拿什麼、要不要等
 
-| 單                                                  | 本單拿什麼                                                                                  | 要不要等                                                                                                                  |
-| :-------------------------------------------------- | :------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------ |
-| #1369 篩選按鈕與排序表頭（開著）                    | 單選與多選的篩選按鈕、`aria-sort` 的表頭、手機的排序按鈕；S484 到 S486、S491 到 S493 的行為 | **要等**：兩個分頁的前端都用，自己先做一份就違反它「只放在一個地方」。後端不必等                                          |
-| #1370 後端排序（開著）                              | 排序參數的寫法與檢查、「沒有值排最後」、名稱的排序用字串（含筆劃）                          | 標記進度只要參數的寫法；標記結果的樣本 ID 還要名稱規則。**標記結果那一半要等**                                            |
-| #1338 標記清單（開著）                              | `task_item_search_text` 與它的 `fill`：備妥的 `id` 與「用不用 `id`」                        | **標記結果那一半要等**，見 O7                                                                                             |
-| #1327 審核的資料（開工中）                          | `unit_state`、`RecordedReviews`、`assert_review_counts_hold`                                | **要等**：先做就得自己寫一份「全部待審」再拆掉，而且兩張都改 `run_progress_reader.py`、`member_lapse.py` 的登記與停用流程 |
-| #1147、#1199、#1200、#774、#773、#1279、#778、#1317 | 收尾動作、五種數字、名額狀態、樣本文字、作答的形狀、真的送出                                | 已合併                                                                                                                    |
+| 單                                                                                            | 本單拿什麼                                                                                                                   | 要不要等                                                                 |
+| :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
+| #1228 審核一個單位（實作中）                                                                  | `own_open_slots`、`own_open_items`（自己還沒送出的是哪幾筆）；`repository/annotation_work.py` 的 `_record_rows`              | **要等**。先做就得自己寫一份同樣的條件                                   |
+| #1319 鎖住作答（規劃完成）                                                                    | 上鎖順序的那張表；`AnswerLockReader` 的新樣子                                                                                | **要等**：兩張都改 `annotation_work.py` 一帶，而且本單的寫入要放進它的表 |
+| #1483 找下一筆（規劃完成）                                                                    | `open_position`、`assert_open_positions`                                                                                     | 不必。後合併的維護，見 §名額的位置                                       |
+| #1478 審核員清單（未開工）                                                                    | 沒有；它用本單的 `answer_statistics.py`、`answer_names.py`                                                                   | 不必。它先做的話，本單改用它建的那一份，算法照 §標記分布統計             |
+| #1406 一位標記員（合併中）                                                                    | 沒有；遷移的 head 會變                                                                                                       | 已在合併                                                                 |
+| #1327、#1338、#1369、#1370、#1414、#1419、#1147、#1199、#1200、#774、#773、#1279、#778、#1317 | 審核單位與狀態、備妥的文字、篩選與排序的元件、排序的規則、分頁開放的清單、真的 IAA、收尾動作、名額狀態、作答的形狀、真的送出 | 已合併                                                                   |
 
-兩半的順序不變：先標記進度，後標記結果。#1369、#1370、#1327 合併後就能開始標記進度；#1338 只擋標記結果。
+順序：契約 → 後端全部 → 前端全部，同時只有一位開發者。
 
 ## 技術待決問題
 
@@ -845,8 +905,8 @@ sequenceDiagram
 
 2026-12-24 補進規劃時新出現的，由主 session 決定：
 
-| #   | 問題                                                                  | 建議                                                                                                                          |
-| :-- | :-------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| O7  | 依 `id` 排序要有存好的排序用字串，放哪裡                              | 加在 #1338 的 `task_item_search_text`，標記結果等它合併。另建一張表可以不等，但發布前的備妥、既有資料的補齊與清理都要再做一套 |
-| O8  | S394 到 S399 在 `scenario-ledger.json` 指向本單，卡片的 45 條卻沒有列 | 收進本單：答案先不顯示的規則本來就在這裡做，拿掉就沒有人驗。條數變成 51，仍在 75 以下；卡片與驗收條件跟著改                   |
-| O9  | 預設依完成時間排，使每次打開都要彙總全部名額                          | 先照規格做、最先量；SQLite 超過 10 秒才談存一份完成時間                                                                       |
+| #   | 問題                                                                  | 建議                                                                                                                    |
+| :-- | :-------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| O7  | 依 `id` 排序要有存好的排序用字串，放哪裡                              | 加在 #1338 的 `task_item_search_text`，現在已合併。另建一張表可以不等，但發布前的備妥、既有資料的補齊與清理都要再做一套 |
+| O8  | S394 到 S399 在 `scenario-ledger.json` 指向本單，卡片的 45 條卻沒有列 | 收進本單：答案先不顯示的規則本來就在這裡做，拿掉就沒有人驗。條數變成 51，仍在 75 以下；卡片與驗收條件跟著改             |
+| O9  | 預設依完成時間排，使每次打開都要彙總全部名額                          | 先照規格做、最先量；SQLite 超過 10 秒才談存一份完成時間                                                                 |

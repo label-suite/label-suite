@@ -4584,7 +4584,7 @@ sequenceDiagram
 
 專案負責人與審核員看每一個階段的進度與每一份提交，專案負責人另外處理未指派的名額。六個端點都掛 `task.detail.view`，兩個動作另掛第 4 步的 `TASK_LEADER_ONLY`。本節是規劃，還沒有程式。
 
-- **答案的唯一出口**：這兩個分頁只有 `service/answer_access.py` 的 `AnswerReader` 讀得到作答內容。它在快照裡再確認一次角色，問 `ANSWER_POLICY` 這一頁的哪幾筆樣本先不顯示，才依識別碼讀其餘已提交的內容；其他查詢只給狀態與識別碼。現在的規則是 `OwnSubmissionFirst`：同一次執行裡，看的人自己還有這一筆樣本的名額沒送出時，別人的答案與這一筆的統計不回傳，回應以 `answersWithheld` 說明；他自己的那一份經 `annotation_work.own_records` 整頁一句讀出，照樣給，草稿也給。換規則只換 `ANSWER_POLICY`。草稿只說有，內容、筆數與統計都不帶出。`app/` 不准整列讀取 `AnnotationRecord`。標記員的清單與工作區不使用這裡的端點。
+- **答案的唯一出口**：這兩個分頁只有 `service/answer_access.py` 的 `AnswerReader` 讀得到作答內容。它在快照裡再確認一次角色，問 `ANSWER_POLICY` 這一頁的哪幾筆樣本先不顯示，才依識別碼讀其餘已提交的內容；其他查詢只給狀態與識別碼。現在的規則是 `OwnSubmissionFirst`，條件和審核員的工作區同一份：同一次執行裡，看的人自己還有這一筆樣本的名額沒送出時，別人的答案與這一筆的統計不回傳，回應以 `answersWithheld` 說明；他自己的那一份經 `annotation_work.own_records` 整頁一句讀出，照樣給，草稿也給。換規則只換 `ANSWER_POLICY`。草稿只說有，內容、筆數與統計都不帶出。`app/` 不准整列讀取 `AnnotationRecord`。標記員的清單與工作區不使用這裡的端點。
 - **數字**：每個端點的讀取都在一個 `read_snapshot` 裡；摘要與成員進度表是同一個回應，用同一份名額狀態（已排除、已提交、未指派、草稿中、已指派待處理）。只看任務目前指向的那一輪；沒有指名階段時，正式標記中與已完成的任務看正式標記，其他看最新的試標回合。已排除的個數和其他合計出自同一句查詢。
 - **重新指派與排除**：經收尾動作共用的 `ClosingActionRunner`，順序是鎖任務、認重送、確認那次執行仍在進行、確認對象、鎖名額、寫入、完成檢查、commit。能派的人是啟用中的標記員，而且同一次執行裡，這一筆樣本沒有別的名額在同一個帳號名下（已排除的不算）。排除不能撤回，沒有刪除的路徑。
 - **來源成員與原因**：停用或移除時，和受派者改成空值同一句寫進名額，只留最後一次。
@@ -4592,7 +4592,9 @@ sequenceDiagram
 - **任務設定驅動**：`output_types.json` 替每種輸出類型登錄一種呈現方式（標籤、評分、範圍、關係、文字），讀法與統計只認呈現方式，不認輸出類型的名稱。評分型應有的維度由呼叫端從凍結的設定交給 `answer_values.py`，它自己不讀設定。
 - **樣本的文字**：用 `ItemTextReader.list_summaries` 一次讀編號與摘要；取不到文字時摘要是空值，要不要退回編號由呼叫端決定。
 - **排序**：成員進度依已完成數、待完成數、平均速度或最後送出時間，標記結果依樣本編號或完成時間；沒有值的排最後；同分依表上看得到的欄位以固定順序比，最後才是隨機的識別碼，不用加入時間、文本摘要與來源檔的順序。樣本編號是 `id` 時依存好的排序用字串排，由 `migrate` 在後端啟動之前補齊；缺了只有依樣本編號排序回錯誤。
-- **一個名額一份有效的紀錄**：重新指派在同一個交易把那個名額任何有效的紀錄作廢，已送出的也算；端點只收未指派的名額。
+- **一個名額一份有效的紀錄**：重新指派在同一個交易把那個名額任何有效的紀錄作廢，已送出的也算；端點只收未指派的名額。作廢的是已送出的那一種時，還沒有人審過的審核單位與它的決策草稿一起刪除，接手的人第一次送出再成立一個；已經有人審過的不得作廢。
+- **上鎖**：任務 → 名額 → 作答紀錄；要刪審核單位時再接執行 → 單位 → 決策草稿。順序和 [§已知限制](#已知限制) 的相同。
+- **標記分布統計**：`answer_statistics.py` 與 `answer_names.py` 是純函式，不認得這兩個分頁與資料庫，審核員的清單用同一份；寫法與著色各頁自己決定。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -4600,8 +4602,8 @@ sequenceDiagram
 | Service | `service/annotation_progress.py`、`service/annotation_slots.py`、`service/annotation_results.py` | 摘要與成員進度表；未指派清單與成員標記細項；標記結果表 |
 | Service | `service/slot_actions.py` | 重新指派與排除 |
 | Service | `service/answer_access.py`、`service/own_submission_first.py`、`service/stage_runs.py`、`service/item_texts.py` | 答案的出口；先不顯示哪幾筆；選的是哪個階段；樣本的編號與摘要 |
-| Repository | `repository/annotation_progress.py`、`repository/annotation_results.py`、`repository/annotation_answers.py`、`repository/own_submissions.py`、`repository/slot_writes.py`、`repository/slot_states.py` | 合計與清單；結果表；答案；自己還沒提交的樣本；動作的寫入；名額狀態的運算式 |
-| 純函式 | `answer_values.py`、`answer_statistics.py`、`item_summary.py` | 答案的形狀；分布與上下界；編號與摘要 |
+| Repository | `repository/annotation_progress.py`、`repository/annotation_results.py`、`repository/annotation_answers.py`、`repository/slot_writes.py`、`repository/slot_states.py` | 合計與清單；結果表；答案；動作的寫入；名額狀態的運算式 |
+| 純函式 | `answer_values.py`、`answer_names.py`、`answer_statistics.py`、`result_order.py`、`item_summary.py` | 答案的形狀；標籤的名稱；分布與上下界；兩張表的排序；編號與摘要 |
 
 ```mermaid
 classDiagram
@@ -4617,7 +4619,7 @@ classDiagram
   }
   class TaskAnnotationResultsService {
     <<service>>
-    +list(grant AccessGrant, filters ResultFilters, limit int, offset int) TaskAnnotationResultsData
+    +list(grant AccessGrant, filters ResultFilters, sort ResultSort, limit int, offset int) TaskAnnotationResultsData
   }
   class TaskSlotActionService {
     <<service>>
@@ -4627,7 +4629,7 @@ classDiagram
   class AnswerReader {
     <<service>>
     +open(grant AccessGrant) AnswerViewer
-    +read(viewer AnswerViewer, config StoredSettings, units Sequence~AnswerUnit~) AnswerBatch
+    +read(viewer AnswerViewer, config StoredSettings, samples Collection~SampleKey~, units Sequence~AnswerUnit~) AnswerBatch
   }
   class AnswerPolicy {
     <<Protocol>>
@@ -6631,6 +6633,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 標記進度與標記結果（規劃，待實作後依程式校正）：`task` 加一節；作答內容只有一個出口，誰看得到由一個可以換掉的規則決定；重新指派與排除沿用收尾動作的交易；來源成員與原因存在名額；審核單位的狀態併進審核合計的接點；分布的算法和審核員的清單共用；作廢已送出的作答時審核單位一起刪除；輸出類型登錄呈現方式；`task` → `dataset` 多一個讀公開欄位的用途（[§03-03 標記進度與標記結果](#03-03-標記進度與標記結果規劃中)） | — | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-24 | 帳號列表可以依姓名、Email 或建立時間排：一句讀出全部符合的帳號，換成回應的樣子之後才在記憶體裡排與切頁，理由是已刪除帳號存著的替代值不能影響順序；建立時間相同時依看得到的內容（[§account](#account)） | 資料庫依建立時間排、同時間依識別碼，另一句算總數 | [#1372](https://github.com/label-suite/label-suite/issues/1372) |
 | 2026-12-24 | 任務列表可以依任務名稱與更新時間排序：一句讀完看得到的任務，在記憶體裡排好再切頁，因為文字不能交給資料庫排；同分依看得到的每一欄，最後才是識別碼（[§03-01 任務列表](#03-01-任務列表)） | 由資料庫依 `updated_at DESC, id DESC` 排序與分頁，另一句數總數；`TaskPage` | [#1371](https://github.com/label-suite/label-suite/issues/1371) |
 | 2026-12-24 | 換檔後刪掉沒有用過的舊版本已落地並依實作校正：分層與規劃相同；草稿另記匯入的人；搜尋用的字隨項目由資料庫一起刪；備妥搜尋的字也包在 `whole_version` 裡，版本不見當成設定改過（[§dataset](#dataset)、[§03-03 換資料集](#03-03-換資料集)、[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)、[§每日排程](#每日排程)） | 2026-12-23 的規劃列與「規劃中」 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
@@ -6649,7 +6652,6 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
-| 2026-12-23 | 標記進度與標記結果（規劃，待實作後依程式校正）：`task` 加一節；作答內容只有一個出口，誰看得到由一個可以換掉的規則決定；重新指派與排除沿用收尾動作的交易；來源成員與原因存在名額；審核單位的狀態併進審核合計的接點；輸出類型登錄呈現方式；`task` → `dataset` 多一個讀公開欄位的用途（[§03-03 標記進度與標記結果](#03-03-標記進度與標記結果規劃中)） | — | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-23 | 換檔後刪掉沒有用過的舊版本（規劃，待實作後依程式校正）：`task` 擁有工作與交易，`dataset` 選版本、刪內容並寫稽核；資料庫的例外以狀態為鑰匙；讀內容的函式共用 `whole_version`，只讀的請求換了就重讀；多兩條 `ignore_imports`（[§dataset](#dataset)、[§03-03 換資料集](#03-03-換資料集)、[§每日排程](#每日排程)） | 換掉的版本一律保留；讀取不看版本的狀態 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
 | 2026-12-23 | 匯出檔的保存與下載（規劃，待實作後依程式校正）：`task` 加一節，先記處理中、再存檔、最後標成可下載；每次下載重新檢查權限、期限、撤銷與完整性；每日工作加 `clean_up_task_exports`；`core` 加 `upload_sweep.py`，`dataset` 清掉沒人用的檔案改成呼叫它；沒有新的跨模組呼叫（[§匯出檔的保存與下載](#匯出檔的保存與下載)、[§`core/` 各模組](#core-各模組)、[§每日排程](#每日排程)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-23 | 審核的指派與單位狀態（規劃，待實作後依程式校正）：第一次送出、審核員離開或可以分派時，在同一個交易裡以同一個分法分派；狀態只有 `unit_state` 一段運算式；鎖順序多兩層，成員資格的列鎖用不擋外鍵檢查的那一種（[§審核的指派與單位狀態](#審核的指派與單位狀態)、[§已知限制](#已知限制)） | 審核的數字固定是 0，停用或移除審核員不交接 | [#1327](https://github.com/label-suite/label-suite/issues/1327) |
