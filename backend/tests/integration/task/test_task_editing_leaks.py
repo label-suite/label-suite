@@ -12,9 +12,10 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import bindparam, select
+from sqlalchemy import bindparam, insert, select, update
 from sqlalchemy.dialects import sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
 from app.modules.dataset.models.private_items import DatasetItemPrivate
@@ -267,9 +268,18 @@ def _sent(statement: Any) -> str:
     return " ".join(str(statement.compile(dialect=sqlite.dialect())).split())
 
 
+def _another_name(draft: Any) -> Any:
+    """Return his own read with the table called something else, as SQLAlchemy names an alias."""
+    return select(draft.id, draft.version, draft.decision_payload).where(
+        draft.assignment_id == bindparam("a"),
+        draft.reviewer_membership_id == bindparam("b"),
+        draft.invalidated_at.is_(None),
+    )
+
+
 @pytest.mark.parametrize("operation", sorted(OWN_DRAFTS))
 def test_a_reviewer_reads_his_own_draft_and_nothing_next_to_it(operation: str) -> None:
-    own = _READ.where(_UNIT, _HIS, _VALID)
+    own, theirs = _READ.where(_UNIT, _HIS, _VALID), aliased(DRAFT)
     others = {
         "everybody's": _READ,
         "anybody's on the unit": _READ.where(_UNIT, _VALID),
@@ -278,11 +288,55 @@ def test_a_reviewer_reads_his_own_draft_and_nothing_next_to_it(operation: str) -
         "the payload alone": select(DRAFT.decision_payload).where(_UNIT, _HIS, _VALID),
         "with whose it is": own.add_columns(DRAFT.reviewer_membership_id),
         "what was sent": select(AnnotationReviewRevision.decision_payload),
+        "another name for the table": _another_name(aliased(DRAFT)),
+        "another name for what was sent": select(
+            aliased(AnnotationReviewRevision).decision_payload
+        ),
+        "his, joined to everybody's": own.join(
+            theirs, theirs.assignment_id == DRAFT.assignment_id
+        ).add_columns(theirs.decision_payload),
+        "his, with a subquery of everybody's": own.where(
+            DRAFT.id.in_(select(theirs.id).where(theirs.decision_payload.is_not(None)))
+        ),
     } | {column.key: own.add_columns(column) for column in PROTECTED}
 
     assert not forbidden_statement(_sent(own), operation)
     for what, each in others.items():
         assert forbidden_statement(_sent(each), operation), what
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT annotation_review_draft_1.decision_payload FROM annotation_review_draft"
+        " AS annotation_review_draft_1",
+        "SELECT anything.decision_payload FROM annotation_review_submission_revision AS anything",
+        'SELECT "d"."decision_payload" FROM annotation_review_draft AS "d"',
+        "SELECT decision_payload FROM annotation_review_draft",
+        "UPDATE annotation_review_draft SET decision_payload=? RETURNING decision_payload",
+    ],
+)
+def test_the_decisions_are_refused_under_any_name(statement: str) -> None:
+    for operation in ("", "getTask", "getAnnotationWorkspaceItem", *sorted(OWN_DRAFTS)):
+        assert forbidden_statement(statement, operation)
+
+
+def test_a_draft_is_written_by_its_save_alone_and_nothing_comes_back() -> None:
+    written = _sent(insert(DRAFT))
+    changed = _sent(
+        update(DRAFT)
+        .where(
+            DRAFT.id == bindparam("a"),
+            DRAFT.version == bindparam("b"),
+            DRAFT.reviewer_membership_id == bindparam("c"),
+            _VALID,
+        )
+        .values(decision_payload=bindparam("d"), version=bindparam("e"), updated_at=bindparam("f"))
+    )
+    for statement in (written, changed):
+        assert not forbidden_statement(statement, "updateReviewDraft")
+        assert forbidden_statement(statement, "getReviewWorkspaceUnit")
+        assert forbidden_statement(f"{statement} RETURNING decision_payload", "updateReviewDraft")
 
 
 def test_no_other_operation_reads_a_draft_of_decisions() -> None:
