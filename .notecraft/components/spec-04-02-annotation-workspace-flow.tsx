@@ -927,10 +927,11 @@ const FLOWS: Flow[] = [
       { id: "a3", from: "n3", to: "n4" },
       { id: "a4", from: "n4", to: "n5", label: "是", exit: "top", enter: "top", via: laneTop(1) - 24 },
       { id: "e1", from: "n4", to: "n6", exception: true, label: "否" },
-      { id: "e2", from: "n6", to: "n7", exception: true, exit: "bottom", enter: "left" },
+      { id: "e2", from: "n6", to: "n7", exception: true, exit: "right", enter: "left" },
       { id: "e3", from: "n7", to: "n5", exception: true, label: "是", exit: "top", enter: "left" },
       { id: "e4", from: "n7", to: "n8", exception: true, label: "否" },
       { id: "e5", from: "n8", to: "n5", exception: true },
+      { id: "e6", from: "n6", to: "n3", exception: true, exit: "bottom", enter: "bottom", via: laneBottom(2) - 8 },
     ],
     steps: [
       {
@@ -967,6 +968,13 @@ const FLOWS: Flow[] = [
         scenarios: ["後果提示：選了修正", "後果提示：改了答案再按通過", "未定稿的送出會前進"],
         ref: "A1",
         highlight: ["n4", "e1", "n6"],
+      },
+      {
+        title: "替代：當事審核員改判",
+        body: "單位還在爭議中、整個單位還沒有任何仲裁票時，當事審核員可以按「修改我的審核」，帶著上次送出的內容再逐項決策、送出審核。改成每一項都通過、而且沒有改過答案，單位已定稿；否則仍是爭議中。",
+        scenarios: ["當事人改判為全部通過就定稿", "改判後定稿有自己的路線說明"],
+        ref: "A2",
+        highlight: ["n6", "e6", "n3", "a3", "n4", "a4", "n5"],
       },
       {
         title: "替代：仲裁者二選一",
@@ -1051,7 +1059,7 @@ const FLOWS: Flow[] = [
       },
       {
         title: "替代：有爭議項就走仲裁與例外池",
-        body: "有爭議項時走仲裁或例外收尾：照「審核總覽」那一段由仲裁者裁定，兩者皆非的項目由專案負責人在最終例外池收尾。試標的例外池沒有自訂答案，只能採用標記員答案、採用審核員答案或排除於資料集。收尾後單位已定稿。",
+        body: "有爭議項時走仲裁或例外收尾：照「審核總覽」那一段由仲裁者裁定，兩者皆非的項目由專案負責人在最終例外池收尾。試標的例外池沒有自訂答案，只能採用標記員答案、採用審核員答案或排除於資料集。還沒有仲裁票時，當事審核員也可以改判為全部通過。收尾後單位已定稿。",
         scenarios: ["自訂答案只在正式標記"],
         ref: "A1",
         highlight: ["n4", "e1", "n5", "e2", "n6"],
@@ -1132,7 +1140,7 @@ const FLOWS: Flow[] = [
       },
       {
         title: "替代：有爭議項就走仲裁與例外池",
-        body: "有爭議項時走仲裁或例外收尾：照「審核總覽」那一段由仲裁者裁定，兩者皆非的項目由專案負責人在最終例外池收尾；正式標記的例外池多一個自訂答案，定案值不能是空的。排除於資料集不產生最終答案。收尾後單位已定稿。",
+        body: "有爭議項時走仲裁或例外收尾：照「審核總覽」那一段由仲裁者裁定，兩者皆非的項目由專案負責人在最終例外池收尾；正式標記的例外池多一個自訂答案，定案值不能是空的。排除於資料集不產生最終答案。還沒有仲裁票時，當事審核員也可以改判為全部通過。收尾後單位已定稿。",
         scenarios: ["自訂答案只在正式標記", "排除不顯示定案值"],
         ref: "A1",
         highlight: ["n4", "e1", "n5", "e2", "n6"],
