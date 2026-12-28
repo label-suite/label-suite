@@ -69,6 +69,12 @@ export function ItemAnswering(props: ItemAnsweringProps) {
   const { reading, confirmed, outputs, itemNames, position, writes, buttons, titleRef } = props;
   const { fields, answer: stored, datasetItemId } = reading.data;
   const item = useMemo(() => answerItem(fields, itemNames), [fields, itemNames]);
+  const { t } = useTranslation("annotationWorkspace");
+  const [said, setSaid] = useState("");
+  const announce = useCallback((sentence: string) => {
+    // The same words again are read out only when the text changes.
+    setSaid((now) => (now === sentence ? `${sentence} ` : sentence));
+  }, []);
   const open = useOpenAnswer({
     answerKey: writes.keyOf(datasetItemId),
     reading,
@@ -78,16 +84,14 @@ export function ItemAnswering(props: ItemAnsweringProps) {
     item,
     position,
     onLost: writes.tellLost,
+    onLocked: (now) => {
+      announce(t(`lock.${now}.title`));
+    },
   });
   const { answer, content, unsaved, writing, settings } = open;
   const area = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const marks = useAnswerFaults({ outputs, item, answers: answer.outputs, content, area });
-  const [said, setSaid] = useState("");
-  const announce = useCallback((sentence: string) => {
-    // The same words again are read out only when the text changes.
-    setSaid((now) => (now === sentence ? `${sentence} ` : sentence));
-  }, []);
   useFirstTitle(card, titleRef);
 
   const { lock } = stored;

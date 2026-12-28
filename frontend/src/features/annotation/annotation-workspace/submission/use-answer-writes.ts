@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import type { WorkspaceScope } from "../annotation-workspace-cache";
 import type { NotifyWorkspace } from "../workspace-notice";
+import { lockLostNotice, type ReviewLock } from "./answer-lock";
 import { applyResult, type WritePorts } from "./apply-result";
 import type { AnswerError } from "./check-sent-answer";
 import { sendAnswer, type WriteOrder } from "./send-answer";
@@ -48,8 +49,8 @@ export interface AnswerWrites {
    * @returns What the platform found wrong with it; null in every other case.
    */
   write: (press: WritePress) => Promise<readonly AnswerError[] | null>;
-  /** Tells that what he had filled in is not stored. */
-  tellLost: () => void;
+  /** Tells that what he had filled in is not stored, and which lock of a review took it. */
+  tellLost: (lock?: ReviewLock | null) => void;
   /** Shows a notice about the item on the page. */
   notify: NotifyWorkspace;
 }
@@ -115,8 +116,13 @@ export function useAnswerWrites(
       keyOf,
       isClosed: (itemId) => closed.has(keyOf(itemId)),
       write,
-      tellLost: () => {
-        notify({ variant: "warning", message: latest.current.t("notice.notStored") });
+      tellLost: (lock = null) => {
+        const { t: words } = latest.current;
+        notify(
+          lock === null
+            ? { variant: "warning", message: words("notice.notStored") }
+            : lockLostNotice(lock, words),
+        );
       },
       notify,
     }),
