@@ -21,7 +21,7 @@
 
 - [x] 1.1 合進 `origin/main`，它要已經含 #1327、#769 與 #1295；還缺哪一個就停下回報，由主 session 決定要不要先疊在它的分支上。遷移接在**開工時 `main` 的 head** 之後，不管那時是哪一個；今天規劃的是 `f4b7d2c81e63`（#1295）。`cd backend && uv run alembic heads` 要恰好一個；有兩個就停下回報，不自己寫合併的遷移。驗證：`cd backend && uv run pytest tests/integration/test_migrations.py`、`pnpm check:er`、`pnpm check:specs` [@backend-developer]
 - [x] 1.2 下限與預設拆開並改兩張表的檢查（D1～D3；sd §Migration）：`TK/models/tasks.py` 的 `MIN_ANNOTATORS_FLOOR` 改成 1、新增 `DEFAULT_MIN_ANNOTATORS = 2`，`TK/models/sample_snapshots.py` 的檢查用同一個下限，兩個欄位的說明改字；新的 revision 接在 1.1 的 head 之後，docstring 寫明 SQLite 為什麼只能這樣、升降級不動資料、什麼時候降不了。SQLite 的寫法以 #1295 的 `f4b7d2c81e63` 的 `_edit_definition` 與 `_prove` 為範本，含 `PRAGMA foreign_key_check`，兩個方向都跑。先寫失敗的 `BT/integration/test_single_annotator_migration.py`：spec「升級後可以存 1」含先開著的第二條連線、「升級與降級不動資料」「已經有 1 時停止降級」三種、「定義和預期不同時不改」「外鍵檢查有問題時整個回復」兩個方向（用關掉外鍵的連線先寫進一列壞的）；中途失敗後重跑成功。既有的測試只改值：`BT/unit/test_check_constraints_match_migrations.py`、`BT/integration/task/test_task_member_schema.py`（1 改成存得進、0 被擋）、`BT/integration/task/test_annotation_work_schema.py`，以及釘住 head 的測試。驗證：以上與 `BT/integration/test_migrations.py`、`BT/unit/test_db_comments.py`、`BT/integration/test_db_comments_postgres.py` 兩輪；拿掉 `schema_version` 那一步時，第二條連線那一則要轉紅（試過、不提交）；「後端檢查」（等 1.1） [@dba]
-- [ ] 1.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx`、`database-schema.er.json`、`data-field-inventory.mdx`：兩張表的檢查是大於等於 1、預設 2，加上 Alembic revision 與決策紀錄一列；表數與欄數不變。驗證：`pnpm check:er && pnpm check:specs`（等 1.2） [@dba]
+- [x] 1.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx`、`database-schema.er.json`、`data-field-inventory.mdx`：兩張表的檢查是大於等於 1、預設 2，加上 Alembic revision 與決策紀錄一列；表數與欄數不變。驗證：`pnpm check:er && pnpm check:specs`（等 1.2） [@dba]
 
 ## 2. 契約（照順序）
 
