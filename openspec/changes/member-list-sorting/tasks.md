@@ -47,7 +47,7 @@
 
 ## 5. 整合檢查
 
-- [ ] 5.1 把 `origin/main` 合進分支：兩邊的內容都留，產生的檔案以 `pnpm api:sync` 重做；共用檔案在對方那邊有意義上的不同時停下來回報。跑「後端檢查」、「前端檢查」、`pnpm check:specs`、`pnpm exec openspec validate member-list-sorting --strict`；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案；鎖定檔沒有因本單改變。完整的測試以 PR 的 CI 確認（等 4.2、4.3、4.4） [@frontend-developer]
+- [x] 5.1 把 `origin/main` 合進分支：兩邊的內容都留，產生的檔案以 `pnpm api:sync` 重做；共用檔案在對方那邊有意義上的不同時停下來回報。跑「後端檢查」、「前端檢查」、`pnpm check:specs`、`pnpm exec openspec validate member-list-sorting --strict`；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案；鎖定檔沒有因本單改變。完整的測試以 PR 的 CI 確認（等 4.2、4.3、4.4） [@frontend-developer]
 
 ## Workflow follow-up
 

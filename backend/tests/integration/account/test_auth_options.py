@@ -20,7 +20,7 @@ from app.core.auth_secret import KEY_FILE_NAME
 from app.core.config import ConfigError, DatabaseSettings
 from app.core.db import create_engine
 from app.main import create_app
-from tests.conftest import ALLOWED_ORIGIN, TEST_AUTH_SECRET, run_alembic
+from tests.conftest import ALLOWED_ORIGIN, TEST_AUTH_SECRET, migrate_to_head
 from tests.factories.accounts import add_user
 from tests.support.browser import Browser
 from tests.support.lockout import FakeLoginFailureStore
@@ -157,7 +157,7 @@ async def test_options_need_no_cookie_and_reveal_no_settings(
 async def _lite_account(tmp_path: Path) -> None:
     engine = create_engine(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "lite.db"))
     try:
-        await run_alembic(engine, "upgrade", "head")
+        await migrate_to_head(engine)
         async with async_sessionmaker(engine, expire_on_commit=False)() as db:
             await add_user(db)
     finally:
