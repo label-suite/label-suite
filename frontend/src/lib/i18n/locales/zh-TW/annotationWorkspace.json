@@ -139,6 +139,21 @@
     "changed": "尚未儲存的變更",
     "saved": "上次儲存於 {{time}}"
   },
+  "lock": {
+    "finalized": {
+      "title": "此標記結果已定稿",
+      "description": "作答內容已鎖定，無法再修改或送出。如有問題請聯絡專案負責人。",
+      "state": "已定稿，不再自動儲存",
+      "refused": "此標記結果已定稿，無法再修改或送出"
+    },
+    "in_review": {
+      "title": "此標記已進入審核",
+      "description": "審核員已開始處理這筆作答，內容已鎖定，無法再修改或送出。",
+      "state": "審核中，不再自動儲存",
+      "refused": "此標記已進入審核，無法再修改或送出"
+    },
+    "notStored": "{{refused}}。剛才的內容沒有存入。"
+  },
   "notice": {
     "of": "樣本 {{position}}：{{message}}",
     "saved": "已儲存",
