@@ -13,12 +13,13 @@ import type {
 import type { OutputType } from "../answering/answer-blocks";
 import { FREE_TEXT, SINGLE, input } from "../answering/answering-fixtures.test-helper";
 
-/** The mark of an answer: 64 digits that differ with `seed`. */
+/** The mark of an answer: 64 digits that differ with `seed` (FNV-1a, eight times over). */
 export function markOf(seed: string): string {
-  return Array.from(seed, (each) => each.charCodeAt(0).toString(16))
-    .join("")
-    .padEnd(64, "0")
-    .slice(0, 64);
+  return Array.from({ length: 8 }, (_, round) => {
+    let hash = 0x811c9dc5 ^ round;
+    for (const each of seed) hash = Math.imul(hash ^ (each.codePointAt(0) ?? 0), 0x01000193) >>> 0;
+    return hash.toString(16).padStart(8, "0");
+  }).join("");
 }
 
 /** What the annotator submitted for one output type. */
@@ -27,7 +28,7 @@ export function reviewed(
   value: ReviewedOutputData["value"],
   more: Partial<ReviewedOutputData> = {},
 ): ReviewedOutputData {
-  const mark = markOf(JSON.stringify([output.key, value, more.bypassReason]).slice(-32));
+  const mark = markOf(JSON.stringify([output.key, value, more.bypassReason]));
   return {
     outputType: output.key,
     value,

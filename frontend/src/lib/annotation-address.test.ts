@@ -16,6 +16,7 @@ import {
   readListAddress,
   readTaskAddress,
   replaceSample,
+  replaceUnit,
   tidyListSearch,
   tidyWorkspaceSearch,
   workspaceHref,
@@ -566,5 +567,19 @@ describe("說明記在網址上而且只給審核員", () => {
     const back = queryOf(listHrefWithNotice(at("reviewer"), FIRST));
 
     expect(writeListSearch(back, { page: 1 }).has("notice")).toBe(false);
+  });
+});
+
+describe("換審核單位時兩個值一起換", () => {
+  it("changes the item and the annotator, and nothing else", () => {
+    const search = new URLSearchParams(
+      `task_id=${TASK}&sample_id=${ITEM}&role=reviewer&annotator_id=a-1&reviewer_id=r-1&page=2&from=mail`,
+    );
+    const next = replaceUnit(search, "item-2", "a-2");
+
+    expect(next.toString()).toBe(
+      `task_id=${TASK}&sample_id=item-2&role=reviewer&annotator_id=a-2&reviewer_id=r-1&page=2&from=mail`,
+    );
+    expect(search.get("annotator_id")).toBe("a-1");
   });
 });

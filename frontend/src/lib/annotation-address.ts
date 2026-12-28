@@ -337,6 +337,24 @@ export function replaceSample(search: URLSearchParams, datasetItemId: string): U
 }
 
 /**
+ * A workspace URL's query with another review unit in it: the item and the
+ * annotator whose work it is change together, and nothing else does.
+ *
+ * @param search The workspace URL's query; not changed.
+ * @param datasetItemId The item (`datasetItemId`).
+ * @param annotatorId The annotator's membership.
+ */
+export function replaceUnit(
+  search: URLSearchParams,
+  datasetItemId: string,
+  annotatorId: string,
+): URLSearchParams {
+  const next = replaceSample(search, datasetItemId);
+  next.set("annotator_id", annotatorId);
+  return next;
+}
+
+/**
  * The link from a workspace URL back to its list: takes the item off, keeps
  * everything else and gives the list's tidy URL. The sidebar, the redirect
  * for a task that cannot be read and the breadcrumb's second level all use it.

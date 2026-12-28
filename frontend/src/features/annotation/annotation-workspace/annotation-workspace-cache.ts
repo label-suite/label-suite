@@ -79,6 +79,11 @@ export function itemKey(scope: WorkspaceScope, datasetItemId: string) {
   return [...scopeKey(scope), "item", datasetItemId] as const;
 }
 
+/** The key of one review unit's content, read while it is the unit in the address. */
+export function unitKey(scope: WorkspaceScope, unitId: string) {
+  return [...scopeKey(scope), "unit", unitId] as const;
+}
+
 /**
  * The key of an item read before the reader gets there. It is only ever drawn
  * first: the item is read again under its own key, so what was read ahead is
