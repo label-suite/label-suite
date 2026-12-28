@@ -283,3 +283,58 @@ describe("別的地方", () => {
     });
   });
 });
+
+describe("對話串鎖住時照樣能切顯示", () => {
+  it.each([
+    ["in_review", "此標記已進入審核"],
+    ["finalized", "此標記結果已定稿"],
+  ] as const)("%s: the view changes, and nothing can be marked or deleted", async (lock, title) => {
+    backend.outputTypes = [ENTITY];
+    backend.fields = () => [
+      dialogue("talk", [
+        { text: "台積電在台北", speaker: "阿明", number: "1" },
+        { text: "是嗎", speaker: "小美", number: "2" },
+      ]),
+    ];
+    backend.submitted.add(1);
+    backend.stored.set(1, {
+      status: "submitted",
+      savedAt: "2026-12-22T02:00:00.000Z",
+      version: 1,
+      outputs: [
+        {
+          outputType: ENTITY.key,
+          value: { spans: [{ label: "ORG", text: "台積電", start: 0, end: 3, utterance: 1 }] },
+          bypassed: false,
+          bypassReason: "",
+        },
+      ],
+    });
+    backend.locks.set(1, lock);
+    await open();
+    const notice = screen.getByRole("note", { name: title });
+    const drawn = () => within(card()).queryAllByTestId("sequence-span").length;
+    const listed = () => within(card()).getAllByRole("listitem").length;
+    // Above the dialogue, as above any other question.
+    const [first] = within(card()).getAllByTestId("dialogue-thread-row");
+    if (first === undefined) throw new Error("no turn");
+    expect(notice.compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(drawn()).toBe(1);
+    const before = listed();
+
+    await press("純文字");
+    expect(drawn()).toBe(0);
+    await press("顯示已標實體");
+    expect(drawn()).toBe(1);
+
+    expect(within(card()).queryByRole("button", { name: /刪除/ })).toBeNull();
+    expect(within(card()).queryByRole("button", { name: "ORG" })).toBeNull();
+    const [, second] = within(card()).getAllByTestId("dialogue-text");
+    if (second === undefined) throw new Error("no second turn");
+    dragSelect(second, 0, 1);
+    expect(within(card()).queryByTestId("dialogue-selection-tray")).toBeNull();
+    expect(listed()).toBe(before);
+    expect(submitButton()).toHaveAttribute("aria-disabled", "true");
+    expect(writesOf(backend)).toEqual([]);
+  });
+});
