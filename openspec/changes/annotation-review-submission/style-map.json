@@ -1,0 +1,408 @@
+{
+  "views": [
+    {
+      "name": "送出與後果 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T001&sample_id=sent-001&annotator_id=113450022"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "後果提示",
+          "prototype": "[data-testid=ws-review-submit-consequence]",
+          "frontend": "[data-testid=ws-review-submit-consequence]"
+        },
+        {
+          "name": "送出審核",
+          "prototype": "[data-testid=ws-review-submit-btn]",
+          "frontend": "[data-testid=ws-review-submit-btn]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-weight": "500",
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "送出與後果 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T001&sample_id=sent-001&annotator_id=113450022"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "後果提示（手機）",
+          "prototype": "[data-testid=ws-review-submit-consequence]",
+          "frontend": "[data-testid=ws-review-submit-consequence]"
+        },
+        {
+          "name": "送出審核（手機）",
+          "prototype": "[data-testid=ws-review-submit-btn]",
+          "frontend": "[data-testid=ws-review-submit-btn]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-weight": "500",
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "定稿卡，全部通過 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=dry_run&task_id=T014&annotator_id=kioleemg12&sample_id=dry-01-all-agree"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=dry_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "定稿卡",
+          "prototype": "[data-testid=ws-review-finalized-card]",
+          "frontend": "[data-testid=ws-review-finalized-card]"
+        },
+        {
+          "name": "定稿卡的標題",
+          "prototype": "[data-testid=ws-review-finalized-card] >> h3",
+          "frontend": "[data-testid=ws-review-finalized-card] >> h3"
+        },
+        {
+          "name": "定稿卡的說明",
+          "prototype": "[data-testid=ws-review-finalized-card] >> p >> nth=0",
+          "frontend": "[data-testid=ws-review-finalized-note]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "沒有可處理的標題",
+          "prototype": "[data-testid=ws-finalized-remaining-title]",
+          "frontend": "[data-testid=ws-finalized-remaining-title]"
+        },
+        {
+          "name": "沒有可處理的說明",
+          "prototype": "[data-testid=ws-finalized-remaining-message]",
+          "frontend": "[data-testid=ws-finalized-remaining-message]"
+        },
+        {
+          "name": "回到審核清單",
+          "prototype": "[data-testid=ws-finalized-back-to-list]",
+          "frontend": "[data-testid=ws-finalized-back-to-list]"
+        },
+        {
+          "name": "最終結果的標題",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-label",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "最終結果的內容",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-value >> nth=0",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-value] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "定稿卡，全部通過 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=dry_run&task_id=T014&annotator_id=kioleemg12&sample_id=dry-01-all-agree"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=dry_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "定稿卡（手機）",
+          "prototype": "[data-testid=ws-review-finalized-card]",
+          "frontend": "[data-testid=ws-review-finalized-card]"
+        },
+        {
+          "name": "定稿卡的標題（手機）",
+          "prototype": "[data-testid=ws-review-finalized-card] >> h3",
+          "frontend": "[data-testid=ws-review-finalized-card] >> h3"
+        },
+        {
+          "name": "定稿卡的說明（手機）",
+          "prototype": "[data-testid=ws-review-finalized-card] >> p >> nth=0",
+          "frontend": "[data-testid=ws-review-finalized-note]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "沒有可處理的標題（手機）",
+          "prototype": "[data-testid=ws-finalized-remaining-title]",
+          "frontend": "[data-testid=ws-finalized-remaining-title]"
+        },
+        {
+          "name": "沒有可處理的說明（手機）",
+          "prototype": "[data-testid=ws-finalized-remaining-message]",
+          "frontend": "[data-testid=ws-finalized-remaining-message]"
+        },
+        {
+          "name": "回到審核清單（手機）",
+          "prototype": "[data-testid=ws-finalized-back-to-list]",
+          "frontend": "[data-testid=ws-finalized-back-to-list]"
+        },
+        {
+          "name": "最終結果的標題（手機）",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-label",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "最終結果的內容（手機）",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-value >> nth=0",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-value] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "定稿卡，有過衝突 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sim_state=finalized_mixed&sample_id=med-001&annotator_id=113450022"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "標記員原答案的標題",
+          "prototype": "[data-testid=ws-finalized-original] >> .rv-finalized-summary-label",
+          "frontend": "[data-testid=ws-finalized-original] >> [data-testid=ws-result-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "衝突歷程的一列",
+          "prototype": "[data-testid=ws-finalized-trace-row] >> nth=0",
+          "frontend": "[data-testid=ws-finalized-trace-row] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "自己送出的審核 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T016&sample_id=ofm-03-awaiting-arbitration&annotator_id=kioleemg12&reviewer_id=reviewer_lin"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "自己送出的卡",
+          "prototype": "[data-testid=ws-review-submitted-card]",
+          "frontend": "[data-testid=ws-review-submitted-card]"
+        },
+        {
+          "name": "自己送出的標題",
+          "prototype": "[data-testid=ws-review-submitted-card] >> h3",
+          "frontend": "[data-testid=ws-review-submitted-card] >> h3"
+        },
+        {
+          "name": "自己送出的說明",
+          "prototype": "[data-testid=ws-review-submitted-card] >> p >> nth=0",
+          "frontend": "[data-testid=ws-review-submitted-note]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "審核決策的標題",
+          "prototype": "[data-testid=ws-review-submitted-decision] >> .rv-finalized-summary-label >> nth=0",
+          "frontend": "[data-testid=ws-review-submitted-decision] >> [data-testid=ws-result-label] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "審核決策的內容",
+          "prototype": "[data-testid=ws-review-submitted-decision] >> .rv-finalized-summary-value >> nth=0",
+          "frontend": "[data-testid=ws-review-submitted-decision] >> [data-testid=ws-result-value] >> nth=0"
+        },
+        {
+          "name": "修改我的審核",
+          "prototype": "[data-testid=ws-review-edit-my-decision-btn]",
+          "frontend": "[data-testid=ws-review-edit-my-decision-btn]"
+        }
+      ]
+    },
+    {
+      "name": "自己送出的審核 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T016&sample_id=ofm-03-awaiting-arbitration&annotator_id=kioleemg12&reviewer_id=reviewer_lin"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "自己送出的卡（手機）",
+          "prototype": "[data-testid=ws-review-submitted-card]",
+          "frontend": "[data-testid=ws-review-submitted-card]"
+        },
+        {
+          "name": "自己送出的標題（手機）",
+          "prototype": "[data-testid=ws-review-submitted-card] >> h3",
+          "frontend": "[data-testid=ws-review-submitted-card] >> h3"
+        },
+        {
+          "name": "自己送出的說明（手機）",
+          "prototype": "[data-testid=ws-review-submitted-card] >> p >> nth=0",
+          "frontend": "[data-testid=ws-review-submitted-note]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "審核決策的標題（手機）",
+          "prototype": "[data-testid=ws-review-submitted-decision] >> .rv-finalized-summary-label >> nth=0",
+          "frontend": "[data-testid=ws-review-submitted-decision] >> [data-testid=ws-result-label] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "審核決策的內容（手機）",
+          "prototype": "[data-testid=ws-review-submitted-decision] >> .rv-finalized-summary-value >> nth=0",
+          "frontend": "[data-testid=ws-review-submitted-decision] >> [data-testid=ws-result-value] >> nth=0"
+        },
+        {
+          "name": "修改我的審核（手機）",
+          "prototype": "[data-testid=ws-review-edit-my-decision-btn]",
+          "frontend": "[data-testid=ws-review-edit-my-decision-btn]"
+        }
+      ]
+    },
+    {
+      "name": "修改我的審核 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T016&sample_id=ofm-03-awaiting-arbitration&annotator_id=kioleemg12&reviewer_id=reviewer_lin",
+        "steps": [
+          {
+            "click": "[data-testid=ws-review-edit-my-decision-btn]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR",
+        "steps": [
+          {
+            "click": "[data-testid=ws-review-edit-my-decision-btn]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "取消，維持原決策",
+          "prototype": "[data-testid=ws-review-cancel-edit-btn]",
+          "frontend": "[data-testid=ws-review-cancel-edit-btn]"
+        }
+      ]
+    }
+  ]
+}

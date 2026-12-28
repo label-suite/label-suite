@@ -210,6 +210,18 @@ updatedAt: '2026-12-28'
 
 五個端點另外回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`；`updateReviewDraft` 另有 CSRF 的拒絕，與內容超過 256 KiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）。看不到任務、不是審核員、單位不在現在的回合，都是同一個 `NOT_FOUND`。路徑上的識別碼格式不對也是。不歸他的單位開得了，不是錯誤。
 
+### task 的送出審核（規劃中）
+
+本節是規劃，實作後併入 [§task](#task) 並依程式校正。會回它們的只有 `updateReviewSubmission`；都什麼都沒寫入，不帶決策、理由、答案或姓名。
+
+| 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 |
+| :--- | :--- | :--- | :--- |
+| `REVIEW_INVALID` | 400 | `task.review_invalid` | `review_outcome`：還沒決策（`decision_required`）、答案是空的（`answer_required`）、選了修正而沒有改（`answer_unchanged`），或改過的答案不合設定；`errors` 一次列出全部的位置與代碼 |
+| `REVIEW_ANSWER_CHANGED` | 409 | `task.review_answer_changed` | 標記員又送出過，受審的答案不是他看的那一版 |
+| `REVIEW_SUBMISSION_CONFLICT` | 409 | `task.review_submission_conflict` | 同一個人在別的視窗送出過不同的內容；或那一次執行不再進行、資料庫放棄了同時的寫入 |
+
+另外回審核工作區的 `REVIEW_OWN_ITEM_PENDING`、`REVIEW_UNIT_NOT_REVIEWABLE`，與內容超過 5 MiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）。全部的拒絕先於任何鎖。內容和最近一次送出的相同時不是錯誤。
+
 ### 換資料集
 
 沒有新的錯誤碼：`updateTaskDataset`、`createTaskDatasetImpact`、`getTaskDataset` 與 `getTaskLabelPreview` 只回既有的碼。
@@ -269,6 +281,7 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 送出審核（規劃，待實作後依程式校正）：三個新的碼；沒做完是 `400`，看著舊答案與別的視窗送過是 `409`（[§task 的送出審核（規劃中）](#task-的送出審核規劃中)） | 無 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-28 | 審核工作區（規劃，待實作後依程式校正）：三個新的 `409`，內容太大沿用標記作答的碼（[§task 的審核工作區（規劃中）](#task-的審核工作區規劃中)） | 無 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-24 | 匯出檔的下載已落地並依實作校正：八個碼、HTTP 狀態、訊息鍵與訊息和規劃相同；補上已封存時由哪一段產生（[§task 的匯出檔下載](#task-的匯出檔下載)） | 規劃中的一節 | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-24 | 匯出檔下載的規劃修訂：多 `TASK_EXPORT_TOO_LARGE`，一共八個；撤銷改成每次下載現算，已封存任務的專案負責人也得到 `TASK_EXPORT_REVOKED`；英文照規格與原型的字（[§task 的匯出檔下載](#task-的匯出檔下載)） | 七個碼；撤銷是寫一次的記號；已封存一律 `NOT_FOUND` | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 59 條 |

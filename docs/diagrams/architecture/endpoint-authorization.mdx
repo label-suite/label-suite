@@ -154,6 +154,14 @@ updatedAt: '2026-12-28'
 | `updateReviewDraft` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-draft` | 同上 | 同上；單位要歸他、待審、他在名冊上，否則 `409` | 同一格，用到 `E` | 只回修訂記號；不更新最後活動，也不寫歷程（**答案：無**） | 同上，`ReviewDraftService.save` |
 | `getReviewGuidelineFile` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}` | 同上 | 只收審核員 | 同一格，用到 `R` | 兩組都給；只有那一次執行釘住的版本（**答案：無**） | 同上，`ReviewGuidelineService.file` |
 
+### 送出審核的端點（規劃中）
+
+本節是規劃，實作後併入上表並依程式校正。`getReviewWorkspaceUnit` 另多給：自己送出的審核（只給送出的那個帳號，而且還沒定稿）、定稿走過的路與定稿卡的責任鏈（已定稿才有；沒有理由，別人改過的值只給審過這個單位的人）；放行的人不變。
+
+| `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `updateReviewSubmission` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-submission` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，而且只收審核員，其他都是 `404`；自己還沒送出同一筆時 `409`；單位要歸他、他在名冊上，而且待審，或是自己審過而爭議中，否則 `409` | `annotation.review`，格關掉 `403`；依任務角色：04 標記清單與標記工作區（審核與仲裁），審核員 `R/E`，用到 `E` | 只回狀態與他自己可處理的單位；不說爭議項的個數與回合有沒有結束（**答案：無**） | `task/router/review_workspace.py`、`ReviewSubmissionService.submit` |
+
 ## 不在本表的路徑
 
 下表的路徑由 `main` 上的程式提供或掛載，但不是 `/api/v1` 的業務端點，不進 [§端點](#端點)。
@@ -179,6 +187,7 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 送出審核的端點（規劃，待實作後依程式校正）：只以審核員這個作用角色授權；爭議中的審核內容只給送出的那個人，定稿後別人看得到動作、姓名與時間，看不到理由與改過的值（[§送出審核的端點（規劃中）](#送出審核的端點規劃中)） | 無 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-28 | 審核工作區的五個端點（規劃，待實作後依程式校正）：只以審核員這個作用角色授權；決策草稿只有本人讀得到；自己還沒送出同一筆的人什麼都讀不到（[§審核工作區的端點（規劃中）](#審核工作區的端點規劃中)） | 無 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-24 | 匯出檔的下載已落地並依實作校正：併進 [§端點](#端點)，放行的角色、對到的格與遮蔽和規劃相同；補上已封存任務的專案負責人沒有匯出權限時是 `403`；端點總數 86 → 87 | 規劃中的一節 | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-24 | 匯出檔下載的規劃修訂：多看匯出人現在是不是專案負責人；已封存任務的專案負責人得到 `409` 而不是 `404`，只換拒絕的原因、不放行任何人，授權的順序與共用的程式不變（[§端點](#端點)） | 撤銷是寫一次的記號；已封存一律 `404` | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48、49 條 |
