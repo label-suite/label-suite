@@ -162,7 +162,7 @@ class TaskSamplingData(ResponseModel):
         sampling_value: Records sampled per round.
         latest_round_item_count: How many items the latest round of the current publication
             cycle drew; ``None`` for a draft.
-        min_annotators: The fewest annotators per record, at least 2.
+        min_annotators: The fewest annotators per record, at least 1.
         isolation_enabled: Whether data isolation is on.
         isolation_last_change: The last change of isolation, or ``None`` when it never
             changed.

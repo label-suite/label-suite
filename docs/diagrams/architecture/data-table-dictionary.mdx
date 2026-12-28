@@ -749,7 +749,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `task` — 任務
 
-**已落地**：Alembic revision `c5917723a094`（第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）、Alembic revision `be8c6af4c475`（第二批四欄：`current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`）、Alembic revision `5fc62f3609c4`（第三批兩欄：`min_annotators`、`reset_setting_keys`）、Alembic revision `8d09a515c4bb`（第四批一欄：`target_agreement_overrides`）、Alembic revision `e2c94b7d10a6`（第五批一欄：`current_run_cycle_id`）與 Alembic revision `a7c3e5190b42`（第六批一欄：`dataset_version_id`）
+**已落地**：Alembic revision `c5917723a094`（第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）、Alembic revision `be8c6af4c475`（第二批四欄：`current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`）、Alembic revision `5fc62f3609c4`（第三批兩欄：`min_annotators`、`reset_setting_keys`）、Alembic revision `8d09a515c4bb`（第四批一欄：`target_agreement_overrides`）、Alembic revision `e2c94b7d10a6`（第五批一欄：`current_run_cycle_id`）與 Alembic revision `a7c3e5190b42`（第六批一欄：`dataset_version_id`）、Alembic revision `b7e2c94d1a60`（`min_annotators` 的檢查改成至少 1）
 
 **只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。
 
@@ -765,7 +765,7 @@ import PluginView from '@/components/PluginView.astro';
 | `status` | 任務狀態 | `varchar(32)` | NOT NULL | CHECK 限五值：`draft`、`dry_run_in_progress`、`waiting_iaa_confirmation`、`official_run_in_progress`、`completed` | PRD §共用狀態機：草稿、試標中、等待 IAA 確認、正式標記中、已完成。[03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位)：**只有草稿可以刪除** |
 | `sampling_value` | 每回合抽樣筆數 | `integer` | NOT NULL | CHECK `>= 1`（`ck_task_sampling_value_positive`） | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**大於等於 1 且小於資料集總筆數**（上界是**應用層**，DB 不知道總筆數） |
 | `target_agreement_overrides` | 目標一致性門檻 | `jsonb` | NOT NULL | 伺服器預設 `{}`；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 `null`；範圍與可填的輸出類型是**應用層** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**每個輸出類型各一個**，範圍 0 到 1；**只有登錄過預設門檻的輸出類型可填**。物件的鍵是輸出類型、值是專案負責人填的門檻；沒填的不放鍵，也不補存預設門檻 |
-| `min_annotators` | 最少標記者數 | `integer` | NOT NULL | **CHECK `>= 2`**（`ck_task_min_annotators_minimum`）；伺服器預設 `2` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：大於等於 2。[03-02](../../specs/03-task-management/02-task-new.mdx#啟動設定) 建立時不收，新任務與既有任務都從 2 開始 |
+| `min_annotators` | 最少標記者數 | `integer` | NOT NULL | **CHECK `>= 1`**（`ck_task_min_annotators_minimum`）；伺服器預設 `2` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：大於等於 1，預設 2。[03-02](../../specs/03-task-management/02-task-new.mdx#啟動設定) 建立時不收，新任務與既有任務都從 2 開始 |
 | `isolation_enabled` | 資料隔離 | `boolean` | NOT NULL | 預設 `true` | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位)、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**預設開啟**；**關掉開關的當下**要風險警示並二次確認，發布時不再問 |
 | `force_guideline` | 開始標記前強制顯示 | `boolean` | NOT NULL | 預設 `false` | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位)：**預設關閉**。**放在這裡而不是指引版本表上**，因為 [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫它是「**顯示政策，不是指引內容；單獨改不跳版本**」 |
 | `reset_setting_keys` | 被重設而還沒再存過的設定 | `jsonb` | NOT NULL | 預設 `[]`；Lite 層（SQLite）是 JSON 文字 | [03-03](../../specs/03-task-management/03-task-detail.mdx#設定分頁的區塊導覽與編輯)：影響確認之後被重設的值要在畫面上標明，專案負責人下一次儲存那一區之後消失。值是設定鍵的清單：`sampling_value`，以及每個被重設的門檻一個 `target_agreement_overrides.<輸出類型>` |
@@ -1132,7 +1132,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `task_sample_snapshot` — 單次發布的不可變抽樣憑證
 
-**已落地**：Alembic revision `4ae0a68be1b3`
+**已落地**：Alembic revision `4ae0a68be1b3`、Alembic revision `b7e2c94d1a60`（`min_annotators` 的檢查改成至少 1）
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1142,7 +1142,7 @@ import PluginView from '@/components/PluginView.astro';
 | `selection_algorithm_version` | 該次演算法版本 | `varchar` | NOT NULL | — | — |
 | `requested_sampling_value` | 試標要求筆數 | `integer` | **可空** | CHECK `>= 1`；試標時非空、正式標記時為空是**應用層**：標記階段在 `task_run.run_type`，這一列的 CHECK 看不到 | **正式標記沒有抽樣筆數**——它取的是剩餘的池 |
 | `target_agreement_overrides` | 發布時的指標與生效門檻 | `jsonb` | NOT NULL | 預設 `{}`；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 `null` | 發布後改任務的門檻或登錄表**不影響已發出的**。每個輸出類型一個鍵，值是 `metric`（兩種語言的名稱，沒有指標時 `null`）與 `threshold`（生效門檻，沒有時 `null`）；欄名帶 `overrides`，內容是生效值，由發布寫入 |
-| `min_annotators` | 發布時的最少標記者數 | `integer` | NOT NULL | CHECK `>= 2` | 同上。試標的每一筆恰好指派給這麼多位；正式標記一筆一位，與它無關 |
+| `min_annotators` | 發布時的最少標記者數 | `integer` | NOT NULL | CHECK `>= 1` | 同上。試標的每一筆恰好指派給這麼多位；正式標記一筆一位，與它無關 |
 | `selection_manifest_ref` | 清單憑證的位置 | `text` | NOT NULL | — | **私有、不可覆寫、以內容定址**：`run-items:sha256:<清單的摘要>`，指向同一次執行的 `task_run_item`，不另存檔案。清單只含公開項目的 UUID，**不含答案** |
 | `selected_item_digest` | 清單的摘要 | `char(64)` | NOT NULL | — | 有序公開 UUID 清單的 SHA-256 |
 | `locked_at` | 鎖定時間 | `timestamptz` | NOT NULL | — | — |
@@ -1881,6 +1881,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- |
 | 2026-12-28 | `annotation_review_draft.decision_payload` 的結構已落地並依實作校正：五個鍵和規劃相同，由存決策草稿寫入 | 同日規劃列的「規劃」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-28 | `annotation_review_draft.decision_payload` 定出結構（規劃，待寫入的功能落地後校正）：每一種輸出類型記決策、理由、有沒有改過修正內容與答案的指紋；表、欄、索引與限制都不變 | 只寫「逐輸出決策與理由」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
+| 2026-12-28 | 最少標記者數的下限改成 1，預設仍是 2：Alembic revision `b7e2c94d1a60`（接在 `f4b7d2c81e63` 之後）只改 `task` 與 `task_sample_snapshot` 的檢查，不動任何一列；Lite 層改的是資料表的定義文字，因為兩張表都被別的表以 RESTRICT 指著，不能重建；已經有小於 2 的值時不能降級；表、欄與單欄 FK 的數目不變 | 兩張表的檢查都是至少 2 | [#1406](https://github.com/label-suite/label-suite/issues/1406)、規格 03-03 §資料欄位 |
 | 2026-12-24 | 資料集版本刪除內容已落地並依實作校正：Alembic revision `f4b7d2c81e63`（接在 `671e782c4693` 之後）加兩欄、狀態、放行與 `task_run_item` 的索引，和規劃相同；Lite 層改的是資料表的定義文字，不重建表；搜尋文字跟著項目連帶刪除，是唯一的例外，理由是 `dataset` 不能碰 `task` 的表；表、欄、單欄 FK 與限制的數目不變 | 這幾欄的規劃標記；沒有寫搜尋文字怎麼刪 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
 | 2026-12-24 | `task_export` 與 `task_export_run` 已落地並依實作校正：Alembic revision `671e782c4693`（接在 `e5a8c1d74f20` 之後）只建這兩張空的表；欄位、限制與單欄 FK 都和規劃相同；降級先看匯出記錄，再看儲存裡有沒有檔案，因為定稿之後、寫進資料庫之前中斷的檔案沒有記錄，表不在之後就沒有人清；已落地 43 → 45 張 | 兩張表的規劃標記 | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-24 | `task_export` 的規劃修訂：「被撤銷」每次下載時算，不存；`revoked_at` 改名 `source_deleted_at`、只管來源已刪除，拿掉 `revocation_code`；加 `is_background`；表與單欄 FK 的數目不變，欄多 1，現在是 439 | 撤銷寫一次、不能復原，以代碼分兩種原因 | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 53 條 |

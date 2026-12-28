@@ -10184,7 +10184,7 @@
       },
       "TaskPublicationOptionData": {
         "additionalProperties": false,
-        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    unselected_reviewer_count: How many reviewers could review but are not on the review\n        roster; it is no condition.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
+        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    unselected_reviewer_count: How many reviewers could review but are not on the review\n        roster; it is no condition.\n    single_annotator: Whether really only one person annotates, so that no agreement between\n        annotators can be computed. It is no condition, and the same in every option.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
         "properties": {
           "arbiterMissing": {
             "title": "Arbitermissing",
@@ -10224,6 +10224,10 @@
             "title": "Revisionnotesrequired",
             "type": "boolean"
           },
+          "singleAnnotator": {
+            "title": "Singleannotator",
+            "type": "boolean"
+          },
           "unselectedReviewerCount": {
             "title": "Unselectedreviewercount",
             "type": "integer"
@@ -10235,6 +10239,7 @@
           "revisionNotesRequired",
           "arbiterMissing",
           "unselectedReviewerCount",
+          "singleAnnotator",
           "canPublish",
           "conditions"
         ],
@@ -10778,7 +10783,7 @@
       },
       "TaskSamplingData": {
         "additionalProperties": false,
-        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    latest_round_item_count: How many items the latest round of the current publication\n        cycle drew; ``None`` for a draft.\n    min_annotators: The fewest annotators per record, at least 2.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.\n    agreement_thresholds: Exactly one item per output type, in the task's order.",
+        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    latest_round_item_count: How many items the latest round of the current publication\n        cycle drew; ``None`` for a draft.\n    min_annotators: The fewest annotators per record, at least 1.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.\n    agreement_thresholds: Exactly one item per output type, in the task's order.",
         "properties": {
           "agreementThresholds": {
             "items": {
@@ -10834,7 +10839,7 @@
       },
       "TaskSamplingUpdate": {
         "additionalProperties": false,
-        "description": "The sampling section as one save.\n\nAttributes:\n    revision: The ``revision`` last read.\n    sampling_value: Records sampled per round; at least 1 and below the dataset's\n        record count (a rule).\n    min_annotators: The fewest annotators per record; at least 2 (a rule).\n    isolation_enabled: Whether data isolation is on.\n    confirm_isolation_off: Whether the caller confirmed turning isolation off; needed\n        only for that change.\n    agreement_thresholds: Every target threshold of the task; an output type that is\n        not listed has none afterwards. Required, so a caller that does not know the\n        field cannot clear them; at most ``AGREEMENT_THRESHOLDS_MAX_ENTRIES``.",
+        "description": "The sampling section as one save.\n\nAttributes:\n    revision: The ``revision`` last read.\n    sampling_value: Records sampled per round; at least 1 and below the dataset's\n        record count (a rule).\n    min_annotators: The fewest annotators per record; at least 1 (a rule).\n    isolation_enabled: Whether data isolation is on.\n    confirm_isolation_off: Whether the caller confirmed turning isolation off; needed\n        only for that change.\n    agreement_thresholds: Every target threshold of the task; an output type that is\n        not listed has none afterwards. Required, so a caller that does not know the\n        field cannot clear them; at most ``AGREEMENT_THRESHOLDS_MAX_ENTRIES``.",
         "properties": {
           "agreementThresholds": {
             "items": {

@@ -7,8 +7,9 @@
  */
 import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
 import { taskData } from "../../task-detail-fixtures.test-helper";
@@ -210,7 +211,7 @@ describe("useSamplingSave", () => {
     await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
     const min = screen.getByLabelText("最少標記者數");
     await user.clear(min);
-    await user.type(min, "1");
+    await user.type(min, "0");
     await user.type(threshold("關係識別"), "2");
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
@@ -327,20 +328,61 @@ describe("useSamplingSave", () => {
     });
   });
 
-  it("stops a minimum below 2 on screen with focus on that field and sends nothing", async () => {
-    const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
-    const { user } = renderSection(<SamplingSection />);
-    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
-    const min = screen.getByLabelText("最少標記者數");
-    await user.clear(min);
-    await user.type(min, "1");
+  const MINIMUM = [
+    {
+      language: "zh-TW",
+      edit: "編輯抽樣設定",
+      field: "最少標記者數",
+      save: "儲存",
+      error: "最少標記者數需 >= 1。",
+    },
+    {
+      language: "en",
+      edit: "Edit Sampling settings",
+      field: "Minimum annotators",
+      save: "Save",
+      error: "Minimum annotators must be >= 1.",
+    },
+  ] as const;
 
-    await user.click(screen.getByRole("button", { name: "儲存" }));
+  describe.each(MINIMUM)(
+    "[03-03-S130] 最少標記者數的下限在畫面上擋下 ($language)",
+    ({ language, edit, field, save, error }) => {
+      beforeEach(() => i18n.changeLanguage(language));
+      afterEach(() => i18n.changeLanguage("zh-TW"));
 
-    expect(screen.getByTestId("min-annotators-error")).toHaveTextContent("最少標記者數需 >= 2。");
-    expect(min).toHaveFocus();
-    expect(sent).toEqual([]);
-  });
+      /** Types `typed` over the stored 2, presses the save and returns the field and what was sent. */
+      async function saveMinimum(typed: string) {
+        const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+        const { user } = renderSection(<SamplingSection />);
+        await user.click(screen.getByRole("button", { name: edit }));
+        const input = screen.getByLabelText(field);
+        await user.clear(input);
+        if (typed !== "") await user.type(input, typed);
+        await user.click(screen.getByRole("button", { name: save }));
+        return { input, sent };
+      }
+
+      it.each(["", "0", "1.5"])(
+        "stops %j with focus on the field and sends nothing",
+        async (typed) => {
+          const { input, sent } = await saveMinimum(typed);
+
+          expect(screen.getByTestId("min-annotators-error")).toHaveTextContent(error);
+          expect(input).toHaveAccessibleDescription(error);
+          expect(input).toHaveFocus();
+          expect(sent).toEqual([]);
+        },
+      );
+
+      it("saves 1 and goes back to the view", async () => {
+        const { sent } = await saveMinimum("1");
+
+        expect(await screen.findByRole("button", { name: edit })).toBeInTheDocument();
+        expect(sent).toMatchObject([{ minAnnotators: 1 }]);
+      });
+    },
+  );
 
   it("puts focus on the sample count first when both fields are wrong", async () => {
     samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
