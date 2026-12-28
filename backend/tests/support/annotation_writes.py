@@ -22,6 +22,7 @@ from app.modules.task.answer_revision import encode
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
+    AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
     TaskMembership,
@@ -45,6 +46,7 @@ __all__ = [
     "Desk",
     "add_desk",
     "add_second_slot",
+    "is_next_search",
     "label",
     "output",
     "put",
@@ -113,6 +115,12 @@ async def send_write(
 def label(name: str = "positive") -> dict[str, Any]:
     """Return a complete answer to ``single_label`` with its shipped options."""
     return output("single_label", {"paths": [[name]]})
+
+
+def is_next_search(statement: str) -> bool:
+    """Whether a statement looks for the next item, which the one for waiting reviews does not."""
+    ordered = "ORDER BY task_run_item.list_position" in " ".join(statement.split())
+    return ordered and "annotation_review_unit" not in statement
 
 
 @dataclass(frozen=True)
@@ -241,6 +249,7 @@ async def stored(db: AsyncSession) -> list[list[tuple[Any, ...]]]:
     tables = (
         AnnotationRecord,
         AnnotationHistoryEvent,
+        AnnotationReviewUnit,
         TaskMembership,
         TaskAnnotationAssignment,
         Task,

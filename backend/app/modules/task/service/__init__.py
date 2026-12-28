@@ -61,6 +61,21 @@ from app.modules.task.service.dataset_update import (
     get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
+from app.modules.task.service.export_cleanup import (
+    ExportCleanupOutcome,
+    ExportCleanupPolicy,
+    TaskExportCleanupService,
+)
+from app.modules.task.service.export_download import (
+    MAX_CONCURRENT_VERIFICATIONS,
+    ExportDownload,
+    TaskExportDownloadService,
+    get_export_file_store,
+    get_task_export_download_service,
+)
+from app.modules.task.service.export_storing import TaskExportStoreError
+from app.modules.task.service.export_worker import TaskExportWorkerService
+from app.modules.task.service.exports import TaskExportService
 from app.modules.task.service.guideline_files import GuidelineAttachmentFile, GuidelineFileOpener
 from app.modules.task.service.guideline_update import (
     TaskGuidelineUpdateService,
@@ -71,7 +86,6 @@ from app.modules.task.service.history_reader import (
     MAX_ACTIVITY_UNITS,
     REVIEW_STANDINGS,
     HistoryReader,
-    NoReviewStandings,
     ReviewStandingSource,
 )
 from app.modules.task.service.history_writer import record_history
@@ -107,6 +121,18 @@ from app.modules.task.service.publication import (
     TaskPublicationService,
     get_task_publication_service,
 )
+from app.modules.task.service.review_assignment import (
+    ReviewAssignment,
+    ReviewerWorkRelease,
+    after_reviews_assigned,
+)
+from app.modules.task.service.review_facts import (
+    ReviewLock,
+    find_unit,
+    lock_unit,
+    review_lock,
+    reviewed_by,
+)
 from app.modules.task.service.role_summary import (
     TaskRoleSummaryService,
     get_task_role_summary_service,
@@ -137,7 +163,26 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "MAX_CONCURRENT_VERIFICATIONS",
+    "ExportCleanupOutcome",
+    "ExportCleanupPolicy",
+    "ExportDownload",
+    "TaskExportCleanupService",
+    "TaskExportDownloadService",
+    "TaskExportService",
+    "get_export_file_store",
+    "get_task_export_download_service",
+    "TaskExportStoreError",
+    "TaskExportWorkerService",
     "AnnotationWriteService",
+    "ReviewAssignment",
+    "ReviewLock",
+    "ReviewerWorkRelease",
+    "after_reviews_assigned",
+    "find_unit",
+    "lock_unit",
+    "review_lock",
+    "reviewed_by",
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",
     "TaskDatasetReadingService",
@@ -231,7 +276,6 @@ __all__ = [
     "MAX_ACTIVITY_UNITS",
     "REVIEW_STANDINGS",
     "HistoryReader",
-    "NoReviewStandings",
     "ReviewStandingSource",
     "Search",
     "UnusedSearchTexts",

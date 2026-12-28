@@ -3889,8 +3889,8 @@ export interface TaskMembershipCreate {
  *     pending_reviews: The member's reviews not yet done.
  *     annotator_shortfall: The row is an active annotator, and fewer active annotators
  *         than the minimum would remain.
- *     reviewer_shortfall: The row is an active reviewer on the roster who does not
- *         arbitrate, and no such reviewer would remain.
+ *     reviewer_shortfall: The row is an active reviewer, and nobody else could be given a
+ *         review: on the roster, not arbitrating, active, and with an account that can be used.
  */
 export interface TaskMembershipImpactData {
   annotatorShortfall: boolean;
@@ -4704,6 +4704,8 @@ export type ListTasksParams = {
   annotationStage?: ListTasksAnnotationStage;
   /** Keep one status. */
   status?: ListTasksStatus;
+  /** The column to order by and its direction. */
+  sort?: ListTasksSort;
   /**
    * Page size.
    * @minimum 1
@@ -4736,6 +4738,16 @@ export const ListTasksStatus = {
   waiting_iaa_confirmation: 'waiting_iaa_confirmation',
   official_run_in_progress: 'official_run_in_progress',
   completed: 'completed',
+} as const;
+
+export type ListTasksSort = typeof ListTasksSort[keyof typeof ListTasksSort];
+
+
+export const ListTasksSort = {
+  task_nameasc: 'task_name.asc',
+  task_namedesc: 'task_name.desc',
+  updated_atasc: 'updated_at.asc',
+  updated_atdesc: 'updated_at.desc',
 } as const;
 
 export type CreateTaskHeaders = {

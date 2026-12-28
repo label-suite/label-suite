@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine, event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.celery_app import create_celery_app
@@ -17,6 +18,7 @@ from app.core.upload_listing import UploadListing
 from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage, UploadStorageError
 from app.core.worker_db import WorkerDatabase
 from app.modules.dataset import tasks
+from app.modules.dataset.repository import StoredReferenceRepository
 from app.modules.dataset.service.orphan_files import (
     OrphanFileOutcome,
     OrphanFilePolicy,
@@ -25,7 +27,8 @@ from app.modules.dataset.service.orphan_files import (
 from app.modules.dataset.stored_files import REVIEW_NAMESPACE, SOURCE_NAMESPACE
 from tests.conftest import make_test_database_settings, make_test_settings
 from tests.factories.datasets import Imported
-from tests.integration.dataset_rows import read_rows
+from tests.integration.dataset_rows import batch_row, read_rows, seal, version_row
+from tests.integration.revision_rows import write_rows
 from tests.support.task_create import stored_files
 
 pytestmark = pytest.mark.integration
@@ -101,6 +104,86 @@ async def test_what_a_failed_creation_left_is_gone_the_next_day(
     assert not any(directory.exists() for directory in left)
     assert set(stored_files(root)) == used
     assert await read_rows(audited_engine) == rows
+
+
+def _key() -> str:
+    return f"{uuid.uuid4().hex}-{uuid.uuid4().hex}"
+
+
+async def _old_versions(
+    engine: AsyncEngine, base: Imported, user_id: uuid.UUID, number: int, kept: dict[str, str]
+) -> None:
+    """Write sealed versions that all keep one file with its document, and add one of their own."""
+    parent = base.version_id
+    for version_no in range(2, number + 2):
+        version = version_row(base.dataset_id, version_no=version_no, parent_version_id=parent)
+        rows = [
+            batch_row(version["id"], user_id, source_ordinal=ordinal)
+            | {"source_ref": source, "review_evidence": {"object_key": document}}
+            for ordinal, (source, document) in enumerate(
+                [(kept["source"], kept["document"]), (_key(), _key())], start=1
+            )
+        ]
+        async with engine.begin() as conn:
+            await write_rows(conn, "dataset_version", [version])
+            await write_rows(conn, "dataset_import_batch", rows)
+            await seal(conn, version["id"])
+        parent = version["id"]
+
+
+async def test_only_the_references_of_the_files_at_hand_are_read(
+    audited_engine: AsyncEngine,
+    db: AsyncSession,
+    base: Imported,
+    user_id: uuid.UUID,
+    worker: WorkerDatabase,
+) -> None:
+    """A dataset may have any number of versions; each file at hand is told once at most."""
+    await db.rollback()
+    kept = {"source": _key(), "document": _key()}
+    await _old_versions(audited_engine, base, user_id, 40, kept)
+    batches = {key.partition("-")[0] for key in (*kept.values(), _key())}
+    sent: list[str] = []
+
+    def watch(_conn: object, _cursor: object, statement: str, *_: object) -> None:
+        sent.append(" ".join(statement.split()))
+
+    event.listen(Engine, "before_cursor_execute", watch)
+    try:
+        with worker.session() as session:
+            references = StoredReferenceRepository(session)
+            found = references.object_keys({base.dataset_id}, batches)
+            elsewhere = references.object_keys({uuid.uuid4()}, batches)
+    finally:
+        event.remove(Engine, "before_cursor_execute", watch)
+
+    assert found == set(kept.values())
+    assert elsewhere == set()
+    assert all(each.startswith("SELECT DISTINCT") for each in sent if "source_ref" in each)
+
+
+async def test_files_that_an_old_version_uses_are_kept(
+    audited_engine: AsyncEngine,
+    db: AsyncSession,
+    base: Imported,
+    user_id: uuid.UUID,
+    root: Path,
+    worker: WorkerDatabase,
+) -> None:
+    await db.rollback()
+    keys = {}
+    for name, namespace in (("source", SOURCE_NAMESPACE), ("document", REVIEW_NAMESPACE)):
+        batch = UploadStorage(root).begin(UploadScope(namespace, base.dataset_id.hex))
+        keys[name] = batch.stage(io.BytesIO(b"[]"), "kept.json", ANYTHING).object_key
+        batch.publish()
+        _age(root / namespace, utc_now(), 25)
+    await _old_versions(audited_engine, base, user_id, 3, keys)
+    used = set(stored_files(root))
+
+    outcome = _sweep(worker, root, utc_now())
+
+    assert (outcome.deleted, outcome.complete) == (0, True)
+    assert set(stored_files(root)) == used
 
 
 def test_files_younger_than_a_day_are_left_alone(

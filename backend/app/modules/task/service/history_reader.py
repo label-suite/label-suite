@@ -4,9 +4,9 @@
 and returns only what the level allows. It first reads the events without their content and
 then the content of those the viewer may see it of, so the rest never leaves the database.
 
-The facts of the review side come from ``REVIEW_STANDINGS``. The review tables do not exist
-yet, so for now it knows nothing and reviewers and project leaders get the least there is. The
-changes that add them replace that one object; no caller passes facts of its own
+The facts of the review side come from ``REVIEW_STANDINGS``, which knows whose review a slot is.
+Arbitration and exceptions are not recorded yet, so of those it knows nothing and project leaders
+get the least there is. Whoever adds them does it there; no caller passes facts of its own
 (``tests/lint/test_history_access.py``).
 
 The annotation list is going to use this module, so it must not import what the list may not
@@ -48,12 +48,12 @@ from app.modules.task.repository.history import HistoryRepository, UnitRow
 from app.modules.task.repository.memberships import TaskMembershipRepository
 from app.modules.task.round_reveal import is_round_revealed
 from app.modules.task.service.member_directory import MemberAccount, accounts
+from app.modules.task.service.review_facts import RecordedStandings
 
 __all__ = [
     "MAX_ACTIVITY_UNITS",
     "REVIEW_STANDINGS",
     "HistoryReader",
-    "NoReviewStandings",
     "ReviewStandingSource",
 ]
 
@@ -75,18 +75,8 @@ class ReviewStandingSource(Protocol):
         ...
 
 
-class NoReviewStandings:
-    """The source while there are no reviews: nobody has any standing."""
-
-    async def standings(
-        self, db: AsyncSession, viewer: HistoryViewer, assignment_ids: Collection[uuid.UUID]
-    ) -> Mapping[uuid.UUID, ReviewStanding]:
-        """Return nothing, whoever asks."""
-        return {}
-
-
-REVIEW_STANDINGS: ReviewStandingSource = NoReviewStandings()
-"""The source every reader uses; the one place to connect the review tables."""
+REVIEW_STANDINGS: ReviewStandingSource = RecordedStandings()
+"""The source every reader uses."""
 
 
 class HistoryReader:

@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { chooseFilter } from "@/features/task-management/task-list/filters.test-helper";
 import {
   TASKS_URL,
   pageBody,
@@ -77,7 +78,7 @@ describe("任務列表是一種工作頁籤", () => {
     const user = userEvent.setup();
     openAt(LIST_PATH);
     await listShown();
-    await user.selectOptions(screen.getByRole("combobox", { name: "依狀態篩選" }), "draft");
+    await chooseFilter("狀態", "草稿");
     await waitFor(() => {
       expect(currentUrl()).toBe(`${LIST_PATH}?status=draft`);
     });
@@ -103,7 +104,7 @@ describe("任務列表是一種工作頁籤", () => {
     await listShown();
     expect(tabNames()).toHaveLength(2);
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "依狀態篩選" }), "draft");
+    await chooseFilter("狀態", "草稿");
 
     await waitFor(() => {
       expect(currentUrl()).toBe(`${LIST_PATH}?status=draft`);
