@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { TaskMemberData } from "@/api/generated/label-suite.schemas";
+import { SortableHead } from "@/components/list-controls/sortable-head";
 import { TaskRoleBadge } from "@/components/task-role-badge";
 import {
   DataTable,
@@ -26,14 +27,22 @@ const COLUMNS = [
   "lastActivity",
   "actions",
 ] as const;
+/** The columns that sort the list, with the names the URL and the API have for them. */
+const SORT_KEYS: Partial<Record<(typeof COLUMNS)[number], string>> = {
+  name: "name",
+  reviewLoad: "review_load",
+  joinedAt: "joined_at",
+  lastActivity: "last_active",
+};
+/** The head row has the tint here, so its cells have none (member-list-sorting ui-design §元件樹). */
 const TABLE =
-  "min-w-90 whitespace-normal md:min-w-160 md:whitespace-nowrap [&_td]:px-(--space-md) [&_th]:px-(--space-md)";
+  "min-w-90 whitespace-normal md:min-w-160 md:whitespace-nowrap [&_td]:px-3.5 [&_th]:px-3.5 [&_th]:bg-transparent";
 
 /** Props of {@link MemberListTable}. */
 export interface MemberListTableProps {
-  /** The page's rows, project leaders first (the backend's order). */
+  /** The page's rows in the backend's order, project leaders first. */
   rows: readonly TaskMemberData[];
-  /** True while another page is on its way; the old rows stay. */
+  /** True while another page or order is on its way; the old rows stay. */
   busy: boolean;
   /** `viewer.canManageMembers`. */
   canManageMembers: boolean;
@@ -51,10 +60,30 @@ export interface MemberListTableProps {
   onResend: (row: TaskMemberData) => void;
 }
 
+/** The eight heads; four of them sort the list. */
+function MemberListHeads() {
+  const { t } = useTranslation("taskDetail");
+
+  return (
+    <DataTableHeader>
+      <DataTableRow>
+        {COLUMNS.map((column) => {
+          const sortKey = SORT_KEYS[column];
+          return sortKey === undefined ? (
+            <DataTableHead key={column}>{t(`members.list.columns.${column}`)}</DataTableHead>
+          ) : (
+            <SortableHead key={column} column={sortKey} />
+          );
+        })}
+      </DataTableRow>
+    </DataTableHeader>
+  );
+}
+
 /**
  * The member list (ui-design §元件樹 MemberListTable; spec task-members 「成員清單
  * 欄位」「審核負荷對標記員顯示破折號」「邀請中的人只能重寄或移除」「同一人兩個角色
- * 各一列」): eight columns; one row per membership or invitation, so one person with two
+ * 各一列」): eight columns, four of which sort the list from their heads; one row per membership or invitation, so one person with two
  * roles has two rows; an invitation shows its Email as the name; the review
  * load only for reviewers and `—` otherwise; the role is a label, never a
  * control. It scrolls sideways inside its own frame.
@@ -81,14 +110,8 @@ export function MemberListTable({
       : t("members.list.reviewLoad", { assigned: load.assigned, pending: load.pending });
 
   return (
-    <DataTable label={t("members.list.tableLabel")} busy={busy} className={TABLE}>
-      <DataTableHeader>
-        <DataTableRow>
-          {COLUMNS.map((column) => (
-            <DataTableHead key={column}>{t(`members.list.columns.${column}`)}</DataTableHead>
-          ))}
-        </DataTableRow>
-      </DataTableHeader>
+    <DataTable label={t("members.list.tableLabel")} busy={busy} sortable className={TABLE}>
+      <MemberListHeads />
       <DataTableBody>
         {rows.map((row) => {
           const name = nameOf(row);
