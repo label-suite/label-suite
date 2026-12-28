@@ -40,7 +40,7 @@
 
 ## 4. 前端：真的瀏覽器、樣式與文件
 
-- [ ] 4.1 E2E：新增 `e2e/task-management/member-list-sorting.spec.ts`：`[03-03-S477]` 重新整理；`[03-03-S480]` 上一頁回到概覽；`[03-03-S473]` 點表頭後邀請排在 Email 的位置；「成員清單的排序按鈕只在手機出現」767 與 768；1470 中英文表格不左右捲，390 頁面沒有橫向捲動。不用固定的等待。驗證：該檔、`task-management/task-members.spec.ts`、`task-management/task-members-access.spec.ts`、`task-management/task-invitations.spec.ts`、`admin/user-list-sorting.spec.ts` 都通過，既有的四檔除了明確寫到順序的斷言以外不改；`pnpm --filter e2e test:static`（等 2.7、3.3） [@frontend-developer]
+- [x] 4.1 E2E：新增 `e2e/task-management/member-list-sorting.spec.ts`：`[03-03-S477]` 重新整理；`[03-03-S480]` 上一頁回到概覽；`[03-03-S473]` 點表頭後邀請排在 Email 的位置；「成員清單的排序按鈕只在手機出現」767 與 768；1470 中英文表格不左右捲，390 頁面沒有橫向捲動。不用固定的等待。驗證：該檔、`task-management/task-members.spec.ts`、`task-management/task-members-access.spec.ts`、`task-management/task-invitations.spec.ts`、`admin/user-list-sorting.spec.ts` 都通過，既有的四檔除了明確寫到順序的斷言以外不改；`pnpm --filter e2e test:static`（等 2.7、3.3） [@frontend-developer]
 - [x] 4.2 樣式比對：以真的 API 準備「[驗收] 成員排序」，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/member-list-sorting/style-map.json --frontend <網址>`，需要時校正前端的 selector。量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。驗證：結束碼 0，回報輸出與看過的項目（等 4.1） [@frontend-developer]
 - [ ] 4.3 驗收紀錄：`scenario-ledger.json` 拿掉 03-03-S471～S483 共 13 筆的移交；兩層以上都有測試的（S473）留一筆寫明由哪一層負責（`owner`）與理由。驗證：`pnpm check:scenarios --page 03-03` 對這 13 條沒有任何一行；`node scripts/check-scenario-coverage.mjs --check-input` 通過（等 4.1） [@frontend-developer]
 - [ ] 4.4 文件：依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`（ui §常駐文件異動，加上 `lib/use-sort-focus`），寫法照 `openspec/config.yaml` 的四條。驗證：`pnpm check:specs` 與 `node scripts/check-component-reuse.mjs`（等 4.1） [@frontend-developer]
