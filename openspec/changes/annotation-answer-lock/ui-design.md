@@ -182,7 +182,7 @@ ActionRow                        設計系統無：改 AW/submission/action-row.
 
 ### selector 對照
 
-- 對照檔：`style-map.json`，兩種鎖各量 1440 與 390。前端的步驟、任務名稱與 `data-testid` 是預定的，實作後由 `frontend-developer` 校正
+- 對照檔：`style-map.json`，兩種鎖各量 1440 與 390。前端的 selector 已依實作校正。以同一位標記員登入，他有兩個任務：「鎖定示範 審核中」（試標）與「鎖定示範 已定稿」（正式標記），各自的第一筆已送出，而且是那個狀態
 - D3 不在裡面，和 #1317 一樣；通知（E2）只出現幾秒，量不到，由 E2E 量顏色
 
 ### 已核可例外

@@ -10,10 +10,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card]:has-text('鎖定示範 審核中') >> role=link"
+            "click": "[data-testid=list-task-picker] >> li:has-text('試標') >> role=link[name=/ 鎖定示範 審核中( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=table >> role=link >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -63,7 +63,7 @@
         {
           "name": "左下角，審核中",
           "prototype": "#wsAutosaveLabel",
-          "frontend": "[data-testid=ws-save-state-label]",
+          "frontend": "[data-testid=ws-autosave-status]",
           "exceptions": [
             {
               "id": "E1",
@@ -79,7 +79,7 @@
         {
           "name": "左下角的鎖頭，審核中",
           "prototype": ".autosave-lock",
-          "frontend": "[data-testid=ws-save-state-lock]"
+          "frontend": "[data-testid=ws-autosave-lock]"
         }
       ]
     },
@@ -93,10 +93,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card]:has-text('鎖定示範 審核中') >> role=link"
+            "click": "[data-testid=list-task-picker] >> li:has-text('試標') >> role=link[name=/ 鎖定示範 審核中( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=table >> role=link >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -146,7 +146,7 @@
         {
           "name": "左下角，審核中（手機）",
           "prototype": "#wsAutosaveLabel",
-          "frontend": "[data-testid=ws-save-state-label]",
+          "frontend": "[data-testid=ws-autosave-status]",
           "exceptions": [
             {
               "id": "E1",
@@ -162,7 +162,7 @@
         {
           "name": "左下角的鎖頭，審核中（手機）",
           "prototype": ".autosave-lock",
-          "frontend": "[data-testid=ws-save-state-lock]"
+          "frontend": "[data-testid=ws-autosave-lock]"
         }
       ]
     },
@@ -176,10 +176,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card]:has-text('鎖定示範 已定稿') >> role=link"
+            "click": "[data-testid=list-task-picker] >> li:has-text('正式標記') >> role=link[name=/ 鎖定示範 已定稿( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=table >> role=link >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -229,7 +229,7 @@
         {
           "name": "左下角，已定稿",
           "prototype": "#wsAutosaveLabel",
-          "frontend": "[data-testid=ws-save-state-label]",
+          "frontend": "[data-testid=ws-autosave-status]",
           "exceptions": [
             {
               "id": "E1",
@@ -245,7 +245,7 @@
         {
           "name": "左下角的鎖頭，已定稿",
           "prototype": ".autosave-lock",
-          "frontend": "[data-testid=ws-save-state-lock]"
+          "frontend": "[data-testid=ws-autosave-lock]"
         }
       ]
     },
@@ -259,10 +259,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card]:has-text('鎖定示範 已定稿') >> role=link"
+            "click": "[data-testid=list-task-picker] >> li:has-text('正式標記') >> role=link[name=/ 鎖定示範 已定稿( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=table >> role=link >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -312,7 +312,7 @@
         {
           "name": "左下角，已定稿（手機）",
           "prototype": "#wsAutosaveLabel",
-          "frontend": "[data-testid=ws-save-state-label]",
+          "frontend": "[data-testid=ws-autosave-status]",
           "exceptions": [
             {
               "id": "E1",
@@ -328,7 +328,7 @@
         {
           "name": "左下角的鎖頭，已定稿（手機）",
           "prototype": ".autosave-lock",
-          "frontend": "[data-testid=ws-save-state-lock]"
+          "frontend": "[data-testid=ws-autosave-lock]"
         }
       ]
     }

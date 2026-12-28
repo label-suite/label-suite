@@ -57,7 +57,7 @@
 ## 5. E2E 與原型對照
 
 - [x] 5.1 準備資料：`e2e/shared/task_db.py` 用 #1228 加的「把單位寫成爭議中或已定稿」；沒有「回合已結束」時沿用 `finish_round`，不另寫。新增 `e2e/annotation/annotation-answer-lock.spec.ts`：`[04-02-S329]`（四種、兩種語言；在開著的時候寫入審核）、`[04-02-S402]`（兩種、兩種語言）、`[04-02-S411]`（審核員在另一個瀏覽器真的打開單位並存決策草稿，兩種語言）；鎖定提示、通知與按鈕在 1470、390 寬量得到、不超出，通知的顏色。標記清單那一列仍是「已送出」，沒有記號。驗證：以自己的埠、`--repeat-each=3` 通過；`pnpm --filter e2e test:static`（A8；等 4.5） [@frontend-developer]
-- [ ] 5.2 校正 `style-map.json` 的前端 selector 與步驟，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-answer-lock/style-map.json --frontend <網址>`，除了 ui 的兩張例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文。驗證：結束碼 0，回報輸出（等 5.1） [@frontend-developer]
+- [x] 5.2 校正 `style-map.json` 的前端 selector 與步驟，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-answer-lock/style-map.json --frontend <網址>`，除了 ui 的兩張例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文。驗證：結束碼 0，回報輸出（等 5.1） [@frontend-developer]
 - [ ] 5.3 **第二次審查。** CI 全部 `success`；主 session 以 `codex exec` 審查群組 4、5，特別看：有沒有先畫成可以改的、沒存的內容在哪一種原因留著或清掉、兩種鎖的字會不會對錯、主控台有沒有內容。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High [@frontend-developer]
 
 ## 6. 最後核對
