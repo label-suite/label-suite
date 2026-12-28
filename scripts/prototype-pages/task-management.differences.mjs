@@ -87,7 +87,7 @@ export const known = [
     views: /relation|ner-re/,
     // The words are the made-up records' own: their triggers and relation types.
     match:
-      /尚無三元組|類型|button "刪除"|YAML \/ JSON|button "移除( \w+)?"|button "(BODY|SYMP|DISE)"|: \S+ \(\d+,\d+\)$|: (located_in|diagnoses|prevents|typicalTest|diagnosis|possibleTreatment|導致|引發|控制|位於|產生|形成|流至|造成)$/,
+      /尚無三元組|類型|button "刪除"|YAML \/ JSON|button "移除( \w+)?"|: \S+ \(\d+,\d+\)$|: (located_in|diagnoses|prevents|typicalTest|diagnosis|possibleTreatment|導致|引發|控制|位於|產生|形成|流至|造成)$/,
   },
   {
     id: "K12",
@@ -137,6 +137,12 @@ export const known = [
 ];
 
 export const open = [
+  {
+    id: "U18",
+    what: "Marks brought in from the data get no colour when their type is not in the settings",
+    spec: `${SPEC_NEW}#從資料集帶入預設值 says nothing; 04-02 leaves such a mark out`,
+    match: /button "(BODY|SYMP|DISE)"/,
+  },
   {
     id: "U01",
     what: "The fields of a dimension are not marked as required",
@@ -235,5 +241,19 @@ export const open = [
     in: "style",
     match:
       /^(name field|sample count|guideline text|option name|code|use of a column|chosen chip|chip|remove file button) (padding|border-|font-weight)/,
+  },
+  {
+    id: "U16",
+    what: "The notice of a failure is pale red with red text, not solid red with white text",
+    spec: "not in the spec",
+    in: "style",
+    match: /^error notice /,
+  },
+  {
+    id: "U17",
+    what: "清除所有篩選 of the empty result is indigo with a pale indigo frame, not grey",
+    spec: "not in the spec",
+    in: "style",
+    match: /^clear all filters /,
   },
 ];

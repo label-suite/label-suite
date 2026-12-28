@@ -63,6 +63,7 @@ function list(name, { query = "", state = "", prototype = [], frontend = [], ...
 const TRIGGER = (nth) => `role=search >> [data-slot=filter-trigger] >> nth=${nth}`;
 const both = (...steps) => ({ prototype: steps, frontend: steps });
 const same = (selector) => ({ prototype: selector, frontend: selector });
+const button = (name) => `role=button[name="${name}"]`;
 const DRAFT = "醫療文本情感分類";
 const DELETE = [
   { click: `tr:has-text("${DRAFT}") >> role=button[name="刪除"]` },
@@ -116,10 +117,10 @@ const listViews = [
     "search-found",
     both({ fill: ["role=searchbox", "醫療"] }, { press: ["role=searchbox", "Enter"] }),
   ),
-  list(
-    "search-nothing",
-    both({ fill: ["role=searchbox", "沒有這個任務"] }, { see: "text=找不到符合條件的任務" }),
-  ),
+  list("search-nothing", {
+    ...both({ fill: ["role=searchbox", "沒有這個任務"] }, { see: "text=找不到符合條件的任務" }),
+    elements: [{ name: "clear all filters", ...same(button("清除所有篩選")) }],
+  }),
   list("sorted-by-name", both({ click: "th >> nth=0 >> button" })),
   list("delete-asked", {
     ...both(...DELETE),
@@ -140,6 +141,7 @@ const listViews = [
   list("delete-failed", {
     state: "sim_delete_error=1",
     answers: [{ url: "**/api/v1/tasks/*", status: 500 }],
+    elements: [{ name: "error notice", prototype: "#toast", frontend: "[data-slot=toast]" }],
     ...both(...DELETE, CONFIRM),
   }),
   list("empty", { state: "view=empty", as: "empty" }),
@@ -158,7 +160,6 @@ const listViews = [
 
 // ---- New Task ----
 
-const button = (name) => `role=button[name="${name}"]`;
 const NEXT = { click: button("下一步") };
 
 // The example data a kind of task uses, its choices of step one and the use of

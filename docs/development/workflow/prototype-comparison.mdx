@@ -1,0 +1,97 @@
+---
+title: 原型與產品逐頁比對
+description: 一頁做完之後，怎麼用同一份資料、同一組操作把產品和原型並排比對，已知與未知的差異記在哪裡，以及新完成的頁面怎麼加進來。
+category: '開發說明'
+tags: [prototype, comparison, playwright, design-system]
+---
+
+# 原型與產品逐頁比對
+
+一頁做完之後跑 `scripts/compare-prototype-pages.mjs`：它在原型與產品上做同樣的事，把畫面並排成一張圖，再列出控制項、文字、操作結果與樣式的差異。
+本頁管怎麼跑、怎麼讀、怎麼加新頁；比出來的差異在 [比對報告](prototype-comparison-report.mdx)。差異要照規格、改原型還是接受現狀，由維護者決定；規則以 `AGENTS.md` 的 Ready gate 與 Prototype sync 為準。
+標題帶箭頭的區塊可以展開，裡面是寫新批次時才要查的細節。
+
+## 跑一次
+
+一行指令就夠，不必先開任何服務：
+
+```bash
+node scripts/compare-prototype-pages.mjs task-management --out <放圖與報告的資料夾>
+```
+
+- `--views list,new-startup` 只跑名稱含這些字的狀態，`--list` 只列名稱
+- 第一次之前要有 `pnpm install`、`backend/` 的 `uv sync`，以及 `pnpm --filter e2e exec playwright install chromium`
+- 腳本自己起一組後端與前端（空閒的埠、全新的 SQLite、編造的帳號與任務），跑完就關掉並刪掉；不讀 `.env`，也不碰你開著的服務
+- 圖不進版控
+
+輸出是每個狀態一張圖（左邊原型、右邊產品）、`report.md`、`report.json`，以及兩個服務的紀錄 `servers.log`。
+
+| 結束碼 | 意思 |
+| :--- | :--- |
+| 0 | 沒有新的差異 |
+| 1 | 有新的差異，列在報告的 NEW |
+| 2 | 有狀態沒比成，或設定錯誤；圖照樣會畫，看得到停在哪裡 |
+
+它不是 CI 檢查，不擋合併；CI 只跑腳本自己的測試。
+
+## 比什麼
+
+四種差異由腳本列出，其餘看圖。
+
+| 種類 | 比的東西 |
+| :--- | :--- |
+| `control` | 看得到的每個控制項：種類、名稱、狀態（停用、已選、展開、值、提示文字） |
+| `words` | 控制項以外看得到的每一行字 |
+| `result` | 做完操作之後的網址參數、開著的視窗、焦點、有沒有橫向捲動 |
+| `style` | 該狀態點名的元素的計算樣式，規則同 `compare-prototype-impl.mjs` |
+
+腳本看不出順序、間距、陰影、圖示與截斷的文字，所以每一張圖都要看過。
+一個 change 自己的 `style-map.json` 仍由 `compare-prototype-impl.mjs` 量，那是驗收的證據；這支腳本用同一套開頁與量測，補的是整頁。
+
+## 差異記在哪裡
+
+每一筆差異只有三種狀態，記在批次旁邊的 `scripts/prototype-pages/<批次>.differences.mjs`。
+
+| 狀態 | 什麼時候用 | 必填 |
+| :--- | :--- | :--- |
+| KNOWN | 已有裁定接受這個差異 | `ruling`：裁定的連結 |
+| OPEN | 看過了，等維護者決定 | `spec`：規格怎麼寫，沒寫就說沒寫 |
+| NEW | 還沒有人看過 | 不用登記，處理完就會變成上面兩種之一 |
+
+裁定的正本是封存的 `ui-design.md` 的 `已核可例外` 表、原型同步單與維護者的留言，這裡只放連結。
+維護者決定之後：接受就從 `open` 移到 `known` 並附裁定連結；改產品或改原型就開單，修好後刪掉那一筆。完整跑一次時，沒有對到任何差異的登記會列在報告最後，那些要刪。
+
+## 把新完成的頁面加進來
+
+頁面的實作單合併之後，在同一張單或接著的單做這五步：
+
+1. **找批次**：同一個模組已有 `scripts/prototype-pages/<模組>.mjs` 就加在裡面，沒有就新開一個檔，`export default` 一份批次
+2. **列狀態**：從 `design/system/handoff/manifest.json` 找這一頁的視圖，每個視圖一個狀態；再加上規格「邊界情況」裡看得到的錯誤與空白畫面。手機寬、深色與英文各挑一個
+3. **準備資料**：兩邊要看到同樣的內容。原型的示範資料從原型的檔案讀進來，在 `seed` 裡用編造的帳號建出同樣的資料；不放真實資料，也不放標準答案
+4. **先跑，再看圖**：每一筆 NEW 都查過封存的 `ui-design.md` 與規格，放進 `known` 或 `open`；只有眼睛看得出來的差異寫進報告
+5. **更新報告**：在 [比對報告](prototype-comparison-report.mdx) 加一節，未知差異逐筆寫規格怎麼說
+
+跑到沒有 NEW、沒有錯誤，這一頁才算加進來。
+
+:::note{title="一個狀態可以寫什麼" collapsible}
+| 欄位 | 用途 | 預設 |
+| :--- | :--- | :--- |
+| `name` | 小寫字母、數字與連字號；也是圖的檔名 | 必填 |
+| `prototype`、`frontend` | `url`、`steps`，操作會換頁時加 `path`。沒有 `prototype` 代表產品才有的狀態，只畫圖不比 | `frontend` 必填 |
+| `width`、`theme`、`language` | 寬度、`light`／`dark`、`zh`／`en` | 1470、`light`、`zh` |
+| `as` | 用 `seed` 建的哪一個帳號 | `main` |
+| `without` | 開頁之後、操作之前拿掉的權限，例如 `[["super_admin", "task.list.view"]]`；結束後一定還原 | 無 |
+| `answers` | 讓一個請求回錯誤碼，或 `never`（一直不回），只用在載入失敗與載入中 | 無 |
+| `parts` | 只比這幾種，給結束在別頁的狀態 | 全部 |
+| `elements` | 要量樣式的元素：`name` 與兩邊的 selector | 無 |
+
+操作有 `click`、`dblclick`、`fill`、`select`、`press`、`upload`、`mark`（拖曳圈選一段字）與 `see`（等到看得見），寫法在 `scripts/compare-prototype-impl.mjs` 的檔頭。
+
+批次另有五個欄位：`seed`（建帳號與資料，回傳帳號）、`ignore`（不比的區域，例如側欄）、`hide`（連圖都不畫的區域，例如原型的狀態切換列）、`scaffold`（只有原型有的網址參數）、`ids`（兩邊值必然不同的網址參數）。
+:::
+
+## 決策紀錄
+
+| 日期 | 決策 | 取代了什麼 | 來源 |
+| :--- | :--- | :--- | :--- |
+| 2026-12-16 | 功能完成後逐頁比對實作與原型，產出差異報告，之後每完成一頁就補進來；不設成會擋 PR 的 CI 檢查（[§跑一次](#跑一次)、[§把新完成的頁面加進來](#把新完成的頁面加進來)） | — | [#1105](https://github.com/label-suite/label-suite/issues/1105) |

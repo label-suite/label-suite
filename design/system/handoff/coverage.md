@@ -278,13 +278,13 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ### 第二十次（未完成）
 
-`design/prototype/` 從 `a5804ff` 起改了 82 個檔，`docs/specs/` 改了 33 個檔，每一個視圖的 `evidence` 或規格都碰到了。量太大，[Issue #1105](https://github.com/label-suite/label-suite/issues/1105) 只比對差異、重驗第一批比對用到的兩個畫面，**沒有重新盤點，所以 `manifest.json` 仍釘在 `a5804ff`，`check-handoff-pin.mjs` 的警告也還在**。以下以 2026-12-28 的 prototype tree `7188690a80fa` 計算，之後原型再改（例如 #1491）要重算。
+`design/prototype/` 從 `a5804ff` 起改了 82 個檔，`docs/specs/` 改了 33 個檔，每一個視圖的 `evidence` 或規格都碰到了。量太大，[Issue #1105](https://github.com/label-suite/label-suite/issues/1105) 只比對差異、重驗第一批比對用到的兩個畫面，**沒有重新盤點，所以 `manifest.json` 仍釘在 `a5804ff`，`check-handoff-pin.mjs` 的警告也還在**。以下以 2026-12-28 併入 #1491 之後的 prototype tree `bc9befeec887` 計算，之後原型再改要重算。
 
 | 批次 | 受影響視圖 | 狀態 |
 | :--- | ---: | :--- |
 | `b1-shared-account` | 69／69 | **應重驗，還沒做**：`shared/sidebar.js` 與 `shared/issue-report.js` 改得最多；`shared/date-range-picker.js` 的選取預覽已補進元件規格 |
 | `b2-admin-dashboard-task` | 95／95 | **應重驗**：`task-list` 12 個與 `task-new` 7 個已重驗（#1105）；`report-management`、`role-settings`、`user-management`、`dashboard`、`task-detail` 共 76 個還沒做 |
-| `b3-annotation-review` | 27／27 | **應重驗，還沒做**：兩頁都大改，而且 #1491 還會再改 |
+| `b3-annotation-review` | 27／27 | **應重驗，還沒做**：兩頁都大改，最近一次是 #1491 |
 | `b4-dataset-sweep` | 32／32 | **應重驗，還沒做**：`dataset-analysis-detail` 的品質分頁改寫 |
 
 重跑時已知要補的：

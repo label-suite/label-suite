@@ -276,7 +276,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 
 交付包落後的量太大，這一輪只補原型與產品逐頁比對第一批用到的部分；`handoff/manifest.json` 仍釘在 `a5804ff`，沒有改。受影響的視圖與還沒做的批次見 `handoff/coverage.md` §九「第二十次（未完成）」。
 
-- **畫面規格**：[`task-management/task-list`](pages/task-management-task-list.md) 補上交付包早已收錄、畫面檔沒有列的 5 個視圖；[`task-management/task-new`](pages/task-management-task-new.md) 核對後不變——它自己的 HTML、CSS 與 `task-config.engine.js` 從 `a5804ff` 起沒有改過，只有 IAA 指標的名稱（`task-config.data.js`）變了，這一頁不顯示它。
+- **畫面規格**：[`task-management/task-list`](pages/task-management-task-list.md) 補上交付包早已收錄、畫面檔沒有列的 5 個視圖；[`task-management/task-new`](pages/task-management-task-new.md) 核對後不變；#1491 只改標記的兩頁，不影響這兩頁。新增任務自己的 HTML、CSS 與 `task-config.engine.js` 從 `a5804ff` 起沒有改過，只有 IAA 指標的名稱（`task-config.data.js`）變了，這一頁不顯示它。
 - **元件規格**：[Date Range Picker](components/date-range-picker.md) 補選取中的預覽與它的 ARIA；[Skeleton](components/skeleton.md)、[Alert Banner](components/alert-banner.md) 追加任務列表；[List Toolbar](components/list-toolbar.md) 的前端現況改成已套用的頁面。
 - **差異**：沒有新增或改動。
 
