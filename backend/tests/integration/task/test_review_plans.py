@@ -7,6 +7,7 @@ reading a table from end to end, so that it only does where it has no other way.
 """
 
 import json
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -20,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from tests.support.annotation_writes import label
 from tests.support.review_floor import add_floor
 from tests.support.review_units import give_unit, review_unit
-from tests.support.review_workspace import Reviewer, as_reviewer, decision
+from tests.support.review_workspace import FILE, Reviewer, as_reviewer, decision
 
 pytestmark = pytest.mark.integration
 
@@ -57,14 +58,22 @@ def _asked(engine: Engine) -> Iterator[list[Asked]]:
         event.remove(engine, "before_cursor_execute", record)
 
 
+_NAMED = re.compile(rf"\b({'|'.join(sorted(LARGE))}) AS \"?(\w+)")
+
+
 def _whole_tables(conn: Connection, asked: Asked) -> set[str]:
-    """Return the large tables the database would read from end to end for a statement."""
+    """Return the large tables the database would read from end to end for a statement.
+
+    Going through a whole index counts as well. SQLite calls a table by the name the statement
+    gives it, so that is looked up; it says only ``SCAN`` when nothing narrows what it reads.
+    """
     statement, values = asked
+    named = {alias: table for table, alias in _NAMED.findall(statement)}
     try:
         if conn.dialect.name == "sqlite":
             rows = conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", values)
             steps = [str(row[-1]).split() for row in rows]
-            return {step[1] for step in steps if step[0] == "SCAN" and "USING" not in step} & LARGE
+            return {named.get(step[1], step[1]) for step in steps if step[0] == "SCAN"} & LARGE
         conn.execute(text("SET LOCAL enable_seqscan = off"))
         found = conn.exec_driver_sql(f"EXPLAIN (FORMAT JSON) {statement}", values).scalar_one()
     finally:
@@ -73,8 +82,18 @@ def _whole_tables(conn: Connection, asked: Asked) -> set[str]:
     return set(_scanned(plan[0]["Plan"])) & LARGE
 
 
+def _is_bitmap_narrowed(step: dict[str, Any]) -> bool:
+    """Whether every index a bitmap is made of is asked for something."""
+    return "Index Cond" in step or (
+        bool(step.get("Plans")) and all(map(_is_bitmap_narrowed, step["Plans"]))
+    )
+
+
 def _scanned(plan: dict[str, Any]) -> Iterator[str]:
-    if plan.get("Node Type") == "Seq Scan":
+    # A bitmap of an index is made by the steps below the one that names the table.
+    below = plan.get("Plans", ()) if plan["Node Type"] == "Bitmap Heap Scan" else ()
+    is_narrowed = "Index Cond" in plan or (bool(below) and all(map(_is_bitmap_narrowed, below)))
+    if "Relation Name" in plan and "Scan" in plan["Node Type"] and not is_narrowed:
         yield plan["Relation Name"]
     for each in plan.get("Plans", ()):
         yield from _scanned(each)
@@ -85,6 +104,11 @@ async def _use_everything(who: Reviewer, unit: object, item: object, annotator: 
     await who.frame(item, annotator)
     await who.column()
     await who.unit(unit)
+    version = (await who.frame())["guidelineId"]
+    for group in ("annotator", "reviewer"):
+        # There is no such file, which is only told after everything was read.
+        told = await who.ask(FILE, group=group, guidelineId=version)
+        assert told.status_code == 404
 
 
 @pytest.mark.parametrize("arbiters", [0, 1], ids=["a reviewer", "an arbiter"])
@@ -116,11 +140,20 @@ async def test_every_statement_can_use_an_index(
             assert await conn.run_sync(_whole_tables, each) == set(), each[0]
 
 
-async def test_a_statement_no_index_helps_with_is_found(
-    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT id FROM annotation_record WHERE version = 1",
+        "SELECT records.id FROM annotation_record AS records WHERE records.version = 1",
+        "SELECT run_id FROM annotation_record AS records WHERE records.status <> 'abandoned'",
+        "SELECT (SELECT count(*) FROM annotation_record AS records) FROM task",
+    ],
+    ids=["by its name", "by another name", "through an index", "in a subquery"],
+)
+async def test_a_statement_that_reads_everything_is_found(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI, statement: str
 ) -> None:
     """The check is worth something."""
     del client, account_db
-    statement = "SELECT id FROM annotation_record WHERE version = 1"
     async with app.state.engine.connect() as conn:
         assert await conn.run_sync(_whole_tables, (statement, ())) == {"annotation_record"}
