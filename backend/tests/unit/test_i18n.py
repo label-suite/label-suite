@@ -51,6 +51,7 @@ from app.modules.task.errors import (
     TaskNotDraftError,
 )
 from tests.unit.task.test_annotation_errors import CASES as ANNOTATION_ERROR_CASES
+from tests.unit.task.test_export_errors import CASES as EXPORT_ERROR_CASES
 from tests.unit.task.test_task_member_errors import CASES as MEMBER_ERROR_CASES
 from tests.unit.task.test_task_settings_errors import CASES as SETTINGS_ERROR_CASES
 from tests.unit.task.test_task_settings_errors import LIFECYCLE_CASES, PUBLICATION_CASES
@@ -316,6 +317,7 @@ EXPECTED_MESSAGES = {
             *PUBLICATION_CASES,
             *LIFECYCLE_CASES,
             *ANNOTATION_ERROR_CASES,
+            *EXPORT_ERROR_CASES,
         ]
     },
 }

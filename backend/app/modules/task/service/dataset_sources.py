@@ -42,9 +42,19 @@ class BoundDatasetSource:
     async def binding(
         self, db: AsyncSession, task_id: uuid.UUID, version_id: uuid.UUID | None = None
     ) -> DatasetBinding | None:
-        """Return the given version, or the one the task is bound to; ``None`` without one."""
-        wanted = version_id or await TaskCreationRepository(db).dataset_version_of(task_id)
+        """Return the given version, or the one the task is bound to; ``None`` without one.
+
+        Which version that is is asked again when it cannot be used: the files may have been
+        replaced between the two reads. A version that was given is never swapped for another.
+        """
+        tasks = TaskCreationRepository(db)
+        wanted = version_id or await tasks.dataset_version_of(task_id)
         facts = None if wanted is None else await version_facts(db, wanted)
+        while version_id is None and facts is not None and not facts.sealed:
+            now = await tasks.dataset_version_of(task_id)
+            if now is None or now == wanted:
+                break
+            wanted, facts = now, await version_facts(db, now)
         if wanted is None or facts is None:
             return None
         return DatasetBinding(wanted, facts.item_count, _block_reason(facts))

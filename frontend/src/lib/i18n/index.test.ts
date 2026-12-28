@@ -158,11 +158,6 @@ describe("標記工作區的語言檔啟動時就在 (annotation-workspace-open 
   it.each([
     ["samples.title", "標記清單", "Samples"],
     [
-      "question.readOnly",
-      "目前只能閱讀題目，還不能作答。",
-      "For now you can only read the sample. You can't annotate it yet.",
-    ],
-    [
       "question.incomplete",
       "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。",
       "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader.",
@@ -556,5 +551,21 @@ describe("作答控制項的文字只有一份 (annotation-answering 5.1)", () =
       for (const word of [BEFORE[lng].markedSpans, BEFORE[lng].undo, BEFORE[lng].bypass.prefixed])
         expect(words).not.toContain(JSON.stringify(word));
     }
+  });
+});
+
+describe("the words of the list controls (list-controls design D5)", () => {
+  it("are there at start-up in both languages, with the months and the weekdays", () => {
+    const instance = mod.initI18n();
+    const zh = instance.getFixedT("zh-TW", "listControls");
+    const en = instance.getFixedT("en", "listControls");
+
+    expect(zh("sort")).toBe("排序");
+    expect(en("sort")).toBe("Sort");
+    expect(zh("month", { year: 2026, name: zh("months.12") })).toBe("2026 年 12 月");
+    expect(en("month", { year: 2026, name: en("months.12") })).toBe("December 2026");
+    const days = [0, 1, 2, 3, 4, 5, 6];
+    expect(days.map((day) => zh(`weekdays.${String(day)}`)).join(" ")).toBe("日 一 二 三 四 五 六");
+    expect(days.map((day) => en(`weekdays.${String(day)}`)).join(" ")).toBe("Su Mo Tu We Th Fr Sa");
   });
 });

@@ -5,8 +5,8 @@
  */
 import { useLocation } from "react-router";
 
-import { tidyListOwnForWrite, writeListSearch } from "@/lib/annotation-address";
-import { readPageParams, writePageParams, type PageParams } from "@/lib/use-page-params";
+import { writeListSearch } from "@/lib/annotation-address";
+import type { PageParams } from "@/lib/use-page-params";
 
 /** The path with its query; the bare path when there is none. */
 function address(pathname: string, query: URLSearchParams): string {
@@ -24,18 +24,22 @@ export interface FocusDestinations {
   withNotice: () => string;
 }
 
-/** Reads where the page is now and names where an action leads. */
-export function useFocusDestinations(): FocusDestinations {
+/**
+ * Reads where the page is now and names where an action leads.
+ *
+ * @param keyword The search box's keyword, which every change of the page takes
+ *   along; without a box the search stays as the address has it.
+ */
+export function useFocusDestinations(keyword?: string): FocusDestinations {
   const { pathname, search } = useLocation();
   return {
-    page: (change) => address(pathname, writeListSearch(new URLSearchParams(search), change)),
-    cleared: () => {
-      const current = new URLSearchParams(search);
-      const next = tidyListOwnForWrite(current);
-      next.delete("status");
-      next.delete("q");
-      return address(pathname, writePageParams(next, { ...readPageParams(current), page: 1 }));
-    },
+    page: (change) =>
+      address(pathname, writeListSearch(new URLSearchParams(search), { ...change, q: keyword })),
+    cleared: () =>
+      address(
+        pathname,
+        writeListSearch(new URLSearchParams(search), { status: null, q: "", page: 1 }),
+      ),
     withNotice: () => {
       const next = new URLSearchParams(search);
       next.set("notice", "no_actionable_review");

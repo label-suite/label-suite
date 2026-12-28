@@ -177,8 +177,9 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
       expect(currentUrl()).toBe(DETAIL);
     });
 
-    await act(async () => {
-      await router.navigate(-1);
+    // Not awaited: the shell keeps another tab's entry from the router, whose promise then never ends.
+    act(() => {
+      void router.navigate(-1);
     });
 
     await waitFor(() => {

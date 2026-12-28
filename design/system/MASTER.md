@@ -87,7 +87,7 @@
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
 | [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |
 | [state-panel.md](components/state-panel.md) | `features/auth/state-panel.tsx` | 無 |
-| [status-pill.md](components/status-pill.md) | `features/annotation/annotation-list/completion-status-pill.tsx` | 無 |
+| [status-pill.md](components/status-pill.md) | `components/ui/status-pill.tsx` | `#status-pill` |
 | [step-indicator.md](components/step-indicator.md) | 未實作 | 無 |
 | [theme-toggle.md](components/theme-toggle.md) | `components/theme-toggle.tsx` | 無 |
 | [toast.md](components/toast.md) | `components/ui/toast.tsx` | `#toast` |
@@ -217,8 +217,8 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 ### b3 接手時要先讀的
 
 1. G-01、G-03、G-28、G-33、G-34 已有裁定，不要重開；G-37～G-45 的待決問題等維護者。
-2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:887`、`:3751`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2425`、`:2478`，`annotation-list.html:2197`）。
-3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4804`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
+2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:911`、`:3806`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2463`、`:2533`，`annotation-list.html:2197`）。
+3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4868`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
 4. **別批的使用關係要保留**（鐵律 5）。
 
 ### b3 的成果

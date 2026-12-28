@@ -283,7 +283,7 @@ function fullView(taskId: string, role: "annotator" | "reviewer"): string {
   return listAddress({
     taskId,
     role,
-    more: "&annotator_id=a-1&reviewer_id=r-1&status=pending&q=%E5%AE%A2%E6%9C%8D&page=2",
+    more: "&annotator_id=a-1&reviewer_id=r-1&status=pending&q=%E7%AF%84%E4%BE%8B&page=2",
   });
 }
 

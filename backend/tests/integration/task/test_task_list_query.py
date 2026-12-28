@@ -285,3 +285,34 @@ async def test_a_keyword_longer_than_200_characters_is_rejected(
 
     assert [(e["location"], e["field"]) for e in body["errors"]] == [("query", "keyword")]
     assert (await list_tasks(member, keyword=f"  {'a' * 200}  ")).status_code == 200
+
+
+@pytest.mark.parametrize("sort", ["status.asc", "task_name", "TASK_NAME.ASC", ""])
+async def test_an_order_outside_the_list_is_rejected(
+    client: httpx.AsyncClient, account_db: AsyncSession, sort: str
+) -> None:
+    """Scenario: 名單以外的排序被拒絕."""
+    member = await sign_in(client, account_db, "a@example.com")
+
+    body = assert_error(await list_tasks(member, sort=sort), 422, "VALIDATION_FAILED")
+
+    assert [(e["location"], e["field"], e["code"]) for e in body["errors"]] == [
+        ("query", "sort", "literal_error")
+    ]
+
+
+async def test_the_four_orders_are_taken_and_the_newest_update_is_the_default(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    await _tasks(
+        account_db,
+        ("One", "draft", ["single_label"]),
+        ("Two", "draft", ["single_label"]),
+        ("Three", "completed", ["single_label"]),
+    )
+    admin = await _admin(client, account_db)
+
+    for sort in ("task_name.asc", "task_name.desc", "updated_at.asc", "updated_at.desc"):
+        assert len(item_ids(await list_tasks(admin, sort=sort))) == 3
+    by_default = item_ids(await list_tasks(admin))
+    assert by_default == item_ids(await list_tasks(admin, sort="updated_at.desc"))

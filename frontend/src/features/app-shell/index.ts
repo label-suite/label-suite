@@ -41,6 +41,7 @@ export {
   type OpenOutcome,
 } from "./workspace-tabs/open-tab";
 export {
+  ownsEntry,
   pageStays,
   reconcileLocation,
   type NavigationKind,

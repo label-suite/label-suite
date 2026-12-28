@@ -5,10 +5,11 @@ import { Separator } from "@/components/ui/separator";
 
 import type { Announce } from "./announcement";
 import type { ControlHeadingLevel } from "./control-heading";
+import type { DialogueWords } from "./dialogue-sources";
 import { shortened } from "./overlap-refusal";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple } from "./relation-triples";
-import { type SourceItem, textAt } from "./source-text";
+import { type SourceItem, textAt, turnNumbersOf } from "./source-text";
 import { SpanSources } from "./span-sources";
 import { SPAN_CONTROL } from "./finger-selection";
 
@@ -46,6 +47,8 @@ export interface RelationControlProps {
   onAnnounce?: Announce;
   /** Only to be looked at: it can be read and selected, and nothing can be changed. */
   readOnly?: boolean;
+  /** The texts are the turns of a dialogue, and what the page says in it. */
+  dialogue?: DialogueWords;
 }
 
 /**
@@ -70,6 +73,7 @@ export function RelationControl({
   duplicateMessage,
   onAnnounce,
   readOnly,
+  dialogue,
 }: RelationControlProps) {
   const { t } = useTranslation("answerControls");
   const [selection, setSelection] = useState<TextSlot | null>(null);
@@ -89,6 +93,8 @@ export function RelationControl({
         }}
         omitted={omitted}
         readOnly={readOnly}
+        dialogue={dialogue}
+        saysSelection
       />
       {notes}
       {ruled ? <Separator /> : null}
@@ -98,6 +104,7 @@ export function RelationControl({
         triples={triples}
         onTriples={onTriples}
         itemNames={items.map((item) => item.name)}
+        turnNumbers={turnNumbersOf(items)}
         selection={selection}
         resolve={(selected) => entityAt(entities, selected)}
         refusal={t("notEntity")}

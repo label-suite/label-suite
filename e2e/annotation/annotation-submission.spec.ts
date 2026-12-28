@@ -167,7 +167,9 @@ test("整條路: she answers, saves, closes the browser, comes back, changes it,
     await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     const rows = listTable(again.page).locator("tbody tr");
     await expect(rows).toHaveCount(3);
-    await expect(rows.getByText("已送出", { exact: true })).toHaveCount(3);
+    // The state and, beside it, her last action.
+    await expect(rows.locator("[data-status=submitted]")).toHaveText(Array(3).fill("已送出"));
+    await expect(rows.getByTestId("list-summary-last-action")).toHaveText(Array(3).fill("已送出"));
     await expectTitles(again.page, ["儀表板", "標記清單"]);
     expect(await readTaskCard(again.page, context)).toMatchObject({
       workStats: { completionRate: 100, submittedToday: 3, allSubmitted: true },
@@ -300,7 +302,7 @@ test("[04-02-S171] 全部提交後返回清單，狀態都在: the last of her f
   const own = await fiveItems(browser, page);
   const context = { taskId: own.task.id };
   await doWork(own.page, context, 4);
-  const more = viewOf(own, "&status=submitted&q=%E5%8F%A5&limit=50&page=1");
+  const more = viewOf(own, "&status=submitted&q=%E7%AF%84%E4%BE%8B&limit=50&page=1");
   await openToAnswer(own.page, workspaceAddress({ ...context, more }, idAt(own.items, 5)));
   await choose(own.page, LABELS.first);
   await submitButton(own.page).click();
@@ -312,7 +314,7 @@ test("[04-02-S171] 全部提交後返回清單，狀態都在: the last of her f
     annotator_id: own.team.annotators[0]!.id,
     reviewer_id: own.team.reviewer.id,
     status: "submitted",
-    q: "句",
+    q: "範例",
     limit: "50",
   });
   expect(query.has("sample_id")).toBe(false);
@@ -328,7 +330,7 @@ test("[04-02-S172] 返回清單時狀態都在: the second page, a filter and a 
   const person = await signedInPerson(browser, made.team.annotators[0]!);
   const context = { taskId: made.task.id };
   await doWork(person.page, context, 21);
-  const more = viewOf(made, "&status=submitted&q=%E5%8F%A5&page=2");
+  const more = viewOf(made, "&status=submitted&q=%E7%AF%84%E4%BE%8B&page=2");
   const items = await readOwnItems(person.page, context);
   await openToAnswer(person.page, workspaceAddress({ ...context, more }, idAt(items, 22)));
   await choose(person.page, LABELS.first);
@@ -338,7 +340,7 @@ test("[04-02-S172] 返回清單時狀態都在: the second page, a filter and a 
   await expect(pageBar(person.page).getByText("共 22 筆 · 第 2 / 2 頁")).toBeVisible();
   const rows = listTable(person.page).locator("tbody tr");
   await expect(rows).toHaveCount(2);
-  await expect(rows.last().getByText("已送出", { exact: true })).toBeVisible();
+  await expect(rows.last().locator("[data-status=submitted]")).toHaveText("已送出");
 });
 
 test("[04-02-S288] 側欄返回不必另外轉發: the filter and the search are still there after a draft", async ({
@@ -346,7 +348,7 @@ test("[04-02-S288] 側欄返回不必另外轉發: the filter and the search are
   page,
 }) => {
   const own = await fiveItems(browser, page);
-  const context = { taskId: own.task.id, more: "&status=pending&q=%E5%8F%A5" };
+  const context = { taskId: own.task.id, more: "&status=pending&q=%E7%AF%84%E4%BE%8B" };
   await openAnnotationList(own.page, listAddress(context));
   await listTable(own.page)
     .locator(`a[href*="sample_id=${idAt(own.items, 1)}&"]`)

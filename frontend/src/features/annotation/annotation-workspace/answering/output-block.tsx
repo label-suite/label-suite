@@ -5,7 +5,6 @@ import { snapSetting } from "@/components/answer-controls/answer-settings";
 import { BypassRegion, type BypassTickState } from "@/components/answer-controls/bypass-region";
 import { BypassTick } from "@/components/answer-controls/bypass-tick";
 import { EntityRelationControl } from "@/components/answer-controls/entity-relation-control";
-import { PrefillErrorList } from "@/components/answer-controls/prefill-error-list";
 import { sameValue } from "@/lib/same-value";
 import { cn } from "@/lib/utils";
 
@@ -13,13 +12,17 @@ import { MissingContent } from "../missing-content";
 import { countText } from "../numbers";
 import type { OutputFault } from "../submission/answer-faults";
 import { BypassReason } from "../submission/bypass-reason";
-import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
-import { placedSpans, withPlaced } from "./answer-values";
-import { controlOf, isOpen } from "./output-controls";
+import { isMarkable, type AnswerItem, type OutputType } from "./answer-blocks";
+import { BlockNotes } from "./block-notes";
+import { KeptMarks } from "./kept-marks";
+import { controlOf } from "./output-controls";
+import type { AnswerValue } from "./answer-values";
 import { labelsFor, mayOverlap, relationTypesFor } from "./output-rules";
-import { skippedText } from "./prefill-notes";
+import { undrawnMarks } from "./undrawn-marks";
+import { UnmarkableItem, UnmarkableUnified } from "./unmarkable-item";
 import { useControlWords } from "./use-control-words";
 import type { ItemAnswer, OutputAnswer } from "./use-item-answer";
+import { useSources } from "./use-sources";
 
 /** What every block needs besides its output type. */
 interface BlockProps {
@@ -42,14 +45,6 @@ function answerOf({ outputs }: ItemAnswer, { key }: OutputType): OutputAnswer {
   const found = outputs.find((each) => each.key === key);
   if (found === undefined) throw new Error("an output type without an answer");
   return found;
-}
-
-/** Props of {@link SkippedNotes}. */
-interface SkippedNotesProps {
-  /** The answers of the block's output types. */
-  answers: readonly OutputAnswer[];
-  /** The item. */
-  item: AnswerItem;
 }
 
 /** Props of {@link MarkedBlock}. */
@@ -110,13 +105,6 @@ function MarkedBlock({ name, faults, children }: MarkedBlockProps) {
       )}
     </Tag>
   );
-}
-
-/** The pre-annotations left out for their places, said once under the text. */
-function SkippedNotes({ answers, item }: SkippedNotesProps) {
-  const { t } = useTranslation("annotationWorkspace");
-  const skipped = answers.flatMap(({ prefilled, start }) => (prefilled ? start.skipped : []));
-  return <PrefillErrorList sentences={skipped.map((each) => skippedText(each, item.names, t))} />;
 }
 
 /**
@@ -210,33 +198,15 @@ export const OutputBlock = memo(
     const fault = faults?.get(output.key);
     const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
     const id = useId();
-    const { Control, disablesItself = false } = controlOf(output);
+    const { Control, disablesItself = false, marksText = false } = controlOf(output);
     const own = answerOf(answer, output);
-    const open = isOpen(output, item);
     const tick = tickOf(`${id}-area`, own, answer);
 
-    let body: ReactNode = (
-      <p className="text-(length:--text-caption) text-muted-foreground">{t("answer.notInTalk")}</p>
-    );
-    if (open) {
-      body = (
-        <BypassRegion tick={tick} wrap={!disablesItself} readOnly={readOnly}>
-          <Control
-            output={output}
-            item={item}
-            answer={own}
-            onChange={(value) => {
-              answer.change(output.key, value);
-            }}
-            questionShown={questionShown}
-            announced={announced}
-            announce={announce}
-            notes={<SkippedNotes answers={[own]} item={item} />}
-            readOnly={readOnly}
-          />
-        </BypassRegion>
-      );
-    }
+    const onChange = (value: AnswerValue) => {
+      answer.change(output.key, value);
+    };
+    const notes = <BlockNotes answers={[own]} item={item} />;
+    const common = { output, item, answer: own, onChange, readOnly };
     return (
       <MarkedBlock name={output.name} faults={fault === undefined ? [] : [fault]}>
         {output.showsPreviewTitle ? (
@@ -244,8 +214,23 @@ export const OutputBlock = memo(
             {output.name}
           </h2>
         ) : null}
-        {body}
-        {open && output.allowsBypass ? (
+        <BypassRegion tick={tick} wrap={!disablesItself} readOnly={readOnly}>
+          {marksText && !isMarkable(item) ? (
+            <UnmarkableItem item={item} announced={announced} readOnly={readOnly}>
+              {notes}
+              <KeptMarks {...{ output, own, answer, item, announce, readOnly }} />
+            </UnmarkableItem>
+          ) : (
+            <Control
+              {...common}
+              questionShown={questionShown}
+              announced={announced}
+              announce={announce}
+              notes={notes}
+            />
+          )}
+        </BypassRegion>
+        {output.allowsBypass ? (
           <BypassTick
             ruled={false}
             label={t("bypass.label", { ns: "answerControls" })}
@@ -275,6 +260,7 @@ export const UnifiedBlock = memo(
   function UnifiedBlock(props: UnifiedBlockProps) {
     const { entity, relation, item, answer, announced, announce, faults, readOnly } = props;
     const words = useControlWords(announce);
+    const sources = useSources(item);
     const { t, i18n } = useTranslation("annotationWorkspace");
     const id = useId();
     const entities = answerOf(answer, entity);
@@ -292,46 +278,56 @@ export const UnifiedBlock = memo(
       tick: tickOf(`${id}-${name}`, own, answer, follower),
       allowsBypass: output.allowsBypass,
     });
+    const notes = <BlockNotes answers={[entities, triples]} item={item} />;
+    const parts = {
+      entity: part(entity, entities, "entities", relation.key),
+      linkedNote: withheld ? linked : undefined,
+      relation: part(relation, triples, "relations"),
+    };
     return (
       <MarkedBlock faults={[entity, relation].flatMap(({ key }) => faults?.get(key) ?? [])}>
-        <EntityRelationControl
-          {...words}
-          touchSettle
-          readOnly={readOnly}
-          refuseOverlap={!mayOverlap(entity)}
-          framed={false}
-          headingLevel={3}
-          items={sourcesOf(item)}
-          labels={labelsFor(entity)}
-          entities={placedSpans(marked)}
-          onEntities={(spans) => {
-            answer.change(entity.key, withPlaced(marked, spans));
-          }}
-          types={relationTypesFor(relation)}
-          triples={triples.value.triples}
-          onTriples={(next) => {
-            answer.change(relation.key, { kind: "triples", triples: next });
-          }}
-          snap={snapSetting(entity.fields, entity.settings)}
-          locale={i18n.language}
-          omitted={<MissingContent fields={item.missing} announced={announced} />}
-          notes={<SkippedNotes answers={[entities, triples]} item={item} />}
-          entity={part(entity, entities, "entities", relation.key)}
-          linkedNote={withheld ? linked : undefined}
-          relation={part(relation, triples, "relations")}
-        />
-        <ReasonOf
-          own={entities}
-          answer={answer}
-          fault={faults?.get(entity.key)}
-          readOnly={readOnly}
-        />
-        <ReasonOf
-          own={triples}
-          answer={answer}
-          fault={faults?.get(relation.key)}
-          readOnly={readOnly}
-        />
+        {isMarkable(item) ? (
+          <EntityRelationControl
+            {...words}
+            {...parts}
+            touchSettle
+            readOnly={readOnly}
+            refuseOverlap={!mayOverlap(entity)}
+            framed={false}
+            headingLevel={3}
+            {...sources}
+            labels={labelsFor(entity)}
+            entities={marked.spans}
+            drawn={undrawnMarks(marked.spans, item).drawn}
+            onEntities={(spans) => {
+              answer.change(entity.key, { kind: "spans", spans });
+            }}
+            types={relationTypesFor(relation)}
+            triples={triples.value.triples}
+            onTriples={(next) => {
+              answer.change(relation.key, { kind: "triples", triples: next });
+            }}
+            snap={snapSetting(entity.fields, entity.settings)}
+            locale={i18n.language}
+            omitted={<MissingContent fields={item.missing} announced={announced} />}
+            notes={notes}
+          />
+        ) : (
+          <UnmarkableUnified {...parts} item={item} announced={announced} readOnly={readOnly}>
+            {notes}
+            <KeptMarks {...{ answer, item, announce, readOnly }} output={entity} own={entities} />
+            <KeptMarks {...{ answer, item, announce, readOnly }} output={relation} own={triples} />
+          </UnmarkableUnified>
+        )}
+        {[entities, triples].map((own) => (
+          <ReasonOf
+            key={own.key}
+            own={own}
+            answer={answer}
+            fault={faults?.get(own.key)}
+            readOnly={readOnly}
+          />
+        ))}
       </MarkedBlock>
     );
   },

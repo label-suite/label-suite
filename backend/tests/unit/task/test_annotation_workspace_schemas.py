@@ -19,7 +19,10 @@ from app.modules.task.schemas import (
     AnnotationWorkspaceOutputTypeData,
     AnnotationWorkspacePrefillData,
     AnnotationWorkspaceSettingData,
+    GuidelineConfirmationData,
+    GuidelineFileData,
     ItemFieldData,
+    ItemTurnData,
     TaskDimensionKeys,
 )
 from app.modules.task.schemas.annotation_prefills import (
@@ -40,7 +43,12 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
         "submittedCount": False,
         "guidelineText": False,
         "currentItem": True,
+        "guidelineId": True,
+        "guidelineFiles": False,
+        "guidelineConfirmationRequired": False,
     },
+    GuidelineConfirmationData: {"guidelineConfirmationRequired": False},
+    GuidelineFileData: {"index": False, "fileName": False, "mediaType": False},
     AnnotationWorkspaceOutputTypeData: {
         "key": False,
         "name": False,
@@ -82,8 +90,15 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
     },
     AnnotationWorkspacePrefillData: {"outputType": False, "value": False},
     PrefillPositionData: {"segment": True, "start": False, "end": False},
-    PrefillSpanData: {"segment": True, "start": False, "end": False, "label": False},
-    PrefillPartData: {"text": False, "position": True},
+    PrefillSpanData: {
+        "label": False,
+        "text": True,
+        "segment": True,
+        "utterance": True,
+        "start": True,
+        "end": True,
+    },
+    PrefillPartData: {"text": False, "position": True, "utterance": True},
     PrefillTripleData: {
         "first": False,
         "relation": False,
@@ -95,7 +110,14 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
         each: {"shape": False, "value": False}
         for each in typing.get_args(typing.get_args(PrefillValue)[0])
     },
-    ItemFieldData: {"name": False, "role": False, "format": False, "text": False},
+    ItemFieldData: {
+        "name": False,
+        "role": False,
+        "format": False,
+        "text": False,
+        "turns": True,
+    },
+    ItemTurnData: {"text": False, "speaker": True, "number": False, "replyTo": True},
 }
 """Every field and whether it can be null (api-contract.md)."""
 

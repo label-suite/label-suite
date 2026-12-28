@@ -52,6 +52,19 @@
     "status": {
       "submitted": "已送出",
       "saved": "已儲存"
+    },
+    "historyActions": {
+      "draft_saved": "已存草稿",
+      "submitted": "已送出",
+      "modified": "審核修正",
+      "accepted": "審核通過",
+      "adjudicated": "仲裁定案",
+      "exception_resolved": "例外收尾",
+      "excluded": "已排除",
+      "rejected": "審核退回"
+    },
+    "reviewDecisions": {
+      "bypassed": "無法裁決"
     }
   }
 }

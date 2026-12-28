@@ -42,12 +42,15 @@ from tests.support.frozen_settings import default_fragments
 from tests.support.large_contents import (
     LINKS,
     RELATIONS,
+    TALK_THREAD,
+    dialogue_contents,
     facts_of,
     large_contents,
     triples_content,
 )
 from tests.support.large_records import WHEN, add_large_records, all_but, write_rows
 from tests.support.public_items import store_public_text
+from tests.support.search_texts import prepare_search_texts
 from tests.support.trial_rounds import add_official_run, add_trial_round
 from tests.support.volume_cases import CASES, Case
 
@@ -61,6 +64,7 @@ __all__ = [
 _DIGEST = "0" * 64
 _EVERY = 100
 """How many items there are to each one of a share of its own."""
+_TEXT = "made-up text " * 20
 
 
 @dataclass(frozen=True)
@@ -78,12 +82,12 @@ class LargeTask:
     items: Sequence[uuid.UUID]
 
 
-def is_own(place: int) -> bool:
-    """Whether a share of one in a hundred has the item at ``place``, from 0.
+def is_own(place: int, every: int = _EVERY) -> bool:
+    """Whether a share of one in ``every`` has the item at ``place``, from 0.
 
-    Which one of each hundred moves on, so that the share is worked on like the whole run.
+    Which one of each ``every`` moves on, so that the share is worked on like the whole run.
     """
-    return place % _EVERY == place // _EVERY % 10
+    return place % every == place // every % 10
 
 
 @dataclass(frozen=True)
@@ -98,11 +102,12 @@ class _Slots:
     holders: Sequence[uuid.UUID]
     stand_in: uuid.UUID | None = None
     """Who holds the first slot of the items that ``is_own`` leaves out; ``None`` for nobody."""
+    every: int = _EVERY
 
     def __iter__(self) -> Iterator[tuple[uuid.UUID, uuid.UUID, int, uuid.UUID]]:
         for place, item in enumerate(self.items):
             first = self.holders[0]
-            if self.stand_in is not None and not is_own(place):
+            if self.stand_in is not None and not is_own(place, self.every):
                 first = self.stand_in
             for number, holder in enumerate((first, *self.holders[1:]), start=1):
                 digest = hashlib.sha256(self.run_id.bytes + item.bytes + bytes([number])).digest()
@@ -115,6 +120,7 @@ async def _dataset(
     items: Sequence[uuid.UUID],
     contents: Iterable[str],
     columns: Sequence[str],
+    text: str = _TEXT,
 ) -> uuid.UUID:
     """Write one sealed version of one file with these items and public columns."""
     more: dict[str, Any] = {name: [] for name in columns if name == LINKS}
@@ -130,6 +136,7 @@ async def _dataset(
             state="draft",
             digest_salt="a" * 64,
             created_at=WHEN,
+            imported_by_user_id=user_id,
         )
     )
     await db.execute(
@@ -172,7 +179,7 @@ async def _dataset(
                 "id": item,
                 "dataset_import_batch_id": batch_id,
                 "source_row_no": row,
-                "public_payload": {"id": f"ITEM-{row}", "text": "made-up text " * 20, **more},
+                "public_payload": {"id": f"ITEM-{row}", "text": text, **more},
                 "created_at": WHEN,
             }
             for row, item in enumerate(items, start=1)
@@ -196,6 +203,9 @@ async def add_large_task(
     contents: Iterable[str] = (),
     prefilled: bool = False,
     shown: bool = False,
+    text: str = _TEXT,
+    talks: bool = False,
+    searchable: bool = True,
 ) -> LargeTask:
     """Write and commit a task of ``items`` items that ``user_id`` annotates.
 
@@ -206,9 +216,14 @@ async def add_large_task(
         contents: The public halves of the first ones, as JSON; a short text for the others.
         prefilled: Whether every item has a list of triples its answers start with.
         shown: Whether those are a reference in the question and a declared source.
+        text: The text of every item that ``contents`` does not give.
+        talks: Whether its text is a dialogue whose turns are marked.
+        searchable: Whether its search texts are prepared, as publishing does.
     """
     roles = {"text": "input"} | ({LINKS: "evidence" if shown else "output"} if prefilled else {})
     outputs = [RELATIONS] if prefilled else list(DEFAULT_CONFIG["outputs"])
+    if talks:
+        outputs = ["sequence_tagging"]
     task = await add_task(
         db,
         created_by=user_id,
@@ -220,14 +235,17 @@ async def add_large_task(
             "output_configs": default_fragments(*outputs),
             "field_role_map": roles,
             **({"prefill_fields": {RELATIONS: LINKS}} if shown else {}),
+            **({"thread_field_map": TALK_THREAD} if talks else {}),
         },
     )
     member = await add_membership(db, task_id=task.id, user_id=user_id)
     ids = [uuid.uuid4() for _ in range(items)]
     columns = ["id", "text", *([LINKS] if prefilled else [])]
-    version_id = await _dataset(db, user_id, ids, contents, columns)
+    version_id = await _dataset(db, user_id, ids, contents, columns, text)
     await db.execute(update(Task).where(Task.id == task.id).values(dataset_version_id=version_id))
     await db.commit()
+    if searchable:
+        await prepare_search_texts(db, task.id)
     return LargeTask(task.id, member.id, ids)
 
 
@@ -250,7 +268,7 @@ async def add_large_run(
         official: Whether it is the official run, after a dry run of its own; the task moves on.
         others: The accounts who hold the other slots; ``per_item - 1`` of them, and one more
             with ``mine``.
-        mine: How many items the measured annotator holds instead, one of every hundred; the
+        mine: How many items the measured annotator holds instead, spread evenly; the
             last of ``others`` holds those slots.
         records: Whether they have worked on it, see ``add_large_records``.
 
@@ -267,9 +285,10 @@ async def add_large_run(
     for user_id in others[: per_item - 1]:
         holders.append((await add_membership(db, task_id=task.task_id, user_id=user_id)).id)
     assert len(holders) == per_item
-    stand_in = None
+    stand_in, every = None, _EVERY
     if mine is not None:
-        assert mine * _EVERY == len(task.items)
+        every, rest = divmod(len(task.items), mine)
+        assert every >= 10 and rest == 0
         stand_in = (await add_membership(db, task_id=task.task_id, user_id=others[-1])).id
     await write_rows(
         db,
@@ -287,7 +306,7 @@ async def add_large_run(
     await db.execute(
         update(TaskRun).where(TaskRun.id == row.run_id).values(item_count=len(task.items))
     )
-    slots = _Slots(row.run_id, task.items, holders, stand_in)
+    slots = _Slots(row.run_id, task.items, holders, stand_in, every)
     await write_rows(
         db,
         TaskAnnotationAssignment,
@@ -311,6 +330,15 @@ async def add_large_run(
     return row.run_id
 
 
+def _contents_of(case: Case) -> Iterable[str]:
+    """Return the public halves the first items of a case have."""
+    if case.large:
+        return large_contents()
+    if case.talks:
+        return dialogue_contents()
+    return (triples_content(),) if case.prefilled else ()
+
+
 async def _load(case: Case | None, email: str) -> list[str]:
     """Write a case for the account with ``email``, or the records of what is there already."""
     engine = create_engine(DatabaseSettings())
@@ -330,16 +358,14 @@ async def _load(case: Case | None, email: str) -> list[str]:
             ]
             made: list[str] = []
             for _ in range(case.tasks):
-                contents: Iterable[str] = large_contents() if case.large else ()
-                if case.prefilled:
-                    contents = (triples_content(),)
                 task = await add_large_task(
                     db,
                     user_id,
                     items=case.items,
-                    contents=contents,
+                    contents=_contents_of(case),
                     prefilled=case.prefilled,
                     shown=case.shown,
+                    talks=case.talks,
                 )
                 run_id = await add_large_run(
                     db,
@@ -356,8 +382,8 @@ async def _load(case: Case | None, email: str) -> list[str]:
                 if case.mine is not None:
                     own = [item for place, item in enumerate(task.items) if is_own(place)]
                     made.append(str(own[-1]))
-                if case.large or case.prefilled:
-                    made += [str(item) for item in task.items[:3]]
+                if case.large or case.prefilled or case.talks:
+                    made += [str(item) for item in task.items[:4]]
             return made
     finally:
         await engine.dispose()

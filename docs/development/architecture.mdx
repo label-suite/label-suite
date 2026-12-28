@@ -297,7 +297,7 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 | 結果保留 | result backend 留 24 小時 |
 | 收工寬限 | `worker` 的 `stop_grace_period` 大於 300 秒（`backend` 不適用這個值，見 [§部署與維運](#部署與維運)）；Celery 維持 warm shutdown，不設 `task_acks_late` |
 
-`worker` 與 `backend` 共用同一個 image，所以 NLP 評估套件（`krippendorff`、`seqeval`、`scipy`）要宣告在 `pyproject.toml` 裡。
+`worker` 與 `backend` 共用同一個 image，worker 用到的套件要宣告在 `pyproject.toml` 裡。試標 IAA 的算法只用標準函式庫，見[後端模組 §試標 IAA 計算](../diagrams/architecture/backend-modules.mdx#試標-iaa-計算)。
 
 重試三次代表寫結果那一步會跑不只一次：背景計算的結果表要有「一份輸入最多一份結果」的唯一鍵，寫入用各 dialect 的 `on_conflict` 做 upsert，不先刪後寫（[ADR-003 的 D10](adr/003-backend-architecture.mdx#d10-背景計算的結果寫入做成冪等)）。
 :::
@@ -433,6 +433,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | 寄信 | Resend，以 `httpx` 呼叫它的 HTTP API；`RESEND_API_KEY` 與 `MAIL_FROM`（寄件人）一起設或都不設，只設一個時後端與 worker 拒絕啟動，所以已設 `RESEND_API_KEY` 的部署升級前要補 `MAIL_FROM`。設定了寄信服務時 `PUBLIC_BASE_URL`（信中連結的對外網址，`http`／`https` 加主機，可帶埠與路徑前綴，不帶查詢字串與 fragment）必填，缺少時後端拒絕啟動，所以已設寄信服務的部署升級前也要補它；它只傳給後端，連結在 API 組好，worker 只寄組好的信。`RESEND_API_BASE_URL` 把寄信服務的位址換成收信替身，只限非正式層（本機開發與 e2e）：設了 `DATABASE_URL` 時有值就讓後端與 worker 拒絕啟動，兩份編排檔都不傳，寄信紀錄也不寫這個位址。兩條寄法與共用流程見 [§寄信的共用流程](#寄信的共用流程)。沒有設定寄信服務時把設定密碼連結印在伺服器 log，由部署者轉給使用者，所以 Lite 層的 log 視為敏感，畫面要讓管理員知道信沒有寄出去（條文見[規格 06-01](../specs/06-admin/01-user-management.mdx#已確認決議) Q9–Q11）。沒設 key 時也關閉自行註冊：註冊頁與註冊的送出都拒絕，Lite 部署只能由系統管理員邀請（條文見[規格 01-02](../specs/01-account/02-register.mdx#已確認決議) Q10）。沒設 key 時也不開放自行換 Email：個人設定的「變更」不可點，要換請系統管理員改（條文見[規格 01-04](../specs/01-account/04-profile.mdx#已確認決議) Q21）。設定了寄信服務但寄不出不屬於「沒有設定」，不印連結，由呼叫端回報 |
 | 監控 | Prometheus、Grafana、Sentry 本期不做，與 PRD「研究原型、不是生產規模服務」的定位一致；代價是出錯時只能看 log，沒有告警 |
 | 備援 | 只做正式層：每日一次 `pg_dump -Fc`，寫到獨立的 backups volume，滾動保留 7 份。Lite 層不做自動備援：資料在具名 volume `label-suite-data`（掛在 `/app/data`），停掉服務再用 `docker compose cp` 把 `backend` 服務的 `/app/data` 複製出來，或在執行中用 `sqlite3 <db> "VACUUM INTO '<path>'"` 取一致副本 —— **不要在服務執行中直接複製檔案，會得到壞檔**。**備份只放在主資料碟上不足以災難復原，異地複製是部署者的責任**；備份檔含測試集答案與個資，存取控制比照原資料庫。為什麼這樣選見 [ADR-008 的 D9](adr/008-deployment-and-operations.mdx#d9-資料備援只做正式層備份產出到獨立-volume) |
+| 匯出檔 | 任務匯出的原檔放在 `label-suite-uploads` volume 的 `task-export` 底下，可以下載 30 日，之後由每日工作 `clean_up_task_exports` 刪掉。**空間**要留得下 30 日內全部匯出檔的大小：單檔最多 1 GB，沒有每個任務的總量上限。**備份**：正式層每日自動的 `pg_dump` 只有資料庫，沒有這些檔案；升級前的[完整備份](workflow/local-development.mdx#備份指令)打包整個 uploads volume，有這些檔案。只用 `pg_dump` 還原時記錄還在，下載會得到「檔案驗證未通過」，把 volume 的檔案放回去就能下載，忘了掛 volume 時也是同一句。**外部的 PostgreSQL** 要自己設 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`（`docker-compose.prod.yml` 已設），否則匯出寫入出錯時，請求人的帳號代號與匯出條件會進它的紀錄 |
 | 停機 | `worker` 的 `stop_grace_period` 要大於單一評分上限 300 秒，不能留在 Compose 預設的 10 秒（實際為 `330s`）；收到 SIGTERM 後不再領新任務，手上的跑完才退。`backend` 只要讓進行中的 HTTP 請求收尾，不是 300 秒等級的工作，`30s` 就夠。`scheduler` 不受 300 秒寬限約束、不設 `stop_grace_period`（Compose 預設 10 秒）：beat 不執行工作，收到 SIGTERM 同步狀態檔就退。見 [ADR-008 的 D10](adr/008-deployment-and-operations.mdx#d10-worker-收到-sigterm-先做完手上的任務) |
 | CI 安全掃描 | job `dependency-audit`：後端 `uv run pip-audit`（任何已知弱點都失敗）、前端 `pnpm audit --prod --audit-level high`。**後端比 high 嚴格**，因為 `pip-audit` 2.10.1 沒有嚴重度旗標。前端不留任何豁免，嚴重度門檻不放寬。job `semgrep`：官方映像 `semgrep/semgrep:1.186.0`，`semgrep --test .semgrep/` 後跑 `semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend/ e2e/` |
 | Compose 最低版本 | **v2.20.0**。`docker compose up --wait` 搭配一次性的 `migrate`（以 `service_completed_successfully` 被依賴）需要；較舊版本會把已結束的一次性容器當成 `--wait` 失敗。`.env.example`、兩份編排檔與 CI `compose` job 的版本檢查用同一個值；下限是保守值，實測在 v5.1.0（本機）與 v5.1.3（CI runner）通過 |
@@ -445,6 +446,17 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 - 健康檢查：看 beat 的存活心跳檔，只代表 beat 活著、不代表每日工作成功；API 的健康檢查不回報 `scheduler`
 - `compose` job 的結構斷言：image 與 `backend` 相同、指令含 `beat`、只依賴 Redis 健康、環境變數恰為上述三個、只有它帶 `DAILY_JOBS_UTC_TIME`、沒有埠與副本、`restart` 與健康檢查間隔、兩層各自的狀態 volume，以及除它之外沒有服務的指令含 `beat` 或 `-B`
 - `compose` job 的執行期檢查：worker 回 `pong` 之後，確認 `scheduler` 的 log 有 `scheduler=enabled`，再以 `docker compose run --rm --no-deps -T backend python -m app.scripts.run_daily_jobs --job daily_heartbeat` 觸發一次，60 秒內 worker 的 log 要出現 `dailyJob=daily_heartbeat outcome=succeeded`（不等真實的觸發時刻）
+:::
+
+:::note{title="退回沒有匯出檔的版本" collapsible}
+建立匯出表的遷移只有在沒有匯出記錄、`task-export` 底下也沒有檔案時才降得下去，否則會停下並說明還有幾筆。只先換回舊版的程式不行：舊版的映像不認得這個遷移，`migrate` 會失敗，後端就不啟動。所以照順序做：
+
+1. 停掉 API 與 worker，之後不會再有新的檔案。
+2. 確認沒有匯出記錄，並清掉儲存裡 `task-export` 底下的東西。有記錄時先決定那些匯出怎麼處理，清掉記錄與檔案之前**留在現在這一版**。
+3. 用**現在這一版**的映像，在掛著 uploads volume 的 `backend` 容器裡降級一版；`migrate` 容器看不到檔案，會停下。
+4. 換回前一版程式。
+
+不想清掉匯出時，還原升級前的備份，見 [本機開發的「回滾」](workflow/local-development.mdx#回滾還原升級前的備份)。
 :::
 
 :::note{title="安全標頭的限制與耦合" collapsible}
@@ -549,6 +561,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 匯出檔放在 uploads volume，不進正式層自動的備份，30 日後刪掉；有匯出時不能只退回舊版程式，因為舊版的映像不認得這個遷移（[§部署與維運](#部署與維運)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-24 | refresh 的 cookie 比登入狀態多留 30 天，token 的效期不變（[§認證與授權](#認證與授權)） | 三個 cookie 與登入狀態同時到期 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等另一個寫入者最多 60 秒（[§資料庫雙層](#資料庫雙層)） | 不開 WAL，大的匯入寫入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 評估後不採用 React Router 的 transitions，維持 `useTransitions={false}`（主 session 依維護者當天的授權決定；理由見 [ADR-005 D7](adr/005-frontend-architecture.mdx#d7-路由更新不用-react-transitions)） | 2026-12-11 先關閉、是否採用另行評估的暫時做法 | [#1042](https://github.com/label-suite/label-suite/issues/1042) |

@@ -1,7 +1,9 @@
 /**
- * Which tabs a caller sees and how the tab row and its panel refer to each
+ * Which tabs a caller sees, which of them have their content, and how the tab row and its panel refer to each
  * other (spec 03-03 §六個分頁 第 1、2 條; ui-design §響應式與 a11y).
  */
+import type * as React from "react";
+
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
 
 import {
@@ -22,6 +24,29 @@ export function taskDetailTabId(tab: TaskDetailTab): string {
 export function visibleTabs(roles: readonly TaskViewerDataRolesItem[]): TaskDetailTab[] {
   const leader = roles.includes("project_leader");
   return TASK_DETAIL_TABS.filter((tab) => leader || tab !== MEMBER_MANAGEMENT_TAB);
+}
+
+/**
+ * The tabs still to come (next-step-links design D5). This is the only list of
+ * them: a tab taken out of it draws its content, and what links to it appears.
+ */
+const NOT_OPEN = [
+  "annotation-progress",
+  "annotation-results",
+  "work-log",
+] as const satisfies readonly TaskDetailTab[];
+
+/** A tab with its content. */
+export type OpenTab = Exclude<TaskDetailTab, (typeof NOT_OPEN)[number]>;
+
+/** Whether `tab` has its content; else it says that it is not open yet. */
+export function isTabOpen(tab: TaskDetailTab): tab is OpenTab {
+  return !NOT_OPEN.some((each) => each === tab);
+}
+
+/** True for a click the browser should handle itself: a modifier or another button. */
+export function opensElsewhere(event: React.MouseEvent): boolean {
+  return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
 
 /**

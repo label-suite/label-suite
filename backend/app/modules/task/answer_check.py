@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from app.modules.task.answer_settings import AnswerRules, OutputRules
 from app.modules.task.answer_values import AnswerProblem, check_answer_payload
+from app.modules.task.item_fields import ItemField
 
 __all__ = [
     "BYPASS_REASON_MAX_LENGTH",
@@ -24,7 +25,9 @@ __all__ = [
     "AnswerErrorCode",
     "AnsweredItem",
     "CheckedAnswer",
+    "Places",
     "SentOutput",
+    "answered_item",
     "check_answer",
 ]
 
@@ -47,9 +50,14 @@ type AnswerErrorCode = Literal[
     "text_mismatch",
     "overlap",
     "input_missing",
-    "not_answerable_yet",
+    "not_markable",
 ]
 """What can be wrong; the meaning of each is in ``api-contract.md`` §``ANNOTATION_INVALID``."""
+
+
+type Places = Literal["text", "segment", "utterance", "none"]
+"""How a place says which text it is in: it does not, there is one; by the part of the pair, from
+0; by the turn of the dialogue, from 1; or nothing can be marked at all."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,16 +65,32 @@ class AnsweredItem:
     """The item as far as an answer is compared with it.
 
     Attributes:
-        texts: The texts of its input fields as the annotator sees them, in order; a segment
-            is the index.
-        is_pair: Whether it is a pair, so that a place says which text it is in.
-        is_conversation: Whether its input is a conversation, in which nothing can be marked
-            yet (#1318).
+        texts: The texts places are in, as the annotator sees them, in order: those of the
+            inputs, or of every turn of a dialogue. None for a dialogue without any text.
+        places: How a place names one of them.
+        is_pair: Whether it is a pair, both sides of which have to be there.
     """
 
     texts: tuple[str, ...] = field(repr=False)
+    places: Places
     is_pair: bool
-    is_conversation: bool
+
+
+def answered_item(fields: Sequence[ItemField], *, is_pair: bool) -> AnsweredItem:
+    """Return the item an answer is compared with, from the fields the annotator sees.
+
+    Args:
+        fields: The question as ``item_fields`` returns it; the references do not count.
+        is_pair: Whether the task's input is a pair.
+    """
+    inputs = [each for each in fields if each.role == "input"]
+    turns = next((each.turns for each in inputs if each.turns is not None), None)
+    if turns is not None:
+        return AnsweredItem(tuple(turn.text for turn in turns), "utterance", is_pair)
+    places: Places = "segment" if is_pair else "text"
+    if any(each.format == "raw_turns" for each in inputs):
+        places = "none"
+    return AnsweredItem(tuple(each.text for each in inputs), places, is_pair)
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,20 +157,32 @@ def _follow(
     return outputs, frozenset(changed)
 
 
+def _named_text(part: Mapping[str, Any], item: AnsweredItem) -> str | None:
+    """Return the text a place is in, or ``None`` when it names none that is there."""
+    if item.places == "utterance":
+        index = part.get("utterance", 0) - 1
+        is_named = "utterance" in part and "segment" not in part
+    else:
+        index = part.get("segment", 0)
+        is_named = "utterance" not in part and ("segment" in part) == (item.places == "segment")
+    return item.texts[index] if is_named and index < len(item.texts) else None
+
+
 def _place_error(part: Mapping[str, Any], item: AnsweredItem) -> AnswerErrorCode | None:
     """Return what is wrong with the place of a piece of text; one without a place is fine.
 
     Words that differ from their place are refused and never corrected: a browser that counted
-    in other units would store other words, and nobody would find out.
+    in other units would store other words, and nobody would find out. Without a place a turn may
+    be named all the same, and then has to be there; the words are not looked for in it.
     """
-    if "utterance" in part:
+    if "start" not in part and "utterance" not in part:
+        return None
+    text = _named_text(part, item)
+    if text is None:
         return "segment_missing"
     if "start" not in part:
         return None
-    segment = part.get("segment")
-    if (segment is not None) != item.is_pair or (segment or 0) >= len(item.texts):
-        return "segment_missing"
-    text, start, end = item.texts[segment or 0], part["start"], part["end"]
+    start, end = part["start"], part["end"]
     if end > len(text):
         return "out_of_text"
     words = part["text"]
@@ -185,7 +221,8 @@ def _span_faults(entries: _Entries, rules: OutputRules, item: AnsweredItem) -> _
         if wrong is not None:
             yield index, wrong
         elif "start" in span:
-            placed.append((span.get("segment", 0), span["start"], index, span["end"]))
+            where = span.get("utterance", span.get("segment", 0))
+            placed.append((where, span["start"], index, span["end"]))
     if not rules.may_overlap:
         yield from _overlaps(placed)
 
@@ -268,13 +305,11 @@ def _output_errors(
     rules: OutputRules | None,
     item: AnsweredItem,
     problems: Sequence[AnswerProblem],
-    *,
-    draft: bool,
 ) -> list[AnswerError]:
     """Return what is wrong with one output: the problems of its shape, then all others."""
     marks = rules is not None and rules.answer.presentation in _MARKS
-    if marks and item.is_conversation and (not draft or _is_begun(output.value)):
-        return [AnswerError(where, "not_answerable_yet")]
+    if marks and item.places == "none" and _is_begun(output.value):
+        return [AnswerError(where, "not_markable")]
     errors = [AnswerError(_as_sent(each.position), each.code) for each in problems]
     unsound = {each.position for each in problems if each.code in _UNSOUND}
     flawed = frozenset(
@@ -347,5 +382,5 @@ def check_answer(
             errors.extend(AnswerError(where, each.code) for each in own if each.position == where)
             continue
         own_rules = rules.outputs.get(output.output_type)
-        errors.extend(_output_errors(where, output, own_rules, item, own, draft=draft))
+        errors.extend(_output_errors(where, output, own_rules, item, own))
     return CheckedAnswer(payload, tuple(dict.fromkeys(errors)))

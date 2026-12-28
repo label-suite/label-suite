@@ -212,6 +212,28 @@ export function markRows(block: Locator): Locator {
   return block.getByRole("listitem").filter({ has: block.page().getByText(/^\(\d+, \d+\)$/) });
 }
 
+/** The rows of a block's list over a dialogue, whether or not a mark says where it is. */
+export function dialogueMarkRows(block: Locator): Locator {
+  return block
+    .getByRole("listitem")
+    .filter({ has: block.page().locator("[style*='--badge-color']") });
+}
+
+/** 「顯示已標實體」 or 「純文字」 of a block over a dialogue. */
+export function viewButton(block: Locator, view: "entities" | "plain"): Locator {
+  return block.getByTestId(`dialogue-view-${view}`);
+}
+
+/** What a dialogue says about the last selection, in sight over its end. */
+export function selectionTray(block: Locator): Locator {
+  return block.getByTestId("dialogue-selection-tray");
+}
+
+/** How many marks of a dialogue are kept without being drawn. */
+export function markNotes(block: Locator): Locator {
+  return block.getByTestId("mark-notes");
+}
+
 /** The rows of a block's list of triples. */
 export function tripleRows(block: Locator): Locator {
   return block.getByTestId("relation-triple-row");
@@ -251,6 +273,29 @@ async function pointOf(text: Locator, position: number): Promise<{ x: number; y:
   }, position);
 }
 
+/**
+ * Brings a text into sight and waits until it stands still: rows a browser has
+ * not drawn yet have a guessed height, so what is below may move once more.
+ */
+export async function standStill(text: Locator): Promise<void> {
+  await text.scrollIntoViewIfNeeded();
+  await text.evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        let last = Number.NaN;
+        let same = 0;
+        const look = () => {
+          const { top } = element.getBoundingClientRect();
+          same = top === last ? same + 1 : 0;
+          last = top;
+          if (same >= 3) resolve();
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+}
+
 /** Drags the mouse from character `start` of `from` to character `end` of `to`. */
 export async function dragBetween(
   from: Locator,
@@ -258,7 +303,7 @@ export async function dragBetween(
   to: Locator,
   end: number,
 ): Promise<void> {
-  await from.scrollIntoViewIfNeeded();
+  await standStill(from);
   const first = await pointOf(from, start);
   const last = await pointOf(to, end);
   const { mouse } = from.page();
@@ -336,6 +381,24 @@ export async function touchOver(
     { from: start, to: end, extend: adjust },
   );
   await held?.();
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await session.detach();
+}
+
+/**
+ * Puts a finger down again on the selection there is, moves its end to
+ * character `end` of another text and lifts it, set by script as in {@link touchOver}.
+ */
+export async function touchInto(text: Locator, end: number): Promise<void> {
+  const point = await pointOf(text, end - 1);
+  const session = await text.page().context().newCDPSession(text.page());
+  const finger = { x: point.x + 2, y: point.y };
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
+  await text.evaluate((element, to) => {
+    const node = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode();
+    if (node === null) throw new Error("the text is empty");
+    window.getSelection()?.extend(node, to);
+  }, end);
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await session.detach();
 }

@@ -31,18 +31,21 @@ UNKNOWN = uuid.UUID(int=1279)
 type Answers = dict[str, str]
 
 _LENGTH = re.compile(r"\('content-length', '\d+'\), ")
+_GUIDELINE = re.compile(r'"guidelineId":"[0-9a-f-]{36}"')
 _REVISION = re.compile(r'"revision":"[0-9a-f]{32}:[0-9a-f-]+:\d+"')
 
 
 def plain(response: httpx.Response, task_id: uuid.UUID) -> str:
     """Return all a response says, with the task, the time and the trace made the same.
 
-    So is the revision of an answer: it names the slot and the record, which are random.
+    So are the revision of an answer, which names the slot and the record, and the guideline's
+    version: they are random.
     """
     body = response.json()
     text = said(response)
     for value in (str(task_id), body["timestamp"], body["traceId"]):
         text = text.replace(value, "-")
+    text = _GUIDELINE.sub('"guidelineId":"-"', text)
     return _REVISION.sub('"revision":"-"', text)
 
 

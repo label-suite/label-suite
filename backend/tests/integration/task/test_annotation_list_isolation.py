@@ -14,20 +14,23 @@ import logging
 import uuid
 from collections.abc import Callable
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.config import Settings
 from app.modules.account.models import User
-from app.modules.task.models import (
-    TaskMembership,
-)
+from app.modules.task.item_summary import RunItem
+from app.modules.task.models import TaskItemSearchText, TaskMembership
 from app.modules.task.repository import AnnotationTaskRepository, AnnotatorShareRepository
-from app.modules.task.service import AnnotatorWorkReader, ShareKey
+from app.modules.task.service import AnnotatorWorkReader, ItemQuery, Search, ShareKey
+from app.modules.task.service.item_search import ItemSearch, Wanted
+from app.modules.task.service.item_texts import ItemTextReader
+from app.modules.task.task_settings_rules import StoredSettings
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import (
@@ -106,6 +109,8 @@ async def test_leading_the_task_as_well_shows_no_more(
 STAGE_ITEMS = 734_173_417
 """How many items the stage says it has; long enough never to be part of an identifier."""
 OTHER_NAME = "CANARY-OTHER-NAME"
+TYPED = "typed-by-the-caller"
+"""What the caller looks for; no response repeats it and no log keeps it."""
 WORK = "CANARY-WORK"
 
 
@@ -168,6 +173,11 @@ async def test_nothing_marked_is_told_or_logged(
     logged = log.getvalue() + "\n".join(f"{r.getMessage()} {r.args}" for r in caplog.records)
     marked = {name: secret for name, secret in secrets.items() if "CANARY" in secret}
     assert found_in(logged, marked, hints=False) == []
+    # The test's own client logs the address it asks; the platform never does.
+    platform = log.getvalue() + "\n".join(
+        f"{r.getMessage()} {r.args}" for r in caplog.records if not r.name.startswith("httpx")
+    )
+    assert TYPED not in told + platform
     assert found_in(await _reprs(db, task.id, me, run.run_id), marked) == []
 
 
@@ -182,7 +192,15 @@ def _questions() -> list[dict[str, Any]]:
                 {"part": ITEMS, "runType": stage, "limit": 1, "offset": offset, **more}
                 for offset in (0, 1, 9)
             ]
-    wrong = ({"status": "test"}, {"split": "test", "runType": "x"}, {"limit": 0}, {})
+            asked += [
+                {"part": ITEMS, "runType": stage, "search": typed, "timeZone": "UTC", **more}
+                for typed in ("public text", "submitted", "1", TYPED)
+            ]
+    searched = {"runType": "dry_run", "search": TYPED}
+    wrong = (
+        *({"status": "test"}, {"split": "test", "runType": "x"}, {"limit": 0}, {}),
+        *(searched, {**searched, "timeZone": TYPED}, {**searched, "search": TYPED * 20}),
+    )
     return [
         *({**each, "locale": locale} for locale in ("en", "zh-TW") for each in asked),
         *({"part": ITEMS, **each} for each in wrong),
@@ -205,5 +223,36 @@ async def _reprs(db: AsyncSession, task_id: uuid.UUID, member: uuid.UUID, run_id
             await AnnotationTaskRepository(db).find(task_id, user_id, "annotator"),
             await AnnotatorShareRepository(db).page(share, None, 100, 0),
             await AnnotatorWorkReader(db).read([share], now=WHEN),
+            await _reprs_of_a_search(db, task_id, share),
         ]
     )
+
+
+async def _reprs_of_a_search(db: AsyncSession, task_id: uuid.UUID, share: ShareKey) -> list[Any]:
+    """Return the objects a search and the summaries go through; the texts have marks in them."""
+    row = await AnnotationTaskRepository(db).find(
+        task_id, await user_id_of(db, "caller@example.com"), "annotator"
+    )
+    assert row is not None
+    zone = ZoneInfo("UTC")
+    wanted = Wanted("canary", zone, "en", state=None)
+    page = await AnnotatorShareRepository(db).page(share, None, 100, 0)
+    found = await ItemSearch(db).find(share, row.config_version_id, wanted, limit=100, offset=0)
+    texts = ItemTextReader(db)
+    config = StoredSettings.from_payload(
+        name="",
+        sampling_value=0,
+        payload={"outputs": [], "field_role_map": {"text": "input"}},
+        agreement_overrides={},
+        reset_setting_keys=(),
+    )
+    listed = [RunItem(each.item_id, each.position) for each in page]
+    return [
+        wanted,
+        Search("canary", zone),
+        ItemQuery("saved", Search("canary", zone)),
+        found.rows,
+        await texts.list_summaries(config, listed, "en", named=False),
+        await texts.search_entries(config, row.dataset_version_id, [each.item_id for each in page]),
+        list(await db.scalars(select(TaskItemSearchText))),
+    ]

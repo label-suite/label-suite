@@ -189,3 +189,43 @@ describe("MarkedSpanList: an item pair", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("the marks of a dialogue in the list", () => {
+  const position = (index: number) => {
+    const row = screen.getAllByRole("listitem")[index];
+    if (row === undefined) throw new Error("no row");
+    return within(row).queryByTestId("span-position")?.textContent ?? null;
+  };
+  const ENTITY = { label: "ORG", text: "台北", color: "var(--data-entity-1)" };
+
+  it("writes the turn's number before the place, and only what is known of it", () => {
+    const onDelete = vi.fn();
+    render(
+      <MarkedSpanList
+        title="已標記實體"
+        spans={[
+          { ...ENTITY, start: 3, end: 15, turn: "0" },
+          { ...ENTITY, turn: "0" },
+          { ...ENTITY, turn: null },
+        ]}
+        onDelete={onDelete}
+      />,
+    );
+    expect([position(0), position(1), position(2)]).toEqual(["(#0: 3, 15)", "(#0)", null]);
+    const [, , last] = screen.getAllByRole("listitem");
+    expect(last?.textContent).toBe("ORG台北刪除");
+    expect(screen.getAllByRole("button", { name: "刪除" })).toHaveLength(3);
+  });
+
+  it("shortens a long number at 96px, whole under the pointer, and never the place", () => {
+    const long = "u".repeat(40);
+    render(
+      <MarkedSpanList title="已標記實體" spans={[{ ...ENTITY, start: 3, end: 15, turn: long }]} />,
+    );
+    const number = screen.getByText(`#${long}`);
+    expect(number).toHaveClass("max-w-24", "truncate");
+    expect(number).toHaveAttribute("title", `#${long}`);
+    expect(screen.getByTestId("span-position")).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(position(0)).toBe(`(#${long}: 3, 15)`);
+  });
+});

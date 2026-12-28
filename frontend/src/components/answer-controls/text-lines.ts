@@ -93,11 +93,16 @@ function nearestIn(text: string, box: BoxOf, at: number, x: number): Omit<Cursor
   return best;
 }
 
-function vertical(text: string, box: BoxOf, cursor: Cursor, direction: 1 | -1): Cursor {
+/** The line the cursor is on, and where up and down aim at. */
+function besideLine(text: string, box: BoxOf, cursor: Cursor) {
   const beside = besideOf(text, cursor);
   const own = box(beside);
   const x = cursor.x ?? (beside < cursor.index ? own?.right : own?.left) ?? 0;
-  const { first, last } = lineOf(text, box, beside);
+  return { x, ...lineOf(text, box, beside) };
+}
+
+function vertical(text: string, box: BoxOf, cursor: Cursor, direction: 1 | -1): Cursor {
+  const { x, first, last } = besideLine(text, box, cursor);
   if (direction === -1) {
     if (first === 0) return { index: 0, upstream: false, x };
     return { ...nearestIn(text, box, previousIndex(text, first), x), x };
@@ -127,6 +132,30 @@ export function moveCursor(text: string, box: BoxOf, cursor: Cursor, key: string
     default:
       return null;
   }
+}
+
+/** The keys that take the cursor from a text to the one above or below it. */
+export type LeavingKey = "ArrowUp" | "ArrowDown";
+
+/** Whether the key is one of them. */
+export function isLeavingKey(key: string): key is LeavingKey {
+  return key === "ArrowUp" || key === "ArrowDown";
+}
+
+/**
+ * Where up on the first line, or down on the last one, aims at in the text
+ * beside; null while there is a line of this text to go to.
+ */
+export function leavesAt(text: string, box: BoxOf, cursor: Cursor, key: LeavingKey): number | null {
+  const { x, first, last } = besideLine(text, box, cursor);
+  const leaves = key === "ArrowUp" ? first === 0 : nextIndex(text, last) >= text.length;
+  return leaves ? x : null;
+}
+
+/** The place nearest to `x` in the line a text is entered on: with down the first, with up the last. */
+export function enterAt(text: string, box: BoxOf, key: LeavingKey, x: number): Cursor {
+  const at = key === "ArrowDown" ? 0 : previousIndex(text, text.length);
+  return { ...nearestIn(text, box, at, x), x };
 }
 
 /** Where the characters of the text in `container` are drawn. */

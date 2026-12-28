@@ -29,6 +29,7 @@ def settings_of(
     thread: Mapping[str, str | None] | None = None,
     order: Sequence[str] | None = None,
     outputs: Sequence[str] = ("made_up_type",),
+    item_names: Sequence[str] = (),
 ) -> StoredSettings:
     """Return settings with these columns; ``order`` is left out when it is ``None``."""
     payload: dict[str, Any] = {
@@ -36,6 +37,7 @@ def settings_of(
         "field_role_map": dict(roles),
         "list_title": title,
         "thread_field_map": None if thread is None else dict(thread),
+        "item_names": list(item_names),
     }
     if order is not None:
         payload["field_order"] = list(order)

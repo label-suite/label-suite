@@ -512,20 +512,32 @@ export function madeUpDataset(payload: DatasetShape): DatasetParts {
   return partsOf(records, rowSource);
 }
 
-/** Sends the create request with its dataset, and an annotators' attachment when given. */
+/** The multipart body of a create request; one field may come several times. */
+export function createForm(
+  payload: Record<string, unknown>,
+  datasetFiles: FilePart,
+  annotatorFiles: readonly FilePart[] = [],
+): FormData {
+  const form = new FormData();
+  form.append("payload", JSON.stringify(payload));
+  const append = (field: string, { name, mimeType, buffer }: FilePart) => {
+    form.append(field, new File([new Uint8Array(buffer)], name, { type: mimeType }));
+  };
+  append("datasetFiles", datasetFiles);
+  for (const file of annotatorFiles) append("annotatorAttachments", file);
+  return form;
+}
+
+/** Sends the create request with its dataset and the annotators' attachments, in order. */
 async function sendTask(
   page: Page,
   payload: TaskPayload,
   { dataset, datasetFiles }: DatasetParts,
-  annotatorFile?: FilePart,
+  annotatorFiles: readonly FilePart[] = [],
 ): Promise<TestTask> {
   const origin = await apiOrigin(page);
   const name = `${payload.name} ${journeyTag()}`;
-  const parts: Record<string, string | FilePart> = {
-    payload: JSON.stringify({ ...payload, name, dataset }),
-    datasetFiles,
-  };
-  if (annotatorFile !== undefined) parts.annotatorAttachments = annotatorFile;
+  const parts = createForm({ ...payload, name, dataset }, datasetFiles, annotatorFiles);
   const response = await page.context().request.post(`${origin}${TASKS_API}`, {
     headers: { "X-CSRF-Token": await csrfOf(page), "Idempotency-Key": randomUUID() },
     multipart: parts,
@@ -540,16 +552,17 @@ async function sendTask(
 /**
  * Creates a draft task from `payload` as the project leader signed in on
  * `page`, through `createTask` with the CSRF header; the name gets the
- * journey's tag. Its dataset is `madeUpDataset(payload)`. `annotatorFile`,
- * when given, is uploaded as the annotators' one guideline attachment, as the
- * last step of New Task sends it. Returns the task's id and full name.
+ * journey's tag. Its dataset is `madeUpDataset(payload)`. `annotatorFiles` are
+ * uploaded as the annotators' guideline attachments, as the last step of New
+ * Task sends them. Returns the task's id and full name.
  */
 export async function createConfiguredTask(
   page: Page,
   payload: TaskPayload,
-  annotatorFile?: FilePart,
+  annotatorFiles: FilePart | readonly FilePart[] = [],
 ): Promise<TestTask> {
-  return sendTask(page, payload, madeUpDataset(payload), annotatorFile);
+  const files = [annotatorFiles].flat();
+  return sendTask(page, payload, madeUpDataset(payload), files);
 }
 
 /**

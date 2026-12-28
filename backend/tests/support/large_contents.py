@@ -10,7 +10,15 @@ from app.modules.dataset.column_facts import ColumnFacts, stored_facts
 from app.modules.dataset.reading_rules import MAX_NESTING, MAX_RECORD_BYTES
 from app.modules.task.item_fields import INDENTED_JSON_MAX_BYTES
 
-__all__ = ["LINKS", "RELATIONS", "facts_of", "large_contents", "triples_content"]
+__all__ = [
+    "LINKS",
+    "RELATIONS",
+    "TALK_THREAD",
+    "dialogue_contents",
+    "facts_of",
+    "large_contents",
+    "triples_content",
+]
 
 LINKS = "links"
 """The column of triples that prefills the task of a case with ``prefilled``."""
@@ -58,3 +66,37 @@ def triples_content() -> str:
     start, triple, end = '{"id":"ITEM-1","text":"t","links":[', '{"e1":"","rel":"","e2":""}', "]}"
     count = (MAX_RECORD_BYTES - len(start) - len(end) + 1) // (len(triple) + 1)
     return start + ",".join([triple] * count) + end
+
+
+TALK_THREAD = {
+    "column": "text",
+    "text": "said",
+    "speaker": "who",
+    "turn_id": "no",
+    "reply_to": None,
+}
+"""The dialogue settings of ``dialogue_contents``."""
+
+
+def dialogue_contents() -> Iterator[str]:
+    """Yield dialogues, each a record the import still takes.
+
+    One of 500 and one of 20,000 turns, whose text begins with the number of its place; then 1 MiB
+    of elements none of which has a text, and the same with a text in the first one.
+    """
+
+    def talk(turns: int) -> str:
+        said = (
+            f'{{"no":{number},"who":"A","said":"t{number:05} made-up word"}}'
+            for number in range(1, turns + 1)
+        )
+        return '{"text":[' + ",".join(said) + "]}"
+
+    def ones(first: str) -> str:
+        start, end = '{"text":[' + first, "]}"
+        return start + ",".join(["1"] * ((MAX_RECORD_BYTES - len(start) - len(end) + 1) // 2)) + end
+
+    yield talk(500)
+    yield talk(20_000)
+    yield ones("")
+    yield ones('{"said":"x"},')

@@ -47,7 +47,9 @@ slots of the run the task is on now (task-lifecycle system-design, test data): t
 as submitted (or, with ``--status draft``, saved) with a made-up answer, optionally only one
 member's and at a given time, and every one not submitted as excluded. ``move-items`` and
 ``exclude-items`` do that to named items of one member (annotation-workspace-open task 8.1): no
-page reassigns or excludes a single item yet.
+page reassigns or excludes a single item yet. ``lose-guideline-file`` takes one file of the
+annotators' instructions out of the private storage and leaves the database as it is
+(annotation-workspace-instructions task 7.1): the platform has no way to lose a file.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -93,16 +95,19 @@ from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.audit import AuditEvent
-from app.core.config import DatabaseSettings, load_settings
+from app.core.config import DatabaseSettings, WorkerSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
 from app.core.permissions import PERMISSION_REGISTRY
 from app.core.tokens import hash_token, new_opaque_token
+from app.core.upload_storage import UploadDeleteOutcome, UploadStorage
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
 from app.modules.dataset.service.source import version_item_ids
+from app.modules.task.guideline_attachments import guideline_scope
 from app.modules.task.models import (
     AnnotationRecord,
+    AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
@@ -594,7 +599,8 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
 
     ``--member`` keeps the slots of one account and ``--item`` those of the named items,
     ``--status draft`` stores them as saved and not submitted, and ``--at`` is the time they
-    were saved or submitted (now by default).
+    were saved or submitted (now by default). A submitted one gets its review unit, as a real
+    submission does, but no reviewer; the next real submission of the run hands it out.
     """
     task = await _task(db, args.task)
     held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
@@ -621,6 +627,15 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
                 submitted_at=now if submitted else None,
             )
         )
+        if submitted:
+            db.add(
+                AnnotationReviewUnit(
+                    assignment_id=slot.id,
+                    task_id=slot.task_id,
+                    run_id=slot.task_run_id,
+                    dataset_item_id=slot.dataset_item_id,
+                )
+            )
     await db.commit()
     return {
         "id": args.task,
@@ -753,6 +768,24 @@ async def _set_pool(db: AsyncSession, args: argparse.Namespace) -> object:
     added = await _use_up_pool(db, task) if args.use_up else 0
     await db.commit()
     return {"id": args.task, "samplingValue": args.sampling_value, "usedUp": added}
+
+
+async def _lose_guideline_file(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Delete one annotators' attachment of the newest guideline version from the storage."""
+    task_id = uuid.UUID(args.task)
+    version = await db.scalar(
+        select(TaskGuidelineVersion)
+        .where(TaskGuidelineVersion.task_id == task_id)
+        .order_by(TaskGuidelineVersion.version_no.desc())
+        .limit(1)
+    )
+    if version is None or args.index >= len(version.annotator_guideline_assets):
+        raise SystemExit(f"no annotators' file {args.index} of that task: {args.task}")
+    asset = version.annotator_guideline_assets[args.index]
+    storage = UploadStorage(load_settings(WorkerSettings).upload_storage_root)
+    if storage.delete(guideline_scope(task_id), asset["object_key"]) != UploadDeleteOutcome.DELETED:
+        raise SystemExit("the file was not there")
+    return {"id": args.task, "lost": asset["filename"]}
 
 
 async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -925,6 +958,17 @@ def _add_named_items(commands: "argparse._SubParsersAction[argparse.ArgumentPars
         named.set_defaults(run=run)
 
 
+def _add_lose_guideline_file(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    lose = commands.add_parser(
+        "lose-guideline-file", help="take one annotators' file out of the storage"
+    )
+    lose.add_argument("--task", required=True, help="the task's id")
+    lose.add_argument("--index", type=int, default=0, help="its place in the list, from 0")
+    lose.set_defaults(run=_lose_guideline_file)
+
+
 def _add_add_old_draft(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     old_draft = commands.add_parser(
         "add-old-draft", help="add a draft without a dataset, its settings readable"
@@ -977,6 +1021,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_add_invitation(commands)
     _add_trial_rounds(commands)
     _add_named_items(commands)
+    _add_lose_guideline_file(commands)
     return parser
 
 

@@ -832,7 +832,7 @@ describe("the annotation workspace", () => {
       his.share = [2, 7];
       his.taskName = "CANARY-任務乙";
       his.fields = (n) => [
-        { name: "text", role: "input", format: "text", text: `乙的題目 ${String(n)}` },
+        { name: "text", role: "input", format: "text", text: `乙的題目 ${String(n)}`, turns: null },
       ];
       if (sees === "nothing of the task") {
         his.access = "notFound";

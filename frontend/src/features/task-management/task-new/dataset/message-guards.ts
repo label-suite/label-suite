@@ -1,12 +1,14 @@
 /**
  * Small type guards shared by the validation of Worker messages
- * (worker-messages.ts, first-record-check.ts): exact object shapes, capped
+ * (worker-messages.ts, first-record-check.ts, title-row-check.ts): exact object shapes, capped
  * strings and lists, counts.
  */
 import { isPlainObject } from "./record-source";
 
 /** How many columns a summary may describe; a wider dataset is unreadable. */
 export const MAX_COLUMNS = 1_000;
+/** How many characters a column name or a path step may have. */
+export const MAX_NAME = 1_000;
 
 /** A plain object with exactly `keys`. */
 export function exact(

@@ -5,10 +5,13 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 import { DRAWER_BOX, DRAWER_CLOSED, DRAWER_HANDLE } from "./dimensions";
-import { TaskGuide, type TaskGuideProps } from "./task-guide";
+import { GuidelineFileList } from "./guideline-file-list";
+import { TaskGuide, type GuidelineContents } from "./task-guide";
 
 /** Props of {@link GuidelineDrawer}. */
-export interface GuidelineDrawerProps extends TaskGuideProps {
+export interface GuidelineDrawerProps {
+  /** The instructions with their files; null while they are read. */
+  guide: GuidelineContents | null;
   /** The drawer is open. */
   open: boolean;
   /** Opens or closes it. */
@@ -64,6 +67,7 @@ export function GuidelineDrawer({ open, onToggle, guide }: GuidelineDrawerProps)
         )}
       >
         <TaskGuide guide={guide} />
+        <GuidelineFileList files={guide?.files ?? []} />
       </div>
     </section>
   );

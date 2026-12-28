@@ -26,16 +26,31 @@ __all__ = [
     "AnnotationWorkspaceItemData",
     "AnnotationWorkspaceOutputTypeData",
     "AnnotationWorkspaceSettingData",
+    "GuidelineFileData",
     "ItemFieldData",
     "ItemFieldFormat",
     "ItemFieldRole",
+    "ItemTurnData",
+    "ServedMediaType",
 ]
 
 ItemFieldRole = Literal["input", "evidence"]
 """What a column shown in a question is used for."""
 
-ItemFieldFormat = Literal["text", "json"]
-"""How the text of a field is written: as it is, or as JSON to read."""
+ItemFieldFormat = Literal["text", "json", "turns", "raw_turns"]
+"""How a field is given: a text as it is, JSON to read, a dialogue turn by turn, or the JSON of a
+list with objects in it that the task's settings do not say how to read. A reference is never one of
+the last two."""
+
+ServedMediaType = Literal[
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "text/markdown",
+    "application/octet-stream",
+]
+"""What an annotator's browser is told a file is; the last one stands for every other type."""
 
 
 class AnnotationWorkspaceCurrentItemData(ResponseModel):
@@ -116,6 +131,21 @@ class AnnotationWorkspaceOutputTypeData(OutputTypeOption):
     answer_rules: AnnotationWorkspaceAnswerRulesData
 
 
+class GuidelineFileData(ResponseModel):
+    """One file of the instructions for annotators.
+
+    Attributes:
+        index: Its place in the group, from 0; it is opened by that.
+        file_name: The original file name, only to be shown.
+        media_type: What it is served as; decides how it is shown. The last one stands for a
+            type that cannot be shown.
+    """
+
+    index: Annotated[int, Field(ge=0)]
+    file_name: str
+    media_type: ServedMediaType
+
+
 class AnnotationWorkspaceData(ResponseModel):
     """The frame of the workspace: the annotator's own part of one stage.
 
@@ -131,6 +161,11 @@ class AnnotationWorkspaceData(ResponseModel):
             when there are none and when the annotator has no item.
         current_item: The item asked for when it is the annotator's own, else their first one;
             ``None`` without any item.
+        guideline_id: Which version the instructions are; sent back when a file is opened or the
+            reading is confirmed. ``None`` when the annotator has no item.
+        guideline_files: The files that belong to the instructions, in upload order.
+        guideline_confirmation_required: Whether the annotator has to confirm having read this
+            version before starting; nothing says why not.
     """
 
     task_name: str
@@ -140,6 +175,9 @@ class AnnotationWorkspaceData(ResponseModel):
     submitted_count: Annotated[int, Field(ge=0)]
     guideline_text: str
     current_item: AnnotationWorkspaceCurrentItemData | None
+    guideline_id: uuid.UUID | None
+    guideline_files: list[GuidelineFileData]
+    guideline_confirmation_required: bool
 
 
 class AnnotationWorkspaceItemData(ResponseModel):
@@ -163,20 +201,40 @@ class AnnotationWorkspaceItemData(ResponseModel):
     speaker_count: int | None
 
 
+class ItemTurnData(ResponseModel):
+    """One turn of a dialogue. Its place in the list, from 1, is what an answer calls it.
+
+    Attributes:
+        text: The whole text; empty when it has none.
+        speaker: Who speaks, or ``None`` when nobody is named.
+        number: The number to show; its place when the data has none. Two turns may have the
+            same one.
+        reply_to: The number of the other turn it answers, or ``None``.
+    """
+
+    text: str
+    speaker: str | None
+    number: str
+    reply_to: str | None
+
+
 class ItemFieldData(ResponseModel):
     """One field of a question.
 
     Attributes:
         name: The column of the dataset.
         role: Whether it is the input or a reference.
-        format: ``json`` for a list or an object, else ``text``.
-        text: The whole value to show as plain text; empty without a value.
+        format: How it is given.
+        text: The whole value to show as plain text; empty without a value and for ``turns``.
+        turns: For ``turns``, every turn in the order of the data, or an empty list when none
+            of them has a text; else ``None``.
     """
 
     name: str
     role: ItemFieldRole
     format: ItemFieldFormat
     text: str
+    turns: list[ItemTurnData] | None
 
 
 class AnnotationWorkspaceItemContentData(ResponseModel):

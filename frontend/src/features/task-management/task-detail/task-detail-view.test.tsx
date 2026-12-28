@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
+import type { TaskDetailData, TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
@@ -29,12 +29,27 @@ import {
   settingsUrl,
 } from "./settings/settings-fixtures.test-helper";
 import { envelope, memberUrl, overviewData } from "./members/member-fixtures.test-helper";
-import { overviewHandler } from "./overview/overview-fixtures.test-helper";
+import {
+  draftOption,
+  draftOverview,
+  overviewHandler,
+  runningOverview,
+  trialProgress,
+  type ConditionChanges,
+} from "./overview/overview-fixtures.test-helper";
 import { TaskDetailView } from "./task-detail-view";
 import type { TaskDetailState } from "./use-task-detail";
+import type { SettingsSection } from "./settings/use-settings-section";
 import type { TaskDetailTab } from "./use-task-detail-params";
+import { takeTabFocus } from "./visible-tabs";
 
 const retryAll = vi.fn();
+
+/** The address of a tab and a section, as the page gives it. */
+function hrefOf(tab: TaskDetailTab, section?: SettingsSection): string {
+  const more = section === undefined ? "" : `&section=${section}`;
+  return `/task-management/task-detail?task_id=${TASK_ID}&tab=${tab}${more}`;
+}
 
 function ready(task: TaskDetailData = taskData()): TaskDetailState {
   return { kind: "ready", task, retryAll };
@@ -55,7 +70,7 @@ function renderView(
         detail={detail}
         tab={tab}
         onSelectTab={onSelectTab}
-        tabHref={(value) => `/task-management/task-detail?task_id=${TASK_ID}&tab=${value}`}
+        tabHref={hrefOf}
         blocked={blocked}
         settingsKey={settingsEditKey("tab-1", TASK_ID)}
         guardLeave={guardLeave}
@@ -97,6 +112,60 @@ describe("TaskDetailView", () => {
     expect(
       await within(panel).findByRole("region", { name: "任務狀態與執行控制" }),
     ).toBeInTheDocument();
+  });
+
+  describe("a link of the next-step card", () => {
+    const people = (changes: ConditionChanges, unselectedReviewerCount = 0) =>
+      draftOverview({ publications: [draftOption(changes, { unselectedReviewerCount })] });
+    const NOBODY = {
+      reviewers: { met: false, actual: 0 },
+      nonArbiterReviewers: { met: false, actual: 0 },
+    };
+
+    it.each<[string, TaskOverviewData, unknown[]]>([
+      [
+        "前往基本資料",
+        people({ officialPoolAfterSampling: { met: false, actual: null } }),
+        ["settings", "basic"],
+      ],
+      [
+        "前往抽樣設定",
+        people({ officialPoolAfterSampling: { met: false, actual: 99 } }),
+        ["settings", "sampling"],
+      ],
+      ["前往審核設定", people(NOBODY, 1), ["settings", "review"]],
+      ["前往成員管理", people(NOBODY), ["member-management"]],
+    ])(
+      "%s asks first, then switches to the tab and the section at once",
+      async (name, overview, to) => {
+        const user = userEvent.setup();
+        server.use(overviewHandler(overview).handler);
+        const guardLeave = vi.fn<(proceed: () => void) => void>();
+        const onSelectTab = renderView(ready(), "overview", null, guardLeave);
+        const link = await screen.findByRole("link", { name });
+        expect(link).toHaveAttribute("href", hrefOf(...(to as Parameters<typeof hrefOf>)));
+
+        await user.click(link);
+
+        expect(guardLeave).toHaveBeenCalledOnce();
+        expect(onSelectTab).not.toHaveBeenCalled();
+        // The tab is asked to take the focus only once the question is answered.
+        expect(takeTabFocus()).toBeNull();
+        guardLeave.mock.calls[0]?.[0]();
+        expect(onSelectTab.mock.calls).toEqual([to]);
+        expect(takeTabFocus()).toBe(hrefOf(...(to as Parameters<typeof hrefOf>)));
+      },
+    );
+
+    it("前往標記進度 is not there while the tab has no content", async () => {
+      server.use(
+        overviewHandler(runningOverview({ progress: trialProgress({ submittedWork: 2 }) })).handler,
+      );
+      renderView(ready(taskData({ status: "dry_run_in_progress", currentRoundNo: 1 })));
+
+      expect(await screen.findByText("尚有 2 筆標註未送出")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "前往標記進度" })).toBeNull();
+    });
   });
 
   it("管理成員那一格被關掉時分頁仍在", () => {

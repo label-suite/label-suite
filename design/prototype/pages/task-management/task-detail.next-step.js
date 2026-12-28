@@ -18,17 +18,21 @@ function getAbleReviewerIds(ids) {
   return ids ? ids.filter(function(id) { return able.indexOf(id) >= 0; }) : able;
 }
 
-/* 名冊裡沒有能審核的人時怎麼說。「已有 N 位」只在草稿寫；離開草稿後審核設定不能改，
+/* 還差幾位審核員。發布被擋的通知只說這一句（§試標回合與修訂紀錄 第 23 條，#1450）；怎麼處理寫在卡片上。 */
+function countReviewerGap(gap) { return interpolate(t('memberGapReviewerTpl'), { count: gap }); }
+
+/* 名冊裡沒有能審核的人時，卡片怎麼說。「已有 N 位」只在草稿寫；離開草稿後審核設定不能改，
    當初沒勾選的人要移除後重新加入才會排進名冊。 */
 function describeReviewerGap(gap) {
   var unselected = getAbleReviewerIds().length;
-  var short = interpolate(t('memberGapReviewerTpl'), { count: gap });
+  var short = countReviewerGap(gap);
   if (!unselected) return short;
   if (TASK_DATA.status === 'draft') return interpolate(t('reviewersUnselectedTpl'), { count: unselected });
   return short + t('reviewersRejoinNote');
 }
 
 /* ── 連結 ───────────────────────────────────────────────────────── */
+/* `section` 是設定分頁的區塊；基本資料是預設的那一個，不寫進網址（§網址與畫面狀態同步 第 5 條，#1450）。 */
 var NEXT_STEP_PLACES = {
   basic: { tab: 'settings', section: 'basic', labelKey: 'goToBasic' },
   sampling: { tab: 'settings', section: 'sampling', labelKey: 'goToSampling' },
@@ -41,7 +45,7 @@ function nextStepLinkHtml(place) {
   var target = NEXT_STEP_PLACES[place];
   var params = new URLSearchParams(window.location.search);
   params.set('tab', target.tab);
-  if (target.section) params.set('section', target.section); else params.delete('section');
+  if (target.section && target.section !== 'basic') params.set('section', target.section); else params.delete('section');
   return '<a class="next-step-go" data-place="' + place + '" href="?' + escapeHtml(params.toString()) + '">' + escapeHtml(t(target.labelKey)) + '</a>';
 }
 

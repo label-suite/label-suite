@@ -29,6 +29,7 @@ from app.modules.dataset.reading_rules import is_missing
 from app.modules.dataset.repository import PublicBatch, PublicContentRepository, PublicRow
 from app.modules.dataset.service.importing import WRITE_BATCH_BYTES, WRITE_BATCH_ROWS
 from app.modules.dataset.service.version_preview import shared_public_columns, stored_members
+from app.modules.dataset.service.whole_version import whole_version
 
 __all__ = [
     "KeptCheck",
@@ -89,16 +90,18 @@ async def kept_files(
             caller compares ``KeptFiles.ordinals`` with what it asked for.
 
     Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
         LookupError: There is no such version, a bug in the caller.
         sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
     """
     if version_id is None:
         return KeptFiles()
     contents = PublicContentRepository(db)
-    dataset_id = await contents.dataset_of(version_id)
-    if dataset_id is None:
-        raise LookupError("unknown_dataset_version")
-    batches = await contents.kept_batches(version_id)
+    async with whole_version(db, version_id):
+        dataset_id = await contents.dataset_of(version_id)
+        if dataset_id is None:
+            raise LookupError("unknown_dataset_version")
+        batches = await contents.kept_batches(version_id)
     kept = [batch for batch in batches if batch.ordinal in ordinals]
     return KeptFiles(
         dataset_id=dataset_id,
@@ -125,9 +128,12 @@ async def usable_columns(
         The columns in the order of the first file with records.
 
     Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
         sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
     """
-    return shared_public_columns(await PublicContentRepository(db).batches(version_id, ordinals))
+    async with whole_version(db, version_id):
+        batches = await PublicContentRepository(db).batches(version_id, ordinals)
+    return shared_public_columns(batches)
 
 
 class _Look:
@@ -208,13 +214,15 @@ async def check_kept(
         first ``MAX_PROBLEMS_PER_CODE`` records. Files without records have no columns to check.
 
     Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
         sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
     """
     known = scan.known_nested or frozenset()
     if kept.version_id is None or kept.columns is None:
         return KeptCheck(replace(kept, nested_found=known), (), ())
-    batches = await PublicContentRepository(db).batches(kept.version_id, kept.ordinals)
-    return await _look_for_problems(db, kept, batches, needs, scan)
+    async with whole_version(db, kept.version_id):
+        batches = await PublicContentRepository(db).batches(kept.version_id, kept.ordinals)
+        return await _look_for_problems(db, kept, batches, needs, scan)
 
 
 async def check_version(
@@ -226,10 +234,13 @@ async def check_version(
     version and the fields found are filled in.
 
     Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
         sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
     """
-    batches = await PublicContentRepository(db).batches(version_id)
-    return await _look_for_problems(db, KeptFiles(version_id=version_id), batches, needs, scan)
+    async with whole_version(db, version_id):
+        batches = await PublicContentRepository(db).batches(version_id)
+        kept = KeptFiles(version_id=version_id)
+        return await _look_for_problems(db, kept, batches, needs, scan)
 
 
 async def _look_for_problems(

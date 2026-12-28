@@ -45,6 +45,7 @@ import type {
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
   ErrorResponse,
+  GetAnnotationGuidelineFileParams,
   GetAnnotationTaskParams,
   GetAnnotationWorkspaceItemParams,
   GetAnnotationWorkspaceParams,
@@ -58,6 +59,8 @@ import type {
   GoogleLinkChangeRequest,
   GoogleLinkRequest,
   GoogleSessionRequest,
+  GuidelineConfirmationDataResponse,
+  GuidelineConfirmationUpdate,
   HealthDataResponse,
   ListAccountChangesParams,
   ListAnnotationItemsParams,
@@ -3500,11 +3503,12 @@ export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskR
 
 
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export const listTasks = (
@@ -3553,11 +3557,12 @@ export type ListTasksQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3571,11 +3576,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3589,11 +3595,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3601,11 +3608,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3934,11 +3942,257 @@ export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError =
 
 
 /**
+ * Record that the caller has read the instructions of the round they work in.
+ *
+ * It counts for the account and this version, so it is not asked again on another device or in
+ * another round with the same version. Sending it again changes nothing, and when no
+ * confirmation is asked for nothing is recorded. A version that is not the current one of the
+ * stage, and a task that cannot be seen, are reported as not found. Whether somebody has
+ * confirmed never keeps them from reading or answering an item.
+ * @summary Update Annotation Guideline Confirmation
+ */
+export const updateAnnotationGuidelineConfirmation = (
+    taskId: string,
+    actingRole: 'annotator',
+    guidelineConfirmationUpdate: BodyType<GuidelineConfirmationUpdate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<GuidelineConfirmationDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-confirmation`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: guidelineConfirmationUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAnnotationGuidelineConfirmationMutationKey = () => ['updateAnnotationGuidelineConfirmation'] as const;
+
+export const getUpdateAnnotationGuidelineConfirmationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAnnotationGuidelineConfirmationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, UpdateAnnotationGuidelineConfirmationMutationVariables> = (props) => {
+          const {taskId,actingRole,data} = props ?? {};
+
+          return  updateAnnotationGuidelineConfirmation(taskId,actingRole,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnnotationGuidelineConfirmationMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>>
+    export type UpdateAnnotationGuidelineConfirmationMutationBody = BodyType<GuidelineConfirmationUpdate>
+    export type UpdateAnnotationGuidelineConfirmationMutationError = ErrorType<ErrorResponse>
+    export type UpdateAnnotationGuidelineConfirmationMutationVariables = {taskId: string;actingRole: 'annotator';data: BodyType<GuidelineConfirmationUpdate>}
+
+    /**
+ * Record that the caller has read the instructions of the round they work in.
+ *
+ * It counts for the account and this version, so it is not asked again on another device or in
+ * another round with the same version. Sending it again changes nothing, and when no
+ * confirmation is asked for nothing is recorded. A version that is not the current one of the
+ * stage, and a task that cannot be seen, are reported as not found. Whether somebody has
+ * confirmed never keeps them from reading or answering an item.
+ * @summary Update Annotation Guideline Confirmation
+ */
+export const useUpdateAnnotationGuidelineConfirmation = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>,
+        TError,
+        UpdateAnnotationGuidelineConfirmationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAnnotationGuidelineConfirmationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export const getAnnotationGuidelineFile = (
+    taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Blob>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-files/${index}`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetAnnotationGuidelineFileQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params?: GetAnnotationGuidelineFileParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-files/${index}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnnotationGuidelineFileQueryOptions = <TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnnotationGuidelineFileQueryKey(taskId,actingRole,index,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>> = ({ signal }) => getAnnotationGuidelineFile(taskId,actingRole,index,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && index !== null && index !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnnotationGuidelineFileQueryResult = NonNullable<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>>
+export type GetAnnotationGuidelineFileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnnotationGuidelineFileQueryOptions(taskId,actingRole,index,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * List the caller's own items of one annotation stage, in the stage's list order.
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export const listAnnotationItems = (
@@ -3997,7 +4251,10 @@ export type ListAnnotationItemsQueryError = ErrorType<ErrorResponse>
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
@@ -4017,7 +4274,10 @@ export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnn
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
@@ -4037,7 +4297,10 @@ export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnn
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
@@ -4051,7 +4314,10 @@ export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnn
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
@@ -5536,6 +5802,155 @@ export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTa
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTaskDatasetLineageQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export const getTaskExportFile = (
+    taskId: string,
+    exportId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Blob>(
+      {url: `/api/v1/tasks/${taskId}/task-export-files/${exportId}`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskExportFileQueryKey = (taskId: string,
+    exportId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-export-files/${exportId}`
+    ] as const;
+    }
+
+
+export const getGetTaskExportFileQueryOptions = <TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskExportFileQueryKey(taskId,exportId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskExportFile>>> = ({ signal }) => getTaskExportFile(taskId,exportId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && exportId !== null && exportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskExportFileQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskExportFile>>>
+export type GetTaskExportFileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskExportFile>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskExportFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskExportFile>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskExportFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskExportFileQueryOptions(taskId,exportId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -7711,10 +8126,12 @@ export function useGetTaskSettingsOptions<TData = Awaited<ReturnType<typeof getT
 
 
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export const listUsers = (
@@ -7763,10 +8180,12 @@ export type ListUsersQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -7780,10 +8199,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -7797,10 +8218,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -7808,10 +8231,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(

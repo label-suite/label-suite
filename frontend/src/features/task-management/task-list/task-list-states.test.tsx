@@ -77,7 +77,7 @@ describe("第一次載入、空狀態與載入失敗", () => {
     expect(screen.getByRole("search", { name: "任務搜尋與篩選" })).toBeInTheDocument();
     expectHeaderRow();
     expect(table().closest("[aria-busy='true']")).not.toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("載入中");
+    expect(screen.getByText("載入中", { selector: "[role='status']" })).toBeInTheDocument();
     expect(pagination()).toBeNull();
     expect(screen.queryByText("尚無任務")).not.toBeInTheDocument();
     expect(screen.queryByText("任務列表載入失敗")).not.toBeInTheDocument();
@@ -354,7 +354,7 @@ describe("第一次載入、空狀態與載入失敗", () => {
     expect(catalogCalls).toBe(2);
     expect(screen.getByText("任務列表載入失敗")).toBeVisible();
     expect(screen.getByRole("button", { name: "重試" })).toHaveAttribute("aria-busy", "true");
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText("載入中", { selector: "[role='status']" })).not.toBeInTheDocument();
 
     await act(async () => {
       listGate.open();
@@ -462,7 +462,7 @@ describe("第一次載入、空狀態與載入失敗", () => {
       expect(list.count()).toBe(2);
     });
     expect(screen.getByRole("link", { name: "第一頁任務 1" })).toBeVisible();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText("載入中", { selector: "[role='status']" })).not.toBeInTheDocument();
     await act(async () => {
       secondPage.open();
       await Promise.resolve();

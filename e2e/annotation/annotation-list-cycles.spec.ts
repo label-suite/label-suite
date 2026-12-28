@@ -110,7 +110,7 @@ test("[04-01-S211] 退回草稿的任務打得開: 「目前尚無資料。」, 
   await expect(card.getByText(/完成率/)).toHaveCount(0);
   await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
   await expect(card.getByText("進行中", { exact: true })).toBeVisible();
-  await expect(listTable(person.page).getByRole("columnheader")).toHaveCount(4);
+  await expect(listTable(person.page).getByRole("columnheader")).toHaveCount(6);
   await expect(person.page.getByText(NO_DATA, { exact: true }).first()).toBeVisible();
 });
 

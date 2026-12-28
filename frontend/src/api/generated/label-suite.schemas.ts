@@ -286,12 +286,20 @@ export const AnnotationItemDataStatus = {
  *     sample_id: The text the item is shown by; one kind for the whole list.
  *     status: What the annotator has done with it.
  *     submitted_at: When it was submitted (UTC); ``None`` unless it was.
+ *     summary: The text it is summed up by, plain text of at most 1,000 characters, then "…";
+ *         the ``sample_id`` when nothing of it gives a text. Which column it is from is not said.
+ *     last_action: The last thing the caller did with it, ``draft_saved`` or ``submitted`` for
+ *         an annotator. A text, because a reviewer's list will have others; ``None`` without any.
+ *     last_activity_at: When that was (UTC); ``None`` exactly when ``last_action`` is.
  */
 export interface AnnotationItemData {
   datasetItemId: string;
+  lastAction: string | null;
+  lastActivityAt: string | null;
   sampleId: string;
   status: AnnotationItemDataStatus;
   submittedAt: string | null;
+  summary: string;
 }
 
 export interface AnnotationItemDataPage {
@@ -543,6 +551,34 @@ export interface AnnotationWorkspaceCurrentItemData {
   position: number;
 }
 
+export type GuidelineFileDataMediaType = typeof GuidelineFileDataMediaType[keyof typeof GuidelineFileDataMediaType];
+
+
+export const GuidelineFileDataMediaType = {
+  'application/pdf': 'application/pdf',
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/webp': 'image/webp',
+  'text/markdown': 'text/markdown',
+  'application/octet-stream': 'application/octet-stream',
+} as const;
+
+/**
+ * One file of the instructions for annotators.
+ *
+ * Attributes:
+ *     index: Its place in the group, from 0; it is opened by that.
+ *     file_name: The original file name, only to be shown.
+ *     media_type: What it is served as; decides how it is shown. The last one stands for a
+ *         type that cannot be shown.
+ */
+export interface GuidelineFileData {
+  fileName: string;
+  /** @minimum 0 */
+  index: number;
+  mediaType: GuidelineFileDataMediaType;
+}
+
 /**
  * The four settings keys a ``dimension`` field spreads into.
  */
@@ -642,9 +678,17 @@ export interface AnnotationWorkspaceOutputTypeData {
  *         when there are none and when the annotator has no item.
  *     current_item: The item asked for when it is the annotator's own, else their first one;
  *         ``None`` without any item.
+ *     guideline_id: Which version the instructions are; sent back when a file is opened or the
+ *         reading is confirmed. ``None`` when the annotator has no item.
+ *     guideline_files: The files that belong to the instructions, in upload order.
+ *     guideline_confirmation_required: Whether the annotator has to confirm having read this
+ *         version before starting; nothing says why not.
  */
 export interface AnnotationWorkspaceData {
   currentItem: AnnotationWorkspaceCurrentItemData | null;
+  guidelineConfirmationRequired: boolean;
+  guidelineFiles: GuidelineFileData[];
+  guidelineId: string | null;
   guidelineText: string;
   /** @minimum 0 */
   itemCount: number;
@@ -670,6 +714,8 @@ export type ItemFieldDataFormat = typeof ItemFieldDataFormat[keyof typeof ItemFi
 export const ItemFieldDataFormat = {
   text: 'text',
   json: 'json',
+  turns: 'turns',
+  raw_turns: 'raw_turns',
 } as const;
 
 export type ItemFieldDataRole = typeof ItemFieldDataRole[keyof typeof ItemFieldDataRole];
@@ -681,19 +727,39 @@ export const ItemFieldDataRole = {
 } as const;
 
 /**
+ * One turn of a dialogue. Its place in the list, from 1, is what an answer calls it.
+ *
+ * Attributes:
+ *     text: The whole text; empty when it has none.
+ *     speaker: Who speaks, or ``None`` when nobody is named.
+ *     number: The number to show; its place when the data has none. Two turns may have the
+ *         same one.
+ *     reply_to: The number of the other turn it answers, or ``None``.
+ */
+export interface ItemTurnData {
+  number: string;
+  replyTo: string | null;
+  speaker: string | null;
+  text: string;
+}
+
+/**
  * One field of a question.
  *
  * Attributes:
  *     name: The column of the dataset.
  *     role: Whether it is the input or a reference.
- *     format: ``json`` for a list or an object, else ``text``.
- *     text: The whole value to show as plain text; empty without a value.
+ *     format: How it is given.
+ *     text: The whole value to show as plain text; empty without a value and for ``turns``.
+ *     turns: For ``turns``, every turn in the order of the data, or an empty list when none
+ *         of them has a text; else ``None``.
  */
 export interface ItemFieldData {
   format: ItemFieldDataFormat;
   name: string;
   role: ItemFieldDataRole;
   text: string;
+  turns: ItemTurnData[] | null;
 }
 
 /**
@@ -746,12 +812,25 @@ export interface NumberMapPrefill {
 
 /**
  * A marked piece of text with its label.
+ *
+ * Only the declared column of a dialogue can give an entity without a place. The page looks for
+ * its text; nothing here does.
+ *
+ * Attributes:
+ *     label: Its label.
+ *     text: Its words, only when it has no place.
+ *     segment: Which input it is in, as in ``PrefillPositionData``.
+ *     utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.
+ *     start: The character it starts at, in its turn or text; ``None`` without a place.
+ *     end: The character after the last one; ``None`` exactly when ``start`` is.
  */
 export interface PrefillSpanData {
-  end: number;
+  end: number | null;
   label: string;
   segment: number | null;
-  start: number;
+  start: number | null;
+  text: string | null;
+  utterance: number | null;
 }
 
 /**
@@ -779,10 +858,16 @@ export interface PrefillPositionData {
 
 /**
  * One part of a relation; never searched for in the text when it has no position.
+ *
+ * Attributes:
+ *     text: Its words.
+ *     position: Where it is, or ``None``.
+ *     utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.
  */
 export interface PrefillPartData {
   position: PrefillPositionData | null;
   text: string;
+  utterance: number | null;
 }
 
 /**
@@ -1311,6 +1396,46 @@ export interface GoogleSessionRequest {
      * @maxLength 512
      */
   state: string;
+}
+
+/**
+ * What holds after a confirmation.
+ *
+ * Attributes:
+ *     guideline_confirmation_required: Always false; the same field as in the workspace.
+ */
+export const GuidelineConfirmationDataValue = {
+  guidelineConfirmationRequired: false,
+} as const;
+export type GuidelineConfirmationData = typeof GuidelineConfirmationDataValue;
+
+export interface GuidelineConfirmationDataResponse {
+  code: string;
+  data: GuidelineConfirmationData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type GuidelineConfirmationUpdateRunType = typeof GuidelineConfirmationUpdateRunType[keyof typeof GuidelineConfirmationUpdateRunType];
+
+
+export const GuidelineConfirmationUpdateRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+/**
+ * What an annotator has read.
+ *
+ * Attributes:
+ *     run_type: The annotation stage.
+ *     guideline_id: The version the page showed; it must still be the one of the stage.
+ */
+export interface GuidelineConfirmationUpdate {
+  guidelineId: string;
+  runType: GuidelineConfirmationUpdateRunType;
 }
 
 /**
@@ -3764,8 +3889,8 @@ export interface TaskMembershipCreate {
  *     pending_reviews: The member's reviews not yet done.
  *     annotator_shortfall: The row is an active annotator, and fewer active annotators
  *         than the minimum would remain.
- *     reviewer_shortfall: The row is an active reviewer on the roster who does not
- *         arbitrate, and no such reviewer would remain.
+ *     reviewer_shortfall: The row is an active reviewer, and nobody else could be given a
+ *         review: on the roster, not arbitrating, active, and with an account that can be used.
  */
 export interface TaskMembershipImpactData {
   annotatorShortfall: boolean;
@@ -3976,6 +4101,8 @@ export const TaskPublicationOptionDataKind = {
  *     revision_notes_required: Whether it needs revision notes.
  *     arbiter_missing: Whether the review roster has no active arbiter; a warning that
  *         never prevents publishing.
+ *     unselected_reviewer_count: How many reviewers could review but are not on the review
+ *         roster; it is no condition.
  *     can_publish: Whether every condition is met.
  *     conditions: Every condition in a fixed order, the met ones included.
  */
@@ -3986,6 +4113,7 @@ export interface TaskPublicationOptionData {
   itemCount: number | null;
   kind: TaskPublicationOptionDataKind;
   revisionNotesRequired: boolean;
+  unselectedReviewerCount: number;
 }
 
 export type TaskRoundAgreementDataResult = typeof TaskRoundAgreementDataResult[keyof typeof TaskRoundAgreementDataResult];
@@ -4576,6 +4704,8 @@ export type ListTasksParams = {
   annotationStage?: ListTasksAnnotationStage;
   /** Keep one status. */
   status?: ListTasksStatus;
+  /** The column to order by and its direction. */
+  sort?: ListTasksSort;
   /**
    * Page size.
    * @minimum 1
@@ -4610,6 +4740,16 @@ export const ListTasksStatus = {
   completed: 'completed',
 } as const;
 
+export type ListTasksSort = typeof ListTasksSort[keyof typeof ListTasksSort];
+
+
+export const ListTasksSort = {
+  task_nameasc: 'task_name.asc',
+  task_namedesc: 'task_name.desc',
+  updated_atasc: 'updated_at.asc',
+  updated_atdesc: 'updated_at.desc',
+} as const;
+
 export type CreateTaskHeaders = {
   /** Account that opened the New Task page. */
   'X-Expected-Account-Id'?: string;
@@ -4641,11 +4781,33 @@ export type CreateTaskBody = {
   reviewerAttachments?: (Blob | File)[];
 };
 
+export type GetAnnotationGuidelineFileParams = {
+  /** The annotation stage. */
+  runType: GetAnnotationGuidelineFileRunType;
+  /** The version the workspace was opened with. */
+  guidelineId: string;
+};
+
+export type GetAnnotationGuidelineFileRunType = typeof GetAnnotationGuidelineFileRunType[keyof typeof GetAnnotationGuidelineFileRunType];
+
+
+export const GetAnnotationGuidelineFileRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
 export type ListAnnotationItemsParams = {
   /** The annotation stage. */
   runType: ListAnnotationItemsRunType;
   /** Keep one completion status. */
   status?: ListAnnotationItemsStatus;
+  /** Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search. */
+  search?: string | null;
+  /**
+   * The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.
+   * @maxLength 64
+   */
+  timeZone?: string | null;
   /**
    * Page size.
    * @minimum 1
@@ -4842,6 +5004,8 @@ export type ListUsersParams = {
   role?: ListUsersRole;
   /** Keep one status. */
   status?: ListUsersStatus;
+  /** The column to order by and its direction. */
+  sort?: ListUsersSort;
   /**
    * Page size.
    * @minimum 1
@@ -4870,6 +5034,18 @@ export const ListUsersStatus = {
   active: 'active',
   inactive: 'inactive',
   deleted: 'deleted',
+} as const;
+
+export type ListUsersSort = typeof ListUsersSort[keyof typeof ListUsersSort];
+
+
+export const ListUsersSort = {
+  nameasc: 'name.asc',
+  namedesc: 'name.desc',
+  emailasc: 'email.asc',
+  emaildesc: 'email.desc',
+  created_atasc: 'created_at.asc',
+  created_atdesc: 'created_at.desc',
 } as const;
 
 export type ListAccountChangesParams = {

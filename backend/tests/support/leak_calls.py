@@ -22,7 +22,8 @@ To register a new endpoint (#1200 and later):
    a task and changing its files write the protected half, the refused publication asks which
    answers are missing (spec 05-03 Q21), and ``getTaskDataset`` tells the name and size of the
    source files (spec 05-03-S68). Reading and saving the basic info of a draft also have to know
-   which columns are public, and ``listAnnotationItems`` whether ``id`` is one.
+   which columns are public, and ``listAnnotationItems`` and ``createTaskPublication`` whether
+   ``id`` is one.
 """
 
 import re
@@ -61,6 +62,7 @@ class Target:
         invitation: A pending invitation of the task.
         spare: An account without any part in the task.
         item: An item of the task, one of the caller's own when they have any.
+        export: An export of the task.
     """
 
     db: AsyncSession
@@ -72,6 +74,7 @@ class Target:
     invitation: uuid.UUID
     spare: uuid.UUID
     item: uuid.UUID
+    export: uuid.UUID
 
     @property
     def path(self) -> dict[str, str]:
@@ -86,6 +89,7 @@ class Target:
             "userId": str(self.spare),
             "actingRole": "annotator",
             "datasetItemId": str(self.item),
+            "exportId": str(self.export),
         }
 
     async def settings(self) -> dict[str, Any]:
@@ -258,6 +262,18 @@ async def _answer(_target: Target) -> Request:
     }
 
 
+GUIDELINE = uuid.UUID(int=1280)
+"""A guideline version nobody has, for somebody without a round to look at."""
+
+
+async def _guideline_file(target: Target) -> Request:
+    return {"params": {"runType": "dry_run", "guidelineId": str(GUIDELINE)}}
+
+
+async def _confirmation(target: Target) -> Request:
+    return {"json": {"runType": "dry_run", "guidelineId": str(GUIDELINE)}}
+
+
 _token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
 _google = _json(code="not-a-code", state="not-a-state")
 
@@ -284,16 +300,18 @@ CALLS: Mapping[str, Build] = {
     "getTaskSettingsDetail": nothing,
     "getTaskSettingsOptions": nothing,
     "getTaskGuidelineAttachment": nothing,
+    "getTaskExportFile": nothing,
     "getTaskReviewRoster": nothing,
     "getTaskMemberOverview": nothing,
     "getTaskMemberSearch": _query(keyword="example", taskRole="annotator"),
     "getTaskMembershipImpact": nothing,
     "listAnnotationTasks": _query(limit=100),
     "getAnnotationTask": _query(runType="dry_run"),
-    "listAnnotationItems": _query(runType="dry_run"),
+    "listAnnotationItems": _query(runType="dry_run", search="Pending", timeZone="Asia/Taipei"),
     "getAnnotationWorkspace": _query(runType="dry_run"),
     "listAnnotationWorkspaceItems": _query(runType="dry_run"),
     "getAnnotationWorkspaceItem": _query(runType="dry_run"),
+    "getAnnotationGuidelineFile": _guideline_file,
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,
@@ -322,6 +340,7 @@ CALLS: Mapping[str, Build] = {
     # An annotator's answer, once there is something to answer.
     "updateAnnotationDraft": _answer,
     "updateAnnotationSubmission": _answer,
+    "updateAnnotationGuidelineConfirmation": _confirmation,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),
@@ -367,6 +386,7 @@ LEADER_DOES = frozenset(
         "getTaskSettingsDetail",
         "getTaskSettingsOptions",
         "getTaskGuidelineAttachment",
+        "getTaskExportFile",
         "getTaskReviewRoster",
         "getTaskMemberOverview",
         "getTaskMemberSearch",

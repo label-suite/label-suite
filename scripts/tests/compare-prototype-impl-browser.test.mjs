@@ -59,6 +59,13 @@ function design(name, body, { tokens = true } = {}) {
 
 const page = (body, tokens = TOKENS) => html(`<style>${tokens}</style>`, body);
 
+/**
+ * For what never comes: how long to look for it before the comparison says so.
+ * What does come, and every page load, has the script's own limit, so that a
+ * slow machine is not taken for a missing element.
+ */
+const NEVER_COMES = { timeoutMs: 1500 };
+
 /** Compares `elements` of a prototype body and a frontend body; the frontend may be a handler. */
 async function run(
   t,
@@ -267,12 +274,11 @@ test("tokens that did not load are an error on either side, never a comparison",
 test("a selector without exactly one visible match, a failed step and a missing page are errors", async (t) => {
   const body = '<p id="x">x</p><p class="two">a</p><p class="two">b</p><p id="off" hidden>c</p>';
   const map = (n, selector) => ({ name: n, prototype: "#x", frontend: selector });
-  const quick = { timeoutMs: 600 };
   const outcome = await run(t, {
     prototype: body,
     frontend: body,
     elements: [map("none", "#gone"), map("many", ".two"), map("hidden", "#off"), map("ok", "#x")],
-    options: quick,
+    options: NEVER_COMES,
   });
   if (!outcome) return;
   assert.deepEqual(outcome.errors.slice(0, 3), [
@@ -290,7 +296,7 @@ test("a selector without exactly one visible match, a failed step and a missing 
     prototype: body,
     frontend: (request, response) => response.writeHead(404).end("no"),
     steps: [{ click: "#gone" }],
-    options: quick,
+    options: NEVER_COMES,
   });
   assert.match(stuck.errors[0], /prototype: step click "#gone" matches nothing/);
   assert.match(stuck.errors[1], /frontend: \/ answered HTTP 404/);
@@ -302,7 +308,7 @@ test("a step on a disabled button says that it is disabled", async (t) => {
     prototype: '<p id="x">x</p>',
     frontend: '<button id="x" disabled>x</button>',
     steps: CLICK,
-    options: { timeoutMs: 600 },
+    options: NEVER_COMES,
   });
   if (!outcome) return;
   assert.equal(
@@ -400,7 +406,7 @@ test("a protected page is measured signed in, and the sign-in page never instead
   same(outcome);
 
   // The sign-in page has an #x too, so only the path tells the two apart.
-  const outside = await run(t, { ...given, options: { timeoutMs: 600 } });
+  const outside = await run(t, { ...given, options: NEVER_COMES });
   assert.deepEqual(outside.results, []);
   assert.equal(outside.errors.length, 2);
   assert.match(outside.errors[0], /ended on \/account\/login instead of \/private/);
@@ -417,13 +423,12 @@ test("steps that navigate need the path they end on, and leaving it later is an 
   const given = {
     prototype: '<p id="x">x</p>',
     frontend: (request, response) => send(response, pages[request.url]),
-    options: { timeoutMs: 1500 },
   };
   const elements = [{ name: "x", prototype: "#x", frontend: "p#x" }];
   const named = await run(t, { ...given, elements, steps: CLICK, path: "/next" });
   if (!named) return;
   same(named);
-  const unnamed = await run(t, { ...given, elements, steps: CLICK });
+  const unnamed = await run(t, { ...given, elements, steps: CLICK, options: NEVER_COMES });
   assert.match(unnamed.errors[0], /ended on \/next instead of \/ .*"path"/);
   assert.equal(exitCode(unnamed), 2);
   const late = await run(t, { ...given, elements, url: "/late" });
@@ -470,13 +475,13 @@ test("the command never prints the credentials, whether it works or fails", asyn
   writeFileSync(mapping, JSON.stringify({ views: [view] }));
   const designRoot = design("credentials", '<p id="x">x</p>');
   /** Runs the command against `handler`; resolves to its exit code and all it printed. */
-  const command = async (handler) => {
+  const command = async (handler, options = {}) => {
     const app = await listen(handler);
     try {
       const code = await main(
         [mapping, "--frontend", `http://localhost:${app.port}`],
         { COMPARE_EMAIL: email, COMPARE_PASSWORD: password },
-        { designRoot, timeoutMs: 600 },
+        { designRoot, ...options },
       );
       const output = printed.splice(0).join("\n");
       for (const secret of [email, encodeURIComponent(email), password])
@@ -493,8 +498,10 @@ test("the command never prints the credentials, whether it works or fails", asyn
   assert.equal(works.code, 0);
   assert.match(works.output, /0 difference/);
 
-  const stuck = await command((request, response) =>
-    send(response, "<label>電子郵件<input></label><label>密碼<input disabled></label>"),
+  const stuck = await command(
+    (request, response) =>
+      send(response, "<label>電子郵件<input></label><label>密碼<input disabled></label>"),
+    NEVER_COMES,
   );
   assert.equal(stuck.code, 2);
   assert.match(stuck.output, /sign-in failed/);

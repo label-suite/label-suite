@@ -229,7 +229,7 @@ describe("讀取失敗", () => {
 
     expect(await screen.findByText("標記清單載入失敗")).toBeVisible();
     expect(screen.getByRole("heading", { level: 2, name: "CANARY-任務甲" })).toBeVisible();
-    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(6);
     expect(screen.queryByText("目前尚無資料。")).toBeNull();
     await user.click(screen.getByRole("button", { name: "重試" }));
 

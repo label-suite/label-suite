@@ -61,7 +61,7 @@
 | `dashboard/dashboard`（`#param-scenario-project-leader`、`#param-scenario-annotator`） | `dashboard.components.css:225`–`:260` 的 `.progress`，與正典同名；審核覆蓋率那一條有 `role="progressbar"` 與 `aria-value*`（`dashboard.js:264`–`:269`），一般進度條沒有（`:273`） |
 | `annotation/annotation-list#state-default` | 任務資訊卡的本頁 `.progress`（`annotation-list.html:219`–`:231`），全用 token；markup 帶 `aria-hidden="true"`（`:598`），旁邊的文字才是給輔助科技的 |
 | `annotation/annotation-list#param-entry-nav` | 每張任務卡底部同一個本頁 `.progress`（`annotation-list.html:2889`–`:2895`），同樣 `aria-hidden="true"` |
-| `annotation/annotation-workspace`（`#role-*`） | 本頁 `.progress-track`／`.progress-fill`（`annotation-workspace.html:347`–`:358`），尺寸與 token 和正典相同、只換了 class 名；帶 `role="progressbar"` 與 `aria-value*`（`:1441`） |
+| `annotation/annotation-workspace`（`#role-*`） | 本頁 `.progress-track`／`.progress-fill`（`annotation-workspace.html:347`–`:358`），尺寸與 token 和正典相同、只換了 class 名；帶 `role="progressbar"` 與 `aria-value*`（`:1449`） |
 | `dataset/dataset-analysis-list#state-default` | 完成率欄的本頁 `.progress-track`／`.progress-fill`（`dataset-analysis-list.html:109`–`:118`），全用 token，但軌道是 `--color-border-muted`、填充是 `--color-primary`，與正典的 `--color-border`／`--color-cta` 不同；帶 `role="progressbar"`、`aria-label` 與 `aria-value*`（`dataset-analysis-list.view.js:69`–`:81`）；數字小數一位（`completionValue`，`:64`） |
 | `dataset/dataset-analysis-detail`（`#state-quality-*`） | 達標分數條 `.iaa-bar-wrap`／`.iaa-bar-fill`（`dataset-analysis-detail.html:83`–`:86`），寬度寫在 inline `style`；填充依 class 換 `--color-success`／`--color-error`（`.pass`／`.fail`；#1255 拿掉黃色的 `.warn`），即正典說不要的逐狀態色；#435 起沒有狀態 class 時預設 `--color-ink-muted`（`:84`），序列標註那種沒有門檻的長條才看得到；沒有 `role="progressbar"`，數值在旁邊的文字 |
 

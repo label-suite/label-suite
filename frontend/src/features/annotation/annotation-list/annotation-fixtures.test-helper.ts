@@ -107,6 +107,9 @@ export function itemData(overrides: Partial<AnnotationItemData> = {}): Annotatio
     sampleId: "S-0001",
     status: "pending",
     submittedAt: null,
+    summary: "CANARY-摘要一",
+    lastAction: null,
+    lastActivityAt: null,
     ...overrides,
   };
 }

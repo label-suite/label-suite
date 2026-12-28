@@ -15,6 +15,8 @@
 
 規則在規格 [`03-01` §篩選按鈕](../../../docs/specs/03-task-management/01-task-list.mdx)。順序是篩選按鈕、「清除篩選」、搜尋框、主要按鈕；桌面高 36px，手機 44px，手機的搜尋框排在最前面、佔滿一行。
 
+前端的篩選按鈕、面板與手機的排序按鈕在 `frontend/src/components/list-controls/`；整列用 `ListToolbar` 的 `layout="filters"`，只有排序按鈕的一列用 `layout="sort-only"`，「清除篩選」是 `ListToolbarClear`。還沒有列表套用。
+
 | 部分 | 說明 | 依據 |
 | :--- | :--- | :--- |
 | `.list-tools` | 整列，放不下就換行 | `list-controls.css:8` |

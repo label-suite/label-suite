@@ -177,6 +177,37 @@ describe.each(STATES)("動作還沒完成時離開: while %s", (_state, reach) =
   });
 });
 
+describe("有沒完成的內容時先問", () => {
+  it("取消 stays on the link, 放棄變更 goes to 成員管理, whose tab takes the focus", async () => {
+    const user = setup();
+    const short = { ...IAA_OPEN, annotators: { met: false, actual: 2 } };
+    await openOn(
+      waitingOverview({
+        rounds: [roundData({ iaaStatus: "failed" })],
+        publications: [officialOption(short), nextRoundOption(short)],
+      }),
+    );
+    holdWrites();
+    await user.click(screen.getByRole("button", { name: "重試計算" }));
+    const link = screen.getByRole("link", { name: "前往成員管理" });
+
+    await user.click(link);
+    const dialog = await screen.findByRole("alertdialog", { name: LEAVE });
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+    await waitFor(() => {
+      expect(link).toHaveFocus();
+    });
+    expect(currentUrl()).toBe(DETAIL_URL);
+
+    await user.click(link);
+    await user.click(await screen.findByRole("button", { name: "放棄變更" }));
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "成員管理" })).toHaveFocus();
+    });
+    expect(currentUrl()).toBe(`${DETAIL_URL}&tab=member-management`);
+  });
+});
+
 /** Goes to the dashboard as the sidebar does, and returns through the workspace tab. */
 async function leaveAndReturn(user: UserEvent) {
   await act(() => currentRouter().navigate("/dashboard/dashboard"));

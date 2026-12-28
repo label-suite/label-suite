@@ -3,7 +3,9 @@
 Spec 04-01 §標記員視圖的清單 第 1、31 條, Q45; §文本摘要怎麼來 第 26–29、34、36 條.
 """
 
+import json
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,9 +17,9 @@ from app.modules.task.item_summary import (
     PickedText,
     RunItem,
     Turn,
+    numbers_shown,
     pick_text,
     sample_label,
-    shows_a_number,
     summarise,
     summary_columns,
 )
@@ -25,6 +27,9 @@ from app.modules.task.task_settings_rules import StoredSettings
 from tests.support.frozen_settings import THREAD, as_stored, settings_of
 
 ITEM = RunItem(item_id=uuid.UUID(int=1), position=7)
+CASES: list[dict[str, Any]] = json.loads(
+    (Path(__file__).parents[2] / "contracts" / "list_title_cases.json").read_text("utf-8")
+)["cases"]
 TEXT = settings_of({"review": "input"})
 TALK = settings_of({"talk": "input", "note": "input"}, thread=THREAD)
 NOTHING = ItemSummary(text=None, turn_count=None, speaker_count=None)
@@ -318,20 +323,35 @@ def test_no_text_is_in_a_repr() -> None:
 @pytest.mark.parametrize(
     ("values", "shown"),
     [
-        ({"note": 1.1}, True),
-        ({"talk": 1.1, "note": "x"}, True),
-        ({"talk": [{"text": "hi", "speaker": 1.0}]}, True),
-        ({"talk": [{"text": "hi", "speaker": "A"}], "note": 1.1}, False),
-        ({"talk": [{"text": "hi", "no": 1.0}]}, False),
-        ({"talk": None, "note": [1.0] * 5}, False),
-        ({"note": {"a": 1.0, "b": [2.0]}}, False),
-        ({"note": [[1.0], [[2.0]]]}, False),
-        ({"note": "text"}, False),
-        ({}, False),
+        ({"note": 1.1}, {"note"}),
+        ({"talk": 1.1, "note": "x"}, {"talk"}),
+        ({"talk": [{"text": "hi", "speaker": 1.0}]}, {"talk"}),
+        ({"talk": [{"text": "hi", "speaker": "A"}], "note": 1.1}, set()),
+        ({"talk": [{"text": "hi", "no": 1.0}]}, set()),
+        ({"talk": None, "note": [1.0] * 5}, set()),
+        ({"note": {"a": 1.0, "b": [2.0]}}, set()),
+        ({"note": [[1.0], [[2.0]]]}, set()),
+        ({"talk": [{"text": "", "speaker": 1.0}], "note": 1.1}, {"talk", "note"}),
+        ({"note": "text"}, set()),
+        ({}, set()),
     ],
 )
 def test_only_a_number_that_is_shown_itself_needs_its_spelling(
-    values: dict[str, object], shown: bool
+    values: dict[str, object], shown: set[str]
 ) -> None:
     """A list of numbers is only counted, so nothing asks to decode it a second time (#1279)."""
-    assert shows_a_number(TALK, values, allow_id=True) is shown
+    assert numbers_shown(TALK, values, allow_id=True) == shown
+
+
+# The cases shared with the preview of the New Task page
+
+
+@pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
+def test_every_shared_case_has_the_expected_text(case: dict[str, Any]) -> None:
+    """Scenario: 預覽和標記清單的摘要相同, the half of the list."""
+    roles = {name: role for name, role in case["roles"].items() if role}
+    config = settings_of(roles, thread=case["thread"], order=list(case["roles"]))
+    values = as_stored(case["record"])
+    expected = case["expected"] or {"zh-TW": None, "en": None}
+
+    assert {locale: _text(config, values, locale) for locale in expected} == expected

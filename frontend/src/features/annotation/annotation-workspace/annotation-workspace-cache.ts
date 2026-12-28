@@ -1,6 +1,6 @@
 /**
  * What the annotation workspace keeps in memory (annotation-workspace-open
- * ui-design §資料來源; design D3, D7). The keys of its three reads, and every
+ * ui-design §資料來源; design D3, D7). The keys of its reads, and every
  * way they are let go of: with the tab that holds them, when the role is gone,
  * when the reader's own share has changed, and item by item while he moves on.
  *
@@ -9,7 +9,7 @@
  * be read again at every move. The frame and the left column are read once per
  * language; an item has no text that depends on it.
  */
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { QueryClient, QueryFilters, QueryKey } from "@tanstack/react-query";
 
 import type { ApiResponse } from "@/api/mutator";
 import type {
@@ -89,6 +89,31 @@ export function aheadKey(scope: WorkspaceScope, datasetItemId: string) {
 }
 
 /**
+ * The key of one file of the instructions. A version never changes, so what was
+ * read of it stays good.
+ *
+ * @param scope The task, the role and the stage.
+ * @param guidelineId The version the file was opened from.
+ * @param index Its place among the files.
+ */
+export function guidelineFileKey(scope: WorkspaceScope, guidelineId: string, index: number) {
+  return [...scopeKey(scope), "file", guidelineId, index] as const;
+}
+
+/** Drops the files of every other version that nothing shows any more. */
+export function keepGuidelineFiles(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  guidelineId: string,
+): void {
+  client.removeQueries({
+    queryKey: [...scopeKey(scope), "file"],
+    type: "inactive",
+    predicate: ({ queryKey }) => queryKey[5] !== guidelineId,
+  });
+}
+
+/**
  * The key of the newest answer to the same frame or the same page in another
  * language. That answer stays on the screen after a change of language until
  * the new words are there.
@@ -145,6 +170,39 @@ export function releaseAnnotationWorkspaceCaches(
  */
 export function dropWorkspace(client: QueryClient, scope: WorkspaceScope): void {
   client.removeQueries({ queryKey: [ROOT, scope.taskId, scope.role] });
+}
+
+/**
+ * Remembers that he confirmed a version of the instructions, in every frame that
+ * is kept: each stage and each language. A frame being read may have been
+ * answered before the confirmation, so it is given up and read again.
+ *
+ * @param client The app's query cache.
+ * @param scope The task and the role; the stage does not matter.
+ * @param guidelineId The version he confirmed.
+ */
+export async function confirmGuidelines(
+  client: QueryClient,
+  { taskId, role }: WorkspaceScope,
+  guidelineId: string,
+): Promise<void> {
+  const frames: QueryFilters = {
+    queryKey: [ROOT, taskId, role],
+    predicate: ({ queryKey }) => queryKey[4] === "frame",
+  };
+  const beingRead = client
+    .getQueryCache()
+    .findAll({ ...frames, fetchStatus: "fetching" })
+    .map(({ queryKey }) => queryKey);
+  await client.cancelQueries(frames);
+  client.setQueriesData<FrameAnswer>(frames, (answered) =>
+    answered?.frame.guidelineId === guidelineId
+      ? { ...answered, frame: { ...answered.frame, guidelineConfirmationRequired: false } }
+      : undefined,
+  );
+  for (const queryKey of beingRead) {
+    void client.refetchQueries({ queryKey, exact: true, type: "active" });
+  }
 }
 
 /** Drops every page of the left column, in every language: the reader's own share has changed. */

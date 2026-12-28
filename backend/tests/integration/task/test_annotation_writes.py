@@ -27,11 +27,13 @@ from tests.support.annotation_writes import (
     Action,
     Desk,
     add_desk,
+    is_next_search,
     label,
     output,
     served_at,
     stored,
 )
+from tests.support.review_units import unit_holder
 from tests.support.task_list import user_id_of
 
 pytestmark = pytest.mark.integration
@@ -229,6 +231,7 @@ async def test_a_submitted_answer_can_be_changed_and_submitted_again(
     await _submitted_at(app, desk, FIRST, label())
     [first] = await desk.records()
     first_id = first.id
+    reviewer = await unit_holder(account_db, desk.round.slots[0])
 
     data = await _submitted_at(app, desk, AGAIN, label("negative"))
 
@@ -243,6 +246,9 @@ async def test_a_submitted_answer_can_be_changed_and_submitted_again(
     assert events[1].result_snapshot == record.answer_payload
     assert data["savedAt"] == "2026-12-23T06:05:00.000Z"
     assert data["nextItemId"] == str(desk.items[1])
+    # The review unit stays whose it was: the task's only reviewer who gets any.
+    assert reviewer == desk.mine.task.reviewers[0]
+    assert await unit_holder(account_db, desk.round.slots[0]) == reviewer
 
 
 async def test_submitting_the_same_again_writes_nothing_and_goes_on(
@@ -377,9 +383,9 @@ async def test_an_answer_needs_only_the_one_row_of_its_author(
 
     await desk.wrote("submission", label())
 
-    _, _, members, slots, tasks = await stored(account_db)
-    assert (slots, tasks) == (before[3], before[4])
-    changed = [pair for pair in zip(before[2], members, strict=True) if pair[0] != pair[1]]
+    _, _, _, members, slots, tasks = await stored(account_db)
+    assert [slots, tasks] == before[4:]
+    changed = [pair for pair in zip(before[3], members, strict=True) if pair[0] != pair[1]]
     [(old, new)] = changed
     columns = [column.name for column in TaskMembership.__table__.columns]
     assert [name for name, a, b in zip(columns, old, new, strict=True) if a != b] == [
@@ -424,7 +430,7 @@ async def test_sending_again_tells_what_a_failed_search_left_untold(
         told.append(what)
 
     def fail(_conn: object, _cursor: object, statement: str, *_rest: object) -> None:
-        if "ORDER BY task_run_item.list_position" in " ".join(statement.split()):
+        if is_next_search(statement):
             raise RuntimeError("the search failed")
 
     desk = await add_desk(client, account_db)

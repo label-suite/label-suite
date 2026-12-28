@@ -19,8 +19,7 @@ by storage key, so no other task's file or scope can be reached.
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Annotated, Any, BinaryIO, NoReturn
+from typing import Annotated, Any, NoReturn
 
 from anyio import to_thread
 from fastapi import Depends, Request
@@ -34,7 +33,6 @@ from app.core.errors import AppError, NotFoundError
 from app.core.upload_storage import (
     StoredUpload,
     UploadBatch,
-    UploadNotFoundError,
     UploadStorage,
     UploadValidationError,
 )
@@ -66,6 +64,7 @@ from app.modules.task.schemas import (
     TaskGuidelineFields,
     TaskSettingsDetailData,
 )
+from app.modules.task.service.guideline_files import GuidelineAttachmentFile, GuidelineFileOpener
 from app.modules.task.service.guideline_rules import (
     GUIDELINE_PARTS,
     check_guideline,
@@ -84,7 +83,6 @@ from app.modules.task.task_settings_rules import updated_at_of
 
 __all__ = [
     "GUIDELINE_WRITABLE_STATUSES",
-    "GuidelineAttachmentFile",
     "TaskGuidelineUpdateService",
     "build_task_guideline_update_service",
     "get_task_guideline_update_service",
@@ -102,23 +100,6 @@ class _LeftDraft(AppError):
     status_code = 409
     code = "TASK_NOT_DRAFT"
     message_key = "task.not_draft"
-
-
-@dataclass(frozen=True)
-class GuidelineAttachmentFile:
-    """One attachment opened for download.
-
-    Attributes:
-        stream: The open file; the caller closes it.
-        file_name: The original file name.
-        media_type: The stored media type.
-        byte_size: Its size in bytes.
-    """
-
-    stream: BinaryIO
-    file_name: str
-    media_type: str
-    byte_size: int
 
 
 class TaskGuidelineUpdateService:
@@ -143,6 +124,7 @@ class TaskGuidelineUpdateService:
     ) -> None:
         self._db = db
         self._storage = storage
+        self._files = GuidelineFileOpener(storage)
         self._roles = roles
         self._reader = reader
         self._tasks = TaskSettingsRepository(db)
@@ -234,10 +216,9 @@ class TaskGuidelineUpdateService:
             The open file and how to describe it.
 
         Raises:
-            NotFoundError: The task is gone or archived, or no such version or index.
+            NotFoundError: The task is gone or archived, no such version or index, or the
+                storage does not hold the file.
             ValueError: The grant is not task-scoped.
-            LookupError: The version names a file the storage does not hold; a server
-                fault.
             UploadStorageError: The storage failed to open the file.
         """
         if grant.task_id is None:
@@ -248,19 +229,7 @@ class TaskGuidelineUpdateService:
         assets = group_assets(version, group)
         if not 0 <= index < len(assets):
             raise NotFoundError
-        asset = assets[index]
-        try:
-            stream = await to_thread.run_sync(
-                self._storage.open, guideline_scope(grant.task_id), str(asset["object_key"])
-            )
-        except UploadNotFoundError:
-            raise LookupError("a guideline attachment is missing from the storage") from None
-        return GuidelineAttachmentFile(
-            stream=stream,
-            file_name=str(asset["filename"]),
-            media_type=str(asset["media_type"]),
-            byte_size=int(asset["byte_size"]),
-        )
+        return await self._files.open(grant.task_id, version.id, index, assets[index])
 
     async def _load(self, grant: AccessGrant, revision: str) -> TaskSettingsRow:
         if grant.task_id is None:

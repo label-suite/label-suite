@@ -13,6 +13,7 @@ const NAMESPACES = [
   "dashboard",
   "devGallery",
   "devTabFixtures",
+  "listControls",
   "profile",
   "systemHealth",
   "taskDetail",

@@ -1,10 +1,14 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ItemFieldData } from "@/api/generated/label-suite.schemas";
+import type { ItemFieldData, ItemTurnData } from "@/api/generated/label-suite.schemas";
+import { DialogueThread } from "@/components/sample-content/dialogue-thread";
+import { RawValue } from "@/components/sample-content/raw-value";
 import { SampleContent } from "@/components/sample-content/sample-content";
 import { SegmentBlock } from "@/components/sample-content/segment-block";
 import { cn } from "@/lib/utils";
 
+import { threadTurn } from "./dialogue-turns";
 import { missingInputs, segmentNames } from "./item-pair";
 import { MissingContent } from "./missing-content";
 
@@ -14,9 +18,19 @@ export interface FieldTextProps {
   field: ItemFieldData;
 }
 
-/** One field's whole text; the card around it is the only frame. */
+/** Every turn of a dialogue, only to be read. */
+function Turns({ turns }: { turns: readonly ItemTurnData[] }) {
+  const { t } = useTranslation("annotationWorkspace");
+  const drawn = useMemo(() => turns.map((turn) => threadTurn(turn, t)), [turns, t]);
+  return <DialogueThread look="full" turns={drawn} empty={t("question.empty")} />;
+}
+
+/** One field's whole content; the card around it is the only frame. */
 export function FieldText({ field }: FieldTextProps) {
   const { t } = useTranslation("annotationWorkspace");
+  if (field.turns !== null) return <Turns turns={field.turns} />;
+  if (field.format === "raw_turns")
+    return <RawValue title={t("question.rawTurns")} text={field.text} />;
   const content =
     field.text === ""
       ? ({ kind: "empty", note: t("question.empty") } as const)

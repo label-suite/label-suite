@@ -30,6 +30,8 @@
 - 比出來相同的列只比畫面上看得到的內容（`sortRows()` 的 `tie`），不用受保護的欄位，也不用來源檔的順序；單位不同的值分組（`group`），不放在一起比。
 - 手機上表頭要橫捲才看得到，改由工具列的排序按鈕選（[List Toolbar](list-toolbar.md) 的 `.sort-menu`）。
 
+前端的可排序表頭與播報在 `frontend/src/components/list-controls/`（`ListSorting` 包住工具列與表格，裡面用 `SortableHead`、`SortMenu`）；表格加 `DataTable` 的 `sortable`。還沒有列表套用。
+
 樣本在 `components-showcase.html:1463` 的 Sortable Table Head。
 
 ## 變體

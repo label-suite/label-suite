@@ -1,7 +1,8 @@
+import type { DialogueWords } from "./dialogue-sources";
 import type { OverlapMessage, Refusal } from "./overlap-refusal";
 import { SnapNote } from "./snap-note";
 import type { SourceItem } from "./source-text";
-import { SpanRejection } from "./span-rejection";
+import { rejectionOf } from "./rejection-of";
 
 /** Props of {@link SelectionNotes}. */
 export interface SelectionNotesProps {
@@ -19,6 +20,8 @@ export interface SelectionNotesProps {
   overlapMessage?: OverlapMessage;
   /** Nothing is selected to be marked, so nothing is said about it. */
   readOnly?: boolean;
+  /** The texts are a dialogue, which says itself why a selection was refused ({@link rejectionOf}). */
+  dialogue?: DialogueWords;
 }
 
 /** What is said under a text about selecting in it. */
@@ -29,7 +32,7 @@ export function SelectionNotes(props: SelectionNotesProps) {
       <SnapNote snap={props.snap} locale={props.locale}>
         {props.snapNotice}
       </SnapNote>
-      <SpanRejection refusal={props.refusal} items={props.items} message={props.overlapMessage} />
+      {props.dialogue === undefined ? rejectionOf(props) : null}
     </>
   );
 }

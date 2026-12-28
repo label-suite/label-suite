@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import TaskRole
@@ -19,12 +19,14 @@ from app.modules.task.models import (
     Task,
     TaskAnnotationAssignment,
     TaskConfigVersion,
+    TaskItemSearchText,
 )
 from app.modules.task.repository import TaskMembershipRepository
 from app.modules.task.work_states import AnnotationRecordStatus
 from tests.support.annotation_work import WHEN, WorkRun, add_record
 from tests.support.browser import Browser
 from tests.support.closing import exclusion_of
+from tests.support.search_texts import prepare_search_texts
 from tests.support.task_list import user_id_of
 from tests.support.trial_rounds import RoundRow
 
@@ -99,11 +101,17 @@ async def set_task(db: AsyncSession, task_id: uuid.UUID, **values: Any) -> None:
 
 
 async def set_config(db: AsyncSession, task_id: uuid.UUID, **changes: Any) -> None:
-    """Change keys of the task's current configuration directly, as test set-up, and commit."""
+    """Change keys of the task's current configuration directly, as test set-up, and commit.
+
+    A real version never changes, so its search texts are made again from the new one.
+    """
     task = await db.get_one(Task, task_id, populate_existing=True)
     version = await db.get_one(TaskConfigVersion, task.current_config_version_id)
     version.config_payload = {**version.config_payload, **changes}
-    await db.commit()
+    await db.execute(
+        delete(TaskItemSearchText).where(TaskItemSearchText.config_version_id == version.id)
+    )
+    await prepare_search_texts(db, task_id)
 
 
 async def member_of(

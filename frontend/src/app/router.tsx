@@ -67,6 +67,7 @@ import { ANNOTATION_WORKSPACE_SHORTCUT_GROUP } from "./annotation-workspace-shor
 import { AppRoot } from "./app-root";
 import { AppShellLayout } from "./app-shell-layout";
 import { TaskInvitationGate } from "./task-invitation-gate";
+import { ownNewEntries, watchTabHistory } from "./workspace-tabs/tab-history";
 
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
@@ -376,5 +377,9 @@ export function createAppRouter(): AppRouter {
   const routes = import.meta.env.DEV
     ? [...devRoutes(), ...appRoutes(devTabFixtureRoutes())]
     : appRoutes([]);
-  return createBrowserRouter([{ element: <AppRoot />, children: routes }]);
+  // Before the router, which would otherwise hear of Back and Forward first.
+  watchTabHistory();
+  const router = createBrowserRouter([{ element: <AppRoot />, children: routes }]);
+  ownNewEntries(router);
+  return router;
 }

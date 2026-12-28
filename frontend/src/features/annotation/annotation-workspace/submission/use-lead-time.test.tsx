@@ -246,6 +246,80 @@ describe("when the clock runs", () => {
   });
 });
 
+describe("看預覽的時間算作答", () => {
+  /** Puts the focus into the frame of a PDF: the page hears a blur, but the person is still here. */
+  function intoFrame(): void {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    vi.spyOn(document, "activeElement", "get").mockReturnValue(frame);
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+  }
+
+  /** Goes to another window, or comes back, out of the frame: the page hears nothing. */
+  function silently(on: boolean): void {
+    focused = on;
+  }
+
+  afterEach(() => {
+    document.querySelector("iframe")?.remove();
+  });
+
+  it("goes on while the focus is in the PDF", () => {
+    const clock = readNow();
+    render(<Shown clock={clock} />);
+    pass(10_000);
+    intoFrame();
+    pass(20_000);
+
+    expect(clock.read().leadTimeMs).toBe(30_000);
+  });
+
+  it("stops within a second when he leaves from inside the PDF, and goes on when he is back in it", () => {
+    const clock = readNow();
+    render(<Shown clock={clock} />);
+    pass(10_000);
+    intoFrame();
+    pass(20_000);
+
+    silently(false);
+    pass(MINUTE);
+    expect(clock.read().leadTimeMs).toBe(31_000);
+    silently(true);
+    pass(5000);
+
+    expect(clock.read().leadTimeMs).toBe(35_000);
+  });
+
+  it("does not ask on while another browser tab is shown", () => {
+    const clock = readNow();
+    render(<Shown clock={clock} />);
+    intoFrame();
+    pass(1000);
+    silently(false);
+    show(false);
+    expect(vi.getTimerCount()).toBe(0);
+    pass(MINUTE);
+
+    silently(true);
+    show(true);
+    pass(1000);
+    expect(clock.read().leadTimeMs).toBe(2000);
+  });
+
+  it("stops asking once the page has gone", () => {
+    const { unmount } = render(<Shown clock={readNow()} />);
+    intoFrame();
+    silently(false);
+    pass(2000);
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("when the computer sleeps", () => {
   it.each([
     ["an hour of sleep", 60 * MINUTE, 0],

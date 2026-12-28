@@ -119,7 +119,12 @@
       "firstItem": "{{column}}（取第 1 則的文字）",
       "reverted": "原本選定的欄位已不可用，清單標題已改回自動。",
       "preview": "標記清單預覽",
-      "blank": "（空白）"
+      "blank": "（空白）",
+      "colon": "：",
+      "items": "{{count}} 筆資料",
+      "itemsOne": "{{count}} 筆資料",
+      "fields": "{{count}} 個欄位",
+      "fieldsOne": "{{count}} 個欄位"
     },
     "dialogue": {
       "title": "對話串欄位 ({{column}})",

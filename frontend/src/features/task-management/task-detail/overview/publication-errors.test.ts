@@ -212,6 +212,24 @@ describe("publicationNotice", () => {
     );
   });
 
+  it.each([
+    ["dry_run", draftOption, draftOverview],
+    ["official_run", officialOption, waitingOverview],
+  ] as const)("發布被擋下的通知不寫沒有勾選: %s", (kind, option, overview) => {
+    const nobody = {
+      reviewers: { met: false, actual: 0 },
+      nonArbiterReviewers: { met: false, actual: 0 },
+    };
+
+    expect(
+      notice(
+        invalid(refusal("reviewers_short"), refusal("non_arbiter_reviewers_short")),
+        kind,
+        overview({ publications: [option(nobody, { unselectedReviewerCount: 1 })] }),
+      )?.message,
+    ).toBe("啟用中成員人數不足，無法發布：審核員還差 1 位");
+  });
+
   it("keeps the last reason's own full stop", () => {
     const overview = waitingOverview({
       publications: [

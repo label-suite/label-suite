@@ -3,9 +3,9 @@
     "One list of output columns judged by the platform and by the New Task page (issue #778).",
     "backend/tests/unit/dataset/test_column_facts.py and backend/tests/unit/task/test_prefill_source_cases.py run every case, and so does prefill-source-cases.test.ts in the frontend.",
     "files are the source files in order, each a list of records. outputs are the columns whose role is output, every other one is an input. outputTypes are the chosen output types in order, declared as in output_settings.json.",
-    "expected.columns is each output column over all files: its shape, whether every record has a value (an empty list is one), sound false when a label or a step is no text or a path is empty (default true), objects true when some value is a list with an object in it (default false).",
+    "expected.columns is each output column over all files: its shape, whether every record has a value (an empty list is one), sound false when a label or a step is no text or a path is empty (default true), objects true when some value is a list with an object in it (default false), unplaced true when all values are lists of entities and some entity has no place (default false).",
     "expected.sources is the column each output type is prefilled from; a type that is not named has none.",
-    "The page has two names where the platform has one: other is mixed without a mixed_shapes error, or unknown. mixed_lists is mixed with that error. The page has nothing for objects, and for sound false it has the errors non_string_segment or not_from_root.",
+    "The page has two names where the platform has one: other is mixed without a mixed_shapes error, or unknown. mixed_lists is mixed with that error. The page has nothing for objects and unplaced, and for sound false it has the errors non_string_segment or not_from_root.",
     "On the page, sources are the columns of planPrefill that have a first value. It also refuses a label under two parents and too many labels, which the platform leaves to the screen; no case has either.",
     "browser is only given when the page differs, which it does only for a triple without positions. Its shapes are the page's own names.",
     "All content is made up."
@@ -2219,6 +2219,351 @@
             "shape": "label_list",
             "complete": true,
             "sound": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entitiesWithoutPlaces",
+      "note": "An entity with only a type and a text keeps the shape other and is noted beside it; an output column never prefills with it. The page has nothing for the note.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x",
+                "utterance": 2
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true,
+            "unplaced": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entitiesSomeWithoutPlaces",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              },
+              {
+                "label": "ORG",
+                "text": "x"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": []
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging", "entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true,
+            "unplaced": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entityPlaceOfNulls",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x",
+                "start": null,
+                "end": null
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true,
+            "unplaced": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entityHalfAPlace",
+      "note": "A start without an end is no place and not the lack of one.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x",
+                "start": 0
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entityWithoutText",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG"
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entitiesWithoutPlacesAndATriple",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": "a",
+                "rel": "r",
+                "e2": "b"
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entitiesWithoutPlacesAndALabel",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": "a"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entitiesWithoutPlacesInOneFile",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": []
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true,
+            "unplaced": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "entitiesWithoutPlacesAndAnotherFile",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "label": "ORG",
+                "text": "x"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": ["a"]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
           }
         },
         "sources": {}

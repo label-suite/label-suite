@@ -3,6 +3,7 @@ import { request as httpRequest } from "node:http";
 
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
+import { expectSecurityHeadersOnce } from "../shared/entry-headers.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { madeUpDataset, type TaskPayload } from "../shared/task-settings.ts";
 
@@ -200,11 +201,9 @@ test("the public entry accepts a 1.5 MiB guideline attachment, which downloads b
   );
   expect(downloaded.status()).toBe(200);
   expect((await downloaded.body()).equals(file)).toBe(true);
-  // The backend sets nosniff on the file itself as well, so the header may carry it twice.
-  const headers = downloaded.headers();
-  expect(headers["x-content-type-options"]).toMatch(/^nosniff(, nosniff)?$/);
-  expect(headers["content-security-policy"]).toContain("default-src 'self'");
-  expect(headers["content-disposition"]).toContain("attachment");
+  // The backend sets nosniff on the file itself as well; only the entry's own line may arrive.
+  await expectSecurityHeadersOnce(request, downloaded);
+  expect(downloaded.headers()["content-disposition"]).toContain("attachment");
 });
 
 test("the public entry stops a guideline upload past 410 MiB itself", async ({

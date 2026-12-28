@@ -113,9 +113,17 @@ class AnnotationItemData(ResponseModel):
         sample_id: The text the item is shown by; one kind for the whole list.
         status: What the annotator has done with it.
         submitted_at: When it was submitted (UTC); ``None`` unless it was.
+        summary: The text it is summed up by, plain text of at most 1,000 characters, then "…";
+            the ``sample_id`` when nothing of it gives a text. Which column it is from is not said.
+        last_action: The last thing the caller did with it, ``draft_saved`` or ``submitted`` for
+            an annotator. A text, because a reviewer's list will have others; ``None`` without any.
+        last_activity_at: When that was (UTC); ``None`` exactly when ``last_action`` is.
     """
 
     dataset_item_id: uuid.UUID
     sample_id: str
     status: AnnotationItemStatus
     submitted_at: Timestamp | None
+    summary: str
+    last_action: str | None
+    last_activity_at: Timestamp | None

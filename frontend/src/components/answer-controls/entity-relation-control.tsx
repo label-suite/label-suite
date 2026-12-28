@@ -8,13 +8,21 @@ import type { Announce } from "./announcement";
 import { BypassRegion, type BypassTickState } from "./bypass-region";
 import { BypassChip, BypassRow } from "./bypass-tick";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
+import type { DialogueWords } from "./dialogue-sources";
 import { EntityParts } from "./entity-parts";
 import { drawnEntities, type OverlapMessage } from "./overlap-refusal";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple, usesPlace } from "./relation-triples";
+import { rejectionOf } from "./rejection-of";
 import { SelectionNotes } from "./selection-notes";
-import { type SourceItem, textAt } from "./source-text";
-import { type LabelledSpan, sameRange, type SpanRange } from "./span-rules";
+import { type SourceItem, textAt, turnNumbersOf } from "./source-text";
+import {
+  isPlaced,
+  type LabelledSpan,
+  type ListedSpan,
+  sameRange,
+  type SpanRange,
+} from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
 import { SPAN_CONTROL } from "./finger-selection";
@@ -30,15 +38,15 @@ export interface UnifiedPart {
 }
 
 /** Props of {@link EntityRelationControl}. */
-export interface EntityRelationControlProps {
+export interface EntityRelationControlProps<Mark extends ListedSpan = LabelledSpan> {
   /** The texts to mark, in segment order. */
   items: readonly SourceItem[];
   /** The entity types with their stored colours. */
   labels: readonly { name: string; color: string | null }[];
   /** The entities, in the order added. */
-  entities: readonly LabelledSpan[];
+  entities: readonly Mark[];
   /** The entities changed: one added or deleted. */
-  onEntities: (entities: LabelledSpan[]) => void;
+  onEntities: (entities: (NoInfer<Mark> | LabelledSpan)[]) => void;
   /** The semantic types of a relation. */
   types: readonly string[];
   /** The triples, in the order added. */
@@ -90,6 +98,10 @@ export interface EntityRelationControlProps {
    * they are: the relations' tick is then ticked and cannot be taken back alone.
    */
   linkedNote?: string;
+  /** The texts are the turns of a dialogue, and what the page says in it. */
+  dialogue?: DialogueWords;
+  /** The marks to draw, where not every one with a place is; all are listed. */
+  drawn?: readonly LabelledSpan[];
 }
 
 /**
@@ -97,7 +109,7 @@ export interface EntityRelationControlProps {
  * deleted entity takes with it: with `cascadeMessage`, the triples that use
  * its place, unless another entity is on the same one (04-02 §整合模式).
  */
-function useUnifiedMarks(props: EntityRelationControlProps) {
+function useUnifiedMarks<Mark extends ListedSpan>(props: EntityRelationControlProps<Mark>) {
   const { items, entities, triples } = props;
   const [selection, setSelection] = useState<TextSlot | null>(null);
   /** How many triples the last deletion took; said until the next change of the entities. */
@@ -117,13 +129,15 @@ function useUnifiedMarks(props: EntityRelationControlProps) {
   };
   const onDelete = (index: number) => {
     const entity = entities[index];
+    // Of one without a place no triple can be an end.
+    const place = entity !== undefined && isPlaced(entity) ? entity : null;
     const shared = entities.some(
-      (each, i) => i !== index && entity !== undefined && sameRange(each, entity),
+      (each, i) => i !== index && place !== null && isPlaced(each) && sameRange(each, place),
     );
     const left =
-      props.cascadeMessage === undefined || entity === undefined || shared
+      props.cascadeMessage === undefined || place === null || shared
         ? triples
-        : triples.filter((triple) => !usesPlace(triple, entity));
+        : triples.filter((triple) => !usesPlace(triple, place));
     const taken = triples.length - left.length;
     marking.onDelete(index, taken);
     if (taken === 0) return;
@@ -174,11 +188,15 @@ function LinkedNote({ id, children }: { id: string; children: ReactNode }) {
  * over with the entity tick; the relation part also on its own, leaving the
  * entities (S129).
  */
-function UnifiedBody({ noteId, ...props }: EntityRelationControlProps & { noteId: string }) {
+function UnifiedBody<Mark extends ListedSpan>({
+  noteId,
+  ...props
+}: EntityRelationControlProps<Mark> & { noteId: string }) {
   const { items, labels, entities, relation, headingLevel, cascadeMessage, readOnly } = props;
   const { t } = useTranslation("answerControls");
   const { marking, selection, onSelect, onDelete, deleted } = useUnifiedMarks(props);
-  const drawn = drawnEntities(entities, labels, marking, props.refuseOverlap);
+  const placed = entities.filter(isPlaced);
+  const drawn = drawnEntities(props.drawn ?? placed, labels, marking, props.refuseOverlap);
   const linked = props.linkedNote !== undefined;
   return (
     <div {...SPAN_CONTROL} className="flex flex-col gap-3">
@@ -193,6 +211,9 @@ function UnifiedBody({ noteId, ...props }: EntityRelationControlProps & { noteId
           onSelect={onSelect}
           omitted={props.omitted}
           testId="sequence-source-text"
+          dialogue={props.dialogue}
+          saysSelection
+          rejection={rejectionOf({ ...props, refusal: marking.refusal })}
           readOnly={readOnly}
         />
         <SelectionNotes {...props} refusal={marking.refusal} />
@@ -218,10 +239,11 @@ function UnifiedBody({ noteId, ...props }: EntityRelationControlProps & { noteId
           triples={props.triples}
           onTriples={props.onTriples}
           itemNames={items.map((item) => item.name)}
+          turnNumbers={turnNumbersOf(items)}
           selection={selection}
           resolve={(selected) =>
             entityAt(
-              entities.map((item) => ({ ...item, text: textAt(items, item) })),
+              placed.map((item) => ({ ...item, text: textAt(items, item) })),
               selected,
             )
           }
@@ -229,7 +251,7 @@ function UnifiedBody({ noteId, ...props }: EntityRelationControlProps & { noteId
           exists={
             cascadeMessage === undefined
               ? undefined
-              : (end) => entities.some((item) => sameRange(item, end))
+              : (end) => placed.some((item) => sameRange(item, end))
           }
           duplicateMessage={props.duplicateMessage}
           onAnnounce={props.onAnnounce}
@@ -252,7 +274,9 @@ function UnifiedBody({ noteId, ...props }: EntityRelationControlProps & { noteId
  * prototype's `.preview-unified`, which no other control has; a tick fades
  * what is in the frame, never the frame.
  */
-export function EntityRelationControl(props: EntityRelationControlProps) {
+export function EntityRelationControl<Mark extends ListedSpan>(
+  props: EntityRelationControlProps<Mark>,
+) {
   const { headingLevel = 5, framed = true } = props;
   const { t } = useTranslation("answerControls");
   const title = t("unifiedTitle");

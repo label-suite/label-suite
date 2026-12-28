@@ -17,6 +17,7 @@ daily sweep deletes them if nothing refers to them.
 
 import uuid
 from contextlib import nullcontext
+from dataclasses import replace
 from typing import Annotated, Any
 
 from anyio import CapacityLimiter, to_thread
@@ -56,6 +57,7 @@ from app.modules.task.service.dataset_import_plan import (
     selection_of,
     uploads,
 )
+from app.modules.task.service.dataset_removal import DatasetRemovalSender
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.settings import TaskSettingsService
 from app.modules.task.service.settings_write import TaskSettingsWriter, new_values
@@ -89,6 +91,7 @@ class TaskDatasetUpdateService:
         rules: The creation options and declarations the content is checked against.
         options: The categories and their dry-run ratios.
         catalog: The registered metrics and default thresholds.
+        removals: Sends what becomes of the version that was replaced.
         clock: The time of a save; read once, right before it is written.
     """
 
@@ -103,9 +106,11 @@ class TaskDatasetUpdateService:
         rules: TaskCreateRules,
         options: TaskCreationOptions,
         catalog: OutputTypeCatalog,
+        removals: DatasetRemovalSender,
         clock: Clock = utc_now,
     ) -> None:
         self._db = db
+        self._removals = removals
         self._datasets = datasets
         self._authorizer = authorizer
         self._reader = reader
@@ -237,7 +242,10 @@ class TaskDatasetUpdateService:
         form: TaskDatasetForm,
         prepared: PreparedImport | None,
     ) -> TaskSettingsDetailData:
-        """Store the new files, write everything in one transaction, then keep the files."""
+        """Store the new files, write everything in one transaction, then keep the files.
+
+        The version the task had before is dealt with afterwards, by a job of its own.
+        """
         stored: StoredFiles | None = None
         committing = False
         try:
@@ -257,6 +265,8 @@ class TaskDatasetUpdateService:
             raise
         if stored is not None:
             await to_thread.run_sync(stored.retain)
+        if change.row.dataset_version_id is not None:
+            await self._removals.send(change.row.dataset_version_id)
         return data
 
     async def _stored(
@@ -285,7 +295,11 @@ class TaskDatasetUpdateService:
         """
         row, principal = change.row, grant.principal
         payload, resets = self._after(change, form.fields, prepared)
-        values = new_values(row, form.fields.name, payload, resets)
+        # Always a version of its own, also when the settings stay the same: what a list is
+        # searched by is stored under the version, so one never stands for two datasets.
+        values = replace(
+            new_values(row, form.fields.name, payload, resets), config_version_id=uuid.uuid4()
+        )
         now = self._clock()
         await self._writer.update_task(grant, row, values, now)
         await self._still_allowed(grant, row.id)
@@ -361,4 +375,5 @@ def get_task_dataset_update_service(
         rules=SHIPPED_RULES,
         options=TASK_CREATION_OPTIONS,
         catalog=catalog,
+        removals=DatasetRemovalSender(request.app.state.celery_app),
     )

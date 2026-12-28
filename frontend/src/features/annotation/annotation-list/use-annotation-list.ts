@@ -5,7 +5,8 @@
  * - The task's card and the list are read together once the address is tidy;
  *   they live until the tab closes and are read again each time the page
  *   mounts, so a switch back draws the last answer first. Their keys carry the
- *   task, the role and the stage, so a task never shows another's data.
+ *   task, the role and the stage, so a task never shows another's data, and
+ *   the language, which the summaries and the search follow.
  * - A refusal is read as a refusal: `404` is 「找不到這個任務」, a closed cell
  *   (`403 PERMISSION_DENIED`) is the denied screen, anything else is a
  *   failure with Retry. A read that fails again replaces the old numbers; they
@@ -13,7 +14,7 @@
  * - Every read follows the session it started under (guarded-read).
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -29,12 +30,8 @@ import type {
   AnnotationTaskData,
   ListAnnotationItemsParams,
 } from "@/api/generated/label-suite.schemas";
-import {
-  annotatorStatusFilter,
-  toTaskAddress,
-  type AnnotationRole,
-  type TaskAddress,
-} from "@/lib/annotation-address";
+import { toTaskAddress, type AnnotationRole, type TaskAddress } from "@/lib/annotation-address";
+import { deviceTimeZone } from "@/lib/date";
 import { useKeepsOldRows } from "@/lib/use-keeps-old-rows";
 import { toApiRange } from "@/lib/use-page-params";
 
@@ -77,8 +74,6 @@ export type AnnotationListScreen =
       area: ListArea;
       /** 「快速審核」 found nothing to review, and the address says so. */
       noActionable: boolean;
-      /** Takes the status and the search off and goes back to the first page. */
-      clearFilters: () => void;
     };
 
 /** Everything the page and its view draw from. */
@@ -156,19 +151,19 @@ function useKeepsOldItems(items: Read<{ data: AnnotationItemDataPage }>): boolea
   return useKeepsOldRows({ isPlaceholderData, isError, rowCount: data?.data.items.length ?? 0 });
 }
 
-/** Takes the status and the search off the address, in one write. */
-function useClearFilters(update: AnnotationListParams["page"]["update"]): () => void {
-  return useCallback(() => {
-    update(
-      (search) => {
-        const next = new URLSearchParams(search);
-        next.delete("status");
-        next.delete("q");
-        return next;
-      },
-      { page: 1 },
-    );
-  }, [update]);
+/**
+ * What the list asks the platform for. The search and the zone its times are
+ * compared in go together; a reviewer's search stays in the address (#776).
+ */
+function itemParamsOf(params: AnnotationListParams): ListAnnotationItemsParams {
+  const { role, runType, view } = params.address;
+  const search = role === "annotator" ? view.q : "";
+  return {
+    runType,
+    ...(params.status === null ? {} : { status: params.status }),
+    ...(search === "" ? {} : { search, timeZone: deviceTimeZone() }),
+    ...toApiRange(params.page.params),
+  };
 }
 
 /** Reads the annotation list for the address and folds the reads into one screen. */
@@ -201,13 +196,12 @@ export function useAnnotationList(): AnnotationListModel {
     },
   });
 
-  const status = task === null ? undefined : annotatorStatusFilter(task);
-  const itemParams: ListAnnotationItemsParams = {
-    runType,
-    ...(status === undefined ? {} : { status }),
-    ...toApiRange(params.page.params),
-  };
-  const itemsKey = getListAnnotationItemsQueryKey(taskId, role, itemParams);
+  const itemParams = itemParamsOf(params);
+  // The answer is in the interface language, so the key holds it, last (annotation-list-cache reads the first two).
+  const itemsKey = [
+    ...getListAnnotationItemsQueryKey(taskId, role, itemParams),
+    { language: i18n.language },
+  ];
   const itemsQuery = useListAnnotationItems(taskId, role, itemParams, {
     query: {
       queryKey: itemsKey,
@@ -234,14 +228,13 @@ export function useAnnotationList(): AnnotationListModel {
     !itemsQuery.isFetching &&
     answered.items.length === 0 &&
     answered.total > 0;
-  const { setPage } = params.page;
+  const { correctOverflow } = params;
   useEffect(() => {
-    if (overflow) setPage(1);
-  }, [overflow, setPage]);
+    if (overflow) correctOverflow();
+  }, [overflow, correctOverflow]);
 
-  const clearFilters = useClearFilters(params.page.update);
   const keepsOldRows = useKeepsOldItems(itemsQuery);
-  return foldAnnotationList({ params, task, taskQuery, itemsQuery, keepsOldRows, clearFilters });
+  return foldAnnotationList({ params, task, taskQuery, itemsQuery, keepsOldRows });
 }
 
 /** What {@link foldAnnotationList} folds. */
@@ -252,7 +245,6 @@ interface Folded {
   itemsQuery: Read<{ data: AnnotationItemDataPage }>;
   /** The rows of earlier conditions may stay while the new ones are read. */
   keepsOldRows: boolean;
-  clearFilters: () => void;
 }
 
 /** Decides the screen from the address and the two reads. */
@@ -262,7 +254,6 @@ function foldAnnotationList({
   taskQuery,
   itemsQuery,
   keepsOldRows,
-  clearFilters,
 }: Folded): AnnotationListModel {
   const { address } = params;
   const base = { params, blocked: false, actingRole: null, settled: true } as const;
@@ -304,7 +295,6 @@ function foldAnnotationList({
       address: task,
       area,
       noActionable: task.role === "reviewer" && task.notice === "no_actionable_review",
-      clearFilters,
     },
     settled: area.kind !== "skeleton" && !reading,
     actingRole: task.role,

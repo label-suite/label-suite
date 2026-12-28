@@ -58,9 +58,13 @@ SHAPES: dict[str, tuple[object, dict[str, Any]]] = {
             "shape": "triples",
             "value": [
                 {
-                    "first": {"text": "a", "position": PLACE},
-                    "relation": {"text": "r", "position": None},
-                    "second": {"text": "b", "position": {**PLACE, "start": 2, "end": 3}},
+                    "first": {"text": "a", "position": PLACE, "utterance": None},
+                    "relation": {"text": "r", "position": None, "utterance": None},
+                    "second": {
+                        "text": "b",
+                        "position": {**PLACE, "start": 2, "end": 3},
+                        "utterance": None,
+                    },
                     "relationType": "treats",
                 }
             ],

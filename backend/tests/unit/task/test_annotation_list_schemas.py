@@ -46,6 +46,9 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
         "sampleId": False,
         "status": False,
         "submittedAt": True,
+        "summary": False,
+        "lastAction": True,
+        "lastActivityAt": True,
     },
 }
 """Every field and whether it can be null (api-contract.md)."""

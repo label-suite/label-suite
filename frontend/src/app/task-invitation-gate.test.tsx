@@ -288,8 +288,14 @@ describe("going back to the link's own address", () => {
     openAt(path);
   }
 
-  /** Presses Back until the link's own entry is reached, and lets the page settle. */
+  /**
+   * Presses Back until the link's own entry is reached, and lets the page settle.
+   * Google and the mail were page loads, so Back leaves the open page and loads
+   * the link's anew; within one page load the shell keeps such an entry away
+   * (tab-history-back).
+   */
   async function backToTheLink(): Promise<void> {
+    cleanup();
     const reached: string[] = [];
     const note = () => reached.push(`${window.location.pathname}${window.location.search}`);
     window.addEventListener("popstate", note);
@@ -304,6 +310,7 @@ describe("going back to the link's own address", () => {
     }
     window.removeEventListener("popstate", note);
     expect(reached).toContain(LINK);
+    openHere();
     await onDashboard();
     await settle();
   }

@@ -4,10 +4,11 @@
 platform member sees the open tasks they hold an effective role in, a system administrator
 every open task. Each row's two booleans describe only the caller: ``can_delete`` is "a
 draft, and the caller is a system administrator or an effective project leader" and reads
-no matrix cell (clarification D3); ``can_view_detail`` is the task-layer
-``task.detail.view`` decision. A page costs one read of the caller's roles in its tasks and
-one matrix read, however many rows it has. A failed read is a server fault and is passed
-on, never turned into ``False``.
+no matrix cell (clarification D3), and is read with the task because it is part of the order;
+``can_view_detail`` is the task-layer ``task.detail.view`` decision. The list is read with one
+statement, and a page costs one read of the caller's roles in its tasks and one matrix read,
+however many rows it has. A failed read is a server fault and is passed on, never turned into
+``False``.
 """
 
 from typing import Annotated
@@ -34,6 +35,7 @@ from app.modules.task.schemas import (
     TaskListQuery,
     TaskOutputTypeCatalogData,
 )
+from app.modules.task.service.listing_order import TASK_LIST_ORDER
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.search import build_keyword_match
 from app.modules.task.statuses import as_task_status, stage_of, statuses_in_stage
@@ -90,7 +92,10 @@ class TaskListService:
     async def list_tasks(
         self, principal: Principal, query: TaskListQuery, locale: str
     ) -> PaginatedResponse[TaskListItem]:
-        """Return one page of the tasks the caller may see, newest ``updated_at`` first.
+        """Return one page of the tasks the caller may see, in the order asked for.
+
+        All of them are ordered before the page is cut out, and counted in the same read, so
+        neither the page nor the total goes with another moment.
 
         Args:
             principal: The authorized caller; only its account and system role are used.
@@ -108,17 +113,17 @@ class TaskListService:
         """
         admin = principal.role == "super_admin"
         scope = TaskScope(member_id=None if admin else principal.user_id)
-        page = await self._tasks.page(
-            scope, _filters(query, locale, self._catalog), query.limit, query.offset
-        )
+        found = await self._tasks.matching(scope, _filters(query, locale, self._catalog))
+        ordered = await TASK_LIST_ORDER.sort(found, query.sort)
+        rows = ordered[query.offset : query.offset + query.limit]
         items: list[TaskListItem] = []
-        if page.rows:
-            ids = [row.id for row in page.rows]
+        if rows:
+            ids = [row.id for row in rows]
             roles = await self._roles.active_roles_by_task(self._db, ids, principal.user_id)
             cells = await self._authorizer.task_cells(PermissionKey.TASK_DETAIL_VIEW, self._db)
-            items = [self._item(row, roles[row.id], cells, admin=admin) for row in page.rows]
+            items = [self._item(row, roles[row.id], cells, admin=admin) for row in rows]
         return PaginatedResponse[TaskListItem](
-            items=items, total=page.total, limit=query.limit, offset=query.offset
+            items=items, total=len(ordered), limit=query.limit, offset=query.offset
         )
 
     @staticmethod
@@ -133,7 +138,7 @@ class TaskListService:
             annotation_stage=stage_of(status),
             status=status,
             updated_at=row.updated_at,
-            can_delete=status == "draft" and (admin or "project_leader" in roles),
+            can_delete=status == "draft" and (admin or row.leads),
             can_view_detail=cells.allows(roles),
         )
 

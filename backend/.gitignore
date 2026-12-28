@@ -7,6 +7,6 @@ __pycache__/
 .coverage
 
 # Lite-tier SQLite files (default SQLITE_PATH is ./data/label_suite.db)
-data/
+/data/
 .coverage*
 coverage.json

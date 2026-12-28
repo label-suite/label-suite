@@ -73,6 +73,7 @@ function drawOverview(task: TaskDataOptions = {}) {
           onRetry={onRetry}
           onAccessLoss={onAccessLoss}
           notify={notify}
+          travel={{ hrefFor: (to) => `/${to}`, onGo: vi.fn() }}
         />
       </div>
     </QueryClientProvider>,

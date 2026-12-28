@@ -1,4 +1,3 @@
-import type * as React from "react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,16 +8,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { TaskDetailTab } from "./use-task-detail-params";
 import {
   TASK_DETAIL_PANEL_ID,
+  opensElsewhere,
   requestTabFocus,
   takeTabFocus,
   taskDetailTabId,
   visibleTabs,
 } from "./visible-tabs";
-
-/** True for a click the browser should handle itself: a modifier or another button. */
-function opensElsewhere(event: React.MouseEvent): boolean {
-  return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
-}
 
 /** Props of {@link TaskDetailTabs}. */
 export interface TaskDetailTabsProps {

@@ -78,3 +78,7 @@ export const DRAWER_ROOM = {
  */
 export const ACTION_PLACE =
   "sticky bottom-0 z-(--z-raised) -mx-(--space-lg) mt-auto -mb-(--space-lg) max-md:bottom-[calc(84px+52px)] md:@max-[639px]/workspace:-mx-(--space-md) md:@max-[639px]/workspace:-mb-(--space-md) md:@max-[639px]/workspace:px-(--space-md)";
+
+/** The box that holds instructions in a window: it scrolls, and the window around it does not. */
+export const GUIDELINE_BOX =
+  "min-w-0 overflow-auto rounded-(--radius-md) border border-border bg-background p-(--space-md) text-(length:--text-meta) leading-[1.7] [overflow-wrap:anywhere] text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";

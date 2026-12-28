@@ -17,6 +17,10 @@ from app.modules.task.schemas.annotation_answers import (
     AnnotationWriteData,
     AnnotationWriteRequest,
 )
+from app.modules.task.schemas.annotation_guideline import (
+    GuidelineConfirmationData,
+    GuidelineConfirmationUpdate,
+)
 from app.modules.task.schemas.annotation_list import (
     MAX_ANNOTATION_PAGE,
     ActingRole,
@@ -37,9 +41,12 @@ from app.modules.task.schemas.annotation_workspace import (
     AnnotationWorkspaceItemData,
     AnnotationWorkspaceOutputTypeData,
     AnnotationWorkspaceSettingData,
+    GuidelineFileData,
     ItemFieldData,
     ItemFieldFormat,
     ItemFieldRole,
+    ItemTurnData,
+    ServedMediaType,
 )
 from app.modules.task.schemas.creation_options import (
     BooleanField,
@@ -112,6 +119,7 @@ from app.modules.task.schemas.listing import (
     TaskListItem,
     TaskListKeyword,
     TaskListQuery,
+    TaskListSort,
     TaskOutputTypeCatalogData,
 )
 from app.modules.task.schemas.members import (
@@ -253,9 +261,14 @@ __all__ = [
     "AnnotationWorkspaceOutputTypeData",
     "AnnotationWorkspacePrefillData",
     "AnnotationWorkspaceSettingData",
+    "GuidelineConfirmationData",
+    "GuidelineConfirmationUpdate",
+    "GuidelineFileData",
     "ItemFieldData",
     "ItemFieldFormat",
     "ItemFieldRole",
+    "ItemTurnData",
+    "ServedMediaType",
     "AgreementResult",
     "OutputAgreementStatus",
     "ProgressConditionKey",
@@ -375,6 +388,7 @@ __all__ = [
     "TaskListItem",
     "TaskListKeyword",
     "TaskListQuery",
+    "TaskListSort",
     "TaskOutputTypeCatalogData",
     "ATTACHMENT_GROUPS",
     "FIELD_ROLES_MAX_KEYS",

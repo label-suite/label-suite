@@ -8,6 +8,7 @@ import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { cssVar } from "./css-vars";
 import { ItemName } from "./item-name";
 import { RowsEnd } from "./rows-end";
+import { TurnPosition } from "./turn-position";
 import { REMOVES, ROWS, useDeleteFocus } from "./use-delete-focus";
 import { type RowPlace, useRowSteps } from "./use-row-steps";
 
@@ -17,14 +18,16 @@ export interface MarkedSpan {
   label: string;
   /** The marked text. */
   text: string;
-  /** Its half-open offsets. */
-  start: number;
-  /** One past its last character. */
-  end: number;
+  /** Where it starts; absent when its place is not known. */
+  start?: number;
+  /** One past its last character; absent with `start`. */
+  end?: number;
   /** The type's colour to paint. */
   color: string;
   /** The name of the item pair's text it is in; null (or absent) for a single item. */
   itemName?: string | null;
+  /** The number of the dialogue's turn it is in; null (or absent) for no dialogue, or when it is not known. */
+  turn?: string | null;
 }
 
 /** Props of {@link MarkedSpanList}. */
@@ -41,16 +44,30 @@ export interface MarkedSpanListProps {
   headingLevel?: ControlHeadingLevel;
 }
 
-/** `(start, end)`, after the text's name when it is one of an item pair's. */
+/**
+ * `(start, end)`, after the text's name when it is one of an item pair's, and
+ * with the number of a dialogue's turn. What is not known is not written.
+ */
 function Position({ span }: { span: MarkedSpan }) {
   const name = span.itemName ?? null;
+  const place = span.start === undefined ? null : `${String(span.start)}, ${String(span.end)}`;
+  if (span.turn != null)
+    return (
+      <span
+        data-testid="span-position"
+        className="shrink-0 font-mono text-(length:--text-label) whitespace-nowrap text-muted-foreground"
+      >
+        <TurnPosition number={span.turn} offsets={place === null ? null : ` ${place}`} />
+      </span>
+    );
+  if (place === null) return null;
   const offsets = (
     <span
       className={cn(
         "font-mono text-(length:--text-label) text-muted-foreground",
         name !== null && "shrink-0 whitespace-nowrap",
       )}
-    >{`(${String(span.start)}, ${String(span.end)})`}</span>
+    >{`(${place})`}</span>
   );
   if (name === null) return offsets;
   return (

@@ -16,8 +16,8 @@
  * 1. the essentials: the profile (columns, fields, references,
  *    object-array columns) and the table's rows; over the budget, the file is
  *    unreadable;
- * 2. the list title's rows without their auto texts (the `id` and every
- *    column's chosen-field title), whole rows in order;
+ * 2. the list title's rows without their auto texts (the `id`, every column's
+ *    chosen-field title and size), whole rows in order;
  * 3. dialogue detection's rows, whole rows in order;
  * 4. the list title's auto texts (a cell's `text` and `turns` together), row
  *    by row and column by column; a cell whose texts do not fit keeps "" and

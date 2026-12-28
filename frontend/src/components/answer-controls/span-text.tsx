@@ -2,9 +2,10 @@ import { useId, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { offsetIn, SPAN_TEXT } from "./finger-selection";
-import { SpanPieces, type TextHighlight, type TextMark } from "./span-pieces";
+import { SpanParagraph } from "./span-paragraph";
+import type { TextHighlight, TextMark } from "./span-pieces";
 import type { TextRange } from "./span-rules";
+import { useMouseSelection } from "./use-mouse-selection";
 import { useSpanCursor } from "./use-span-cursor";
 
 /** Props of {@link SpanText}. */
@@ -15,8 +16,11 @@ export interface SpanTextProps {
   marks: readonly TextMark[];
   /** The selection to show, if any. */
   highlight: TextHighlight | null;
-  /** A drag ended on a non-empty range of the text; absent for a read-only text. */
-  onSelect?: (range: TextRange) => void;
+  /**
+   * A drag ended on a non-empty range of the text; `again` when a third click took
+   * the whole text in place of the word of the second. Absent for a read-only text.
+   */
+  onSelect?: (range: TextRange, again?: boolean) => void;
   /** Which text of an item pair this is, for the tests and the drag across texts; never shown. */
   segment?: number | null;
   /** The text's data-testid. */
@@ -35,7 +39,7 @@ export interface SpanTextProps {
  * underline and text in the colour), the pending selection in the primary
  * 30% tint, a refused one in the error colours. The block itself is a subtle
  * fill without a border in every preview, as in the prototype. Releasing a drag reports the
- * selected half-open range in characters.
+ * selected half-open range in characters; three clicks select the whole text.
  */
 export function SpanText(props: SpanTextProps) {
   const { text, marks, highlight, onSelect, segment, testId, held = false, keyboardSelect } = props;
@@ -51,55 +55,24 @@ export function SpanText(props: SpanTextProps) {
   });
   const [wasHelped, setWasHelped] = useState(false);
   if (keyboard.cursor !== null && !wasHelped) setWasHelped(true);
-  const onMouseUp = () => {
-    const container = ref.current;
-    const selection = window.getSelection();
-    if (onSelect === undefined || container === null || selection === null) return;
-    if (selection.rangeCount === 0 || selection.isCollapsed) return;
-    const range = selection.getRangeAt(0);
-    if (!container.contains(range.startContainer) || !container.contains(range.endContainer))
-      return;
-    const start = offsetIn(container, range.startContainer, range.startOffset);
-    const end = offsetIn(container, range.endContainer, range.endOffset);
-    selection.removeAllRanges();
-    keyboard.drop();
-    if (end > start) onSelect({ start, end });
-  };
+  const onMouseUp = useMouseSelection({ text, element: ref, onSelect, drop: keyboard.drop });
 
   const paragraph = (
-    <p
-      ref={ref}
-      {...SPAN_TEXT}
-      data-testid={testId}
-      data-segment={segment ?? undefined}
-      {...(keyboardSelect === undefined
-        ? {}
-        : {
-            role: "textbox",
-            "aria-readonly": true,
-            "aria-multiline": true,
-            "aria-label": props.label,
-            "aria-describedby": help,
-            tabIndex: 0,
-          })}
-      {...keyboard.handlers}
+    <SpanParagraph
+      element={ref}
+      text={text}
+      marks={marks}
+      highlight={highlight}
+      held={held}
+      keyboard={keyboard}
+      textBox={
+        keyboardSelect === undefined ? undefined : { label: props.label, help, isStop: true }
+      }
+      segment={segment}
+      testId={testId}
       onMouseUp={onMouseUp}
-      className={cn(
-        "rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground",
-        keyboardSelect !== undefined &&
-          "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
-      )}
-    >
-      <SpanPieces
-        text={text}
-        marks={marks}
-        highlight={
-          keyboard.selected === null ? highlight : { ...keyboard.selected, tone: "pending" }
-        }
-        held={held}
-        cursor={keyboard.cursor}
-      />
-    </p>
+      className="rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground focus-visible:outline-offset-2"
+    />
   );
   if (keyboardSelect === undefined) return paragraph;
   return (

@@ -13,10 +13,14 @@ import { fileURLToPath } from "node:url";
 
 import {
   CASES,
+  DIALOGUE_LIMITS,
   LIMITS,
+  MARKS,
   NEXT_ITEM_LIMIT,
   STATES,
   judge,
+  marksOf,
+  ofRounds,
   report,
   triplesOf,
 } from "../measure-annotation-reads.mjs";
@@ -24,6 +28,11 @@ import {
 /** The amounts of data the loader knows, as Python writes them. */
 const AMOUNTS = readFileSync(
   new URL("../../backend/tests/support/volume_cases.py", import.meta.url),
+  "utf8",
+);
+/** What the largest contents are, as Python writes them. */
+const CONTENTS = readFileSync(
+  new URL("../../backend/tests/support/large_contents.py", import.meta.url),
   "utf8",
 );
 const SCRIPT = fileURLToPath(new URL("../measure-annotation-reads.mjs", import.meta.url));
@@ -38,10 +47,12 @@ function problems(tier, change) {
           state,
           name: read.name,
           status: 200,
-          seconds: 1,
+          seconds: Math.min(1, read.limit ?? 1),
           total: read.total,
           submitted: read.submitted,
           shown: read.shown,
+          turns: read.turns,
+          marks: read.marks,
           bytes: read.least ?? 1,
         })),
       ),
@@ -96,6 +107,44 @@ describe("judge", () => {
     );
   });
 
+  test("a dialogue has limits of its own, for reading it and for submitting its marks", () => {
+    assert.deepEqual(DIALOGUE_LIMITS, { 500: 0.3, 20_000: 2 });
+    const [submit, question] = ["submission", "question"].map((part) =>
+      CASES.dialogue("worked").findIndex(({ name }) => name === `${part}, 20,000 turns`),
+    );
+    const with_ = (at, change) =>
+      problems("lite", (measured) => Object.assign(measured.dialogue[at], change));
+
+    assert.deepEqual(with_(question, { seconds: 2 }), []);
+    assert.deepEqual(with_(question, { seconds: 2.01 }), [
+      "dialogue (worked), question, 20,000 turns: 2.01 s, limit 2 s",
+    ]);
+    assert.deepEqual(with_(submit, { seconds: 2.01 }), [
+      "dialogue (worked), submission, 20,000 turns: 2.01 s, limit 2 s",
+    ]);
+    assert.deepEqual(with_(question, { turns: 19_999 }), [
+      "dialogue (worked), question, 20,000 turns: 19999 turns, expected 20000",
+    ]);
+    assert.deepEqual(with_(question, { marks: 0 }), [
+      "dialogue (worked), question, 20,000 turns: 0 marks, expected 5000",
+    ]);
+  });
+
+  test("a dialogue without any text is small, and one text among 524,000 turns is only noted", () => {
+    const reads = CASES.dialogue("worked");
+    const at = (name) => reads.findIndex((read) => read.name === name);
+    const with_ = (name, change) =>
+      problems("lite", (measured) => Object.assign(measured.dialogue[at(name)], change));
+
+    assert.deepEqual(with_("question, no turn with a text", { bytes: 2_049 }), [
+      "dialogue (worked), question, no turn with a text: 2049 bytes, expected 1 to 2048",
+    ]);
+    assert.deepEqual(
+      with_("question, one turn with a text", { seconds: 600, bytes: 40_000_000 }),
+      [],
+    );
+  });
+
   test("PostgreSQL is judged right after publishing and after the work", () => {
     assert.deepEqual(STATES, { lite: ["worked"], production: ["new", "worked"] });
     const reads = CASES.tasks("new").length;
@@ -117,6 +166,34 @@ describe("judge", () => {
     assert.equal(totals["first page, submitted"], 0);
     assert.equal(totals["last page, saved"], 0);
     assert.equal(totals["last page, pending"], 200_000);
+  });
+
+  test("a search is measured when it finds everything, one item and nothing", () => {
+    for (const name of ["official", "trial"])
+      for (const state of ["new", "worked"]) {
+        const found = CASES[name](state).filter((read) => read.name.includes("search"));
+        const urls = found.map(({ url }) => new URL(url(["T"]), "http://localhost").searchParams);
+
+        assert.deepEqual(
+          found.map(({ total }) => total),
+          [200_000, 200_000, 1, 0],
+        );
+        assert.deepEqual(
+          urls.map((query) => query.get("offset")),
+          ["0", "199900", "0", "0"],
+        );
+        for (const query of urls) {
+          assert.ok(query.get("search"));
+          assert.equal(query.get("timeZone"), "Asia/Taipei");
+        }
+      }
+  });
+
+  test("the longest page of the list is measured with the largest contents", () => {
+    const [page] = CASES.content("worked").filter((read) => read.name.startsWith("list page"));
+
+    assert.match(page.url(["T"]), /annotation-items\?.*limit=100/);
+    assert.equal(page.total, 103);
   });
 
   test("the limit itself still passes", () => {
@@ -255,6 +332,31 @@ test("only whole triples count, those of the question and those it starts with",
   assert.deepEqual(triplesOf(question([], [])), { total: 0, shown: 0 });
   assert.deepEqual(triplesOf({ fields: [{ role: "input", text: "t" }], prefills: [] }), {});
   assert.deepEqual(triplesOf({ items: [] }), {});
+});
+
+test("three rounds give their middle and their longest", () => {
+  const rounds = [3, 1, 2].map((seconds) => ({ status: 200, seconds }));
+
+  assert.deepEqual(ofRounds(rounds), { status: 200, seconds: 2, longest: 3 });
+  assert.deepEqual(ofRounds([rounds[0], { status: 500, seconds: 0 }, rounds[1]]), {
+    status: 500,
+    seconds: 0,
+  });
+});
+
+test("the marks lie in the text the loader writes, one in every fourth turn", () => {
+  const marks = marksOf(20_000, 0);
+
+  assert.equal(marks.length, MARKS[20_000]);
+  assert.deepEqual(marks[1], { label: "PER", text: "t00005", start: 0, end: 6, utterance: 5 });
+  assert.notEqual(marksOf(500, 1)[0].label, marksOf(500, 0)[0].label);
+  // An answer that is stored already is not written again, so no round may repeat the one before.
+  const sent = ["new", "worked"].flatMap((state) => {
+    const { send, times } = CASES.dialogue(state)[0];
+    return Array.from({ length: times }, (_, round) => send(round)[0].label);
+  });
+  assert.ok(sent.every((label, index) => label !== sent[index + 1]));
+  assert.match(CONTENTS, /"t\{number:05\} made-up word"/);
 });
 
 describe("the cases", () => {

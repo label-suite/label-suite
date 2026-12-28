@@ -25,6 +25,7 @@ import { DASHBOARD_HREF } from "@/lib/route-paths";
 import { hadUnsentTaskNew } from "../account-change";
 import { modelContext, usePendingFocus, useTabEffects, type TabEffects } from "./tab-effects";
 import { useTabActions, type TabActions } from "./use-tab-actions";
+import { markEntry, readEntryTab, useTabHistoryGuard } from "./tab-history";
 import { useTabView } from "./tab-view";
 
 /** The URL a plain sidebar click is about to reach, until that location is judged. */
@@ -37,6 +38,11 @@ let sidebarTarget: string | null = null;
  */
 export function noteSidebarLink(href: string): void {
   sidebarTarget = href;
+}
+
+/** Whether a plain sidebar click is about to reach `url` and has not been judged yet. */
+function isSidebarTarget(url: string): boolean {
+  return sidebarTarget === url;
 }
 
 /** What {@link useWorkspaceTabs} returns. */
@@ -96,7 +102,8 @@ function useReconcile(ownerId: string | null, effects: TabEffects): Judgement {
           firstInMount: !judgedOnce.current,
           expectedUrl: effects.expectedUrl.current,
           singleTab,
-          sidebarLink: sidebarTarget === url,
+          sidebarLink: isSidebarTarget(url),
+          entryTabId: readEntryTab(location),
         },
         modelContext(),
       );
@@ -106,10 +113,12 @@ function useReconcile(ownerId: string | null, effects: TabEffects): Judgement {
       effects.commit(result.state);
       if (result.notice !== null) effects.notify(result.notice);
       effects.go(result.navigateTo);
-      setPageTabId(result.navigateTo === null ? result.state.activeId : null);
+      const pageTab = result.navigateTo === null ? result.state.activeId : null;
+      setPageTabId(pageTab);
+      if (pageTab !== null) markEntry(location, pageTab);
     }
     setJudged(true);
-  }, [location.key, ownerId, matches, url, navigationType, effects]);
+  }, [location, ownerId, matches, url, navigationType, effects]);
 
   return { judged, pageTabId };
 }
@@ -205,6 +214,8 @@ export function useWorkspaceTabs(
   const matches = useMatches();
   const navigationType = useNavigationType();
   const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
+  const params = matches[matches.length - 1]?.params ?? {};
+  useTabHistoryGuard(ownerId, liveScrollY, isSidebarTarget);
 
   const active = findTab(snapshot.state, snapshot.state.activeId);
   // The page shows once this mount has judged a location and `pageStays`
@@ -217,9 +228,9 @@ export function useWorkspaceTabs(
     (declaration === null ||
       pageStays({
         state: snapshot.state,
-        arrival: { url, declaration, params: matches[matches.length - 1]?.params ?? {} },
+        arrival: { url, declaration, params },
         pageTabId,
-        sidebarLink: sidebarTarget === url,
+        sidebarLink: isSidebarTarget(url),
         navigationType,
       }));
   const empty = judged && declaration !== null && snapshot.state.activeId === null;

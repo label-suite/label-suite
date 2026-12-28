@@ -51,7 +51,7 @@
 
 `--z-modal`（帶 `300` 的 fallback，`:10`）、`--space-md`（帶 `16px` fallback）、`--space-sm`、`--space-lg`、`--space-xl`、`--radius-xl`、`--radius-md`、`--shadow-xl`、`--color-white`、`--color-border`、`--color-ink`、`--color-text-soft`、`--color-ink-muted`、`--color-slate-50`、`--color-error`、`--color-on-cta`、`--font-serif-display`（帶 `inherit` fallback）。
 
-**遮罩**：原型寫死 `rgba(0, 0, 0, 0.5)`（`:8`）加 `backdrop-filter: blur(4px)`（`:9`），兩個主題相同。前端取 `--color-overlay`（`tokens.css:271`，`rgba(0, 0, 0, 0.5)`，只在 `:root` 宣告一次，深色主題不重寫），經對照層的 `--overlay`（`frontend/src/styles/theme.css:121`、`:199`）以 `bg-overlay` 套用，加 `backdrop-blur-xs`（4px）。原型的 `modal.css` 沒有改，仍是寫死的色碼。
+**遮罩**：原型寫死 `rgba(0, 0, 0, 0.5)`（`:8`）加 `backdrop-filter: blur(4px)`（`:9`），兩個主題相同。前端取 `--color-overlay`（`tokens.css:271`，`rgba(0, 0, 0, 0.5)`，只在 `:root` 宣告一次，深色主題不重寫），經對照層的 `--overlay`（`frontend/src/styles/theme.css:121`、`:208`）以 `bg-overlay` 套用，加 `backdrop-blur-xs`（4px）。原型的 `modal.css` 沒有改，仍是寫死的色碼。
 
 ## 鍵盤與焦點
 
@@ -111,7 +111,7 @@
 | `admin/user-management`（`#modal-invite`、`#toast-action`） | `addModal`（`user-management.html:473`）、`editModal`（`:526`）、`disableModal`（`:577`），帶 `role="dialog"`／`aria-modal`；**有接** `modal-focus.js`（`:642`） |
 | `admin/role-settings`（離開確認，交付包未列） | `#dirtyModal`（`role-settings.html:1117`）；**沒有接** `modal-focus.js` |
 | `annotation/annotation-list`（指南視窗，交付包未列） | `#guidelineWindow`（`annotation-list.html:695`）：試標歷史回饋的指南引用；**有接** `modal-focus.js`（`open`，`guideline-window.js:206`），焦點落在引用的那一段，沒有引用時落在「關閉」，Esc 與點遮罩都關閉（#1343） |
-| `annotation/annotation-workspace`（關閉審核頁籤，交付包未列） | `#wsReviewCloseModal`（`annotation-workspace.html:1381`）：`role="alertdialog"`，**有接** `modal-focus.js`（`openReviewCloseDialog`，`annotation-workspace.config.js:4328`），焦點先落在「取消」，Esc 等於「取消」，點遮罩不關（#1345） |
-| `annotation/annotation-workspace`（`#modal-guideline-gate`、`#modal-guideline-image`、`#modal-guideline-pdf`、`#modal-guideline-md`） | 五個 overlay 全部接 `modal-focus.js`（`annotation-workspace.config.js:7509`、`:7533`、`:7723`、`:6837`、`:8121`–`:8123`）。指引閘門自 #423 起把 `onClose` 設成空函式（`:8123`），**Esc 不關**，只能按確認或「返回標記清單」離開 → `../design-gaps.md` G-46；審核流程抽屜（`wsReviewFlowDrawer`，`annotation-workspace.html:1401`）的關閉鈕有 `aria-label`（G-49，#422 已修正） |
+| `annotation/annotation-workspace`（關閉審核頁籤，交付包未列） | `#wsReviewCloseModal`（`annotation-workspace.html:1389`）：`role="alertdialog"`，**有接** `modal-focus.js`（`openReviewCloseDialog`，`annotation-workspace.config.js:4392`），焦點先落在「取消」，Esc 等於「取消」，點遮罩不關（#1345） |
+| `annotation/annotation-workspace`（`#modal-guideline-gate`、`#modal-guideline-image`、`#modal-guideline-pdf`、`#modal-guideline-md`） | 五個 overlay 全部接 `modal-focus.js`（`annotation-workspace.config.js:7573`、`:7597`、`:7787`、`:6901`、`:8185`–`:8187`）。指引閘門自 #423 起把 `onClose` 設成空函式（`:8187`），**Esc 不關**，只能按確認或「返回標記清單」離開 → `../design-gaps.md` G-46；審核流程抽屜（`wsReviewFlowDrawer`，`annotation-workspace.html:1409`）的關閉鈕有 `aria-label`（G-49，#422 已修正） |
 
 b2 已補上並核對（見上表）：五頁裡只有 `task-list` 全部接上 → G-43。b3 已補上（見上表）：`annotation-workspace` 全部接上，`annotation-list` 的一個也接上（#1343）。

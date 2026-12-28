@@ -1,4 +1,4 @@
-"""Nothing that shows, prefills or takes an answer knows an output type by its name (Hard Rule 5).
+"""Nothing that shows, prefills, takes or compares answers names an output type (Hard Rule 5).
 
 Changes annotation-answering D6 and annotation-submission D7. No text in these files may be the
 key of an output type. One interaction is called like one, ``free_text``, so the table from
@@ -19,16 +19,28 @@ pytestmark = pytest.mark.lint
 ROOT = Path(__file__).parents[3]
 BACKEND = (
     "backend/app/modules/dataset/column_facts.py",
+    "backend/app/modules/dataset/prefill_values.py",
     "backend/app/modules/dataset/repository/column_facts.py",
     "backend/app/modules/dataset/service/column_facts.py",
+    "backend/app/modules/dataset/service/public_lengths.py",
     "backend/app/modules/task/answer_check.py",
     "backend/app/modules/task/answer_formats.py",
     "backend/app/modules/task/answer_lock_rules.py",
     "backend/app/modules/task/answer_revision.py",
     "backend/app/modules/task/answer_settings.py",
     "backend/app/modules/task/answer_values.py",
+    "backend/app/modules/task/iaa_measures/__init__.py",
+    "backend/app/modules/task/iaa_measures/entry_f1.py",
+    "backend/app/modules/task/iaa_measures/icc.py",
+    "backend/app/modules/task/iaa_measures/label_set.py",
+    "backend/app/modules/task/iaa_measures/nominal.py",
+    "backend/app/modules/task/iaa_measures/summary.py",
+    "backend/app/modules/task/iaa_measures/unitizing.py",
+    "backend/app/modules/task/item_fields.py",
+    "backend/app/modules/task/item_turns.py",
     "backend/app/modules/task/prefill_sources.py",
     "backend/app/modules/task/repository/annotation_writes.py",
+    "backend/app/modules/task/repository/iaa_answers.py",
     "backend/app/modules/task/router/annotation_writes.py",
     "backend/app/modules/task/schemas/annotation_answers.py",
     "backend/app/modules/task/schemas/annotation_prefills.py",
@@ -36,12 +48,21 @@ BACKEND = (
     "backend/app/modules/task/service/annotation_workspace.py",
     "backend/app/modules/task/service/annotation_writes.py",
     "backend/app/modules/task/service/answer_lock.py",
+    "backend/app/modules/task/service/iaa_answer_calculators.py",
+    "backend/app/modules/task/service/iaa_answer_source.py",
+    "backend/app/modules/task/service/iaa_registry.py",
+    "backend/app/modules/task/service/iaa_text_lengths.py",
     "backend/app/modules/task/service/item_texts.py",
     "backend/app/modules/task/service/own_answer.py",
+    "backend/app/modules/task/value_text.py",
     "backend/app/modules/task/workspace_settings.py",
 )
 WORKSPACE = "frontend/src/features/annotation/annotation-workspace"
-FRONTEND = (WORKSPACE, "frontend/src/components/answer-controls")
+FRONTEND = (
+    WORKSPACE,
+    "frontend/src/components/answer-controls",
+    "frontend/src/components/sample-content",
+)
 TABLE = f"{WORKSPACE}/answering/output-controls.tsx"
 """The one file that picks a control by its interaction."""
 

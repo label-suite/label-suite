@@ -268,13 +268,28 @@ class HistoryRepository:
             ) in rows
         ]
 
-    async def headers(self, units: Units) -> list[EventHeader]:
-        """Return every event of the slots without its content, in no particular order.
+    async def headers(
+        self, units: Units, *, actor_membership_id: uuid.UUID | None = None
+    ) -> list[EventHeader]:
+        """Return the events of the slots without their content, in no particular order.
+
+        Args:
+            units: The slots.
+            actor_membership_id: Only what this member did, or ``None`` for everything.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        event = AnnotationHistoryEvent
+        slot, event = TaskAnnotationAssignment, AnnotationHistoryEvent
+        of_slot = and_(event.run_id == slot.task_run_id, event.assignment_id == slot.id)
+        if actor_membership_id is not None:
+            # A slot has one run. Naming it here would offer the index of the run's slots, which
+            # goes through everybody's events.
+            of_slot = and_(
+                event.assignment_id == slot.id, event.actor_membership_id == actor_membership_id
+            )
+        # Slot by slot: a list of slots would let PostgreSQL go through the events of the whole
+        # run while its statistics are old. The outer joins keep it from starting elsewhere.
         rows = await self._session.execute(
             select(
                 event.id,
@@ -288,10 +303,12 @@ class HistoryRepository:
                 event.lead_time_ms,
                 event.occurred_at,
             )
-            .join(TaskMembership, TaskMembership.id == event.actor_membership_id)
-            .where(event.run_id.in_(set(units.values())), event.assignment_id.in_(units))
+            .select_from(slot)
+            .outerjoin(event, of_slot)
+            .outerjoin(TaskMembership, TaskMembership.id == event.actor_membership_id)
+            .where(slot.id.in_(units))
         )
-        return [EventHeader(**row._asdict()) for row in rows]
+        return [EventHeader(**row._asdict()) for row in rows if row.id is not None]
 
     async def contents(self, event_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, EventContent]:
         """Return the content of the events, by event. Ask only for what a viewer may see.

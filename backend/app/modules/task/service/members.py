@@ -6,7 +6,9 @@ status condition, so an open task's members change in any status. Every change l
 task row first (``TaskMemberWriteRepository.lock_task``), so the last-leader rule and the
 duplicate check cannot be raced, and the task's ``revision`` moves on. Disabling and
 removing call each handler of ``member_lapse.MEMBERSHIP_LAPSE_HANDLERS`` in the same
-transaction; any exception rolls the whole change back. Every real change adds one record to
+transaction; any exception rolls the whole change back. A reviewer who is added or enabled takes
+the reviews nobody has (``ReviewAssignment``), also in the transaction and before the row is read
+back, so that the answer has them. Every real change adds one record to
 the shared audit log through ``MemberEventWriter``, after its row was written and in the same
 transaction (spec 03-03 §成員異動的稽核); a change that is refused or changes nothing adds none.
 The service owns the transaction: it commits a change and rolls back on any failure.
@@ -44,11 +46,12 @@ from app.modules.task.repository import (
 )
 from app.modules.task.schemas import TaskMemberData, TaskMembershipCreate
 from app.modules.task.service import member_directory, member_lapse, workload
-from app.modules.task.service.member_lapse import LapseKind, MembershipLapse
+from app.modules.task.service.member_lapse import AfterCommit, LapseKind, MembershipLapse
 from app.modules.task.service.member_reads import TaskMemberReads, is_last_leader, member_data
 from app.modules.task.service.membership_events import MemberAction, MemberEventWriter
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.refusal import explain_refusal
+from app.modules.task.service.review_assignment import ReviewAssignment
 from app.modules.task.statuses import TASK_STATUSES
 
 __all__ = [
@@ -81,6 +84,7 @@ class TaskMemberService(TaskMemberReads):
         self._writes = TaskMemberWriteRepository(db)
         self._invitations = TaskInvitationRepository(db)
         self._events = MemberEventWriter(db, recorder=recorder)
+        self._reviews = ReviewAssignment(db)
 
     async def add(self, grant: AccessGrant, request: TaskMembershipCreate) -> TaskMemberData:
         """Add an account to the task as an active member with one role.
@@ -125,8 +129,11 @@ class TaskMemberService(TaskMemberReads):
                 task_role=request.task_role,
                 now=now,
             )
+            if request.task_role == "reviewer":
+                await self._reviews.reviewer_available(task_id, membership_id, joined=True)
             data = await self._row(task_id, membership_id)
             await self._db.commit()
+            self._reviews.announce()
             return data
         except BaseException:
             await self._db.rollback()
@@ -137,8 +144,9 @@ class TaskMemberService(TaskMemberReads):
     ) -> TaskMemberData:
         """Disable or enable one membership; the person's other roles stay as they are.
 
-        Disabling calls the lapse handlers; enabling calls none and takes no work back. A
-        status equal to the current one writes nothing.
+        Disabling calls the lapse handlers; enabling calls none. It takes no work back: a
+        reviewer only gets the pending reviews nobody has. A status equal to the current one
+        writes nothing.
 
         Raises:
             NotFoundError: The task or the membership is gone, removed or not the task's,
@@ -163,10 +171,15 @@ class TaskMemberService(TaskMemberReads):
                 "member.deactivated" if status == "disabled" else "member.activated"
             )
             self._record(action, grant, task_id, row, now)
+            tell: list[AfterCommit] = [self._reviews.announce]
             if status == "disabled":
-                await self._lapse(task_id, row, "disabled", now)
+                tell = await self._lapse(task_id, row, "disabled", now)
+            elif row.task_role == "reviewer":
+                await self._reviews.reviewer_available(task_id, membership_id, joined=False)
             data = await self._row(task_id, membership_id)
             await self._db.commit()
+            for each in tell:
+                each()
             return data
         except BaseException:
             await self._db.rollback()
@@ -195,8 +208,10 @@ class TaskMemberService(TaskMemberReads):
             self._record("member.removed", grant, task_id, row, now)
             if row.task_role == "reviewer":
                 await self._rosters.delete_for(task_id, membership_id)
-            await self._lapse(task_id, row, "removed", now)
+            tell = await self._lapse(task_id, row, "removed", now)
             await self._db.commit()
+            for each in tell:
+                each()
         except BaseException:
             await self._db.rollback()
             raise
@@ -296,7 +311,8 @@ class TaskMemberService(TaskMemberReads):
 
     async def _lapse(
         self, task_id: uuid.UUID, row: MemberRow, kind: LapseKind, now: datetime
-    ) -> None:
+    ) -> list[AfterCommit]:
+        """Call every lapse handler and return what they want done after the commit."""
         lapse = MembershipLapse(
             task_id=task_id,
             membership_id=row.id,
@@ -304,8 +320,11 @@ class TaskMemberService(TaskMemberReads):
             kind=kind,
             at=now,
         )
-        for handler in member_lapse.MEMBERSHIP_LAPSE_HANDLERS:
+        wanted = [
             await handler.release(self._db, lapse)
+            for handler in member_lapse.MEMBERSHIP_LAPSE_HANDLERS
+        ]
+        return [each for each in wanted if each is not None]
 
 
 def _task_role(value: str) -> TaskRole:

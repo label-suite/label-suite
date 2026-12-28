@@ -15,6 +15,7 @@ import pytest
 from app.modules.task.answer_values import (
     AnswerProblem,
     AnswerProblemCode,
+    answer_entries,
     check_answer_payload,
     dimension_names,
     merge_key,
@@ -112,6 +113,41 @@ def test_positions_count_code_points(case: dict[str, Any]) -> None:
     assert text[start:end] == case["marked"]
     marked = units[case["utf16Start"] * 2 : case["utf16End"] * 2]
     assert marked.decode("utf-16-le") == case["marked"]
+
+
+def test_a_place_in_a_dialogue_is_counted_from_its_turn() -> None:
+    """Scenario: 對話串的位置從那一則算: nothing is added to a mark without a place."""
+    text = "😀台積電"
+    marks = [
+        {"label": "ORG", "text": text[1:4], "start": 1, "end": 4, "utterance": 2},
+        {"label": "ORG", "text": "台積電", "utterance": 2},
+        {"label": "ORG", "text": "台積電"},
+    ]
+    payload = {
+        "outputs": [
+            {
+                "kind": "entity_recognition",
+                "value": {"spans": marks},
+                "bypassed": False,
+                "bypass_reason": "",
+            }
+        ]
+    }
+    before = copy.deepcopy(payload)
+
+    assert (
+        check_answer_payload(
+            payload,
+            OUTPUT_TYPE_CATALOG,
+            draft=False,
+            bypass_reason_required=True,
+            empty_lists_allowed=False,
+            expected_dimensions={},
+            expected_outputs=("entity_recognition",),
+        )
+        == ()
+    )
+    assert payload == before
 
 
 @pytest.mark.parametrize("presentation", sorted(GOOD_VALUES))
@@ -222,3 +258,22 @@ def test_the_names_follow_the_declared_fields_and_not_the_output_type() -> None:
     names = dimension_names(_config(("probe_output", {"axis": "gold", "low": 0})), settings)
 
     assert names == {"probe_output": ("gold",)}
+
+
+@pytest.mark.parametrize(
+    ("presentation", "name", "entries"),
+    [
+        ("labels", "paths", [["A", "B"], ["C"]]),
+        ("scores", "scores", [{"dimension": "d", "value": 1.5}]),
+        ("spans", "spans", [{"label": "L", "text": "x", "start": 0, "end": 1}]),
+        ("relations", "triples", [{"subject": {"text": "s"}}]),
+    ],
+)
+def test_every_shape_gives_its_entries(presentation: Any, name: str, entries: list[Any]) -> None:
+    """The names of the lists stay in one place, whoever goes through an answer."""
+    assert answer_entries(presentation, {name: entries}) == entries
+
+
+def test_a_text_has_no_entries() -> None:
+    with pytest.raises(KeyError):
+        answer_entries("text", {"text": "CANARY"})

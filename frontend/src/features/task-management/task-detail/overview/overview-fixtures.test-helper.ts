@@ -39,6 +39,10 @@ import type { Translate } from "./condition-rows";
 export const zhText: Translate = (key, options) =>
   i18n.t(key, { ...options, ns: "taskDetail", lng: "zh-TW" });
 
+/** The same in English. */
+export const enText: Translate = (key, options) =>
+  i18n.t(key, { ...options, ns: "taskDetail", lng: "en" });
+
 /** One output type's agreement, computed and at its target of 0.8 by default. */
 export function outputData(
   overrides: Partial<TaskOutputAgreementData> = {},
@@ -196,6 +200,7 @@ export function draftOption(
       itemCount: 20,
       revisionNotesRequired: false,
       arbiterMissing: false,
+      unselectedReviewerCount: 0,
       conditions: conditions(
         [...PEOPLE, { key: "officialPoolAfterSampling", met: true, required: 20, actual: 99 }],
         changes,
@@ -216,6 +221,7 @@ export function nextRoundOption(
       itemCount: 20,
       revisionNotesRequired: true,
       arbiterMissing: false,
+      unselectedReviewerCount: 0,
       conditions: conditions(
         [
           ...PEOPLE,
@@ -240,6 +246,7 @@ export function officialOption(
       itemCount: 80,
       revisionNotesRequired: false,
       arbiterMissing: false,
+      unselectedReviewerCount: 0,
       conditions: conditions(
         [
           ...PEOPLE,

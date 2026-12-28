@@ -7,7 +7,7 @@ import type { SkippedPrefill } from "./read-prefill";
  * why, never its label or text (Hard Rule 6).
  *
  * @param skipped Where it says it is, and the reason.
- * @param names The small titles of a pair's texts; empty when the item is not a pair.
+ * @param names What the page calls each text; empty when there is one.
  * @param t The workspace's words.
  */
 export function skippedText(
@@ -19,6 +19,8 @@ export function skippedText(
   switch (reason) {
     case "missingSegment":
       return t("prefill.missingSegment", { start, end });
+    case "missingTurn":
+      return t("prefill.missingTurn", { start, end });
     case "unknownSegment":
       return t("prefill.unknownSegment", { start, end });
     case "overlap":

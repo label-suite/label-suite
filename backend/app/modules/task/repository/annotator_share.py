@@ -9,8 +9,9 @@ import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import batched
 
-from sqlalchemy import ColumnElement, Select, and_, case, func, select
+from sqlalchemy import ColumnElement, ScalarSelect, Select, and_, case, func, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.annotator_work_rules import ShareCounts, ShareKey, StateCounts
@@ -18,6 +19,9 @@ from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
+    TaskItemSearchText,
+    TaskMembership,
+    TaskRun,
     TaskRunItem,
 )
 from app.modules.task.repository.slot_states import (
@@ -27,7 +31,19 @@ from app.modules.task.repository.slot_states import (
     slot_state,
 )
 
-__all__ = ["AnnotatorShareRepository", "RunPosition", "ShareItemRow"]
+__all__ = [
+    "AnnotatorShareRepository",
+    "RunPosition",
+    "ShareItemRow",
+    "own_slots",
+    "prepared_text",
+    "slot_is_named",
+    "submitted_when",
+    "with_place",
+]
+
+_PLACES_AT_ONCE = 100
+"""How many places one statement looks up; SQLite joins at most 500 queries into one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,12 +59,14 @@ class ShareItemRow:
     """One item of a share.
 
     Attributes:
+        assignment_id: The slot; it is only for looking up what was done in it.
         item_id: The dataset item.
         position: Its place in the run's list, from 1; the same for everybody.
         state: ``submitted``, ``draft`` or ``pending``.
         submitted_at: When it was submitted; ``None`` unless it was.
     """
 
+    assignment_id: uuid.UUID
     item_id: uuid.UUID
     position: int
     state: str
@@ -69,11 +87,81 @@ def _of(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
     )
 
 
+def own_slots(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
+    """Return the conditions that find the shares' slots without passing anybody else's.
+
+    How long a read takes must not tell how many items the others have (Hard Rule 6). The index
+    of a task's assignees starts from the holder. The run is compared through a function, which
+    no index can serve, or a database may walk through the whole run instead. For the same
+    reason whatever belongs to a slot is joined with an outer join, although it is always there:
+    the database then cannot begin with the other table.
+    """
+    slot, member = TaskAnnotationAssignment, TaskMembership
+    holders = {share.membership_id for share in shares}
+    return (
+        slot.task_id.in_(select(member.task_id).where(member.id.in_(holders))),
+        slot.assignee_membership_id.in_(holders),
+        func.coalesce(slot.task_run_id, slot.task_run_id).in_({share.run_id for share in shares}),
+        TaskAnnotationExclusion.id.is_(None),
+    )
+
+
 def _listed() -> ColumnElement[bool]:
     return and_(
         TaskRunItem.task_run_id == TaskAnnotationAssignment.task_run_id,
         TaskRunItem.dataset_item_id == TaskAnnotationAssignment.dataset_item_id,
     )
+
+
+def with_place[*Row](statement: Select[*Row]) -> Select[*Row]:
+    """Join the row of a slot's item in the run's list to a statement that selects from the slots.
+
+    An item is in one run of a cycle at most, so the cycle and the item find it. The run is
+    compared through a function: with old statistics PostgreSQL would take the index of the run
+    and its positions, and go through the whole list for every slot.
+    """
+    slot, listed = TaskAnnotationAssignment, TaskRunItem
+    return statement.outerjoin(TaskRun, TaskRun.id == slot.task_run_id).outerjoin(
+        listed,
+        and_(
+            listed.task_run_cycle_id == TaskRun.task_run_cycle_id,
+            listed.dataset_item_id == slot.dataset_item_id,
+            func.coalesce(listed.task_run_id, listed.task_run_id) == slot.task_run_id,
+        ),
+    )
+
+
+def prepared_text(config_version_id: uuid.UUID) -> ColumnElement[bool]:
+    """Return the condition that finds the prepared text of a slot's item.
+
+    The version is compared through a function, so that only the key that starts with the item
+    serves: without statistics PostgreSQL would take the index of the version and go through the
+    texts of every item of the dataset.
+    """
+    text = TaskItemSearchText
+    return and_(
+        text.dataset_item_id == TaskAnnotationAssignment.dataset_item_id,
+        func.coalesce(text.config_version_id, text.config_version_id) == config_version_id,
+    )
+
+
+def slot_is_named(config_version_id: uuid.UUID) -> ScalarSelect[bool]:
+    """Return whether a list shows a slot's item by its ``id``; ``NULL`` when not prepared.
+
+    It is a query of its own for every slot, because a list of items would make PostgreSQL look
+    through the whole table while it has no statistics.
+    """
+    return (
+        select(TaskItemSearchText.named_by_id)
+        .where(prepared_text(config_version_id))
+        .correlate(TaskAnnotationAssignment)
+        .scalar_subquery()
+    )
+
+
+def submitted_when() -> ColumnElement[datetime | None]:
+    """Return when a slot was submitted first, ``NULL`` unless it is, after ``join_slot_state``."""
+    return case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at))
 
 
 def _places(share: ShareKey) -> Select[uuid.UUID, int]:
@@ -83,11 +171,9 @@ def _places(share: ShareKey) -> Select[uuid.UUID, int]:
     """
     slot = TaskAnnotationAssignment
     return (
-        select(slot.id, TaskRunItem.list_position)
-        .select_from(slot)
-        .join(TaskRunItem, _listed())
+        with_place(select(slot.id, TaskRunItem.list_position).select_from(slot))
         .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
-        .where(*_of([share]))
+        .where(*own_slots([share]))
     )
 
 
@@ -128,18 +214,18 @@ class AnnotatorShareRepository:
         )
         rows = await self._session.execute(
             join_slot_state(
-                select(
-                    slot.assignee_membership_id,
-                    slot.task_run_id,
-                    slot_state(),
-                    func.count(),
-                    func.count(today),
-                    func.max(TaskRunItem.list_position),
+                with_place(
+                    select(
+                        slot.assignee_membership_id,
+                        slot.task_run_id,
+                        slot_state(),
+                        func.count(),
+                        func.count(today),
+                        func.max(TaskRunItem.list_position),
+                    ).select_from(slot)
                 )
-                .select_from(slot)
-                .join(TaskRunItem, _listed())
             )
-            .where(*_of(shares))
+            .where(*own_slots(shares))
             .group_by(slot.assignee_membership_id, slot.task_run_id, SLOT_STATE)
         )
         found: dict[ShareKey, dict[str, StateCounts]] = {}
@@ -171,12 +257,10 @@ class AnnotatorShareRepository:
         else:
             places = (
                 join_slot_state(
-                    select(slot.id, TaskRunItem.list_position)
-                    .select_from(slot)
-                    .join(TaskRunItem, _listed())
+                    with_place(select(slot.id, TaskRunItem.list_position).select_from(slot))
                 )
                 .where(slot_state() == state)
-                .where(*_of([share]))
+                .where(*own_slots([share]))
             )
         page = (
             places.order_by(TaskRunItem.list_position).limit(limit).offset(offset).subquery("page")
@@ -184,14 +268,39 @@ class AnnotatorShareRepository:
         rows = await self._session.execute(
             join_slot_state(
                 select(
+                    slot.id,
                     slot.dataset_item_id,
                     page.c.list_position,
                     slot_state(),
-                    case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)),
+                    submitted_when(),
                 )
                 .select_from(page)
                 .join(slot, slot.id == page.c.id)
             ).order_by(page.c.list_position)
+        )
+        return [ShareItemRow(*row) for row in rows]
+
+    async def rows_of(self, assignment_ids: Collection[uuid.UUID]) -> list[ShareItemRow]:
+        """Return the rows of some slots in list order; the caller found them in its own share.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        rows = await self._session.execute(
+            join_slot_state(
+                with_place(
+                    select(
+                        slot.id,
+                        slot.dataset_item_id,
+                        TaskRunItem.list_position,
+                        slot_state(),
+                        submitted_when(),
+                    ).select_from(slot)
+                )
+            )
+            .where(slot.id.in_(assignment_ids))
+            .order_by(TaskRunItem.list_position)
         )
         return [ShareItemRow(*row) for row in rows]
 
@@ -212,8 +321,9 @@ class AnnotatorShareRepository:
             .correlate(None)
             .scalar_subquery()
         )
+        place = TaskRunItem.list_position
         before = await self._session.scalar(
-            places.with_only_columns(func.count()).where(TaskRunItem.list_position <= here)
+            places.with_only_columns(func.count()).where(func.coalesce(place, 0) <= here)
         )
         return before or None
 
@@ -288,7 +398,11 @@ class AnnotatorShareRepository:
         return await self._session.scalar(left.where(TaskRunItem.list_position < here))
 
     async def items_at(self, positions: Collection[RunPosition]) -> Mapping[RunPosition, uuid.UUID]:
-        """Return the item at each place, in one ``SELECT``; a place without one is missing.
+        """Return the item at each place, some hundred in one ``SELECT``; one without is missing.
+
+        Every place is looked up on its own and in order of position. That order is what makes
+        PostgreSQL take the index with the position in it even when it has no statistics of a
+        new run; the other index of the run would go through the whole list.
 
         Args:
             positions: The places; at least one. The caller found them in its own shares.
@@ -296,13 +410,21 @@ class AnnotatorShareRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        rows = await self._session.execute(
-            select(
-                TaskRunItem.task_run_id, TaskRunItem.list_position, TaskRunItem.dataset_item_id
-            ).where(
-                TaskRunItem.task_run_id.in_({place.run_id for place in positions}),
-                TaskRunItem.list_position.in_({place.position for place in positions}),
-            )
-        )
-        found = {RunPosition(run_id, position): item_id for run_id, position, item_id in rows}
-        return {place: found[place] for place in positions if place in found}
+        listed = TaskRunItem
+        found: dict[RunPosition, uuid.UUID] = {}
+        for some in batched(positions, _PLACES_AT_ONCE):
+            each = [
+                select(
+                    select(listed.task_run_id, listed.list_position, listed.dataset_item_id)
+                    .where(
+                        listed.task_run_id == place.run_id, listed.list_position == place.position
+                    )
+                    .order_by(listed.list_position)
+                    .limit(1)
+                    .subquery()
+                )
+                for place in some
+            ]
+            for run_id, position, item_id in await self._session.execute(union_all(*each)):
+                found[RunPosition(run_id, position)] = item_id
+        return found

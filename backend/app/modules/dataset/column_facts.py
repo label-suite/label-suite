@@ -11,23 +11,20 @@ Rule 5). The facts hold no value and the caller names the public columns, so not
 another one ever gets in (Hard Rule 6).
 """
 
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import Any, Literal, TypedDict, get_args
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any, Literal, get_args
 
 from app.modules.dataset.reading_rules import is_answer
 
 __all__ = [
-    "ClassifiedValue",
     "ColumnFacts",
     "ColumnFactsScan",
     "ColumnShape",
-    "PrefillPart",
-    "PrefillPosition",
-    "PrefillScore",
-    "PrefillSpan",
-    "PrefillTriple",
-    "classify_value",
+    "Judged",
+    "ends",
+    "is_position",
+    "judge",
     "merge_facts",
     "read_facts",
     "stored_facts",
@@ -51,12 +48,9 @@ type ColumnShape = Literal[
 
 _SHAPES = frozenset(get_args(ColumnShape.__value__))
 _LISTS = frozenset({"label_list", "label_paths"})
+_ENTITIES = frozenset({"spans", "empty"})
 _NUMBERS = frozenset({int, float})
 """``bool`` is an ``int`` to ``isinstance`` and no number here, so types are compared."""
-
-UNKNOWN_SEGMENT = -1
-"""The segment of a position that names one which cannot exist."""
-_MAX_SEGMENT = 2**31 - 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,78 +62,43 @@ class ColumnFacts:
         complete: Every record has a value; an empty list is one.
         sound: No label and no path holds something that is no text, and no path is empty.
         objects: Some value is a list with an object in it.
+        unplaced: Every value is a list of entities and some entity has only a type and a text.
+            The shape is ``other`` then, as it was before this was counted, so an older version
+            reads the same facts and prefills nothing.
     """
 
     shape: ColumnShape
     complete: bool
     sound: bool
     objects: bool
+    unplaced: bool = False
 
 
-class PrefillPosition(TypedDict):
-    """Where a piece of text is, in characters; as written, so it may be anywhere."""
+type Judged = tuple[ColumnShape, bool, bool]
+"""The shape, whether it is sound, and whether it is a list with an entity without a place."""
 
-    segment: int | None
-    start: float
-    end: float
-
-
-class PrefillSpan(PrefillPosition):
-    """A marked piece of text."""
-
-    label: str
+_LABEL: Judged = ("label", True, False)
+_NUMBER: Judged = ("number", True, False)
+_OTHER: Judged = ("other", True, False)
+_EMPTY: Judged = ("empty", True, False)
+_UNPLACED: Judged = ("other", True, True)
 
 
-class PrefillPart(TypedDict):
-    """One part of a triple; without a position when the dataset gives none."""
-
-    text: str
-    position: PrefillPosition | None
-
-
-class PrefillTriple(TypedDict):
-    """Two pieces of text and what relates them."""
-
-    first: PrefillPart
-    relation: PrefillPart
-    second: PrefillPart
-    relation_type: str | None
-
-
-class PrefillScore(TypedDict):
-    """One dimension and its number."""
-
-    name: str
-    value: float
-
-
-@dataclass(frozen=True, slots=True)
-class ClassifiedValue:
-    """One value of a known shape with nothing in it but what the shape has.
-
-    Attributes:
-        shape: Its shape; never ``mixed_lists`` or ``other``.
-        value: A text, a number, or a list of texts, paths or the dictionaries above.
-    """
-
-    shape: ColumnShape
-    value: Any = field(repr=False)
-
-
-type _Judged = tuple[ColumnShape, bool]
-
-_LABEL: _Judged = ("label", True)
-_NUMBER: _Judged = ("number", True)
-_OTHER: _Judged = ("other", True)
-_EMPTY: _Judged = ("empty", True)
-
-
-def _is_position(item: Mapping[str, object]) -> bool:
+def is_position(item: Mapping[str, object]) -> bool:
+    """Return whether an object says where a piece of text begins and ends."""
     return type(item.get("start")) in _NUMBERS and type(item.get("end")) in _NUMBERS
 
 
 def _is_span(item: Mapping[str, object]) -> bool:
-    return type(item.get("label")) is str and _is_position(item)
+    return type(item.get("label")) is str and is_position(item)
+
+
+def _is_entity(item: Mapping[str, object]) -> bool:
+    """Return whether it is a span, or an entity with only a type and a text."""
+    if type(item.get("label")) is not str:
+        return False
+    is_unplaced = item.get("start") is None and item.get("end") is None
+    return type(item.get("text")) is str if is_unplaced else is_position(item)
 
 
 def _is_part(item: object) -> bool:
@@ -147,36 +106,39 @@ def _is_part(item: object) -> bool:
         return True
     if not isinstance(item, dict) or type(item.get("text")) is not str:
         return False
-    return _is_position(item) or (item.get("start") is None and item.get("end") is None)
+    return is_position(item) or (item.get("start") is None and item.get("end") is None)
 
 
-def _ends(item: Mapping[str, object]) -> tuple[object, object]:
+def ends(item: Mapping[str, object]) -> tuple[object, object]:
+    """Return the two ends of a triple, in either spelling."""
     if "e1" in item:
         return item["e1"], item.get("e2")
     return item.get("subj"), item.get("obj")
 
 
 def _is_triple(item: Mapping[str, object]) -> bool:
-    first, second = _ends(item)
+    first, second = ends(item)
     return _is_part(first) and _is_part(second) and _is_part(item.get("rel"))
 
 
-def _judged_list(items: list[Any]) -> _Judged:
+def _judged_list(items: list[Any]) -> Judged:
     kinds = set(map(type, items))
     if kinds == {str}:
-        return "label_list", True
+        return "label_list", True, False
     if kinds == {dict}:
         if all(map(_is_span, items)):
-            return "spans", True
-        return ("triples", True) if all(map(_is_triple, items)) else _OTHER
+            return "spans", True, False
+        if all(map(_is_entity, items)):
+            return _UNPLACED
+        return ("triples", True, False) if all(map(_is_triple, items)) else _OTHER
     if kinds == {list}:
-        return "label_paths", all(set(map(type, path)) == {str} for path in items)
+        return "label_paths", all(set(map(type, path)) == {str} for path in items), False
     if list in kinds:
-        return "mixed_lists", True
-    return _OTHER if dict in kinds else ("label_list", False)
+        return "mixed_lists", True, False
+    return _OTHER if dict in kinds else ("label_list", False, False)
 
 
-def _judged(value: object) -> _Judged | None:
+def judge(value: object) -> Judged | None:
     """Return the shape of a value and whether it is sound; ``None`` without a value."""
     kind = type(value)
     if kind in _NUMBERS:  # first: a dataset may have millions of them, and none is missing
@@ -188,7 +150,7 @@ def _judged(value: object) -> _Judged | None:
     if isinstance(value, list):
         return _judged_list(value) if value else _EMPTY
     if isinstance(value, dict):
-        return ("number_map", True) if set(map(type, value.values())) <= _NUMBERS else _OTHER
+        return ("number_map", True, False) if set(map(type, value.values())) <= _NUMBERS else _OTHER
     return _OTHER
 
 
@@ -201,87 +163,23 @@ def value_shape(value: object) -> ColumnShape | None:
     Returns:
         ``None`` when there is no value, ``empty`` for an empty list, else the shape.
     """
-    judged = _judged(value)
+    judged = judge(value)
     return None if judged is None else judged[0]
-
-
-def _position(item: Mapping[str, Any]) -> PrefillPosition:
-    segment = item.get("segment")
-    if segment is not None:
-        is_whole = type(segment) is int or (type(segment) is float and segment.is_integer())
-        in_range = is_whole and 0 <= segment <= _MAX_SEGMENT
-        segment = int(segment) if in_range else UNKNOWN_SEGMENT
-    return {"segment": segment, "start": item["start"], "end": item["end"]}
-
-
-def _part(item: Any, text: Callable[[str], str]) -> PrefillPart:
-    if isinstance(item, str):
-        return {"text": text(item), "position": None}
-    return {
-        "text": text(item["text"]),
-        "position": _position(item) if _is_position(item) else None,
-    }
-
-
-def _triple(item: Mapping[str, Any], text: Callable[[str], str]) -> PrefillTriple:
-    first, second = _ends(item)
-    kind = item.get("relation_type")
-    return {
-        "first": _part(first, text),
-        "relation": _part(item["rel"], text),
-        "second": _part(second, text),
-        "relation_type": text(kind) if isinstance(kind, str) and is_answer(kind) else None,
-    }
-
-
-def _span(item: Mapping[str, Any], text: Callable[[str], str]) -> PrefillSpan:
-    return {**_position(item), "label": text(item["label"])}
-
-
-def _tidy(shape: ColumnShape, value: Any, text: Callable[[str], str]) -> Any:
-    match shape:
-        case "label":
-            return text(value)
-        case "label_list":
-            return [text(label) for label in value]
-        case "label_paths":
-            return [[text(step) for step in path] for path in value]
-        case "number_map":
-            return [PrefillScore(name=text(name), value=each) for name, each in value.items()]
-        case "spans":
-            return [_span(item, text) for item in value]
-        case "triples":
-            return [_triple(item, text) for item in value]
-        case _:
-            return value
-
-
-def classify_value(value: object, text: Callable[[str], str] = str) -> ClassifiedValue | None:
-    """Return a value in its shape, without anything the shape does not have.
-
-    Positions, labels and numbers stay as written, whether they make sense or not; a segment
-    that is no index becomes ``UNKNOWN_SEGMENT``. Positions are never worked out from a text.
-
-    Args:
-        value: The decoded JSON value; numbers are ``int`` or ``float``.
-        text: What makes a text fit for a response.
-
-    Returns:
-        ``None`` when there is no value or no output type could take it.
-    """
-    judged = _judged(value)
-    if judged is None:
-        return None
-    shape, is_sound = judged
-    if not is_sound or shape in ("mixed_lists", "other"):
-        return None
-    return ClassifiedValue(shape, _tidy(shape, value, text))
 
 
 class _Column:
     """One column of the file being read."""
 
-    __slots__ = ("first", "is_complete", "is_sound", "mixes", "mixes_lists", "objects")
+    __slots__ = (
+        "first",
+        "has_unplaced",
+        "is_complete",
+        "is_sound",
+        "mixes",
+        "mixes_lists",
+        "objects",
+        "only_entities",
+    )
 
     def __init__(self) -> None:
         self.first: ColumnShape | None = None
@@ -290,6 +188,8 @@ class _Column:
         self.is_complete = True
         self.is_sound = True
         self.objects = False
+        self.has_unplaced = False
+        self.only_entities = True
 
     def differ(self, shape: ColumnShape) -> None:
         """Take a shape that is not the first one, by the rules of ``ColumnScan.add``."""
@@ -310,7 +210,8 @@ class _Column:
         elif self.mixes:
             shape = "other"
         is_sound = self.is_sound or shape not in _LISTS
-        return ColumnFacts(shape, self.is_complete, is_sound, self.objects)
+        unplaced = self.has_unplaced and self.only_entities
+        return ColumnFacts(shape, self.is_complete, is_sound, self.objects, unplaced)
 
 
 class ColumnFactsScan:
@@ -338,15 +239,19 @@ class ColumnFactsScan:
             self._locate(names)
         for index, column in self._places:
             value = values[index]
-            judged = _judged(value)
+            judged = judge(value)
             if judged is None:
                 column.is_complete = False
                 continue
-            shape, is_sound = judged
+            shape, is_sound, is_unplaced = judged
             if shape != column.first:
                 column.differ(shape)
             if not is_sound:
                 column.is_sound = False
+            if is_unplaced:
+                column.has_unplaced = True
+            elif shape not in _ENTITIES:
+                column.only_entities = False
             if not column.objects and type(value) is list and dict in map(type, value):
                 column.objects = True
 
@@ -377,6 +282,10 @@ def _merged_shape(shape: ColumnShape, following: ColumnShape) -> ColumnShape:
     return "other"
 
 
+def _holds_entities(facts: ColumnFacts) -> bool:
+    return facts.unplaced or facts.shape in _ENTITIES
+
+
 def _merged(facts: ColumnFacts, following: ColumnFacts) -> ColumnFacts:
     shape = _merged_shape(facts.shape, following.shape)
     return ColumnFacts(
@@ -384,6 +293,9 @@ def _merged(facts: ColumnFacts, following: ColumnFacts) -> ColumnFacts:
         facts.complete and following.complete,
         (facts.sound and following.sound) or shape not in _LISTS,
         facts.objects or following.objects,
+        (facts.unplaced or following.unplaced)
+        and _holds_entities(facts)
+        and _holds_entities(following),
     )
 
 
@@ -402,9 +314,7 @@ def merge_facts(files: Sequence[Mapping[str, ColumnFacts]]) -> Mapping[str, Colu
         for name, each in facts.items():
             merged[name] = _merged(merged[name], each) if name in merged else each
     return {
-        name: facts
-        if all(name in file for file in files)
-        else ColumnFacts(facts.shape, False, facts.sound, facts.objects)
+        name: facts if all(name in file for file in files) else replace(facts, complete=False)
         for name, facts in merged.items()
     }
 
@@ -417,13 +327,14 @@ def stored_facts(facts: Mapping[str, ColumnFacts]) -> dict[str, dict[str, object
             "complete": each.complete,
             "sound": each.sound,
             "objects": each.objects,
+            **({"unplaced": True} if each.unplaced else {}),
         }
         for name, each in facts.items()
     }
 
 
 def read_facts(stored: object) -> Mapping[str, ColumnFacts]:
-    """Return stored facts.
+    """Return stored facts; one that is not noted does not hold, and no other key matters.
 
     Raises:
         RuntimeError: They are not what ``stored_facts`` writes; the message names no column.
@@ -437,5 +348,7 @@ def read_facts(stored: object) -> Mapping[str, ColumnFacts]:
             raise RuntimeError("stored column facts cannot be read")
         if not all(isinstance(flag, bool) for flag in flags):
             raise RuntimeError("stored column facts cannot be read")
-        facts[name] = ColumnFacts(each["shape"], *flags)
+        complete, sound, objects = flags
+        unplaced = each.get("unplaced") is True
+        facts[name] = ColumnFacts(each["shape"], complete, sound, objects, unplaced)
     return facts

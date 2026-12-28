@@ -13,6 +13,12 @@ const NAVIGATION = 88;
 /** Between what is brought into sight and the bar: the browser follows the cursor, not the field round it. */
 const GAP = 24;
 
+/**
+ * How high over the screen's end the sentences about a selection in a dialogue
+ * stand: 8px above the row (`selection-tray.tsx`).
+ */
+const TRAY = "--selection-tray-bottom";
+
 /** Which end of the screen, and how the element there is measured. */
 const ENDS = {
   top: {
@@ -46,6 +52,9 @@ export function useScrollRoom(ref: RefObject<HTMLElement | null>, end: keyof typ
     const { style } = document.documentElement;
     const keep = () => {
       style.setProperty(property, `${String(Math.ceil(measure(element)))}px`);
+      if (end === "top") return;
+      const row = Math.ceil(element.getBoundingClientRect().height + stop(element, end));
+      style.setProperty(TRAY, `calc(${String(row)}px + var(--space-sm))`);
     };
     keep();
     const observer = new ResizeObserver(keep);
@@ -55,6 +64,7 @@ export function useScrollRoom(ref: RefObject<HTMLElement | null>, end: keyof typ
       observer.disconnect();
       window.removeEventListener("resize", keep);
       style.removeProperty(property);
+      if (end === "bottom") style.removeProperty(TRAY);
     };
   }, [ref, end]);
 }

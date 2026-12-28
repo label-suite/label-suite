@@ -13,6 +13,8 @@ export interface PlacedText {
   text: string;
   /** Where it is; null when the dataset does not say. */
   position: SpanRange | null;
+  /** Without a place, which turn of a dialogue it is in, from 1, as it is stored; absent when not known. */
+  utterance?: number;
 }
 
 /** One relation triple; each part may have its text only, as a prefilled one may. */
@@ -46,6 +48,23 @@ export function tripleKey({ e1, rel, e2, type }: Triple): string {
 /** Whether an end of `triple` is that place; one without a place never is, whatever it says. */
 export function usesPlace({ e1, e2 }: Triple, place: SpanRange): boolean {
   return [e1, e2].some(({ position }) => position !== null && sameRange(position, place));
+}
+
+/** What a control calls the texts its triples are in. */
+export interface TextNames {
+  /** The input texts' names in segment order; null for a single item's. */
+  itemNames: readonly (string | null)[];
+  /** The numbers of a dialogue's turns, in order; absent for no dialogue. */
+  turnNumbers?: readonly string[];
+}
+
+/** The number of the dialogue's turn a text is in; null for no dialogue, or when it is not known. */
+export function turnNumberOf(
+  { position, utterance }: Omit<PlacedText, "text">,
+  turnNumbers: readonly string[] | undefined,
+): string | null {
+  const turn = position === null ? (utterance ?? 0) - 1 : position.segment;
+  return turn === null ? null : (turnNumbers?.[turn] ?? null);
 }
 
 /**

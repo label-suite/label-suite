@@ -3,10 +3,13 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-import { TaskGuide, type TaskGuideProps } from "./task-guide";
+import { GuidelineFileList } from "./guideline-file-list";
+import { TaskGuide, type GuidelineContents } from "./task-guide";
 
 /** Props of {@link GuidelineColumn}. */
-export interface GuidelineColumnProps extends TaskGuideProps {
+export interface GuidelineColumnProps {
+  /** The instructions with their files; null while they are read. */
+  guide: GuidelineContents | null;
   /** Hidden, the column is not on the page at all, so the Tab key does not find it either. */
   open: boolean;
   /** Extra classes, for its place in the layout. */
@@ -44,6 +47,7 @@ export function GuidelineColumn({ open, guide, className }: GuidelineColumnProps
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-(--space-md)"
       >
         <TaskGuide guide={guide} />
+        <GuidelineFileList files={guide?.files ?? []} />
       </div>
     </aside>
   );

@@ -47,7 +47,7 @@ LABEL, TAGGING = "single_label", "sequence_tagging"
 ENTITIES, RELATIONS = "entity_recognition", "relation_identification"
 SPAN: Mapping[str, Any] = {"start": 0, "end": 1, "label": "PER"}
 PLACE = {"segment": None, "start": 0, "end": 1}
-MARK = {**PLACE, "label": "PER"}
+MARK = {**PLACE, "label": "PER", "text": None, "utterance": None}
 """What is told of ``SPAN``."""
 EMPTY: Mapping[str, Any] = {"shape": "empty", "value": []}
 

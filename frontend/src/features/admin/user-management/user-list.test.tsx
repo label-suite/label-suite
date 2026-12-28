@@ -11,6 +11,7 @@ import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
+import { chooseFilter, filterButton, openOptions } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 import {
   CURRENT_SESSION_URL,
@@ -19,7 +20,7 @@ import {
   sessionBody,
   sessionCreatedResponse,
 } from "@/test/session-fixtures";
-import { i18n } from "@/lib/i18n";
+import { changeInterfaceLanguage, i18n } from "@/lib/i18n";
 import {
   ADMIN_ROW,
   DELETED_ROW,
@@ -35,6 +36,7 @@ import {
   usersHandler,
 } from "@/test/user-fixtures";
 
+import { emptyClear, toolbarClear } from "./clear-buttons.test-helper";
 import { renderUserManagement } from "./render-user-management.test-helper";
 import { SEARCH_DELAY_MS } from "./use-user-list-params";
 
@@ -62,9 +64,9 @@ afterEach(() => {
 });
 
 /** The table's body rows, once the real table is shown. */
-async function rows(): Promise<HTMLElement[]> {
+async function rows(label = "使用者列表"): Promise<HTMLElement[]> {
   await screen.findByRole("cell", { name: SAMPLE_ROWS[0]?.name ?? "" });
-  const table = screen.getByRole("table", { name: "使用者列表" });
+  const table = screen.getByRole("table", { name: label });
   return within(table).getAllByRole("row").slice(1);
 }
 
@@ -170,7 +172,7 @@ describe("the list", () => {
     expect(within(rowOf("Jason Huang")).getByText("停用")).toBeInTheDocument();
     expect(screen.queryByText("super_admin")).toBeNull();
     expect(screen.queryByText("inactive")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("共 5 筆");
+    expect(screen.getByText("共 5 筆", { selector: "[role='status']" })).toBeInTheDocument();
   });
 
   it("[06-01-S16] keeps the backend's newest-first order and asks for no other sort", async () => {
@@ -235,13 +237,9 @@ describe("searching and filtering", () => {
     const view = renderUserManagement();
     await rows();
 
-    const select = screen.getByRole("combobox", { name: "角色篩選" });
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["全部角色", "平台成員", "系統管理員"]);
-    await user.selectOptions(select, "系統管理員");
+    await user.click(filterButton("系統角色"));
+    expect(openOptions().map((option) => option.textContent)).toEqual(["平台成員", "系統管理員"]);
+    await user.click(screen.getByRole("option", { name: "系統管理員" }));
 
     expect(view.location()).toBe("/admin/user-management?role=super_admin");
     await waitFor(() => {
@@ -259,7 +257,7 @@ describe("searching and filtering", () => {
     const view = renderUserManagement();
     await screen.findByRole("cell", { name: "Jason Huang" });
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "狀態篩選" }), "停用");
+    await chooseFilter("狀態", "停用", user);
     expect(view.location()).toBe("/admin/user-management?status=inactive");
     await user.click(await screen.findByRole("button", { name: "下一頁" }));
 
@@ -288,13 +286,88 @@ describe("searching and filtering", () => {
     expect(screen.queryByRole("navigation", { name: "分頁" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "清除篩選" }));
+    await user.click(emptyClear());
 
     expect(view.location()).toBe("/admin/user-management?limit=50");
     expect(screen.getByRole("searchbox")).toHaveValue("");
-    expect(screen.getByRole("combobox", { name: "角色篩選" })).toHaveValue("");
-    expect(screen.getByRole("combobox", { name: "狀態篩選" })).toHaveValue("");
+    expect(filterButton("系統角色")).toHaveTextContent(/^系統角色$/);
+    expect(filterButton("狀態")).toHaveTextContent(/^狀態$/);
     expect(await screen.findByRole("cell", { name: "Rachel Su" })).toBeInTheDocument();
+  });
+});
+
+describe("the filter buttons", () => {
+  /** What stands in the toolbar, left to right, as [words on it, name]. */
+  function toolbar(): (string | null)[][] {
+    return Array.from(document.querySelectorAll('[data-slot="list-toolbar"] :is(button, input)'))
+      .filter((each) => each.getAttribute("data-slot") !== "sort-menu-trigger")
+      .map((each) => [each.textContent, each.getAttribute("aria-label")]);
+  }
+
+  afterEach(async () => {
+    await changeInterfaceLanguage("zh-TW");
+  });
+
+  it.each([
+    ["zh-TW", ["系統角色", "狀態"], "搜尋使用者", "新增使用者", /全部(角色|狀態)/],
+    ["en", ["System Role", "Status"], "Search users", "Add User", /All (roles|statuses)/i],
+  ] as const)(
+    "[06-01-S100] 使用者管理的篩選按鈕與位置: %s",
+    async (language, filters, search, add, all) => {
+      await changeInterfaceLanguage(language);
+      server.use(usersHandler());
+      renderUserManagement();
+      await rows(language === "en" ? "Users" : undefined);
+
+      expect(toolbar()).toEqual([
+        ...filters.map((name) => [name, name]),
+        ["", search],
+        [add, null],
+      ]);
+      expect(document.body.textContent).not.toMatch(all);
+    },
+  );
+
+  it("[06-01-S101] 單獨清掉狀態", async () => {
+    const user = userEvent.setup();
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?role=user&status=deleted" });
+    await rows();
+
+    await user.click(screen.getByRole("button", { name: "清除狀態篩選" }));
+
+    expect(filterButton("狀態")).toHaveTextContent(/^狀態$/);
+    expect(filterButton("狀態")).toHaveFocus();
+    expect(filterButton("系統角色")).toHaveTextContent(/^平台成員$/);
+    expect(view.location()).toBe("/admin/user-management?role=user");
+    await waitFor(() => {
+      expect(listQueries.at(-1)?.has("status")).toBe(false);
+    });
+    expect(listQueries.at(-1)?.get("role")).toBe("user");
+  });
+
+  it("[06-01-S102] 有條件時才出現清除篩選 (2): a status brings it", async () => {
+    const user = userEvent.setup();
+    server.use(usersHandler());
+    renderUserManagement();
+    await rows();
+    expect(toolbarClear()).toBeNull();
+
+    await chooseFilter("狀態", "停用", user);
+
+    expect(toolbarClear()).toBeVisible();
+  });
+
+  it("brings 「清除篩選」 with the first letter, before the keyword is applied", async () => {
+    server.use(usersHandler());
+    const view = renderUserManagement();
+    await rows();
+    const user = holdThePause();
+
+    await user.type(searchBox(), "l");
+
+    expect(view.location()).toBe("/admin/user-management");
+    expect(toolbarClear()).toBeVisible();
   });
 });
 
@@ -307,7 +380,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     const before = listQueries.length;
 
     await user.clear(searchBox());
-    await user.selectOptions(screen.getByRole("combobox", { name: "狀態篩選" }), "已刪除");
+    await chooseFilter("狀態", "已刪除", user);
 
     expect(view.location()).toBe("/admin/user-management?status=deleted");
     expect(searchBox()).toHaveValue("");
@@ -334,7 +407,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     const before = listQueries.length;
 
     await user.clear(searchBox());
-    await user.selectOptions(screen.getByRole("combobox", { name: "角色篩選" }), "系統管理員");
+    await chooseFilter("系統角色", "系統管理員", user);
 
     expect(view.location()).toBe("/admin/user-management?role=super_admin");
     expect(searchBox()).toHaveValue("");
@@ -361,7 +434,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     const before = listQueries.length;
 
     await user.type(searchBox(), "new");
-    await user.selectOptions(screen.getByRole("combobox", { name: "狀態篩選" }), "停用");
+    await chooseFilter("狀態", "停用", user);
 
     expect(view.location()).toBe("/admin/user-management?q=new&status=inactive");
     expect(searchBox()).toHaveValue("new");
@@ -392,7 +465,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     const user = holdThePause();
 
     await user.type(searchBox(), "new");
-    await user.click(screen.getByRole("button", { name: "清除篩選" }));
+    await user.click(emptyClear());
 
     expect(view.location()).toBe("/admin/user-management?limit=50");
     expect(searchBox()).toHaveValue("");
@@ -428,6 +501,53 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     expect(view.location()).toBe("/admin/user-management?q=other");
     expect(searchBox()).toHaveValue("other");
     expect(listQueries.filter((query) => query.get("q") === "new")).toEqual([]);
+  });
+
+  it("searches an English word that the keyboard keeps open past the pause", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const box = searchBox();
+
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      box.dispatchEvent(
+        new CompositionEvent("compositionupdate", { bubbles: true, data: "apple" }),
+      );
+    });
+    await user.type(box, "apple");
+    await passThePause();
+    await whileThePauseHolds(() => {
+      expect(listQueries.map((query) => query.get("q"))).toEqual([null, "apple"]);
+    });
+    expect(box).toHaveValue("apple");
+  });
+
+  it("選字途中不搜尋: the box waits for the chosen word and sends only that, once", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const box = searchBox();
+
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    });
+    await user.type(box, "ㄊㄞ");
+    await passThePause();
+    expect(box).toHaveValue("ㄊㄞ");
+    expect(listQueries.filter((query) => query.has("q"))).toEqual([]);
+
+    await user.clear(box);
+    await user.type(box, "台");
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    });
+    await passThePause();
+    await whileThePauseHolds(() => {
+      expect(listQueries.map((query) => query.get("q"))).toEqual([null, "台"]);
+    });
   });
 });
 
@@ -603,8 +723,8 @@ describe("the URL's page", () => {
     const first = renderUserManagement();
     await screen.findByRole("cell", { name: "Alex Wang" });
     await user.type(searchBox(), "lin");
-    await user.selectOptions(screen.getByRole("combobox", { name: "角色篩選" }), "平台成員");
-    await user.selectOptions(screen.getByRole("combobox", { name: "狀態篩選" }), "啟用");
+    await chooseFilter("系統角色", "平台成員", user);
+    await chooseFilter("狀態", "啟用", user);
     await user.selectOptions(screen.getByRole("combobox", { name: "每頁顯示" }), "50 筆/頁");
     await user.click(await screen.findByRole("button", { name: "2" }));
     const url = first.location();
@@ -616,8 +736,8 @@ describe("the URL's page", () => {
 
     expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
     expect(searchBox()).toHaveValue("lin");
-    expect(screen.getByRole("combobox", { name: "角色篩選" })).toHaveValue("user");
-    expect(screen.getByRole("combobox", { name: "狀態篩選" })).toHaveValue("active");
+    expect(filterButton("系統角色")).toHaveTextContent(/^平台成員$/);
+    expect(filterButton("狀態")).toHaveTextContent(/^啟用$/);
     expect(screen.getByRole("combobox", { name: "每頁顯示" })).toHaveValue("50");
     expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
     expect(reload.location()).toBe(url);
@@ -822,7 +942,7 @@ describe("deleted accounts (account-deletion ui-design §元件樹 UserTable, §
     );
   });
 
-  it("[06-01-S73] asks for no status under 全部狀態 and lists the disabled account, not the deleted one", async () => {
+  it("[06-01-S73] asks for no status while none is chosen and lists the disabled account, not the deleted one", async () => {
     server.use(byStatusHandler());
     renderUserManagement();
 
@@ -831,19 +951,15 @@ describe("deleted accounts (account-deletion ui-design §元件樹 UserTable, §
     expect(screen.queryByText(/已刪除的使用者/)).toBeNull();
   });
 
-  it("[06-01-S82] offers four statuses in order and lists only deleted accounts under 已刪除", async () => {
+  it("[06-01-S82] offers three statuses in order and lists only deleted accounts under 已刪除", async () => {
     const user = userEvent.setup();
     server.use(byStatusHandler());
     const view = renderUserManagement();
     await screen.findByRole("cell", { name: "Jason Huang" });
 
-    const select = screen.getByRole("combobox", { name: "狀態篩選" });
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["全部狀態", "啟用", "停用", "已刪除"]);
-    await user.selectOptions(select, "已刪除");
+    await user.click(filterButton("狀態"));
+    expect(openOptions().map((option) => option.textContent)).toEqual(["啟用", "停用", "已刪除"]);
+    await user.click(screen.getByRole("option", { name: "已刪除" }));
 
     expect(view.location()).toBe("/admin/user-management?status=deleted");
     expect(await screen.findByRole("cell", { name: "已刪除的使用者 #7KQ2MX" })).toBeInTheDocument();
@@ -860,7 +976,7 @@ describe("deleted accounts (account-deletion ui-design §元件樹 UserTable, §
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "清除篩選" }));
+    await user.click(emptyClear());
 
     expect(view.location()).toBe("/admin/user-management");
     expect(await screen.findByRole("cell", { name: "Jason Huang" })).toBeInTheDocument();
@@ -883,6 +999,35 @@ describe("deleted accounts (account-deletion ui-design §元件樹 UserTable, §
 });
 
 describe("loading and failure", () => {
+  it("draws the skeleton in the same table: its head is still there once the rows are", async () => {
+    let answer: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get(USERS_URL, async () => {
+        await slow;
+        return HttpResponse.json(userPageBody(SAMPLE_ROWS));
+      }),
+    );
+    renderUserManagement();
+    expect(await screen.findByText("載入中")).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "使用者列表" });
+    const heads = screen.getAllByRole("columnheader");
+    expect(table).toHaveAttribute("aria-busy", "true");
+    expect(table.closest("div[aria-busy='true']")).not.toBeNull();
+    expect(within(table).getAllByRole("row")).toHaveLength(6);
+
+    answer();
+
+    await rows();
+    expect(screen.getAllByRole("columnheader")).toEqual(heads);
+    expect(heads.every((head) => head.isConnected)).toBe(true);
+    expect(table).not.toHaveAttribute("aria-busy");
+    expect(table.closest("[aria-busy]")).toBeNull();
+    expect(screen.queryByText("載入中")).toBeNull();
+  });
+
   it("draws the toolbar at once and a table skeleton until the first answer, with a status line", async () => {
     server.use(
       http.get(USERS_URL, async () => {
@@ -894,7 +1039,7 @@ describe("loading and failure", () => {
 
     expect(screen.getByRole("searchbox", { name: "搜尋使用者" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "新增使用者" })).toBeEnabled();
-    expect(await screen.findByRole("status")).toHaveTextContent("載入中");
+    expect(await screen.findByText("載入中", { selector: "[role='status']" })).toBeInTheDocument();
     expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(5);
     expect(screen.getAllByRole("columnheader")).toHaveLength(6);
   });
@@ -954,7 +1099,7 @@ describe("loading and failure", () => {
     await screen.findByRole("cell", { name: "Rachel Su" });
 
     // Demoted elsewhere: the next read (here, a filter change) is refused.
-    await user.selectOptions(screen.getByRole("combobox", { name: "角色篩選" }), "平台成員");
+    await chooseFilter("系統角色", "平台成員", user);
 
     // The guard observes the session query in the app; here its invalidation is the handover.
     await waitFor(() => {
@@ -1000,7 +1145,7 @@ describe("no read when the window regains focus or the connection comes back (sp
     expect(view.notices).toEqual([]);
 
     // The next operation is the one refused.
-    await user.selectOptions(screen.getByRole("combobox", { name: "角色篩選" }), "平台成員");
+    await chooseFilter("系統角色", "平台成員", user);
 
     await waitFor(() => {
       expect(view.client.getQueryState(sessionKey)?.isInvalidated).toBe(true);

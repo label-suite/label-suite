@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 
-import { colorFor } from "./answer-settings";
 import type { ControlHeadingLevel } from "./control-heading";
+import { listedSpans } from "./listed-spans";
 import { MarkedSpanList } from "./marked-span-list";
-import { nameOf, type SourceItem, textsAt } from "./source-text";
-import type { LabelledSpan } from "./span-rules";
+import type { SourceItem } from "./source-text";
+import type { ListedSpan } from "./span-rules";
 import { TypeChips } from "./type-chips";
 import type { useEntityMarks } from "./use-entity-marks";
 
@@ -15,7 +15,7 @@ export interface EntityPartsProps {
   /** The entity types with their stored colours. */
   labels: readonly { name: string; color: string | null }[];
   /** The entities, in the order added. */
-  entities: readonly LabelledSpan[];
+  entities: readonly ListedSpan[];
   /** The marking they belong to. */
   marking: Pick<ReturnType<typeof useEntityMarks>, "active" | "onType">;
   /** The entity at `index` was deleted. */
@@ -44,7 +44,6 @@ export function EntityParts(props: EntityPartsProps) {
     readOnly = false,
   } = props;
   const { t } = useTranslation("answerControls");
-  const texts = textsAt(items, entities);
   return (
     <>
       {readOnly ? null : (
@@ -59,12 +58,7 @@ export function EntityParts(props: EntityPartsProps) {
       <MarkedSpanList
         headingLevel={headingLevel}
         title={t("entityList")}
-        spans={entities.map((entity, index) => ({
-          ...entity,
-          text: texts[index] ?? "",
-          itemName: nameOf(items, entity.segment),
-          color: colorFor(labels, entity.label),
-        }))}
+        spans={listedSpans(items, labels, entities)}
         onDelete={readOnly ? undefined : onDelete}
         keepsFocus={keepsFocus}
       />

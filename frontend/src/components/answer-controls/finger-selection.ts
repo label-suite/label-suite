@@ -19,7 +19,7 @@ export const SPAN_CONTROL = { "data-span-control": "" } as const;
 export const SPAN_TEXT = { "data-span-text": "" } as const;
 
 /** What is selected: a range of one text, one that leaves its text, or nothing here. */
-type Selected = SpanRange | "crossing" | null;
+export type Selected = SpanRange | "crossing" | null;
 
 /** The position in characters of a DOM point inside `container`. */
 export function offsetIn(container: HTMLElement, node: Node, offset: number): number {
@@ -65,6 +65,10 @@ export interface FingerHandlers {
   onSettle: (range: SpanRange, again: boolean) => void;
   /** A selection by finger is there, or has ended. */
   onLive: (live: boolean) => void;
+  /** A selection that leaves its text rests; it is dropped after that. Absent, nothing is said. */
+  onCross?: () => void;
+  /** What is selected, where the texts are more than {@link selectedIn} can go through each time. */
+  read?: (root: HTMLElement) => Selected;
 }
 
 /** The finger selections in the texts under one element, from the browser's events. */
@@ -98,8 +102,7 @@ export class FingerSelection {
     this.on("touchend", this.lifted);
     this.on("touchcancel", this.lifted);
     this.on("selectstart", () => {
-      this.began =
-        this.madeUp && !this.down ? { from: selectedIn(this.root), fresh: this.fresh } : null;
+      this.began = this.madeUp && !this.down ? { from: this.selected(), fresh: this.fresh } : null;
       this.fresh = true;
     });
     this.on("selectionchange", this.changed);
@@ -132,6 +135,10 @@ export class FingerSelection {
     document.addEventListener(name, handle, { capture: true, signal: this.listeners.signal });
   }
 
+  private selected(): Selected {
+    return (this.handlers.read ?? selectedIn)(this.root);
+  }
+
   private stop(): void {
     window.clearTimeout(this.timer);
   }
@@ -152,9 +159,10 @@ export class FingerSelection {
 
   private settle(): void {
     this.stop();
-    const next = selectedIn(this.root);
+    const next = this.selected();
     if (next === null) return;
     if (next === "crossing") {
+      this.handlers.onCross?.();
       this.drop();
       return;
     }
@@ -198,7 +206,7 @@ export class FingerSelection {
     const { began } = this;
     this.began = null;
     if (!this.byFinger) return;
-    const now = selectedIn(this.root);
+    const now = this.selected();
     if (now === null) {
       this.end();
       return;

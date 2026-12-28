@@ -1,0 +1,74 @@
+{
+  "named": "{{label}}：{{value}}",
+  "clear": "清除{{label}}篩選",
+  "several": "{{first}} 等 {{all}} 人",
+  "between": "{{from}} ～ {{to}}",
+  "since": "{{from}} ～ 不限",
+  "until": "不限 ～ {{to}}",
+  "pickStart": "點選開始日期",
+  "pickEnd": "再點結束日期",
+  "previousMonth": "上個月",
+  "nextMonth": "下個月",
+  "month": "{{year}} 年 {{name}} 月",
+  "months": {
+    "1": "1",
+    "2": "2",
+    "3": "3",
+    "4": "4",
+    "5": "5",
+    "6": "6",
+    "7": "7",
+    "8": "8",
+    "9": "9",
+    "10": "10",
+    "11": "11",
+    "12": "12"
+  },
+  "weekdays": {
+    "0": "日",
+    "1": "一",
+    "2": "二",
+    "3": "三",
+    "4": "四",
+    "5": "五",
+    "6": "六"
+  },
+  "sort": "排序",
+  "sortNamed": "排序，{{sort}}",
+  "clickToSort": "點選排序",
+  "sorted": "已依{{label}}排序：{{direction}}",
+  "directions": {
+    "date": {
+      "asc": "舊到新",
+      "desc": "新到舊"
+    },
+    "name": {
+      "asc": "筆劃少到多",
+      "desc": "筆劃多到少"
+    },
+    "text": {
+      "asc": "A 到 Z",
+      "desc": "Z 到 A"
+    },
+    "number": {
+      "asc": "少到多",
+      "desc": "多到少"
+    },
+    "rate": {
+      "asc": "低到高",
+      "desc": "高到低"
+    },
+    "duration": {
+      "asc": "短到長",
+      "desc": "長到短"
+    },
+    "id": {
+      "asc": "小到大",
+      "desc": "大到小"
+    },
+    "severity": {
+      "asc": "輕到重",
+      "desc": "重到輕"
+    }
+  }
+}

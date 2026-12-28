@@ -52,17 +52,17 @@
 
 `getAnnotationWorkspace` SHALL 恰好只有下列 Scenario 列出的欄位，筆數只算自己受派、沒有被排除的作業。帶來的那一筆不是自己的時，直接給自己的第一筆，MUST NOT 有換過了的旗標或原因。
 
-來源：規格 04-02 §這一頁讀得到什麼、不得改什麼、§左欄 第 3、4 條、§網址一直指向目前這一筆 第 8 條、Q56、Q57、Q59；`api-contract.md` §getAnnotationWorkspace（本 change 與 #1279）。
+來源：規格 04-02 §這一頁讀得到什麼、不得改什麼、§左欄 第 3、4 條、§網址一直指向目前這一筆 第 8 條、§右欄 第 8、11、12 條、Q56、Q57、Q59；`api-contract.md` §getAnnotationWorkspace（本 change、#778 與 #1279）。
 
 #### Scenario: 外框拿得到的
 
 - **WHEN** 標記員讀試標第 2 回合，自己有 10 筆、送出 4 筆；整個回合 30 筆、資料集 200 筆
-- **THEN** 恰好有 `taskName`、`outputTypes`（每項恰為 `key`、`name`、`group`、`preview`、`showsPreviewTitle`、`rendersInput`、`rendersEvidence`、`entitySource`、`allowsBypass`、`fields`、`settings`、`answerRules`）、`itemNames`、`itemCount` 10、`submittedCount` 4、`guidelineText`、`currentItem`（恰為 `datasetItemId`、`position`）
+- **THEN** 恰好有 `taskName`、`outputTypes`（每項恰為 `key`、`name`、`group`、`preview`、`showsPreviewTitle`、`rendersInput`、`rendersEvidence`、`entitySource`、`allowsBypass`、`fields`、`settings`、`answerRules`）、`itemNames`、`itemCount` 10、`submittedCount` 4、`guidelineText`、`currentItem`（恰為 `datasetItemId`、`position`）、`guidelineId`、`guidelineFiles`（每項恰為 `index`、`fileName`、`mediaType`）、`guidelineConfirmationRequired`
 
 #### Scenario: 外框裡完全沒有的
 
-- **WHEN** 承上，審核員那一組的說明、別的指引版本、說明檔案、抽樣設定、一致性門檻、設定檔檔名、設定裡沒登錄、不收與已淘汰的鍵、實體來源的紀錄、宣告的預填欄位、欄位的用途與大分類、別人的姓名與進度都帶記號
-- **THEN** 回應、標頭與紀錄檔都找不到記號，沒有 30 與 200，也沒有「另有一組說明」或「說明檔案」的欄位
+- **WHEN** 承上，審核員那一組的說明、別的指引版本、標記員那一組檔案的大小、上傳時間與存放的位置、別人的確認、抽樣設定、一致性門檻、設定檔檔名、設定裡沒登錄、不收與已淘汰的鍵、實體來源的紀錄、宣告的預填欄位、欄位的用途與大分類、別人的姓名與進度都帶記號
+- **THEN** 回應、標頭與紀錄檔都找不到記號，沒有 30 與 200，也沒有「另有一組說明」「有新版」的欄位
 
 #### Scenario: 帶來的那一筆不能用
 
@@ -72,7 +72,7 @@
 #### Scenario: 一筆都沒有
 
 - **WHEN** 標記員沒有分到任何一筆；另兩次任務退回草稿、正式標記還沒開始
-- **THEN** 三次都是 `itemCount` 0、`submittedCount` 0、`guidelineText` 空字串、`currentItem` `null`
+- **THEN** 三次都是 `itemCount` 0、`submittedCount` 0、`guidelineText` 空字串、`currentItem` `null`、`guidelineId` `null`、`guidelineFiles` 空的、`guidelineConfirmationRequired` `false`
 
 #### Scenario: 每一種輸出類型只給登錄的設定
 
@@ -122,14 +122,14 @@
 
 ### Requirement: 題目只有輸入與背景參考
 
-`getAnnotationWorkspaceItem` SHALL 恰好有 `datasetItemId`、`fields`、`prefills` 與 `answer`；`fields` 是設定裡用途為輸入或背景參考的欄位，每項恰好有 `name`、`role`、`format`、`text`。同一次執行的每一筆 MUST 是同樣的幾項、同樣的順序；設定記有欄位的宣告順序時依它排。`text` 是全文，不截斷。`prefills` 的內容見 `annotation-prefill`；`answer` 恰好有 `revision`、`status`、`savedAt`、`outputs`、`changeableAfterSubmission`，見 `annotation-submission`；沒有拿來預填的輸出欄位 MUST NOT 讀取。
+`getAnnotationWorkspaceItem` SHALL 恰好有 `datasetItemId`、`fields`、`prefills` 與 `answer`；`fields` 是設定裡用途為輸入或背景參考的欄位，每項恰好有 `name`、`role`、`format`、`text`、`turns`；`format` 是 `text`、`json`、`turns` 或 `raw_turns`，背景參考只有前兩種。`turns` 只在 `format` 是 `turns` 時有值，其他是 `null`。同一次執行的每一筆 MUST 是同樣的幾項、同樣的順序；設定記有欄位的宣告順序時依它排。`text` 是全文，不截斷。`prefills` 的內容見 `annotation-prefill`；`answer` 恰好有 `revision`、`status`、`savedAt`、`outputs`、`changeableAfterSubmission`，見 `annotation-submission`；沒有拿來預填的輸出欄位 MUST NOT 讀取。
 
 來源：規格 04-02 §題目怎麼呈現 第 9、10 條、§對話串資料的整合預覽 第 18、22 條、Q30、Q62、Q64；規格 05-03 §誰讀得到什麼 第 5 條；`api-contract.md` §getAnnotationWorkspaceItem。
 
 #### Scenario: 題目拿得到的
 
 - **WHEN** 設定有輸入 `review`、背景參考 `restaurant`、輸出 `label`（有一筆沒有值）與沒有用途的 `source`，標記員讀自己的一筆
-- **THEN** `fields` 恰有 `review`（`input`、`text`）與 `restaurant`（`evidence`、`json`）兩項，各有全文；`prefills` 是空陣列；`answer` 恰有五個欄位，`status` 是 `pending`、`savedAt` 與 `outputs` 是 `null`、`revision` 有值
+- **THEN** `fields` 恰有 `review`（`input`、`text`）與 `restaurant`（`evidence`、`json`）兩項，各有全文，`turns` 都是 `null`；`prefills` 是空陣列；`answer` 恰有五個欄位，`status` 是 `pending`、`savedAt` 與 `outputs` 是 `null`、`revision` 有值
 
 #### Scenario: 題目裡完全沒有的
 
@@ -154,15 +154,16 @@
 
 ### Requirement: 對話串只顯示設定指到的子欄位
 
-設定了對話串的欄位 SHALL 只顯示設定指到的子欄位，而且值是文字、數字或布林。其他的當作沒有值：子欄位沒有可顯示的值時，那一則裡沒有它；清單裡有物件時，不是物件的那一則是空的一則。整欄是文字、數字或布林時照它的字串值顯示；整欄是物件，或清單裡沒有任何物件（含巢狀的清單）時是空字串。左欄的摘要、則數與人數照同一條規則，不因作用角色而不同。
+設定了對話串的欄位 SHALL 只給設定指到的子欄位，而且值是文字、數字或布林。清單裡至少有一則有文字（只有空白也算）時 SHALL 每個元素一則，沒有文字的也在；清單不空而一則文字都沒有時 SHALL 給空的 `turns`，和沒有值分得開。每則恰好有 `text`、`speaker`、`number`、`replyTo`：沒有文字是空字串，沒有發言者是 `null`，`number` 一定有，`replyTo` 只在回覆另一則時有值。子欄位的值是物件或清單、那一則不是物件，都和沒有值相同，MUST NOT 分辨。整欄是文字、數字或布林時照它的字串值顯示；是物件、空清單或沒有值時是空字串。左欄的摘要、則數與人數不變：清單裡沒有任何物件時和沒有值相同。都不因作用角色而不同。
 
-來源：規格 04-02 §對話串資料的整合預覽 第 22 條、Q64；規格 04-01 §文本摘要怎麼來 第 27 條；`api-contract.md` §getAnnotationWorkspaceItem。
+來源：規格 04-02 §對話串資料的整合預覽 第 2、5、9、10、22 條、Q64、Q104、Q110；規格 04-01 §文本摘要怎麼來 第 27 條；`api-contract.md` §getAnnotationWorkspaceItem。
 
 #### Scenario: 對話串只顯示指到的子欄位
 
-- **WHEN** 設定指到文字、發言者與編號，某一筆的三則依序是三個都有值（文字、文字、數字）、發言者的值是物件、不是物件的一個字串；另三筆的整欄分別是一個物件、巢狀的清單、只有字串的清單；當作沒有值的內容都帶記號
-- **THEN** 第一筆有三則：第一則三個子欄位都在，第二則沒有發言者，第三則是空的 `{}`；另三筆的 `text` 都是空字串、`format` 都是 `text`
-- **AND** 三個回應與紀錄檔都找不到記號；另三筆的左欄和那一欄真的沒有值時相同
+- **WHEN** 設定指到文字、發言者與編號，沒有設定回覆對象，某一筆的三則依序是三個都有值（文字、文字、數字）、發言者的值是物件、不是物件的一個字串；另三筆的整欄分別是一個物件、巢狀的清單、只有字串的清單；當作沒有值的內容都帶記號
+- **THEN** 第一筆是 `turns`，有三則：第一則的值都在，第二則的 `speaker` 是 `null`，第三則的 `text` 是空字串、`speaker` 是 `null`、`number` 是 `"3"`；三則的 `replyTo` 都是 `null`
+- **AND** 另三筆的 `text` 都是空字串：物件的那一筆是 `text`、`turns` 是 `null`；兩種清單的 `format` 是 `turns`，`turns` 是空的清單
+- **AND** 每一個回應與紀錄檔都找不到記號；另三筆的左欄和那一欄真的沒有值時相同
 
 #### Scenario: 對話串的欄位整欄就是文字
 
@@ -171,7 +172,7 @@
 
 ### Requirement: 很大的內容仍然全文讀得到
 
-不是文字的內容 SHALL 是 JSON 文字，平常縮排兩格；一筆所有這種欄位的縮排文字合計超過 2,097,152 位元組時，每一個都改成不縮排，內容仍是全文，MUST NOT 有換過格式的標示。讀取 MUST NOT 因為巢狀的層數失敗。
+一則一則給的對話串以外，不是文字的內容 SHALL 是 JSON 文字，平常縮排兩格；一筆所有這種欄位的縮排文字合計超過 2,097,152 位元組時，每一個都改成不縮排，內容仍是全文，MUST NOT 有換過格式的標示。讀取 MUST NOT 因為巢狀的層數失敗。
 
 來源：規格 04-02 §題目怎麼呈現 第 9 條、Q30；`system-design.md` §值怎麼變成文字。
 
@@ -184,6 +185,11 @@
 
 - **WHEN** 匯入一筆 1 MB、100 層的內容（匯入允許的上限），標記員讀它；產生文字的函式另外直接收到 5,000 與 9,000 層的內容
 - **THEN** 三次都得到不縮排的全文，沒有失敗；讀取的回應不超過 5 MiB
+
+#### Scenario: 兩萬則的對話串全部給
+
+- **WHEN** 一筆 1 MiB、20,000 則，標記員讀它
+- **THEN** 20,000 則都在、順序相同，回應不超過 5 MiB，沒有分頁或還有更多的標示
 
 ### Requirement: 只差受保護內容的樣本回應相同
 

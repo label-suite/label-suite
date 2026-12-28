@@ -3,19 +3,20 @@
 A test first counts the writes of a transaction that succeeds with ``writes_of``, then repeats it
 once per write with that write failing and once under ``failing_commit``. A write added later is
 covered without touching the test. ``RefusingRecorder`` stands in for an audit log that rejects
-the record before anything is sent.
+the record before anything is sent; under ``no_audit_records`` the database itself refuses it.
 """
 
 import re
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from typing import Any
 
-from sqlalchemy import Engine, event
+from sqlalchemy import Engine, event, text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.audit import AuditEntry, AuditEntryError, AuditEvent, AuditRecorder
 
-__all__ = ["RefusingRecorder", "failing_commit", "writes_of"]
+__all__ = ["RefusingRecorder", "failing_commit", "no_audit_records", "writes_of"]
 
 _WRITE = re.compile(r"\s*(INSERT|UPDATE|DELETE)\b", re.IGNORECASE)
 _TABLE = re.compile(r"\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+\"?(\w+)", re.IGNORECASE)
@@ -62,3 +63,31 @@ class RefusingRecorder(AuditRecorder):
     def record(self, session: Any, entry: AuditEntry) -> AuditEvent | None:
         """Raise instead of adding the record."""
         raise AuditEntryError("unregistered_action", entry.action)
+
+
+@asynccontextmanager
+async def no_audit_records(engine: AsyncEngine) -> AsyncIterator[None]:
+    """Let the database itself refuse every new audit record."""
+    if engine.dialect.name == "sqlite":
+        create = [
+            "CREATE TRIGGER refuse_audit BEFORE INSERT ON audit_events"
+            " BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        ]
+        drop = ["DROP TRIGGER refuse_audit"]
+    else:
+        create = [
+            "CREATE FUNCTION refuse_audit() RETURNS trigger LANGUAGE plpgsql"
+            " AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$",
+            "CREATE TRIGGER refuse_audit BEFORE INSERT ON audit_events"
+            " FOR EACH ROW EXECUTE FUNCTION refuse_audit()",
+        ]
+        drop = ["DROP TRIGGER refuse_audit ON audit_events", "DROP FUNCTION refuse_audit()"]
+    async with engine.begin() as conn:
+        for statement in create:
+            await conn.execute(text(statement))
+    try:
+        yield
+    finally:
+        async with engine.begin() as conn:
+            for statement in drop:
+                await conn.execute(text(statement))
