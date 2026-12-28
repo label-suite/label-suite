@@ -20,13 +20,14 @@
 - **送出時間**：一律是第一次送出的時間，改過再送不變
 - **概覽的連結**：標記進度開放之後，#1414 的五種「前往標記進度」一起出現，不必改那張卡片
 - **長的摘要**：沿用既有的規則，最多 1,000 個字元，超過時加「…」；答案不截斷
+- **很大的作答**：一個回應最多 8 MiB 的作答內容；放不下的標出來，由第二個請求讀，誰看得到什麼的規則相同，統計仍由平台從全部的作答算。一般的任務一個請求就夠，畫面沒有新的控制項與字
 - **網址**：標記進度認領 `ap_` 開頭的參數（`ap_stage` 仍由外殼整理格式），標記結果認領 `ar_` 開頭的；只放階段、排序、篩選、頁碼與成員識別碼
-- **端點**：六個都是新的，欄位與錯誤碼見 `api-contract.md`
+- **端點**：八個都是新的，欄位與錯誤碼見 `api-contract.md`
 
-| 讀寫 | 端點                                                                                                                   | 誰                 |
-| :--- | :--------------------------------------------------------------------------------------------------------------------- | :----------------- |
-| 讀   | `getTaskAnnotationProgress`、`listTaskUnassignedAnnotations`、`listTaskMemberAnnotations`、`listTaskAnnotationResults` | 專案負責人、審核員 |
-| 寫   | `createTaskAnnotationReassignment`、`createTaskAnnotationExclusion`                                                    | 專案負責人         |
+| 讀寫 | 端點                                                                                                                                                                         | 誰                 |
+| :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
+| 讀   | `getTaskAnnotationProgress`、`listTaskUnassignedAnnotations`、`listTaskMemberAnnotations`、`listTaskAnnotationResults`、`getTaskAnnotationResult`、`getTaskAnnotationAnswer` | 專案負責人、審核員 |
+| 寫   | `createTaskAnnotationReassignment`、`createTaskAnnotationExclusion`                                                                                                          | 專案負責人         |
 
 沒有 **BREAKING**：既有端點的路徑、欄位與錯誤碼都不變。
 
@@ -56,7 +57,7 @@
 - `task-overview`：前往標記進度的連結與它出現的時機由 #1414 寫定，本單只讓分頁開放
 - `page-url-params`：共用處理點已經支援任何字首，同一頁放兩份清單也不必改規則
 - `dataset-item-source`：發布與抽樣用的來源仍然不給樣本內容；顯示樣本另走只讀公開欄位的介面
-- `dataset-protected-content`：規則不變，本單的六個端點照它驗
+- `dataset-protected-content`：規則不變，本單的八個端點照它驗
 - `task-lifecycle`：標記進度和它用同一份合計與判定，不改它的行為
 - `audit-log`：多兩種動作，既有的「新增一種動作只加一筆登錄」已經涵蓋
 - `permission-authorization`、`role-permission-matrix`：沒有新的權限鍵
@@ -137,4 +138,4 @@ S226、S229、S230 要「查看」一筆已排除的作業，但沒有任何畫�
 - **Q4**：摘要最多 1,000 個字元，答案不截斷；截斷已由 #1279 做在共用的規則裡
 - **Q5**：#771 要不要等本單，由它規劃時確認
 
-2026-12-28 照 `main` 更新的預設做法是 `clarification.md` 的 V1 到 V9。2026-12-24 照規格與當天的程式更新，新的三題記在 `system-design.md` O7–O9：樣本 ID 的排序值存在 #1338 的表、S394–S399 收進本單、預設順序先照規格做並最先量。
+2026-12-28 照 `main` 更新的預設做法是 `clarification.md` 的 V1 到 V10。2026-12-24 照規格與當天的程式更新，新的三題記在 `system-design.md` O7–O9：樣本 ID 的排序值存在 #1338 的表、S394–S399 收進本單、預設順序先照規格做並最先量。

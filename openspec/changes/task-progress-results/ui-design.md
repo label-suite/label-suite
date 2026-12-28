@@ -167,6 +167,7 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
 | `TD/progress/use-progress-params.ts`、`TD/results/use-result-params.ts` | 新建。各自認領自己的參數；頁碼沿用 `frontend/src/lib/use-page-params.ts`，字首 `ap_slot_`、`ap_member_`、`ar_`；排序的讀寫沿用 `frontend/src/lib/list-sort.ts`（#1369） |
 | `TD/visible-tabs.ts`                                                    | 從 `NOT_OPEN` 拿掉 `annotation-progress`、`annotation-results`，見 §概覽的「前往標記進度」                                                                              |
 | `TD/progress/use-slot-actions.ts`                                       | 新建。重新指派與排除：擋重複送出、送出後重讀、`401` 重查登入，沿用 #1147 的 `use-overview-action.ts`                                                                    |
+| `TD/answers/use-deferred-answers.ts`                                    | 新建。一般的任務不送請求；放不下的樣本或作答一次補讀一個                                                                                                                |
 | `TD/progress/slot-errors.ts`                                            | 新建，純函式。錯誤碼對到通知與視窗去留，沿用 #1147 的 `action-failure.ts`                                                                                               |
 | `TD/progress/exclusion-store.ts`                                        | 新建。排除視窗看的是哪一筆、打的原因、是不是送出中；以工作頁籤加任務為鍵，只在記憶體                                                                                    |
 | `TD/unsaved-work.ts`                                                    | 加上 `exclusion-store.ts`                                                                                                                                               |
@@ -196,6 +197,7 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
 | 未指派清單與可以派的人                           | `listTaskUnassignedAnnotations`（`stage`、`limit`、`offset`）         | 同上                             |
 | 成員標記細項                                     | `listTaskMemberAnnotations`（成員識別碼、`stage`、`limit`、`offset`） | 同上                             |
 | 五個篩選的選項與結果表                           | `listTaskAnnotationResults`（五個條件、`sort`、`limit`、`offset`）    | 同上                             |
+| 一頁放不下的樣本、一份放不下的作答               | `getTaskAnnotationResult`、`getTaskAnnotationAnswer`                  | 生成的查詢鍵；跟著清單一起失效   |
 | 重新指派                                         | `createTaskAnnotationReassignment`                                    | 寫入                             |
 | 排除                                             | `createTaskAnnotationExclusion`                                       | 寫入                             |
 | 標頭、角色                                       | `getTask`                                                             | 既有                             |
@@ -217,33 +219,46 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
 
 ### 欄位怎麼變成畫面
 
-| 欄位                                                                                 | 畫面                                                                                                                         |
-| :----------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
-| `stages[]` 的 `status`、`iaaStatus`、`agreement`                                     | 回合鈕與狀態標籤，和概覽同一個函式；`official` 是 `not_started` 時寫「未開始」                                               |
-| `stages` 是空的（`cycleNo` 是 `null`）                                               | 沒有目前這一輪：只有空狀態                                                                                                   |
-| `summary` 是 `null` 而 `stages` 不是空的                                             | 選了還沒開始的正式標記                                                                                                       |
-| `itemCount`／`submittedCount`、`assignmentCount`／`unassignedCount`、`excludedCount` | 總樣本數／提交進度的分子、分母／後綴                                                                                         |
-| `submissionRate`（摘要與每位成員）                                                   | 所有百分比、進度條的寬度與給讀螢幕的數值；**畫面不自己算**，只固定寫到小數一位                                               |
-| `averageSpeed`、`remainingHours` 是 `null`                                           | 「未知」                                                                                                                     |
-| `review` 是 `null`                                                                   | 「尚無審核資料」；已定稿的分母是 `submittedCount`                                                                            |
-| 成員的個數、時間、`riskLevel` 是 `null`                                              | `—`；標記員的 `averageSpeed` 是「未知」。`insufficientData` 是 `true` 時寫 `資料不足`                                        |
-| 成員的 `status`                                                                      | `disabled`「已停用」、`removed`「已移除」                                                                                    |
-| `name` 是 `null`                                                                     | 用 `deletedCode` 寫「已刪除的使用者 #短碼」                                                                                  |
-| `assignableMembers`、`unavailableMembershipIds`                                      | 可以派的人是前者扣掉後者。前者是空的：沒有啟用中的標記員；扣完才空：N2；**`null`：審核員，寫 `—`**                           |
-| `sourceMember`、`releaseReason` 是 `null`                                            | 兩格都是「未知」                                                                                                             |
-| 未指派清單的階段                                                                     | 每一筆都是回應的 `stage`，契約不逐筆給                                                                                       |
-| 細項的 `member` 是 `null`                                                            | 不是這個任務的標記員：關掉細項，拿掉三個 `ap_member*`                                                                        |
-| `summary`（文字）、`completedAt` 是 `null`                                           | `—`                                                                                                                          |
-| `answersWithheld` 是 `true`（結果表與成員細項都有，每筆樣本一個）                    | 見 §自己還沒送出的那一筆；先看它，再看下一列                                                                                 |
-| `answersWithheld` 是 `false` 而 `statistics` 或 `answers` 是 `null`                  | `—`：還沒有人提交，或那一份還沒提交                                                                                          |
-| `reviewState` 是 `null`                                                              | 還沒提交：徽章寫 `status` 的「草稿」或「待處理」                                                                             |
-| `hasSubmissions`                                                                     | `false`「尚無標記結果」；`true` 而 `total` 是 0 是 N7、N8                                                                    |
-| `slots` 是空的                                                                       | 這筆樣本的作業都還沒有人：展開寫 N22                                                                                         |
-| `annotatorOptions`、`reviewerOptions`、`reviewStates`                                | 三個篩選的選項，照回應的順序。標記員的選項包含這一輪送出過的已停用或已移除的人；帳號已刪除時寫既有的「已刪除的使用者 #短碼」 |
+| 欄位                                                                                   | 畫面                                                                                                                         |
+| :------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| `stages[]` 的 `status`、`iaaStatus`、`agreement`                                       | 回合鈕與狀態標籤，和概覽同一個函式；`official` 是 `not_started` 時寫「未開始」                                               |
+| `stages` 是空的（`cycleNo` 是 `null`）                                                 | 沒有目前這一輪：只有空狀態                                                                                                   |
+| `summary` 是 `null` 而 `stages` 不是空的                                               | 選了還沒開始的正式標記                                                                                                       |
+| `itemCount`／`submittedCount`、`assignmentCount`／`unassignedCount`、`excludedCount`   | 總樣本數／提交進度的分子、分母／後綴                                                                                         |
+| `submissionRate`（摘要與每位成員）                                                     | 所有百分比、進度條的寬度與給讀螢幕的數值；**畫面不自己算**，只固定寫到小數一位                                               |
+| `averageSpeed`、`remainingHours` 是 `null`                                             | 「未知」                                                                                                                     |
+| `review` 是 `null`                                                                     | 「尚無審核資料」；已定稿的分母是 `submittedCount`                                                                            |
+| 成員的個數、時間、`riskLevel` 是 `null`                                                | `—`；標記員的 `averageSpeed` 是「未知」。`insufficientData` 是 `true` 時寫 `資料不足`                                        |
+| 成員的 `status`                                                                        | `disabled`「已停用」、`removed`「已移除」                                                                                    |
+| `name` 是 `null`                                                                       | 用 `deletedCode` 寫「已刪除的使用者 #短碼」                                                                                  |
+| `assignableMembers`、`unavailableMembershipIds`                                        | 可以派的人是前者扣掉後者。前者是空的：沒有啟用中的標記員；扣完才空：N2；**`null`：審核員，寫 `—`**                           |
+| `sourceMember`、`releaseReason` 是 `null`                                              | 兩格都是「未知」                                                                                                             |
+| 未指派清單的階段                                                                       | 每一筆都是回應的 `stage`，契約不逐筆給                                                                                       |
+| 細項的 `member` 是 `null`                                                              | 不是這個任務的標記員：關掉細項，拿掉三個 `ap_member*`                                                                        |
+| `summary`（文字）、`completedAt` 是 `null`                                             | `—`                                                                                                                          |
+| `answersWithheld` 是 `true`（結果表與成員細項都有，每筆樣本一個）                      | 見 §自己還沒送出的那一筆；先看它，再看下一列                                                                                 |
+| `answersDeferred` 或 `deferred` 是 `true`                                              | 骨架，並補讀；見 §放不下的作答                                                                                               |
+| `answersWithheld`、`answersDeferred` 是 `false` 而 `statistics` 或 `answers` 是 `null` | `—`：還沒有人提交，或那一份還沒提交                                                                                          |
+| `reviewState` 是 `null`                                                                | 還沒提交：徽章寫 `status` 的「草稿」或「待處理」                                                                             |
+| `hasSubmissions`                                                                       | `false`「尚無標記結果」；`true` 而 `total` 是 0 是 N7、N8                                                                    |
+| `slots` 是空的                                                                         | 這筆樣本的作業都還沒有人：展開寫 N22                                                                                         |
+| `annotatorOptions`、`reviewerOptions`、`reviewStates`                                  | 三個篩選的選項，照回應的順序。標記員的選項包含這一輪送出過的已停用或已移除的人；帳號已刪除時寫既有的「已刪除的使用者 #短碼」 |
 
 - 作業全部被排除的樣本不在結果表，所以結果表的總筆數可以比「總樣本數」少
 - 標記的位置不會送到這一頁，只有文字；所以不標出原文的哪一段，也沒有起訖數字
 - 契約裡沒有標準答案、資料切分、測試集標記、別人的草稿內容、「無法判定」的理由、備註、作答時間與 Email；畫面也不向別處要
+
+### 放不下的作答
+
+一般的任務沒有這回事，一個請求就畫完。`api-contract.md` §放不下的作答 的標記出現時，前端自己補讀，**沒有新的按鈕，也沒有新的字**：
+
+- **結果表**：`answersDeferred` 的樣本，清單畫好之後依列的順序一筆一筆讀 `getTaskAnnotationResult`，不同時讀兩筆。讀到之前，標記分布統計那一格是骨架；其他欄照常，也可以展開，展開的標記值也是骨架
+- **展開一筆**：有 `deferred` 的輸出類型時才讀 `getTaskAnnotationAnswer`，讀到之前那一塊是骨架；評分的數值、顏色與統計已經有了，不變
+- **成員標記細項**：`answersDeferred` 的那幾列依順序補讀，標記結果那一格是骨架
+- 關係的統計有 `statisticsCursor` 時接著讀，接在後面；讀完之前最後一行是骨架
+- 換頁、篩選、排序或離開分頁時，還沒開始的不再讀
+- 補讀失敗和清單失敗相同：換成既有的「這個分頁載入失敗」與「重試」，**不寫成 `—` 或空的**。`403`、`404` 照既有的整頁處理
+- 補讀回來 `result` 或 `answers` 是 `null` 而 `answersWithheld` 是 `false`：剛剛有人改變了它，重讀清單一次
 
 ### 什麼時候重讀
 
@@ -251,7 +266,7 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
 | :--------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 兩個寫入的成功、`400`、`409` | `getTask`、`getTaskOverview`、`getTaskAnnotationProgress`、`listTaskUnassignedAnnotations` 一起讀、同一次換上；細項、結果、成員清單與 `listTasks` 失效 |
 | 沒有收到回應                 | 先讀 `listTaskUnassignedAnnotations` 與 `getTaskAnnotationProgress`，見「沒有成功」                                                                    |
-| 切換介面語言                 | 四個讀取：輸出類型的名稱與部分摘要依語言。換好之前保留舊畫面                                                                                           |
+| 切換介面語言                 | 六個讀取：輸出類型的名稱與部分摘要依語言。換好之前保留舊畫面                                                                                           |
 | 切換分頁、切回工作頁籤       | 那個分頁的讀取                                                                                                                                         |
 
 ### 狀態管理
@@ -412,21 +427,21 @@ TaskDetailView 沿用 TD/task-detail-view.tsx，接上兩個分頁；「尚未�
 - 說明是 `自己還沒送出的資料，要送出之後才看得到其他人的答案。`（英文 `For items you have not submitted yet, other people's answers appear after you submit.`）；`送出後顯示` 的英文是 `Shown after you submit`
 - 哪一份是他自己的：`answersWithheld` 是 `true` 而那一份有 `answers`，就是他的。**已送出而 `answers` 是 `null`** 才寫 `送出後顯示`
 - 有好幾種輸出類型時整格只有一句，不逐類型重複；不用標籤或圖示，也不當成錯誤
-- `answersWithheld` 是 `false` 而答案或統計是 `null` 時仍是 `—`，兩種不混用
+- `answersWithheld` 與 `answersDeferred` 都是 `false` 而答案或統計是 `null` 時仍是 `—`，不混用
 - 他送出之後，下一次讀取就看得到，那一句說明也不見了（S395）
 - 進度的數字與 IAA 不受影響（S399）
 
 ## 畫面狀態
 
-| 狀態            | 呈現                                                                                                                                                                                                                                                  |
-| :-------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| loading         | 第一次讀：卡片與表格的骨架，加一則「載入中」。換回合：下面各塊的資料換成骨架，回合切換留著。**換篩選、排序、頁碼：舊的列留到新的回來**，做法沿用 `frontend/src/lib/use-keeps-old-rows.ts`；篩選列、表頭與分頁列一直都在。做完動作後的重讀也保留舊畫面 |
-| error           | 這個分頁的任何一個讀取失敗，整個分頁內容換成既有的「這個分頁載入失敗」與「重試」（規格 §載入中 第 1、5 條），標頭與其他分頁照常。**不把讀不到寫成 0 或空的**                                                                                          |
-| empty，標記進度 | 沒有目前這一輪：只有「尚無成員進度資料」與「回到概覽」（S252）。選了還沒開始的正式標記：摘要卡片留著回合切換與「未開始」，沒有進度條與數字，下面是同一個空狀態（本份決定）                                                                            |
-| empty，標記結果 | 這一輪一筆都沒有提交：「尚無標記結果」與引導文案，仍然看得到篩選卡片。有提交但篩選後沒有：N7、N8，**不說成沒有結果**                                                                                                                                  |
-| empty，成員細項 | 「此成員尚無標記資料」                                                                                                                                                                                                                                |
-| 無權限（403）   | 讀取或動作遇到 `403 PERMISSION_DENIED`、`404`：整頁換成既有的無權限或找不到，不給重試，視窗與打的原因清掉。標記員進不來                                                                                                                               |
-| 欄位被遮蔽      | 自己還沒送出的那一筆寫 `送出後顯示`，不留白。別人的草稿寫「草稿」；草稿內容、「無法判定」的理由與受保護的欄位後端都不送                                                                                                                               |
+| 狀態            | 呈現                                                                                                                                                                                                                                                                                      |
+| :-------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| loading         | 補讀放不下的作答：只有那一格是骨架。第一次讀：卡片與表格的骨架，加一則「載入中」。換回合：下面各塊的資料換成骨架，回合切換留著。**換篩選、排序、頁碼：舊的列留到新的回來**，做法沿用 `frontend/src/lib/use-keeps-old-rows.ts`；篩選列、表頭與分頁列一直都在。做完動作後的重讀也保留舊畫面 |
+| error           | 這個分頁的任何一個讀取失敗，整個分頁內容換成既有的「這個分頁載入失敗」與「重試」（規格 §載入中 第 1、5 條），標頭與其他分頁照常。**不把讀不到寫成 0 或空的**                                                                                                                              |
+| empty，標記進度 | 沒有目前這一輪：只有「尚無成員進度資料」與「回到概覽」（S252）。選了還沒開始的正式標記：摘要卡片留著回合切換與「未開始」，沒有進度條與數字，下面是同一個空狀態（本份決定）                                                                                                                |
+| empty，標記結果 | 這一輪一筆都沒有提交：「尚無標記結果」與引導文案，仍然看得到篩選卡片。有提交但篩選後沒有：N7、N8，**不說成沒有結果**                                                                                                                                                                      |
+| empty，成員細項 | 「此成員尚無標記資料」                                                                                                                                                                                                                                                                    |
+| 無權限（403）   | 讀取或動作遇到 `403 PERMISSION_DENIED`、`404`：整頁換成既有的無權限或找不到，不給重試，視窗與打的原因清掉。標記員進不來                                                                                                                                                                   |
+| 欄位被遮蔽      | 自己還沒送出的那一筆寫 `送出後顯示`，不留白。別人的草稿寫「草稿」；草稿內容、「無法判定」的理由與受保護的欄位後端都不送                                                                                                                                                                   |
 
 ### 各種回合
 

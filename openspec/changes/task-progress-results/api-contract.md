@@ -1,11 +1,11 @@
 # API Contract
 
-四個讀取、兩個寫入，都是新端點；沒有改既有的端點，沒有 BREAKING。設計見 `system-design.md`，畫面見 `ui-design.md`。
+六個讀取、兩個寫入，都是新端點；沒有改既有的端點，沒有 BREAKING。設計見 `system-design.md`，畫面見 `ui-design.md`。
 
 ## 共用契約
 
 - **沿用現況**：envelope、cookie 身分、CSRF、`Cache-Control: private, no-store`、body 上限 2 MiB、未宣告的 body 欄位 `422`。沒有 envelope 的例外。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`；`errors[].message` 固定英文。畫面只看 `code`。四個讀取帶 `Vary: Accept-Language`，因為輸出類型的名稱與摘要裡的「N 筆資料」依請求語言；換介面語言要重讀。
+- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`；`errors[].message` 固定英文。畫面只看 `code`。六個讀取帶 `Vary: Accept-Language`，因為輸出類型的名稱與摘要裡的「N 筆資料」依請求語言；換介面語言要重讀。
 - **分頁**：[A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁) 的七個欄位，`limit` 預設 20、上限 100，`offset` 預設 0；超過總數回空的 `items`，不是錯誤。三個清單在這七個欄位旁邊另有自己的欄位。
 - **一致**：一個回應裡的全部內容讀自同一個時間點。兩個回應之間可能差一次別人的動作。
 - **授權順序**：
@@ -43,6 +43,7 @@
 | `outputType`   | string                                                             | 否       | 輸出類型的鍵，只當測試與 React 的鍵用；前端不依它分支                                                                          |
 | `name`         | string                                                             | 否       | 依請求語言                                                                                                                     |
 | `presentation` | `"labels"` \| `"scores"` \| `"spans"` \| `"relations"` \| `"text"` | 否       | 用哪一種畫法；下面五個欄位只有同名的那一個有值                                                                                 |
+| `deferred`     | boolean                                                            | 否       | 內容還沒給，見 §放不下的作答；`true` 時下面五個都是 `null`                                                                     |
 | `bypassed`     | boolean                                                            | 否       | 勾了「無法判定」。`true` 時下面五個都是 `null`；**理由不回傳**                                                                 |
 | `labels`       | string[][]                                                         | 是       | 每個標籤一條從根到節點的完整路徑                                                                                               |
 | `scores`       | `TaskAnswerScoreData[]`                                            | 是       | `dimension`（string）、`value`（number）、`band`（`"above"` \| `"within"` \| `"below"`，nullable）                             |
@@ -70,19 +71,35 @@
 - 專案負責人與審核員都一樣；沒有兼任標記員的人永遠是 `false`
 - 自己的作業已被退回或已排除，就不算
 - 不影響篩選、排序、`total` 與標記進度的任何數字
-- `answersWithheld` 是 `false` 而 `statistics` 是 `null`，才是「還沒有人送出」
+- `answersWithheld` 與 `answersDeferred` 都是 `false` 而 `statistics` 是 `null`，才是「還沒有人送出」
+
+### 放不下的作答
+
+一個回應裡的作答內容最多 8 MiB。**一般的任務整頁都放得下，只有一個請求**，下面的欄位都是 `false`。放不下時**不截斷、不省略**，而是標出來，由前端再讀一次：
+
+| 標記                           | 在哪裡                    | 意思                                                                   | 再讀                                                             |
+| :----------------------------- | :------------------------ | :--------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| `answersDeferred` 是 `true`    | 結果的一筆樣本            | 這一筆的 `answers` 與 `statistics` 還沒給，都是 `null`                 | `getTaskAnnotationResult`，回來的那一列整列換上                  |
+| `answersDeferred` 是 `true`    | 細項的一列                | 那一份的 `answers` 還沒給                                              | `getTaskAnnotationAnswer`                                        |
+| `deferred` 是 `true`           | 一份作答裡的一種輸出類型  | 這一種的內容還沒給；只在 `getTaskAnnotationResult` 出現，`scores` 不會 | `getTaskAnnotationAnswer`，只取標了的那幾種，`scores` 保留原本的 |
+| `statisticsCursor` 不是 `null` | `getTaskAnnotationResult` | 關係的種類還有下一段                                                   | 帶著它再讀，`relations` 接在後面                                 |
+
+`answersWithheld` 先看：是 `true` 時別人的內容不會因為再讀而出現，標記只和看的人自己的那一份有關。統計一律由平台從全部已送出的作答算。
 
 ### 誰收到什麼
 
 規格 03-03 §標記進度 第 28 條、§標記結果 第 34 到 39 條、Q1、Q102 寫明了每一格，沒有靠預設補的。
 
-| 端點                                                                | 專案負責人                                                                                                          | 審核員                      | 只有標記員            | 沒有生效的角色 |
-| :------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------ | :-------------------------- | :-------------------- | :------------- |
-| `getTaskAnnotationProgress`                                         | 個數、時間、姓名與狀態；**沒有任何作答**                                                                            | 相同                        | `403`                 | `404`          |
-| `listTaskUnassignedAnnotations`                                     | 樣本編號、來源成員與原因、可以派的人；**沒有任何作答**，也不說有沒有草稿                                            | 相同，但可以派的人是 `null` | `403`                 | `404`          |
-| `listTaskMemberAnnotations`                                         | 那個人已送出的作答；**看的人自己還沒送出的那幾筆樣本，`answers` 是 `null`**                                         | 相同                        | `403`，指名自己也一樣 | `404`          |
-| `listTaskAnnotationResults`                                         | 每個人已送出的作答與分布；**自己還沒送出的那幾筆，別人的作答與分布是 `null`**，只有自己的那一份；別人的草稿只有狀態 | 相同                        | `403`                 | `404`          |
-| `createTaskAnnotationReassignment`、`createTaskAnnotationExclusion` | 識別碼、時間與任務狀態                                                                                              | `403`                       | `403`                 | `404`          |
+| 端點                               | 專案負責人                                                                                                          | 審核員                      | 只有標記員            | 沒有生效的角色 |
+| :--------------------------------- | :------------------------------------------------------------------------------------------------------------------ | :-------------------------- | :-------------------- | :------------- |
+| `getTaskAnnotationProgress`        | 個數、時間、姓名與狀態；**沒有任何作答**                                                                            | 相同                        | `403`                 | `404`          |
+| `listTaskUnassignedAnnotations`    | 樣本編號、來源成員與原因、可以派的人；**沒有任何作答**，也不說有沒有草稿                                            | 相同，但可以派的人是 `null` | `403`                 | `404`          |
+| `listTaskMemberAnnotations`        | 那個人已送出的作答；**看的人自己還沒送出的那幾筆樣本，`answers` 是 `null`**                                         | 相同                        | `403`，指名自己也一樣 | `404`          |
+| `listTaskAnnotationResults`        | 每個人已送出的作答與分布；**自己還沒送出的那幾筆，別人的作答與分布是 `null`**，只有自己的那一份；別人的草稿只有狀態 | 相同                        | `403`                 | `404`          |
+| `getTaskAnnotationResult`          | 一筆樣本，和 `listTaskAnnotationResults` 的那一列同一套規則                                                         | 相同                        | `403`                 | `404`          |
+| `getTaskAnnotationAnswer`          | 一份已送出的作答，或自己的那一份；自己還沒送出的那一筆，別人的是 `null`                                             | 相同                        | `403`                 | `404`          |
+| `createTaskAnnotationReassignment` | 作業與成員的識別碼、任務狀態；**沒有時間**                                                                          | `403`                       | `403`                 | `404`          |
+| `createTaskAnnotationExclusion`    | 作業的識別碼、排除的時間、任務狀態                                                                                  | `403`                       | `403`                 | `404`          |
 
 審核員還沒送出自己的標記時，在這裡和在工作區、清單一樣，那一筆誰的答案都拿不到；沒有指派給他的照看。標準答案、資料切分與測試集標記，任何角色在任何端點都沒有。
 
@@ -92,14 +109,16 @@
 
 ## 端點總覽
 
-| Method | Path                                                            | operationId                        | 模組（tag） | 角色               | 異動 |
-| :----- | :-------------------------------------------------------------- | :--------------------------------- | :---------- | :----------------- | :--- |
-| GET    | `/api/v1/tasks/{taskId}/task-annotation-progress`               | `getTaskAnnotationProgress`        | `task`      | 專案負責人、審核員 | 新增 |
-| GET    | `/api/v1/tasks/{taskId}/task-unassigned-annotations`            | `listTaskUnassignedAnnotations`    | `task`      | 專案負責人、審核員 | 新增 |
-| GET    | `/api/v1/tasks/{taskId}/task-member-annotations/{membershipId}` | `listTaskMemberAnnotations`        | `task`      | 專案負責人、審核員 | 新增 |
-| GET    | `/api/v1/tasks/{taskId}/task-annotation-results`                | `listTaskAnnotationResults`        | `task`      | 專案負責人、審核員 | 新增 |
-| POST   | `/api/v1/tasks/{taskId}/task-annotation-reassignments`          | `createTaskAnnotationReassignment` | `task`      | 專案負責人         | 新增 |
-| POST   | `/api/v1/tasks/{taskId}/task-annotation-exclusions`             | `createTaskAnnotationExclusion`    | `task`      | 專案負責人         | 新增 |
+| Method | Path                                                             | operationId                        | 模組（tag） | 角色               | 異動 |
+| :----- | :--------------------------------------------------------------- | :--------------------------------- | :---------- | :----------------- | :--- |
+| GET    | `/api/v1/tasks/{taskId}/task-annotation-progress`                | `getTaskAnnotationProgress`        | `task`      | 專案負責人、審核員 | 新增 |
+| GET    | `/api/v1/tasks/{taskId}/task-unassigned-annotations`             | `listTaskUnassignedAnnotations`    | `task`      | 專案負責人、審核員 | 新增 |
+| GET    | `/api/v1/tasks/{taskId}/task-member-annotations/{membershipId}`  | `listTaskMemberAnnotations`        | `task`      | 專案負責人、審核員 | 新增 |
+| GET    | `/api/v1/tasks/{taskId}/task-annotation-results`                 | `listTaskAnnotationResults`        | `task`      | 專案負責人、審核員 | 新增 |
+| GET    | `/api/v1/tasks/{taskId}/task-annotation-results/{datasetItemId}` | `getTaskAnnotationResult`          | `task`      | 專案負責人、審核員 | 新增 |
+| GET    | `/api/v1/tasks/{taskId}/task-annotation-answers/{assignmentId}`  | `getTaskAnnotationAnswer`          | `task`      | 專案負責人、審核員 | 新增 |
+| POST   | `/api/v1/tasks/{taskId}/task-annotation-reassignments`           | `createTaskAnnotationReassignment` | `task`      | 專案負責人         | 新增 |
+| POST   | `/api/v1/tasks/{taskId}/task-annotation-exclusions`              | `createTaskAnnotationExclusion`    | `task`      | 專案負責人         | 新增 |
 
 operationId 由路徑最後一段與回應的型別算出，沒有和既有的重複。細項的路徑不寫成 `task-memberships/{membershipId}/annotations`，因為那樣會算成 `listAnnotations`，和之後標記員的端點撞名。
 
@@ -110,7 +129,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | 文件                         | 節                                  | 異動 | 摘要                                               |
 | :--------------------------- | :---------------------------------- | :--- | :------------------------------------------------- |
 | `error-codes.mdx`            | §task 的重新指派與排除（規劃中）    | 新增 | 四個碼、兩種語言的訊息、規則代碼，以及會回的既有碼 |
-| `endpoint-authorization.mdx` | §標記進度與標記結果的端點（規劃中） | 新增 | 六個端點的角色、矩陣格與遮蔽                       |
+| `endpoint-authorization.mdx` | §標記進度與標記結果的端點（規劃中） | 新增 | 八個端點的角色、矩陣格與遮蔽                       |
 | 兩份                         | §決策紀錄                           | 新增 | 各一列，標為規劃                                   |
 
 ## getTaskAnnotationProgress
@@ -413,7 +432,8 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `submittedAt`     | string（date-time，UTC）                     | 否       | 第一次送出的時間                                                                                                        |
 | `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"` | 否       | 由 #1327 的單位狀態來；#1229 之前真的資料都是 `pending`                                                                 |
 | `answersWithheld` | boolean                                      | 否       | 這一筆樣本的作答先不顯示，見 §先不顯示的作答                                                                            |
-| `answers`         | `TaskOutputAnswerData[]`                     | 是       | 只有 `answersWithheld` 是 `true` 時是 `null`。不截斷                                                                    |
+| `answersDeferred` | boolean                                      | 否       | 這一份放不下，見 §放不下的作答；`answersWithheld` 是 `true` 時一律 `false`                                              |
+| `answers`         | `TaskOutputAnswerData[]`                     | 是       | `answersWithheld` 或 `answersDeferred` 是 `true` 時是 `null`。不截斷                                                    |
 
 ### 欄位遮蔽
 
@@ -469,17 +489,18 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 `items` 的一筆（`TaskAnnotationResultData`）：
 
-| 欄位              | 型別                                      | nullable | 說明                                                                                 |
-| :---------------- | :---------------------------------------- | :------- | :----------------------------------------------------------------------------------- |
-| `datasetItemId`   | string（UUID）                            | 否       | 列的鍵，不顯示；同一輪裡一筆樣本只在一個階段                                         |
-| `sampleId`        | string                                    | 否       | 同上                                                                                 |
-| `summary`         | string                                    | 是       | 同上                                                                                 |
-| `stage`           | string                                    | 否       | `r1`、`official`…                                                                    |
-| `status`          | `"submitted"` \| `"draft"` \| `"pending"` | 否       | 沒有排除的作業全部已提交；有草稿或交了一部分；其他。未指派的算還沒交                 |
-| `completedAt`     | string（date-time，UTC）                  | 是       | `status` 是 `submitted` 才有，最後一份的提交時間                                     |
-| `answersWithheld` | boolean                                   | 否       | 這一筆樣本的作答先不顯示，見 §先不顯示的作答                                         |
-| `statistics`      | `TaskOutputStatisticsData[]`              | 是       | 每種輸出類型一筆，只算已提交的。一份都沒交，或 `answersWithheld` 是 `true` 時 `null` |
-| `slots`           | `TaskAnnotationResultSlotData[]`          | 否       | 每一份作業一筆，依名額序號；未指派與已排除的不列，所以可能是空的                     |
+| 欄位              | 型別                                      | nullable | 說明                                                                                                    |
+| :---------------- | :---------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------ |
+| `datasetItemId`   | string（UUID）                            | 否       | 列的鍵，不顯示；同一輪裡一筆樣本只在一個階段                                                            |
+| `sampleId`        | string                                    | 否       | 同上                                                                                                    |
+| `summary`         | string                                    | 是       | 同上                                                                                                    |
+| `stage`           | string                                    | 否       | `r1`、`official`…                                                                                       |
+| `status`          | `"submitted"` \| `"draft"` \| `"pending"` | 否       | 沒有排除的作業全部已提交；有草稿或交了一部分；其他。未指派的算還沒交                                    |
+| `completedAt`     | string（date-time，UTC）                  | 是       | `status` 是 `submitted` 才有，最後一份的提交時間                                                        |
+| `answersWithheld` | boolean                                   | 否       | 這一筆樣本的作答先不顯示，見 §先不顯示的作答                                                            |
+| `answersDeferred` | boolean                                   | 否       | 這一筆放不下，見 §放不下的作答                                                                          |
+| `statistics`      | `TaskOutputStatisticsData[]`              | 是       | 每種輸出類型一筆，只算已提交的。一份都沒交，或 `answersWithheld`、`answersDeferred` 是 `true` 時 `null` |
+| `slots`           | `TaskAnnotationResultSlotData[]`          | 否       | 每一份作業一筆，依名額序號；未指派與已排除的不列，所以可能是空的                                        |
 
 - 作業**全部被排除**的樣本不列，`total` 也不算它。
 
@@ -502,7 +523,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `bypassedCount`                      | integer                                        | 否       | 幾個人勾了「無法判定」；其他統計都不算他們                                                                  |
 | `labels`                             | `{ path: string[], count: integer }[]`         | 是       | `labels` 與 `spans` 有；`spans` 的 `path` 是一個類型名稱。次數由多到少                                      |
 | `dimensions`                         | `{ dimension, mean, std, lower, upper }[]`     | 是       | `scores` 有；依設定的順序，都是 number、不四捨五入，和審核員清單（#1478）同一份算法。沒有任何分數的維度不列 |
-| `relations`                          | `TaskAnswerRelationData` 加 `count`（integer） | 是       | `relations` 有；每一種關係一筆，次數由多到少                                                                |
+| `relations`                          | `TaskAnswerRelationData` 加 `count`（integer） | 是       | `relations` 有；每一種關係一筆，次數由多到少，同次數依第一次出現的位置                                      |
 
 `text` 沒有統計，三個都是 `null`。
 
@@ -517,6 +538,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
       "status": "draft",
       "completedAt": null,
       "answersWithheld": false,
+      "answersDeferred": false,
       "statistics": [
         {
           "outputType": "multi_dimension",
@@ -559,6 +581,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
               "outputType": "multi_dimension",
               "name": "多維度",
               "presentation": "scores",
+              "deferred": false,
               "bypassed": false,
               "labels": null,
               "scores": [
@@ -636,6 +659,77 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | 其餘                                                   | 看得到                                                                             | `403`  | `404`                                  |
 
 測試集答案隔離：同 `listTaskMemberAnnotations`。兼任標記員的專案負責人與審核員看得到別人已提交的作答，自己還沒提交的那一筆除外；看不到標準答案與測試集標記。
+
+### 錯誤
+
+同 `getTaskAnnotationProgress`。
+
+## getTaskAnnotationResult
+
+- **Method / Path**：`GET /api/v1/tasks/{taskId}/task-annotation-results/{datasetItemId}`
+- **模組（tag）**：`task`
+- **角色**：專案負責人、審核員
+
+目前這一輪的一筆樣本，給一頁放不下的那幾筆。
+
+### Request
+
+| 位置  | 欄位               | 型別           | 必填 | 驗證                                                    |
+| :---- | :----------------- | :------------- | :--- | :------------------------------------------------------ |
+| path  | `taskId`           | string（UUID） | 是   | 格式不對回 `404`                                        |
+| path  | `datasetItemId`    | string（UUID） | 是   | 格式不對 `422`                                          |
+| query | `statisticsCursor` | string         | 否   | 上一次回應給的值，最多 200 個字元，超過或格式不對 `422` |
+
+### Response
+
+| 欄位               | 型別                       | nullable | 說明                                                                                                                                     |
+| :----------------- | :------------------------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| `result`           | `TaskAnnotationResultData` | 是       | 和清單的那一列相同，`answersDeferred` 一律 `false`；放不下的輸出類型標 `deferred`。這一輪沒有這一筆、或作業全部被排除時 `null`，不是錯誤 |
+| `statisticsCursor` | string                     | 是       | 關係還有下一段時才有                                                                                                                     |
+
+帶著 `statisticsCursor` 時，`slots` 是空的，`statistics` 只有接下去的 `relations`。作答在中間改過時從第一段重來：`slots` 不是空的，前端整列換掉。
+
+### 欄位遮蔽
+
+同 `listTaskAnnotationResults`，在自己的時間點重新判斷。`answersWithheld` 是 `true` 時 `statistics` 與 `statisticsCursor` 都是 `null`，帶著以前的 `statisticsCursor` 也一樣。
+
+測試集答案隔離：同 `listTaskAnnotationResults`。
+
+### 錯誤
+
+同 `getTaskAnnotationProgress`。
+
+## getTaskAnnotationAnswer
+
+- **Method / Path**：`GET /api/v1/tasks/{taskId}/task-annotation-answers/{assignmentId}`
+- **模組（tag）**：`task`
+- **角色**：專案負責人、審核員
+
+一份作答的全文，給放不下的那幾份。標記結果與成員標記細項共用。
+
+### Request
+
+| 位置 | 欄位           | 型別           | 必填 | 驗證             |
+| :--- | :------------- | :------------- | :--- | :--------------- |
+| path | `taskId`       | string（UUID） | 是   | 格式不對回 `404` |
+| path | `assignmentId` | string（UUID） | 是   | 格式不對 `422`   |
+
+### Response
+
+| 欄位              | 型別                     | nullable | 說明                                                                                                                                                               |
+| :---------------- | :----------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `answersWithheld` | boolean                  | 否       | 看的人自己還沒送出那一筆，而這一份是別人的                                                                                                                         |
+| `answers`         | `TaskOutputAnswerData[]` | 是       | 全部的輸出類型，`deferred` 都是 `false`、`band` 都是 `null`。拿不到時 `null`：先不顯示、別人還沒送出（不說有沒有草稿）、未指派、已排除、別的任務、舊的一輪或不存在 |
+
+### 欄位遮蔽
+
+| 欄位                                   | 專案負責人、審核員 | 標記員 | 不是成員的人、沒有任務角色的系統管理員 |
+| :------------------------------------- | :----------------- | :----- | :------------------------------------- |
+| 自己還沒送出的那一筆，別人的 `answers` | **`null`**         | `403`  | `404`                                  |
+| 別人的草稿                             | **`null`**         | `403`  | `404`                                  |
+| 其餘                                   | 看得到             | `403`  | `404`                                  |
+
+測試集答案隔離：同 `listTaskMemberAnnotations`。
 
 ### 錯誤
 
@@ -796,4 +890,4 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | :-------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 兩個寫入的成功、`400`、`409`                  | 一起重讀 `getTask`、`getTaskOverview`、`getTaskAnnotationProgress`、`listTaskUnassignedAnnotations`；`listTaskMemberAnnotations`、`listTaskAnnotationResults`、成員清單、`listTasks` 失效 |
 | 沒有回應、`500`、`CSRF_FAILED` 或不認得的回應 | 先重讀 `listTaskUnassignedAnnotations` 與 `getTaskAnnotationProgress`：那一筆還在就是沒有成立；不在了，仍可再送一次同樣的請求，`200` 就是自己那一次成立了                                 |
-| 切換介面語言                                  | 四個讀取                                                                                                                                                                                  |
+| 切換介面語言                                  | 六個讀取                                                                                                                                                                                  |
