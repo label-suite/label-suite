@@ -47,7 +47,7 @@
 
 - [ ] 3.1 把輸出類型設定與題目欄位的組裝從 `TK/service/annotation_workspace.py` 搬到 `TK/service/workspace_parts.py`，不改行為。驗證：`BT/unit/task/test_annotation_workspace_schemas.py`、`IT/test_annotation_workspace_*.py`、`IT/test_workspace_*.py` 兩輪，斷言一條都不改；契約零差異；「後端檢查」（sd V11） [@backend-developer]
 - [ ] 3.2 他是誰、標記員怎麼稱呼：`TK/repository/review_viewers.py`、`TK/service/review_viewer.py`、`TK/service/member_directory.py` 的 `annotator_names`、`backend/app/modules/account/service/member_accounts.py` 的 `code` 屬性。先寫失敗的 `IT/test_review_viewer.py`：在不在名冊、是不是仲裁者、帳號審過、重新加入的人、自己還沒送出的那幾筆（沒動過、只存草稿、已送出、被排除、別的回合），並和 `HistoryRepository.units_of_items` 的 `open_work` 逐例相同；`IT/test_review_annotator_names.py`：「四種標記員」的資料面、使用中的短碼每次相同、和刪除之後的不同。驗證：兩輪；帳號模組既有的測試不改；「後端檢查」（Q3；等 3.1） [@backend-developer]
-- [ ] 3.3 他那一份：`TK/repository/reviewer_share.py`，順序只用 `review_units`。先寫失敗的 `IT/test_reviewer_share.py`：「只列三種單位」、一頁、排第幾、第一個能開的、筆數與已送出、一筆在左欄幾列、被排除的不算、分頁的邊界。驗證：兩輪；「後端檢查」（sd §左欄有哪些；等 3.2） [@backend-developer]
+- [ ] 3.3 他那一份：`TK/repository/reviewer_share.py`，順序只用 `review_units`。先寫失敗的 `IT/test_reviewer_share.py`：「只列他的單位」、一頁、排第幾、第一個能開的、筆數與已送出、一筆在左欄幾列、被排除的不算、分頁的邊界。驗證：兩輪；「後端檢查」（sd §左欄有哪些；等 3.2） [@backend-developer]
 - [ ] 3.4 外框：`TK/service/review_workspace.py` 的 `open`、`TK/repository/review_guidelines.py`、`TK/service/item_texts.py` 的 `unit_headers`。用 `id` 還是列號取自 `SearchTextRepository.named_by_id`。先寫失敗的 `IT/test_review_workspace_open.py`：「網址的每一種」「一個單位都沒有」、每一個都要先送出自己的、「有一筆的 id 不能用」、沒有準備好的顯示列號、兩組說明、筆數與已送出。每一種都斷言先送出自己的在找標記員之前。驗證：兩輪；`IT/test_annotation_item_*.py` 不改；「後端檢查」（D2、D7；等 3.3） [@backend-developer]
 - [ ] 3.5 左欄：`ReviewWorkspaceService.units`。先寫失敗的 `IT/test_review_workspace_units.py`：分組跨頁、每一組的人數不隨頁變、「停用的列只有該有的」（鎖住恰好有哪些鍵）、三種單位都在、筆數等於外框的、對話串的則數與人數、查詢次數固定。驗證：兩輪；「後端檢查」（等 3.4） [@backend-developer]
 - [ ] 3.6 一個單位：`ReviewWorkspaceService.unit`、`TK/service/reviewed_answer.py`、`TK/repository/annotation_work.py` 的 `submitted_record`、`TK/repository/review_drafts.py` 的 `find`、`TK/service/item_texts.py` 的 `declared_values`。先寫失敗的 `IT/test_review_workspace_unit.py`：「每一種畫面拿得到的」「記號看不出改過幾次」「自己標的那一筆歸自己審」「對話串一則一則給」「標記員還沒送出的內容不給」「讀到一半有人動作」；`IT/test_review_entities_sources.py`，都經真的匯入與路由：「三處合起來給一份實體」（四種）「宣告的實體在兩段都找到」「宣告的實體兩段都找不到」「宣告的實體只在一段找到」「對話串裡出現好幾次的不猜」「有實體辨識時不讀宣告的欄位」（監聽送往資料庫的參數）。驗證：兩輪；「後端檢查」（D6、D10；等 3.5） [@backend-developer]
@@ -141,7 +141,7 @@ S308、S309、S311、S419 的平台那一半（給哪些實體）在 3.6 以補�
 - `ops` 更新 `scenario-ledger.json`：71 條結清；部分的 4 條指向上面的接手單；03-02-S254 改指向 #1258，不整筆結清。
 - `ops` 在接手的 issue 加移交清單：
   - #1229：拒絕先以只讀決定再拿鎖；送出的是畫面那一份快照的 `answer.revision`、決策與修正內容，不是最後讀到的；S206、S332；S409 (2) 的通知已經有了；拿掉操作列過渡的兩句，給 `ActionRow` 按鈕；送出時以 `review_revision` 比對；`answer_diff.py` 與 `RV/answer-diff.ts` 直接用；給出走過哪一條路；送出後清掉草稿與那個單位沒存的內容
-  - #1350：S236、S313 的 (3)；仲裁的版面；左欄加上「他裁定過的」，改 `TK/repository/reviewer_share.py` 一處；爭議中的單位多了之後照 4.7 的數字決定要不要部分索引
+  - #1350：S236、S313 的 (3)；仲裁的版面；左欄的第 4 種「他的帳號裁定過的」補進 `TK/repository/reviewer_share.py` 那一個條件（維護者 2026-12-28 裁定），只能看；爭議中的單位多了之後照 4.7 的數字決定要不要部分索引
   - #776：清單的列用 `TK/repository/reviewer_share.py`；「先送出自己的標記」那一句移到資訊卡與清單之間
 - issue #1228 的實作事項都有落點：草稿不寫歷程（4.3）、歷程的接點（#1327 已接，4.3 證明）、決策的字（5.6）、受審答案的版本（2.1、3.6）、升版前已送出的作答（#1327 的 migration 已處理，沒有人接手的單位落在未指派）、對話串（3.6、6.2、9.3）。
 - `ops` 更新 `docs/specs/` 的 03、04、07 模組索引裡 03-02、04-02、07-01 的實作進度。
