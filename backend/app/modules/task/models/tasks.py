@@ -35,8 +35,11 @@ from app.modules.task.statuses import TASK_STATUSES
 
 __all__ = ["Task"]
 
-MIN_ANNOTATORS_FLOOR = 2
-"""Smallest allowed ``min_annotators``; also the server default of the column."""
+MIN_ANNOTATORS_FLOOR = 1
+"""Smallest allowed ``min_annotators``, of a task and of a published list."""
+
+DEFAULT_MIN_ANNOTATORS = 2
+"""``min_annotators`` of a new task: with one annotator no agreement can be computed."""
 
 
 class Task(Base):
@@ -96,7 +99,7 @@ class Task(Base):
             initially="DEFERRED",
         ),
         CheckConstraint("sampling_value >= 1", name="sampling_value_positive"),
-        # The text must stay equal to the migration's MIN_ANNOTATORS_CONDITION
+        # The text must stay equal to NEW_MINIMUM of revision b7e2c94d1a60
         # (tests/unit/test_check_constraints_match_migrations.py).
         CheckConstraint(f"min_annotators >= {MIN_ANNOTATORS_FLOOR}", name="min_annotators_minimum"),
         Index("ix_task_updated_at_id", "updated_at", "id"),
@@ -148,9 +151,9 @@ class Task(Base):
     )
     min_annotators: Mapped[int] = mapped_column(
         Integer,
-        default=MIN_ANNOTATORS_FLOOR,
-        server_default=text(str(MIN_ANNOTATORS_FLOOR)),
-        comment="Fewest annotators per record; at least 2, and 2 for every task at first.",
+        default=DEFAULT_MIN_ANNOTATORS,
+        server_default=text(str(DEFAULT_MIN_ANNOTATORS)),
+        comment="Fewest annotators per record; at least 1, and 2 for every task at first.",
     )
     reset_setting_keys: Mapped[list[str]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),

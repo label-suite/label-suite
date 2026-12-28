@@ -3889,8 +3889,8 @@ export interface TaskMembershipCreate {
  *     pending_reviews: The member's reviews not yet done.
  *     annotator_shortfall: The row is an active annotator, and fewer active annotators
  *         than the minimum would remain.
- *     reviewer_shortfall: The row is an active reviewer on the roster who does not
- *         arbitrate, and no such reviewer would remain.
+ *     reviewer_shortfall: The row is an active reviewer, and nobody else could be given a
+ *         review: on the roster, not arbitrating, active, and with an account that can be used.
  */
 export interface TaskMembershipImpactData {
   annotatorShortfall: boolean;
@@ -4103,6 +4103,8 @@ export const TaskPublicationOptionDataKind = {
  *         never prevents publishing.
  *     unselected_reviewer_count: How many reviewers could review but are not on the review
  *         roster; it is no condition.
+ *     single_annotator: Whether really only one person annotates, so that no agreement between
+ *         annotators can be computed. It is no condition, and the same in every option.
  *     can_publish: Whether every condition is met.
  *     conditions: Every condition in a fixed order, the met ones included.
  */
@@ -4113,6 +4115,7 @@ export interface TaskPublicationOptionData {
   itemCount: number | null;
   kind: TaskPublicationOptionDataKind;
   revisionNotesRequired: boolean;
+  singleAnnotator: boolean;
   unselectedReviewerCount: number;
 }
 
@@ -4421,7 +4424,7 @@ export interface TaskRoleSummaryDataResponse {
  *     sampling_value: Records sampled per round.
  *     latest_round_item_count: How many items the latest round of the current publication
  *         cycle drew; ``None`` for a draft.
- *     min_annotators: The fewest annotators per record, at least 2.
+ *     min_annotators: The fewest annotators per record, at least 1.
  *     isolation_enabled: Whether data isolation is on.
  *     isolation_last_change: The last change of isolation, or ``None`` when it never
  *         changed.
@@ -4443,7 +4446,7 @@ export interface TaskSamplingData {
  *     revision: The ``revision`` last read.
  *     sampling_value: Records sampled per round; at least 1 and below the dataset's
  *         record count (a rule).
- *     min_annotators: The fewest annotators per record; at least 2 (a rule).
+ *     min_annotators: The fewest annotators per record; at least 1 (a rule).
  *     isolation_enabled: Whether data isolation is on.
  *     confirm_isolation_off: Whether the caller confirmed turning isolation off; needed
  *         only for that change.
@@ -4704,6 +4707,8 @@ export type ListTasksParams = {
   annotationStage?: ListTasksAnnotationStage;
   /** Keep one status. */
   status?: ListTasksStatus;
+  /** The column to order by and its direction. */
+  sort?: ListTasksSort;
   /**
    * Page size.
    * @minimum 1
@@ -4736,6 +4741,16 @@ export const ListTasksStatus = {
   waiting_iaa_confirmation: 'waiting_iaa_confirmation',
   official_run_in_progress: 'official_run_in_progress',
   completed: 'completed',
+} as const;
+
+export type ListTasksSort = typeof ListTasksSort[keyof typeof ListTasksSort];
+
+
+export const ListTasksSort = {
+  task_nameasc: 'task_name.asc',
+  task_namedesc: 'task_name.desc',
+  updated_atasc: 'updated_at.asc',
+  updated_atdesc: 'updated_at.desc',
 } as const;
 
 export type CreateTaskHeaders = {
@@ -4992,6 +5007,8 @@ export type ListUsersParams = {
   role?: ListUsersRole;
   /** Keep one status. */
   status?: ListUsersStatus;
+  /** The column to order by and its direction. */
+  sort?: ListUsersSort;
   /**
    * Page size.
    * @minimum 1
@@ -5020,6 +5037,18 @@ export const ListUsersStatus = {
   active: 'active',
   inactive: 'inactive',
   deleted: 'deleted',
+} as const;
+
+export type ListUsersSort = typeof ListUsersSort[keyof typeof ListUsersSort];
+
+
+export const ListUsersSort = {
+  nameasc: 'name.asc',
+  namedesc: 'name.desc',
+  emailasc: 'email.asc',
+  emaildesc: 'email.desc',
+  created_atasc: 'created_at.asc',
+  created_atdesc: 'created_at.desc',
 } as const;
 
 export type ListAccountChangesParams = {

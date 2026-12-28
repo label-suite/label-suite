@@ -7,9 +7,12 @@ from pathlib import Path
 
 import httpx
 import pytest
+from anyio import CapacityLimiter
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from pydantic import SecretStr
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import ConfigError, Settings
 from app.core.csrf import CsrfMiddleware
@@ -25,7 +28,11 @@ from app.modules.account.service import AccountPrincipalLoader
 from app.modules.admin.router import REQUIRE_MANAGE, REQUIRE_VIEW
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
-from app.modules.task.service import TaskRoleReader
+from app.modules.task.service import (
+    TaskRoleReader,
+    get_export_file_store,
+    get_task_export_download_service,
+)
 
 
 def test_create_app_without_settings_reads_the_environment_and_fails_loudly(
@@ -177,6 +184,21 @@ def test_the_admin_matrix_provider_and_the_task_role_reader_are_wired(tmp_path: 
 
     assert isinstance(app.state.permission_matrix_provider, AdminPermissionMatrixProvider)
     assert isinstance(app.state.task_membership_reader, TaskRoleReader)
+
+
+def test_every_request_of_an_app_shares_the_places_to_verify_an_export(tmp_path: Path) -> None:
+    one, two = (create_app(_lite_settings(tmp_path, eager=False)) for _ in range(2))
+
+    def limiter_of(app: FastAPI) -> CapacityLimiter:
+        request = Request({"type": "http", "app": app})
+        service = get_task_export_download_service(
+            request, AsyncSession(), get_export_file_store(request)
+        )
+        return service._verifications  # noqa: SLF001 - what the wiring hands over
+
+    assert limiter_of(one) is limiter_of(one) is one.state.export_verification_limiter
+    assert limiter_of(one) is not limiter_of(two)
+    assert limiter_of(one).total_tokens == 2
 
 
 def test_every_admin_operation_is_tagged_admin_and_asks_for_both_role_settings_cells(

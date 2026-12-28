@@ -22,7 +22,15 @@ from app.core.permissions import TaskRole
 from app.modules.task.models import TaskMembership, TaskReviewerRosterMember
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ok_data
-from tests.support.annotation_writes import ACTIONS, Action, Desk, add_desk, label, served_at
+from tests.support.annotation_writes import (
+    ACTIONS,
+    Action,
+    Desk,
+    add_desk,
+    is_next_search,
+    label,
+    served_at,
+)
 from tests.support.leak_scan import sent_statements
 from tests.support.overlap import in_order
 from tests.support.task_authz import assert_status
@@ -66,9 +74,11 @@ async def test_no_write_locks_the_task(
     statements = [" ".join(statement.split()) for statement in sent]
     locking = [each for each in statements if "FOR UPDATE" in each or "FOR NO KEY" in each]
     assert not [each for each in statements if each.startswith("UPDATE task ")]
-    assert not [each for each in locking if "FROM task " in each or "FROM task_run" in each]
+    assert not [each for each in locking if "FROM task " in each]
     if account_db.get_bind().dialect.name != "sqlite":
-        assert locking
+        # Only the submission locks the run, for its review, and nothing after it but the unit.
+        assert ["FROM task_run" in each for each in locking].count(True) == 1
+        assert "FROM task_run" in locking[-1] and "FOR NO KEY" in locking[-1]
 
 
 async def test_a_write_locks_the_other_roles_then_reads_the_clock_then_locks_the_slot(
@@ -117,7 +127,7 @@ async def test_the_next_item_is_looked_for_after_the_commit(
             event.remove(engine, "commit", commit)
 
     [written] = [n for n, each in enumerate(sent) if "INSERT INTO annotation_history_event" in each]
-    searches = [n for n, each in enumerate(sent) if "ORDER BY task_run_item.list_position" in each]
+    searches = [n for n, each in enumerate(sent) if is_next_search(each)]
     assert searches
     assert any(written < commit_at <= min(searches) for commit_at in commits)
 

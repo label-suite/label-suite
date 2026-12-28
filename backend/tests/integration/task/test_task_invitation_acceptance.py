@@ -18,6 +18,8 @@ from app.modules.task.models import Task, TaskMemberInvitation, TaskMembership
 from tests.support.browser import Browser
 from tests.support.invitations import ACCEPTED, LINK_INVALID, NOTHING_TO_SAY
 from tests.support.profile import assert_error
+from tests.support.random_text import without_random
+from tests.support.review_floor import add_floor
 from tests.support.task_authz import assert_status
 from tests.support.task_list import sign_in, user_id_of
 from tests.support.task_members import add_invitation, add_member
@@ -70,6 +72,30 @@ async def test_the_invited_email_accepts_and_becomes_an_active_member(
     assert "Secret project" not in response.text and str(task_id) not in response.text
     assert await _state(account_db, task_id) == (0, ["active"])
     assert (await invitee.request("GET", f"/api/v1/tasks/{task_id}")).status_code == 200
+
+
+async def test_the_answer_is_the_same_when_reviews_were_waiting(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 接手審核時回應仍然相同."""
+    answers, waiting = [], ([], [None, None])
+    for number, pending in enumerate(waiting):
+        floor = await add_floor(
+            client, account_db, reviewers=0, pending=pending, slots=0, name=f"n{number}-"
+        )
+        leader = (await account_db.get_one(Task, floor.ready.id)).created_by_user_id
+        email, code = f"new{number}@example.com", f"{CODE}-{number}"
+        await add_invitation(account_db, floor.ready.id, email, "reviewer", leader, token=code)
+        invitee = await sign_in(client, account_db, email)
+
+        response = await _accept(invitee, code)
+
+        answers.append((without_random(response.text), response.json()["data"]))
+        taken = await floor.pending()
+        assert (sum(taken.values()), None in taken) == (len(pending), False)
+
+    assert answers[0] == answers[1]
+    assert answers[0][1] == ACCEPTED
 
 
 async def test_another_email_changes_nothing(

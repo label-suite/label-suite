@@ -34,6 +34,7 @@ describe("readTaskListParams", () => {
       outputType: null,
       runStage: null,
       status: null,
+      sort: { column: "updated_at", direction: "desc" },
       limit: 20,
       page: 1,
     });
@@ -43,7 +44,7 @@ describe("readTaskListParams", () => {
     expect(
       readTaskListParams(
         new URLSearchParams(
-          "keyword=%20情緒%20&output_type=entity_recognition&run_stage=official_run&status=draft&limit=50&page=3",
+          "keyword=%20情緒%20&output_type=entity_recognition&run_stage=official_run&status=draft&sort=task_name.desc&limit=50&page=3",
         ),
         KEYS,
       ),
@@ -52,6 +53,7 @@ describe("readTaskListParams", () => {
       outputType: "entity_recognition",
       runStage: "official_run",
       status: "draft",
+      sort: { column: "task_name", direction: "desc" },
       limit: 50,
       page: 3,
     });
@@ -119,6 +121,19 @@ describe("tidyTaskListSearch and toListTasksParams", () => {
       limit: 20,
       offset: 0,
     });
+  });
+
+  it.each([
+    ["", undefined],
+    ["sort=updated_at.desc", undefined],
+    ["sort=updated_at.asc", "updated_at.asc"],
+    ["sort=task_name.asc", "task_name.asc"],
+    ["sort=task_name.desc", "task_name.desc"],
+  ])("sends the order only when it is not the default: %s", (query, sent) => {
+    const params = toListTasksParams(readTaskListParams(new URLSearchParams(query), KEYS));
+
+    expect(params.sort).toBe(sent);
+    expect("sort" in params).toBe(sent !== undefined);
   });
 });
 
@@ -207,7 +222,7 @@ describe("useTaskListParams", () => {
   });
 
   it("[03-01-S66] stops on the new last page when the overflow follows a language switch", async () => {
-    const view = renderAt(`${LIST}?keyword=draft&page=3`);
+    const view = renderAt(`${LIST}?keyword=draft&sort=task_name.asc&page=3`);
 
     await act(async () => {
       await changeInterfaceLanguage("en");
@@ -217,7 +232,7 @@ describe("useTaskListParams", () => {
     });
 
     expect(view.result.current.params.page).toBe(2);
-    expect(view.location()).toBe(`${LIST}?keyword=draft&page=2`);
+    expect(view.location()).toBe(`${LIST}?keyword=draft&sort=task_name.asc&page=2`);
   });
 
   it("uses the language mark once: a later overflow goes back to the first page", async () => {
@@ -236,7 +251,68 @@ describe("useTaskListParams", () => {
     expect(view.result.current.params.page).toBe(1);
   });
 
-  it("[03-01-S73] 篩選與換頁不留瀏覽紀錄: every filter and page change replaces the entry", () => {
+  it("[03-01-S93] 重新整理還原排序: the order comes back from the URL, which stays as it is", () => {
+    const view = renderAt(`${LIST}?sort=task_name.desc`);
+
+    expect(view.result.current.params.sort).toEqual({ column: "task_name", direction: "desc" });
+    expect(view.result.current.ready).toBe(true);
+    expect(view.entries).toEqual([`${LIST}?sort=task_name.desc`]);
+  });
+
+  it.each([
+    ["no such column", "owner.asc"],
+    ["a column that cannot be sorted", "status.asc"],
+    ["a wrong direction", "task_name.up"],
+  ])("[03-01-S94] 網址上的排序無效: %s; the list is read only once the URL is tidy", (_, sort) => {
+    const view = renderAt(`${LIST}?status=draft&sort=${sort}`);
+
+    expect(view.result.current.params.sort).toEqual({ column: "updated_at", direction: "desc" });
+    expect(view.location()).toBe(`${LIST}?status=draft`);
+    expect(view.navigation()).toBe("REPLACE");
+    const untidy = view.renders.filter(({ search }) => search.includes("sort"));
+    expect(untidy.length).toBeGreaterThan(0);
+    expect(untidy.map(({ ready }) => ready)).not.toContain(true);
+    expect(view.result.current.ready).toBe(true);
+  });
+
+  it("goes to the first page with another order, and keeps everything else", () => {
+    const view = renderAt(
+      `${LIST}?keyword=a&output_type=single_label&status=draft&limit=50&page=3`,
+    );
+
+    act(() => {
+      view.result.current.setSort({ column: "task_name", direction: "asc" });
+    });
+
+    expect(view.location()).toBe(
+      `${LIST}?keyword=a&output_type=single_label&status=draft&limit=50&sort=task_name.asc`,
+    );
+    expect(view.navigation()).toBe("REPLACE");
+    act(() => {
+      view.result.current.setSort({ column: "updated_at", direction: "desc" });
+    });
+    expect(view.location()).toBe(
+      `${LIST}?keyword=a&output_type=single_label&status=draft&limit=50`,
+    );
+  });
+
+  it("is no condition: the order alone shows no Clear, and clearing keeps it", () => {
+    const view = renderAt(`${LIST}?sort=task_name.desc`);
+    expect(view.result.current.filtered).toBe(false);
+    expect(view.result.current.showClear).toBe(false);
+    act(() => {
+      view.result.current.setStatus("draft");
+    });
+    expect(view.result.current.showClear).toBe(true);
+
+    act(() => {
+      view.result.current.clearFilters();
+    });
+
+    expect(view.location()).toBe(`${LIST}?sort=task_name.desc`);
+  });
+
+  it("[03-01-S73] 篩選與換頁不留瀏覽紀錄: every filter, order and page change replaces the entry", () => {
     const view = renderAt(LIST);
 
     act(() => {
@@ -247,10 +323,16 @@ describe("useTaskListParams", () => {
       view.result.current.setRunStage("dry_run");
     });
     act(() => {
+      view.result.current.setSort({ column: "task_name", direction: "asc" });
+    });
+    expect(view.navigation()).toBe("REPLACE");
+    act(() => {
       view.result.current.setPage(2);
     });
 
-    expect(view.location()).toBe(`${LIST}?status=draft&run_stage=dry_run&page=2`);
+    expect(view.location()).toBe(
+      `${LIST}?status=draft&run_stage=dry_run&sort=task_name.asc&page=2`,
+    );
     expect(view.navigation()).toBe("REPLACE");
   });
 
@@ -415,6 +497,16 @@ describe("useTaskListParams while typed text waits for the pause", () => {
     });
 
     expect(view.location()).toBe(`${LIST}?keyword=new&status=draft`);
+  });
+
+  it("writes the waiting text with another order, back on the first page", () => {
+    const view = typedAt("?keyword=old&page=3", "new");
+
+    act(() => {
+      view.result.current.setSort({ column: "task_name", direction: "asc" });
+    });
+
+    expect(view.location()).toBe(`${LIST}?keyword=new&sort=task_name.asc`);
   });
 
   it("writes at most 200 characters of the waiting text", () => {

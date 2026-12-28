@@ -36,8 +36,10 @@ from app.modules.task.schemas import (
     TaskListItem,
     TaskListKeyword,
     TaskListQuery,
+    TaskListSort,
     TaskOutputTypeCatalogData,
 )
+from app.modules.task.schemas.listing import DEFAULT_TASK_LIST_SORT
 from app.modules.task.service import (
     TaskArchiveService,
     TaskListService,
@@ -105,14 +107,18 @@ async def list_tasks(
         Query(alias="annotationStage", description="Keep one annotation stage."),
     ] = None,
     status: Annotated[TaskStatus | None, Query(description="Keep one status.")] = None,
+    sort: Annotated[
+        TaskListSort, Query(description="The column to order by and its direction.")
+    ] = DEFAULT_TASK_LIST_SORT,
     limit: Annotated[int, Query(ge=1, le=MAX_TASK_LIST_LIMIT, description="Page size.")] = 20,
     offset: Annotated[int, Query(ge=0, description="Matches to skip.")] = 0,
 ) -> ApiResponse[PaginatedResponse[TaskListItem]]:
-    """List the tasks the caller may see, most recently updated first.
+    """List the tasks the caller may see, by default most recently updated first.
 
     A platform member sees the tasks they take part in; a system administrator sees every
     task. Archived tasks are never listed. The keyword ignores case and is matched in the
     request's language; percent signs, underscores and backslashes are plain characters.
+    Names are ordered the same way in every language: digits, English, then Chinese by strokes.
     """
     query = TaskListQuery(
         keyword=keyword or None,
@@ -121,6 +127,7 @@ async def list_tasks(
         status=status,
         limit=limit,
         offset=offset,
+        sort=sort,
     )
     page = await service.list_tasks(grant.principal, query, locale_of(request))
     no_store(response, by_language=True)

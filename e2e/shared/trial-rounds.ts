@@ -108,6 +108,23 @@ export async function addTeam(
   return team;
 }
 
+/**
+ * Makes the draft's project leader, signed in on `page`, its only annotator and its only
+ * reviewer too, so that one person can take the task all the way.
+ */
+export async function addLeaderToTeam(
+  page: Page,
+  taskId: string,
+  leader: TestAccount,
+): Promise<void> {
+  const roles = ["annotator", "reviewer"].flatMap((role) => [
+    "--member",
+    `${leader.email}:${role}`,
+  ]);
+  runHelper(["add-members", "--task", taskId, ...roles]);
+  await storeRoster(page, taskId, []);
+}
+
 /** Puts every reviewer of a draft on the review roster, `arbiters` as the ones who arbitrate. */
 export async function storeRoster(
   page: Page,

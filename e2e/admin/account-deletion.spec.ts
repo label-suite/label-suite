@@ -14,6 +14,7 @@ import type { Locator, Page, Response } from "@playwright/test";
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
+import { chooseFilter } from "../shared/task-list-page.ts";
 
 // Each journey signs in (argon2id) and waits for mail or several writes.
 test.describe.configure({ timeout: 120_000 });
@@ -152,7 +153,7 @@ test("[06-01-S64] 刪除已停用的帳號", async ({ page }) => {
   await expect(toast(page, "帳號已刪除")).toBeVisible();
   await expect(confirm).toHaveCount(0);
 
-  // 全部狀態: the row is gone, and the keyword no longer finds it.
+  // No status chosen: the row is gone, and the keyword no longer finds it.
   await expect(rowOf(page, email)).toHaveCount(0);
   await expect(page.getByText(name)).toHaveCount(0);
 
@@ -168,7 +169,7 @@ test("[06-01-S64] 刪除已停用的帳號", async ({ page }) => {
       new URL(answer.url()).searchParams.get("status") === "deleted" &&
       !new URL(answer.url()).searchParams.has("q"),
   );
-  await page.getByLabel("狀態篩選").selectOption({ label: "已刪除" });
+  await chooseFilter(page, "狀態", "已刪除");
   await expect(page).toHaveURL(/status=deleted/);
   expect((await deletedList).status()).toBe(200);
   const deletedRow = table(page).locator(`tr[data-user-id="${id}"]`);

@@ -3503,11 +3503,12 @@ export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskR
 
 
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export const listTasks = (
@@ -3556,11 +3557,12 @@ export type ListTasksQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3574,11 +3576,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3592,11 +3595,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3604,11 +3608,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -5810,6 +5815,155 @@ export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTa
 
 
 /**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export const getTaskExportFile = (
+    taskId: string,
+    exportId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Blob>(
+      {url: `/api/v1/tasks/${taskId}/task-export-files/${exportId}`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskExportFileQueryKey = (taskId: string,
+    exportId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-export-files/${exportId}`
+    ] as const;
+    }
+
+
+export const getGetTaskExportFileQueryOptions = <TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskExportFileQueryKey(taskId,exportId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskExportFile>>> = ({ signal }) => getTaskExportFile(taskId,exportId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && exportId !== null && exportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskExportFileQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskExportFile>>>
+export type GetTaskExportFileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskExportFile>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskExportFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskExportFile>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskExportFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download the file of one export, exactly as it was exported.
+ *
+ * Only project leaders whose role may export the data may download, whoever exported it, and
+ * this is checked again at every download and once more before the first byte. The file never
+ * changes: filters and later work have no effect on it. It can be downloaded for 30 days.
+ * After that, and when the export was revoked, its source was deleted, it is not finished, it
+ * failed or the file does not pass verification, the answer is a conflict with a code of its
+ * own. An export that does not exist, is of another task or is a year old is not found.
+ * @summary Get Task Export File
+ */
+export function useGetTaskExportFile<TData = Awaited<ReturnType<typeof getTaskExportFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskExportFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskExportFileQueryOptions(taskId,exportId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * Save a task's guideline: both groups' text and attachments, and whether it is shown.
  *
  * Only callers who may edit the task's settings may save, while the task is a draft or
@@ -7972,10 +8126,12 @@ export function useGetTaskSettingsOptions<TData = Awaited<ReturnType<typeof getT
 
 
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export const listUsers = (
@@ -8024,10 +8180,12 @@ export type ListUsersQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -8041,10 +8199,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -8058,10 +8218,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -8069,10 +8231,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(

@@ -234,9 +234,9 @@
 
 ### Requirement: 加入成員只收審核員或標記員且不重複
 
-`POST /api/v1/tasks/{taskId}/task-memberships` SHALL 以 `userId` 與 `taskRole`（只收 `reviewer`、`annotator`；`project_leader` 與其他值 `422`）加入一列狀態為啟用的成員資格，回 `201` 與那一列（形狀同成員清單的一列）；同一個 Email、同一個角色還沒接受的邀請在同一個動作裡結清。帳號不存在、已刪除或停用 SHALL 回 `409 TASK_MEMBER_ACCOUNT_UNAVAILABLE`；他已在這個任務持有這個角色（未移除）SHALL 回 `409 TASK_MEMBER_DUPLICATE`；兩者都 MUST NOT 寫入。加入會讓任務的 `revision` 前進。新增了成員資格那一列時 SHALL 在同一個交易寫一筆 `member.added`（見「成員異動各寫一筆稽核事件」）；被拒絕的加入與結清邀請 MUST NOT 另寫事件。
+`POST /api/v1/tasks/{taskId}/task-memberships` SHALL 以 `userId` 與 `taskRole`（只收 `reviewer`、`annotator`；`project_leader` 與其他值 `422`）加入一列狀態為啟用的成員資格，回 `201` 與那一列（形狀同成員清單的一列）；同一個 Email、同一個角色還沒接受的邀請在同一個動作裡結清。帳號不存在、已刪除或停用 SHALL 回 `409 TASK_MEMBER_ACCOUNT_UNAVAILABLE`；他已在這個任務持有這個角色（未移除）SHALL 回 `409 TASK_MEMBER_DUPLICATE`；兩者都 MUST NOT 寫入。加入會讓任務的 `revision` 前進。新增了成員資格那一列時 SHALL 在同一個交易寫一筆 `member.added`（見「成員異動各寫一筆稽核事件」）；被拒絕的加入與結清邀請 MUST NOT 另寫事件。任務離開草稿之後加入的審核員 SHALL 在同一個動作裡排進審核員名冊並接手沒有人接手的審核，規則見 `review-assignment`；任務是草稿時不排。排進名冊與接手 MUST NOT 另寫事件。
 
-來源：規格 03-03 §成員管理 第 5–8 條、§邊界情況「搜尋一個已經是本任務審核員的人、這次要加成標記員」；Scenario 03-03-S164、S165；api-contract §createTaskMembership；規格 03-03 §成員異動的稽核；clarification Q6。
+來源：規格 03-03 §成員管理 第 5–8 條、§邊界情況「搜尋一個已經是本任務審核員的人、這次要加成標記員」；Scenario 03-03-S164、S165；api-contract §createTaskMembership；規格 03-03 §成員異動的稽核；clarification Q6。本次修改來源：規格 03-03 §審核設定 第 17 條；issue #1327。
 
 #### Scenario: 加入後成員清單更新
 
@@ -268,6 +268,11 @@
 
 - **WHEN** 專案負責人讀到任務設定的 `revision` 之後加入一位審核員，再以那個 `revision` 儲存抽樣設定
 - **THEN** 儲存回 `409 TASK_SETTINGS_CONFLICT`
+
+#### Scenario: 草稿時加入審核員不排進名冊
+
+- **WHEN** 專案負責人在草稿任務與正在試標的任務各加入一位審核員，再讀審核名冊人選
+- **THEN** 草稿任務那一位的 `selected` 是 `false`；試標任務那一位的 `selected` 是 `true`、`arbiter` 是 `false`，排在最後
 
 ### Requirement: 從搜尋結果加入成員的畫面
 
@@ -382,31 +387,42 @@
 
 ### Requirement: 停用或移除審核員會移出名冊而重新啟用恢復
 
-停用審核員時，他 SHALL 從有效的審核員名冊與仲裁者名冊移出（存著的勾選保留）；重新啟用時 SHALL 直接生效、不經二次確認，恢復停用前的審核員與仲裁者勾選。移除審核員時，他的名冊勾選 SHALL 一併刪除，之後再加入是新的一列、不恢復。停用審核員後沒有未被指定為仲裁者的啟用中審核員時，確認視窗 SHALL 先警告；操作本身不擋。退回他的待審並重新分派不在本次（數字恆為 0）。
+停用審核員時，他 SHALL 從有效的審核員名冊與仲裁者名冊移出（存著的勾選保留）；重新啟用時 SHALL 直接生效、不經二次確認，恢復停用前的審核員與仲裁者勾選。移除審核員時，他的名冊勾選 SHALL 一併刪除，之後再加入是新的一列、不恢復以前的勾選；任務離開草稿之後加入的照「加入成員只收審核員或標記員且不重複」排進名冊。停用或移除之後沒有任何可以分派的審核員（在名冊上、不是仲裁者、成員狀態與平台帳號都啟用中）時，確認視窗 SHALL 先警告；操作本身不擋。他待審的單位 SHALL 在同一個動作裡交給別人，見 `review-assignment`。
 
-來源：規格 03-03 §審核設定 第 16 條、§移除與停用的後果 第 3、4、7 條、§成員管理 第 25 條；Scenario 03-03-S326、S344、S345（本次驗名冊那一半，待審退回移交 #780）；api-contract §updateTaskMembershipStatus、§deleteTaskMembership、§getTaskMembershipImpact；clarification Q1、Q6、§移出本次的驗收標準。
+來源：規格 03-03 §審核設定 第 16 條、§移除與停用的後果 第 3、4、7 條、§成員管理 第 25 條；Scenario 03-03-S326、S344、S345（S326 待審與已完成的完整情境由 #1229 驗）；api-contract §updateTaskMembershipStatus、§deleteTaskMembership、§getTaskMembershipImpact；clarification Q1、Q6、§移出本次的驗收標準。本次修改來源：規格 03-03 §已確認決議 Q109、Q112；`annotation-review-assignment` clarification Q4。
 
 #### Scenario: 停用審核員會移出名冊
 
-- **WHEN** 審核員名冊有 R1（非仲裁者）與 R2（仲裁者），任務已離開草稿，專案負責人按 R1 的「停用」
+- **WHEN** 審核員名冊有 R1（非仲裁者）與 R2（仲裁者），任務已離開草稿，R1 有 2 個待審單位，專案負責人按 R1 的「停用」
 - **THEN** 試算回 `reviewerShortfall: true`，確認視窗警告「停用後沒有人能收新的審核工作，之後發布會被擋下。」
-- **AND** 確認後讀任務設定，`review.reviewerCount` 是 1、`review.arbiterCount` 是 1；讀審核名冊人選，`eligibleReviewers` 沒有 R1
+- **AND** 確認後讀任務設定，`review.reviewerCount` 是 1、`review.arbiterCount` 是 1；讀審核名冊人選，`eligibleReviewers` 沒有 R1；成員管理的未指派審核筆數多 2
 
 #### Scenario: 重新啟用審核員會恢復勾選
 
-- **WHEN** 承上，專案負責人按 R1 的「啟用」
-- **THEN** 沒有出現確認視窗就生效，通知「成員設定已更新」；讀任務設定 `review.reviewerCount` 是 2；讀審核名冊人選，R1 的 `selected` 是 `true`、`arbiter` 與停用前相同
+- **WHEN** 停用的審核員分三種：(1) 承上，R1 不是仲裁者，那 2 個單位還沒有人接手；(2) 他不是仲裁者，那 2 個已經交給另一位；(3) 他是仲裁者；專案負責人按他的「啟用」
+- **THEN** 三種都沒有出現確認視窗就生效，(1) 他的待審是 2、未指派是 0；(2) 他的待審是 0，另一位的沒有變；(3) 仲裁者的勾選恢復，待審是 0
+- **AND** 以 (1) 為例，通知「成員設定已更新」；讀任務設定 `review.reviewerCount` 是 2；讀審核名冊人選，R1 的 `selected` 是 `true`、`arbiter` 與停用前相同
 
 #### Scenario: 移除有待審的審核員
 
-- **WHEN** 審核員名冊有 R1、R2，專案負責人移除 R1，再以搜尋把同一個帳號重新加成審核員
+- **WHEN** 草稿任務的審核員名冊有 R1、R2，專案負責人移除 R1，再以搜尋把同一個帳號重新加成審核員
 - **THEN** 移除後 `review.reviewerCount` 是 1；重新加入後 R1 出現在審核名冊人選，`selected` 是 `false`
+
+#### Scenario: 平台帳號停用的人不算能接手的人
+
+- **WHEN** 名冊有 R1、R2 兩位不是仲裁者的審核員，R2 的平台帳號被停用、任務裡仍是啟用，專案負責人按 R1 的「停用」
+- **THEN** 試算回 `reviewerShortfall: true`，確認視窗出現同一句警告，沒有提到 R2 的帳號
+
+#### Scenario: 自己的帳號已停用又沒有別人時仍要警告
+
+- **WHEN** 名冊只有 R1 一位審核員，任務裡是啟用、平台帳號已被停用，專案負責人按 R1 的「停用」；另一次名冊還有 R3 可以分派
+- **THEN** 第一次試算回 `reviewerShortfall: true`，第二次是 `false`
 
 ### Requirement: 停用與移除在同一個動作裡交給作業與審核的後續處理
 
-停用或移除成員時，系統 SHALL 在同一個動作裡交給作業與審核的後續處理；後續處理失敗時整個停用或移除 MUST NOT 生效。停用或移除**標記員**那一列時，只看未關閉的發布週期：已提交的作業 SHALL 全部保留（名額仍指派給他）；還沒提交的名額 SHALL 改為未指派，他的草稿 SHALL 在同一個動作裡作廢並保留原作者；標記員讀目前作答時，作廢的草稿 MUST NOT 被接手的人或前任讀到。審核員那一側的後續處理（待審退回未指派池）移交 #780，目前沒有；專案負責人那一列沒有作業的後續處理。重新啟用 MUST NOT 取回任何作業。成員清單的審核負荷、審核指派與確認視窗的作業數 SHALL 讀同一個數字來源：`openAnnotations` 是這一列在未關閉週期裡受派、還沒提交的名額數；審核負荷與審核池在審核資料存在之前一律是 0；「已指派」恆等於待審加已完成。
+停用或移除成員時，系統 SHALL 在同一個動作裡交給作業與審核的後續處理；後續處理失敗時整個停用或移除 MUST NOT 生效。停用或移除**標記員**那一列時，只看未關閉的發布週期：已提交的作業 SHALL 全部保留（名額仍指派給他）；還沒提交的名額 SHALL 改為未指派，他的草稿 SHALL 在同一個動作裡作廢並保留原作者；標記員讀目前作答時，作廢的草稿 MUST NOT 被接手的人或前任讀到。停用或移除**審核員**那一列時，他待審的審核單位 SHALL 依 `review-assignment` 交給別人；專案負責人那一列沒有後續處理。重新啟用標記員 MUST NOT 取回任何作業；重新啟用審核員只接手沒有人接手的。成員清單的審核負荷、審核指派與確認視窗的作業數 SHALL 讀同一個數字來源：`openAnnotations` 是這一列在未關閉週期裡受派、還沒提交的名額數；待審是歸他、還沒有人送出審核的單位數，已完成是他送出過審核的單位數，未指派是沒有人接手的待審單位數，都 SHALL 只算任務目前指著的那一輪（上次退回草稿之後的全部回合），任務完成之後仍在；待仲裁與待處置在 #1350、#1259 之前是 0；「已指派」恆等於待審加已完成。
 
-來源：規格 03-03 §移除與停用的後果 表與第 1–5、7 條、§未指派的標記作業 第 13 條、§成員管理 第 16、28 條；Scenario 03-03-S174、S179、S180、S181；維護者 2026-12-17 裁定；clarification Q6、Q7、Q8、Q10；Hard Rule 6。
+來源：規格 03-03 §移除與停用的後果 表與第 1–5、7 條、§未指派的標記作業 第 13 條、§成員管理 第 16、28 條；Scenario 03-03-S174、S179、S180、S181；維護者 2026-12-17 裁定；clarification Q6、Q7、Q8、Q10；Hard Rule 6。本次修改來源：規格 03-03 §已確認決議 Q113；`annotation-review-assignment` clarification Q5。
 
 #### Scenario: 停用標記員保留已提交、退回未提交
 
@@ -481,19 +497,24 @@
 
 #### Scenario: 審核負荷的已指派是推導值
 
-- **WHEN** 專案負責人讀取成員管理，任務有一位審核員
-- **THEN** 他那一列的 `reviewLoad.assigned` 等於 `pending + completed`，目前三個數都是 0（真實數字移交 #780）
+- **WHEN** 以準備好的審核紀錄，某審核員待審 2 個；目前這一輪的兩個試標回合他各送出過 1 個與 2 個審核，上一輪另外送出過 4 個
+- **THEN** 他那一列的 `reviewLoad` 是 `pending` 2、`completed` 3、`assigned` 5
+
+#### Scenario: 任務完成後審核負荷仍在
+
+- **WHEN** 以準備好的審核紀錄，某審核員送出過 3 個審核、沒有待審，專案負責人把任務標記完成；另一個任務在等待 IAA 確認時退回草稿
+- **THEN** 完成的任務他的 `completed` 仍是 3；退回草稿的任務每位審核員三個數與未指派都是 0
 
 ### Requirement: 審核指派區塊恆為唯讀
 
 成員管理的「審核指派」SHALL 顯示唯讀說明、「未指派 {count} 筆」、每位啟用中審核員的已指派、待審、已完成三欄（被勾為仲裁者的有「仲裁」標籤），以及底部依序「爭議池 {count} 項待仲裁」「最終例外池 {count} 項待處置」兩列；MUST NOT 有任何指派或分派按鈕。數字與成員清單的審核負荷同一組；沒有啟用中的審核員時表格一列「還沒有啟用中的審核員。」。審核設定儲存成功後，回到成員管理時審核指派 SHALL 依新的名冊重讀。
 
-來源：規格 03-03 §成員管理 第 26–31 條、§最終例外池；Scenario 03-03-S184、S185、S186、S187、S188（本次驗唯讀、位置、名單與字面，數字為 0；真實數字移交 #780、#781）；api-contract §getTaskMemberOverview；ui-design §元件樹 `ReviewAssignmentPanel`、W8；clarification Q11。
+來源：規格 03-03 §成員管理 第 26–31 條、§最終例外池；Scenario 03-03-S184、S185、S186、S187、S188（待仲裁與待處置的真實數字由 #1350 驗）；api-contract §getTaskMemberOverview；ui-design §元件樹 `ReviewAssignmentPanel`、W8；clarification Q11。本次修改來源：issue #1327；`annotation-review-assignment` clarification Q6。
 
 #### Scenario: 審核指派區塊恆為唯讀
 
-- **WHEN** 專案負責人在成員管理查看審核指派，任務有兩位啟用中審核員
-- **THEN** 有兩列，每列有已指派、待審、已完成三欄（都是 0），區塊裡沒有任何按鈕
+- **WHEN** 任務有兩位啟用中審核員，標記員送出 3 筆，專案負責人在成員管理查看審核指派
+- **THEN** 有兩列，每列有已指派、待審、已完成三欄，待審是 2 與 1、已完成都是 0；「未指派 0 筆」；區塊裡沒有任何按鈕
 
 #### Scenario: 仲裁者有標籤
 
@@ -502,8 +523,8 @@
 
 #### Scenario: 審核指派與成員清單一致
 
-- **WHEN** 專案負責人比對審核指派區塊與成員清單的審核負荷
-- **THEN** 每位審核員兩邊的已指派與待審數字相同
+- **WHEN** 承上，專案負責人比對審核指派區塊與成員清單的審核負荷
+- **THEN** 每位審核員兩邊的已指派與待審數字相同，而且不是 0
 
 #### Scenario: 改了審核員名冊負荷即時反映
 
@@ -519,6 +540,11 @@
 
 - **WHEN** 任務沒有任何啟用中的審核員
 - **THEN** 審核指派的表格只有一列「還沒有啟用中的審核員。」，池子兩列仍顯示 0
+
+#### Scenario: 名冊變了之後負荷只在接工作的人身上
+
+- **WHEN** 草稿任務的名冊由 R1 改成 R2 並儲存，發布後標記員送出 2 筆；接著專案負責人停用 R2，再加入 R3
+- **THEN** 回到成員管理時負荷依序是：R2 待審 2、R1 是 0；未指派 2；R3 待審 2、未指派 0，都不必重新整理瀏覽器
 
 ### Requirement: 成員管理的載入中、載入失敗與沒有未儲存變更
 

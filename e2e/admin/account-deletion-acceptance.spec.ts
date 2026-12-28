@@ -30,6 +30,7 @@ import { errorEnvelope, okEnvelope, recordApiRequests } from "../shared/api-stub
 import { expect, test } from "../shared/fixtures/index.ts";
 import { pathIs, signIn, signedInDevice, SIGN_IN_PATH } from "../shared/fixtures/roles.ts";
 import { readSeederAccount } from "../shared/seeder-account.ts";
+import { chooseFilter, clearFilter, filterButton } from "../shared/task-list-page.ts";
 
 test.describe.configure({ timeout: 150_000 });
 
@@ -116,6 +117,23 @@ async function search(page: Page, keyword: string): Promise<void> {
   expect((await answered).status()).toBe(200);
 }
 
+/** The 「清除篩選」 where the table goes when nothing matches; the toolbar has one as well. */
+function emptyClear(page: Page): Locator {
+  return page.locator("[data-slot='empty']").getByRole("button", { name: "清除篩選" });
+}
+
+/** The status filter has the three statuses; it is left closed. */
+async function expectStatusOptions(
+  page: Page,
+  label = "狀態",
+  words = ["啟用", "停用", "已刪除"],
+): Promise<void> {
+  await filterButton(page, label).click();
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveText(words);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
 async function chooseStatus(page: Page, label: string, value: string | null): Promise<void> {
   const answered = page.waitForResponse(
     (response) =>
@@ -123,7 +141,7 @@ async function chooseStatus(page: Page, label: string, value: string | null): Pr
       new URL(response.url()).pathname === USERS_API &&
       new URL(response.url()).searchParams.get("status") === value,
   );
-  await page.getByLabel("狀態篩選").selectOption({ label });
+  await chooseFilter(page, "狀態", label);
   expect((await answered).status()).toBe(200);
 }
 
@@ -338,15 +356,14 @@ test("S64 S71 S74 刪除後的焦點、已刪除那一列與異動紀錄面板�
   await expect(row).toHaveCount(0);
   // The search now finds nothing, so focus goes to 清除篩選 (ui-design 刪除後的焦點 (3)).
   await expect(page.getByText("找不到符合條件的使用者")).toBeVisible();
-  await expect(page.getByRole("button", { name: "清除篩選" })).toBeFocused();
+  await expect(emptyClear(page)).toBeFocused();
   expect(seen.filter((request) => request.method === "DELETE")).toHaveLength(1);
 
-  await page.getByRole("button", { name: "清除篩選" }).click();
+  await emptyClear(page).click();
   await expect(page).not.toHaveURL(/[?&](q|role|status)=/);
   await chooseStatus(page, "已刪除", "deleted");
   await expect(page).toHaveURL(/status=deleted/);
-  const options = await page.getByLabel("狀態篩選").locator("option").allTextContents();
-  expect(options).toEqual(["全部狀態", "啟用", "停用", "已刪除"]);
+  await expectStatusOptions(page);
   const deletedRow = rowById(page, id);
   const cells = deletedRow.getByRole("cell");
   await expect(cells.nth(0)).toHaveText(DELETED_LABEL);
@@ -451,7 +468,7 @@ test("S76 已刪除的操作者在面板上顯示短碼，與已刪除篩選下�
   await expect(operatorRow.getByRole("cell").first()).toHaveText(DELETED_LABEL);
   const label = (await operatorRow.getByRole("cell").first().textContent()) ?? "";
 
-  await page.getByLabel("狀態篩選").selectOption({ label: "全部狀態" });
+  await clearFilter(page, "狀態");
   await search(page, target.email);
   await rowOf(page, target.email)
     .getByRole("button", { name: /的異動紀錄$/ })
@@ -606,10 +623,10 @@ test("S83 S84 已刪除篩選的四種狀態與搜尋比對不到已刪除的帳
   for (const keyword of ["lin", "已刪除", "invalid"]) {
     await search(page, keyword);
     await expect(page.getByText("找不到符合條件的使用者")).toBeVisible();
-    await expect(page.getByRole("button", { name: "清除篩選" })).toBeVisible();
+    await expect(emptyClear(page)).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
   }
-  await page.getByRole("button", { name: "清除篩選" }).click();
+  await emptyClear(page).click();
   await expect(page).not.toHaveURL(/[?&](q|role|status)=/);
   await expect(page.getByLabel("搜尋使用者")).toHaveValue("");
 
@@ -623,10 +640,10 @@ test("S83 S84 已刪除篩選的四種狀態與搜尋比對不到已刪除的帳
       body: okEnvelope({ items: [], total: 0, limit: 20, offset: 0 }),
     }),
   );
-  await page.getByLabel("狀態篩選").selectOption({ label: "已刪除" });
+  await chooseFilter(page, "狀態", "已刪除");
   await expect(page.getByText("找不到符合條件的使用者")).toBeVisible();
   await expect(page.getByText("請嘗試清除篩選條件或使用不同的關鍵字")).toBeVisible();
-  await expect(page.getByRole("button", { name: "清除篩選" })).toBeVisible();
+  await expect(emptyClear(page)).toBeVisible();
   await expect(table(page)).toHaveCount(0);
   await page.unroute(deletedQuery);
 
@@ -775,11 +792,7 @@ test("英文介面：確認視窗、提示、已刪除那一列與面板的徽�
     new RegExp(`^Deleted user #${CODE}$`),
   );
   await expect(deletedRow.getByRole("cell").nth(3)).toHaveText("Deleted");
-  const options = await page
-    .getByRole("combobox", { name: "Filter by status" })
-    .locator("option")
-    .allTextContents();
-  expect(options).toEqual(["All Statuses", "Active", "Disabled", "Deleted"]);
+  await expectStatusOptions(page, "Status", ["Active", "Disabled", "Deleted"]);
   await deletedRow.getByRole("button").click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("listitem").first()).toContainText("Deleted");
@@ -819,17 +832,11 @@ test("768 與 390：確認視窗的寬度與按鈕排法、已刪除帳號的面
   expect(dialogBox.x + dialogBox.width - (submitBox.x + submitBox.width)).toBeCloseTo(33, 0);
   await page.keyboard.press("Escape");
 
-  // The status filter keeps its four options and stacks full width.
-  const select = page.getByLabel("狀態篩選");
-  const selectBox = await box(select);
+  // The status filter keeps its options and stands under the full-width search box.
   const searchBox = await box(page.getByLabel("搜尋使用者"));
-  expect(Math.abs(selectBox.width - searchBox.width)).toBeLessThanOrEqual(1);
-  expect(await select.locator("option").allTextContents()).toEqual([
-    "全部狀態",
-    "啟用",
-    "停用",
-    "已刪除",
-  ]);
+  const statusBox = await box(filterButton(page, "狀態"));
+  expect(statusBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+  await expectStatusOptions(page);
 
   await search(page, "");
   await chooseStatus(page, "已刪除", "deleted");

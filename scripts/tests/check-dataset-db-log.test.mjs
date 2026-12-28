@@ -170,4 +170,28 @@ describe("check-dataset-db-log.sh", () => {
     assert.doesNotMatch(probe, /CANARY-DB/);
     assert.match(probe, /VALUES \(:item, :split, CAST\(:answer AS json\), :now\)/);
   });
+
+  // Without a database: a required column the probe forgets only fails in the compose job.
+  for (const [model, file] of [
+    ["Dataset", "datasets"],
+    ["DatasetVersion", "versions"],
+    ["DatasetImportBatch", "import_batches"],
+    ["DatasetItem", "items"],
+  ]) {
+    test(`the probe fills every required column of ${model}`, () => {
+      const path = `../../backend/app/modules/dataset/models/${file}.py`;
+      const source = readFileSync(new URL(path, import.meta.url), "utf8");
+      const [, body] = source.split(`class ${model}(Base):`);
+      const required = body
+        .split(/^ {4}(?=\w+: Mapped\[)/m)
+        .slice(1)
+        .filter((column) => !/^\w+: Mapped\[.*\| None\] =/.test(column))
+        .filter((column) => !/\bdefault=/.test(column))
+        .map((column) => /^\w+/.exec(column)[0]);
+      assert.ok(required.length > 0, "no column was found in the model");
+      const [, made] = new RegExp(` = ${model}\\(([^]*?)^    session\\.add`, "m").exec(run().probe);
+      const missing = required.filter((name) => !new RegExp(`\\b${name}=`).test(made));
+      assert.deepEqual(missing, []);
+    });
+  }
 });

@@ -79,9 +79,13 @@ describe("checkSamplingValues", () => {
 
   it.each([
     ["", true],
-    ["1", true],
+    ["0", true],
+    ["-1", true],
+    ["1.5", true],
     ["2.0", true],
     ["x", true],
+    ["1", false],
+    [" 1 ", false],
     ["2", false],
     ["30", false],
   ] as const)("judges the minimum annotators %j as below the floor: %j", (raw, expected) => {
@@ -200,7 +204,7 @@ describe("checkSamplingValues on the target thresholds", () => {
         {
           ...BASE,
           samplingValue: "0",
-          minAnnotators: "1",
+          minAnnotators: "0",
           thresholds: { relation_identification: "2", entity_recognition: "1.5" },
         },
         FILLABLE,

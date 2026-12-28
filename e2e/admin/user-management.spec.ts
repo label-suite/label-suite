@@ -42,6 +42,7 @@ import {
   setNewPassword,
   setPasswordCard,
 } from "../shared/password-reset.ts";
+import { chooseFilter, chooseSort, clearFilter, sortButton } from "../shared/task-list-page.ts";
 
 // Most journeys sign in two or three accounts (argon2id each) and wait for mail.
 test.describe.configure({ timeout: 120_000 });
@@ -113,6 +114,11 @@ async function expectNoSideScroll(page: Page): Promise<void> {
   expect(widths.document, "the page has no horizontal scrollbar").toBeLessThanOrEqual(
     widths.window,
   );
+}
+
+/** The 「清除篩選」 where the table goes when nothing matches; the toolbar has one as well. */
+function emptyClear(page: Page): Locator {
+  return page.locator("[data-slot='empty']").getByRole("button", { name: "清除篩選" });
 }
 
 /** Opens the page and waits for the first rows. */
@@ -294,7 +300,7 @@ test.describe("access", () => {
         isListQuery(response.request()) &&
         new URL(response.url()).searchParams.get("role") === "user",
     );
-    await page.getByLabel("角色篩選").selectOption({ label: "平台成員" });
+    await chooseFilter(page, "系統角色", "平台成員");
     const response = await refused;
     expect(response.status()).toBe(403);
     expect(await response.json()).toMatchObject({ code: "PERMISSION_DENIED", data: null });
@@ -335,12 +341,19 @@ test("[06-01-S08] 以手機寬度管理帳號", async ({ page, mailbox }) => {
   // Search, then filter: the admin's own row is found and then filtered away.
   await search(page, admin.email);
   await expect(rowOf(page, admin.email)).toBeVisible();
-  await page.getByLabel("角色篩選").selectOption({ label: "平台成員" });
+  await chooseFilter(page, "系統角色", "平台成員");
   await expect(page).toHaveURL(/role=user/);
   await expect(page.getByText("找不到符合條件的使用者")).toBeVisible();
   await expectNoSideScroll(page);
-  await page.getByRole("button", { name: "清除篩選" }).click();
+  await emptyClear(page).click();
   await expect(page).toHaveURL(pathIs(PAGE_PATH));
+
+  // Sort from the button, which keeps the order in the URL.
+  await chooseSort(page, "建立時間：舊到新");
+  await expect(page).toHaveURL(/\?sort=created_at\.asc$/);
+  await expect(sortButton(page)).toHaveText("建立時間：舊到新");
+  await expect(table(page).getByRole("row").nth(1)).toBeVisible();
+  await expectNoSideScroll(page);
 
   // Add.
   await addUser(page, { name, email, role: "平台成員" });
@@ -659,9 +672,9 @@ test.describe("requests and screen states", () => {
     expect(headers?.cookie ?? "").toContain("__Host-ls_at=");
 
     // A filter and the history panel ask exactly what the contract says.
-    await page.getByLabel("狀態篩選").selectOption({ label: "停用" });
+    await chooseFilter(page, "狀態", "停用");
     await expect(page).toHaveURL(/status=inactive/);
-    await page.getByLabel("狀態篩選").selectOption({ label: "全部狀態" });
+    await clearFilter(page, "狀態");
     await search(page, admin.email);
     const history = page.waitForRequest((request) => request.url().includes("/account-changes"));
     await rowOf(page, admin.email)
@@ -748,7 +761,7 @@ test.describe("requests and screen states", () => {
     await expect(page.getByText("找不到符合條件的使用者")).toBeVisible();
     await expect(page.getByText("請嘗試清除篩選條件或使用不同的關鍵字")).toBeVisible();
     await expect(table(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "清除篩選" }).click();
+    await emptyClear(page).click();
     await expect(page).toHaveURL(pathIs(PAGE_PATH));
     await expect(page.getByLabel("搜尋使用者")).toHaveValue("");
 
@@ -760,7 +773,7 @@ test.describe("requests and screen states", () => {
       }),
     );
     setRole(admin.email, "user");
-    await page.getByLabel("角色篩選").selectOption({ label: "系統管理員" });
+    await chooseFilter(page, "系統角色", "系統管理員");
     await expect(page).toHaveURL(pathIs(LANDING_PATH));
     await expect(table(page)).toHaveCount(0);
     await expect(page.locator("[data-slot=toast]")).toHaveCount(0);

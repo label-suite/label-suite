@@ -6,6 +6,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     UniqueConstraint,
     Uuid,
@@ -46,6 +47,8 @@ class TaskRunItem(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint("list_position >= 1", name="list_position_positive"),
+        # Deleting an item of a dataset looks for the runs that hold it.
+        Index("ix_task_run_item_dataset_item_id", "dataset_item_id"),
         {"comment": "Public dataset items of a run, in order; one item per cycle at most."},
     )
 

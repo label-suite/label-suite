@@ -7,8 +7,9 @@ detail in ``detail``, a draft's dataset in ``dataset``, the annotation list in
 ``annotation_guideline`` and the writes of an answer in ``annotation_writes``, the task settings in
 ``settings`` and its guideline, sampling and review sections in ``settings_sections``, the
 overview in ``overview``, publishing in ``publications``, closing a cycle and retrying its
-agreement in ``lifecycle``, member management in ``members`` and the two routes that take no
-task in ``self_service``; ``common`` holds what they share. ``app.main`` imports only the single
+agreement in ``lifecycle``, the download of an export in ``exports``, member management in
+``members`` and the two routes that take no task in ``self_service``; ``common`` holds what they
+share. ``app.main`` imports only the single
 ``router`` assembled here, the request models ``createTask``, publishing, the lifecycle actions
 and the settings writes read from their bodies themselves (``OPENAPI_COMPONENT_MODELS``) and the
 names of the request headers CORS has to allow.
@@ -39,6 +40,7 @@ from app.modules.task.router.dataset import REQUEST_MODELS as DATASET_REQUEST_MO
 from app.modules.task.router.dataset import router as dataset_router
 from app.modules.task.router.dataset_lineage import router as dataset_lineage_router
 from app.modules.task.router.detail import router as detail_router
+from app.modules.task.router.exports import router as exports_router
 from app.modules.task.router.lifecycle import REQUEST_MODELS as LIFECYCLE_REQUEST_MODELS
 from app.modules.task.router.lifecycle import router as lifecycle_router
 from app.modules.task.router.listing import router as listing_router
@@ -87,6 +89,7 @@ router.include_router(annotation_list_router)
 router.include_router(annotation_workspace_router)
 router.include_router(annotation_writes_router)
 router.include_router(annotation_guideline_router)
+router.include_router(exports_router)
 
 OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (
     TaskCreateFields,

@@ -27,6 +27,7 @@ from app.modules.task.repository.search_texts import (
     SearchTextRepository,
     UnusedSearchTextRepository,
 )
+from app.modules.task.service.dataset_rereading import DatasetVersionGoneError, whole_version
 from app.modules.task.service.dataset_sources import BoundDatasetSource
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.task_settings_rules import StoredSettings
@@ -133,7 +134,8 @@ class SearchTextWriter:
         from the beginning afterwards, because the settings may be others by then.
 
         Raises:
-            SearchTextsMissing: The settings changed while each of ``_PREPARATIONS`` ran.
+            SearchTextsMissing: The settings changed while each of ``_PREPARATIONS`` ran, or the
+                files did: the version that was read may have lost its content by then.
             Exception: Whatever the attempt or the preparing raises, unchanged.
         """
         for _ in range(_PREPARATIONS):
@@ -141,7 +143,11 @@ class SearchTextWriter:
                 return await attempt()
             except SearchTextsMissing as missing:
                 await self._db.rollback()
-                await self.fill(missing.source)
+                try:
+                    await self.fill(missing.source)
+                except DatasetVersionGoneError:
+                    # Somebody replaced the files, and with them the settings.
+                    await self._db.rollback()
         return await attempt()
 
     async def fill(self, source: SearchTextSource) -> int:
@@ -159,10 +165,16 @@ class SearchTextWriter:
             How many items it read; none when the task uses another dataset version by now.
 
         Raises:
+            DatasetVersionGoneError: The version lost its content meanwhile. That only happens to
+                one no run uses, never to a version that was published.
             sqlalchemy.exc.SQLAlchemyError: A read or a write failed; it is passed on unchanged.
             LookupError, TypeError, ValueError: A record cannot be read. The message holds
                 nothing of it.
         """
+        async with whole_version(self._db, source.dataset_version_id):
+            return await self._fill(source)
+
+    async def _fill(self, source: SearchTextSource) -> int:
         item_ids = await self._items.item_ids(self._db, source.task_id, source.dataset_version_id)
         there = await self._stored.items(source.config_version_id)
         if not await self._delete_stale(source, there - set(item_ids)):

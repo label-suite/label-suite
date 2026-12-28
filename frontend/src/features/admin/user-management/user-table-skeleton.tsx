@@ -1,13 +1,4 @@
-import { useTranslation } from "react-i18next";
-
-import {
-  DataTable,
-  DataTableBody,
-  DataTableCell,
-  DataTableHead,
-  DataTableHeader,
-  DataTableRow,
-} from "@/components/ui/data-table";
+import { DataTableCell, DataTableRow } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { USER_COLUMNS, type UserColumn } from "./user-columns";
@@ -26,50 +17,37 @@ const BAR_WIDTHS = {
 } as const satisfies Record<UserColumn, string>;
 
 /**
- * The account table's first read (user-management ui-design §畫面狀態 loading,
- * §元件樹 UserTableSkeleton): the real header, five rows of bars as tall as
- * their text, two small button-sized bars for the actions and a bar where the
- * pagination goes, so nothing jumps when the rows arrive. The bars are hidden
- * from assistive technology; a status line reads 「載入中」 instead.
+ * The body of the account table while there are no rows to show
+ * (user-management ui-design §畫面狀態 loading): five rows of bars as tall as
+ * their text and two small button-sized bars for the actions, so nothing jumps
+ * when the rows arrive. They stand under the table's own head, which stays
+ * (user-list-controls design D5). The bars are hidden from assistive
+ * technology.
  */
-export function UserTableSkeleton() {
-  const { t } = useTranslation("admin");
+export function UserSkeletonRows() {
+  return Array.from({ length: SKELETON_ROWS }, (_, row) => (
+    <DataTableRow key={row}>
+      {USER_COLUMNS.map((column) => (
+        <DataTableCell key={column}>
+          {column === "actions" ? (
+            <span className="flex gap-(--space-sm)">
+              <Skeleton className="h-7.5 w-12" />
+              <Skeleton className="h-7.5 w-12" />
+            </span>
+          ) : (
+            <Skeleton className={`h-4 ${BAR_WIDTHS[column]}`} />
+          )}
+        </DataTableCell>
+      ))}
+    </DataTableRow>
+  ));
+}
 
+/** The bar under the skeleton rows, where the pagination goes. */
+export function UserSkeletonFooter() {
   return (
-    <div aria-busy="true">
-      <p role="status" className="sr-only">
-        {t("state.loading")}
-      </p>
-      <DataTable label={t("table.label")} busy>
-        <DataTableHeader>
-          <DataTableRow>
-            {USER_COLUMNS.map((column) => (
-              <DataTableHead key={column}>{t(`table.${column}`)}</DataTableHead>
-            ))}
-          </DataTableRow>
-        </DataTableHeader>
-        <DataTableBody>
-          {Array.from({ length: SKELETON_ROWS }, (_, row) => (
-            <DataTableRow key={row}>
-              {USER_COLUMNS.map((column) => (
-                <DataTableCell key={column}>
-                  {column === "actions" ? (
-                    <span className="flex gap-(--space-sm)">
-                      <Skeleton className="h-7.5 w-12" />
-                      <Skeleton className="h-7.5 w-12" />
-                    </span>
-                  ) : (
-                    <Skeleton className={`h-4 ${BAR_WIDTHS[column]}`} />
-                  )}
-                </DataTableCell>
-              ))}
-            </DataTableRow>
-          ))}
-        </DataTableBody>
-      </DataTable>
-      <div className="border-t border-border px-(--space-lg) py-(--space-md)">
-        <Skeleton className="h-8 w-full" />
-      </div>
+    <div className="border-t border-border px-(--space-lg) py-(--space-md)">
+      <Skeleton className="h-8 w-full" />
     </div>
   );
 }

@@ -8492,7 +8492,7 @@
       },
       "TaskMembershipImpactData": {
         "additionalProperties": false,
-        "description": "What disabling or removing one membership would leave behind; nothing is written.\n\nAttributes:\n    open_annotations: The member's annotation items not yet submitted.\n    pending_reviews: The member's reviews not yet done.\n    annotator_shortfall: The row is an active annotator, and fewer active annotators\n        than the minimum would remain.\n    reviewer_shortfall: The row is an active reviewer on the roster who does not\n        arbitrate, and no such reviewer would remain.",
+        "description": "What disabling or removing one membership would leave behind; nothing is written.\n\nAttributes:\n    open_annotations: The member's annotation items not yet submitted.\n    pending_reviews: The member's reviews not yet done.\n    annotator_shortfall: The row is an active annotator, and fewer active annotators\n        than the minimum would remain.\n    reviewer_shortfall: The row is an active reviewer, and nobody else could be given a\n        review: on the roster, not arbitrating, active, and with an account that can be used.",
         "properties": {
           "annotatorShortfall": {
             "title": "Annotatorshortfall",
@@ -9316,7 +9316,7 @@
       },
       "TaskPublicationOptionData": {
         "additionalProperties": false,
-        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    unselected_reviewer_count: How many reviewers could review but are not on the review\n        roster; it is no condition.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
+        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    unselected_reviewer_count: How many reviewers could review but are not on the review\n        roster; it is no condition.\n    single_annotator: Whether really only one person annotates, so that no agreement between\n        annotators can be computed. It is no condition, and the same in every option.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
         "properties": {
           "arbiterMissing": {
             "title": "Arbitermissing",
@@ -9356,6 +9356,10 @@
             "title": "Revisionnotesrequired",
             "type": "boolean"
           },
+          "singleAnnotator": {
+            "title": "Singleannotator",
+            "type": "boolean"
+          },
           "unselectedReviewerCount": {
             "title": "Unselectedreviewercount",
             "type": "integer"
@@ -9367,6 +9371,7 @@
           "revisionNotesRequired",
           "arbiterMissing",
           "unselectedReviewerCount",
+          "singleAnnotator",
           "canPublish",
           "conditions"
         ],
@@ -9910,7 +9915,7 @@
       },
       "TaskSamplingData": {
         "additionalProperties": false,
-        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    latest_round_item_count: How many items the latest round of the current publication\n        cycle drew; ``None`` for a draft.\n    min_annotators: The fewest annotators per record, at least 2.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.\n    agreement_thresholds: Exactly one item per output type, in the task's order.",
+        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    latest_round_item_count: How many items the latest round of the current publication\n        cycle drew; ``None`` for a draft.\n    min_annotators: The fewest annotators per record, at least 1.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.\n    agreement_thresholds: Exactly one item per output type, in the task's order.",
         "properties": {
           "agreementThresholds": {
             "items": {
@@ -9966,7 +9971,7 @@
       },
       "TaskSamplingUpdate": {
         "additionalProperties": false,
-        "description": "The sampling section as one save.\n\nAttributes:\n    revision: The ``revision`` last read.\n    sampling_value: Records sampled per round; at least 1 and below the dataset's\n        record count (a rule).\n    min_annotators: The fewest annotators per record; at least 2 (a rule).\n    isolation_enabled: Whether data isolation is on.\n    confirm_isolation_off: Whether the caller confirmed turning isolation off; needed\n        only for that change.\n    agreement_thresholds: Every target threshold of the task; an output type that is\n        not listed has none afterwards. Required, so a caller that does not know the\n        field cannot clear them; at most ``AGREEMENT_THRESHOLDS_MAX_ENTRIES``.",
+        "description": "The sampling section as one save.\n\nAttributes:\n    revision: The ``revision`` last read.\n    sampling_value: Records sampled per round; at least 1 and below the dataset's\n        record count (a rule).\n    min_annotators: The fewest annotators per record; at least 1 (a rule).\n    isolation_enabled: Whether data isolation is on.\n    confirm_isolation_off: Whether the caller confirmed turning isolation off; needed\n        only for that change.\n    agreement_thresholds: Every target threshold of the task; an output type that is\n        not listed has none afterwards. Required, so a caller that does not know the\n        field cannot clear them; at most ``AGREEMENT_THRESHOLDS_MAX_ENTRIES``.",
         "properties": {
           "agreementThresholds": {
             "items": {
@@ -14511,7 +14516,7 @@
     },
     "/api/v1/tasks": {
       "get": {
-        "description": "List the tasks the caller may see, most recently updated first.\n\nA platform member sees the tasks they take part in; a system administrator sees every\ntask. Archived tasks are never listed. The keyword ignores case and is matched in the\nrequest's language; percent signs, underscores and backslashes are plain characters.",
+        "description": "List the tasks the caller may see, by default most recently updated first.\n\nA platform member sees the tasks they take part in; a system administrator sees every\ntask. Archived tasks are never listed. The keyword ignores case and is matched in the\nrequest's language; percent signs, underscores and backslashes are plain characters.\nNames are ordered the same way in every language: digits, English, then Chinese by strokes.",
         "operationId": "listTasks",
         "parameters": [
           {
@@ -14578,6 +14583,24 @@
               ],
               "description": "Keep one status.",
               "title": "Status"
+            }
+          },
+          {
+            "description": "The column to order by and its direction.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "updated_at.desc",
+              "description": "The column to order by and its direction.",
+              "enum": [
+                "task_name.asc",
+                "task_name.desc",
+                "updated_at.asc",
+                "updated_at.desc"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
@@ -17820,6 +17843,156 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/task-export-files/{exportId}": {
+      "get": {
+        "description": "Download the file of one export, exactly as it was exported.\n\nOnly project leaders whose role may export the data may download, whoever exported it, and\nthis is checked again at every download and once more before the first byte. The file never\nchanges: filters and later work have no effect on it. It can be downloaded for 30 days.\nAfter that, and when the export was revoked, its source was deleted, it is not finished, it\nfailed or the file does not pass verification, the answer is a conflict with a code of its\nown. An export that does not exist, is of another task or is a year old is not found.",
+        "operationId": "getTaskExportFile",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The export.",
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "description": "The export.",
+              "title": "Exportid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Export File",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/tasks/{taskId}/task-guideline": {
       "put": {
         "description": "Save a task's guideline: both groups' text and attachments, and whether it is shown.\n\nOnly callers who may edit the task's settings may save, while the task is a draft or\nwaits for IAA confirmation; whether the guideline is shown before annotating starts\nchanges only in a draft. Attachments to keep are named by their index in the current\nversion; new attachments follow them. A change of a text or an attachment makes a new\nguideline version; the previous ones stay downloadable. The revision last read must be\nsent back. Nothing is saved when any check fails.",
@@ -20855,7 +21028,7 @@
     },
     "/api/v1/users": {
       "get": {
-        "description": "List every account of the platform, newest first.\n\nThe keyword matches part of the name or the Email, ignoring case; percent signs,\nunderscores and backslashes are plain characters.",
+        "description": "List the accounts of the platform, newest first unless another order is asked for.\n\nThe keyword matches part of the name or the Email, ignoring case; percent signs,\nunderscores and backslashes are plain characters. Deleted accounts are listed only when\ntheir status is asked for; they have no name and no Email, so they come last in both\ndirections of these two columns.",
         "operationId": "listUsers",
         "parameters": [
           {
@@ -20920,6 +21093,26 @@
               ],
               "description": "Keep one status.",
               "title": "Status"
+            }
+          },
+          {
+            "description": "The column to order by and its direction.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at.desc",
+              "description": "The column to order by and its direction.",
+              "enum": [
+                "name.asc",
+                "name.desc",
+                "email.asc",
+                "email.desc",
+                "created_at.asc",
+                "created_at.desc"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {

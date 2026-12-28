@@ -20,6 +20,7 @@ from app.core.schemas import RequestModel, ResponseModel, Timestamp
 from app.modules.account.schemas.fields import DisplayName, NormalizedEmail
 
 __all__ = [
+    "DEFAULT_USER_LIST_SORT",
     "AccountChangeAction",
     "AccountChangeActorData",
     "AccountChangeData",
@@ -36,6 +37,7 @@ __all__ = [
     "UpdatedUserData",
     "UserCreateRequest",
     "UserListKeyword",
+    "UserListSort",
     "UserUpdateRequest",
 ]
 
@@ -68,6 +70,19 @@ AccountChangeField = Literal["name", "email", "role", "status"]
 
 UserListKeyword = Annotated[str, StringConstraints(strip_whitespace=True, max_length=254)]
 """The list keyword: 0 to 254 characters once surrounding whitespace is removed."""
+
+UserListSort = Literal[
+    "name.asc",
+    "name.desc",
+    "email.asc",
+    "email.desc",
+    "created_at.asc",
+    "created_at.desc",
+]
+"""The column the list is ordered by, and its direction."""
+
+DEFAULT_USER_LIST_SORT: UserListSort = "created_at.desc"
+"""The newest account first."""
 
 
 class ManagedUserData(ResponseModel):

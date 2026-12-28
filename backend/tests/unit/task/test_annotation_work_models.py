@@ -89,6 +89,7 @@ EXPECTED_NAMES: dict[str, set[str]] = {
         "fk_task_run_item_task_run_cycle",
         "fk_task_run_item_dataset_item_id_dataset_item",
         "ck_task_run_item_list_position_positive",
+        "ix_task_run_item_dataset_item_id",
     },
     "task_annotation_assignment": {
         "pk_task_annotation_assignment",

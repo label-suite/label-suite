@@ -1,13 +1,19 @@
 """What a reviewer gets from the history of a slot (annotation-history D1–D3).
 
 Covers the cells R1–R4 of ``system-analysis.md`` §誰看得到什麼 on both databases. Whose slot it is
-comes from ``GivenStandings``, because the review tables do not exist yet; without it a
+comes from ``GivenStandings`` or, at the end, from the real review units; without either a
 reviewer gets the least there is.
 """
 
+import uuid
+
+import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.task.history_types import HistoryRow, HistoryTimedRow
+from app.modules.task.service import REVIEW_STANDINGS, HistoryReader
+from tests.factories.tasks import add_membership
 from tests.support.annotation_list import exclude_slot
 from tests.support.history import (
     GivenStandings,
@@ -27,6 +33,9 @@ from tests.support.history_reading import (
     tell,
     timeline,
 )
+from tests.support.leak_scan import sent_statements
+from tests.support.review_floor import Floor, add_floor
+from tests.support.review_units import give_unit, review_unit
 
 pytestmark = pytest.mark.integration
 
@@ -145,3 +154,76 @@ async def test_a_reviewer_gets_no_email_and_no_identifier_of_a_person(
     text = shown(rows)
     for hidden in (str(author.user_id), str(author.membership_id), "@example.com"):
         assert hidden not in text
+
+
+# --- 真的審核單位 -----------------------------------------------------------------------
+
+
+async def _reads(floor: Floor, member: uuid.UUID, slot: uuid.UUID) -> list[type[HistoryRow]]:
+    """Return how much a reviewer gets of each event of the slot, through the real source."""
+    user_id = await floor.user_of(member)
+    reader = HistoryReader(floor.db)
+    viewer = await reader.viewer(floor.ready.id, user_id, "reviewer")
+    assert viewer is not None
+    rows = await reader.timeline(viewer, slot)
+    await floor.db.commit()
+    return [type(row) for row in rows]
+
+
+async def test_whoever_has_the_unit_sees_what_is_in_it(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 單位歸他之後審核員看得到內容; the unit is assigned and handed over for real."""
+    floor = await add_floor(client, account_db, reviewers=2)
+    (slot,), (jia, yi) = floor.slots, floor.reviewers
+    await floor.submit(0)
+    assert await floor.given(slot) == [0]
+
+    before = [await _reads(floor, member, slot) for member in (jia, yi)]
+    assert (await floor.set_status(jia, "disabled")).is_success
+
+    assert before == [[HistoryTimedRow], [HistoryRow]]
+    assert await _reads(floor, yi, slot) == [HistoryTimedRow]
+
+
+async def test_whoever_reviewed_it_sees_it_after_joining_again(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 審過的人重新加入後仍看得到; what was only assigned to the old membership is not."""
+    floor = await add_floor(client, account_db, reviewers=1, slots=2)
+    jia = floor.reviewers[0]
+    await floor.submit(0, 1)
+    await review_unit(account_db, floor.slots[0], jia, settled=True)
+    user_id = await floor.user_of(jia)
+    assert (await floor.remove(jia)).is_success
+    again = await floor.join(user_id)
+    await give_unit(account_db, floor.slots[1], jia)
+
+    assert await _reads(floor, again, floor.slots[0]) == [HistoryTimedRow]
+    assert await _reads(floor, again, floor.slots[1]) == [HistoryRow]
+
+
+async def test_only_a_reviewer_has_a_standing_and_all_slots_are_one_read(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Somebody who also leads the task gets nothing more while acting as its leader."""
+    floor = await add_floor(client, account_db, reviewers=1, slots=5)
+    jia = floor.reviewers[0]
+    await floor.submit(*range(5))
+    user_id = await floor.user_of(jia)
+    await add_membership(
+        account_db, task_id=floor.ready.id, user_id=user_id, task_role="project_leader"
+    )
+    reader = HistoryReader(account_db)
+    reviewer = await reader.viewer(floor.ready.id, user_id, "reviewer")
+    leader = await reader.viewer(floor.ready.id, user_id, "project_leader")
+    assert reviewer is not None and leader is not None
+
+    with sent_statements(account_db.get_bind().engine) as sent:
+        found = await REVIEW_STANDINGS.standings(account_db, reviewer, floor.slots)
+        one = len(sent)
+        nothing = await REVIEW_STANDINGS.standings(account_db, leader, floor.slots)
+
+    assert {slot for slot, each in found.items() if each.reviews} == set(floor.slots)
+    assert not any(each.arbitrates or each.arbitrated or each.rules for each in found.values())
+    assert (one, dict(nothing)) == (1, {})

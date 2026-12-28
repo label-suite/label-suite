@@ -34,6 +34,7 @@ from app.modules.task.schemas import (
     TaskLabelPreviewData,
     TaskLabelPreviewRecordData,
 )
+from app.modules.task.service.dataset_rereading import reread_when_replaced
 from app.modules.task.service.settings import stored_settings_of
 
 __all__ = ["TaskDatasetReadingService", "get_task_dataset_reading_service"]
@@ -101,6 +102,8 @@ def _content(
 class TaskDatasetReadingService:
     """Reads the public part of a draft task's dataset; writes nothing.
 
+    When somebody replaces the files while it reads, it reads the new version from the start.
+
     Args:
         db: The async session of the current request.
         scans: The places of the scans of imported content, one limiter per process.
@@ -125,6 +128,9 @@ class TaskDatasetReadingService:
             ValueError: The grant is not task-scoped.
             sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
         """
+        return await reread_when_replaced(lambda: self._content(grant))
+
+    async def _content(self, grant: AccessGrant) -> TaskDatasetData:
         task = await self._task(grant)
         if task.dataset_version_id is None:
             return TaskDatasetData(dataset=None)
@@ -151,6 +157,9 @@ class TaskDatasetReadingService:
             ValueError: The grant is not task-scoped.
             sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
         """
+        return await reread_when_replaced(lambda: self._first_record(grant))
+
+    async def _first_record(self, grant: AccessGrant) -> TaskLabelPreviewData:
         task = await self._task(grant)
         if task.dataset_version_id is None:
             return TaskLabelPreviewData(record=None)
