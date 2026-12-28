@@ -3959,84 +3959,6 @@
       "note": "The e2e test reloads the page; e2e owns it because the When is a reload. The hook test verifies that the order is read from the URL."
     },
     {
-      "id": "03-03-S471",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S472",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S473",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S474",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S475",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S476",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S477",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S478",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S479",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S480",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S481",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S482",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-03-S483",
-      "status": "moved",
-      "issue": 1373,
-      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
       "id": "03-03-S484",
       "status": "moved",
       "issue": 1258,
@@ -4401,6 +4323,11 @@
       "status": "moved",
       "issue": 1478,
       "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "03-03-S473",
+      "owner": "integration",
+      "note": "The integration test compares the answers for an invited Email with and without an account word for word in all eight orders; integration owns it because the Then is about what the platform sends. The e2e test verifies that the invitation stands where its Email belongs."
     }
   ]
 }
