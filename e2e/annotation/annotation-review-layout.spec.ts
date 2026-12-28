@@ -80,6 +80,7 @@ async function expectNoSideScroll(page: Page): Promise<void> {
 /**
  * Expects the three buttons of a group on one line and as wide as the row, each
  * as high as the others and high enough, with its words whole inside it.
+ * Up to a window of 768 the column is narrow: they are higher and the icon is above the words.
  */
 async function measureThree(group: Locator): Promise<void> {
   const buttons = DECISIONS.map((each) => group.getByTestId(`ws-decision-${each}`));
@@ -91,12 +92,17 @@ async function measureThree(group: Locator): Promise<void> {
   expect(Math.abs(third!.right - line!.right)).toBeLessThanOrEqual(1);
   expect(first!.right).toBeLessThan(second!.x);
   expect(second!.right).toBeLessThan(third!.x);
+  const isNarrow = group.page().viewportSize()!.width <= TABLET.width;
   for (const box of three) {
     expect(Math.abs(box.y - first!.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(box.height - first!.height)).toBeLessThanOrEqual(1);
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(isNarrow ? 72 : 44);
   }
   for (const button of buttons) {
+    if (isNarrow) {
+      const [icon, text] = await boxesOf([button.locator("svg"), button.locator("span")]);
+      expect(icon!.bottom).toBeLessThanOrEqual(text!.y);
+    }
     const words = await button.evaluate((element) => {
       const range = document.createRange();
       const text = element.querySelector("span")!;
