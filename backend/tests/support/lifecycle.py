@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
+    AnnotationReviewUnit,
     Submission,
     Task,
     TaskAnnotationAssignment,
@@ -103,6 +104,7 @@ KEPT_TABLES = (
     TaskRunItem,
     TaskAnnotationAssignment,
     AnnotationRecord,
+    AnnotationReviewUnit,
     AnnotationHistoryEvent,
     TaskAnnotationExclusion,
     Submission,

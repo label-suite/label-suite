@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.dataset.models import DatasetImportBatch, DatasetItem
 from app.modules.task.agreement_targets import effective_targets
 from app.modules.task.models import (
     Task,
@@ -34,7 +35,6 @@ from app.modules.task.models import (
 )
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository import PublicationRepository, RunProgressRepository
-from tests.factories.datasets import stored_items
 from tests.support.bound_dataset import write_dataset
 
 __all__ = [
@@ -111,8 +111,13 @@ async def _free_items(db: AsyncSession, cycle_id: uuid.UUID) -> list[uuid.UUID]:
             select(TaskRunItem.dataset_item_id).where(TaskRunItem.task_run_cycle_id == cycle_id)
         )
     )
-    items = await stored_items(db, version_id)
-    return [item.item_id for item in items if item.item_id not in used]
+    items = await db.scalars(
+        select(DatasetItem.id)
+        .join(DatasetImportBatch, DatasetImportBatch.id == DatasetItem.dataset_import_batch_id)
+        .where(DatasetImportBatch.dataset_version_id == version_id)
+        .order_by(DatasetImportBatch.source_ordinal, DatasetItem.source_row_no)
+    )
+    return [item for item in items if item not in used]
 
 
 async def _add_slots(

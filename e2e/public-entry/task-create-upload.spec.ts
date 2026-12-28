@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, test } from "../shared/fixtures/index.ts";
+import { madeUpDataset, type TaskPayload } from "../shared/task-settings.ts";
 
 const TASKS_PATH = "/api/v1/tasks";
 const MIB = 1024 * 1024;
@@ -9,7 +10,7 @@ const MIB = 1024 * 1024;
 test.use({ trace: "off" });
 
 /** A valid create payload for the shipped creation options (api-contract §createTask). */
-const PAYLOAD = {
+const PAYLOAD: TaskPayload = {
   name: "Public entry upload",
   categories: ["classification"],
   inputType: "single_item",
@@ -59,10 +60,12 @@ test("the public entry accepts a task with a 2 MiB guideline attachment", async 
   )?.value;
   if (!csrf) throw new Error("The session did not issue a CSRF cookie.");
 
+  const { dataset, datasetFiles } = madeUpDataset(PAYLOAD);
   const created = await request.post(TASKS_PATH, {
     headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
     multipart: {
-      payload: JSON.stringify(PAYLOAD),
+      payload: JSON.stringify({ ...PAYLOAD, dataset }),
+      datasetFiles,
       annotatorAttachments: {
         name: "guide.pdf",
         mimeType: "application/pdf",
@@ -84,8 +87,7 @@ test("the public entry accepts a task with a 2 MiB guideline attachment", async 
   ) {
     throw new Error("The create response is missing its task ID.");
   }
-  // The old form carries no dataset, so the platform reports no total.
-  expect(Object.keys(body.data).sort()).toEqual(["datasetRecordCount", "taskId"]);
+  expect(body.data).toEqual({ taskId: body.data.taskId, datasetRecordCount: 100 });
   expect(created.headers()["location"]).toBe(`${TASKS_PATH}/${body.data.taskId}`);
   const headers = created.headers();
   expect(headers["x-content-type-options"]).toBe("nosniff");

@@ -3,6 +3,11 @@
  * `File`s, the open preview or the sending state, and the entries it is
  * stored in. Pure; `draft-persistence.ts` does the storing.
  */
+import {
+  evidenceFiles,
+  toSavedClassification,
+  type SavedClassification,
+} from "./classification/classification-saved";
 import type { CreateAttempt } from "./create/create-attempt-store";
 import type { TaskNewDraft } from "./draft-transitions";
 import type {
@@ -12,18 +17,18 @@ import type {
 } from "./guidelines/task-new-guidelines-store";
 import type { StartupState } from "./startup/task-new-startup-store";
 
-/** The three kinds of file saved apart. */
-export type FileGroup = "dataset" | "annotator" | "reviewer";
+/** The four kinds of file saved apart; `evidence` holds the reviews' documents. */
+export type FileGroup = "dataset" | "annotator" | "reviewer" | "evidence";
 
-export const FILE_GROUPS: readonly FileGroup[] = ["dataset", "annotator", "reviewer"];
+export const FILE_GROUPS: readonly FileGroup[] = ["dataset", "annotator", "reviewer", "evidence"];
 
 /** Everything the page holds, as the stores give it. */
 export interface TaskNewSnapshot {
-  /** Steps one and two. */
+  /** The first three steps. */
   draft: TaskNewDraft;
-  /** Step three. */
+  /** The startup settings. */
   startup: StartupState;
-  /** Step four. */
+  /** The guidelines. */
   guidelines: GuidelinesState;
   /** The create attempt. */
   attempt: CreateAttempt;
@@ -50,7 +55,7 @@ export interface SavedGuidelineGroup {
 /** The saved content: everything but the `File`s, the open preview and the sending state. */
 export interface SavedDraft {
   /**
-   * Steps one and two as chosen and typed. Nothing the Worker derived from the
+   * The first three steps as chosen and typed. Nothing the Worker derived from the
    * records (views, profile, summaries, the prefill's plan) is kept: a reload
    * reads the dataset's `File`s again.
    */
@@ -73,10 +78,12 @@ export interface SavedDraft {
     configEditor: Pick<TaskNewDraft["configEditor"], "format" | "text" | "status">;
     /** The data the prefill was read from, so it is not read again. */
     prefill: { basis: string | null };
+    /** Each file's classification and review, by the file's position. */
+    classification: SavedClassification;
   };
-  /** Step three. */
+  /** The startup settings. */
   startup: StartupState;
-  /** Step four without its `File`s. */
+  /** The guidelines without their `File`s. */
   guidelines: {
     /** For annotators. */
     annotator: SavedGuidelineGroup;
@@ -120,6 +127,10 @@ export type SavedEntry =
       files: File[];
     };
 
+function fileIds(draft: TaskNewDraft): string[] {
+  return draft.files.map((row) => row.id);
+}
+
 function savedChoices(draft: TaskNewDraft): SavedDraft["draft"] {
   const { configEditor, prefill } = draft;
   return {
@@ -141,6 +152,7 @@ function savedChoices(draft: TaskNewDraft): SavedDraft["draft"] {
       status: configEditor.status,
     },
     prefill: { basis: prefill.basis },
+    classification: toSavedClassification(draft.classification, fileIds(draft)),
   };
 }
 
@@ -175,6 +187,7 @@ export function filesOf(snapshot: TaskNewSnapshot): Record<FileGroup, File[]> {
     dataset: draft.files.map((row) => row.file),
     annotator: guidelines.annotator.files.map((row) => row.file),
     reviewer: guidelines.reviewer.files.map((row) => row.file),
+    evidence: evidenceFiles(draft.classification, fileIds(draft)),
   };
 }
 

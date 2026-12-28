@@ -19,7 +19,6 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.main import create_app
@@ -27,14 +26,20 @@ from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
+    AnnotationReviewRevision,
+    AnnotationReviewUnit,
     Submission,
     Task,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
+    TaskExport,
+    TaskExportRun,
+    TaskGuidelineConfirmation,
     TaskGuidelineVersion,
     TaskMemberInvitation,
+    TaskMemberInvitationTrace,
     TaskMembership,
     TaskReviewerRosterMember,
     TaskRun,
@@ -43,16 +48,23 @@ from app.modules.task.models import (
     TaskSampleSnapshot,
     TaskTrialRound,
 )
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.output_types import get_output_type_catalog
 from app.modules.task.service.dataset_sources import get_dataset_item_source
 from tests.conftest import run_alembic
 from tests.integration.conftest import clear_accounts, reset_audit_schema
 from tests.support.agreement import catalog_with
 from tests.support.lockout import FakeLoginFailureStore
+from tests.support.protected_tables import delete_rows, empty_history
 from tests.support.registration import mail_settings, serve
 from tests.support.resend import FakeResend
 
 TASK_TABLES = (
+    TaskExportRun,
+    TaskExport,
+    AnnotationReviewRevision,
+    AnnotationReviewDraft,
+    AnnotationReviewUnit,
     TaskAnnotationExclusion,
     AnnotationHistoryEvent,
     AnnotationRecord,
@@ -64,10 +76,12 @@ TASK_TABLES = (
     TaskTrialRound,
     TaskRunCycle,
     TaskReviewerRosterMember,
+    TaskMemberInvitationTrace,
     TaskMemberInvitation,
     TaskMembership,
     TaskCreationRequest,
     TaskConfigVersion,
+    TaskGuidelineConfirmation,
     TaskGuidelineVersion,
     Task,
 )
@@ -78,8 +92,7 @@ async def _reset(engine: AsyncEngine) -> None:
     """Empty the task tables, then reset the audit schema and the accounts."""
     await run_alembic(engine, "upgrade", "head")
     async with engine.begin() as conn:
-        for model in TASK_TABLES:
-            await conn.execute(delete(model))
+        await delete_rows(conn, TASK_TABLES)
     await reset_audit_schema(engine)
 
 
@@ -132,6 +145,7 @@ async def mail_client(
 @pytest.fixture
 async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
     """Yield the test database at an empty head and leave it at an empty head."""
+    await empty_history(db_engine)
     await run_alembic(db_engine, "downgrade", "base")
     await run_alembic(db_engine, "upgrade", "head")
     try:

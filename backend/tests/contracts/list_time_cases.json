@@ -1,0 +1,69 @@
+{
+  "about": [
+    "How a list writes a time, judged by the platform's search and by the page (issue #1338): YYYY-MM-DD HH:mm on the clock of the device's time zone at that moment.",
+    "backend/tests/unit/task/test_search_rules.py runs every case, and so does date.test.ts in the frontend over formatLocalDateTime.",
+    "instant is UTC, timeZone a name as a browser reports it, also an old one."
+  ],
+  "cases": [
+    {
+      "name": "Taipei, past midnight",
+      "instant": "2026-12-22T23:30:00.000Z",
+      "timeZone": "Asia/Taipei",
+      "expected": "2026-12-23 07:30"
+    },
+    {
+      "name": "New York, the day before",
+      "instant": "2026-12-22T23:30:00.000Z",
+      "timeZone": "America/New_York",
+      "expected": "2026-12-22 18:30"
+    },
+    {
+      "name": "New York in summer",
+      "instant": "2026-07-01T14:05:00.000Z",
+      "timeZone": "America/New_York",
+      "expected": "2026-07-01 10:05"
+    },
+    {
+      "name": "New York in winter",
+      "instant": "2026-12-01T14:05:00.000Z",
+      "timeZone": "America/New_York",
+      "expected": "2026-12-01 09:05"
+    },
+    {
+      "name": "one minute before the clocks go back",
+      "instant": "2026-11-01T05:59:59.999Z",
+      "timeZone": "America/New_York",
+      "expected": "2026-11-01 01:59"
+    },
+    {
+      "name": "the same hour again after they went back",
+      "instant": "2026-11-01T06:59:00.000Z",
+      "timeZone": "America/New_York",
+      "expected": "2026-11-01 01:59"
+    },
+    {
+      "name": "a quarter of an hour off",
+      "instant": "2026-12-31T20:00:00.000Z",
+      "timeZone": "Asia/Kathmandu",
+      "expected": "2027-01-01 01:45"
+    },
+    {
+      "name": "an old name",
+      "instant": "2026-12-23T00:00:00.000Z",
+      "timeZone": "Asia/Calcutta",
+      "expected": "2026-12-23 05:30"
+    },
+    {
+      "name": "another old name",
+      "instant": "2026-12-23T00:00:00.000Z",
+      "timeZone": "US/Pacific",
+      "expected": "2026-12-22 16:00"
+    },
+    {
+      "name": "seconds are cut, not rounded",
+      "instant": "2026-01-02T03:04:59.999Z",
+      "timeZone": "UTC",
+      "expected": "2026-01-02 03:04"
+    }
+  ]
+}

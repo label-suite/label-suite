@@ -5,6 +5,11 @@
  * the Worker derived from the dataset (summaries, views, the prefill's plan)
  * is not: the dataset `File`s are read again, which rebuilds it.
  */
+import {
+  NOTHING_CLASSIFIED,
+  parseSavedClassification,
+  type SavedClassification,
+} from "./classification/classification-saved";
 import type { SourcePath } from "./dataset/record-source";
 import type { SourceRoles } from "./draft-transitions";
 import type { DialogueMapping, DialogueState } from "./field-preview/dialogue-detect";
@@ -14,13 +19,14 @@ import type { ConfigEditorStatus } from "./label-config/config-editor";
 import type { ConfigFormat } from "./label-config/config-document";
 import type { OutputSettingsValue } from "./label-config/output-config";
 import type { StartupState } from "./startup/task-new-startup-store";
+import { TASK_NEW_STEPS, type TaskNewStep } from "./wizard-steps";
 
 type Unknowns = Readonly<Record<string, unknown>>;
 
-/** Steps one and two as chosen and typed. */
+/** The first three steps as chosen and typed. */
 export interface RestoredChoices {
   /** The step the page was on. */
-  step: 1 | 2 | 3 | 4;
+  step: TaskNewStep;
   /** The task name. */
   taskName: string;
   /** The chosen categories. */
@@ -47,6 +53,8 @@ export interface RestoredChoices {
   itemNamesBasis: string | null;
   /** Whether the dataset prefill had read this data. */
   prefillRead: boolean;
+  /** Each dataset file's classification and review, by position. */
+  classification: SavedClassification;
 }
 
 /** One saved guideline group's text. */
@@ -61,11 +69,11 @@ export interface RestoredGuidelines {
 
 /** Everything a reload takes back, besides the files. */
 export interface RestoredDraft {
-  /** Steps one and two. */
+  /** The first three steps. */
   choices: RestoredChoices;
-  /** Step three. */
+  /** The startup settings. */
   startup: StartupState;
-  /** Step four's texts and switch. */
+  /** The guidelines' texts and switch. */
   guidelines: RestoredGuidelines;
   /** The creation's key and expected account. */
   attempt: { key: string | null; expectedAccountId: string | null };
@@ -165,8 +173,18 @@ function editor(value: unknown): RestoredChoices["editor"] | null {
   return format === null || status === null ? null : { format, text: value.text, status };
 }
 
-function step(value: unknown): RestoredChoices["step"] | null {
-  return value === 1 || value === 2 || value === 3 || value === 4 ? value : null;
+/** The page before the classification existed counted its four steps. */
+function isCountedStep(value: unknown): boolean {
+  return value === 1 || value === 2 || value === 3 || value === 4;
+}
+
+/**
+ * The saved step. A counted one past the first comes back on the
+ * classification, which that page never asked for (design D10).
+ */
+function step(value: unknown): TaskNewStep | null {
+  if (isCountedStep(value)) return value === 1 ? "basicInfo" : "classification";
+  return TASK_NEW_STEPS.find((known) => known === value) ?? null;
 }
 
 type AllRead<T> = { [K in keyof T]: Exclude<T[K], undefined> };
@@ -193,6 +211,11 @@ function choices(value: unknown): RestoredChoices | null {
     editor: orNone(editor(value.configEditor)),
     itemNames: orNone(strings(value.itemNames)),
     itemNamesBasis: nullableText(value.itemNamesBasis),
+    classification: orNone(
+      isCountedStep(value.step)
+        ? NOTHING_CLASSIFIED
+        : parseSavedClassification(value.classification),
+    ),
     prefillBasis: isRecord(value.prefill) ? nullableText(value.prefill.basis) : undefined,
   };
   if (!allRead(read)) return null;

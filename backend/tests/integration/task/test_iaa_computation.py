@@ -26,7 +26,9 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from app.modules.task.repository import IaaJobRepository
 from app.modules.task.service import IaaComputationService, IaaRunOutcome
+from app.modules.task.service.iaa_registry import IAA_CALCULATORS
 from tests.conftest import make_test_database_settings
 from tests.support.iaa import (
     REQUESTED,
@@ -45,7 +47,10 @@ from tests.support.iaa import (
 pytestmark = pytest.mark.integration
 
 NOW = REQUESTED + timedelta(minutes=5)
-STAND_IN = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, {}, stand_in_enabled=True)
+STAND_IN = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, IAA_CALCULATORS, stand_in_enabled=True)
+
+NOTHING_MORE = {"std": None, "annotator_count": None, "item_count": None, "targets": []}
+"""What an entry holds of a calculator that says nothing beyond its value."""
 
 
 @pytest.fixture
@@ -62,6 +67,17 @@ async def _case(db: AsyncSession, *outputs: str) -> RoundCase:
 def _run(app: LabelSuiteCelery, selector: IaaCalculatorSelector, job_id: Any) -> IaaRunOutcome:
     with worker_session(app) as db:
         return IaaComputationService(db, selector, clock=lambda: NOW).run(job_id, "message-1")
+
+
+def _refused(app: LabelSuiteCelery, selector: IaaCalculatorSelector, job_id: Any) -> str:
+    """Run a job that fails for good and fail it the way the Celery task does; return why."""
+    with worker_session(app) as db:
+        service = IaaComputationService(db, selector, clock=lambda: NOW)
+        with pytest.raises(PermanentIaaError) as caught:
+            service.run(job_id, "message-1")
+    with worker_session(app) as db:
+        assert service.on(db).fail(job_id, caught.value.reason) is True
+    return caught.value.reason
 
 
 async def test_a_value_and_an_uncomputable_output_are_both_computed(
@@ -83,7 +99,8 @@ async def test_a_value_and_an_uncomputable_output_are_both_computed(
     state = await round_state(account_db, case)
     assert outcome is IaaRunOutcome.DONE
     assert (state.status, state.job.status, state.job.failure_code) == ("done", "done", None)
-    assert (state.job.celery_task_id, state.job.started_at) == ("message-1", NOW)
+    assert (state.job.celery_task_id, state.job.finished_at) == ("message-1", NOW)
+    assert state.job.started_at is not None
     assert state.result is not None
     assert state.result.outputs == [
         {
@@ -92,6 +109,7 @@ async def test_a_value_and_an_uncomputable_output_are_both_computed(
             "value": 0.82,
             "uncomputable_reason": None,
             "algorithm_version": "scripted/1",
+            **NOTHING_MORE,
         },
         {
             "output_key": "beta",
@@ -99,12 +117,14 @@ async def test_a_value_and_an_uncomputable_output_are_both_computed(
             "value": None,
             "uncomputable_reason": "too_few_annotators",
             "algorithm_version": "scripted/1",
+            **NOTHING_MORE,
         },
     ]
-    assert (state.result.schema_version, state.result.algorithm_version) == (1, "scripted/1")
+    assert (state.result.schema_version, state.result.algorithm_version) == (2, "scripted/1")
     assert len(state.result.input_digest) == 64
     assert state.result.computed_at == NOW
     assert [r.output_config for r in calculator.requests] == [{"allow_bypass": True}, {}]
+    assert [r.config for r in calculator.requests] == [config, config]
 
 
 async def test_an_output_type_outside_the_catalog_is_computed(
@@ -168,6 +188,7 @@ async def test_the_stand_in_gives_no_value_and_names_itself(
             "value": None,
             "uncomputable_reason": "stand_in",
             "algorithm_version": "stand-in/1",
+            **NOTHING_MORE,
         }
         for key in keys
     ]
@@ -203,21 +224,6 @@ async def test_a_round_without_outputs_to_compute_is_done_with_an_empty_result(
     assert (result.algorithm_version, result.outputs) == ("none", [])
 
 
-async def test_no_calculator_is_a_permanent_failure(
-    worker: LabelSuiteCelery, account_db: AsyncSession
-) -> None:
-    """Scenario: 沒有可用的算法時記為算失敗 (the service half)."""
-    case = await _case(account_db, "single_label")
-    job_id = await add_job(account_db, case)
-    selector = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, {}, stand_in_enabled=False)
-
-    with pytest.raises(PermanentIaaError) as caught:
-        _run(worker, selector, job_id)
-
-    assert caught.value.reason == "calculator_unavailable"
-    assert (await round_state(account_db, case)).result is None
-
-
 async def test_a_permanent_failure_keeps_no_partial_result(
     worker: LabelSuiteCelery, account_db: AsyncSession
 ) -> None:
@@ -227,10 +233,7 @@ async def test_a_permanent_failure_keeps_no_partial_result(
     calculator = ScriptedCalculator([value(0.82), PermanentIaaError("unsupported_shape")])
     selector = scripted_selector(calculator, "alpha", "beta")
 
-    with pytest.raises(PermanentIaaError) as caught:
-        _run(worker, selector, job_id)
-    with worker_session(worker) as db:
-        assert IaaComputationService(db, selector).fail(job_id, caught.value.reason) is True
+    assert _refused(worker, selector, job_id) == "unsupported_shape"
 
     state = await round_state(account_db, case)
     assert (state.status, state.job.status) == ("failed", "failed")
@@ -249,11 +252,7 @@ async def test_a_job_whose_run_has_no_trial_round_is_unavailable(
     )
     await account_db.commit()
 
-    with pytest.raises(PermanentIaaError) as caught:
-        _run(worker, STAND_IN, job_id)
-    assert caught.value.reason == "round_unavailable"
-    with worker_session(worker) as db:
-        assert IaaComputationService(db, STAND_IN).fail(job_id, "round_unavailable") is True
+    assert _refused(worker, STAND_IN, job_id) == "round_unavailable"
 
     state = await round_state(account_db, case)
     assert (state.status, state.job.status) == ("pending", "failed")
@@ -285,7 +284,8 @@ async def test_an_attempt_that_ended_meanwhile_overwrites_nothing(
     def overtaken(db: Session) -> IaaOutcome:
         """The clean-up fails the first job and a retry queues the second, on their own."""
         with worker_session(worker) as other:
-            IaaComputationService(other, STAND_IN).fail(first, "overdue")
+            assert IaaJobRepository(other).fail_job(first, ("running",), "overdue", NOW)
+            other.commit()
         with worker_session(worker) as other:
             run = other.get_one(Submission, first)
             job = Submission(

@@ -17,6 +17,8 @@
     /* 規格 03-01 §點任務進入任務詳情 第 1、3 條：換頁前的提示與看不了詳情的提示。 */
     toastNavigating:         '前往任務詳情…',
     toastNoPermission:       '無權限檢視任務詳情',
+    /* 規格 03-03 §邀請的期限與重寄 第 5 條。 */
+    toastInviteInvalid:      '邀請已失效，請聯絡專案負責人重寄。',
     toastCloseAria:          '關閉通知',
     runTypeLabel: {
       official_run: '正式標記',
@@ -181,6 +183,7 @@
     taskSummaryCompletionTpl: 'Completion {percent}%',
     toastNavigating:         'Opening task details…',
     toastNoPermission:       'No permission to view task details',
+    toastInviteInvalid:      'This invitation is no longer valid. Please ask the project leader to resend it.',
     toastCloseAria:          'Dismiss notification',
     runTypeLabel: {
       official_run: 'Official Run',

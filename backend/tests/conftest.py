@@ -8,7 +8,7 @@ Under ``pytest -n`` (pytest-xdist) every worker gets its own PostgreSQL database
 no two processes share one (pytest-xdist design D4). At import time the module
 constant ``TEST_DATABASE_URL`` is re-pointed from the configured database
 (``BASE_TEST_DATABASE_URL``) to ``<base database>_<worker id>``, so every fixture and
-test module that imports it follows without change. ``worker_database`` drops any
+test module that imports it follows without change. ``own_postgres_database`` drops any
 leftover of that database, creates it before the worker's first test and drops it after
 the last, over an AUTOCOMMIT connection to the base URL; it touches no other database.
 A database that cannot be created fails every test of the worker instead of skipping
@@ -30,6 +30,7 @@ import io
 import logging
 import os
 import secrets
+import tempfile
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import ExitStack
 from pathlib import Path
@@ -56,7 +57,7 @@ from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import CLOSED_PORT_REDIS_URL
 
 BASE_TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or None
-"""``TEST_DATABASE_URL`` as configured; under ``-n`` only ``worker_database`` connects to it."""
+"""``TEST_DATABASE_URL`` as configured; under ``-n`` only ``own_postgres_database`` uses it."""
 
 XDIST_WORKER_ID = os.environ.get("PYTEST_XDIST_WORKER") or None
 """This process's xdist worker id (``gw0``, ``gw1``...); ``None`` when the run is not parallel."""
@@ -143,8 +144,12 @@ def low_cost_password_hashing() -> Iterator[None]:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def worker_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+def own_postgres_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """Create this xdist worker's PostgreSQL database for the session and drop it after.
+
+    No other fixture may have this name: one in a test module would replace this one there,
+    and a worker that starts with that module would have no database
+    (``tests/lint/test_autouse_fixture_names.py``).
 
     Does nothing on SQLite or without ``-n``. Otherwise it connects to
     ``BASE_TEST_DATABASE_URL`` with AUTOCOMMIT and runs ``owned_worker_database``: it holds
@@ -204,16 +209,25 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
 
 
-def alembic_config(connection: Connection | None = None) -> Config:
+_EMPTY_STORAGE = tempfile.TemporaryDirectory(prefix="label-suite-no-uploads-")
+"""A private storage root without a file, removed when the process ends."""
+
+
+def alembic_config(
+    connection: Connection | None = None, *, upload_storage_root: Path | None = None
+) -> Config:
     """Return an Alembic config for ``backend/alembic.ini``.
 
     Args:
         connection: When given, ``env.py`` migrates over this connection instead
             of building its own engine from ``DatabaseSettings``.
+        upload_storage_root: The storage the downgrade of the export tables looks at; an empty
+            one when omitted, never the developer's.
     """
     config = Config(ALEMBIC_INI)
     # Keep pytest's logging intact; env.py would otherwise apply alembic.ini's loggers.
     config.attributes["configure_logging"] = False
+    config.attributes["upload_storage_root"] = upload_storage_root or Path(_EMPTY_STORAGE.name)
     if connection is not None:
         config.attributes["connection"] = connection
     return config

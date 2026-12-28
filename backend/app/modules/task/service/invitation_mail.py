@@ -6,7 +6,8 @@ so no language. It carries only the task's name, the offered role and the link t
 sign-in page with the invitation code; nothing of the task's settings, guideline, data or
 answers is an argument, so none of it can reach the mail (Hard Rule 6). The HTML body is a
 fixed skeleton whose inserted values go through ``html.escape`` (Hard Rule 9). The
-invitation does not expire, so the mail names no deadline.
+sentence about the 7 days takes its number from ``invitation_validity``; sending an invitation
+again sends this same mail.
 """
 
 from html import escape
@@ -14,6 +15,7 @@ from typing import Literal
 from urllib.parse import quote
 
 from app.mail import MailMessage
+from app.modules.task.invitation_validity import INVITATION_VALID_DAYS
 
 __all__ = ["MAIL_KIND", "TaskInvitationMailComposer"]
 
@@ -33,6 +35,8 @@ _TEXT = """你被邀請以「{role_zh}」加入任務「{name}」。
 
 {link}
 
+這個連結 {days} 天內有效。
+
 還沒有帳號的話，請先用這個電子郵件註冊並完成驗證，再點一次上面的連結登入。
 
 如果你不認識這個任務，或不是預期收到這封信，請忽略它，不會有任何事發生。
@@ -45,6 +49,8 @@ Open the link below and sign in with the email address that received this messag
 You will join the task once you are signed in.
 
 {link}
+
+This link is valid for {days} days.
 
 If you do not have an account yet, register with this email address and verify it \
 first, then open the link above again to sign in.
@@ -61,6 +67,7 @@ _HTML = """<!DOCTYPE html>
 <p>你被邀請以「{role_zh}」加入任務「{name}」。</p>
 <p>請點下方的連結，並用收到這封信的電子郵件登入；登入後就會加入這個任務。</p>
 <p><a href="{link}">接受邀請</a></p>
+<p>這個連結 {days} 天內有效。</p>
 <p>還沒有帳號的話，請先用這個電子郵件註冊並完成驗證，再點一次上面的連結登入。</p>
 <p>如果你不認識這個任務，或不是預期收到這封信，請忽略它，不會有任何事發生。</p>
 </div>
@@ -70,6 +77,7 @@ _HTML = """<!DOCTYPE html>
 <p>Open the link below and sign in with the email address that received this message.
 You will join the task once you are signed in.</p>
 <p><a href="{link}">Accept the invitation</a></p>
+<p>This link is valid for {days} days.</p>
 <p>If you do not have an account yet, register with this email address and verify it
 first, then open the link above again to sign in.</p>
 <p>If you do not recognize this task or did not expect this message, you can ignore it.
@@ -111,13 +119,20 @@ class TaskInvitationMailComposer:
         return MailMessage(
             to=to,
             subject=subject,
-            text=_TEXT.format(role_zh=role_zh, role_en=role_en, name=task_name, link=link),
+            text=_TEXT.format(
+                role_zh=role_zh,
+                role_en=role_en,
+                name=task_name,
+                link=link,
+                days=INVITATION_VALID_DAYS,
+            ),
             html=_HTML.format(
                 subject=escape(subject),
                 role_zh=escape(role_zh),
                 role_en=escape(role_en),
                 name=escape(task_name),
                 link=escape(link),
+                days=INVITATION_VALID_DAYS,
             ),
             kind=MAIL_KIND,
         )

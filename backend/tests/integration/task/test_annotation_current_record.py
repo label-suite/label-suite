@@ -25,6 +25,7 @@ from tests.support.annotation_work import (
     add_record,
     add_run,
     add_slot,
+    made_up,
     record,
 )
 from tests.support.task_members import add_member, json_request, status_path
@@ -67,7 +68,7 @@ async def test_an_annotator_reads_only_the_answer_of_a_slot_assigned_to_them(
         id=record_id,
         author_membership_id=a,
         status="saved",
-        answer_payload={"outputs": [{"value": "ann's draft"}]},
+        answer_payload=made_up("ann's draft"),
         version=1,
         saved_at=WHEN,
         submitted_at=None,
@@ -128,5 +129,5 @@ async def test_a_successor_never_sees_the_predecessors_draft(
     assert (await record(account_db, successor)).author_membership_id == b
     assert by_b_after is not None
     assert (by_b_after.id, by_b_after.author_membership_id) == (successor, b)
-    assert by_b_after.answer_payload == {"outputs": [{"value": "bob's answer"}]}
+    assert by_b_after.answer_payload == made_up("bob's answer")
     assert "ann's answer" not in repr(by_b_after)

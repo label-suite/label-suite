@@ -203,7 +203,7 @@ function pick(value: unknown, locale: Locale): unknown {
 }
 
 /** One shipped field as the backend sends it in `locale`. */
-function localizedField(raw: unknown, locale: Locale): unknown {
+function localizedField(raw: unknown, locale: Locale, alwaysOnKeys: readonly unknown[]): unknown {
   if (!isRecord(raw)) throw new Error("shipped field is not an object");
   const field: Record<string, unknown> = { ...raw };
   field.label = pick(raw.label, locale);
@@ -211,6 +211,7 @@ function localizedField(raw: unknown, locale: Locale): unknown {
   if ("addLabel" in raw) field.addLabel = pick(raw.addLabel, locale);
   if (raw.kind === "tag_list")
     field.placeholder = raw.placeholder === undefined ? null : pick(raw.placeholder, locale);
+  if (raw.kind === "boolean") field.alwaysOn = alwaysOnKeys.includes(raw.key);
   if (raw.kind === "text") field.default = pick(raw.default, locale);
   if (Array.isArray(raw.options)) {
     field.options = raw.options.map((option: unknown) =>
@@ -239,23 +240,28 @@ function shippedDeclarations(locale: Locale): Record<string, unknown> {
   if (!isRecord(file) || !Array.isArray(file.outputTypes) || !Array.isArray(file.commonFields)) {
     throw new Error("output_settings.json is not shaped as expected");
   }
-  const common = file.commonFields.map((field: unknown) => localizedField(field, locale));
+  const common: unknown[] = file.commonFields;
   return Object.fromEntries(
     file.outputTypes.map((entry: unknown): [string, unknown] => {
-      if (!isRecord(entry) || !Array.isArray(entry.fields) || !Array.isArray(entry.rejectedKeys)) {
+      if (
+        !isRecord(entry) ||
+        !Array.isArray(entry.fields) ||
+        !Array.isArray(entry.rejectedKeys) ||
+        !Array.isArray(entry.alwaysOnKeys)
+      ) {
         throw new Error("shipped output type is not shaped as expected");
       }
-      const { key, ...rest } = entry;
+      const { key, alwaysOnKeys, ...rest } = entry;
       if (typeof key !== "string") throw new Error("shipped output type has no key");
+      const own: unknown[] = entry.fields;
       return [
         key,
         {
           ...rest,
           template: localizedTemplate(entry.template, entry.fields, locale),
-          fields: [
-            ...entry.fields.map((field: unknown) => localizedField(field, locale)),
-            ...common,
-          ],
+          fields: [...own, ...common].map((field) =>
+            localizedField(field, locale, Array.isArray(alwaysOnKeys) ? alwaysOnKeys : []),
+          ),
           rejectedKeys: entry.rejectedKeys.map((item: unknown) =>
             isRecord(item) ? { key: item.key, message: pick(item.message, locale) } : item,
           ),

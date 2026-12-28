@@ -126,15 +126,24 @@
    * in index.css. Only this file names the token, besides the two brand marks.
    */
   --heading-font: var(--font-serif-display);
+
+  /*
+   * The icon of a Markdown file among a task's guidelines
+   * (annotation-workspace-instructions ui-design §元件與 design token): only
+   * token names. Its ground is another token in the dark theme, below.
+   */
+  --file-markdown: var(--color-file-markdown);
+  --file-markdown-bg: var(--color-surface);
 }
 
 /*
  * Dark theme. tokens.css re-declares the same token names under
  * html[data-theme="dark"], so the mappings above follow it without change.
  * Only a semantic variable that must point at a DIFFERENT token in dark mode
- * belongs here; ui-design.md lists none today, so the block is empty.
+ * belongs here.
  */
 html[data-theme="dark"] {
+  --file-markdown-bg: var(--color-primary-soft-bg);
 }
 
 /*
@@ -197,6 +206,8 @@ html[data-theme="dark"] {
   --color-code-foreground: var(--code-foreground);
   --color-on-ink: var(--on-ink);
   --color-overlay: var(--overlay);
+  --color-file-markdown: var(--file-markdown);
+  --color-file-markdown-bg: var(--file-markdown-bg);
   --shadow-card: var(--card-shadow);
   --font-heading: var(--heading-font);
 }

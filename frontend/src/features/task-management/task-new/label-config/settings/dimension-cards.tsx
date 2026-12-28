@@ -6,6 +6,7 @@ import type {
   DimensionListField,
   TaskDimensionKeys,
 } from "@/api/generated/label-suite.schemas";
+import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,10 +14,12 @@ import { Label } from "@/components/ui/label";
 import type { SettingsPath } from "../validate-label-config";
 import {
   describedProps,
+  errorIdOf,
+  FIELD_ERROR_TEST_ID,
   invalidProps,
   numberOrNull,
   type FieldEditorProps,
-  type FieldProblem,
+  type MessageAt,
 } from "./field-a11y";
 
 const PARTS = ["min", "max", "step"] as const;
@@ -42,16 +45,42 @@ interface DimensionCardProps {
   onPart: (key: string, value: unknown) => void;
   /** Removes the card; absent for a single dimension (S118). */
   onRemove?: () => void;
-  /** Where the blocker points. */
-  blocker: FieldProblem;
+  /** What is wrong with each part. */
+  messageAt: MessageAt;
+}
+
+/** Props of {@link PartError}. */
+interface PartErrorProps {
+  /** The control's id. */
+  id: string;
+  /** What is wrong with it; null when nothing is. */
+  message: string | null;
+}
+
+/** What is wrong with the control `id`, below it; nothing when nothing is. */
+function PartError({ id, message }: PartErrorProps) {
+  return (
+    <FieldError id={errorIdOf(id)} testId={FIELD_ERROR_TEST_ID} show={message !== null}>
+      {message ?? ""}
+    </FieldError>
+  );
 }
 
 /** One dimension card: the name, then min, max and step in a row (one column on a phone). */
-function DimensionCard({ id, values, keys, path, onPart, onRemove, blocker }: DimensionCardProps) {
+function DimensionCard({
+  id,
+  values,
+  keys,
+  path,
+  onPart,
+  onRemove,
+  messageAt,
+}: DimensionCardProps) {
   const { t } = useTranslation("taskNew");
   const name = values[keys.name];
   const title =
     typeof name === "string" && name.trim() !== "" ? name : t("labelConfig.dimension.unnamed");
+  const nameMessage = messageAt([...path, keys.name]);
   const numberValue = (key: string) => {
     const value = values[key];
     return typeof value === "number" ? value : "";
@@ -62,7 +91,7 @@ function DimensionCard({ id, values, keys, path, onPart, onRemove, blocker }: Di
       role="group"
       aria-label={title}
       data-testid="regression-dimension-settings-card"
-      className="relative flex flex-col gap-(--space-sm) rounded-(--radius-md) border border-border bg-surface-subtle p-(--space-md)"
+      className="relative flex min-w-0 flex-col gap-(--space-sm) rounded-(--radius-md) border border-border bg-surface-subtle p-(--space-md)"
     >
       {onRemove === undefined ? null : (
         <Button
@@ -77,7 +106,7 @@ function DimensionCard({ id, values, keys, path, onPart, onRemove, blocker }: Di
           <X aria-hidden="true" />
         </Button>
       )}
-      <div className="flex flex-col gap-(--space-xs) pr-(--space-xl)">
+      <div className="flex min-w-0 flex-col gap-(--space-xs) pr-(--space-xl)">
         <Label htmlFor={`${id}-name`} className="text-(length:--text-label)">
           {t("labelConfig.dimension.name")}
         </Label>
@@ -89,12 +118,13 @@ function DimensionCard({ id, values, keys, path, onPart, onRemove, blocker }: Di
           onChange={(event) => {
             onPart(keys.name, event.target.value);
           }}
-          {...invalidProps(blocker, [...path, keys.name])}
+          {...invalidProps(`${id}-name`, nameMessage)}
         />
+        <PartError id={`${id}-name`} message={nameMessage} />
       </div>
-      <div className="grid grid-cols-1 gap-(--space-sm) md:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-(--space-sm) md:grid-cols-3">
         {PARTS.map((part) => (
-          <div key={part} className="flex flex-col gap-(--space-xs)">
+          <div key={part} className="flex min-w-0 flex-col gap-(--space-xs)">
             <Label htmlFor={`${id}-${part}`} className="text-(length:--text-label)">
               {t(`labelConfig.dimension.${part}`)}
             </Label>
@@ -108,8 +138,9 @@ function DimensionCard({ id, values, keys, path, onPart, onRemove, blocker }: Di
               onChange={(event) => {
                 onPart(keys[part], numberOrNull(event.target));
               }}
-              {...invalidProps(blocker, [...path, keys[part]])}
+              {...invalidProps(`${id}-${part}`, messageAt([...path, keys[part]]))}
             />
+            <PartError id={`${id}-${part}`} message={messageAt([...path, keys[part]])} />
           </div>
         ))}
       </div>
@@ -123,7 +154,7 @@ export function SingleDimensionEditor({
   outputType,
   settings,
   onChange,
-  blocker,
+  messageAt,
 }: FieldEditorProps<DimensionField>) {
   return (
     <DimensionCard
@@ -132,7 +163,7 @@ export function SingleDimensionEditor({
       keys={field.dimensionKeys}
       path={[]}
       onPart={onChange}
-      blocker={blocker}
+      messageAt={messageAt}
     />
   );
 }
@@ -140,19 +171,20 @@ export function SingleDimensionEditor({
 /**
  * A `dimension_list`: one card per dimension, each with a remove button, and
  * 「新增維度」 below; no heading above the cards (S119). The cards' group is
- * named by the field and described by the blocker when the list is too short.
+ * named by the field and described by its message when the list is too short.
  */
 export function DimensionListEditor({
   field,
   outputType,
   settings,
   onChange,
-  blocker,
+  messageAt,
 }: FieldEditorProps<DimensionListField>) {
   const { t } = useTranslation("taskNew");
   const raw = settings[field.key];
   const items: readonly unknown[] = Array.isArray(raw) ? raw : [];
   const id = `${outputType}-${field.key}`;
+  const message = messageAt([field.key]);
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
@@ -161,7 +193,7 @@ export function DimensionListEditor({
         aria-label={field.label}
         data-testid="regression-dimension-settings-list"
         className="flex flex-col gap-(--space-sm)"
-        {...describedProps(blocker, [field.key])}
+        {...describedProps(id, message)}
       >
         {items.map((item, index) => (
           <DimensionCard
@@ -184,10 +216,11 @@ export function DimensionListEditor({
                 items.filter((_, i) => i !== index),
               );
             }}
-            blocker={blocker}
+            messageAt={messageAt}
           />
         ))}
       </div>
+      <PartError id={id} message={message} />
       <Button
         type="button"
         variant="neutral-outline"
@@ -197,7 +230,7 @@ export function DimensionListEditor({
         onClick={() => {
           onChange(field.key, [...items, { ...NEW_DIMENSION }]);
         }}
-        {...describedProps(blocker, [field.key])}
+        {...describedProps(id, message)}
       >
         <Plus aria-hidden="true" />
         {t("labelConfig.dimension.add")}

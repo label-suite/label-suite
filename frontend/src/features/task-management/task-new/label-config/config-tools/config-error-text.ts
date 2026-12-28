@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import type { TaskOutputSettings } from "@/api/generated/label-suite.schemas";
 
 import type { EditorProblem } from "../config-editor";
+import { dimensionAt } from "../dimension-at";
 import { treeMessageOf } from "../settings/taxonomy-tree-model";
 import {
   settingsProblemCodes,
@@ -138,20 +139,6 @@ function fragmentPath(
   return [head, ...tail];
 }
 
-/** The name a dimension problem reads: the list item's, or the single dimension's. */
-function dimensionName(
-  declaration: TaskOutputSettings,
-  rest: SettingsPath,
-  config: unknown,
-): string {
-  const [key, index] = rest;
-  if (typeof key === "string" && typeof index === "number") {
-    return textOf(at(config, [key, index, "name"])) ?? "";
-  }
-  const field = declaration.fields.find((entry) => entry.kind === "dimension");
-  return field?.kind === "dimension" ? (textOf(at(config, [field.dimensionKeys.name])) ?? "") : "";
-}
-
 const SETTINGS_CODES: ReadonlySet<string> = new Set(settingsProblemCodes);
 const NOT_TREE_SENTENCES: ReadonlySet<string> = new Set([
   "rejected_key",
@@ -205,9 +192,11 @@ const REUSED: Readonly<Record<string, (found: FragmentProblem, t: Translate) => 
       max: field?.kind === "text" ? (field.maxLength ?? 0) : 0,
     }),
   min_not_below_max: ({ declaration, rest, config }, t) =>
-    t("labelConfig.blocker.minNotBelowMax", { name: dimensionName(declaration, rest, config) }),
+    t("labelConfig.blocker.minNotBelowMax", { ...dimensionAt(declaration, rest, config) }),
   step_not_positive: ({ declaration, rest, config }, t) =>
-    t("labelConfig.blocker.stepNotPositive", { name: dimensionName(declaration, rest, config) }),
+    t("labelConfig.blocker.stepNotPositive", { ...dimensionAt(declaration, rest, config) }),
+  step_exceeds_range: ({ declaration, rest, config }, t) =>
+    t("labelConfig.blocker.stepTooLarge", { ...dimensionAt(declaration, rest, config) }),
   too_few_items: ({ typeName }, t) => t("labelConfig.blocker.tooFewItems", { name: typeName }),
   invalid_color: (_found, t) => t("labelConfig.tree.errors.invalidColor"),
   rejected_key: ({ declaration, rest }) =>

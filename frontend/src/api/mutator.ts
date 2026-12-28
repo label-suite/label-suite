@@ -9,10 +9,14 @@
 import { composeSignals, type AbortSource } from "@/lib/abort";
 import { getCurrentLanguage } from "@/lib/i18n";
 
-import { ApiError } from "./api-error";
+import { ApiError, isApiError } from "./api-error";
 import { readApiConfig } from "./config";
+import { readCsrfCookie } from "./csrf-cookie";
 import { isErrorEnvelope, isSuccessEnvelope } from "./envelope";
-import { sendWithSessionRefresh } from "./session-refresh";
+import { isAuthRequired, isRefreshConflict, sendWithSessionRefresh } from "./session-refresh";
+import { knownSession, mayHandOver, sessionReplaced, stillSameAccount } from "./session-watch";
+
+export { readCsrfCookie };
 
 /** Request metadata lifted out of the success envelope. */
 export interface ResponseMeta {
@@ -53,13 +57,34 @@ export interface ApiFetchOptions {
    * refresh never starts another refresh (design D7).
    */
   skipSessionRefresh?: boolean;
+  /**
+   * Send the request even when the browser has another session than the one
+   * asked about. Only the question who is signed in sets it (session-watch.ts).
+   */
+  skipSessionWatch?: boolean;
+  /**
+   * Called as the request goes out. A request held back for another account
+   * never calls it, so a caller can tell what was sent from what was not.
+   */
+  onSent?: () => void;
+  /** Hears every failure of a sent request, also one its caller is not told of (another account). */
+  onFailed?: (error: unknown) => void;
+  /**
+   * The media types a binary operation takes, in lower case and without
+   * parameters. Every caller names its own; any other type is an invalid
+   * response, and without a name nothing is taken.
+   */
+  fileTypes?: readonly string[];
+  /**
+   * Ask only whether a PDF may be read: a `200` with that type stops the
+   * request at its headers and resolves to undefined, and is neither a
+   * cancellation nor a timeout. A refusal is the usual ApiError.
+   */
+  headersOnly?: boolean;
 }
 
-/** The cookie whose value the backend expects back in X-CSRF-Token (api-contract §CSRF). */
-const CSRF_COOKIE = "__Host-ls_csrf";
-
-/** Media types declared for successful image downloads. */
-const IMAGE_TYPES: ReadonlySet<string> = new Set(["image/jpeg", "image/png", "image/webp"]);
+/** The one type a request may stop at the headers of. */
+const PDF_TYPE = "application/pdf";
 
 /** Methods that change state and so carry the CSRF header. */
 const WRITE_METHODS: ReadonlySet<RequestConfig["method"]> = new Set([
@@ -68,24 +93,6 @@ const WRITE_METHODS: ReadonlySet<RequestConfig["method"]> = new Set([
   "PATCH",
   "DELETE",
 ]);
-
-/**
- * Returns the value of the CSRF cookie in a `document.cookie` string, or null
- * when it is absent or empty. This is the one cookie the frontend reads; the
- * access and refresh cookies are httpOnly and never visible here (S2).
- *
- * @param cookies The `document.cookie` string.
- */
-export function readCsrfCookie(cookies: string): string | null {
-  for (const pair of cookies.split(";")) {
-    const separator = pair.indexOf("=");
-    if (separator !== -1 && pair.slice(0, separator).trim() === CSRF_COOKIE) {
-      const value = pair.slice(separator + 1).trim();
-      return value === "" ? null : value;
-    }
-  }
-  return null;
-}
 
 /** The request headers apiFetch adds to what the generated client passed. */
 function buildHeaders(config: RequestConfig, csrf: string | null): Headers {
@@ -179,19 +186,53 @@ function parseJson(text: string): unknown {
 }
 
 /** Binary content is valid only on an operation and status that declare it. */
-function isImageDownload(config: RequestConfig, response: Response): boolean {
-  if (config.responseType !== "blob" || response.status !== 200) {
+function isFileOf(
+  types: readonly string[],
+  { responseType }: RequestConfig,
+  response: Response,
+): boolean {
+  if (responseType !== "blob" || response.status !== 200) {
     return false;
   }
   const mime = response.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase();
-  return mime !== undefined && IMAGE_TYPES.has(mime);
+  return mime !== undefined && types.includes(mime);
+}
+
+/** The renewal's two refusals that say why the sign-in ended. */
+const SESSION_END_CODES: ReadonlySet<string | null> = new Set([
+  "ACCOUNT_SESSION_EXPIRED",
+  "ACCOUNT_SESSION_INVALID",
+]);
+
+/**
+ * True for a failure that may mean the sign-in is over: what is left of a `401`
+ * after the renewal, or a renewal that kept conflicting. A refused sign-in
+ * (`ACCOUNT_INVALID_CREDENTIALS`) says nothing about who is signed in.
+ */
+function endsSignIn(error: unknown): boolean {
+  return (
+    isAuthRequired(error) ||
+    isRefreshConflict(error) ||
+    (isApiError(error) && error.status === 401 && SESSION_END_CODES.has(error.code))
+  );
 }
 
 /**
  * The single HTTP exit of the frontend. Resolves to `{ data, meta }` for a
- * success envelope, a Blob for an image download, or undefined for a 204. Every failure is thrown as an
+ * success envelope, a Blob for a file of a type the caller declared, or undefined
+ * for a 204 and for a PDF asked for its headers only. Every failure is thrown as an
  * ApiError. Nothing is retried, except the refresh-and-resend on `401
  * AUTH_REQUIRED` (at most two refreshes and two resends, design D7).
+ *
+ * When another tab of the browser signed in meanwhile, who it is is asked
+ * first: the request goes out for the same account only, and is cancelled for
+ * another one, so nothing is ever read or written in the wrong name. An answer
+ * that arrives after such a sign-in is handed over for the same account only.
+ *
+ * A failure that may mean the sign-in is over is handed over only after asking
+ * who is signed in (session-expired design D1, D3). When it is over, the page
+ * that waits is gone by then; when it is not, or nobody answers, the page gets
+ * the failure as it is.
  *
  * @param config The request Orval generated.
  * @param options Per-call options such as a longer timeout.
@@ -200,21 +241,95 @@ export function apiFetch<T>(
   config: RequestConfig,
   options?: ApiFetchOptions,
 ): Promise<ApiResponse<T>> {
+  if (options?.skipSessionWatch === true || options?.skipSessionRefresh === true) {
+    return startFetch<T>(config, options);
+  }
+  /** Goes on for the same account only; resolved at once while the session is the one known. */
+  const checked = async <R>(next: () => Promise<R> | R): Promise<R> => {
+    if (!sessionReplaced() || (await stillSameAccount())) return next();
+    throw failureFromRejection("caller", `${config.method} ${config.url}`);
+  };
+  /** The session known as the request goes out; null while nobody is signed in. */
+  let asked: string | null = null;
+  /** The refusal a write was not sent again for, because its session had gone. */
+  let stoppedBy: unknown = null;
+  const start = () => {
+    asked = knownSession();
+    return startFetch<T>(config, options, (refusal) => (stoppedBy = refusal));
+  };
+  const answer = sessionReplaced() ? checked(start) : start();
+  return answer.then(
+    (value) => checked(() => value),
+    async (error: unknown) => {
+      options?.onFailed?.(error);
+      const failure = asked === null ? error : (stoppedBy ?? error);
+      if (endsSignIn(failure) && !sessionReplaced()) {
+        if (await mayHandOver(asked)) throw failure;
+        throw failureFromRejection("caller", `${config.method} ${config.url}`);
+      }
+      return checked(() => {
+        throw failure;
+      });
+    },
+  );
+}
+
+/**
+ * Sends the request with the session of now, through the refresh flow. A write
+ * whose session went before it could be sent again is cancelled, and
+ * `onStopped` hears the refusal it would have been sent again for.
+ */
+function startFetch<T>(
+  config: RequestConfig,
+  options: ApiFetchOptions | undefined,
+  onStopped?: (refusal: unknown) => void,
+): Promise<ApiResponse<T>> {
   const write = WRITE_METHODS.has(config.method);
   const csrf = write ? readCsrfCookie(document.cookie) : null;
+  let refusal: unknown = null;
   const send = (resend: boolean) => {
-    if (
-      config.signal?.aborted ||
-      (resend && write && (csrf === null || csrf !== readCsrfCookie(document.cookie)))
-    ) {
+    const givenUp = config.signal?.aborted === true;
+    const stopped = resend && write && (csrf === null || csrf !== readCsrfCookie(document.cookie));
+    if (stopped && !givenUp) onStopped?.(refusal);
+    if (givenUp || stopped) {
       return Promise.reject(failureFromRejection("caller", `${config.method} ${config.url}`));
     }
-    return sendOnce<T>(config, options, csrf);
+    options?.onSent?.();
+    return sendOnce<T>(config, options, csrf).catch((error: unknown) => {
+      refusal = error;
+      throw error;
+    });
   };
   if (options?.skipSessionRefresh === true) {
     return send(false);
   }
   return sendWithSessionRefresh(send);
+}
+
+/**
+ * Reads what a response holds: `whole` when that is the caller's answer as it
+ * is, else the text that is still to be judged as an envelope.
+ *
+ * @param stop Ends the request without its content.
+ */
+async function receive(
+  config: RequestConfig,
+  options: ApiFetchOptions | undefined,
+  response: Response,
+  stop: () => void,
+): Promise<{ whole: Blob | undefined } | { text: string }> {
+  if (response.status === 204) {
+    // A 204 endpoint is generated with a body-less T.
+    return { whole: undefined };
+  }
+  if (options?.headersOnly === true && isFileOf([PDF_TYPE], config, response)) {
+    stop();
+    return { whole: undefined };
+  }
+  if (isFileOf(options?.fileTypes ?? [], config, response)) {
+    return { whole: await response.blob() };
+  }
+  return { text: await response.text() };
 }
 
 /** Sends one request and converts the response, without any refresh or resend. */
@@ -240,15 +355,12 @@ async function sendOnce<T>(
         body: config.data instanceof FormData ? config.data : JSON.stringify(config.data),
         signal: composed.signal,
       });
-      if (response.status === 204) {
-        // A 204 endpoint is generated with a body-less T.
-        return undefined as ApiResponse<T>;
+      // Await here so cancellation and timeout during the read are normalized below.
+      const received = await receive(config, options, response, composed.stop);
+      if ("whole" in received) {
+        return received.whole as ApiResponse<T>;
       }
-      if (isImageDownload(config, response)) {
-        // Await here so cancellation and timeout during the read are normalized below.
-        return (await response.blob()) as ApiResponse<T>;
-      }
-      text = await response.text();
+      text = received.text;
     } catch {
       // The native error is dropped on purpose: its message never reaches callers.
       throw failureFromRejection(composed.reason(), request);

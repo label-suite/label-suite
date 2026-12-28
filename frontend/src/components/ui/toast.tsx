@@ -21,10 +21,11 @@ export type ToastVariant = (typeof toastVariantValues)[number];
 
 /**
  * Where the page's toast host puts the toast: the host's default spot
- * (`bottom-center`), or the bottom-right corner (`bottom-end`) for a page whose
- * spec asks for it (06-02 role settings, Q11).
+ * (`bottom-center`), the bottom-right corner (`bottom-end`) for a page whose
+ * spec asks for it (06-02 role settings, Q11), or the top centre
+ * (`top-center`) for one with its own row of buttons at the bottom (04-02).
  */
-export type ToastPlacement = "bottom-center" | "bottom-end";
+export type ToastPlacement = "bottom-center" | "bottom-end" | "top-center";
 
 /**
  * One notice as a page asks for it, before the shell gives it a key: the one

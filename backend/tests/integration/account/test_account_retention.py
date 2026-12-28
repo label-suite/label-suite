@@ -2,7 +2,7 @@
 
 Spec ``account-retention`` through ``AccountRetentionService.purge_login_sessions`` on the
 worker's sync session (``worker_session``) over the migrated test database, on both
-tiers. The service is built directly with an injected clock, policy and reference
+tiers. The service is built directly with an injected clock and policy, and handed a reference
 checker (design D9, D10); nothing is patched. Rows are written through the async
 ``account_db`` session the HTTP app shares, so the S43 refusal goes through the real
 endpoints. Every test disposes of the worker engine and checks no connection is left
@@ -31,8 +31,8 @@ from app.modules.account.service.retention import (
     AccountRetentionService,
     RetentionOutcome,
     RetentionPolicy,
-    SessionReferenceChecker,
 )
+from app.modules.account.service.session_references import SessionReferenceChecker
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
 from tests.support.browser import Browser
@@ -87,10 +87,8 @@ def _purge(
     references: SessionReferenceChecker | None = None,
 ) -> RetentionOutcome:
     with worker_session(app) as db:
-        service = AccountRetentionService(
-            db, policy=policy, references=references, clock=clock, timer=timer
-        )
-        return service.purge_login_sessions()
+        service = AccountRetentionService(db, policy=policy, clock=clock, timer=timer)
+        return service.purge_login_sessions(references or ReferencedSessions([]))
 
 
 async def _session(

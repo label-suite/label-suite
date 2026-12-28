@@ -5,15 +5,9 @@
  */
 import type { TFunction } from "i18next";
 
-import {
-  addChild,
-  addSibling,
-  moveNode,
-  removeNode,
-  updateNode,
-  type NodePath,
-  type TreeNode,
-} from "./taxonomy-tree-model";
+import type { NodePath, TreeNode } from "@/components/answer-controls/answer-settings";
+
+import { addChild, addSibling, moveNode, removeNode, updateNode } from "./taxonomy-tree-model";
 import { focusAfterDelete, keyOf, treeKeyAction } from "./taxonomy-tree-nav";
 import type { TreeRowActions } from "./taxonomy-tree-row";
 import type { TaxonomyTreeState } from "./use-taxonomy-tree";

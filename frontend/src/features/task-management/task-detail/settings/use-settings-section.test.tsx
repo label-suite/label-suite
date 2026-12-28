@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { storedDataset } from "./basic-info/basic-dataset";
+import { settingsData } from "./settings-fixtures.test-helper";
 import { settingsEditKey, pruneSettingsEdits, startSettingsEdit } from "./settings-edit-store";
 import { SETTINGS_SECTIONS, useSettingsSection } from "./use-settings-section";
 
@@ -88,16 +90,14 @@ describe("useSettingsSection", () => {
         categoryKeys: [],
         inputTypeKey: null,
         outputTypeKeys: [],
-        fieldRoles: {},
-        threadEnabled: false,
+        data: storedDataset(settingsData()),
       },
       draft: {
         name: "新名稱-CANARY",
         categoryKeys: [],
         inputTypeKey: null,
         outputTypeKeys: [],
-        fieldRoles: {},
-        threadEnabled: false,
+        data: storedDataset(settingsData()),
       },
       outcome: null,
     });

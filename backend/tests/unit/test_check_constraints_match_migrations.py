@@ -36,14 +36,20 @@ from app.modules.task.models import (
     MEMBERSHIP_STATUSES,
     AnnotationHistoryEvent,
     AnnotationRecord,
+    AnnotationReviewRevision,
+    AnnotationReviewUnit,
     MembershipStatus,
     Submission,
     Task,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
     TaskCreationRequest,
+    TaskExport,
+    TaskExportRun,
     TaskGuidelineVersion,
+    TaskItemSearchText,
     TaskMemberInvitation,
+    TaskMemberInvitationTrace,
     TaskMembership,
     TaskRun,
     TaskRunCycle,
@@ -52,6 +58,7 @@ from app.modules.task.models import (
     TaskTrialIaaResult,
     TaskTrialRound,
 )
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
 
 VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
@@ -66,12 +73,31 @@ ANNOTATION_WORK_MIGRATION = (
 )
 TRIAL_IAA_MIGRATION = VERSIONS_DIR / "20261222_0927_45b142204bb3_add_trial_iaa_result_table.py"
 EXCLUSION_MIGRATION = VERSIONS_DIR / "20261223_1010_a7d3e5f1b208_add_task_annotation_exclusion.py"
+SEARCH_TEXT_MIGRATION = VERSIONS_DIR / "20261224_1210_d1a7c4e90b35_add_item_search_text.py"
+HISTORY_MIGRATION = VERSIONS_DIR / "20261223_2230_b4e8d1c60a27_protect_annotation_history.py"
+INVITATION_EXPIRY_MIGRATION = (
+    VERSIONS_DIR / "20261224_1200_c3f1a9d07e52_add_task_invitation_expiry.py"
+)
+EXPORT_MIGRATION = VERSIONS_DIR / "20261224_1752_671e782c4693_add_task_export_tables.py"
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
+REMOVAL_MIGRATION = VERSIONS_DIR / ("20261224_1800_f4b7d2c81e63_allow_deleted_dataset_versions.py")
+REWRITTEN = {
+    "ck_dataset_version_state_allowed": "NEW_STATES",
+    "ck_dataset_version_sealed_fields_together": "NEW_FIELDS",
+}
+"""The CHECKs the removal revision writes again, and the constant that holds each text."""
+REVIEW_MIGRATION = VERSIONS_DIR / "20261224_1500_e5a8c1d74f20_add_review_units.py"
+REVIEW_TABLES = tuple(
+    model.__table__
+    for model in (AnnotationReviewUnit, AnnotationReviewDraft, AnnotationReviewRevision)
+)
+"""The three review tables; every CHECK they have is compared below."""
 DATASET_TABLES = tuple(
     model.__table__
     for model in (DatasetVersion, DatasetImportBatch, DatasetItem, DatasetItemPrivate)
 )
 """The dataset tables that have a CHECK; every one of them is compared below."""
+EXPORT_TABLES = (TaskExport.__table__, TaskExportRun.__table__)
 ANNOTATION_WORK_TABLES = tuple(
     model.__table__
     for model in (
@@ -86,7 +112,7 @@ ANNOTATION_WORK_TABLES = tuple(
         AnnotationHistoryEvent,
     )
 )
-"""The nine annotation work tables; every CHECK of theirs is compared below."""
+"""The nine annotation work tables; every CHECK the models still have is compared below."""
 
 
 def _is_check_constraint_call(node: ast.Call) -> bool:
@@ -204,6 +230,16 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             "ck_task_member_invitation_task_role_allowed",
         ),
         (
+            TaskMemberInvitationTrace.__table__,
+            INVITATION_EXPIRY_MIGRATION,
+            "ck_task_member_invitation_trace_task_role_allowed",
+        ),
+        (
+            TaskMemberInvitationTrace.__table__,
+            INVITATION_EXPIRY_MIGRATION,
+            "ck_task_member_invitation_trace_outcome_allowed",
+        ),
+        (
             TaskTrialIaaResult.__table__,
             TRIAL_IAA_MIGRATION,
             "ck_task_trial_iaa_result_result_schema_version_positive",
@@ -213,6 +249,11 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             EXCLUSION_MIGRATION,
             "ck_task_annotation_exclusion_reason_not_empty",
         ),
+        (
+            TaskItemSearchText.__table__,
+            SEARCH_TEXT_MIGRATION,
+            "ck_task_item_search_text_summary_count_pair",
+        ),
         # Sorted by name: ``Table.constraints`` is a set, and pytest-xdist workers must
         # collect the same parameters in the same order.
         *sorted(
@@ -221,10 +262,12 @@ def model_check_text(table: Table, constraint_name: str) -> str:
                 for tables, migration in (
                     (ANNOTATION_WORK_TABLES, ANNOTATION_WORK_MIGRATION),
                     (DATASET_TABLES, DATASET_MIGRATION),
+                    (EXPORT_TABLES, EXPORT_MIGRATION),
+                    (REVIEW_TABLES, REVIEW_MIGRATION),
                 )
                 for table in tables
                 for constraint in table.constraints
-                if isinstance(constraint, CheckConstraint)
+                if isinstance(constraint, CheckConstraint) and constraint.name not in REWRITTEN
             ),
             key=lambda case: case[2],
         ),
@@ -236,6 +279,21 @@ def test_the_model_check_text_equals_the_migration_text(
     assert model_check_text(table, constraint_name) == migration_check_text(
         migration, constraint_name
     )
+
+
+@pytest.mark.parametrize(("name", "constant"), REWRITTEN.items())
+def test_a_check_that_was_written_again_equals_the_later_text(name: str, constant: str) -> None:
+    tree = ast.parse(REMOVAL_MIGRATION.read_text(encoding="utf-8"))
+
+    assert model_check_text(DatasetVersion.__table__, name) == _module_level_string(tree, constant)
+
+
+def test_the_lead_time_pair_is_gone_from_the_model_and_dropped_by_a_later_revision() -> None:
+    names = {constraint.name for constraint in AnnotationHistoryEvent.__table__.constraints}
+    dropped = "ck_annotation_history_event_lead_time_pair"
+
+    assert dropped not in names
+    assert f'"{dropped}"' in HISTORY_MIGRATION.read_text(encoding="utf-8")
 
 
 def test_the_system_role_tuple_and_type_hold_the_same_values() -> None:
@@ -257,7 +315,13 @@ def test_the_dataset_tuples_and_types_hold_the_same_values() -> None:
 
 
 @pytest.mark.parametrize(
-    ("tables", "expected"), [(ANNOTATION_WORK_TABLES, 28), (DATASET_TABLES, 12)]
+    ("tables", "expected"),
+    [
+        (ANNOTATION_WORK_TABLES, 27),
+        (DATASET_TABLES, 12),
+        (EXPORT_TABLES, 13),
+        (REVIEW_TABLES, 7),
+    ],
 )
 def test_every_check_of_the_table_groups_is_compared(
     tables: tuple[Table, ...], expected: int

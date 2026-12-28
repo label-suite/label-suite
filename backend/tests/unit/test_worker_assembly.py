@@ -32,16 +32,28 @@ DAILY_NAMES = (
     "reclaim_avatar_files",
     "purge_audit_personal_data",
     "fail_overdue_iaa_jobs",
+    "assign_all_waiting_reviews",
+    "requeue_stand_in_iaa_rounds",
     "sweep_orphan_dataset_files",
+    "purge_unused_search_texts",
+    "remove_replaced_datasets",
+    "clean_up_task_exports",
 )
 """The heartbeat, the five account purges, avatar reclaim, the audit personal-data purge,
-the clean-up of overdue IAA jobs and the sweep of unused dataset files."""
+the clean-up of overdue IAA jobs, the waiting reviews, the rounds of the stand-in, the sweep of
+unused dataset files, the deletion of unused search texts and that of what replaced dataset versions
+held, and the clean-up of the exports."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
-    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-3]),
+    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-8]),
     "app.scheduler.tasks.purge_audit_personal_data",
     "app.modules.task.tasks.fail_overdue_iaa_jobs",
+    "app.modules.task.tasks.assign_all_waiting_reviews",
+    "app.modules.task.tasks.requeue_stand_in_iaa_rounds",
     "app.modules.dataset.tasks.sweep_orphan_dataset_files",
+    "app.modules.task.tasks.purge_unused_search_texts",
+    "app.modules.task.tasks.remove_replaced_datasets",
+    "app.modules.task.tasks.clean_up_task_exports",
 )
 _SCRUBBED = (
     "CORS_ALLOWED_ORIGINS",
@@ -331,3 +343,40 @@ def test_importing_the_worker_opens_no_database(tmp_path: Path, database_url: st
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ["True", "False"]
     assert not sqlite_path.parent.exists()
+
+
+_REFERENCES_PROBE = """
+import json, sys
+from app import worker
+from app.modules.account.service.session_references import load_session_references
+before = sorted(m for m in sys.modules if m.startswith("app.modules.task"))
+loaded = load_session_references(worker.celery_app)
+print(json.dumps({
+    "registered": list(worker.SESSION_REFERENCE_SOURCES),
+    "before": before,
+    "loaded": [type(source).__name__ for source in loaded.sources],
+}))
+"""
+
+
+def test_the_worker_registers_the_annotation_history_as_a_source_of_references(
+    tmp_path: Path,
+) -> None:
+    """Spec ``account-retention`` "實際執行的每日工作有登記標記歷程": every name can be loaded."""
+    base = {k: v for k, v in os.environ.items() if k not in _SCRUBBED}
+    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-c", _REFERENCES_PROBE],
+        cwd=tmp_path,
+        env={**base, "PYTHONPATH": str(BACKEND_DIR)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["registered"] == [
+        "app.modules.task.service.history_session_references:HistorySessionReferences"
+    ]
+    assert report["before"] == []
+    assert report["loaded"] == ["HistorySessionReferences"]

@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.support.browser import Browser
+from tests.support.random_text import without_random
 from tests.support.task_authz import assert_status
 from tests.support.task_create import PDF
 from tests.support.task_settings import (
@@ -123,7 +124,7 @@ async def test_the_sampling_save_never_echoes_a_key_or_value(
     assert_status(extra_item, 422, "VALIDATION_FAILED")
     for response in (extra, typed, ranged, thresholds, extra_item):
         assert CANARY not in response.text
-        assert "987654" not in response.text
+        assert "987654" not in without_random(response.text)
 
 
 async def test_the_roster_save_never_echoes_a_key_or_membership(

@@ -4,8 +4,9 @@
  * order, member management only for a project leader, arrows that move and
  * switch, and a skeleton of the same height before the roles are known.
  */
-import { cleanup, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
@@ -84,18 +85,27 @@ describe("TaskDetailTabs", () => {
     expect(onSelect).toHaveBeenCalledWith("settings");
   });
 
-  it("keeps focus on the tab switched to when the shell draws the page anew", async () => {
-    // The workspace shell remounts the page on every in-tab address change.
+  it("keeps focus on the tab switched to, in the same row", async () => {
+    function Row() {
+      const [tab, setTab] = useState<TaskDetailTab>("overview");
+      return (
+        <TaskDetailTabs
+          roles={["project_leader"]}
+          tab={tab}
+          onSelect={setTab}
+          hrefFor={(value) => `/task-management/task-detail?task_id=T&tab=${value}`}
+        />
+      );
+    }
     const user = userEvent.setup();
-    const first = renderTabs(["project_leader"]);
+    renderInRouter(<Row />);
+    const settings = screen.getByRole("tab", { name: "設定" });
     screen.getByRole("tab", { name: "概覽" }).focus();
     await user.keyboard("{ArrowRight}");
-    expect(first).toHaveBeenLastCalledWith("settings");
-    cleanup();
 
-    renderTabs(["project_leader"], "settings");
-
-    expect(screen.getByRole("tab", { name: "設定" })).toHaveFocus();
+    expect(settings).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "設定" })).toBe(settings);
+    expect(settings).toHaveFocus();
   });
 
   it("does not take focus on a mount that no switch asked for", () => {

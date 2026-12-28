@@ -17,6 +17,7 @@ from starlette.responses import Response
 from app.core.cookies import (
     ACCESS_COOKIE,
     CSRF_COOKIE,
+    ENDED_SESSION_GRACE,
     OIDC_FLOW_COOKIE,
     OIDC_FLOW_MAX_AGE,
     REFRESH_COOKIE,
@@ -98,11 +99,18 @@ def test_only_the_csrf_cookie_is_readable_by_scripts(name: str, http_only: bool)
     assert ("httponly" in attributes) is http_only
 
 
-@pytest.mark.parametrize("name", [ACCESS_COOKIE, REFRESH_COOKIE, CSRF_COOKIE])
-def test_session_cookies_live_until_the_refresh_token_expires(name: str) -> None:
+@pytest.mark.parametrize("name", [ACCESS_COOKIE, CSRF_COOKIE])
+def test_the_access_and_csrf_cookies_live_until_the_session_ends(name: str) -> None:
     _, attributes = _set_session(NOW + timedelta(days=7, seconds=30))[name]
 
     assert attributes["max-age"] == str(7 * 24 * 3600 + 30)
+
+
+def test_the_refresh_cookie_outlives_the_session_by_thirty_days() -> None:
+    _, attributes = _set_session(NOW + timedelta(days=7, seconds=30))[REFRESH_COOKIE]
+
+    assert ENDED_SESSION_GRACE == timedelta(days=30)
+    assert attributes["max-age"] == str(37 * 24 * 3600 + 30)
 
 
 def test_an_expiry_in_the_past_gives_max_age_zero() -> None:

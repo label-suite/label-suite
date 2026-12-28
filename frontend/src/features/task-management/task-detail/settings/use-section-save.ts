@@ -42,20 +42,24 @@ const SAVED_KEYS: Readonly<Record<SettingsSection, string>> = {
   review: "settings.review.saved",
 };
 
-/** Applies a save's result for `section`; returns what the section still has to do. */
+/**
+ * Applies a save's result for `section`; returns what the section still has to
+ * do. A `note` about a save that succeeded turns its notice into a warning.
+ */
 export function useSectionSave(
   section: SettingsSection,
-): (result: SaveResult<TaskSettingsDetailData>) => SectionSaveOutcome {
+): (result: SaveResult<TaskSettingsDetailData>, note?: string | null) => SectionSaveOutcome {
   const { t } = useTranslation("taskDetail");
   const { editKey, notify, onAccessLoss } = useSettingsContext();
 
-  return (result) => {
+  return (result, note = null) => {
     if (result.ok) {
       discardSettingsEdit(editKey);
       requestSettingsFocus(editButtonId(section));
       notify({
-        variant: "success",
+        variant: note === null ? "success" : "warning",
         message: t(SAVED_KEYS[section]),
+        ...(note === null ? {} : { description: note }),
         placement: PLACEMENT,
       });
       return { kind: "done" };

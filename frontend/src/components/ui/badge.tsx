@@ -34,6 +34,12 @@ const variantClasses = {
   official: "border-official-run-border bg-official-run-bg text-official-run",
 } satisfies Record<BadgeVariant, string>;
 
+/**
+ * The small radius the task badges (status, annotation stage, output type
+ * tags) use instead of the pill (prototype task-list.html `.badge`).
+ */
+export const TASK_BADGE_SHAPE = "rounded-(--radius-sm)";
+
 export const badgeVariants = cva(
   "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border px-2 py-0.5 text-(length:--text-label) font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3",
   {

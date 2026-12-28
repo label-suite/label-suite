@@ -56,6 +56,11 @@ test("the public avatar endpoint accepts 5 MiB, preserves the PNG, and enforces 
     throw new Error("Expected a version URL for the current account's avatar.");
   }
   const download = await request.get(version);
+  // The backend sets nosniff on the file as well; the entry's own line is the only one sent.
+  const nosniff = download
+    .headersArray()
+    .filter(({ name }) => name.toLowerCase() === "x-content-type-options");
+  expect(nosniff.map(({ value }) => value)).toEqual(["nosniff"]);
   expect(download.status()).toBe(200);
   expect(download.headers()["content-type"]).toBe("image/png");
   const bytes = await download.body();

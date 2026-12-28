@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import logging
 import uuid
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -32,9 +33,17 @@ from app.modules.task.iaa_calculation import (
 )
 from app.modules.task.repository import AsyncIaaJobRepository, IaaJobValues
 
-__all__ = ["IaaDispatchStatus", "IaaScheduleService"]
+__all__ = [
+    "DATABASE_ERRORS",
+    "IaaDispatchStatus",
+    "IaaScheduleService",
+    "job_message",
+    "log_queued",
+    "log_unqueued",
+    "new_job",
+]
 
-_DATABASE_ERRORS = (SQLAlchemyError, OSError, TimeoutError)
+DATABASE_ERRORS = (SQLAlchemyError, OSError, TimeoutError)
 """What an unusable database raises; a refused connection is a driver's ``OSError``."""
 
 _log = logging.getLogger(IAA_LOGGER_NAME)
@@ -57,6 +66,47 @@ def _digest(trial_round: IaaRound, attempt: int) -> str:
         attempt,
     )
     return hashlib.sha256("|".join(map(str, parts)).encode()).hexdigest()
+
+
+def new_job(
+    trial_round: IaaRound, membership_id: uuid.UUID, attempt: int, at: datetime
+) -> IaaJobValues:
+    """Return the round's job number ``attempt``, triggered by the member at that time."""
+    return IaaJobValues(
+        round=trial_round,
+        membership_id=membership_id,
+        idempotency_key=attempt_key(attempt),
+        request_digest=_digest(trial_round, attempt),
+        created_at=at,
+    )
+
+
+def job_message(submission_id: uuid.UUID) -> dict[str, Any]:
+    """Return how a job is sent: its id alone, under its own id, to the ``scoring`` queue."""
+    job_id = str(submission_id)
+    return {"args": (job_id,), "task_id": job_id, "queue": QUEUE_SCORING}
+
+
+def log_queued(submission_id: uuid.UUID) -> None:
+    """Write the line of a job the queue took."""
+    _log.info("iaaJob=%s outcome=queued", submission_id)
+
+
+def log_unqueued(submission_id: uuid.UUID, cause: Exception, unwritten: Exception | None) -> None:
+    """Write the line of a job the queue did not take.
+
+    Args:
+        submission_id: The job.
+        cause: What the queue raised.
+        unwritten: What the database raised when the job could not be failed either.
+    """
+    _log.log(
+        logging.WARNING if unwritten is None else logging.ERROR,
+        "iaaJob=%s outcome=queue_unavailable reason=%s excType=%s",
+        submission_id,
+        QUEUE_UNAVAILABLE if unwritten is None else NOT_RECORDED,
+        exc_type_name(unwritten or cause),
+    )
 
 
 class IaaScheduleService:
@@ -142,9 +192,8 @@ class IaaScheduleService:
         """
         if not ticket.created:
             return IaaDispatchStatus.ALREADY_REQUESTED
-        job_id = str(ticket.submission_id)
         task = self._celery.tasks[COMPUTE_ROUND_IAA_TASK]
-        options: dict[str, Any] = {"args": (job_id,), "task_id": job_id, "queue": QUEUE_SCORING}
+        options = job_message(ticket.submission_id)
         try:
             if self._celery.conf.task_always_eager:
                 # The eager task blocks on the database; keep it off the event loop.
@@ -154,35 +203,21 @@ class IaaScheduleService:
         except QUEUE_ERRORS as error:
             await self._fail_unqueued(ticket.submission_id, error)
             return IaaDispatchStatus.QUEUE_UNAVAILABLE
-        _log.info("iaaJob=%s outcome=queued", job_id)
+        log_queued(ticket.submission_id)
         return IaaDispatchStatus.QUEUED
 
     async def _add_job(
         self, trial_round: IaaRound, membership_id: uuid.UUID, *, attempt: int
     ) -> IaaTicket:
-        return await self._jobs.add_job(
-            IaaJobValues(
-                round=trial_round,
-                membership_id=membership_id,
-                idempotency_key=attempt_key(attempt),
-                request_digest=_digest(trial_round, attempt),
-                created_at=self._clock(),
-            )
-        )
+        return await self._jobs.add_job(new_job(trial_round, membership_id, attempt, self._clock()))
 
     async def _fail_unqueued(self, submission_id: uuid.UUID, cause: Exception) -> None:
         """Fail a job no worker has taken; a job already running did reach the queue."""
-        level, reason, error = logging.WARNING, QUEUE_UNAVAILABLE, cause
+        unwritten: Exception | None = None
         try:
             await self._jobs.fail_job(submission_id, ("pending",), QUEUE_UNAVAILABLE, self._clock())
             await self._db.commit()
-        except _DATABASE_ERRORS as unwritten:
+        except DATABASE_ERRORS as error:
             await self._db.rollback()
-            level, reason, error = logging.ERROR, NOT_RECORDED, unwritten
-        _log.log(
-            level,
-            "iaaJob=%s outcome=queue_unavailable reason=%s excType=%s",
-            submission_id,
-            reason,
-            exc_type_name(error),
-        )
+            unwritten = error
+        log_unqueued(submission_id, cause, unwritten)

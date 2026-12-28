@@ -1,6 +1,6 @@
 /**
- * The sign-in page accepts the task invitation of the mail's link
- * (`/account/login?taskInvitation=…`; task-members-settings design D10, spec
+ * The task invitation of the mail's link is accepted after the sign-in
+ * (`/account/login?taskInvitation=…`; invitation-expiry system-design, spec
  * account-login 「帶任務邀請參數的登入成功後先送出接受邀請」, auth-guard
  * 「已登入的人不會看到只給未登入的人的頁面」), through the real router and
  * guards. MSW only drives the screens; whether the invitation is really
@@ -12,6 +12,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dismissToast } from "@/features/app-shell";
+import { dropTaskInvitation } from "@/features/auth";
 import { TEST_API_BASE_URL, errorBody } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import {
@@ -58,7 +59,7 @@ function acceptAnswering(status: 200 | 500): void {
             success: true,
             code: "OK",
             message: "Success",
-            data: { accepted: true },
+            data: { accepted: true, linkInvalid: false },
             timestamp: "2026-12-17T08:00:00.000Z",
             traceId: "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d",
           })
@@ -101,6 +102,7 @@ afterEach(() => {
   router?.dispose();
   router = undefined;
   window.history.replaceState(null, "", "/");
+  dropTaskInvitation();
   window.sessionStorage.clear();
 });
 
@@ -112,11 +114,9 @@ describe("帶任務邀請參數的登入成功後先送出接受邀請", () => {
 
     await signIn();
 
-    await waitFor(() => {
-      expect(url(current)).toBe(LANDING);
-    });
-    expect(accepted).toEqual([{ token: "abc123" }]);
     expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(url(current)).toBe(LANDING);
+    expect(accepted).toEqual([{ token: "abc123" }]);
   });
 
   it("sends nothing and keeps the parameter when the sign-in fails", async () => {
@@ -141,11 +141,9 @@ describe("帶任務邀請參數的登入成功後先送出接受邀請", () => {
 
     await signIn();
 
-    await waitFor(() => {
-      expect(url(current)).toBe(LANDING);
-    });
-    expect(accepted).toHaveLength(1);
     expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(url(current)).toBe(LANDING);
+    expect(accepted).toHaveLength(1);
     expect(screen.queryByText(/邀請/)).toBeNull();
   });
 
@@ -179,18 +177,16 @@ describe("帶任務邀請參數的登入成功後先送出接受邀請", () => {
 });
 
 describe("已登入的人不會看到只給未登入的人的頁面", () => {
-  it("accepts first, then goes to the dashboard without drawing the sign-in card", async () => {
+  it("accepts once, then draws the dashboard without drawing the sign-in card", async () => {
     acceptAnswering(200);
     server.use(signedInHandler(SPEC_MEMBER));
 
     const current = openAt(LINK);
 
-    await waitFor(() => {
-      expect(url(current)).toBe(LANDING);
-    });
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(url(current)).toBe(LANDING);
     expect(accepted).toEqual([{ token: "abc123" }]);
     expect(screen.queryByRole("region", { name: "登入" })).toBeNull();
-    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
   });
 
   it.each([

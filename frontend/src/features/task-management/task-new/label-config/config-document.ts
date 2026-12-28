@@ -17,7 +17,7 @@
  */
 import { stringify } from "yaml";
 
-import { normalizeLoadedSettings, type OutputSettingsValue } from "./output-config";
+import { normalizeLoadedSettings, turnedOff, type OutputSettingsValue } from "./output-config";
 import { parseConfigText } from "./config-text";
 import type { TaskConfigCatalog } from "./validate-task-config";
 
@@ -144,6 +144,31 @@ export function normalizeConfigDocument(document: unknown, catalog: TaskConfigCa
     return { ...structuredClone(item), config: normalizeLoadedSettings(declaration, item.config) };
   });
   return { ...structuredClone(document), outputs };
+}
+
+/**
+ * The output types of `outputTypeKeys`, in that order, whose settings in
+ * `document` turn off a switch the platform keeps on (spec 03-02 S274). Reads
+ * the document as parsed: after `normalizeConfigDocument` they are all on.
+ */
+export function keptOnTypes(
+  document: unknown,
+  outputTypeKeys: readonly string[],
+  catalog: TaskConfigCatalog,
+): string[] {
+  const outputs: unknown[] =
+    isRecord(document) && Array.isArray(document.outputs) ? document.outputs : [];
+  return outputTypeKeys.filter((key) => {
+    const declaration = declarationOf(catalog, key);
+    return outputs.some(
+      (item) =>
+        declaration !== undefined &&
+        isRecord(item) &&
+        item.type === key &&
+        isRecord(item.config) &&
+        turnedOff(declaration, item.config).length > 0,
+    );
+  });
 }
 
 /**

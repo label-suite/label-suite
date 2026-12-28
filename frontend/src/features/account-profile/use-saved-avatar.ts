@@ -3,6 +3,9 @@ import {
   useGetCurrentProfileAvatar,
 } from "@/api/generated/label-suite";
 
+/** What the profile picture may be (spec frontend-api-client). */
+const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 /** The account prefix lets the shell drop every private version at sign-out or account change. */
 export function avatarOwnerKey(owner: string) {
   return [...getGetCurrentProfileAvatarQueryKey(), owner];
@@ -23,6 +26,7 @@ export function useSavedAvatar(owner: string | undefined, url: string | null | u
         staleTime: Infinity,
         gcTime: 0,
       },
+      request: { fileTypes: PICTURE_TYPES },
     },
   );
   return owner && version ? query.data : undefined;

@@ -41,8 +41,11 @@ export {
   type OpenOutcome,
 } from "./workspace-tabs/open-tab";
 export {
+  ownsEntry,
+  pageStays,
   reconcileLocation,
   type NavigationKind,
+  type PageStaysInput,
   type ReconcileInput,
   type ReconcileResult,
   type TabNotice,
@@ -138,6 +141,8 @@ export { useShellViewport } from "./use-shell-viewport";
 export {
   dismissToast,
   showToast,
+  useNoticePlacement,
+  useNoticesAt,
   useToast,
   type ToastEntry,
   type ToastRequest,

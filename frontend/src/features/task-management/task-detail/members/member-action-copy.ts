@@ -5,7 +5,8 @@
  * their values from the role, the action, the impact check and the stored
  * minimum annotators; the dialog translates them. A count of 0 leaves out
  * the 「{n} 筆…」 sentence; removing a reviewer with nothing pending says the
- * roster consequence on its own.
+ * roster consequence on its own. Removing an invitation has a sentence of its
+ * own ({@link invitationRemovalCopy}).
  */
 import type {
   TaskMemberDataTaskRole,
@@ -110,5 +111,30 @@ export function memberActionCopy(input: MemberActionCopyInput): MemberActionCopy
     body: bodyOf(input),
     warnings: warningsOf(input),
     confirm: line(input.action),
+  };
+}
+
+/** What the copy of removing an invitation is built from. */
+export interface InvitationRemovalCopyInput {
+  /** The invited address, which is also the row's name. */
+  email: string;
+  /** The role's name in the interface language, for the title. */
+  roleName: string;
+  /** The role as the sentence writes it: lower case in English. */
+  roleInSentence: string;
+}
+
+/**
+ * The confirmation of removing an invitation nobody has accepted, expired or
+ * not (spec 03-03 §移除與停用的後果 第 9 條): an invitation holds no work, so
+ * nothing is said about work or about too few people.
+ */
+export function invitationRemovalCopy(input: InvitationRemovalCopyInput): MemberActionCopy {
+  const { email, roleName, roleInSentence } = input;
+  return {
+    title: line("removeTitle", { name: email, role: roleName }),
+    body: [line("invitation", { email, role: roleInSentence })],
+    warnings: [],
+    confirm: line("remove"),
   };
 }

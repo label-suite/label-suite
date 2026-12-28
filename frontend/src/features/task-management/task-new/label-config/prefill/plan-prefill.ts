@@ -10,6 +10,10 @@
  * - A matched column with data errors blocks that type's prefill; the errors
  *   carry the row, the column and the type. A column mixing flat labels and
  *   paths is matched by the type that takes either.
+ * - A matched column with a record without a value (in any file) still seeds
+ *   the settings, but prefills nothing and lists no error; with a data error
+ *   too it seeds nothing either (spec 03-02 第 14, 15 條, Q52). Matching comes
+ *   first: such a column keeps its place, and no other column takes it.
  * - Seeding follows the shape and the seeded field's kind only (Hard Rule 5).
  *   The seeded whole config is checked with `validateTaskConfig`; any problem
  *   and nothing is applied (`outputSettings` is null).
@@ -51,9 +55,9 @@ export interface PrefillPlan {
   seeded: [string, string][];
   /** Each matched type and its column, in the chosen order. */
   sources: [string, string][];
-  /** The preview's first-record value of each matched, unblocked type. */
+  /** The preview's first-record value of each matched, unblocked type whose column is complete. */
   firstValues: [string, PrefillValue | null][];
-  /** The selection counts of each matched, unblocked type that builds a tree. */
+  /** The selection counts of each of those types that builds a tree. */
   selectionCounts: [string, number[]][];
   /** The data errors, in row order. */
   errors: PrefillDataError[];
@@ -128,11 +132,13 @@ export function selectionOverflow(
  * @param merged the merged summaries of every file
  * @param draft the draft's current config, which the plan never changes
  * @param catalog the declarations of the creation options
+ * @param completeColumns the columns every record of every file has a value in
  */
 export function planPrefill(
   merged: MergedPrefill,
   draft: ConfigDraft,
   catalog: TaskConfigCatalog,
+  completeColumns: ReadonlySet<string>,
 ): PrefillPlan {
   const chosen = draft.outputTypeKeys.flatMap((key): [string, TaskOutputSettings][] => {
     const declaration = Object.hasOwn(catalog.declarations, key)
@@ -157,14 +163,16 @@ export function planPrefill(
     const declaration = catalog.declarations[key];
     if (column === undefined || declaration === undefined) continue;
     plan.sources.push([key, name]);
+    const complete = completeColumns.has(name);
     if (column.errors.length > 0) {
-      plan.errors.push(
-        ...column.errors.map((item) => ({ ...item, column: name, outputType: key })),
-      );
+      const errors = complete ? column.errors : [];
+      plan.errors.push(...errors.map((item) => ({ ...item, column: name, outputType: key })));
       continue;
     }
-    plan.firstValues.push([key, firstValues.get(name) ?? null]);
-    if (LIST_SHAPES.has(column.shape)) plan.selectionCounts.push([key, column.selectionCounts]);
+    if (complete) {
+      plan.firstValues.push([key, firstValues.get(name) ?? null]);
+      if (LIST_SHAPES.has(column.shape)) plan.selectionCounts.push([key, column.selectionCounts]);
+    }
     const seed = seedValue(declaration, column);
     const current = settings[key];
     if (seed === null || current === undefined) continue;

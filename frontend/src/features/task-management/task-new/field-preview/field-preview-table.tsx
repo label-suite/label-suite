@@ -30,10 +30,19 @@ export interface FieldPreviewTableProps {
   onRoleChange: (column: string, role: FieldRole) => void;
   /** The id of the heading that names the table. */
   labelledBy: string;
+  /** The first role select's id, for a page that moves focus to it. */
+  firstRoleId?: string;
 }
 
 function isFieldRole(value: string): value is FieldRole {
   return fieldRoleValues.some((role) => role === value);
+}
+
+/** Writes a cell in one line: an array by its length, anything else as its text. */
+function useCellSummary(): (cell: PreviewCell) => string {
+  const { t } = useTranslation("taskNew");
+  return ({ summary }) =>
+    summary.kind === "array" ? t("fieldPreview.cell.array", { n: summary.length }) : summary.text;
 }
 
 /**
@@ -47,17 +56,18 @@ function isFieldRole(value: string): value is FieldRole {
 export function FieldPreviewTable(props: FieldPreviewTableProps) {
   const { rows, profile, roles, showFeedback, onRoleChange, labelledBy } = props;
   const { t } = useTranslation("taskNew");
-
-  const summary = (cell: PreviewCell): string =>
-    cell.summary.kind === "array"
-      ? t("fieldPreview.cell.array", { n: cell.summary.length })
-      : cell.summary.text;
+  const summary = useCellSummary();
 
   return (
-    <DataTable labelledBy={labelledBy} className="min-w-0">
+    <DataTable
+      labelledBy={labelledBy}
+      data-testid="field-preview-table"
+      className="min-w-0"
+      containerClassName="rounded-md border border-border bg-card"
+    >
       <DataTableHeader>
         <DataTableRow>
-          {profile.columns.map((column) => {
+          {profile.columns.map((column, index) => {
             const field = profile.fields.get(column);
             const role = roleOf(roles, column);
             return (
@@ -68,6 +78,7 @@ export function FieldPreviewTable(props: FieldPreviewTableProps) {
                     {t(`fieldPreview.types.${field?.type ?? "empty"}`)}
                   </Badge>
                   <NativeSelect
+                    id={index === 0 ? props.firstRoleId : undefined}
                     size="sm"
                     // The prototype's 120 px: a narrow screen scrolls the table
                     // instead of squeezing the select to a dash.

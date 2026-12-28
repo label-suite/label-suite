@@ -1,6 +1,7 @@
 """The two copies of the status and stage labels stay word for word with spec 03-01 Q31.
 
-The frontend shows the labels from ``taskList.json``; the backend keeps its own copy in
+The frontend shows the statuses and a draft's "no list yet" from ``taskList.json`` and the two
+stages from ``common.json``, where every page shares them; the backend keeps its own copy in
 ``app/modules/task/statuses.py`` only to match list keywords (task-list design 決策 6,
 clarification P4). Both must equal the Q31 table, written out below, for the five
 statuses, the two annotation stages and a draft's "no list yet".
@@ -46,11 +47,15 @@ Q31: dict[str, dict[str, dict[str, str]]] = {
 """Spec 03-01 Q31, rows 標記階段 and 狀態; ``none`` is what a draft shows (未建立清單)."""
 
 
-def _frontend(locale: str) -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(
-        (LOCALES_DIR / locale / "taskList.json").read_text(encoding="utf-8")
-    )
+def _messages(locale: str, file: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((LOCALES_DIR / locale / file).read_text(encoding="utf-8"))
     return data
+
+
+def _frontend(locale: str) -> dict[str, dict[str, str]]:
+    listed = _messages(locale, "taskList.json")
+    shared = _messages(locale, "common.json")
+    return {"statuses": listed["statuses"], "stages": {**shared["runStage"], **listed["stages"]}}
 
 
 def _backend(locale: str) -> dict[str, dict[str, str]]:
@@ -63,10 +68,7 @@ def _backend(locale: str) -> dict[str, dict[str, str]]:
 
 @pytest.mark.parametrize("locale", ["zh-TW", "en"])
 def test_the_frontend_labels_equal_spec_q31(locale: str) -> None:
-    frontend = _frontend(locale)
-
-    assert frontend["statuses"] == Q31[locale]["statuses"]
-    assert frontend["stages"] == Q31[locale]["stages"]
+    assert _frontend(locale) == Q31[locale]
 
 
 @pytest.mark.parametrize("locale", ["zh-TW", "en"])
@@ -76,6 +78,4 @@ def test_the_backend_labels_equal_spec_q31(locale: str) -> None:
 
 @pytest.mark.parametrize("locale", ["zh-TW", "en"])
 def test_the_two_copies_are_the_same(locale: str) -> None:
-    frontend = _frontend(locale)
-
-    assert {"statuses": frontend["statuses"], "stages": frontend["stages"]} == _backend(locale)
+    assert _frontend(locale) == _backend(locale)

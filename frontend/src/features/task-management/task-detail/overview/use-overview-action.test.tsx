@@ -243,7 +243,7 @@ describe("what is read again", () => {
 });
 
 describe("a 401", () => {
-  it("asks for the session first and reads nothing for one that is over", async () => {
+  it("reads nothing for a session that is over, and does not ask for it: the HTTP boundary has", async () => {
     const view = await setup(waitingOverview());
     view.client.setQueryData(getGetCurrentSessionQueryKey(), { kind: "signedOut" });
 
@@ -253,7 +253,7 @@ describe("a 401", () => {
 
     expect(result).toEqual({ ok: false, failure: { kind: "accessLoss" }, overview: null });
     expect(view.requests()).toEqual([0, 1]);
-    expect(view.invalidated()).toEqual([getGetCurrentSessionQueryKey()[0]]);
+    expect(view.invalidated()).toEqual([]);
   });
 
   it("with a session that is still valid is a failure that can be tried again", async () => {

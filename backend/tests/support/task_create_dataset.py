@@ -24,6 +24,8 @@ from tests.support.browser import Browser
 from tests.support.task_create import (
     FilePart,
     assert_nothing_written,
+    dataset_fields,
+    dataset_parts,
     payload,
     send_create,
 )
@@ -49,37 +51,6 @@ def plain_file(rows: int = 3, **changes: Any) -> SourceFile:
     """Return a file of ``rows`` records with one public column, ``text``."""
     records = [{"text": f"text {row}"} for row in range(1, rows + 1)]
     return source_file(records, **{"public": ["text"], **changes})
-
-
-def dataset_fields(files: Sequence[SourceFile]) -> dict[str, Any]:
-    """Return ``payload.dataset`` for ``files``."""
-    declared: list[dict[str, Any]] = []
-    documents = 0
-    for file in files:
-        index = None
-        if file.evidence is not None:
-            index, documents = documents, documents + 1
-        declared.append(
-            {
-                "classification": {
-                    kind: list(names) for kind, names in file.classification.kinds()
-                },
-                "review": {
-                    "outcome": file.review.outcome,
-                    "basis": file.review.basis,
-                    "evidenceIndex": index,
-                },
-            }
-        )
-    return {"files": declared}
-
-
-def dataset_parts(files: Sequence[SourceFile]) -> list[FilePart]:
-    """Return the file parts of ``files``: the sources, then the supporting documents."""
-    parts: list[FilePart] = [("datasetFiles", file.name, file.content) for file in files]
-    return parts + [
-        ("reviewEvidence", *file.evidence) for file in files if file.evidence is not None
-    ]
 
 
 async def send_dataset(

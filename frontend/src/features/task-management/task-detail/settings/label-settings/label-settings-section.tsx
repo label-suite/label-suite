@@ -9,6 +9,7 @@ import { useSectionEditor } from "../use-section-editor";
 import { LabelSettingsEditor } from "./label-settings-editor";
 import { labelConfigText, labelValuesOf } from "./label-settings-form";
 import { LabelSettingsView } from "./label-settings-view";
+import { useLabelPreview } from "./use-label-preview";
 import { useLabelSettingsSave } from "./use-label-settings-save";
 
 /**
@@ -24,6 +25,13 @@ export function LabelSettingsSection() {
   const editor = useSectionEditor(editKey, "labeling");
   const labels = useLabelSettingsSave();
   const edit = editor.edit?.section === "labeling" ? editor.edit : null;
+
+  const preview = useLabelPreview(
+    task.id,
+    edit !== null,
+    task.viewer.canViewDataset,
+    detail.threadFields,
+  );
 
   const start = () => {
     const catalog = taskConfigCatalog(options);
@@ -53,7 +61,7 @@ export function LabelSettingsSection() {
           access={editAccess(task.viewer, task.status, "labeling")}
           editing={edit !== null}
           saving={labels.saving}
-          canSave={edit?.outcome !== "conflict"}
+          canSave={edit === null || (edit.outcome !== "conflict" && labels.canSave(edit))}
           onEdit={start}
           onCancel={() => {
             editor.cancel(guardLeave);
@@ -73,6 +81,7 @@ export function LabelSettingsSection() {
           options={options}
           edit={edit}
           saving={labels.saving}
+          preview={preview}
           notify={notify}
           onChange={(next) => {
             updateSettingsEdit(editKey, (current) =>

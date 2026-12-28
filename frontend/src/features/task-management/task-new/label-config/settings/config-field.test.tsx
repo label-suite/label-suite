@@ -3,8 +3,12 @@
  * task-label-config 「面板的設定欄位依輸出類型的宣告產生」).
  */
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+
+import { OPTIONS_ZH } from "../../task-new-fixtures.test-helper";
 import { renderSettings } from "../label-config.test-helper";
 
 function panel(name: RegExp): HTMLElement {
@@ -55,7 +59,7 @@ describe("ConfigField", () => {
     expect(within(region).getByRole("switch", { name: "允許無法判定 (Bypass)" })).toBeChecked();
     expect(
       within(region).getByRole("switch", { name: "允許無法判定 (Bypass)" }),
-    ).toHaveAccessibleDescription("已啟用");
+    ).toHaveAccessibleDescription(/^已啟用 這種輸出類型一律允許無法判定：/);
   });
 
   it("清單新增鈕依語境改字: each list's add button says what it adds", () => {
@@ -134,5 +138,55 @@ describe("ConfigField", () => {
     expect(within(region).getByRole("button", { name: "說明：輸入區說明" })).toBeInTheDocument();
     expect(within(region).getAllByRole("switch")).toHaveLength(1);
     expect(within(region).queryByText(/參考答案/)).toBeNull();
+  });
+
+  /** The shipped options with 「允許無法判定」 kept on for exactly `fixed`. */
+  function optionsKeepingOn(fixed: string[]): TaskCreationOptionsData {
+    return {
+      ...OPTIONS_ZH,
+      categories: OPTIONS_ZH.categories.map((category) => ({
+        ...category,
+        outputTypes: category.outputTypes.map((type) => ({
+          ...type,
+          settings: {
+            ...type.settings,
+            fields: type.settings.fields.map((field) =>
+              field.kind === "boolean" ? { ...field, alwaysOn: fixed.includes(type.key) } : field,
+            ),
+          },
+        })),
+      })),
+    };
+  }
+
+  it("固定與否只看平台的宣告: the declaration decides, not the output type", async () => {
+    const user = userEvent.setup();
+    renderSettings({
+      keys: ["single_label", "sequence_tagging"],
+      options: optionsKeepingOn(["single_label"]),
+    });
+    const single = within(panel(/單一標籤/)).getByRole("switch");
+    const sequence = within(panel(/序列標註/)).getByRole("switch");
+
+    await user.click(single);
+    await user.click(sequence);
+
+    expect(single).toBeChecked();
+    expect(within(panel(/單一標籤/)).getByText(/一律允許無法判定/)).toBeInTheDocument();
+    expect(sequence).not.toBeChecked();
+    expect(within(panel(/序列標註/)).queryByText(/一律允許無法判定/)).toBeNull();
+  });
+
+  it("reaches a switch that stays on with Tab, and keeps its reason out of its name", async () => {
+    const user = userEvent.setup();
+    renderSettings({ keys: ["relation_identification"] });
+    const toggle = screen.getByRole("switch");
+
+    await user.click(screen.getByRole("textbox", { name: "語意類型標籤" }));
+    await user.tab();
+
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAccessibleName("允許無法判定 (Bypass)");
+    expect(screen.getByText(/一律允許無法判定/).closest("label")).toBeNull();
   });
 });

@@ -144,7 +144,8 @@ def _option(
         kind=kind,
         item_count=facts.sampling_value if kind == "dry_run" else facts.pool,
         revision_notes_required=later_round,
-        arbiter_missing=facts.arbiters == 0,
+        arbiter_missing=not facts.arbiter_listed,
+        unselected_reviewer_count=facts.unselected_reviewers,
         can_publish=all(condition.met for condition in listed),
         conditions=[
             TaskPublicationConditionData(
