@@ -992,6 +992,11 @@ jobs:
       - name: Prototype and frontend comparison browser tests
         run: node --test scripts/tests/compare-prototype-impl-browser.test.mjs
 
+      # The comparison of whole pages, on fixture pages. A real batch starts its own
+      # backend and is run by hand (prototype-comparison.mdx).
+      - name: Page comparison browser tests
+        run: node --test scripts/tests/compare-prototype-pages-browser.test.mjs
+
       # The sample task command (#1104) against a fake app, in the same Chromium.
       # Its opt-in test against a real stack is left out of CI.
       - name: Sample task browser tests
@@ -2284,6 +2289,7 @@ jobs:
             scripts/tests/ci-workflow.test.mjs \
             scripts/tests/compose-migrate.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
+            scripts/tests/compare-prototype-pages.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
             scripts/tests/sample-tasks.test.mjs
 
@@ -2333,5 +2339,6 @@ jobs:
             scripts/tests/ci-workflow.test.mjs \
             scripts/tests/compose-migrate.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
+            scripts/tests/compare-prototype-pages.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
             scripts/tests/sample-tasks.test.mjs
