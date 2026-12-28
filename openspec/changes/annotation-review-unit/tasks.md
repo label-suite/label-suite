@@ -92,7 +92,7 @@
 
 ## 8. 關卡：第一次審查
 
-- [ ] 8.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 前後端都不低於 90%；再由主 session 以 `codex exec` 審查，特別看：先送出自己的三處有沒有先看到單位或先等鎖、舊決策會不會配上新的記號、別人看不看得出他有動作、記號說不說得出次數、兩個視窗與換人、掃描的放行、宣告欄位什麼時候會讀、兩份差異比對、標記員的回應與畫面有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（D11） [@backend-developer]
+- [x] 8.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 前後端都不低於 90%；再由主 session 以 `codex exec` 審查，特別看：先送出自己的三處有沒有先看到單位或先等鎖、舊決策會不會配上新的記號、別人看不看得出他有動作、記號說不說得出次數、兩個視窗與換人、掃描的放行、宣告欄位什麼時候會讀、兩份差異比對、標記員的回應與畫面有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（D11） [@backend-developer]
 
 ## 9. E2E（依序）
 
