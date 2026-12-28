@@ -19,10 +19,6 @@
   "toolbar": {
     "search": "Search users",
     "searchPlaceholder": "Search by name or email…",
-    "roleFilter": "Filter by role",
-    "allRoles": "All Roles",
-    "statusFilter": "Filter by status",
-    "allStatuses": "All Statuses",
     "add": "Add User"
   },
   "table": {

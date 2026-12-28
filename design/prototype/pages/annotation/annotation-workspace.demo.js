@@ -53,6 +53,33 @@
     'mandy@labelsuite.io': { name: 'Iris Tsai' },
   };
   function people(profile) { return Object.assign({}, PEOPLE, profile.people); }
+  /* 李小華改成和 113450022 同名，陳怡君的帳號已刪除（工作區 `sim_state=namesakes`、標記清單 `sim_people=1`）。 */
+  var NAMESAKES = { kioleemg12: { name: '王小明' }, tony0950127: { deleted: true } };
+  /* 只寫姓名；帳號已刪除，或同一筆（`siblingIds`）還有同名的標記員時才有短碼（規格 04-02 §審核員視角的左欄 第 17 條）。
+     工作區與標記清單共用。回傳 { name, code }。 */
+  function personParts(profile, id, siblingIds, deletedWord) {
+    var everyone = people(profile);
+    var person = everyone[id];
+    if (!person) return { name: String(id), code: '' };
+    if (person.deleted) return { name: deletedWord, code: '#' + accountCode(id) };
+    var hasNamesake = siblingIds.some(function (sibling) {
+      var other = everyone[sibling];
+      return sibling !== id && other && !other.deleted && other.name === person.name;
+    });
+    return { name: person.name, code: hasNamesake ? '#' + accountCode(id) : '' };
+  }
+  /* 短碼由帳號算出來，不另外存，同一個帳號每次都相同；字母不用容易看錯的 0、1、I、L、O。 */
+  function accountCode(id) {
+    var alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    var hash = 2166136261;
+    var code = '';
+    Array.from(String(id)).forEach(function (ch) { hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0; });
+    for (var i = 0; i < 6; i += 1) {
+      hash = Math.imul(hash ^ (hash >>> 13), 1274126177) >>> 0;
+      code += alphabet[hash % alphabet.length];
+    }
+    return code;
+  }
 
   /* ── sim_state：平常走不到的畫面狀態 ──────────────────────────────
      可以用逗號疊加，例如 `sim_state=pair,prefill_skipped`；每一種只對 SIM_ROLES 寫的角色有作用。
@@ -574,7 +601,7 @@
 
     /* 同一筆有兩位同名的標記員，第三位的帳號已經刪除；要用一筆有三位標記員的任務。 */
     namesakes: function (profile) {
-      profile.people = { kioleemg12: { name: '王小明' }, tony0950127: { deleted: true } };
+      profile.people = NAMESAKES;
     },
 
     /* 標記員的原答案很長：實體與關係是整份預填再加上原文每兩個字一個實體；自由文本是很多行。 */
@@ -678,5 +705,6 @@
     return copy;
   }
 
-  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people };
+  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people,
+    personParts: personParts, NAMESAKES: NAMESAKES };
 })();

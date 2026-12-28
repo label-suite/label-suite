@@ -3513,11 +3513,12 @@ export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskR
 
 
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export const listTasks = (
@@ -3566,11 +3567,12 @@ export type ListTasksQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3584,11 +3586,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3602,11 +3605,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -3614,11 +3618,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List the tasks the caller may see, most recently updated first.
+ * List the tasks the caller may see, by default most recently updated first.
  *
  * A platform member sees the tasks they take part in; a system administrator sees every
  * task. Archived tasks are never listed. The keyword ignores case and is matched in the
  * request's language; percent signs, underscores and backslashes are plain characters.
+ * Names are ordered the same way in every language: digits, English, then Chinese by strokes.
  * @summary List Tasks
  */
 export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
@@ -8827,10 +8832,12 @@ export function useGetTaskSettingsOptions<TData = Awaited<ReturnType<typeof getT
 
 
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export const listUsers = (
@@ -8879,10 +8886,12 @@ export type ListUsersQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -8896,10 +8905,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -8913,10 +8924,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
@@ -8924,10 +8937,12 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * List every account of the platform, newest first.
+ * List the accounts of the platform, newest first unless another order is asked for.
  *
  * The keyword matches part of the name or the Email, ignoring case; percent signs,
- * underscores and backslashes are plain characters.
+ * underscores and backslashes are plain characters. Deleted accounts are listed only when
+ * their status is asked for; they have no name and no Email, so they come last in both
+ * directions of these two columns.
  * @summary List Users
  */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(

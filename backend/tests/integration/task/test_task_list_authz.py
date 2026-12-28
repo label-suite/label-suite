@@ -50,6 +50,17 @@ async def test_closing_the_cell_refuses_the_list(
     assert "Closed list" not in response.text
 
 
+async def test_who_may_not_list_is_not_told_that_the_order_is_invalid(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """Scenario: 沒有權限時先回 403."""
+    member = await sign_in(client, account_db, "a@example.com")
+    await set_cell(matrix_db, "user", VIEW, False)
+
+    assert_error(await list_tasks(member, sort="status.asc"), 403, "PERMISSION_DENIED")
+    assert_error(await list_tasks(Browser(client), sort="status.asc"), 401, "AUTH_REQUIRED")
+
+
 async def test_a_missing_cell_refuses_the_list(
     client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
 ) -> None:

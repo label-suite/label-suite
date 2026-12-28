@@ -25,6 +25,7 @@ import {
   viewDenied,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { chooseFilter, filterButton } from "@/test/list-filters";
 import { server } from "@/test/msw-server";
 import { SAMPLE_ADMIN, signedInHandler } from "@/test/session-fixtures";
 
@@ -160,7 +161,7 @@ describe("切回失權的任務列表頁籤", () => {
 
     expect(await screen.findByRole("link", { name: FIRST })).toBeVisible();
     expect(currentUrl()).toBe(`${LIST_PATH}?status=draft`);
-    expect(screen.getByRole("combobox", { name: "依狀態篩選" })).toHaveValue("draft");
+    expect(filterButton("狀態")).toHaveTextContent("草稿");
   });
 
   it("drops only the current list read on a refusal; the conditioned tab's cached read stays", async () => {
@@ -277,11 +278,10 @@ describe("系統管理員的全平台範圍也要過那一格", () => {
   });
 
   it("[03-01-S06] (2) changing a filter turns the tab into the blocked screen", async () => {
-    const user = userEvent.setup();
     const page = await onList();
     page.close();
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "依狀態篩選" }), "draft");
+    await chooseFilter("狀態", "草稿");
 
     await expectBlocked();
   });
