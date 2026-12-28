@@ -154,6 +154,15 @@ updatedAt: '2026-12-28'
 | `updateReviewDraft` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-draft` | 同上 | 同上；單位要歸他、待審、他在名冊上，否則 `409` | 同一格，用到 `E` | 只回修訂記號；不更新最後活動，也不寫歷程（**答案：無**） | 同上，`ReviewDraftService.save` |
 | `getReviewGuidelineFile` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}` | 同上 | 只收審核員 | 同一格，用到 `R` | 兩組都給；只有那一次執行釘住的版本（**答案：無**） | 同上，`ReviewGuidelineService.file` |
 
+### 審核員清單的端點（規劃中）
+
+兩個都在 `task/router/review_list.py`，都掛 `ReviewGrant`。
+
+| `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `listReviewUnits` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-units` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，而且只收審核員，其他都是 `404`；只有工作區左欄的那些單位 | `annotation.review`，格關掉 `403`；依任務角色：04 標記清單與標記工作區（審核與仲裁），審核員 `R/E`，用到 `R` | 自己也被指派標記同一筆、還沒送出時，標記結果、標記分布統計與累計耗時整組是空值；累計耗時只給單位歸他或他審過的；標記員只有姓名與短碼；不說單位歸誰、有沒有草稿；作答只有已送出的，最多 40 個字元（**答案：無**） | `task/router/review_list.py`、`ReviewListService.list` |
+| `getReviewItem` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-items/{datasetItemId}` | 同上 | 同上；那一筆沒有他的單位時 `404`；自己還沒送出那一筆時 `409` | 同上 | 同上（**答案：無**） | 同上，`ReviewListService.item` |
+
 ## 不在本表的路徑
 
 下表的路徑由 `main` 上的程式提供或掛載，但不是 `/api/v1` 的業務端點，不進 [§端點](#端點)。
@@ -179,6 +188,7 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 審核員清單的兩個端點（規劃，待實作後依程式校正）：只以審核員這個作用角色授權；自己還沒送出的那幾筆不給答案、統計與耗時（[§審核員清單的端點（規劃中）](#審核員清單的端點規劃中)） | 無 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-28 | 審核工作區的五個端點已落地並依實作校正：放行的角色、對到的 PRD 格與遮蔽和規劃相同；端點總數 87 → 92（任務模組五十三）（[§審核工作區的端點](#審核工作區的端點)） | 同日規劃列的「規劃中」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-28 | 審核工作區的五個端點（規劃，待實作後依程式校正）：只以審核員這個作用角色授權；決策草稿只有本人讀得到；自己還沒送出同一筆的人什麼都讀不到（[§審核工作區的端點](#審核工作區的端點)） | 無 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-24 | 匯出檔的下載已落地並依實作校正：併進 [§端點](#端點)，放行的角色、對到的格與遮蔽和規劃相同；補上已封存任務的專案負責人沒有匯出權限時是 `403`；端點總數 86 → 87 | 規劃中的一節 | [#769](https://github.com/label-suite/label-suite/issues/769) |
