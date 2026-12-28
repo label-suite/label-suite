@@ -225,7 +225,7 @@
       "none": "(none)",
       "separator": ", ",
       "score": "{{name}} {{value}}",
-      "span": "{{label}} “{{text}}”",
+      "span": "{{label}} “{{text}}” ",
       "type": " ({{type}})",
       "arrow": " → ",
       "quoted": "“{{text}}”"
