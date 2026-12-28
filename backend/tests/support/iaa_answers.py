@@ -167,6 +167,7 @@ async def add_answered_round(
     roles: Mapping[str, str] | None = None,
     rejoined: Mapping[str, str] | None = None,
     config: Mapping[str, Any] | None = None,
+    per_item: int = 2,
 ) -> AnsweredRound:
     """Write and commit a task whose only round is ended and answered.
 
@@ -181,6 +182,7 @@ async def add_answered_round(
         roles: The roles of its public columns; only an input ``text`` when omitted.
         rejoined: Names whose account is that of an earlier name, removed before.
         config: More keys of the stored settings.
+        per_item: How many annotators the published list gave each item to.
     """
     fragments = default_fragments(*(key for key in outputs if OUTPUT_TYPE_CATALOG.is_known(key)))
     for key, own in (settings or {}).items():
@@ -213,7 +215,9 @@ async def add_answered_round(
     )
     names = list(dict.fromkeys(name for item in answers for name in item))
     people = await _annotators(db, task_id, names, rejoined or {})
-    return await add_answers(db, task_id, leader, people, dataset.items, answers, outputs)
+    return await add_answers(
+        db, task_id, leader, people, dataset.items, answers, outputs, per_item=per_item
+    )
 
 
 async def add_answers(
@@ -224,9 +228,13 @@ async def add_answers(
     items: Sequence[uuid.UUID],
     answers: Sequence[Mapping[str, Sent]],
     outputs: Sequence[str],
+    *,
+    per_item: int = 2,
 ) -> AnsweredRound:
     """Write and commit the next round of a task, ended, with these answers to these items."""
-    row = await add_trial_round(db, task_id, item_count=len(answers), ended=True, holders=())
+    row = await add_trial_round(
+        db, task_id, item_count=len(answers), per_item=per_item, ended=True, holders=()
+    )
     own = tuple(items[: len(answers)])
     found = AnsweredRound(RoundCase(task_id, row.round_id, row.run_id, leader), own, people)
     for position, (item, sent) in enumerate(zip(own, answers, strict=True), start=1):

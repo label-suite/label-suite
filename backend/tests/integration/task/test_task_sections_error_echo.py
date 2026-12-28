@@ -95,7 +95,7 @@ async def test_the_sampling_save_never_echoes_a_key_or_value(
     extra = await send(leader, "PUT", sampling_path(task_id), {**body, CANARY: 1})
     typed = await send(leader, "PUT", sampling_path(task_id), {**body, "samplingValue": CANARY})
     ranged = await send(
-        leader, "PUT", sampling_path(task_id), {**body, "samplingValue": 987654, "minAnnotators": 1}
+        leader, "PUT", sampling_path(task_id), {**body, "samplingValue": 987654, "minAnnotators": 0}
     )
     refused_type = {"outputType": CANARY, "targetThreshold": 987654}
     thresholds = await send(
