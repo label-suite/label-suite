@@ -10,8 +10,8 @@ import { parseAction } from "../qa/browse.mjs";
 import { main } from "../qa/cli.mjs";
 import { GOLD_MARK, datasetRecords, reasonOf } from "../qa/demo-data.mjs";
 import { PEOPLE, passphraseOf, readPassphrases, redact } from "../qa/people.mjs";
-import { collect, countStatuses, renderReport, verdictOf } from "../qa/report.mjs";
-import { FAILED, PASSED, UNTESTED, runChecks, writeResults } from "../qa/runner.mjs";
+import { collect, countStatuses, renderReport, stageOutcome, verdictOf } from "../qa/report.mjs";
+import { FAILED, PASSED, UNTESTED, plainReason, runChecks, writeResults } from "../qa/runner.mjs";
 import { RefusedError, claimHome, qaSettings } from "../qa/settings.mjs";
 import { expectRefused, findMarks, marksHiddenFrom } from "../qa/stages/common.mjs";
 import { LATER_STAGES, STAGES, partId, partsOf, stageOf } from "../qa/stages/index.mjs";
@@ -105,6 +105,31 @@ describe("runChecks", () => {
   });
 });
 
+describe("plainReason", () => {
+  test("says in a sentence what the browser library says about locators", () => {
+    const wrong = `expect(locator).toHaveText(expected) failed
+Locator:  getByTestId('ws-progress-text')
+Expected: "0 / 10 已送出"
+Received: "1 / 10 已送出"`;
+    assert.match(plainReason(wrong), /應該是「0 \/ 10 已送出」，實際是「1 \/ 10 已送出」/);
+    const missing = `expect(locator).toBeVisible() failed
+Locator: getByText('請完成所有標記項目後再送出').first()
+Expected: visible
+Error: element(s) not found`;
+    assert.equal(
+      plainReason(missing),
+      "等了一段時間，畫面上沒有出現「請完成所有標記項目後再送出」。",
+    );
+    const never = `locator.click: Timeout 15000ms exceeded.
+  - waiting for getByRole('button', { name: '儲存', exact: true })`;
+    assert.equal(plainReason(never), "等了一段時間，畫面上沒有出現「儲存」。");
+  });
+
+  test("leaves what a check says itself as it is", () => {
+    assert.equal(plainReason("「停用」按得下去。"), "「停用」按得下去。");
+  });
+});
+
 describe("the report", () => {
   const render = (extra = {}) =>
     renderReport({
@@ -161,6 +186,18 @@ describe("the report", () => {
     assert.match(render(), /沒有走完/);
   });
 
+  test("only a stage whose every check passed counts as good, which its snapshot waits for", () => {
+    const [stage] = STAGES;
+    assert.deepEqual(stageOutcome(runDir, stage.key), { complete: false, passed: false });
+    passEverything();
+    assert.deepEqual(stageOutcome(runDir, stage.key), { complete: true, passed: true });
+    const [part] = stage.parts;
+    const checks = part.checks.map((each) => ({ ...each, status: PASSED, actual: "x" }));
+    checks[1] = { ...checks[1], status: FAILED };
+    writeResults(runDir, stage.key, partId(part), checks);
+    assert.deepEqual(stageOutcome(runDir, stage.key), { complete: true, passed: false });
+  });
+
   test("a failure has the steps, both sides, the clause and an issue draft nobody opened", () => {
     passEverything();
     const [stage] = STAGES;
@@ -190,6 +227,7 @@ describe("the report", () => {
     };
     const text = render({ findings: [finding] });
     assert.match(text, /SECURITY ESCALATION REQUIRED/);
+    assert.match(text, /先看標明/);
     assert.doesNotMatch(text, /SENSITIVE-DETAIL|leak\.png|\[Bug\] 單草稿/);
   });
 

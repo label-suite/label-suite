@@ -38,6 +38,15 @@ export function collect(runDir) {
   }));
 }
 
+/** Whether every part of the stage `key` was walked in this run, and every check of it passed. */
+export function stageOutcome(runDir, key) {
+  const { parts } = collect(runDir).find((stage) => stage.key === key);
+  return {
+    complete: parts.every(({ walked }) => walked),
+    passed: parts.every(({ checks }) => checks.every(({ status }) => status === PASSED)),
+  };
+}
+
 /** What the agents saw that no check looks for. */
 export function readFindings(runDir) {
   const dir = join(runDir, "findings");
@@ -75,7 +84,9 @@ export function problemsOf(stages, findings) {
 }
 
 function describeProblem(problem, index, commit) {
-  const head = `### 問題 ${String(index + 1)}：${problem.title}`;
+  // A failed check's title says what should hold; a finding's says what is wrong.
+  const title = problem.status === FAILED ? `沒有做到「${problem.title}」` : problem.title;
+  const head = `### 問題 ${String(index + 1)}：${title}`;
   const facts = [
     `- **階段與角色**：${problem.stage}，${roleName(problem.role)}`,
     `- **規格條文**：${problem.clause}`,
@@ -101,7 +112,7 @@ function describeProblem(problem, index, commit) {
   }
   const draft = [
     "## 📌 問題描述",
-    `${problem.title}：實際看到的和規格不同。`,
+    `${title}。`,
     "",
     "## 🔁 重現步驟",
     `以「${roleName(problem.role)}」操作（QA 環境，程式版本 ${commit}）：`,
@@ -127,13 +138,25 @@ function describeProblem(problem, index, commit) {
     "",
     "<details><summary>[Bug] 單草稿（還沒有開單，請維護者確認）</summary>",
     "",
-    `標題：\`[Bug] ${problem.stage}: ${problem.title}\``,
+    `標題：\`[Bug] ${problem.stage}: ${title}\``,
     "",
     "````markdown",
     draft,
     "````",
     "",
     "</details>",
+    ...(problem.detail === undefined || problem.detail === problem.actual
+      ? []
+      : [
+          "",
+          "<details><summary>檢查程式的原始訊息</summary>",
+          "",
+          "```text",
+          problem.detail,
+          "```",
+          "",
+          "</details>",
+        ]),
   ].join("\n");
 }
 
@@ -179,6 +202,12 @@ export function renderReport({ run, stages, findings, state, commit, settings, p
     "",
     "## 找到的問題",
     "",
+    ...(problems.some(({ security }) => security !== undefined)
+      ? [
+          "**這次有可能的資安問題。** 其他問題可能是同一個原因造成的，請先看標明 `SECURITY ESCALATION REQUIRED` 的那幾項，再決定要不要開單。",
+          "",
+        ]
+      : []),
     problems.length === 0
       ? "走過的範圍裡沒有找到問題。"
       : problems.map((problem, index) => describeProblem(problem, index, commit)).join("\n\n"),

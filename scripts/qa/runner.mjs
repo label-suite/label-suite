@@ -62,6 +62,33 @@ export function reasonOf(error, passphrases) {
   return redact(lines.slice(0, 8).join("\n"), passphrases).slice(0, 900);
 }
 
+/** What a locator looks for, in the words on the screen when it has any. */
+function targetOf(text) {
+  const locator = /^\s*Locator:\s*(.+)$/m.exec(text)?.[1] ?? /waiting for (.+)$/m.exec(text)?.[1];
+  if (locator === undefined) return "要找的東西";
+  const words = [...locator.matchAll(/(?:name|hasText): '([^']+)'|getByText\('([^']+)'\)/g)].map(
+    ([, named, shown]) => named ?? shown,
+  );
+  return words.length > 0 ? `「${words.at(-1)}」` : `畫面的一塊（${locator.trim()}）`;
+}
+
+/**
+ * The same reason in plain words. What a check says itself is Chinese already; what the browser
+ * library says is English and about locators, so the usual shapes of it are put into a sentence.
+ */
+export function plainReason(reason) {
+  if (!/^(expect\(|locator\.|page\.|Timeout)/.test(reason)) return reason;
+  const target = targetOf(reason);
+  const expected = /^\s*Expected(?: \w+)?:\s*"?(.*?)"?$/m.exec(reason)?.[1];
+  const received = /^\s*Received(?: \w+)?:\s*"?(.*?)"?$/m.exec(reason)?.[1];
+  if (/not found|locator\.\w+: Timeout/.test(reason))
+    return `等了一段時間，畫面上沒有出現${target}。`;
+  if (expected !== undefined && received !== undefined) {
+    return `${target}應該是「${expected}」，實際是「${received}」。`;
+  }
+  return `${target}和預期的不同。`;
+}
+
 /**
  * Carries out `checks` in order for the person of `session`.
  *
@@ -88,7 +115,8 @@ export async function runChecks({ settings, session, stage, role, runDir, checks
       record.actual = redact(actual, readPassphrases(settings));
     } catch (error) {
       record.status = FAILED;
-      record.actual = reasonOf(error, readPassphrases(settings));
+      record.detail = reasonOf(error, readPassphrases(settings));
+      record.actual = plainReason(record.detail);
       if (check.security !== undefined) record.security = check.security;
       if (check.needed === true) stopped = check.title;
     }
@@ -101,7 +129,7 @@ export async function runChecks({ settings, session, stage, role, runDir, checks
     }
     results.push(record);
     log(`${record.status}：${check.title}`);
-    if (record.status === FAILED) log(`  ${record.actual.replaceAll("\n", "\n  ")}`);
+    if (record.status === FAILED) log(`  ${record.actual}`);
     writeResults(runDir, stage, role, results);
   }
   writeResults(runDir, stage, role, results);

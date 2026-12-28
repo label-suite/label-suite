@@ -28,7 +28,7 @@ import {
   startTimeOf,
   stopServers,
 } from "./processes.mjs";
-import { writeReport } from "./report.mjs";
+import { stageOutcome, writeReport } from "./report.mjs";
 import { PASSED, runChecks, untested, writeResults } from "./runner.mjs";
 import { openSession } from "./session.mjs";
 import { RefusedError, claimHome, isQaHome, qaSettings, requireHome } from "./settings.mjs";
@@ -190,11 +190,18 @@ async function walkPart({ settings, stage, part, run, headed, log }) {
 
 const isLoopbackOrigin = (origin) => /^https?:\/\/(localhost|127\.|\[::1\])/.test(origin);
 
-/** Keeps the stage's snapshot once all of its parts have been done. */
-async function keepStage(settings, stage, log) {
-  const { done } = readState(settings);
-  if (stage.snapshot === undefined) return;
-  if (!stage.parts.every((part) => done.includes(`${stage.key}/${partId(part)}`))) return;
+/**
+ * Keeps the stage's snapshot once every check of all its parts has passed in this run. A stage
+ * with a failure is not kept, so that it never takes the place of a good one.
+ */
+async function keepStage(settings, stage, run, log) {
+  const { complete, passed } = stageOutcome(join(settings.runDir, run), stage.key);
+  if (!passed) {
+    if (complete) {
+      log(`「${stage.name}」有檢查沒有通過，所以沒有存快照「${stage.snapshot}」。`);
+    }
+    return;
+  }
   await saveSnapshot(settings, stage.snapshot);
   log(`已存快照「${stage.snapshot}」。`);
 }
@@ -297,7 +304,7 @@ const commands = {
           const passed = await walkPart({ settings, stage, part, run, headed: values.headed, log });
           good = good && passed;
         }
-        await keepStage(settings, stage, log);
+        await keepStage(settings, stage, run, log);
       }
       return good ? 0 : 1;
     });
