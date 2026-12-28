@@ -99,6 +99,7 @@ function describeProblem(problem, index, commit) {
     `- **階段與角色**：${problem.stage}，${roleName(problem.role)}`,
     `- **規格條文**：${problem.clause}`,
     `- **預期**：${problem.expected}`,
+    ...(problem.pictureNote === undefined ? [] : [`- **截圖**：${problem.pictureNote}`]),
   ];
   const picture =
     typeof problem.screenshot === "string" ? [`\n![${problem.title}](${problem.screenshot})`] : [];
@@ -260,7 +261,9 @@ export function renderReport({ run, stages, findings, state, commit, settings, p
           const hidden = check.status === FAILED && check.security !== undefined;
           const actual = hidden ? "和預期不同；細節見上面的問題" : check.actual;
           const kind = check.forbidden ? "（不該做得到）" : "";
-          const shot = check.screenshot === null || hidden ? "—" : `[看圖](${check.screenshot})`;
+          const shot =
+            check.pictureNote ??
+            (check.screenshot === null || hidden ? "—" : `[看圖](${check.screenshot})`);
           return `| ${check.status} | ${cell(check.title)}${kind} | ${cell(check.clause)} | ${cell(check.expected)} | ${cell(actual)} | ${shot} |`;
         }),
         "",

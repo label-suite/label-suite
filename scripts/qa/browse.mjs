@@ -93,7 +93,8 @@ async function act(session, action, runDir) {
 }
 
 /** What to say instead of a content the person must not be given. */
-const HIDDEN = "看到了這個角色不該拿到的內容，所以沒有顯示，也不繼續。已記成可能的資安問題。";
+const HIDDEN =
+  "看到了這個角色不該拿到的內容，所以沒有顯示、沒有留下截圖，也不繼續。已記成可能的資安問題。";
 
 /**
  * Signs in and carries the actions out. Nothing an action brought back is printed before it was
@@ -116,6 +117,10 @@ export async function browse(session, lines, runDir, log, record) {
   /** Records what was found and says so without showing it. */
   const alarm = (found) => {
     clean = false;
+    // The content can have been there before it was noticed.
+    for (const action of actions) {
+      if (action.name === "shot") rmSync(shotPath(session, action, runDir), { force: true });
+    }
     say(HIDDEN);
     record({
       title: "自己多看時，看到這個角色不該拿到的內容",
@@ -149,7 +154,6 @@ export async function browse(session, lines, runDir, log, record) {
     }
     const found = await leaks(output);
     if (found.length > 0) {
-      if (action.name === "shot") rmSync(shotPath(session, action, runDir), { force: true });
       alarm(found);
       break;
     }

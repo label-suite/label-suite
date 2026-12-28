@@ -87,6 +87,14 @@ export function findMarks(marks, answers, pageText) {
   return [...found];
 }
 
+/**
+ * Whether `text` holds a protected value itself, not only the name of its mark: every value goes on
+ * with a dash and a number after the mark, which the checks' own messages never do.
+ */
+export function holdsValue(marks, text) {
+  return marks.some((mark) => new RegExp(`${mark}-\\d`).test(text));
+}
+
 /** The whole document and the text of every field, as the person's browser holds it. */
 export async function pageText(page) {
   return page.evaluate(() => {

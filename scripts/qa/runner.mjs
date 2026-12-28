@@ -4,12 +4,12 @@
 // because an earlier one it needs failed or the stage does not exist yet, is 「未測」 with the
 // reason; nothing turns it into a pass. Results are written after every check, so a run that is
 // cut short leaves what it had.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { readPassphrases, redact } from "./people.mjs";
-import { findMarks, marksHiddenFrom } from "./stages/common.mjs";
+import { findMarks, holdsValue, marksHiddenFrom, pageText } from "./stages/common.mjs";
 
 export const PASSED = "通過";
 export const FAILED = "失敗";
@@ -24,6 +24,7 @@ export const UNTESTED = "未測";
  * @property {string} expected what should be seen
  * @property {boolean} [needed] the rest of the part makes no sense when it fails
  * @property {boolean} [forbidden] it tries something the person must not be able to do
+ * @property {boolean} [showsOwnFile] the page shows the person a file of her own, answers included
  * @property {string} [security] the area to name when it fails, instead of the details
  * @property {(session: import("./session.mjs").RoleSession, tools: object) => Promise<string>} run
  *   throws when the expectation does not hold; returns what was seen
@@ -146,6 +147,41 @@ export function plainReason(reason) {
   return `${target}和預期的不同。`;
 }
 
+/** Whether this person's page or API answers hold what she must not see; unknown counts as yes. */
+async function showsHidden(session, marks) {
+  try {
+    return findMarks(marks, await session.answers(), await pageText(session.page)).length > 0;
+  } catch {
+    return true;
+  }
+}
+
+/** Removes the picture of a record, if there is one, and says that it is missing on purpose. */
+function dropPicture(record, runDir) {
+  if (record.status === UNTESTED) return;
+  if (record.screenshot !== null) rmSync(join(runDir, record.screenshot), { force: true });
+  record.screenshot = null;
+  record.pictureNote = NO_PICTURE;
+}
+
+/**
+ * Takes the picture of a check, unless the person was given what she must not see. The page is
+ * searched before the picture and once more after it, since it can change in between.
+ *
+ * @returns {Promise<boolean>} whether such content was there, and the picture was left out
+ */
+async function takePicture(session, marks, check, record, runDir, name) {
+  if (check.showsOwnFile !== true && (await showsHidden(session, marks))) return true;
+  try {
+    await session.page.screenshot({ path: join(runDir, "shots", name) });
+    record.screenshot = `shots/${name}`;
+  } catch {
+    // A page that is gone has no picture; the check's own result stands.
+    rmSync(join(runDir, "shots", name), { force: true });
+  }
+  return check.showsOwnFile !== true && (await showsHidden(session, marks));
+}
+
 /**
  * Carries out `checks` in order for the person of `session`.
  *
@@ -156,6 +192,8 @@ export function plainReason(reason) {
 export async function runChecks({ settings, session, stage, role, runDir, checks, tools, log }) {
   const results = [];
   let stopped = null;
+  const marks = marksHiddenFrom(session.person.key);
+  let leaked = false;
   // A run that is cut short has no BOUNDARY record, which the report takes as untested; a breach
   // is written as soon as it is there.
   const write = () => {
@@ -182,24 +220,48 @@ export async function runChecks({ settings, session, stage, role, runDir, checks
       record.detail = reasonOf(error, readPassphrases(settings));
       record.actual = plainReason(record.detail);
       if (check.security !== undefined) record.security = check.security;
-      else if (findMarks(marksHiddenFrom(session.person.key), [], record.detail).length > 0) {
-        record.security = "標準答案與標記員之間的隔離";
-        record.detail = "訊息裡有這個角色不該拿到的內容，沒有記下來。";
-        record.actual = record.detail;
+      else if (findMarks(marks, [], record.detail).length > 0) {
+        record.security = ISOLATION;
+        record.detail = WITHHELD;
+        record.actual = WITHHELD;
       }
       if (check.needed === true) stopped = check.title;
     }
-    const name = `${stage}--${role}--${String(index + 1).padStart(2, "0")}-${check.id}.png`;
-    try {
-      await session.page.screenshot({ path: join(runDir, "shots", name) });
-      record.screenshot = `shots/${name}`;
-    } catch {
-      // A page that is gone has no picture; the check's own result stands.
+    // Also when the check has a security area of its own: only the name of a mark may be kept.
+    if (holdsValue(marks, `${record.actual}\n${record.detail ?? ""}`)) {
+      if (record.detail !== undefined) record.detail = WITHHELD;
+      record.actual = WITHHELD;
     }
+    if (!leaked) {
+      const name = `${stage}--${role}--${String(index + 1).padStart(2, "0")}-${check.id}.png`;
+      leaked = await takePicture(session, marks, check, record, runDir, name);
+      if (leaked) {
+        // The content can have been there before it was noticed.
+        for (const each of results) dropPicture(each, runDir);
+      }
+    }
+    if (leaked) dropPicture(record, runDir);
     results.push(record);
     log(`${record.status}：${check.title}`);
     if (record.status === FAILED) log(`  ${record.actual}`);
     write();
+  }
+  if (leaked && !results.some(({ status, security }) => status === FAILED && security)) {
+    recordFinding(
+      runDir,
+      {
+        role: session.person.key,
+        stage,
+        title: "走流程時，收到了這個角色不該拿到的內容",
+        clause: "規格 04-01 04-01-S35、04-01-S106；PRD §權限矩陣",
+        expected: "看不到標準答案，也看不到不該給這個角色的標記",
+        actual: "在畫面或 API 回應裡找到受保護內容的記號，截圖故意沒有存",
+        how: checks.flatMap(({ how }) => how),
+        screenshot: null,
+        security: ISOLATION,
+      },
+      readPassphrases(settings),
+    );
   }
   const boundary = boundaryRecord(session);
   results.push(boundary);
@@ -208,6 +270,10 @@ export async function runChecks({ settings, session, stage, role, runDir, checks
   if (boundary.status === FAILED) log(`  ${boundary.actual}`);
   return results;
 }
+
+export const NO_PICTURE = "故意沒有存截圖：畫面上可能有這個角色不該拿到的內容";
+const ISOLATION = "標準答案與標記員之間的隔離";
+const WITHHELD = "訊息裡有這個角色不該拿到的內容，沒有記下來。";
 
 /** One part's stored results, or null. */
 export function readResults(runDir, stage, role) {

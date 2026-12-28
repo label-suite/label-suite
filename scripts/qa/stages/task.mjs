@@ -95,6 +95,8 @@ const createChecks = [
     ],
     expected: "檔案讀完，「下一步」可以按",
     needed: true,
+    // The preview shows the leader the file he has just chosen himself.
+    showsOwnFile: true,
     async run({ page }) {
       await openNew(page);
       await nameField(page).fill(TASK_NAME);

@@ -1,7 +1,7 @@
 // The QA walk never calls something passed that was not carried out, reports a fault that is there,
 // and keeps passwords and security details out of the report (#1489). No browser is started.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
@@ -14,6 +14,7 @@ import { collect, countStatuses, renderReport, stageOutcome, verdictOf } from ".
 import {
   BOUNDARY,
   FAILED,
+  NO_PICTURE,
   PASSED,
   UNTESTED,
   checksOf,
@@ -44,10 +45,17 @@ beforeEach(() => {
   mkdirSync(runDir, { recursive: true });
 });
 
-/** A session whose page only takes pictures; `breaches` is how it left the environment. */
-const fakeSession = (breaches = []) => ({
+/** A session whose page takes empty pictures; `breaches` is how it left the environment. */
+const fakeSession = (breaches = [], more = {}) => ({
   person: PEOPLE[0],
-  page: { screenshot: async () => {} },
+  answers: async () => [],
+  page: {
+    evaluate: async () => more.shows?.() ?? "",
+    screenshot: async ({ path }) => {
+      more.taken?.push(path);
+      writeFileSync(path, "picture");
+    },
+  },
   breaches: () => breaches,
 });
 
@@ -142,6 +150,95 @@ describe("runChecks", () => {
     ]);
     assert.ok(record.security);
     assert.doesNotMatch(JSON.stringify(record), new RegExp(GOLD_MARK));
+  });
+
+  test("no picture is taken of what the role must not see, and none of the part stays", async () => {
+    for (const secret of [datasetRecords()[0].gold_label, reasonOf("b", 1)]) {
+      const taken = [];
+      let shown = "";
+      const session = fakeSession([], { taken, shows: () => shown });
+      const later = async () => {
+        shown = secret;
+        return "看到了";
+      };
+      const results = await walk(
+        [
+          check("before", async () => "看到了"),
+          check("leak", later),
+          check("after", async () => {
+            shown = "";
+            return "看到了";
+          }),
+        ],
+        session,
+      );
+      assert.equal(taken.length, 1, "only the picture before the content was there was taken");
+      assert.deepEqual(readdirSync(join(runDir, "shots")), []);
+      for (const each of results.slice(0, 3)) {
+        assert.equal(each.screenshot, null);
+        assert.equal(each.pictureNote, NO_PICTURE);
+      }
+      assert.ok(readFindings(runDir).at(-1).security);
+    }
+    const stored = JSON.stringify([
+      readFindings(runDir),
+      ...readdirSync(join(runDir, "results")).map((name) =>
+        readFileSync(join(runDir, "results", name), "utf8"),
+      ),
+    ]);
+    assert.doesNotMatch(stored, new RegExp(`${GOLD_MARK}-|QA-REASON-B-`));
+  });
+
+  test("content that appears while the picture is taken removes it, and an unreadable page has none", async () => {
+    let shown = "";
+    const session = fakeSession([], { shows: () => shown });
+    const take = session.page.screenshot;
+    session.page.screenshot = async (options) => {
+      await take(options);
+      shown = reasonOf("a", 2);
+    };
+    await walk([check("one", async () => "看到了")], session);
+    assert.deepEqual(readdirSync(join(runDir, "shots")), []);
+
+    const gone = fakeSession([], {
+      shows: () => {
+        throw new Error("closed");
+      },
+    });
+    const [record] = await walk([check("one", async () => "看到了")], gone);
+    assert.equal(record.screenshot, null);
+  });
+
+  test("a clean page has its picture, and so has the file a person chose herself", async () => {
+    const session = fakeSession([], { shows: () => datasetRecords()[0].gold_label });
+    const [own] = await walk([check("own", async () => "看到了", { showsOwnFile: true })], session);
+    assert.match(own.screenshot, /own\.png$/);
+    const [clean] = await walk([check("clean", async () => "看到了")]);
+    assert.match(clean.screenshot, /clean\.png$/);
+  });
+
+  test("a protected value is taken out of a security check's message and of the log too", async () => {
+    const lines = [];
+    const gold = datasetRecords()[0].gold_label;
+    const [record] = await runChecks({
+      settings,
+      session: fakeSession(),
+      stage: "accounts",
+      role: "admin",
+      runDir,
+      checks: [
+        check(
+          "secure",
+          async () => {
+            throw new Error(`Received: ${gold}`);
+          },
+          { security: "x" },
+        ),
+      ],
+      tools: {},
+      log: (line) => lines.push(line),
+    });
+    assert.ok(!JSON.stringify([record, lines]).includes(gold));
   });
 
   test("a password never reaches the stored results", async () => {
@@ -265,11 +362,13 @@ describe("the report", () => {
       actual: "看到了",
     }));
     checks[2] = { ...checks[2], status: FAILED, actual: "名單是空的", screenshot: "shots/a.png" };
+    checks[3] = { ...checks[3], screenshot: null, pictureNote: NO_PICTURE };
     writeResults(runDir, stage.key, partId(part), checks);
     const text = render();
     assert.match(text, /有問題.*1 個問題/);
     assert.match(text, /\[Bug\] 單草稿（還沒有開單/);
     assert.match(text, /名單是空的/);
+    assert.ok(text.includes(`| ${NO_PICTURE} |`));
     assert.match(text, /!\[.*\]\(shots\/a\.png\)/);
     assert.ok(text.includes(checks[2].clause) && text.includes(checks[2].how[0]));
   });
@@ -502,6 +601,14 @@ describe("looking around", () => {
     assert.ok(work.printed.includes(others));
     assert.equal((await look("reviewer", [readApi], { body: gold })).clean, false);
     assert.equal((await look("admin", [readApi], { body: others })).clean, false);
+  });
+
+  test("a picture taken earlier in the same look goes too", async () => {
+    mkdirSync(join(runDir, "shots"), { recursive: true });
+    const early = join(runDir, "shots", "browse--annotator-a--early.png");
+    writeFileSync(early, "picture");
+    await look("annotator-a", ["shot early", readApi], { body: gold });
+    assert.deepEqual(readdirSync(join(runDir, "shots")), []);
   });
 
   test("leaving the environment is recorded too", async () => {
