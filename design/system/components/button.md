@@ -121,8 +121,8 @@
 | `task-management/task-list#sim-delete-error` | 正典 `.btn-secondary` ＋ `.btn-danger`（`task-list.html:377`–`:385`） |
 | `task-management/task-new`（全部視圖） | 正典 `button.css` 的 variant |
 | `task-management/task-detail`（全部視圖） | 正典 variant ＋ `.mini-btn`（#423 起用正典，頁內不再重新定義）→ G-37 |
-| `annotation/annotation-list`（`#param-entry-nav`、`#param-view-empty`） | 任務卡的「進入」`.btn.btn-primary.slim`（`annotation-list.html:2943`，是連結，#1273）；空狀態的「回儀表板」`.btn.btn-secondary.empty-state-action`（`:2977`） |
-| `annotation/annotation-list`（`#state-default`） | `.btn.btn-primary.slim` 快速繼續（`annotation-list.html:596`，在任務資訊卡 `:579`–`:605` 裡；標記員有目標時是連結，沒有目標時用 `aria-disabled` 停用、仍可聚焦，`renderQuickEntry`，`:2437`，#1273）；自己還沒送出標記的那幾列，`.mini-btn.mini-btn-primary` 用 `aria-disabled` 停用、仍可聚焦，原因寫在下方（`buildOwnPendingAction`，`:1593`，#1303）；回儀表板用正典 `.mini-btn`，清除篩選用 `.clear-btn` → `../design-gaps.md` G-37 |
+| `annotation/annotation-list`（`#param-entry-nav`、`#param-view-empty`） | 任務卡的「進入」`.btn.btn-primary.slim`（`annotation-list.html:2966`，是連結，#1273）；空狀態的「回儀表板」`.btn.btn-secondary.empty-state-action`（`:3000`） |
+| `annotation/annotation-list`（`#state-default`） | `.btn.btn-primary.slim` 快速繼續（`annotation-list.html:596`，在任務資訊卡 `:579`–`:605` 裡；標記員有目標時是連結，沒有目標時用 `aria-disabled` 停用、仍可聚焦，`renderQuickEntry`，`:2460`，#1273）；自己還沒送出標記的那幾列，`.mini-btn.mini-btn-primary` 用 `aria-disabled` 停用、仍可聚焦，原因寫在下方（`buildOwnPendingAction`，`:1602`，#1303）；回儀表板用正典 `.mini-btn`，清除篩選用 `.clear-btn` → `../design-gaps.md` G-37 |
 | `annotation/annotation-workspace`（`#modal-guideline-gate`、`#state-review-decision`、`#state-arbitration`） | 指引閘門的確認是 `.btn.btn-cta`（`annotation-workspace.html:1337` 起）；審核三向決策是正典 `.mini-btn` 加本頁的 `mini-btn-active-*` 選中狀態，帶 `aria-pressed`（`annotation-workspace.config.js:4462`–`:4503`）→ G-37 |
 | `dataset/dataset-analysis-detail`（`#state-stats-empty`、`#param-q-state-*`、`#param-error`、`#state-quality-*`） | 載入正典 `button.css`，用 `.btn.btn-secondary.btn-sm`（空狀態的連結、重試、`.risk-action-btn`）；頁內又在 `dataset-analysis-detail.html:178`–`:184` 重寫 `.btn` → `../design-gaps.md` G-37 |
 

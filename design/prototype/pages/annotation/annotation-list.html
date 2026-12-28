@@ -983,7 +983,9 @@
       guidelineFiles: detailProfile.guidelineFiles || [],
       datasetRecords: detailProfile.datasetRecords || [],
       materializedRuns: detailProfile.materializedRuns || null,
-      people: detailProfile.people || null
+      people: detailProfile.people || null,
+      annotatorsPerSample: detailProfile.annotatorsPerSample || null,
+      minAnnotators: detailProfile.minAnnotators || null
     };
   }
 
@@ -1059,13 +1061,14 @@
 
   /* 退回草稿之後，舊一輪的審核單位不得算進目前的摘要（規格 04-01 §審核員的任務摘要 第 44 條）。 */
   var DEMO_REVIEW = new URLSearchParams(window.location.search).get('sim_review') || '';
+  var DEMO_ALL_FINALIZED = DEMO_REVIEW === 'finalized' || DEMO_REVIEW === 'half_submitted';
   function reviewSummaryOf(profile, runType) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     if (isSentBackDraft(profile)) return data.summarizeReviewStatuses([]);
     var summary = data.computeReviewSummary(profile.id, runType);
     /* PROTOTYPE-ONLY（sim_review）：3,000 個審核單位只剩 1 個待審，或目前的單位全部已定稿。 */
     if (DEMO_REVIEW === 'almost') summary = data.summarizeReviewStatuses(Array(2999).fill('finalized').concat(null));
-    if (DEMO_REVIEW === 'finalized') summary = data.summarizeReviewStatuses(Array(summary.total).fill('finalized'));
+    if (DEMO_ALL_FINALIZED) summary = data.summarizeReviewStatuses(Array(summary.total).fill('finalized'));
     return summary;
   }
 
@@ -1252,6 +1255,12 @@
         return record;
       }));
       seed.excludedSampleIds = ['not-sent-07'];
+    }
+    /* 第 1 筆少一位標記員送出，其餘的審核單位全部已定稿：還沒送齊，不算已完成。 */
+    if (DEMO_REVIEW === 'half_submitted' && records.length) {
+      var firstRows = window.LabelSuiteAnnotationWorkspaceData.REVIEWER_MOCK_ROWS[context.taskId];
+      var firstId = window.LabelSuiteAnnotationWorkspaceData.getRecordId(records[0], 0);
+      if (firstRows && firstRows[firstId]) firstRows[firstId] = firstRows[firstId].slice(0, -1);
     }
     /* 第 1 筆改成單一維度加多維度評分、四位標記員：王小明的單一維度標了無法判定，多維度的 fluency 偏差超過 1.5 個標準差（04-01-S231）。 */
     if (context.demo.tagColors && records.length) {
@@ -1872,7 +1881,7 @@
         var identity = { annotatorId: mockRow.annotator, reviewerId: context.identity.reviewerId };
         var status = data.getReviewUnitStatus(
           profile.id, context.runType, recordId, identity, profile.outputTypes) || REVIEW_UNIT_STATUS.PENDING;
-        if (DEMO_REVIEW === 'finalized') status = REVIEW_UNIT_STATUS.FINALIZED;
+        if (DEMO_ALL_FINALIZED) status = REVIEW_UNIT_STATUS.FINALIZED;
         var person = window.LabelSuiteWorkspaceDemo.personParts(profile, mockRow.annotator,
           mockRows.map(function (row) { return row.annotator; }), t('deletedAnnotator'));
         var submittedAt = data.getSampleSubmittedAt(
@@ -2268,13 +2277,25 @@
   var NOT_SUBMITTED_PAGE_SIZE = 20;
   var NOT_SUBMITTED_SHOWN = NOT_SUBMITTED_PAGE_SIZE;
 
-  /* 沒有任何標記員送出的樣本，依清單順序；標記作業全部被排除的不算（規格 04-01 第 35 條）。 */
-  function listNotSubmittedItems(context) {
-    var skipped = {};
-    buildAllReviewUnitRows(context).forEach(function (unit) { skipped[unit.recordId] = true; });
-    (window.LabelSuiteTaskDetailData.profiles[context.taskId].excludedSampleIds || [])
-      .forEach(function (sampleId) { skipped[sampleId] = true; });
-    return listRunItems(context).filter(function (runItem) { return !skipped[runItem.sampleId]; });
+  /* 送出的標記少於 `needed` 份的樣本，依清單順序；標記作業全部被排除的不算（規格 04-01 第 35 條）。 */
+  function listItemsBelow(context, needed) {
+    var submitted = {};
+    buildAllReviewUnitRows(context).forEach(function (unit) {
+      submitted[unit.recordId] = (submitted[unit.recordId] || 0) + 1;
+    });
+    var excluded = window.LabelSuiteTaskDetailData.profiles[context.taskId].excludedSampleIds || [];
+    return listRunItems(context).filter(function (runItem) {
+      return excluded.indexOf(runItem.sampleId) === -1 && (submitted[runItem.sampleId] || 0) < needed;
+    });
+  }
+
+  /* 每一筆要送出幾份標記：示範任務寫在 `annotatorsPerSample`，沒寫是三位示範標記員；
+     自己新增的任務，試標是最少標記者數，正式標記是 1。 */
+  function neededAnnotations(context) {
+    var profile = context.profile;
+    if (profile.annotatorsPerSample) return profile.annotatorsPerSample;
+    if (profile.minAnnotators) return context.runType === 'dry_run' ? profile.minAnnotators : 1;
+    return 3;
   }
 
   function renderNotSubmittedNote(context, profile) {
@@ -2287,7 +2308,7 @@
       return;
     }
 
-    var notSubmittedItems = listNotSubmittedItems(context);
+    var notSubmittedItems = listItemsBelow(context, 1);
     if (notSubmittedItems.length === 0) {
       noteEl.classList.add('hidden');
       return;
@@ -2355,13 +2376,15 @@
        quorum, modified or disputed, so only a fully finalized task counts
        as completed for a reviewer (issue singyichen/label-suite#310/singyichen/label-suite#450).
        #1273：一個審核單位都沒有不是「都定稿了」，徽章是「進行中」。
-       還有標記沒送出時也是「進行中」（規格 04-01 第 47 條，Q62）；示範資料只看得出整筆沒有人送出的。 */
+       還有標記沒送出時也是「進行中」（規格 04-01 第 47 條，Q62），
+       同一筆只送出一部分也算。覆蓋率照舊只數已經有的審核單位（第 49 條）。 */
     var stats = findAssignmentStats(profile.id, context.role);
     var ownProgress = reviewSummary
       ? null
       : annotatorProgress(profile, context.runType, context.identity, stats);
     var isCompleted = reviewSummary
-      ? reviewSummary.total > 0 && reviewSummary.unfinalized === 0 && listNotSubmittedItems(context).length === 0
+      ? reviewSummary.total > 0 && reviewSummary.unfinalized === 0 &&
+        listItemsBelow(context, neededAnnotations(context)).length === 0
       : ownProgress.allSubmitted;
 
     /* Count follows the materialized run context when the profile declares

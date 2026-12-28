@@ -1130,6 +1130,7 @@
     },
 
     T015: {
+      annotatorsPerSample: 1, /* 正式標記每筆只指派一位標記員；沒寫的示範任務是三位 */
       taskCategories: ['classification'],
       taskInputTypes: ['single_item'],
       /* issue singyichen/label-suite#868: designated arbiters are excluded from NEW review
@@ -1209,6 +1210,7 @@
     },
 
     T016: {
+      annotatorsPerSample: 1, /* 正式標記每筆只指派一位標記員；沒寫的示範任務是三位 */
       taskCategories: ['classification'],
       taskInputTypes: ['single_item'],
       reviewerIds: ['reviewer_wang', 'reviewer_li', 'reviewer_chen', 'reviewer_lin'],
