@@ -276,6 +276,22 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ## 九、重跑紀錄
 
+### 第二十次（未完成）
+
+`design/prototype/` 從 `a5804ff` 起改了 82 個檔，`docs/specs/` 改了 33 個檔，每一個視圖的 `evidence` 或規格都碰到了。量太大，[Issue #1105](https://github.com/label-suite/label-suite/issues/1105) 只比對差異、重驗第一批比對用到的兩個畫面，**沒有重新盤點，所以 `manifest.json` 仍釘在 `a5804ff`，`check-handoff-pin.mjs` 的警告也還在**。以下以 2026-12-28 併入 #1491 之後的 prototype tree `bc9befeec887` 計算，之後原型再改要重算。
+
+| 批次 | 受影響視圖 | 狀態 |
+| :--- | ---: | :--- |
+| `b1-shared-account` | 69／69 | **應重驗，還沒做**：`shared/sidebar.js` 與 `shared/issue-report.js` 改得最多；`shared/date-range-picker.js` 的選取預覽已補進元件規格 |
+| `b2-admin-dashboard-task` | 95／95 | **應重驗**：`task-list` 12 個與 `task-new` 7 個已重驗（#1105）；`report-management`、`role-settings`、`user-management`、`dashboard`、`task-detail` 共 76 個還沒做 |
+| `b3-annotation-review` | 27／27 | **應重驗，還沒做**：兩頁都大改，最近一次是 #1491 |
+| `b4-dataset-sweep` | 32／32 | **應重驗，還沒做**：`dataset-analysis-detail` 的品質分頁改寫 |
+
+重跑時已知要補的：
+
+- 新畫面 `design/prototype/pages/account/policy-consent.html` 沒有條目。
+- 參數比 `manifest.json` 多：每一頁的 `task_roles`、`sim_notifications`，有側欄的頁的 `sim_report`，列表頁的 `sort`、`sim_many`；`annotation-list` 與 `task-detail` 各多十個以上的 `sim_*`。這份清單只掃字面量，表格驅動的讀取要照 `design-handoff` 的兩步再掃一次。
+
 ### 第十九次（本版）
 
 上一版釘在 `b73ed9aa`（2026-12-16，#1089）。本次由 [Issue #1093](https://github.com/label-suite/label-suite/issues/1093) 觸發：任務詳情的原型照 #763、#764、#766 的裁定與維護者 2026-12-16 核准的畫面更新；同時併入 main 上的 #1083（回報管理的重送鈕）、#1096（logo 素材）與幾份規格修訂。**沒有移除條目或視圖；新增 15 個視圖，全在 `task-management/task-detail`**（條目 21、視圖 208 → 223）。

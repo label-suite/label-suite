@@ -243,6 +243,21 @@ test("parseMapping refuses what it cannot compare instead of skipping it", () =>
   );
 });
 
+test("each step takes its own arguments", () => {
+  const file = { name: "a.json", mimeType: "application/json", text: "[]" };
+  const parsed = (steps) =>
+    parseMapping(mapping({}, { prototype: { url: "pages/p.html", steps } })).views[0].prototype
+      .steps;
+  assert.deepEqual(parsed([{ click: "#a" }, { fill: ["#b", ""] }, { upload: ["#c", file] }]), [
+    { action: "click", selector: "#a", args: [] },
+    { action: "fill", selector: "#b", args: [""] },
+    { action: "upload", selector: "#c", args: [file] },
+  ]);
+  const wrong = [{ fill: "#b" }, { fill: ["#b"] }, { press: ["#b", "a", "b"] }, { click: ["#a"] }];
+  wrong.push({ upload: ["#c", "a.json"] }, { upload: ["#c", { ...file, path: "/etc/hosts" }] });
+  for (const step of wrong) assert.throws(() => parsed([step]), /steps\[0\]/);
+});
+
 test("path names the page the steps end on, without a query", () => {
   const side = (over) => mapping({}, { frontend: { url: "/list", ...over } });
   assert.equal(parseMapping(side({})).views[0].frontend.path, "/list");

@@ -2,7 +2,7 @@
 
 > **這個檔是生成的，不要手改。**由 `design/system/pages/` 與 `design/system/components/` 產生（`design-system-setup` 步驟 6）。
 >
-> 最近一次：交付包 commit `503bafa` 第十四次重跑後重驗（#854），「本批」欄 ✓ 是這次核對過的畫面（`b1`～`b4` 畫面自己的檔變了的八個，加上補上視圖 ID 的四個）；先前：`b16b294`（b4 重驗，#608）、#720 新增 Brand Mark、Theme Toggle ｜畫面 19 個、元件 38 個
+> 最近一次：#1105 部分重驗任務列表與新增任務（2026-12-28）；先前：交付包 commit `503bafa` 第十四次重跑後重驗（#854），「本批」欄 ✓ 是這次核對過的畫面（`b1`～`b4` 畫面自己的檔變了的八個，加上補上視圖 ID 的四個）；先前：`b16b294`（b4 重驗，#608）、#720 新增 Brand Mark、Theme Toggle ｜畫面 19 個、元件 38 個
 
 ## 畫面 → 元件
 
@@ -25,7 +25,7 @@
 | [`index`](pages/index.md) | b1 | 1 |  | — |
 | [`shared/app-shell`](pages/shared-app-shell.md) | b1 | 13 | ✓ | [App Shell（Sidebar）](components/app-shell.md) · [Brand Mark](components/brand-mark.md) · [Language Toggle](components/lang-toggle.md) · [Theme Toggle](components/theme-toggle.md) |
 | [`task-management/task-detail`](pages/task-management-task-detail.md) | b2 | 19 | ✓ | [Accordion](components/accordion.md) · [App Shell（Sidebar）](components/app-shell.md) · [Badge](components/badge.md) · [Breadcrumb](components/breadcrumb.md) · [Button](components/button.md) · [Card](components/card.md) · [Chip](components/chip.md) · [Color Dot](components/color-dot.md) · [Data Table](components/data-table.md) · [Desktop Content Tabs](components/content-tabs.md) · [Empty State](components/empty-state.md) · [List Toolbar](components/list-toolbar.md) · [Metric KPI Tile](components/metric.md) · [Modal](components/modal.md) · [Pagination](components/pagination.md) · [Skeleton](components/skeleton.md) · [Toast](components/toast.md) · [Toggle Switch](components/toggle-switch.md) · [Tooltip](components/tooltip.md) |
-| [`task-management/task-list`](pages/task-management-task-list.md) | b2 | 7 |  | [App Shell（Sidebar）](components/app-shell.md) · [Badge](components/badge.md) · [Button](components/button.md) · [Data Table](components/data-table.md) · [Empty State](components/empty-state.md) · [List Toolbar](components/list-toolbar.md) · [Modal](components/modal.md) · [Pagination](components/pagination.md) · [Toast](components/toast.md) |
+| [`task-management/task-list`](pages/task-management-task-list.md) | b2 | 12 | ✓ | [Alert Banner](components/alert-banner.md) · [App Shell（Sidebar）](components/app-shell.md) · [Badge](components/badge.md) · [Button](components/button.md) · [Data Table](components/data-table.md) · [Empty State](components/empty-state.md) · [List Toolbar](components/list-toolbar.md) · [Modal](components/modal.md) · [Pagination](components/pagination.md) · [Skeleton](components/skeleton.md) · [Toast](components/toast.md) |
 | [`task-management/task-new`](pages/task-management-task-new.md) | b2 | 7 | ✓ | [Accordion](components/accordion.md) · [App Shell（Sidebar）](components/app-shell.md) · [Button](components/button.md) · [Card](components/card.md) · [Chip](components/chip.md) · [Color Dot](components/color-dot.md) · [Empty State](components/empty-state.md) · [Input](components/input.md) · [Modal](components/modal.md) · [Step Indicator](components/step-indicator.md) · [Toast](components/toast.md) · [Toggle Switch](components/toggle-switch.md) · [Tooltip](components/tooltip.md) |
 
 合計 **160 個視圖**。
@@ -37,7 +37,7 @@
 | 元件 | b1 用到它的畫面 | b2 用到它的畫面 | b3 用到它的畫面 | b4 用到它的畫面 | 數 | 程式實作 |
 | :--- | :--- | :--- | :--- | :--- | ---: | :--- |
 | [Accordion](components/accordion.md) | `components-showcase` | `task-management/task-detail` · `task-management/task-new` | **（b3 無）** | `dataset/dataset-analysis-detail` | 4 | `frontend/src/components/ui/accordion.tsx` |
-| [Alert Banner](components/alert-banner.md) | `account/login` · `account/register` · `components-showcase` | `admin/role-settings` · `admin/user-management` | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/components/ui/alert.tsx` |
+| [Alert Banner](components/alert-banner.md) | `account/login` · `account/register` · `components-showcase` | `admin/role-settings` · `admin/user-management` · `task-management/task-list` | **（b3 無）** | **（b4 無）** | 6 | `frontend/src/components/ui/alert.tsx` |
 | [App Shell（Sidebar）](components/app-shell.md) | `account/profile` · `shared/app-shell` | `admin/role-settings` · `admin/user-management` · `dashboard/dashboard` · `task-management/task-detail` · `task-management/task-list` · `task-management/task-new` | `annotation/annotation-list` · `annotation/annotation-workspace` | `dataset/dataset-analysis-detail` · `dataset/dataset-analysis-list` | 12 | `frontend/src/components/app-shell/app-shell.tsx` |
 | [Auth Card](components/auth-card.md) | `account/forgot-password` · `account/login` · `account/register` · `account/reset-password` · `account/verify-email` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/features/auth/auth-card.tsx` |
 | [Auth Navbar](components/auth-navbar.md) | `account/forgot-password` · `account/login` · `account/register` · `account/reset-password` · `account/verify-email` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/features/auth/auth-layout.tsx` |
@@ -65,7 +65,7 @@
 | [Proto Toggle Bar](components/proto-toggle-bar.md) | `account/reset-password` · `account/verify-email` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 2 | 尚未實作 |
 | [Review Status Track](components/review-status-track.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-workspace` | **（b4 無）** | 2 | 尚未實作 |
 | [Sheet](components/sheet.md) | **（b1 無）** | `admin/role-settings` · `admin/user-management` | **（b3 無）** | **（b4 無）** | 2 | `frontend/src/components/ui/sheet.tsx` |
-| [Skeleton](components/skeleton.md) | `account/profile` · `components-showcase` | `dashboard/dashboard` · `task-management/task-detail` | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/ui/skeleton.tsx` |
+| [Skeleton](components/skeleton.md) | `account/profile` · `components-showcase` | `dashboard/dashboard` · `task-management/task-detail` · `task-management/task-list` | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/components/ui/skeleton.tsx` |
 | [Spinner](components/spinner.md) | `account/login` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/ui/button.tsx`（`loading`） |
 | [State Panel](components/state-panel.md) | `account/forgot-password` · `account/register` · `account/reset-password` · `account/verify-email` · `components-showcase` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/features/auth/state-panel.tsx` |
 | [Status Pill](components/status-pill.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-list` | **（b4 無）** | 2 | `frontend/src/components/ui/status-pill.tsx` |
