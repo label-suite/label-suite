@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 
@@ -25,6 +25,8 @@ import {
   RefusedError,
   childEnv,
   claimHome,
+  hasDevelopmentName,
+  isProgramPlace,
   isQaHome,
   qaSettings,
   requireHome,
@@ -77,6 +79,37 @@ describe("the target", () => {
     }
     const other = checkout();
     assert.throws(() => qaSettings({ QA_HOME: join(other, "backend") }, root), /開發用的資料庫/);
+  });
+
+  test("inside and outside are told apart by the rules of Windows and of POSIX", () => {
+    const D = "D:\\a\\label-suite";
+    for (const [home, expected] of [
+      ["C:\\Users\\runneradmin\\AppData\\Local\\Temp\\qa\\home", false],
+      ["D:\\a\\elsewhere", false],
+      ["D:\\a\\label-suite-2\\home", false],
+      ["\\\\server\\share\\home", false],
+      [`${D}\\.qa`, false],
+      [`${D}\\.qa\\second`, false],
+      [D, true],
+      ["d:\\A\\Label-Suite\\e2e", true],
+      [`${D}\\..qa`, true],
+      ["C:\\other\\Backend\\Data", true],
+    ]) {
+      assert.equal(isProgramPlace(home, D, win32), expected, home);
+    }
+    for (const [home, expected] of [
+      ["/tmp/home", false],
+      ["/repo/.qa", false],
+      ["/repo-2", false],
+      ["/repo", true],
+      ["/repo/e2e/x", true],
+      ["/other/backend/data/x", true],
+    ]) {
+      assert.equal(isProgramPlace(home, "/repo", posix), expected, home);
+    }
+    assert.ok(hasDevelopmentName("C:\\x\\Backend\\data\\label_suite.db", win32));
+    assert.ok(!hasDevelopmentName("C:\\x\\.qa\\data\\label_suite.db", win32));
+    assert.ok(hasDevelopmentName("/x/backend/data/label_suite.db", posix));
   });
 
   test("is refused through a symbolic link and a hard link too", posixOnly, () => {

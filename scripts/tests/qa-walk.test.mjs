@@ -479,7 +479,7 @@ describe("the stages", () => {
   test("the command and the role files name the stages, the parts and the snapshots there are", () => {
     const command = readFileSync(new URL("../../.claude/commands/qa.md", import.meta.url), "utf8");
     for (const stage of STAGES) {
-      const row = command.split("\n").find((line) => line.includes(`| \`${stage.key}\` |`));
+      const row = command.split(/\r?\n/).find((line) => line.includes(`| \`${stage.key}\` |`));
       assert.ok(row?.startsWith(`| ${stage.name} |`), stage.key);
       assert.ok(row.endsWith(`| ${stage.snapshot} |`), stage.key);
       for (const part of stage.parts) assert.ok(row.includes(`\`${partId(part)}\``), partId(part));

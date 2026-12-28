@@ -15,7 +15,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import nodePath, { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The repository root of this checkout. */
@@ -63,10 +63,13 @@ export const DATABASES = {
   },
 };
 
-/** The absolute path with every existing part resolved through symbolic links. */
+/**
+ * The absolute path with every existing part resolved through symbolic links. The native call also
+ * writes out Windows short names such as RUNNER~1, which would make one directory look like two.
+ */
 export function realTarget(path) {
   const absolute = resolve(path);
-  if (existsSync(absolute)) return realpathSync(absolute);
+  if (existsSync(absolute)) return realpathSync.native(absolute);
   const parent = dirname(absolute);
   return parent === absolute ? absolute : join(realTarget(parent), basename(absolute));
 }
@@ -78,6 +81,28 @@ function isSameFile(a, b) {
   return first.dev === second.dev && first.ino === second.ino;
 }
 
+/** Whether a path ends in backend/data/label_suite.db, in any case. */
+export function hasDevelopmentName(target, paths = nodePath) {
+  const end = target.toLowerCase().split(paths.sep).slice(-3).join("/");
+  return end === "backend/data/label_suite.db";
+}
+
+/**
+ * Whether `home` lies where a program keeps its own files: in the checkout at `root` but not in
+ * its `.qa`, or in the `backend/data` of any checkout. On Windows, `relative` gives an absolute
+ * path for another drive, so that is looked at before the path is taken apart.
+ *
+ * @param {import("node:path").PlatformPath} paths the platform's path rules; tests pass the others
+ */
+export function isProgramPlace(home, root, paths = nodePath) {
+  const parts = home.toLowerCase().split(paths.sep);
+  if (parts.some((part, index) => part === "backend" && parts[index + 1] === "data")) return true;
+  const place = paths.relative(root, home);
+  if (paths.isAbsolute(place)) return false;
+  const [first] = place.split(paths.sep);
+  return first !== ".." && first !== ".qa";
+}
+
 /**
  * Throws when the database file is a development database, whatever the way it is spelled: the
  * file of this checkout or of any other one, through a symbolic link or a hard link.
@@ -85,9 +110,8 @@ function isSameFile(a, b) {
 export function assertNotDevelopmentDatabase(sqlitePath, root = ROOT) {
   const target = realTarget(sqlitePath);
   const development = join(root, "backend", "data", "label_suite.db");
-  const looksLikeIt = `${sep}${target.split(sep).slice(-3).join(sep)}`.toLowerCase();
   if (
-    looksLikeIt === `${sep}backend${sep}data${sep}label_suite.db` ||
+    hasDevelopmentName(target) ||
     target === realTarget(development) ||
     isSameFile(target, development)
   ) {
@@ -97,16 +121,9 @@ export function assertNotDevelopmentDatabase(sqlitePath, root = ROOT) {
   }
 }
 
-/**
- * Throws when `home` lies where the program keeps its own files: anywhere in a checkout but its
- * `.qa` directory, or a `backend/data` directory of any other checkout.
- */
+/** Throws when `home` is a place of the program (`isProgramPlace`). */
 function assertOwnHome(home, root) {
-  const parts = home.toLowerCase().split(sep);
-  const inData = parts.some((part, index) => part === "backend" && parts[index + 1] === "data");
-  const place = relative(realTarget(root), home).split(sep);
-  const inCheckout = place[0] !== ".." && !isAbsolute(place[0]);
-  if (inData || (inCheckout && place[0] !== ".qa")) {
+  if (isProgramPlace(home, realTarget(root))) {
     throw new RefusedError(
       `${home} 是程式自己的資料夾，QA 環境不會用它。QA_HOME 要在這個 repo 的外面，或在 .qa/ 裡。`,
     );
