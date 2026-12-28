@@ -1,6 +1,6 @@
 # API Contract
 
-五個新的端點，沒有改既有的，沒有 BREAKING。設計與理由見 `system-design.md`，畫面見 `ui-design.md`。和 #1279 的標記員端點相同的部分寫「同 #1279」，全文在 `annotation-workspace-open/api-contract.md`。
+五個新的端點，沒有改既有的，沒有 BREAKING。設計與理由見 `system-design.md`，畫面見 `ui-design.md`。寫「同標記員」的部分，指 `backend/openapi.json` 裡現在的 `getAnnotationWorkspace` 等操作。
 
 ## 端點總覽
 
@@ -29,6 +29,7 @@
 - 使用者寫的字原樣給，畫面一律當純文字
 - 送了沒宣告的 query 參數會被忽略；body 的未知欄位回 `422`
 - 沒有審核員的參數：永遠是登入的那一位
+- 路徑上的識別碼都以文字收，格式不對和不存在是同一個 `404`，不是 `422`
 
 ### 路徑與 `runType`
 
@@ -72,19 +73,19 @@
 
 `ReviewWorkspaceData`：
 
-| 欄位                       | 型別                           | nullable | 說明                                                                    |
-| :------------------------- | :----------------------------- | :------- | :---------------------------------------------------------------------- |
-| `taskName`                 | string                         | 否       |                                                                         |
-| `outputTypes`、`itemNames` | 同 #778 的外框                 | 否       | 同一個 schema；空陣列是設定不完整                                       |
-| `roundNo`                  | integer                        | 是       | 試標的回合；正式標記是 `null`                                           |
-| `unitCount`                | integer                        | 否       | 左欄共幾個單位，也是進度的分母                                          |
-| `submittedCount`           | integer                        | 否       | 其中自己已送出審核的                                                    |
-| `guidelineId`              | string（UUID）                 | 是       | 那一次執行釘住的說明版本，開檔案時帶回                                  |
-| `guidelineGroups`          | 兩項的陣列                     | 否       | 依序是 `annotator`、`reviewer`，兩項都一定在                            |
-| `guidelineGroups[].group`  | `"annotator"` \| `"reviewer"`  | 否       |                                                                         |
-| `guidelineGroups[].text`   | string                         | 否       | 沒有填是空字串                                                          |
-| `guidelineGroups[].files`  | `GuidelineFileData[]`（#1280） | 否       | `index`、`fileName`、`mediaType`                                        |
-| `current`                  | `ReviewCurrentUnitData`        | 是       | 要開的那一個；`null` 只在他一個單位都沒有，而且網址也沒有帶到空的單位時 |
+| 欄位                       | 型別                          | nullable | 說明                                                                    |
+| :------------------------- | :---------------------------- | :------- | :---------------------------------------------------------------------- |
+| `taskName`                 | string                        | 否       |                                                                         |
+| `outputTypes`、`itemNames` | 同標記員的外框                | 否       | 同一個 schema；空陣列是設定不完整                                       |
+| `roundNo`                  | integer                       | 是       | 試標的回合；正式標記是 `null`                                           |
+| `unitCount`                | integer                       | 否       | 左欄共幾個單位，也是進度的分母                                          |
+| `submittedCount`           | integer                       | 否       | 其中自己已送出審核的                                                    |
+| `guidelineId`              | string（UUID）                | 是       | 那一次執行釘住的說明版本，開檔案時帶回                                  |
+| `guidelineGroups`          | 兩項的陣列                    | 否       | 依序是 `annotator`、`reviewer`，兩項都一定在                            |
+| `guidelineGroups[].group`  | `"annotator"` \| `"reviewer"` | 否       |                                                                         |
+| `guidelineGroups[].text`   | string                        | 否       | 沒有填是空字串                                                          |
+| `guidelineGroups[].files`  | `GuidelineFileData[]`         | 否       | `index`、`fileName`、`mediaType`                                        |
+| `current`                  | `ReviewCurrentUnitData`       | 是       | 要開的那一個；`null` 只在他一個單位都沒有，而且網址也沒有帶到空的單位時 |
 
 `ReviewCurrentUnitData`：
 
@@ -162,11 +163,11 @@
 
 ### Request
 
-`limit`（1–100，預設 20，畫面送 50）、`offset`（0 以上），同 #1279。順序固定：清單的順序，同一筆照名額順序；沒有篩選。
+`limit`（1–100，預設 20，畫面送 50）、`offset`（0 以上），同標記員。順序固定：清單的順序，同一筆照名額順序；沒有篩選。
 
 ### Response
 
-分頁照 [A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)；`total` 等於 `unitCount`。空的一頁同 #1279。一列（`ReviewWorkspaceUnitData`）：
+分頁照 [A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)；`total` 等於 `unitCount`。空的一頁同標記員。一列（`ReviewWorkspaceUnitData`）：
 
 | 欄位                                      | 型別                                         | nullable | 說明                                                             |
 | :---------------------------------------- | :------------------------------------------- | :------- | :--------------------------------------------------------------- |
@@ -179,8 +180,8 @@
 | `sample.datasetItemId`                    | string（UUID）                               | 否       | 分組的鍵；同一筆的列一定相鄰，可能跨頁                           |
 | `sample.sampleId`                         | string                                       | 否       | 同外框                                                           |
 | `sample.unitCount`                        | integer                                      | 否       | 這一筆在左欄共幾列，就是表頭的標記員人數                         |
-| `sample.summary`                          | string                                       | 是       | 同 #1279，最多 1,000 個字元加「…」。`null` 時畫面顯示 `sampleId` |
-| `sample.turnCount`、`sample.speakerCount` | integer                                      | 是       | 同 #1279                                                         |
+| `sample.summary`                          | string                                       | 是       | 同標記員，最多 1,000 個字元加「…」。`null` 時畫面顯示 `sampleId` |
+| `sample.turnCount`、`sample.speakerCount` | integer                                      | 是       | 同標記員                                                         |
 
 ```json
 {
@@ -236,27 +237,27 @@
 
 `ReviewWorkspaceUnitContentData`：
 
-| 欄位                                                                    | 型別                       | nullable | 說明                                                                                                                  |
-| :---------------------------------------------------------------------- | :------------------------- | :------- | :-------------------------------------------------------------------------------------------------------------------- |
-| `unitId`、`datasetItemId`                                               | string（UUID）             | 否       |                                                                                                                       |
-| `state`                                                                 | 同左欄                     | 否       | 橫幅的 pill 與狀態軌用                                                                                                |
-| `branch`                                                                | 下表六種之一               | 否       | 畫面**只看它**決定畫什麼                                                                                              |
-| `fields`                                                                | `ItemFieldData[]`（#1279） | 否       | 題目                                                                                                                  |
-| `answer.revision`                                                       | string                     | 否       | 看的是哪一版答案。不解釋；#1229 送出審核時送回                                                                        |
-| `answer.outputs`                                                        | `ReviewedOutputData[]`     | 否       | 依設定的順序                                                                                                          |
-| `answer.outputs[]` 的 `outputType`、`value`、`bypassed`、`bypassReason` | 同 #1317 的一筆作答        | —        | 標記員送出的原樣                                                                                                      |
-| `answer.outputs[].answerMark`                                           | string                     | 是       | 這一種答案的記號，存決策時原樣送回。只在 `reviewable` 有                                                              |
-| `entities`                                                              | `Mark[]`                   | 否       | 純關係任務在修正區可以選的實體；其他任務與其他分支是空陣列。`Mark` 同 #1317，沒有位置時不放 `start`、`end`、`segment` |
-| `draft`                                                                 | `ReviewDraftData`          | 是       | 只在 `reviewable` 有；沒存過時也有，`decisions` 是空的                                                                |
+| 欄位                                                                    | 型別                      | nullable | 說明                                                                                                                             |
+| :---------------------------------------------------------------------- | :------------------------ | :------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| `unitId`、`datasetItemId`                                               | string（UUID）            | 否       |                                                                                                                                  |
+| `state`                                                                 | 同左欄                    | 否       | 橫幅的 pill 與狀態軌用                                                                                                           |
+| `branch`                                                                | 下表六種之一              | 否       | 畫面**只看它**決定畫什麼                                                                                                         |
+| `fields`                                                                | `ItemFieldData[]`         | 否       | 題目；對話串一則一則給（`format` 是 `turns`），同標記員                                                                          |
+| `answer.revision`                                                       | string                    | 否       | 看的是哪一版答案，64 個十六進位字元的雜湊。看不出標記員存過或送出過幾次；#1229 送出審核時送回                                    |
+| `answer.outputs`                                                        | `ReviewedOutputData[]`    | 否       | 依設定的順序                                                                                                                     |
+| `answer.outputs[]` 的 `outputType`、`value`、`bypassed`、`bypassReason` | 同 `AnnotationOutputData` | —        | 標記員送出的原樣                                                                                                                 |
+| `answer.outputs[].answerMark`                                           | string                    | 是       | 這一種答案的記號，存決策時原樣送回。只在 `reviewable` 有                                                                         |
+| `entities`                                                              | `Mark[]`                  | 否       | 純關係任務在修正區可以選的實體；其他任務與其他分支是空陣列。`Mark` 同 `AnswerMarkData`，沒有位置時不放 `start`、`end`、`segment` |
+| `draft`                                                                 | `ReviewDraftData`         | 是       | 只在 `reviewable` 有；沒存過時也有，`decisions` 是空的                                                                           |
 
-| `branch`       | 意思                         |
-| :------------- | :--------------------------- |
-| `reviewable`   | 可互動的審核卡               |
-| `arbitration`  | 他可以仲裁（畫面由 #781 做） |
-| `own_dispute`  | 他審的，正在爭議中           |
-| `finalized`    | 已定稿                       |
-| `off_roster`   | 他不在名冊上                 |
-| `not_assigned` | 不歸他                       |
+| `branch`       | 意思                          |
+| :------------- | :---------------------------- |
+| `reviewable`   | 可互動的審核卡                |
+| `arbitration`  | 他可以仲裁（畫面由 #1350 做） |
+| `own_dispute`  | 他審的，正在爭議中            |
+| `finalized`    | 已定稿                        |
+| `off_roster`   | 他不在名冊上                  |
+| `not_assigned` | 不歸他                        |
 
 空的單位不在這裡，由外框的 `current` 說。
 
@@ -280,7 +281,7 @@
   "branch": "reviewable",
   "fields": [{ "name": "review", "role": "input", "format": "text", "text": "甜點普通。" }],
   "answer": {
-    "revision": "77ac…:2",
+    "revision": "77ac…",
     "outputs": [
       {
         "outputType": "single_label",
@@ -309,7 +310,7 @@
 | 題目、答案、理由                                                           | 自己還沒送出同一筆的人 | `409`，沒有內容                     |
 | 決策草稿                                                                   | 本人以外的每個人       | `draft` 是 `null`，和沒有草稿時相同 |
 | 單位歸誰、別的審核員有沒有動作                                             | 每個人                 | 不在回應裡                          |
-| 標記員第幾次送出、什麼時候、花了多久；改了什麼（`outdatedCount` 只有個數） | 每個人                 | 不在回應裡；`revision` 不解釋       |
+| 標記員第幾次送出、什麼時候、花了多久；改了什麼（`outdatedCount` 只有個數） | 每個人                 | 不在回應裡；`revision` 是雜湊       |
 | 用途是輸出、沒有用途、受保護的欄位（**答案**）                             | 每個人                 | 名稱與值都不在，也不說有            |
 
 測試集答案隔離：`fields`、`entities` 只來自可公開而且用途是輸入或背景參考的欄位，以及標記員自己的作答。沒有標準答案、切分，也沒有遮蔽的記號。
@@ -330,17 +331,17 @@
 
 `ReviewDraftRequest`：
 
-| 位置 | 欄位                     | 型別     | 必填 | 驗證                                                     |
-| :--- | :----------------------- | :------- | :--- | :------------------------------------------------------- |
-| body | `revision`               | string   | 是   | 讀到或上次存到的那一個，最多 128 個字元                  |
-| body | `decisions`              | array    | 是   | 每一種輸出類型至多一項；取消的不放。可以是空的           |
-| body | `decisions[].outputType` | string   | 是   | 這個任務有的                                             |
-| body | `decisions[].decision`   | 同上三種 | 是   |                                                          |
-| body | `decisions[].reason`     | string   | 是   | 最多 500 個字元（Unicode 碼位）；`accept` 時必須是空字串 |
-| body | `decisions[].edited`     | boolean  | 是   | 修正內容現在和受審的答案不同                             |
-| body | `decisions[].answerMark` | string   | 是   | 做這個決策時畫面上那一種的記號。64 個小寫十六進位字元    |
+| 位置 | 欄位                     | 型別     | 必填 | 驗證                                                                           |
+| :--- | :----------------------- | :------- | :--- | :----------------------------------------------------------------------------- |
+| body | `revision`               | string   | 是   | 讀到或上次存到的那一個，最多 128 個字元                                        |
+| body | `decisions`              | array    | 是   | 每一種輸出類型至多一項；取消的不放。可以是空的                                 |
+| body | `decisions[].outputType` | string   | 是   | 這個任務有的                                                                   |
+| body | `decisions[].decision`   | 同上三種 | 是   |                                                                                |
+| body | `decisions[].reason`     | string   | 是   | 最多 500 個字元（Unicode 碼位），不得有落單的代理字元；`accept` 時必須是空字串 |
+| body | `decisions[].edited`     | boolean  | 是   | 修正內容現在和受審的答案不同                                                   |
+| body | `decisions[].answerMark` | string   | 是   | 做這個決策時畫面上那一種的記號。64 個小寫十六進位字元                          |
 
-**不送修正內容**：它只留在頁籤裡。
+body 最多 256 KiB，授權通過之後才讀。**不送修正內容**：它只留在頁籤裡。
 
 ### Response
 
@@ -370,7 +371,7 @@
 
 ### Response
 
-檔案本身，標頭與 PDF 內嵌的規則同 #1280 的 `getAnnotationGuidelineFile`。
+檔案本身，標頭與 PDF 內嵌的規則同 `getAnnotationGuidelineFile`。
 
 ### 欄位遮蔽
 
@@ -384,20 +385,37 @@
 
 拒絕時沒有任何寫入，`data` 是 `null`，不附單位、姓名或另一份草稿。
 
-| HTTP          | `code`                       | 哪些端點           | 觸發條件                                                 | 畫面                                                                      |
-| :------------ | :--------------------------- | :----------------- | :------------------------------------------------------- | :------------------------------------------------------------------------ |
-| 401、403、422 | 既有的碼                     | 全部               | [§授權順序](#授權順序)。`422` 另含不認得或重複的輸出類型 | 同 #1279                                                                  |
-| 404           | `NOT_FOUND`                  | 全部               | 看不到任務、不是審核員；單位不在這一次執行裡             | 帶著網址重讀外框；外框也 `404` 就是「找不到這個任務」或導回清單，同 #1279 |
-| 409           | `REVIEW_OWN_ITEM_PENDING`    | 外框、單位、存草稿 | 自己也被指派標記這一筆，還沒送出                         | 導回清單並顯示那一句；沒送出的草稿留著                                    |
-| 409           | `REVIEW_UNIT_NOT_REVIEWABLE` | 存草稿             | 不歸他了、不在名冊上、不是待審                           | 重讀那一個單位，照新的 `branch` 畫；丟掉它的決策與修正內容                |
-| 409           | `REVIEW_DRAFT_CONFLICT`      | 存草稿             | 內容不同，而記號不是現在的                               | 決策留著，請他重新載入，不再自動試                                        |
-| 500           | `INTERNAL_ERROR`             | 全部               | 平台出錯；存草稿時**不確定有沒有存入**                   | 存草稿：當作沒有存下來並自動再試                                          |
+| HTTP          | `code`                         | 哪些端點           | 觸發條件                                                 | 畫面                                                                      |
+| :------------ | :----------------------------- | :----------------- | :------------------------------------------------------- | :------------------------------------------------------------------------ |
+| 401、403、422 | 既有的碼                       | 全部               | [§授權順序](#授權順序)。`422` 另含不認得或重複的輸出類型 | 同標記員                                                                  |
+| 404           | `NOT_FOUND`                    | 全部               | 看不到任務、不是審核員；單位不在這一次執行裡             | 帶著網址重讀外框；外框也 `404` 就是「找不到這個任務」或導回清單，同標記員 |
+| 413           | `ANNOTATION_REQUEST_TOO_LARGE` | 存草稿             | body 超過 256 KiB。沿用現有的碼                          | 正常使用不會發生；當作沒有存下來，不自動再試                              |
+| 409           | `REVIEW_OWN_ITEM_PENDING`      | 外框、單位、存草稿 | 自己也被指派標記這一筆，還沒送出                         | 導回清單並顯示那一句；沒送出的草稿留著                                    |
+| 409           | `REVIEW_UNIT_NOT_REVIEWABLE`   | 存草稿             | 不歸他了、不在名冊上、不是待審                           | 重讀那一個單位，照新的 `branch` 畫；丟掉它的決策與修正內容                |
+| 409           | `REVIEW_DRAFT_CONFLICT`        | 存草稿             | 內容不同，而記號不是現在的                               | 決策留著，請他重新載入，不再自動試                                        |
+| 500           | `INTERNAL_ERROR`               | 全部               | 平台出錯；存草稿時**不確定有沒有存入**                   | 存草稿：當作沒有存下來並自動再試                                          |
 
 ### 自動再試
 
 - 同一個單位一次只送一個請求；送的期間又改了，等回來再送最新的那一份，記號用剛拿到的
 - 連線中斷或 `5xx`：重試時送**同一份內容與記號**。之前其實有存入的話，內容相同就是 `200`
 - 失敗之後他又改了決策：先把失敗的那一份送成功，再送新的。不這樣做的話，上一次其實有存入時，新的會被誤判成別的視窗存的
+
+## 誰拿到什麼
+
+一列一種人，一欄一個端點；「—」是 `404`，和任務不存在逐字相同。由 `test_review_access_matrix.py` 逐格驗。
+
+| 誰                                                 | 外框             | 左欄                                           | 一個單位                               | 存草稿 | 說明檔案 |
+| :------------------------------------------------- | :--------------- | :--------------------------------------------- | :------------------------------------- | :----- | :------- |
+| 沒有登入                                           | `401`            | `401`                                          | `401`                                  | `401`  | `401`    |
+| 標記員、只當專案負責人、沒有任務角色、停用或移除的 | —                | —                                              | —                                      | —      | —        |
+| 審核員，單位歸他、待審                             | 有               | 他的份量                                       | 題目、受審的答案、實體、自己的草稿     | 寫得進 | 兩組     |
+| 審核員，單位歸別人或沒有人接手                     | 有               | 沒有這一個                                     | 題目、受審的答案；沒有草稿，也不說歸誰 | `409`  | 兩組     |
+| 審核員，不在名冊上                                 | 有               | 他送出過審核的                                 | 題目、受審的答案                       | `409`  | 兩組     |
+| 審核員，單位爭議中或已定稿                         | 有               | 歸他的、他審過的、他能仲裁的                   | 題目、受審的答案；沒有任何人的決策     | `409`  | 兩組     |
+| 審核員，**自己還沒送出同一筆**                     | 開那一筆時 `409` | 照列，`blocked` 是真的；有摘要與姓名，沒有答案 | `409`                                  | `409`  | 兩組     |
+
+審核員和標記員是同一個人時，只看路徑上的作用角色；以標記員身分打這五個端點是 `404`。左欄的摘要是題目的文字，他自己標這一筆時本來就看得到（規格 04-01 第 91 條）。
 
 ## 一定不會出現的
 
@@ -418,13 +436,10 @@
 Python 介面，標明檔案的只在 `task` 模組內用：
 
 ```python
-# answer_values.py
-def merge_keys(output: Output, form: AnswerForm) -> tuple[MergeKey, ...]: ...
-
-# answer_diff.py
-def compare(annotator: Output, reviewer: Output, form: AnswerForm) -> OutputDiff: ...
-def mark_text(mark: Mark, segments: Sequence[str]) -> str: ...
-def answer_mark(output: Output, form: AnswerForm) -> str: ...
+# answer_diff.py；合併鍵用 answer_values.py 現有的 merge_key、answer_entries
+def compare(annotator: Output, reviewer: Output, form: AnswerFormat) -> OutputDiff: ...
+def mark_text(mark: Mark, texts: Sequence[str]) -> str: ...
+def answer_mark(output: Output, form: AnswerFormat) -> str: ...
 
 @dataclass(frozen=True, slots=True)
 class OutputDiff:
@@ -439,6 +454,9 @@ class DiffItem:
     before: object | None         # 標記員的；None 是新增的
     after: object | None          # 審核員的；None 是移除的
 
+# answer_revision.py
+def review_revision(assignment_id: UUID, record_id: UUID, version: int) -> str: ...
+
 # service/review_viewer.py
 class ReviewViewerReader:
     async def viewer(self, task_id: UUID, user_id: UUID, membership_id: UUID) -> ReviewViewer: ...
@@ -446,9 +464,8 @@ class ReviewViewerReader:
     async def branch(self, viewer: ReviewViewer, unit: ReviewUnitRow | None) -> ReviewBranch: ...
 ```
 
-| 誰          | 用什麼                                                                                                     |
-| :---------- | :--------------------------------------------------------------------------------------------------------- |
-| #776        | `ReviewerShareRepository`、`own_open_items`、`branch`                                                      |
-| #1229       | `compare`、`branch`、`answer.revision`；`REVIEW_OWN_ITEM_PENDING` 與 `REVIEW_UNIT_NOT_REVIEWABLE` 同義沿用 |
-| #781、#1259 | `compare` 的 `item_key` 當爭議項的鍵；`branch`                                                             |
-| 05-02       | `merge_keys`                                                                                               |
+| 誰           | 用什麼                                                                                                     |
+| :----------- | :--------------------------------------------------------------------------------------------------------- |
+| #776         | `ReviewerShareRepository`、`own_open_items`、`branch`                                                      |
+| #1229        | `compare`、`branch`、`review_revision`；`REVIEW_OWN_ITEM_PENDING` 與 `REVIEW_UNIT_NOT_REVIEWABLE` 同義沿用 |
+| #1350、#1259 | `compare` 的 `item_key` 當爭議項的鍵；`branch`                                                             |

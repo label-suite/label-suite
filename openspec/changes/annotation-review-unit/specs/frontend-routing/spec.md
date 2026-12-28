@@ -6,7 +6,7 @@
 
 每個有畫面的頁面 SHALL 設定瀏覽器標題，格式為「Label Suite — <頁名>」，頁名取自目前介面語言的翻譯，切換語言時跟著換：健康檢查頁、元件展示頁、登入頁（「登入」／`Sign In`）、儀表板（「儀表板」／`Dashboard`）、註冊頁（「建立帳號」／`Create Account`）、驗證連結落地頁（「完成註冊」／`Finish Signing Up`）、申請頁（「忘記密碼」／`Forgot Password`）設定密碼頁（「重設密碼」／`Reset Password`；只有開頁檢查確認是可用的受邀者設定密碼連結後為「設定密碼」／`Set Password`，檢查中、檢查沒有回應與連結不能用時一律為「重設密碼」）、個人設定頁（「個人設定」／`Profile Settings`）、使用者管理頁（「使用者管理」／`User Management`）、角色設定頁（「角色設定」／`Role Settings`）、任務列表（「任務列表」／`Task List`）新增任務（「新增任務」／`New Task`）、任務詳情（「任務詳情」／`Task Detail`，不含任務名稱）、標記清單（「標記清單」／`Annotation List`，不含任務名稱）與標記工作區（標記員是「標記作業」／`Annotate`，審核員是「審核作業」／`Review`，都不含任務名稱與第幾筆）。
 
-來源：frontend-agent-rules F9；規格 01-01 §語言切換 第 1 條；規格 02-01 §這一頁顯示哪一種版面 第 6 條；`ui-design.md` §無障礙；畫面 artifact 第 4 版 Main.dc.html、Gallery.dc.html；dashboard-shell `ui-design.md` §元件樹、§文案；規格 01-02 §語言切換 第 1 條；self-register `ui-design.md` §i18n 字串（`register.pageName`、`verifyEmail.pageName`）；規格 01-03 §語言切換 第 1 條、§設定新密碼 第 13 條、§資料欄位「連結的種類」、§已確認決議 Q14；reset-password clarification D24；reset-password `ui-design.md` §i18n 字串（`forgotPassword.pageName`、`resetPassword.pageName`、`setPassword.pageName`）；規格 01-04 §頁面的內容 第 1 條；`design/prototype/pages/account/profile.html` 的 `<title>` 與 `pageTitle`；profile-settings clarification P2；規格 06-01、06-02 的頁名（D23 補齊列舉）；規格 03-01 §頁面的內容 第 1 條、Q31；task-list clarification D23；規格 03-02 §四個步驟 第 1 條；規格 07-02 §頁籤的標題（英文頁面名稱 `New Task`）；task-new-basics `ui-design.md` §文案；task-detail-overview clarification P2、`ui-design.md` §頁面與路由；規格 04-01 §頁首資訊 第 1 條；規格 07-02 §頁籤的標題；annotation-list-shell `ui-design.md` §頁面與路由；規格 04-02 §工作區的外殼 第 1 條；annotation-workspace-open `ui-design.md` §頁面與路由。
+來源：frontend-agent-rules F9；規格 01-01 §語言切換 第 1 條；規格 02-01 §這一頁顯示哪一種版面 第 6 條；`ui-design.md` §無障礙；畫面 artifact 第 4 版 Main.dc.html、Gallery.dc.html；dashboard-shell `ui-design.md` §元件樹、§文案；規格 01-02 §語言切換 第 1 條；self-register `ui-design.md` §i18n 字串（`register.pageName`、`verifyEmail.pageName`）；規格 01-03 §語言切換 第 1 條、§設定新密碼 第 13 條、§資料欄位「連結的種類」、§已確認決議 Q14；reset-password clarification D24；reset-password `ui-design.md` §i18n 字串（`forgotPassword.pageName`、`resetPassword.pageName`、`setPassword.pageName`）；規格 01-04 §頁面的內容 第 1 條；`design/prototype/pages/account/profile.html` 的 `<title>` 與 `pageTitle`；profile-settings clarification P2；規格 06-01、06-02 的頁名（D23 補齊列舉）；規格 03-01 §頁面的內容 第 1 條、Q31；task-list clarification D23；規格 03-02 §五個步驟 第 1 條；規格 07-02 §頁籤的標題（英文頁面名稱 `New Task`）；task-new-basics `ui-design.md` §文案；task-detail-overview clarification P2、`ui-design.md` §頁面與路由；規格 04-01 §頁首資訊 第 1 條；規格 07-02 §頁籤的標題；annotation-list-shell `ui-design.md` §頁面與路由；規格 04-02 §工作區的外殼 第 1 條；annotation-workspace-open `ui-design.md` §頁面與路由。
 
 #### Scenario: 健康檢查頁的瀏覽器標題
 
@@ -73,7 +73,7 @@
 
 - **WHEN** 介面語言為 `zh-TW`，已登入的平台成員開啟 `/task-management/task-new`
 - **THEN** 瀏覽器標題為「Label Suite — 新增任務」；切換為英文後為「Label Suite — New Task」
-- **AND** 建立選項讀取中、讀取失敗與第二步骨架時，瀏覽器標題同樣是「Label Suite — 新增任務」
+- **AND** 建立選項讀取中、讀取失敗與「標記設定檔」骨架時，瀏覽器標題同樣是「Label Suite — 新增任務」
 
 #### Scenario: 任務詳情的瀏覽器標題
 

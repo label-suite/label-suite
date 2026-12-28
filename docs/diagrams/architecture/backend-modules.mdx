@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-24'
+updatedAt: '2026-12-28'
 ---
 
 # 後端模組與基礎建設
@@ -4822,12 +4822,14 @@ sequenceDiagram
 
 審核員在標記工作區開啟一個審核單位、看受審的答案，並把逐輸出類型的決策存成草稿。送出審核不在這一節。
 
-- **兩種回應**：審核員有自己的五個端點與 schema，標記員的回應不因此多欄位。
-- **先送出自己的**：自己也被指派標記同一筆、還沒送出時，外框、讀單位與存草稿都回同一個 `409`，先於其他判斷；以帳號判斷。
+- **兩種回應**：審核員有自己的五個端點、schema 與 service，標記員的回應與它的靜態檢查不因此放寬。
+- **先送出自己的**：自己也被指派標記同一筆、還沒送出時，外框、讀單位與存草稿都回同一個 `409`，先於其他判斷；以帳號判斷，和標記歷程同一條規則。
 - **六個分支**：純函式 `review_branch`，依序是仲裁、當事審核員重入、已定稿、已離冊、空單位、未指派；都不成立才可以審。畫面與存草稿用同一個結果。
-- **左欄**：歸他的單位，加上他有仲裁資格的爭議單位；條件、順序與筆數只在 `ReviewerShareRepository`。
-- **決策草稿**：每一個決策記它看的那一種答案的指紋，標記員改過的那一種不還原。存的時候先鎖單位，不鎖名額，所以不擋標記員送出。不更新最後活動、不寫歷程，別人看不出他有動作。
-- **差異比對**：純函式 `answer_diff.py`，是「是不是同一筆」的唯一實作；只看登錄的形狀，和前端跑同一份案例檔。
+- **左欄**：歸他的、他的帳號審過的，與他有仲裁資格的爭議單位；條件與筆數只在 `ReviewerShareRepository`，順序只用 `review_units`。
+- **開一個單位**：每一句都以完整的鍵去查，工作量和執行有幾筆、有幾位成員無關。
+- **決策草稿**：每一個決策記它看的那一種答案的指紋，標記員改過的那一種不還原。寫入先鎖單位，不鎖名額，所以不擋標記員送出。不更新最後活動、不寫歷程，別人看不出他有動作。
+- **受審的答案**：只經 `reviewed_answer` 讀已送出的那一份；看的是哪一版只給雜湊，看不出標記員存過幾次。
+- **差異比對**：純函式 `answer_diff.py`，合併鍵用 `answer_values.py` 的 `merge_key`；只看登錄的形狀，和前端跑同一份案例檔。
 - **純關係任務的實體**：純函式 `review_entities.py`，合起標記員看得到的、他送出的與設定宣告的；宣告的欄位用途要是輸入或背景參考。任務有實體辨識時不讀任何宣告欄位。
 - **標記員的姓名**：同一筆有同名時加短碼，由帳號識別碼算出、不存；已刪除的帳號用刪除短碼。
 
@@ -4835,8 +4837,9 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Router | `router/review_workspace.py` | 五個端點 |
 | Service | `service/review_workspace.py`、`service/review_drafts.py`、`service/review_viewer.py` | 讀取；存決策草稿；檢視者的事實與分支 |
+| Service | `service/reviewed_answer.py`、`service/review_guideline.py`、`service/workspace_parts.py` | 受審的答案；兩組說明；兩種角色共用的回應組裝 |
 | 純函式 | `review_branch.py`、`answer_diff.py`、`review_entities.py`、`decision_payload.py` | 見上 |
-| Repository | `repository/reviewer_share.py`、`repository/review_drafts.py` | 他那一份單位；本人的草稿 |
+| Repository | `repository/reviewer_share.py`、`repository/review_viewers.py`、`repository/review_guidelines.py`、`repository/review_drafts.py` | 他那一份單位；自己還沒送出的與同一筆的標記員；兩組說明；本人的草稿 |
 
 ```mermaid
 classDiagram
@@ -4853,6 +4856,12 @@ classDiagram
   class ReviewViewerReader {
     <<service>>
   }
+  class ReviewGuidelineService {
+    <<service>>
+  }
+  class reviewed_answer {
+    <<service 模組層函式>>
+  }
   class ReviewerShareRepository {
     <<repository>>
   }
@@ -4861,6 +4870,8 @@ classDiagram
   }
   review_workspace_router --> ReviewWorkspaceService
   review_workspace_router --> ReviewDraftService
+  review_workspace_router --> ReviewGuidelineService
+  ReviewWorkspaceService --> reviewed_answer
   ReviewWorkspaceService --> ReviewViewerReader
   ReviewWorkspaceService --> ReviewerShareRepository
   ReviewWorkspaceService --> ReviewDraftRepository
@@ -6578,6 +6589,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 開啟與審核一個單位（規劃，待實作後依程式校正）：審核員有自己的端點與 service；六個分支由平台判斷；決策逐種記答案的指紋；差異比對只有一份；開一個單位的工作不隨執行變大（[§04-02 開啟與審核一個單位（規劃中）](#04-02-開啟與審核一個單位規劃中)） | 工作區沒有審核員那一側 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-24 | 匯出檔的保存與下載已落地並依實作校正：存檔的步驟只寫一份，API 端以 `run_sync` 使用，理由是失敗之後怎麼收尾寫兩份會不一致；三個條件獨立成檔；已封存的拒絕原因先確認角色才讀矩陣；清理的查詢自成一個 repository（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 規劃裡兩個 repository 各有收尾的方法 | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-24 | 匯出檔保存與下載的規劃修訂：被撤銷每次下載現算，不存、不刪檔；已封存任務的專案負責人得到「已被撤銷」，由端點自己的依賴換掉拒絕的原因，因為改共用的授權會影響每一個端點；記下是不是背景處理；送檔案的回應改從說明檔案那一個抽出（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 撤銷寫一次、不能復原，清理會刪掉它的檔案 | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 53 條 |
 | 2026-12-24 | 審核的指派與單位狀態已落地並依實作校正：分層與規劃相同；交接處理器可以回傳 commit 之後才做的事，`ReviewAssignment` 多 `announce`，理由是規劃沒有說交接之後由誰通知；積欠的改由回應之後的背景工作分，理由是送出多做的事會讓標記員看得出有沒有人審；歷程的審核事實由 `RecordedStandings` 回答（[§審核的指派與單位狀態](#審核的指派與單位狀態)、[§03-03 成員管理](#03-03-成員管理)、[§標記歷程](#標記歷程)、[§已知限制](#已知限制)） | 2026-12-23 規劃列的「規劃中」；審核的數字固定是 0，`NoReviewStandings` 與 `SubmittedAwaitReview` | [#1327](https://github.com/label-suite/label-suite/issues/1327)、`openspec/changes/annotation-review-assignment/` |
@@ -6593,7 +6605,6 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
-| 2026-12-23 | 開啟與審核一個單位（規劃，待實作後依程式校正）：審核員有自己的端點；六個分支由平台判斷；決策逐種記答案的指紋；差異比對只有一份（[§04-02 開啟與審核一個單位（規劃中）](#04-02-開啟與審核一個單位規劃中)） | 工作區沒有審核員那一側 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-23 | 匯出檔的保存與下載（規劃，待實作後依程式校正）：`task` 加一節，先記處理中、再存檔、最後標成可下載；每次下載重新檢查權限、期限、撤銷與完整性；每日工作加 `clean_up_task_exports`；`core` 加 `upload_sweep.py`，`dataset` 清掉沒人用的檔案改成呼叫它；沒有新的跨模組呼叫（[§匯出檔的保存與下載](#匯出檔的保存與下載)、[§`core/` 各模組](#core-各模組)、[§每日排程](#每日排程)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-23 | 審核的指派與單位狀態（規劃，待實作後依程式校正）：第一次送出、審核員離開或可以分派時，在同一個交易裡以同一個分法分派；狀態只有 `unit_state` 一段運算式；鎖順序多兩層，成員資格的列鎖用不擋外鍵檢查的那一種（[§審核的指派與單位狀態](#審核的指派與單位狀態)、[§已知限制](#已知限制)） | 審核的數字固定是 0，停用或移除審核員不交接 | [#1327](https://github.com/label-suite/label-suite/issues/1327) |
 | 2026-12-23 | 儲存草稿與送出（規劃，待實作後依程式校正）：兩個寫入共用一個交易，由自己的成員資格開始上鎖而不鎖任務；重送比內容，不存請求的識別；已送出的在審核員送出之前可以再送，同一份紀錄加一版；不加表、不加 `ignore_imports`（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)） | 沒有功能寫入標記紀錄 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |

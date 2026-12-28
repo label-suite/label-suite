@@ -4,7 +4,7 @@ description: 'main 上每個 /api/v1 端點開給誰：系統角色、任務成�
 category: '架構'
 tags: [架構, 後端, API, 授權]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-24'
+updatedAt: '2026-12-28'
 ---
 
 # 端點授權
@@ -148,11 +148,11 @@ updatedAt: '2026-12-24'
 
 | `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `getReviewWorkspace` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，而且只收審核員，其他都是 `404`；自己也被指派標記網址那一筆、還沒送出時 `409` | `annotation.review`，格關掉 `403`；依任務角色：04 標記清單與標記工作區（審核與仲裁），審核員 `R/E`，用到 `R`。專案負責人在 PRD 也有這一格，這裡不收 | 標記員只有姓名與短碼，沒有 Email；不說單位歸誰、還有幾位沒送出、有沒有草稿；兩組說明都給（**答案：無**） | `task/router/review_workspace.py`、`ReviewWorkspaceService.open` |
-| `listReviewWorkspaceUnits` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units` | 同上 | 同上；只有歸他的單位，加上他有仲裁資格的爭議單位 | 同上 | 編號、姓名、狀態與摘要；沒有作答（**答案：無**） | 同上，`ReviewWorkspaceService.units` |
-| `getReviewWorkspaceUnit` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}` | 同上 | 同上；不歸他的也讀得到題目與已送出的作答，但沒有草稿；自己還沒送出同一筆時 `409` | 同上 | 決策草稿只給本人，別人看到的和沒有草稿相同；不說別的審核員有沒有動作；題目與實體只來自用途是輸入或背景參考的公開欄位（**答案：無**） | 同上，`ReviewWorkspaceService.unit` |
+| `getReviewWorkspace` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，而且只收審核員，其他都是 `404`；自己也被指派標記網址那一筆、還沒送出時 `409` | `annotation.review`，格關掉 `403`；依任務角色：04 標記清單與標記工作區（審核與仲裁），審核員 `R/E`，用到 `R`。專案負責人在 PRD 也有這一格，這裡不收 | 標記員只有姓名與短碼，沒有 Email；不說單位歸誰、還有幾位沒送出、有沒有草稿；兩組說明都給；不讀資料集的分類（**答案：無**） | `task/router/review_workspace.py`、`ReviewWorkspaceService.open` |
+| `listReviewWorkspaceUnits` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units` | 同上 | 同上；只有歸他的、他的帳號審過的，與他有仲裁資格的爭議單位 | 同上 | 編號、姓名、狀態與摘要；沒有作答（**答案：無**） | 同上，`ReviewWorkspaceService.units` |
+| `getReviewWorkspaceUnit` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}` | 同上 | 同上；不歸他的也讀得到題目與已送出的作答，但沒有草稿；自己還沒送出同一筆時 `409` | 同上 | 決策草稿只給本人，別人看到的和沒有草稿相同；受審的答案只有已送出的那一份，哪一版只給雜湊，看不出存過幾次；不說別的審核員有沒有動作；題目與實體只來自用途是輸入或背景參考的公開欄位（**答案：無**） | 同上，`ReviewWorkspaceService.unit` |
 | `updateReviewDraft` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-draft` | 同上 | 同上；單位要歸他、待審、他在名冊上，否則 `409` | 同一格，用到 `E` | 只回修訂記號；不更新最後活動，也不寫歷程（**答案：無**） | 同上，`ReviewDraftService.save` |
-| `getReviewGuidelineFile` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}` | 同上 | 只收審核員 | 同一格，用到 `R` | 兩組都給；只有那一次執行釘住的版本（**答案：無**） | 同上，`AnnotationGuidelineService` |
+| `getReviewGuidelineFile` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}` | 同上 | 只收審核員 | 同一格，用到 `R` | 兩組都給；只有那一次執行釘住的版本（**答案：無**） | 同上，`ReviewGuidelineService.file` |
 
 ## 不在本表的路徑
 
@@ -179,6 +179,7 @@ updatedAt: '2026-12-24'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 審核工作區的五個端點（規劃，待實作後依程式校正）：只以審核員這個作用角色授權；決策草稿只有本人讀得到；自己還沒送出同一筆的人什麼都讀不到（[§審核工作區的端點（規劃中）](#審核工作區的端點規劃中)） | 無 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-24 | 匯出檔的下載已落地並依實作校正：併進 [§端點](#端點)，放行的角色、對到的格與遮蔽和規劃相同；補上已封存任務的專案負責人沒有匯出權限時是 `403`；端點總數 86 → 87 | 規劃中的一節 | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-24 | 匯出檔下載的規劃修訂：多看匯出人現在是不是專案負責人；已封存任務的專案負責人得到 `409` 而不是 `404`，只換拒絕的原因、不放行任何人，授權的順序與共用的程式不變（[§端點](#端點)） | 撤銷是寫一次的記號；已封存一律 `404` | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48、49 條 |
 | 2026-12-24 | 說明檔案與確認已落地並依實作校正：兩列與 `getAnnotationWorkspace` 多的三個欄位併進 [§端點](#端點)，放行的角色、對到的格與遮蔽和規劃相同；`getTaskGuidelineAttachment` 的檔案不在儲存裡改成 `404`；端點總數 84 → 86 | 規劃列與規劃中的兩節 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
@@ -188,7 +189,6 @@ updatedAt: '2026-12-24'
 | 2026-12-24 | `getAnnotationWorkspaceItem` 在對話串上給一則一則的文字（規劃，待實作後依程式校正）：放行不變；每一則只有設定指到的四個值（[§端點](#端點)） | 對話串以一段 JSON 文字給 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | 儲存草稿與送出已落地並依實作校正：兩列與讀題目的 `answer` 併進 [§端點](#端點)，放行的角色、對到的格與遮蔽和規劃相同；`getAnnotationWorkspace` 多說哪一個設定欄位用來判斷作答；端點總數 81 → 83 | 規劃列與另立的一節 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | 標記工作區的兩個讀取多給作答要用的設定與預填，已落地並依實作校正：放行的角色、對到的格與遮蔽的欄位和規劃相同，併進 [§端點](#端點) 的表 | 2026-12-23 的規劃列與規劃中的小節 | [#778](https://github.com/label-suite/label-suite/issues/778) |
-| 2026-12-23 | 審核工作區的五個端點（規劃，待實作後依程式校正）：只以審核員這個作用角色授權；決策草稿只有本人讀得到（[§審核工作區的端點（規劃中）](#審核工作區的端點規劃中)） | 無 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-23 | 匯出檔的下載（規劃，待實作後依程式校正）：新增 `getTaskExportFile`，只給專案負責人；每次重新檢查，不因為是當初匯出的人而放行（[§端點](#端點)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-23 | 儲存草稿與送出（規劃，待實作後依程式校正）：兩個寫入只給那一筆的受派標記員，讀題目多給他自己的作答；沒有審核員與專案負責人的入口（[§端點](#端點)） | 標記作答沒有寫入的端點 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 標記工作區的兩個讀取多給作答要用的設定與預填（規劃，待實作後依程式校正）：放行的角色不變；設定逐欄點名；沒有預填時不說原因（[§端點](#端點)） | 工作區只給輸出類型的名稱，不給預填 | [#778](https://github.com/label-suite/label-suite/issues/778) |

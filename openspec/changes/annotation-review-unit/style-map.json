@@ -506,15 +506,7 @@
         {
           "name": "合併列的類型標籤",
           "prototype": ".rv-merged-decision >> nth=0 >> .rv-section-label",
-          "frontend": "[data-testid=ws-decision-type-label] >> nth=0",
-          "exceptions": [
-            {
-              "id": "E2",
-              "properties": {
-                "font-size": "12px"
-              }
-            }
-          ]
+          "frontend": "[data-testid=ws-decision-type-label] >> nth=0"
         },
         {
           "name": "決策鈕（無法裁決，已選）",
