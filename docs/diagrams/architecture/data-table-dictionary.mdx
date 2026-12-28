@@ -1471,7 +1471,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **失效**：送出成功，或這個單位改由別人審時寫 `invalidated_at`；失效的列留著，但沒有讀取的路。
 
-**`decision_payload` 的結構**（規劃中，還沒有功能寫入）：頂層只有 `decisions[]`，選了決策的輸出類型一項；取消就是那一項不在裡面。修正內容不存。
+**`decision_payload` 的結構**（由 `updateReviewDraft` 寫入）：頂層只有 `decisions[]`，選了決策的輸出類型一項；取消就是那一項不在裡面。修正內容不存。
 
 | 鍵 | 內容 |
 | :--- | :--- |
@@ -1879,6 +1879,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | `annotation_review_draft.decision_payload` 的結構已落地並依實作校正：五個鍵和規劃相同，由存決策草稿寫入 | 同日規劃列的「規劃」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-28 | `annotation_review_draft.decision_payload` 定出結構（規劃，待寫入的功能落地後校正）：每一種輸出類型記決策、理由、有沒有改過修正內容與答案的指紋；表、欄、索引與限制都不變 | 只寫「逐輸出決策與理由」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-24 | 資料集版本刪除內容已落地並依實作校正：Alembic revision `f4b7d2c81e63`（接在 `671e782c4693` 之後）加兩欄、狀態、放行與 `task_run_item` 的索引，和規劃相同；Lite 層改的是資料表的定義文字，不重建表；搜尋文字跟著項目連帶刪除，是唯一的例外，理由是 `dataset` 不能碰 `task` 的表；表、欄、單欄 FK 與限制的數目不變 | 這幾欄的規劃標記；沒有寫搜尋文字怎麼刪 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
 | 2026-12-24 | `task_export` 與 `task_export_run` 已落地並依實作校正：Alembic revision `671e782c4693`（接在 `e5a8c1d74f20` 之後）只建這兩張空的表；欄位、限制與單欄 FK 都和規劃相同；降級先看匯出記錄，再看儲存裡有沒有檔案，因為定稿之後、寫進資料庫之前中斷的檔案沒有記錄，表不在之後就沒有人清；已落地 43 → 45 張 | 兩張表的規劃標記 | [#769](https://github.com/label-suite/label-suite/issues/769) |
