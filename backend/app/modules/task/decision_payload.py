@@ -6,11 +6,23 @@ that changed since is not given back. The correction of an answer is never store
 only ``repository/review_drafts.py`` reads and writes the table.
 """
 
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal, get_args
 
-__all__ = ["Decision", "DraftDecision", "RestoredDecisions", "build", "restorable"]
+__all__ = [
+    "NO_DRAFT",
+    "Decision",
+    "DraftDecision",
+    "RestoredDecisions",
+    "build",
+    "draft_revision",
+    "restorable",
+]
+
+NO_DRAFT = "none"
+"""The revision while there is no draft."""
 
 Decision = Literal["accept", "modify", "bypass"]
 """What can be decided on the answer to one output type."""
@@ -55,6 +67,15 @@ _TYPES: Mapping[str, type] = {
     "edited": bool,
     "answer_mark": str,
 }
+
+
+def draft_revision(draft_id: uuid.UUID, version: int) -> str:
+    """Return the mark that says which saved draft a window has seen.
+
+    A version alone is not enough: after the unit went to somebody else and came back, another
+    draft begins at version 1, and an old window would overwrite it.
+    """
+    return f"{draft_id.hex}:{version}"
 
 
 def build(decisions: Sequence[DraftDecision]) -> dict[str, Any]:

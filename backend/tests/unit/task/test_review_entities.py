@@ -138,6 +138,16 @@ def test_an_entity_of_these_words_with_a_place_keeps_declared_ones_out() -> None
     assert _all(TALK, submitted=[known], declared=[Named("天氣")]) == [known]
 
 
+def test_another_input_next_to_the_text_is_not_looked_in() -> None:
+    """A declared column can be an input itself, and its words are of course in it."""
+    item = _item("台北設廠", '["台積電", "設廠"]')
+
+    assert _all(item, declared=[Named("台積電"), Named("設廠")]) == [
+        _mark("台積電"),
+        _mark("設廠", 2),
+    ]
+
+
 def test_where_nothing_can_be_marked_nothing_gets_a_place() -> None:
     raw = _item(TEXT, places="none")
 

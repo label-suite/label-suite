@@ -7,10 +7,13 @@ is known of a unit: whoever is refused for that must not learn whether there is 
 
 import uuid
 from collections.abc import Collection
+from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.repository import ReviewUnitRow
+from app.core.errors import NotFoundError
+from app.modules.task.errors import ReviewOwnItemPendingError
+from app.modules.task.repository import AnnotationTaskRow, ReviewUnitRow
 from app.modules.task.repository.review_viewers import ReviewViewerRepository
 from app.modules.task.review_branch import (
     BranchFacts,
@@ -18,9 +21,24 @@ from app.modules.task.review_branch import (
     ReviewViewer,
     review_branch,
 )
-from app.modules.task.service.review_facts import reviewed_by
+from app.modules.task.service.review_facts import find_unit, reviewed_by
 
-__all__ = ["ReviewViewer", "ReviewViewerReader"]
+__all__ = ["LocatedUnit", "ReviewViewer", "ReviewViewerReader"]
+
+
+@dataclass(frozen=True, slots=True)
+class LocatedUnit:
+    """A unit, who asks for it and what he can do with it.
+
+    Attributes:
+        viewer: The reviewer.
+        unit: The unit as it is in this transaction.
+        branch: What he can do with it; never ``empty``.
+    """
+
+    viewer: ReviewViewer
+    unit: ReviewUnitRow
+    branch: ReviewBranch
 
 
 class ReviewViewerReader:
@@ -91,3 +109,35 @@ class ReviewViewerReader:
                 is_own=unit is not None and unit.reviewer_membership_id == viewer.membership_id,
             )
         )
+
+    async def locate(
+        self, row: AnnotationTaskRow, run_id: uuid.UUID, user_id: uuid.UUID, unit_id: uuid.UUID
+    ) -> LocatedUnit:
+        """Return the unit a reviewer names and what he can do with it.
+
+        First only the slot is looked up, for its item; then whether he still has to annotate that
+        item himself; and only then whether there is a unit. So that refusal tells nothing of the
+        unit, not even that there is one.
+
+        Args:
+            row: The task as the reviewer sees it.
+            run_id: The run he looks at.
+            user_id: His account.
+            unit_id: The unit he names.
+
+        Raises:
+            NotFoundError: The run has no such slot, it was excluded or nobody has submitted it.
+            ReviewOwnItemPendingError: He still has to annotate the item himself.
+            RuntimeError: The unit is assigned and reviewed in a way that cannot be.
+            Exception: Whatever a read raises, unchanged.
+        """
+        slot = await self._viewers.slot(run_id, unit_id)
+        if slot is None:
+            raise NotFoundError
+        if await self.own_open_items(run_id, user_id, [slot.item_id]):
+            raise ReviewOwnItemPendingError
+        unit = await find_unit(self._db, row.task_id, unit_id)
+        if unit is None:
+            raise NotFoundError
+        viewer = await self.viewer(row.task_id, user_id, row.membership_id)
+        return LocatedUnit(viewer, unit, await self.branch(viewer, unit))

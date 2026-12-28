@@ -33,7 +33,7 @@ from app.modules.task.item_summary import (
 )
 from app.modules.task.item_turns import turn_places
 from app.modules.task.output_settings_rules import OutputSettingsEntry
-from app.modules.task.prefill_sources import prefill_sources
+from app.modules.task.prefill_sources import declared_column, prefill_sources
 from app.modules.task.task_settings_rules import StoredSettings
 from app.modules.task.value_text import readable
 
@@ -382,3 +382,38 @@ class ItemTextReader:
         if names:
             values = (await dataset_service.public_values(self._db, [item_id], names))[item_id]
         return AnsweringContent(columns, values, sources, shapes, nowhere)
+
+    async def declared_values(
+        self,
+        config: StoredSettings,
+        version_id: uuid.UUID,
+        item_id: uuid.UUID,
+        output_type: str,
+    ) -> object:
+        """Return an item's value of the column that names the entities of ``output_type``.
+
+        Only for somebody who corrects relations in a task that marks no entities itself: in any
+        other task they are the answer, and the caller must not ask. Whether there is such a
+        column is told by ``declared_column``; the name of one that may not be used is not sent.
+
+        Args:
+            config: The settings frozen for the run's cycle.
+            version_id: The dataset version frozen for the cycle.
+            item_id: An existing item of it.
+            output_type: The output type the settings declare the column for.
+
+        Returns:
+            The value, or ``None`` without a column to use.
+
+        Raises:
+            KeyError, LookupError: As ``answering`` raises them.
+            Exception: Whatever a read raises, unchanged.
+        """
+        if output_type not in config.prefill_fields:
+            return None
+        facts = await dataset_service.version_column_facts(self._db, version_id)
+        column = declared_column(config, facts, output_type)
+        if column is None:
+            return None
+        values = await dataset_service.public_values(self._db, [item_id], [column])
+        return values[item_id].get(column)

@@ -45,6 +45,13 @@ def relation_ends(value: Mapping[str, Any] | None) -> list[Mark]:
     return [each[end] for each in triples for end in ("subject", "object")]
 
 
+def _markable(item: AnsweredItem) -> Sequence[str]:
+    """Return the texts a place can be in: without a pair or a dialogue it is the first input."""
+    if item.places == "none":
+        return ()
+    return item.texts[:1] if item.places == "text" else item.texts
+
+
 def _where(item: AnsweredItem, index: int) -> dict[str, int]:
     """Return the key that names one of the item's texts."""
     if item.places == "segment":
@@ -185,7 +192,7 @@ class _Entities:
 
     def __init__(self, item: AnsweredItem) -> None:
         self._item = item
-        self._texts = () if item.places == "none" else item.texts
+        self._texts = _markable(item)
         self._taken = [bytearray(len(text)) for text in self._texts]
         self._named: list[set[str]] = [set() for _ in self._texts]
         self._places: set[tuple[int, int, int]] = set()
@@ -273,9 +280,8 @@ def selectable_entities(
         *((None, named) for named in declared),
     ]
     is_dialogue = item.places == "utterance"
-    texts = () if item.places == "none" else item.texts
     wanted = {named.text for _, named in names}
-    places = _first_places(texts, wanted, is_dialogue=is_dialogue)
+    places = _first_places(_markable(item), wanted, is_dialogue=is_dialogue)
     for own, named in names:
         firsts = places.get(named.text, ())
         if is_dialogue:

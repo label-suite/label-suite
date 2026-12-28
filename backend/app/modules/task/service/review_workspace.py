@@ -56,6 +56,7 @@ from app.modules.task.service.annotation_tasks import find_granted_task, frozen_
 from app.modules.task.service.item_search import report_missing
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import AnnotatorName, annotator_names
+from app.modules.task.service.review_unit_reader import ReviewUnitReader
 from app.modules.task.service.review_viewer import ReviewViewer, ReviewViewerReader
 from app.modules.task.service.workspace_parts import (
     get_output_settings_catalog,
@@ -138,6 +139,7 @@ class ReviewWorkspaceService:
         self._guidelines = ReviewGuidelineRepository(db)
         self._prepared = SearchTextRepository(db)
         self._texts = ItemTextReader(db)
+        self._unit = ReviewUnitReader(db, catalog=catalog)
 
     async def open(
         self, grant: AccessGrant, run_type: RunType, wanted: WantedUnit, locale: str
@@ -274,12 +276,30 @@ class ReviewWorkspaceService:
     async def unit(
         self, grant: AccessGrant, run_type: RunType, unit_id: str
     ) -> ReviewWorkspaceUnitContentData:
-        """Return one unit.
+        """Return one unit in full; it does not have to be the caller's.
+
+        Args:
+            grant: The grant of a reviewer.
+            run_type: The stage the unit belongs to.
+            unit_id: The unit asked for, as it came.
 
         Raises:
-            NotFoundError: There is nothing to read yet.
+            NotFoundError: The task or the role cannot be seen any more, or the stage has no such
+                unit; the two are never told apart.
+            ReviewOwnItemPendingError: The caller still has to annotate the item himself.
+            RuntimeError: The item's stored content is broken; the message names none of it.
+            ValueError: The grant names no task or no acting role.
+            Exception: Whatever a read raises, unchanged.
         """
-        raise NotFoundError
+        wanted = _as_id(unit_id)
+        async with read_snapshot(self._db):
+            row = await find_granted_task(self._tasks, grant)
+            run_id = row.run_id(run_type)
+            if wanted is None or run_id is None:
+                raise NotFoundError
+            located = await self._viewers.locate(row, run_id, grant.principal.user_id, wanted)
+            read = await self._unit.read(row, run_id, located)
+        return await self._unit.told(row, read)
 
     async def _wanted_item(
         self, run_id: uuid.UUID, user_id: uuid.UUID, wanted: WantedUnit
