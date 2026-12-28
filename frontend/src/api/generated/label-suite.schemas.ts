@@ -4964,6 +4964,8 @@ export type UpdateTaskGuidelineBody = {
 };
 
 export type GetTaskMemberOverviewParams = {
+  /** The column to order by and its direction. */
+  sort?: GetTaskMemberOverviewSort;
   /**
    * Members per page.
    * @minimum 1
@@ -4976,6 +4978,20 @@ export type GetTaskMemberOverviewParams = {
    */
   offset?: number;
 };
+
+export type GetTaskMemberOverviewSort = typeof GetTaskMemberOverviewSort[keyof typeof GetTaskMemberOverviewSort];
+
+
+export const GetTaskMemberOverviewSort = {
+  nameasc: 'name.asc',
+  namedesc: 'name.desc',
+  review_loadasc: 'review_load.asc',
+  review_loaddesc: 'review_load.desc',
+  joined_atasc: 'joined_at.asc',
+  joined_atdesc: 'joined_at.desc',
+  last_activeasc: 'last_active.asc',
+  last_activedesc: 'last_active.desc',
+} as const;
 
 export type GetTaskMemberSearchParams = {
   /**

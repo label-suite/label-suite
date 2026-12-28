@@ -20,7 +20,7 @@
 
 - [x] 1.1 合進 `origin/main`，它要已經含 #1327、#1371 與 #1372；還缺哪一個就停下回報，由主 session 決定要不要先疊在它的分支上。核對 sd 寫的名稱還是原樣：`TaskMemberReads.overview`、`page_members`、`active_ids`、`member_directory.accounts`、`workload.TASK_WORKLOAD`、`frontend/src/features/admin/user-management/use-sort-focus.ts`。驗證：`pnpm check:specs`、`cd backend && uv run pytest tests/integration/task/test_task_member_overview.py` [@backend-developer]
 - [x] 1.2 `getTaskMemberOverview` 收 `sort`：`TK/schemas/members.py` 加 `MemberListSort` 與預設值，由 `TK/schemas/__init__.py` 匯出；`TK/router/members.py` 宣告參數；`TK/service/member_reads.py` 的 `overview` 收下它，這時還不影響順序。先寫 `BT/integration/task/test_task_member_sorting_access.py`：「名單以外的排序被拒絕」四種，`errors` 的 `code` 是 `literal_error`；八個值各回 `200`；沒帶時和 `joined_at.asc` 相同；「帶排序也拿不到別人的姓名」六種人。重新產生 `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`（`cd backend && uv run python -m app.scripts.export_openapi`），確認和 api-contract 一致；不改 `frontend/`。驗證：該檔兩輪、`BT/unit/test_openapi.py`、「後端檢查」（等 1.1） [@backend-developer]
-- [ ] 1.3 重新產生前端用戶端：`pnpm --filter frontend api:generate`，只提交 `frontend/src/api/generated/`；確認 `sort` 可省略、八個值和 api-contract 相同。驗證：「前端檢查」（等 1.2） [@frontend-developer]
+- [x] 1.3 重新產生前端用戶端：`pnpm --filter frontend api:generate`，只提交 `frontend/src/api/generated/`；確認 `sort` 可省略、八個值和 api-contract 相同。驗證：「前端檢查」（等 1.2） [@frontend-developer]
 
 ## 2. 後端：真的排序（可和第 3 組平行）
 
