@@ -21,6 +21,7 @@ import {
   unitAt,
   unitCrumb,
 } from "../shared/annotation-review.ts";
+import { answersTo, withBypass } from "../shared/annotation-submission.ts";
 import { nextButton } from "../shared/annotation-workspace-page.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
@@ -177,6 +178,42 @@ test("[04-02-S202] 決策列與答案值分區: apart from the answer, across th
       });
     }
     await page.context().close();
+  }
+});
+
+test("很長的無法判定理由在框裡捲: at every width, in both languages, with the keyboard too", async ({
+  browser,
+  page: leader,
+}) => {
+  const { type } = OUTPUTS.singleLabel;
+  const { page, task, units } = await reviewTask(browser, leader, {
+    name: "很長的理由",
+    outputs: [OUTPUTS.singleLabel],
+    answers: () => withBypass(answersTo([OUTPUTS.singleLabel]), type, "這一句看不出來".repeat(63)),
+  });
+  await openUnit(page, task.id, unitAt(units, 1));
+  for (const language of LANGUAGES) {
+    if (language === "en") await switchLanguage(page, language);
+    for (const [width, size] of WIDTHS) {
+      await test.step(`${language} at ${width}`, async () => {
+        await page.setViewportSize(size);
+        const reason = page.getByTestId("ws-original-reason");
+        await expect
+          .poll(async () => (await reason.boundingBox())?.height)
+          .toBeLessThanOrEqual(161);
+        await expect(reason).toHaveAccessibleName(/標記員原答案|original answer/);
+        await reason.evaluate((box) => {
+          box.scrollTop = 0;
+        });
+        await reason.focus();
+        await page.keyboard.press("End");
+        await expect
+          .poll(() => reason.evaluate((b) => b.scrollHeight - b.clientHeight - b.scrollTop))
+          .toBeLessThanOrEqual(1);
+        expect(await reason.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
+        await expectNoSideScroll(page);
+      });
+    }
   }
 });
 

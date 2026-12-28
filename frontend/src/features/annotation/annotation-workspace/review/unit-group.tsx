@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 import { POSITION_MARK } from "../dimensions";
 import { countText } from "../numbers";
-import { annotatorName } from "./unit-name";
+import { annotatorName, baseName } from "./unit-name";
 
 type State = ReviewWorkspaceUnitData["state"];
 
@@ -49,8 +49,6 @@ function UnitRow({ unit, isCurrent, isTabStop, onPick, ref }: UnitRowProps) {
     annotator: who,
     state: t(`review.state.${state}`),
   });
-  // The code tells two of one name apart, so only the name is ever cut.
-  const hasCode = annotator.name !== null && annotator.code !== null;
   return (
     <button
       ref={ref}
@@ -88,9 +86,12 @@ function UnitRow({ unit, isCurrent, isTabStop, onPick, ref }: UnitRowProps) {
       <span className="min-w-0 flex-1 text-(length:--text-label)">
         <span className="flex min-w-0 items-center gap-(--space-xs) font-semibold">
           <span data-testid="ws-unit-annotator" title={who} className="truncate">
-            {hasCode ? annotator.name : who}
+            {baseName(annotator, t)}
           </span>
-          {hasCode ? <span className="shrink-0">{`#${annotator.code ?? ""}`}</span> : null}
+          {/* The code tells two of one name, or two deleted accounts, apart: only the name is ever cut. */}
+          {annotator.code === null ? null : (
+            <span data-testid="ws-unit-code" className="shrink-0">{`#${annotator.code}`}</span>
+          )}
         </span>
         <span
           data-testid="ws-unit-state"

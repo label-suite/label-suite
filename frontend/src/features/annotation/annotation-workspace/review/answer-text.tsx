@@ -148,6 +148,8 @@ function RelationEntries({
 interface ScrollBoxProps {
   /** The id of its title. */
   labelledBy: string;
+  /** Which part of the answer it is; the reason has no frame. */
+  part?: "value" | "reason";
   /** It is one text whose line breaks count. */
   isText?: boolean;
   /** What is in it. */
@@ -158,7 +160,7 @@ interface ScrollBoxProps {
  * A box of its own for what may be long: over 160px it scrolls, so that the
  * decisions stay near. Only then it is a stop of the Tab key.
  */
-function ScrollBox({ labelledBy, isText = false, children }: ScrollBoxProps) {
+function ScrollBox({ labelledBy, part = "value", isText = false, children }: ScrollBoxProps) {
   const box = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
   useLayoutEffect(() => {
@@ -177,11 +179,14 @@ function ScrollBox({ labelledBy, isText = false, children }: ScrollBoxProps) {
   return (
     <div
       ref={box}
-      data-part="value"
+      data-part={part}
+      data-testid={part === "reason" ? "ws-original-reason" : undefined}
       {...(scrolls ? { role: "region", "aria-labelledby": labelledBy, tabIndex: 0 } : {})}
       className={cn(
-        VALUE,
-        "mt-(--space-xs) max-h-40 overflow-y-auto rounded-(--radius-md) border border-border px-3 py-(--space-sm) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "max-h-40 overflow-y-auto rounded-(--radius-md) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        part === "value"
+          ? cn(VALUE, "mt-(--space-xs) border border-border px-3 py-(--space-sm)")
+          : "mt-0.5 [overflow-wrap:anywhere] text-muted-foreground",
         isText && "whitespace-pre-wrap",
       )}
     >
@@ -246,12 +251,9 @@ export function AnswerText(props: AnswerTextProps) {
       </h3>
       <AnswerValue {...props} titleId={title} />
       {answer.bypassed && answer.bypassReason !== "" ? (
-        <p
-          data-testid="ws-original-reason"
-          className="mt-0.5 [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground"
-        >
+        <ScrollBox labelledBy={title} part="reason" isText>
           {answer.bypassReason}
-        </p>
+        </ScrollBox>
       ) : null}
     </div>
   );

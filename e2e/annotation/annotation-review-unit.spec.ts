@@ -6,7 +6,7 @@
  * an item himself first. What the platform keeps back is looked for everywhere
  * (Hard Rule 6). Waits are web-first assertions or expect.poll.
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { markDeleted, type TestAccount } from "../shared/accounts.ts";
 import { OUTPUTS, SENTENCE } from "../shared/annotation-answering.ts";
@@ -16,7 +16,7 @@ import {
   guidePdf,
   guidelineWindow,
 } from "../shared/annotation-guidelines.ts";
-import { DESKTOP, listAddress, signedInPerson } from "../shared/annotation-list-page.ts";
+import { DESKTOP, TABLET, listAddress, signedInPerson } from "../shared/annotation-list-page.ts";
 import {
   LANGUAGES,
   expectUnit,
@@ -47,13 +47,33 @@ test.describe.configure({ timeout: 60_000 });
 
 const LABELS = [OUTPUTS.singleLabel] as const;
 const STATE = { "zh-TW": "待審", en: "Pending review" } as const;
-const DELETED = { "zh-TW": "已刪除的使用者 #", en: "Deleted user #" } as const;
+const DELETED = { "zh-TW": "已刪除的使用者", en: "Deleted user" } as const;
+/** The widths with a left column. */
+const WIDTHS = [
+  ["768", TABLET],
+  ["1440", DESKTOP],
+] as const;
 const UNIT = { "zh-TW": "審核單位", en: "Review unit" } as const;
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await signIn(page, member("審核單位負責人"));
 });
+
+/** Whether all of an element's text is inside every box that could cut it, up to its row. */
+function isWhole(part: Locator): Promise<boolean> {
+  return part.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    for (let box: Element | null = element; box !== null; box = box.parentElement) {
+      const outer = box.getBoundingClientRect();
+      if (box.scrollWidth > box.clientWidth && getComputedStyle(box).display !== "inline")
+        return false;
+      if (left < outer.left - 0.5 || right > outer.right + 0.5) return false;
+      if (box.tagName === "BUTTON") return right > left;
+    }
+    return false;
+  });
+}
 
 /** The breadcrumb's third level for a unit. */
 const place = (unit: Awaited<ReturnType<typeof readUnits>>[number], language: Language = "zh-TW") =>
@@ -211,10 +231,17 @@ test("[04-02-S240] 項目不重複識別碼: a name and a state, and a code only
     await openUnit(page, task.id, gone);
     for (const language of LANGUAGES) {
       if (language === "en") await switchLanguage(page, language);
-      const words = new RegExp(`^${DELETED[language]}[A-Z0-9]{6}\\|`);
+      const words = new RegExp(`^${DELETED[language]}\\|#[A-Z0-9]{6}\\|`);
       await expect.poll(() => textOf(gone.unitId)).toMatch(words);
       await expectNothingElse(language);
-      await expect(unitCrumb(page)).toContainText(DELETED[language]);
+      await expect(unitCrumb(page)).toContainText(`${DELETED[language]} #`);
+      for (const [width, size] of WIDTHS) {
+        await page.setViewportSize(size);
+        await expect(async () => {
+          const code = unitRow(page, gone.unitId).getByTestId("ws-unit-code");
+          expect(await isWhole(code), `the whole code at ${width}`).toBe(true);
+        }).toPass({ timeout: 5_000 });
+      }
       await expect(page.getByTestId("ws-root")).not.toContainText("陳大文");
     }
   });

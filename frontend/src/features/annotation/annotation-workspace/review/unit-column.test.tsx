@@ -187,6 +187,22 @@ describe("一列", () => {
   });
 
   it.each([
+    ["zh-TW", "已刪除的使用者"],
+    ["en", "Deleted user"],
+  ] as const)("the code of a deleted account is not cut either, in %s", async (language, words) => {
+    await act(() => changeInterfaceLanguage(language));
+    show(queueOf([rowOf(1, 1, { annotator: { annotatorId: "m-1", name: null, code: "ZZ11AA" } })]));
+
+    const [only] = within(group(0)).getAllByRole("button");
+    const inRow = within(only ?? document.body);
+    const name = inRow.getByTestId("ws-unit-annotator");
+    expect(name.textContent).toBe(words);
+    expect(name).toHaveClass("truncate");
+    expect(name).toHaveAttribute("title", `${words} #ZZ11AA`);
+    expect(inRow.getByText("#ZZ11AA")).toHaveClass("shrink-0");
+  });
+
+  it.each([
     ["pending", "待審"],
     ["disputed", "爭議中"],
     ["finalized", "已定稿"],
