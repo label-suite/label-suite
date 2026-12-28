@@ -504,7 +504,7 @@ describe("C4: the parts of the database rounds (issue #1168)", () => {
       const found = job(name);
       assert.equal(found.name, `${round} (\${{ matrix.part }})`);
       assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: [1, 2, 3, 4] } });
-      assert.equal(found["timeout-minutes"], 40);
+      assert.equal(found["timeout-minutes"], 60);
       assert.equal("continue-on-error" in found, false);
     });
 
@@ -997,9 +997,9 @@ describe("C8: the e2e parts (issue #1165)", () => {
     ]);
   });
 
-  test("a failing part does not cancel the others, each part has 40 minutes and the checks job 25", () => {
+  test("a failing part does not cancel the others, each part has 60 minutes and the checks job 25", () => {
     assert.equal(job("e2e-parts").strategy["fail-fast"], false);
-    assert.equal(job("e2e-parts")["timeout-minutes"], 40);
+    assert.equal(job("e2e-parts")["timeout-minutes"], 60);
     assert.equal(job("e2e-checks")["timeout-minutes"], 25);
   });
 
