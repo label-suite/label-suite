@@ -5,7 +5,7 @@ import type { ItemReading } from "../annotation-workspace-cache";
 import { QuestionCard } from "../question-card";
 import { ActionRow, type ActionButtons, type SaveState } from "../submission/action-row";
 import { reviewLockOf } from "../submission/answer-lock";
-import { LockNotice } from "../submission/lock-notice";
+import { LockNotice, lockReasonIds } from "../submission/lock-notice";
 import type { AnswerWrite } from "../submission/unsaved-answers";
 import { useAnswerFaults } from "../submission/use-answer-faults";
 import type { AnswerWrites } from "../submission/use-answer-writes";
@@ -147,7 +147,7 @@ export function ItemAnswering(props: ItemAnsweringProps) {
         state={stateOf(stored, unsaved)}
         writing={writing}
         note={note}
-        reasonId={reviewLockOf(lock) === null ? undefined : noticeId}
+        reasonIds={reviewLockOf(lock) === null ? undefined : lockReasonIds(noticeId)}
         saveOff={locked || submitted}
         submitOff={locked}
         buttons={buttons}

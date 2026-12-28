@@ -36,8 +36,8 @@ export interface ActionRowProps {
   writing: AnswerWrite | null;
   /** The one line above the buttons, which also says why one is off; null for none. */
   note: string | null;
-  /** The id of what says elsewhere on the page why the buttons are off. */
-  reasonId?: string;
+  /** The ids, with a space between, of what says elsewhere on the page why the buttons are off. */
+  reasonIds?: string;
   /** 「儲存草稿」 is off. */
   saveOff?: boolean;
   /** 「送出標記」 is off. */
@@ -185,7 +185,7 @@ function useChangedNote(note: string | null): string {
  * hears why.
  */
 export function ActionRow(props: ActionRowProps) {
-  const { state, note, reasonId, onPress, words, region } = props;
+  const { state, note, reasonIds, onPress, words, region } = props;
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const row = useRef<HTMLElement>(null);
@@ -226,7 +226,7 @@ export function ActionRow(props: ActionRowProps) {
           </p>
         )}
         {onPress === undefined ? null : (
-          <Buttons {...props} onPress={onPress} noteId={noteId ?? reasonId} stateId={stateId} />
+          <Buttons {...props} onPress={onPress} noteId={noteId ?? reasonIds} stateId={stateId} />
         )}
       </div>
     </section>

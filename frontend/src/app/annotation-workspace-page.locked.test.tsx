@@ -147,6 +147,12 @@ function expectLocked(lock: ReviewLock, language: Language = "zh-TW"): void {
     expect(button).toHaveAccessibleDescription(
       expect.stringContaining(`${title} ${why}`) as string,
     );
+    // The title and the text each by their own id: a notice with a name of its own may give only that.
+    const ids = button.getAttribute("aria-describedby")?.split(" ") ?? [];
+    expect(ids.slice(-2).map((id) => document.getElementById(id)?.textContent)).toEqual([
+      title,
+      why,
+    ]);
   }
   expect(within(card()).queryAllByRole("button")).toEqual([]);
 }
