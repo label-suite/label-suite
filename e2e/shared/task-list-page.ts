@@ -59,12 +59,14 @@ export async function openList(page: Page, query = ""): Promise<void> {
   await expect(page.getByRole("status").filter({ hasText: "載入中" })).toHaveCount(0);
 }
 
+/** The toolbar with the filters above a list, of the task list and of the account list alike. */
+function toolbar(page: Page): Locator {
+  return page.getByRole("tabpanel").locator("[data-slot='list-toolbar']");
+}
+
 /** The list's filter named `label` (its column), whatever is chosen in it; the × has another name. */
 export function filterButton(page: Page, label: string): Locator {
-  return page
-    .getByRole("tabpanel")
-    .getByRole("search")
-    .getByRole("button", { name: new RegExp(`^${label}(：|: |$)`) });
+  return toolbar(page).getByRole("button", { name: new RegExp(`^${label}(：|: |$)`) });
 }
 
 /** Opens the filter `label` and chooses `option`, which closes it. */
@@ -74,9 +76,21 @@ export async function chooseFilter(page: Page, label: string, option: string): P
   await expect(page.getByRole("listbox")).toHaveCount(0);
 }
 
+/** Clears only the filter `label` with its ×. */
+export async function clearFilter(page: Page, label: string): Promise<void> {
+  await toolbar(page)
+    .getByRole("button", { name: `清除${label}篩選`, exact: true })
+    .click();
+}
+
+/** The toolbar's 「清除篩選」; the empty result has a button of its own. */
+export function toolbarClear(page: Page): Locator {
+  return toolbar(page).getByRole("button", { name: "清除篩選", exact: true });
+}
+
 /** The phone's sort button. */
 export function sortButton(page: Page): Locator {
-  return filterButton(page, "(排序，更新時間|排序，任務名稱|Sort, Updated|Sort, Task Name)");
+  return toolbar(page).getByRole("button", { name: /^(排序，|Sort, )/ });
 }
 
 /** Opens the phone's sort button and chooses `option`. */
