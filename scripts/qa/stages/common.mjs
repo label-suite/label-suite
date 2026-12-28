@@ -51,8 +51,17 @@ export async function expectRefused(session, method, path, data, statuses = [403
 /** The marks of what nobody but the scoring process may read. */
 export const ANSWER_MARKS = [GOLD_MARK, GOLD_NOTE_MARK];
 
-/** What annotator `key` must not be given: the answers, their columns, and the others' work. */
+/**
+ * What the person called `key` must not be given. For an annotator: the answers, their columns, and
+ * the others' work. The administrator has no part in the task, so no annotator's work is for him.
+ * The leader and the reviewers may read the work, never the answers.
+ */
 export function marksHiddenFrom(key) {
+  if (PEOPLE.find((each) => each.key === key)?.answers === undefined) {
+    if (key !== "admin") return ANSWER_MARKS;
+    const annotators = PEOPLE.filter(({ answers }) => answers !== undefined);
+    return [...ANSWER_MARKS, ...annotators.map(({ answers }) => reasonMark(answers))];
+  }
   const others = PEOPLE.filter((each) => each.answers !== undefined && each.key !== key);
   return [
     ...ANSWER_MARKS,

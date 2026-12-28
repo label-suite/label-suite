@@ -3,14 +3,25 @@
 // A stage nobody walked and a check nobody reached are listed as 「未測」 and never counted as
 // passed. A failure with a security area gets no issue draft: Critical and High findings must not
 // go into a public issue (AGENTS.md §Issue types and titles).
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TASK_NAME } from "./demo-data.mjs";
 import { PEOPLE, readPassphrases, redact } from "./people.mjs";
-import { FAILED, PASSED, UNTESTED, readResults, untested } from "./runner.mjs";
+import {
+  FAILED,
+  PASSED,
+  UNTESTED,
+  checksOf,
+  readFindings,
+  readResults,
+  untested,
+} from "./runner.mjs";
 import { LATER_STAGES, STAGES, partId } from "./stages/index.mjs";
+import { describeVersion, readVersion } from "./version.mjs";
+
+/** Where a run keeps the version of the program it began with. */
+export const VERSION_FILE = "version.json";
 
 const NOT_RUN = "這次沒有跑這個部分";
 
@@ -30,7 +41,7 @@ export function collect(runDir) {
     parts: stage.parts.map((part) => {
       const id = partId(part);
       const stored = readResults(runDir, stage.key, id);
-      const checks = part.checks.map(
+      const checks = checksOf(part).map(
         (check) => stored?.checks.find((each) => each.id === check.id) ?? untested(check, NOT_RUN),
       );
       return { id, role: part.role, walked: stored !== null, checks };
@@ -38,23 +49,20 @@ export function collect(runDir) {
   }));
 }
 
-/** Whether every part of the stage `key` was walked in this run, and every check of it passed. */
+/**
+ * Whether every part of the stage `key` was walked in this run, and whether it passed: every check
+ * did, the one about the environment's boundary included, and nobody found a security problem.
+ */
 export function stageOutcome(runDir, key) {
+  const alarmed = readFindings(runDir).some(
+    ({ stage, security }) => stage === key && security !== undefined,
+  );
   const { parts } = collect(runDir).find((stage) => stage.key === key);
   return {
     complete: parts.every(({ walked }) => walked),
-    passed: parts.every(({ checks }) => checks.every(({ status }) => status === PASSED)),
+    passed:
+      !alarmed && parts.every(({ checks }) => checks.every(({ status }) => status === PASSED)),
   };
-}
-
-/** What the agents saw that no check looks for. */
-export function readFindings(runDir) {
-  const dir = join(runDir, "findings");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".json"))
-    .sort()
-    .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")));
 }
 
 /** Counts by status. */
@@ -262,13 +270,6 @@ export function renderReport({ run, stages, findings, state, commit, settings, p
   return redact(lines.join("\n"), passphrases);
 }
 
-/** The checkout's commit, and whether the program differs from it. */
-export function describeCommit(root) {
-  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-  const changed = git("status", "--porcelain", "--", "backend/app", "frontend/src") !== "";
-  return `${git("rev-parse", "--short", "HEAD")}${changed ? "，而且產品程式有還沒提交的改動" : ""}`;
-}
-
 /** Writes report.md for the run and returns its path and counts. */
 export function writeReport(settings, run, state) {
   const runDir = join(settings.runDir, run);
@@ -279,7 +280,7 @@ export function writeReport(settings, run, state) {
     stages,
     findings,
     state,
-    commit: describeCommit(settings.root),
+    commit: describeVersion(readVersion(join(runDir, VERSION_FILE))),
     settings,
     passphrases: readPassphrases(settings),
   });

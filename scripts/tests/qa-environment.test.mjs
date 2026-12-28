@@ -1,6 +1,7 @@
 // The QA environment stays away from the maintainer's database, ports and credentials, and a
 // snapshot comes back only into the same migration (#1489). No server and no browser is started.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -36,6 +37,7 @@ import {
   restoreSnapshot,
   saveSnapshot,
 } from "../qa/snapshots.mjs";
+import { assertSameVersion, describeVersion, productVersion } from "../qa/version.mjs";
 
 const posixOnly = { skip: process.platform === "win32" };
 const made = [];
@@ -111,6 +113,20 @@ describe("the target", () => {
     assert.equal(qaSettings({ QA_DATABASE: "sqlite" }, root).database, "sqlite");
   });
 
+  test("keeps its files out of whatever repository it lies in, also in a home made earlier", () => {
+    const repository = tempDir();
+    const git = (...args) => execFileSync("git", args, { cwd: repository, encoding: "utf8" });
+    git("init", "-q");
+    const home = join(repository, "qa-home");
+    claimHome(home);
+    writeFileSync(join(home, "accounts.json"), "{}");
+    assert.equal(git("status", "--porcelain", "--untracked-files=all"), "");
+    rmSync(join(home, ".gitignore"));
+    assert.match(git("status", "--porcelain", "--untracked-files=all"), /accounts\.json/);
+    claimHome(home);
+    assert.equal(git("status", "--porcelain", "--untracked-files=all"), "");
+  });
+
   test("a directory with somebody else's files is not taken over, nor emptied", () => {
     const home = tempDir();
     writeFileSync(join(home, "thesis.txt"), "keep");
@@ -155,6 +171,48 @@ describe("the servers", () => {
     assert.equal(startTimeOf(process.pid), startTimeOf(process.pid));
     assert.notEqual(startTimeOf(process.pid), null);
     assert.equal(startTimeOf(2 ** 22 + 1), null);
+  });
+});
+
+describe("the program's version", () => {
+  /** A repository with one product file committed. */
+  function repository() {
+    const root = tempDir();
+    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+    mkdirSync(join(root, "backend"));
+    mkdirSync(join(root, "frontend"));
+    writeFileSync(join(root, "backend", "a.py"), "one\n");
+    git("init", "-q");
+    git("add", ".");
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x");
+    return root;
+  }
+
+  test("changes with a changed and with an added product file, and not with a document", () => {
+    const root = repository();
+    const committed = productVersion(root);
+    assert.equal(committed.changes, null);
+    writeFileSync(join(root, "note.md"), "x");
+    assert.deepEqual(productVersion(root), committed);
+    writeFileSync(join(root, "backend", "a.py"), "two\n");
+    const changed = productVersion(root);
+    assert.notEqual(changed.changes, null);
+    writeFileSync(join(root, "frontend", "b.ts"), "new\n");
+    const added = productVersion(root);
+    assert.notEqual(added.changes, changed.changes);
+    writeFileSync(join(root, "frontend", "b.ts"), "newer\n");
+    assert.notEqual(productVersion(root).changes, added.changes);
+    assert.match(describeVersion(changed), /還沒提交的改動（摘要/);
+  });
+
+  test("a run goes on only while the servers, the run and the checkout agree", () => {
+    const now = { commit: "a".repeat(40), changes: null };
+    const other = { ...now, changes: "f".repeat(64) };
+    assertSameVersion({ now, serving: { ...now }, begun: { ...now } });
+    assert.throws(() => assertSameVersion({ now, serving: other, begun: now }), /先 stop 再 start/);
+    assert.throws(() => assertSameVersion({ now, serving: now, begun: other }), /begin/);
+    assert.throws(() => assertSameVersion({ now, serving: now, begun: null }), RefusedError);
+    assert.throws(() => assertSameVersion({ now, serving: null, begun: now }), RefusedError);
   });
 });
 

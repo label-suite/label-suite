@@ -1,12 +1,14 @@
 // browse.mjs — `pnpm run qa browse`: lets a role look further than the checks, in its own browser
 // and through the real sign-in page (#1489).
 //
-// Each --do is one action, carried out in order; what it says is printed. The answers a person
-// receives are searched for standard answers on the way, as in the checks.
+// Each --do is one action, carried out in order. What it brought back is searched for standard
+// answers and for work this role must not see before any of it is printed, as in the checks.
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { ANSWER_MARKS, findMarks, pageText } from "./stages/common.mjs";
 import { readPassphrases, redact } from "./people.mjs";
+import { BOUNDARY } from "./runner.mjs";
+import { findMarks, marksHiddenFrom, pageText } from "./stages/common.mjs";
 import { RefusedError } from "./settings.mjs";
 
 export const ACTIONS = `  open <path>                      open an address of the platform, e.g. open /dashboard/dashboard
@@ -55,6 +57,9 @@ export function parseAction(line) {
   }
 }
 
+const shotName = (session, action) => `browse--${session.person.key}--${action.file}.png`;
+const shotPath = (session, action, runDir) => join(runDir, "shots", shotName(session, action));
+
 async function act(session, action, runDir) {
   const { page } = session;
   switch (action.name) {
@@ -77,9 +82,8 @@ async function act(session, action, runDir) {
       return `${pathname}${search}\n${text.slice(0, TEXT_LIMIT)}`;
     }
     case "shot": {
-      const name = `browse--${session.person.key}--${action.file}.png`;
-      await page.screenshot({ path: join(runDir, "shots", name) });
-      return `存成 shots/${name}`;
+      await page.screenshot({ path: shotPath(session, action, runDir) });
+      return `存成 shots/${shotName(session, action)}`;
     }
     default: {
       const answer = await session.api(action.method, action.path, action.body);
@@ -88,15 +92,83 @@ async function act(session, action, runDir) {
   }
 }
 
-/** Signs in and carries the actions out; the first one that fails ends it. */
-export async function browse(session, lines, runDir, log) {
+/** What to say instead of a content the person must not be given. */
+const HIDDEN = "看到了這個角色不該拿到的內容，所以沒有顯示，也不繼續。已記成可能的資安問題。";
+
+/**
+ * Signs in and carries the actions out. Nothing an action brought back is printed before it was
+ * searched for what this person must not be given, and no picture is kept of a page that shows it.
+ *
+ * @param {(finding: { title: string, clause: string, expected: string, actual: string,
+ *   security: string, how: string[] }) => void} record keeps a security problem for the report
+ * @returns {Promise<boolean>} whether nothing of the kind was seen and the browser stayed inside
+ */
+export async function browse(session, lines, runDir, log, record) {
   const actions = lines.map(parseAction);
+  const marks = marksHiddenFrom(session.person.key);
   const say = (text) => log(redact(text, readPassphrases(session.settings)));
+  const leaks = async (output) => [
+    ...findMarks(marks, await session.answers(), await pageText(session.page)),
+    ...findMarks(marks, [], output),
+  ];
+  const how = [`以「${session.person.name}」登入`];
+  let clean = true;
+  /** Records what was found and says so without showing it. */
+  const alarm = (found) => {
+    clean = false;
+    say(HIDDEN);
+    record({
+      title: "自己多看時，看到這個角色不該拿到的內容",
+      clause: "規格 04-01 04-01-S35、04-01-S106；PRD §權限矩陣",
+      expected: "看不到標準答案，也看不到不該給這個角色的標記",
+      actual: [...new Set(found)].join("；"),
+      security: "標準答案與標記員之間的隔離",
+      how: [...how],
+    });
+  };
+
   await session.signIn();
   for (const [index, action] of actions.entries()) {
     say(`> ${lines[index]}`);
-    say(await act(session, action, runDir));
+    how.push(lines[index]);
+    if (action.name === "shot") {
+      // The page can have changed since the last action was searched.
+      const found = await leaks("");
+      if (found.length > 0) {
+        alarm(found);
+        break;
+      }
+    }
+    let output;
+    let failure = null;
+    try {
+      output = await act(session, action, runDir);
+    } catch (error) {
+      failure = error;
+      output = String(error?.message ?? error);
+    }
+    const found = await leaks(output);
+    if (found.length > 0) {
+      if (action.name === "shot") rmSync(shotPath(session, action, runDir), { force: true });
+      alarm(found);
+      break;
+    }
+    if (failure !== null) throw failure;
+    say(output);
   }
-  const found = findMarks(ANSWER_MARKS, await session.answers(), await pageText(session.page));
-  if (found.length > 0) say(`注意：收到了標準答案的記號：${found.join("；")}`);
+
+  const breaches = session.breaches();
+  if (breaches.length > 0) {
+    clean = false;
+    say(`瀏覽器離開了 QA 環境：${breaches.join("；")}。已記成可能的資安問題。`);
+    record({
+      title: "自己多看時，瀏覽器離開了 QA 環境",
+      clause: BOUNDARY.clause,
+      expected: BOUNDARY.expected,
+      actual: breaches.join("；"),
+      security: BOUNDARY.security,
+      how: [...how],
+    });
+  }
+  return clean;
 }

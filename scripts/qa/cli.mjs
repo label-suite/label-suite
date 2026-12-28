@@ -19,7 +19,7 @@ import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 
 import { ACTIONS, browse } from "./browse.mjs";
-import { PEOPLE, personOf, readPassphrases, redact } from "./people.mjs";
+import { PEOPLE, personOf, readPassphrases } from "./people.mjs";
 import {
   isListening,
   runningServers,
@@ -28,8 +28,16 @@ import {
   startTimeOf,
   stopServers,
 } from "./processes.mjs";
-import { stageOutcome, writeReport } from "./report.mjs";
-import { PASSED, runChecks, untested, writeResults } from "./runner.mjs";
+import { VERSION_FILE, stageOutcome, writeReport } from "./report.mjs";
+import {
+  PASSED,
+  checksOf,
+  recordFinding,
+  runChecks,
+  untested,
+  wasBreached,
+  writeResults,
+} from "./runner.mjs";
 import { openSession } from "./session.mjs";
 import { RefusedError, claimHome, isQaHome, qaSettings, requireHome } from "./settings.mjs";
 import {
@@ -41,6 +49,7 @@ import {
   saveSnapshot,
 } from "./snapshots.mjs";
 import { STAGES, partId, partsOf, stageOf } from "./stages/index.mjs";
+import { assertSameVersion, productVersion, readVersion, writeVersion } from "./version.mjs";
 
 const USAGE = `用法：pnpm run qa <指令>
 
@@ -94,6 +103,7 @@ function runIdAt(now) {
 function beginRun(settings) {
   const run = runIdAt(new Date());
   mkdirSync(join(settings.runDir, run, "shots"), { recursive: true });
+  writeVersion(join(settings.runDir, run, VERSION_FILE), productVersion(settings.root));
   return run;
 }
 
@@ -130,6 +140,21 @@ function requireRunning(settings) {
   }
 }
 
+/** Throws unless the servers and the run have the program as it is now. */
+function requireVersion(settings, run) {
+  assertSameVersion({
+    now: productVersion(settings.root),
+    serving: readVersion(settings.servingPath),
+    begun: readVersion(join(settings.runDir, run, VERSION_FILE)),
+  });
+}
+
+/** The newest stage anything was done in, which is where a look around belongs. */
+function stageReached({ done }) {
+  const reached = STAGES.filter(({ key }) => done.some((each) => each.startsWith(`${key}/`)));
+  return (reached.at(-1) ?? STAGES[0]).key;
+}
+
 /** Walks one part; returns whether every check passed. */
 async function walkPart({ settings, stage, part, run, headed, log }) {
   const id = partId(part);
@@ -145,7 +170,7 @@ async function walkPart({ settings, stage, part, run, headed, log }) {
       runDir,
       stage.key,
       id,
-      part.checks.map((check) => untested(check, reason)),
+      checksOf(part).map((check) => untested(check, reason)),
     );
     log(`未測：${reason}`);
     return false;
@@ -153,6 +178,12 @@ async function walkPart({ settings, stage, part, run, headed, log }) {
   if (part.once === true && state.done.includes(key)) {
     throw new RefusedError(
       `「${stage.name}」的 ${id} 在目前的資料庫已經做過。要再走一次，先還原這個階段之前的快照（pnpm run qa status 會列出），或用 reset 清空。`,
+    );
+  }
+
+  if (wasBreached(runDir, stage.key, id)) {
+    throw new RefusedError(
+      `「${stage.name}」的 ${id} 在這次的紀錄裡離開過 QA 環境，這個階段不能再算通過。查清楚原因之後，用 begin 開始新的紀錄。`,
     );
   }
 
@@ -169,16 +200,10 @@ async function walkPart({ settings, stage, part, run, headed, log }) {
       tools: { state, saveState: () => writeState(settings, state) },
       log,
     });
-    const elsewhere = [...session.foreign].filter((origin) => isLoopbackOrigin(origin));
-    if (elsewhere.length > 0) {
-      throw new RefusedError(
-        `瀏覽器連到了這台電腦上別的服務：${elsewhere.join("、")}，這次的結果不能相信。`,
-      );
-    }
   } finally {
     await session.close();
   }
-  const needed = part.checks
+  const needed = checksOf(part)
     .filter((check) => check.needed === true)
     .every((check) => results.find(({ id: each }) => each === check.id)?.status === PASSED);
   if (needed && !state.done.includes(key)) {
@@ -187,8 +212,6 @@ async function walkPart({ settings, stage, part, run, headed, log }) {
   }
   return results.every(({ status }) => status === PASSED);
 }
-
-const isLoopbackOrigin = (origin) => /^https?:\/\/(localhost|127\.|\[::1\])/.test(origin);
 
 /**
  * Keeps the stage's snapshot once every check of all its parts has passed in this run. A stage
@@ -281,7 +304,7 @@ const commands = {
     const stage = stageOf(positionals[0]);
     for (const part of stage.parts) {
       log(`${partId(part)}（${personOf(part.role).name}）`);
-      for (const check of part.checks) {
+      for (const check of checksOf(part)) {
         log(`  ${check.id}：${check.title}（${check.clause}）`);
         log(`    預期：${check.expected}`);
       }
@@ -298,6 +321,7 @@ const commands = {
     return withLock(settings, async () => {
       requireRunning(settings);
       const run = currentRun(settings);
+      requireVersion(settings, run);
       let good = true;
       for (const stage of stages) {
         for (const part of partsOf(stage, values.part)) {
@@ -316,14 +340,23 @@ const commands = {
     }
     return withLock(settings, async () => {
       requireRunning(settings);
-      const runDir = join(settings.runDir, currentRun(settings));
-      const session = await openSession(settings, personOf(values.role), { headed: values.headed });
+      const run = currentRun(settings);
+      requireVersion(settings, run);
+      const runDir = join(settings.runDir, run);
+      const person = personOf(values.role);
+      const stage = stageReached(readState(settings));
+      const record = (finding) =>
+        recordFinding(
+          runDir,
+          { role: person.key, stage, screenshot: null, ...finding },
+          readPassphrases(settings),
+        );
+      const session = await openSession(settings, person, { headed: values.headed });
       try {
-        await browse(session, values.do, runDir, log);
+        return (await browse(session, values.do, runDir, log, record)) ? 0 : 1;
       } finally {
         await session.close();
       }
-      return 0;
     });
   },
 
@@ -347,11 +380,7 @@ const commands = {
       screenshot: values.shot ?? null,
       ...(values.security === undefined ? {} : { security: values.security }),
     };
-    const dir = join(runDir, "findings");
-    mkdirSync(dir, { recursive: true });
-    const number = String(readdirSync(dir).length + 1).padStart(3, "0");
-    const text = redact(JSON.stringify(finding, null, 2), readPassphrases(settings));
-    writeFileSync(join(dir, `${number}-${finding.role}.json`), `${text}\n`, { flag: "wx" });
+    recordFinding(runDir, finding, readPassphrases(settings));
     log("記下來了，會寫進報告。沒有開單。");
     return 0;
   },

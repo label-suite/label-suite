@@ -167,6 +167,7 @@ export function qaSettings(env = process.env, root = ROOT) {
     accountsPath: join(home, "accounts.json"),
     statePath: join(home, "state.json"),
     serversPath: join(home, "servers.json"),
+    servingPath: join(home, "serving.json"),
     runLockPath: join(home, "run.lock"),
     logDir: join(home, "logs"),
     snapshotDir: join(home, "snapshots"),
@@ -184,14 +185,26 @@ export function isQaHome(home) {
   return existsSync(marker) && readFileSync(marker, "utf8") === MARKER_TEXT;
 }
 
-/** Makes the directory with its marker; refuses one that already holds something else. */
+/** Keeps git away from everything in `home`, passwords included, whatever repository it is in. */
+function ignoreHome(home) {
+  writeFileSync(join(home, ".gitignore"), "*\n");
+}
+
+/**
+ * Makes the directory with its marker; refuses one that already holds something else. QA_HOME can
+ * be inside another repository, so the directory brings its own .gitignore.
+ */
 export function claimHome(home) {
-  if (isQaHome(home)) return;
+  if (isQaHome(home)) {
+    ignoreHome(home);
+    return;
+  }
   if (existsSync(home) && readdirSync(home).length > 0) {
     throw new RefusedError(`${home} 裡已經有別的東西，而且不是 QA 環境建立的，所以不使用它。`);
   }
   mkdirSync(home, { recursive: true, mode: 0o700 });
   writeFileSync(join(home, MARKER), MARKER_TEXT);
+  ignoreHome(home);
 }
 
 /** Throws unless `home` carries the marker. */

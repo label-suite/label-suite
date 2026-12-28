@@ -18,6 +18,7 @@ import {
   childEnv,
   claimHome,
 } from "./settings.mjs";
+import { productVersion, writeVersion } from "./version.mjs";
 
 const READY_TIMEOUT_MS = 120_000;
 const STOP_TIMEOUT_MS = 10_000;
@@ -149,6 +150,8 @@ export async function startServers(settings) {
   for (const dir of [settings.dataDir, settings.uploadRoot, settings.logDir]) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
+  // Before the first process, so that a change made while they start is noticed later.
+  writeVersion(settings.servingPath, productVersion(settings.root));
   const records = [];
   try {
     for (const server of servers) {

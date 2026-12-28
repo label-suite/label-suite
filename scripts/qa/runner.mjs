@@ -4,11 +4,12 @@
 // because an earlier one it needs failed or the stage does not exist yet, is 「未測」 with the
 // reason; nothing turns it into a pass. Results are written after every check, so a run that is
 // cut short leaves what it had.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { readPassphrases, redact } from "./people.mjs";
+import { findMarks, marksHiddenFrom } from "./stages/common.mjs";
 
 export const PASSED = "通過";
 export const FAILED = "失敗";
@@ -27,6 +28,62 @@ export const UNTESTED = "未測";
  * @property {(session: import("./session.mjs").RoleSession, tools: object) => Promise<string>} run
  *   throws when the expectation does not hold; returns what was seen
  */
+
+/**
+ * The last check of every part, whatever became of the others: the browser never left the QA
+ * environment. Without it, or when it failed, nothing else of the part can be trusted.
+ */
+export const BOUNDARY = {
+  id: "stayed-inside",
+  title: "瀏覽器從頭到尾只連到 QA 環境",
+  clause: "docs/development/workflow/qa-team.mdx §QA 環境",
+  how: ["走完這個角色的步驟", "核對瀏覽器送出的每一個請求，與每一個分頁最後停的位址"],
+  expected: "沒有連到這台電腦以外或別的本機服務，也沒有停在別的網站",
+  needed: true,
+  security: "QA 環境的邊界",
+};
+
+/** Every check of a part, with the one all parts share. */
+export const checksOf = (part) => [...part.checks, BOUNDARY];
+
+/** The record of BOUNDARY for the session as it is now. */
+export function boundaryRecord(session) {
+  const breaches = session.breaches();
+  const record = { ...untested(BOUNDARY, ""), forbidden: true };
+  return breaches.length === 0
+    ? { ...record, status: PASSED, actual: "所有請求與分頁都在 QA 環境裡。" }
+    : {
+        ...record,
+        status: FAILED,
+        actual: `${breaches.join("；")}。`,
+        security: BOUNDARY.security,
+      };
+}
+
+/** Whether a breach was recorded for this part in this run; walking it again cannot undo that. */
+export function wasBreached(runDir, stage, role) {
+  const stored = readResults(runDir, stage, role);
+  return stored?.checks.some(({ id, status }) => id === BOUNDARY.id && status === FAILED) ?? false;
+}
+
+/** Keeps a problem for the report, with no password in it. */
+export function recordFinding(runDir, finding, passphrases) {
+  const dir = join(runDir, "findings");
+  mkdirSync(dir, { recursive: true });
+  const number = String(readdirSync(dir).length + 1).padStart(3, "0");
+  const text = redact(JSON.stringify(finding, null, 2), passphrases);
+  writeFileSync(join(dir, `${number}-${finding.role}.json`), `${text}\n`, { flag: "wx" });
+}
+
+/** The findings of a run, in the order they were kept. */
+export function readFindings(runDir) {
+  const dir = join(runDir, "findings");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".json"))
+    .sort()
+    .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")));
+}
 
 /** The results file of one person's part of a stage. */
 export function resultPath(runDir, stage, role) {
@@ -99,6 +156,13 @@ export function plainReason(reason) {
 export async function runChecks({ settings, session, stage, role, runDir, checks, tools, log }) {
   const results = [];
   let stopped = null;
+  // A run that is cut short has no BOUNDARY record, which the report takes as untested; a breach
+  // is written as soon as it is there.
+  const write = () => {
+    const boundary = boundaryRecord(session);
+    const breach = boundary.status === FAILED ? [boundary] : [];
+    writeResults(runDir, stage, role, [...results, ...breach]);
+  };
   mkdirSync(join(runDir, "shots"), { recursive: true });
   for (const [index, check] of checks.entries()) {
     if (stopped !== null) {
@@ -118,6 +182,11 @@ export async function runChecks({ settings, session, stage, role, runDir, checks
       record.detail = reasonOf(error, readPassphrases(settings));
       record.actual = plainReason(record.detail);
       if (check.security !== undefined) record.security = check.security;
+      else if (findMarks(marksHiddenFrom(session.person.key), [], record.detail).length > 0) {
+        record.security = "標準答案與標記員之間的隔離";
+        record.detail = "訊息裡有這個角色不該拿到的內容，沒有記下來。";
+        record.actual = record.detail;
+      }
       if (check.needed === true) stopped = check.title;
     }
     const name = `${stage}--${role}--${String(index + 1).padStart(2, "0")}-${check.id}.png`;
@@ -130,9 +199,13 @@ export async function runChecks({ settings, session, stage, role, runDir, checks
     results.push(record);
     log(`${record.status}：${check.title}`);
     if (record.status === FAILED) log(`  ${record.actual}`);
-    writeResults(runDir, stage, role, results);
+    write();
   }
+  const boundary = boundaryRecord(session);
+  results.push(boundary);
   writeResults(runDir, stage, role, results);
+  log(`${boundary.status}：${boundary.title}`);
+  if (boundary.status === FAILED) log(`  ${boundary.actual}`);
   return results;
 }
 

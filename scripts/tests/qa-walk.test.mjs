@@ -6,12 +6,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 
-import { parseAction } from "../qa/browse.mjs";
+import { browse, parseAction } from "../qa/browse.mjs";
 import { main } from "../qa/cli.mjs";
 import { GOLD_MARK, datasetRecords, reasonOf } from "../qa/demo-data.mjs";
 import { PEOPLE, passphraseOf, readPassphrases, redact } from "../qa/people.mjs";
 import { collect, countStatuses, renderReport, stageOutcome, verdictOf } from "../qa/report.mjs";
-import { FAILED, PASSED, UNTESTED, plainReason, runChecks, writeResults } from "../qa/runner.mjs";
+import {
+  BOUNDARY,
+  FAILED,
+  PASSED,
+  UNTESTED,
+  checksOf,
+  plainReason,
+  readFindings,
+  recordFinding,
+  runChecks,
+  wasBreached,
+  writeResults,
+} from "../qa/runner.mjs";
+import { RoleSession } from "../qa/session.mjs";
 import { RefusedError, claimHome, qaSettings } from "../qa/settings.mjs";
 import { expectRefused, findMarks, marksHiddenFrom } from "../qa/stages/common.mjs";
 import { LATER_STAGES, STAGES, partId, partsOf, stageOf } from "../qa/stages/index.mjs";
@@ -31,8 +44,12 @@ beforeEach(() => {
   mkdirSync(runDir, { recursive: true });
 });
 
-/** A session whose page only takes pictures. */
-const fakeSession = { page: { screenshot: async () => {} } };
+/** A session whose page only takes pictures; `breaches` is how it left the environment. */
+const fakeSession = (breaches = []) => ({
+  person: PEOPLE[0],
+  page: { screenshot: async () => {} },
+  breaches: () => breaches,
+});
 
 const check = (id, run, more = {}) => ({
   id,
@@ -44,10 +61,10 @@ const check = (id, run, more = {}) => ({
   ...more,
 });
 
-const walk = (checks) =>
+const walk = (checks, session = fakeSession()) =>
   runChecks({
     settings,
-    session: fakeSession,
+    session,
     stage: "accounts",
     role: "admin",
     runDir,
@@ -67,7 +84,7 @@ describe("runChecks", () => {
     ]);
     assert.deepEqual(
       results.map(({ status }) => status),
-      [PASSED, FAILED, FAILED],
+      [PASSED, FAILED, FAILED, PASSED],
     );
     assert.equal(results[1].actual, "不一樣");
   });
@@ -90,6 +107,41 @@ describe("runChecks", () => {
     assert.equal(ran, false);
     assert.equal(results[1].status, UNTESTED);
     assert.match(results[1].actual, /檢查 needed/);
+  });
+
+  test("leaving the environment fails the part, stays in the run, and is a security problem", async () => {
+    const breach = "連到 QA 環境以外的 http://localhost:8000";
+    const results = await walk([check("good", async () => "看到了")], fakeSession([breach]));
+    assert.equal(results.at(-1).id, BOUNDARY.id);
+    assert.equal(results.at(-1).status, FAILED);
+    assert.ok(results.at(-1).security);
+    assert.match(results.at(-1).actual, /localhost:8000/);
+    assert.equal(wasBreached(runDir, "accounts", "admin"), true);
+  });
+
+  test("a breach is stored as soon as it is there, so a run cut short does not lose it", async () => {
+    let seen;
+    await walk(
+      [
+        check("one", async () => "看到了"),
+        check("two", async () => {
+          seen = wasBreached(runDir, "accounts", "admin");
+          return "看到了";
+        }),
+      ],
+      fakeSession(["離開了"]),
+    );
+    assert.equal(seen, true);
+  });
+
+  test("a failure whose message holds what the role must not see is hidden and escalated", async () => {
+    const [record] = await walk([
+      check("shown", async () => {
+        throw new Error(`Received: "${datasetRecords()[0].gold_label}"`);
+      }),
+    ]);
+    assert.ok(record.security);
+    assert.doesNotMatch(JSON.stringify(record), new RegExp(GOLD_MARK));
   });
 
   test("a password never reaches the stored results", async () => {
@@ -147,7 +199,7 @@ describe("the report", () => {
   function passEverything() {
     for (const stage of STAGES) {
       for (const part of stage.parts) {
-        const checks = part.checks.map((each) => ({
+        const checks = checksOf(part).map((each) => ({
           ...each,
           forbidden: false,
           status: PASSED,
@@ -181,7 +233,9 @@ describe("the report", () => {
     passEverything();
     const [stage] = STAGES;
     const [part] = stage.parts;
-    const kept = part.checks.slice(1).map((each) => ({ ...each, status: PASSED, actual: "x" }));
+    const kept = checksOf(part)
+      .slice(1)
+      .map((each) => ({ ...each, status: PASSED, actual: "x" }));
     writeResults(runDir, stage.key, partId(part), kept);
     assert.match(render(), /沒有走完/);
   });
@@ -192,6 +246,9 @@ describe("the report", () => {
     passEverything();
     assert.deepEqual(stageOutcome(runDir, stage.key), { complete: true, passed: true });
     const [part] = stage.parts;
+    // A security problem found while looking around spoils the stage as well.
+    recordFinding(runDir, { role: "admin", stage: stage.key, security: "x" }, {});
+    assert.equal(stageOutcome(runDir, stage.key).passed, false);
     const checks = part.checks.map((each) => ({ ...each, status: PASSED, actual: "x" }));
     checks[1] = { ...checks[1], status: FAILED };
     writeResults(runDir, stage.key, partId(part), checks);
@@ -202,7 +259,11 @@ describe("the report", () => {
     passEverything();
     const [stage] = STAGES;
     const [part] = stage.parts;
-    const checks = part.checks.map((each) => ({ ...each, status: PASSED, actual: "看到了" }));
+    const checks = checksOf(part).map((each) => ({
+      ...each,
+      status: PASSED,
+      actual: "看到了",
+    }));
     checks[2] = { ...checks[2], status: FAILED, actual: "名單是空的", screenshot: "shots/a.png" };
     writeResults(runDir, stage.key, partId(part), checks);
     const text = render();
@@ -363,6 +424,135 @@ describe("browse actions", () => {
     ]) {
       assert.throws(() => parseAction(line), RefusedError, line);
     }
+  });
+});
+
+describe("looking around", () => {
+  /** A browser whose page shows `text` and whose API answers `body`, and what it printed. */
+  async function look(key, actions, { text = "", body = "{}", breaches = [] } = {}) {
+    const printed = [];
+    const found = [];
+    const shots = [];
+    const received = [];
+    const session = {
+      settings,
+      person: PEOPLE.find((each) => each.key === key),
+      signIn: async () => {},
+      breaches: () => breaches,
+      answers: async () => received,
+      api: async (method, path) => {
+        received.push({ method, path, status: 200, body });
+        return { status: 200, body };
+      },
+      page: {
+        url: () => `${settings.baseUrl.origin}/x`,
+        evaluate: async () => text,
+        locator: () => ({ innerText: async () => text }),
+        getByRole: () => ({
+          first: () => ({
+            click: async () => {
+              throw new Error(`<button>${text}</button> is covered`);
+            },
+          }),
+        }),
+        screenshot: async ({ path }) => shots.push(path),
+      },
+    };
+    const clean = await browse(
+      session,
+      actions,
+      runDir,
+      (line) => printed.push(line),
+      (finding) => found.push(finding),
+    );
+    return { clean, printed: printed.join("\n"), found, shots };
+  }
+
+  const gold = datasetRecords()[6].gold_label;
+  const others = reasonOf("b", 7);
+  const readApi = "api GET /api/v1/tasks";
+
+  test("a standard answer or another's work is recorded and never printed", async () => {
+    for (const secret of [gold, others]) {
+      for (const [action, shows] of [
+        [readApi, { body: `{"value":"${secret}"}` }],
+        ["text", { text: secret }],
+        ["click button 儲存", { text: secret }],
+        ["shot page", { text: secret }],
+      ]) {
+        const { clean, printed, found, shots } = await look("annotator-a", [action], shows);
+        assert.equal(clean, false, action);
+        assert.ok(!printed.includes(secret), action);
+        assert.match(printed, /沒有顯示/);
+        assert.equal(found.length, 1);
+        assert.ok(found[0].security && !JSON.stringify(found).includes(secret));
+        assert.deepEqual(shots, []);
+      }
+    }
+  });
+
+  test("it stops there, and nothing after it is printed", async () => {
+    const { printed } = await look("annotator-a", [readApi, "text"], { body: gold });
+    assert.doesNotMatch(printed, /> text/);
+  });
+
+  test("what counts depends on who looks: a reviewer may read the work, not the answers", async () => {
+    const work = await look("reviewer", [readApi], { body: others });
+    assert.equal(work.clean, true);
+    assert.ok(work.printed.includes(others));
+    assert.equal((await look("reviewer", [readApi], { body: gold })).clean, false);
+    assert.equal((await look("admin", [readApi], { body: others })).clean, false);
+  });
+
+  test("leaving the environment is recorded too", async () => {
+    const { clean, found } = await look("leader", ["text"], { breaches: ["離開了"] });
+    assert.equal(clean, false);
+    assert.equal(found[0].security, BOUNDARY.security);
+  });
+
+  test("a finding of that kind reaches the report without its content", async () => {
+    const { found } = await look("annotator-a", [readApi], { body: gold });
+    recordFinding(runDir, { role: "annotator-a", stage: "annotate", ...found[0] }, {});
+    assert.equal(readFindings(runDir).length, 1);
+    assert.equal(stageOutcome(runDir, "annotate").passed, false);
+  });
+});
+
+describe("how a browser leaves the environment", () => {
+  /** A session on a context that only passes events on. */
+  function sessionOn(pages, refused = []) {
+    const handlers = {};
+    const context = { on: (name, handler) => (handlers[name] = handler), pages: () => pages };
+    const session = new RoleSession({
+      settings,
+      person: PEOPLE[0],
+      context,
+      page: pages[0],
+      refused,
+    });
+    return { session, ask: (url) => handlers.request({ url: () => url }) };
+  }
+  const at = (url) => ({ url: () => url });
+
+  test("its own addresses and an empty page are inside", () => {
+    const { session, ask } = sessionOn([at(`${settings.baseUrl.origin}/x`), at("about:blank")]);
+    ask(`${settings.baseUrl.origin}/a.js`);
+    ask(`${settings.apiUrl.origin}/api/v1/x`);
+    ask("data:text/plain,x");
+    assert.deepEqual(session.breaches(), []);
+  });
+
+  test("a development server, a refused request and a page elsewhere are not", () => {
+    const { session, ask } = sessionOn(
+      [at(settings.baseUrl.href), at("https://example.com/path?token=abc")],
+      ["example.org:443", "http://example.net/x?token=abc"],
+    );
+    ask("http://localhost:8000/api/v1/x?token=abc");
+    const text = session.breaches().join("\n");
+    for (const host of ["example.com", "example.org", "example.net", "localhost:8000"]) {
+      assert.ok(text.includes(host), host);
+    }
+    assert.doesNotMatch(text, /token/);
   });
 });
 

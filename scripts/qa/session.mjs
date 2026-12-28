@@ -13,6 +13,14 @@ import { passphraseOf } from "./people.mjs";
 const CSRF_COOKIE = "__Host-ls_csrf";
 const DESKTOP = { width: 1440, height: 900 };
 
+/** Only the host of a refused target: the rest of an address can carry what must not be written. */
+function hostOf(target) {
+  const { origin, protocol } = new URL(
+    /^[a-z]+:/i.test(target) && target.includes("//") ? target : `https://${target}`,
+  );
+  return origin === "null" ? protocol : origin;
+}
+
 /** One person's open browser. */
 export class RoleSession {
   constructor({ settings, person, browser, proxy, context, page, refused }) {
@@ -26,17 +34,17 @@ export class RoleSession {
     /** @type {Promise<void>[]} */
     this.pending = [];
     this.foreign = new Set();
-    this.watch(page);
+    this.watch();
   }
 
-  /** Records what `page` asks for and is answered. */
-  watch(page) {
+  /** Records what every page of the context asks for and is answered. */
+  watch() {
     const own = new Set([this.settings.baseUrl.origin, this.settings.apiUrl.origin]);
-    page.on("request", (request) => {
+    this.context.on("request", (request) => {
       const url = new URL(request.url());
       if (url.protocol.startsWith("http") && !own.has(url.origin)) this.foreign.add(url.origin);
     });
-    page.on("response", (response) => {
+    this.context.on("response", (response) => {
       const url = new URL(response.url());
       if (url.origin !== this.settings.apiUrl.origin) return;
       const entry = {
@@ -56,6 +64,22 @@ export class RoleSession {
         ),
       );
     });
+  }
+
+  /**
+   * How this browser left the QA environment, in words; empty when it did not. A request the guard
+   * refused counts too: it did no harm, but a page of the platform tried it.
+   */
+  breaches() {
+    const found = new Set();
+    for (const target of this.refused) found.add(`想連到這台電腦以外的 ${hostOf(target)}，被擋下`);
+    for (const origin of this.foreign) found.add(`連到 QA 環境以外的 ${origin}`);
+    for (const page of this.context.pages()) {
+      const url = new URL(page.url());
+      const inside = url.protocol === "about:" || url.origin === this.settings.baseUrl.origin;
+      if (!inside) found.add(`最後停在 QA 環境以外的 ${hostOf(page.url())}`);
+    }
+    return [...found];
   }
 
   /** Signs in on the sign-in page with the stored password. */
