@@ -216,11 +216,17 @@ describe("表頭", () => {
 
     await listed("name.asc");
     expect(disable()).not.toHaveAttribute("aria-busy", "true");
+    // Nothing else is being read, so the next body read is the check's answer.
+    const bodies = vi.spyOn(Response.prototype, "text");
     slow.release();
+    await waitFor(() => {
+      expect(bodies).toHaveBeenCalledTimes(1);
+    });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await bodies.mock.results[0]?.value;
     });
     expect(screen.queryByRole("alertdialog")).toBeNull();
+    bodies.mockRestore();
   });
 });
 
@@ -264,6 +270,38 @@ describe("換排序時讀取失敗", () => {
   it("moves nothing when the first read fails", async () => {
     serve(failed);
     setup();
+
+    expect(await retry()).toBeVisible();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("moves it as well when the order was seen before and its rows come from the cache", async () => {
+    const slow = held();
+    const queries = serve((n) => (n === 3 ? slow.wait.then(failed) : undefined));
+    const { user } = setup("&mm_sort=name.asc");
+    await listed("name.asc");
+    await user.click(head("審核負荷"));
+    await listed("review_load.asc");
+
+    await user.click(head("姓名"));
+
+    await listed("name.asc");
+    expect(head("姓名")).toHaveFocus();
+    await waitFor(() => {
+      expect(queries).toHaveLength(3);
+    });
+    slow.release();
+    expect(await retry()).toHaveFocus();
+  });
+
+  it("moves nothing when the rows are read again for another reason and that fails", async () => {
+    serve((n) => (n === 3 ? failed() : undefined));
+    const { user, client } = setup();
+    await listed("default");
+    await user.click(head("姓名"));
+    await listed("name.asc");
+
+    await act(() => client.invalidateQueries());
 
     expect(await retry()).toBeVisible();
     expect(document.body).toHaveFocus();

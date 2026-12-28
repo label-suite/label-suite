@@ -49,9 +49,10 @@ function MembersDenied() {
 }
 
 /** The read as far as the focus after a change of order is concerned. */
-function sortRead({ status, paging }: MemberListRead): SortRead {
+function sortRead({ status, reading }: MemberListRead): SortRead {
   if (status === "failed") return "failed";
-  return status === "loading" || paging ? "reading" : "done";
+  // An order seen before shows its rows from the cache while they are read again.
+  return reading ? "reading" : "done";
 }
 
 /**

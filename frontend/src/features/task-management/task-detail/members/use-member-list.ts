@@ -34,6 +34,8 @@ export interface MemberListRead {
   overview: TaskMemberOverviewData | null;
   /** True while another page or order is on its way, the last rows still shown. */
   paging: boolean;
+  /** True while any read is on its way, also one behind rows from the cache. */
+  reading: boolean;
 }
 
 /** True when `error` means the caller can no longer see the task or this tab. */
@@ -63,5 +65,5 @@ export function useMemberList(taskId: string, pages: MemberListParams): MemberLi
 
   let status: MemberListStatus = overview === null ? "loading" : "ready";
   if (query.error !== null) status = lostAccess(query.error) ? "accessLoss" : "failed";
-  return { status, overview, paging: query.isPlaceholderData };
+  return { status, overview, paging: query.isPlaceholderData, reading: query.isFetching };
 }

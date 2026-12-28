@@ -8,6 +8,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
+import { fulfillError } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { switchLanguage } from "../shared/prototype-look.ts";
@@ -123,6 +124,31 @@ test("[03-03-S480] 成員清單換排序不留瀏覽紀錄", async ({ page }) =>
 
   await expect(detailTab(page, "概覽")).toHaveAttribute("aria-selected", "true");
   expect(new URL(page.url()).search).toBe(`?task_id=${task.id}`);
+});
+
+test("換排序時讀取失敗: also for an order seen before, the focus goes to 「重試」", async ({
+  page,
+}) => {
+  const { task } = await leaderOf(page);
+  await page.setViewportSize(DESKTOP);
+  await openMembers(page, task, "&mm_sort=name.asc");
+  await table(page).getByRole("button", { name: "審核負荷" }).click();
+  await expect(table(page).getByRole("columnheader", { name: "審核負荷" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  await expect(table(page)).not.toHaveAttribute("aria-busy", "true");
+  const overview = `**/api/v1/tasks/${task.id}/task-member-overview?**`;
+  await page.route(overview, (route) => fulfillError(route, 503, "DATABASE_UNAVAILABLE"));
+  await table(page).getByRole("button", { name: "姓名" }).focus();
+
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("button", { name: "重試" })).toBeFocused();
+  await page.unroute(overview);
+  await page.keyboard.press("Enter");
+  await expect(names(page)).toHaveText(["王小明"]);
+  await expect(page).toHaveURL(/&mm_sort=name\.asc$/);
 });
 
 test("成員清單的排序按鈕只在手機出現: at 767 pixels, not at 768", async ({ page }) => {
