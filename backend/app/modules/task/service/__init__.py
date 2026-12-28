@@ -137,12 +137,22 @@ from app.modules.task.service.review_assignment import (
     ReviewerWorkRelease,
     after_reviews_assigned,
 )
+from app.modules.task.service.review_drafts import ReviewDraftService, get_review_draft_service
 from app.modules.task.service.review_facts import (
     ReviewLock,
     find_unit,
     lock_unit,
     review_lock,
     reviewed_by,
+)
+from app.modules.task.service.review_guideline import (
+    ReviewGuidelineService,
+    get_review_guideline_service,
+)
+from app.modules.task.service.review_workspace import (
+    ReviewWorkspaceService,
+    WantedUnit,
+    get_review_workspace_service,
 )
 from app.modules.task.service.role_summary import (
     TaskRoleSummaryService,
@@ -187,6 +197,13 @@ __all__ = [
     "TaskExportWorkerService",
     "AnnotationWriteService",
     "ReviewAssignment",
+    "ReviewDraftService",
+    "ReviewGuidelineService",
+    "ReviewWorkspaceService",
+    "WantedUnit",
+    "get_review_draft_service",
+    "get_review_guideline_service",
+    "get_review_workspace_service",
     "ReviewLock",
     "ReviewerWorkRelease",
     "after_reviews_assigned",

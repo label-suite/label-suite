@@ -22,7 +22,12 @@ from app.core.permissions import TaskRole
 from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.export_files import ExportFileStore
-from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
+from app.modules.task.models import (
+    AnnotationReviewUnit,
+    Task,
+    TaskAnnotationAssignment,
+    TaskMembership,
+)
 from tests.factories.accounts import add_user
 from tests.factories.datasets import CANARIES, SourceFile, source_file, stored_items
 from tests.support.browser import Browser
@@ -192,6 +197,22 @@ async def _an_item(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID) -> 
     return (await stored_items(db, version))[0].item_id
 
 
+NO_UNIT = uuid.UUID(int=1228)
+"""A review unit nobody has."""
+
+
+async def _a_unit(db: AsyncSession, task_id: uuid.UUID, item: uuid.UUID) -> uuid.UUID:
+    """Return a unit of the item, or ``NO_UNIT`` while nobody has submitted it."""
+    unit = AnnotationReviewUnit
+    found = await db.scalar(
+        select(unit.assignment_id)
+        .where(unit.task_id == task_id, unit.dataset_item_id == item)
+        .order_by(unit.assignment_id)
+        .limit(1)
+    )
+    return found or NO_UNIT
+
+
 async def target_of(
     db: AsyncSession,
     task: ReadyTask,
@@ -209,6 +230,7 @@ async def target_of(
         db, task.id, f"{uuid.uuid4().hex}@example.com", "annotator", owner_id
     )
     spare = await add_user(db, email=f"{uuid.uuid4().hex}@example.com")
+    item = await _an_item(db, task.id, await user_id_of(db, caller_email))
     return Target(
         db=db,
         owner=task.leader,
@@ -218,8 +240,9 @@ async def target_of(
         member=task.annotators[2],
         invitation=pending.id,
         spare=spare.id,
-        item=await _an_item(db, task.id, await user_id_of(db, caller_email)),
+        item=item,
         export=await add_export(db, ExportOwner(task.id, owner_id), files),
+        unit=await _a_unit(db, task.id, item),
     )
 
 

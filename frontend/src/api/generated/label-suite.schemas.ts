@@ -2067,6 +2067,382 @@ export interface RegistrationVerificationRequest {
 }
 
 /**
+ * The annotator whose work a unit is; no Email, account or sign-in name.
+ *
+ * Attributes:
+ *     annotator_id: The annotator's membership of the task, for the address.
+ *     name: The name; ``None`` once the account is deleted.
+ *     code: Six characters: of a deleted account, or to tell two of one name apart who both
+ *         submitted the item. ``None`` when the name is enough.
+ */
+export interface ReviewAnnotatorData {
+  annotatorId: string;
+  code: string | null;
+  name: string | null;
+}
+
+export type ReviewCurrentUnitDataBranch = typeof ReviewCurrentUnitDataBranch[keyof typeof ReviewCurrentUnitDataBranch] | null;
+
+
+export const ReviewCurrentUnitDataBranch = {
+  empty: 'empty',
+  off_roster: 'off_roster',
+} as const;
+
+/**
+ * What to open.
+ *
+ * Attributes:
+ *     unit_id: The unit; ``None`` when the annotator has not submitted anything yet, and then
+ *         there is nothing more to read.
+ *     branch: Only without a unit: what the screen says instead.
+ *     dataset_item_id: The item.
+ *     sample_id: What the item is called.
+ *     annotator: Whose work it is; ``None`` when no annotator was asked for and nobody has
+ *         submitted the item.
+ *     position: The unit's place in the reviewer's left column, from 1; ``None`` when it is not
+ *         in there.
+ */
+export interface ReviewCurrentUnitData {
+  annotator: ReviewAnnotatorData | null;
+  branch: ReviewCurrentUnitDataBranch;
+  datasetItemId: string;
+  position: number | null;
+  sampleId: string;
+  unitId: string | null;
+}
+
+export type ReviewDecisionDataDecision = typeof ReviewDecisionDataDecision[keyof typeof ReviewDecisionDataDecision];
+
+
+export const ReviewDecisionDataDecision = {
+  accept: 'accept',
+  modify: 'modify',
+  bypass: 'bypass',
+} as const;
+
+/**
+ * One decision that was saved and can be restored.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     decision: What was decided.
+ *     reason: Why; an empty text without one.
+ *     edited: Whether the correction differed from the annotation. The correction itself was not
+ *         saved.
+ */
+export interface ReviewDecisionData {
+  decision: ReviewDecisionDataDecision;
+  edited: boolean;
+  outputType: string;
+  reason: string;
+}
+
+export type ReviewDecisionRequestDecision = typeof ReviewDecisionRequestDecision[keyof typeof ReviewDecisionRequestDecision];
+
+
+export const ReviewDecisionRequestDecision = {
+  accept: 'accept',
+  modify: 'modify',
+  bypass: 'bypass',
+} as const;
+
+/**
+ * One decision as it is on the screen.
+ *
+ * Attributes:
+ *     output_type: An output type of the frame.
+ *     decision: What was decided.
+ *     reason: Why; an empty text without one. An accepted answer has none.
+ *     edited: Whether the correction differs from the annotation.
+ *     answer_mark: The ``answer_mark`` the output type had when it was decided.
+ */
+export interface ReviewDecisionRequest {
+  /** @pattern ^[0-9a-f]{64}$ */
+  answerMark: string;
+  decision: ReviewDecisionRequestDecision;
+  edited: boolean;
+  outputType: string;
+  /** @maxLength 500 */
+  reason: string;
+}
+
+/**
+ * The reviewer's own decisions that were not sent.
+ *
+ * Attributes:
+ *     revision: What the next save has to send.
+ *     decisions: Those whose answer is still the one that was decided on.
+ *     outdated_count: How many others there are; which ones and what changed is not told.
+ */
+export interface ReviewDraftData {
+  decisions: ReviewDecisionData[];
+  /** @minimum 0 */
+  outdatedCount: number;
+  revision: string;
+}
+
+/**
+ * All decisions on a unit, in the place of those saved before.
+ *
+ * Attributes:
+ *     revision: The ``revision`` the unit was read with, or the last save gave.
+ *     decisions: One per output type that is decided; one that was taken back is not there.
+ */
+export interface ReviewDraftRequest {
+  decisions: ReviewDecisionRequest[];
+  /** @maxLength 128 */
+  revision: string;
+}
+
+/**
+ * What holds after a save.
+ *
+ * Attributes:
+ *     revision: What the next save has to send.
+ */
+export interface ReviewDraftSavedData {
+  revision: string;
+}
+
+export interface ReviewDraftSavedDataResponse {
+  code: string;
+  data: ReviewDraftSavedData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type ReviewGuidelineGroupDataGroup = typeof ReviewGuidelineGroupDataGroup[keyof typeof ReviewGuidelineGroupDataGroup];
+
+
+export const ReviewGuidelineGroupDataGroup = {
+  annotator: 'annotator',
+  reviewer: 'reviewer',
+} as const;
+
+/**
+ * The instructions for one group.
+ *
+ * Attributes:
+ *     group: Whom they are for.
+ *     text: The text; empty when there is none.
+ *     files: The files, in upload order.
+ */
+export interface ReviewGuidelineGroupData {
+  files: GuidelineFileData[];
+  group: ReviewGuidelineGroupDataGroup;
+  text: string;
+}
+
+/**
+ * The frame of the workspace of a reviewer.
+ *
+ * Attributes:
+ *     task_name: The task name.
+ *     output_types: The output types frozen for the stage; empty when the settings are
+ *         incomplete.
+ *     item_names: The names of a pair's two inputs; none when the input is no pair.
+ *     round_no: The dry-run round; ``None`` for the official run.
+ *     unit_count: How many units the left column has.
+ *     submitted_count: How many of them the reviewer has sent a review of.
+ *     guideline_id: The version of the instructions the run was published with; ``None``
+ *         before the stage has a run.
+ *     guideline_groups: The instructions for annotators, then those for reviewers.
+ *     current: What to open; ``None`` when the reviewer has no unit and the address names none.
+ */
+export interface ReviewWorkspaceData {
+  current: ReviewCurrentUnitData | null;
+  /**
+     * @minItems 2
+     * @maxItems 2
+     */
+  guidelineGroups: ReviewGuidelineGroupData[];
+  guidelineId: string | null;
+  itemNames: string[];
+  outputTypes: AnnotationWorkspaceOutputTypeData[];
+  roundNo: number | null;
+  /** @minimum 0 */
+  submittedCount: number;
+  taskName: string;
+  /** @minimum 0 */
+  unitCount: number;
+}
+
+export interface ReviewWorkspaceDataResponse {
+  code: string;
+  data: ReviewWorkspaceData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * What the units of one item have in common, the same in each of their rows.
+ *
+ * Attributes:
+ *     dataset_item_id: The item; its rows stand together and may go on on the next page.
+ *     sample_id: What it is called.
+ *     unit_count: How many rows it has in the whole left column.
+ *     summary: What it is about, at most 1,000 characters and then "…"; ``None`` when there is
+ *         no text to show.
+ *     turn_count: How many turns the thread has the summary comes from, else ``None``.
+ *     speaker_count: How many people speak in that thread, else ``None``.
+ */
+export interface ReviewWorkspaceSampleData {
+  datasetItemId: string;
+  sampleId: string;
+  speakerCount: number | null;
+  summary: string | null;
+  turnCount: number | null;
+  /** @minimum 1 */
+  unitCount: number;
+}
+
+export type ReviewWorkspaceUnitContentDataBranch = typeof ReviewWorkspaceUnitContentDataBranch[keyof typeof ReviewWorkspaceUnitContentDataBranch];
+
+
+export const ReviewWorkspaceUnitContentDataBranch = {
+  reviewable: 'reviewable',
+  arbitration: 'arbitration',
+  own_dispute: 'own_dispute',
+  finalized: 'finalized',
+  off_roster: 'off_roster',
+  not_assigned: 'not_assigned',
+} as const;
+
+export type ReviewWorkspaceUnitContentDataState = typeof ReviewWorkspaceUnitContentDataState[keyof typeof ReviewWorkspaceUnitContentDataState];
+
+
+export const ReviewWorkspaceUnitContentDataState = {
+  pending: 'pending',
+  disputed: 'disputed',
+  finalized: 'finalized',
+} as const;
+
+/**
+ * What the annotator submitted for one output type.
+ *
+ * Attributes:
+ *     output_type: The ``key`` of an output type of the frame.
+ *     value: The answer; ``None`` when it was bypassed.
+ *     bypassed: Whether it is "unable to determine".
+ *     bypass_reason: Why; an empty text when it was not bypassed.
+ *     answer_mark: What to send with a decision on it; ``None`` when nothing can be decided.
+ */
+export interface ReviewedOutputData {
+  answerMark: string | null;
+  bypassReason: string;
+  bypassed: boolean;
+  outputType: string;
+  value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+}
+
+/**
+ * The annotation under review, as it was submitted last.
+ *
+ * Attributes:
+ *     revision: Which version it is; it tells nothing but whether two are the same.
+ *     outputs: The answers in the settings' order.
+ */
+export interface ReviewedAnswerData {
+  outputs: ReviewedOutputData[];
+  revision: string;
+}
+
+/**
+ * One unit in full.
+ *
+ * Attributes:
+ *     unit_id: The unit.
+ *     dataset_item_id: The item.
+ *     state: How far the unit is.
+ *     branch: What the reviewer can do with it; the screen goes by nothing else.
+ *     fields: The inputs and references.
+ *     answer: The annotation under review.
+ *     entities: The entities a correction of relations can choose from; none when the task marks
+ *         entities itself, and none when nothing can be decided.
+ *     draft: The reviewer's decisions; ``None`` when nothing can be decided, whether there are
+ *         any or not.
+ */
+export interface ReviewWorkspaceUnitContentData {
+  answer: ReviewedAnswerData;
+  branch: ReviewWorkspaceUnitContentDataBranch;
+  datasetItemId: string;
+  draft: ReviewDraftData | null;
+  entities: AnswerMarkData[];
+  fields: ItemFieldData[];
+  state: ReviewWorkspaceUnitContentDataState;
+  unitId: string;
+}
+
+export interface ReviewWorkspaceUnitContentDataResponse {
+  code: string;
+  data: ReviewWorkspaceUnitContentData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type ReviewWorkspaceUnitDataState = typeof ReviewWorkspaceUnitDataState[keyof typeof ReviewWorkspaceUnitDataState];
+
+
+export const ReviewWorkspaceUnitDataState = {
+  pending: 'pending',
+  disputed: 'disputed',
+  finalized: 'finalized',
+} as const;
+
+/**
+ * One row of the left column.
+ *
+ * Attributes:
+ *     unit_id: The unit.
+ *     position: Its place in the column, from 1.
+ *     annotator: Whose work it is.
+ *     state: How far it is.
+ *     blocked: Whether the reviewer has to submit his own annotation of the item first.
+ *     sample: The item.
+ */
+export interface ReviewWorkspaceUnitData {
+  annotator: ReviewAnnotatorData;
+  blocked: boolean;
+  /** @minimum 1 */
+  position: number;
+  sample: ReviewWorkspaceSampleData;
+  state: ReviewWorkspaceUnitDataState;
+  unitId: string;
+}
+
+export interface ReviewWorkspaceUnitDataPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: ReviewWorkspaceUnitData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface ReviewWorkspaceUnitDataPageResponse {
+  code: string;
+  data: ReviewWorkspaceUnitDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * Who saved: the current name, or only the deletion code once the account is deleted.
  */
 export interface RoleMatrixActorData {
@@ -4913,6 +5289,88 @@ export type UpdateAnnotationSubmissionRunType = typeof UpdateAnnotationSubmissio
 
 
 export const UpdateAnnotationSubmissionRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetReviewGuidelineFileParams = {
+  /** The annotation stage. */
+  runType: GetReviewGuidelineFileRunType;
+  /** The version the workspace was opened with. */
+  guidelineId: string;
+};
+
+export type GetReviewGuidelineFileRunType = typeof GetReviewGuidelineFileRunType[keyof typeof GetReviewGuidelineFileRunType];
+
+
+export const GetReviewGuidelineFileRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetReviewWorkspaceParams = {
+  /** The annotation stage. */
+  runType: GetReviewWorkspaceRunType;
+  /** The item to open; any value is accepted. */
+  datasetItemId?: string | null;
+  /** The annotator's membership whose work to open; any value is accepted. */
+  annotatorId?: string | null;
+};
+
+export type GetReviewWorkspaceRunType = typeof GetReviewWorkspaceRunType[keyof typeof GetReviewWorkspaceRunType];
+
+
+export const GetReviewWorkspaceRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListReviewWorkspaceUnitsParams = {
+  /** The annotation stage. */
+  runType: ListReviewWorkspaceUnitsRunType;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Rows to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListReviewWorkspaceUnitsRunType = typeof ListReviewWorkspaceUnitsRunType[keyof typeof ListReviewWorkspaceUnitsRunType];
+
+
+export const ListReviewWorkspaceUnitsRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetReviewWorkspaceUnitParams = {
+  /** The annotation stage. */
+  runType: GetReviewWorkspaceUnitRunType;
+};
+
+export type GetReviewWorkspaceUnitRunType = typeof GetReviewWorkspaceUnitRunType[keyof typeof GetReviewWorkspaceUnitRunType];
+
+
+export const GetReviewWorkspaceUnitRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type UpdateReviewDraftParams = {
+  /** The annotation stage. */
+  runType: UpdateReviewDraftRunType;
+};
+
+export type UpdateReviewDraftRunType = typeof UpdateReviewDraftRunType[keyof typeof UpdateReviewDraftRunType];
+
+
+export const UpdateReviewDraftRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;
