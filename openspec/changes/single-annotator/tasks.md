@@ -25,7 +25,7 @@
 
 ## 2. 契約（照順序）
 
-- [ ] 2.1 儲存收 1，概覽多一個欄位：`TK/service/problems.py` 的 `below_minimum` 改成 `Must be at least 1`；`TK/schemas/settings.py`、`TK/schemas/settings_sections.py` 的說明改字；`TK/schemas/overview.py` 的 `TaskPublicationOptionData` 加 `single_annotator`，`TK/service/overview.py` 先一律回假，判斷在 3.1。先改 `BT/integration/task/test_task_sampling_update.py`：`[03-03-S130]` 0 與 -1 回 `below_minimum`、存著的值不變，1 存得起來，1.5 與字串照舊 `422`；原本以 1 當錯誤值的案例改用 0（也在 `test_task_sections_error_echo.py`）；`BT/unit/task/test_task_member_errors.py` 的訊息。重新產生 `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`（`cd backend && uv run python -m app.scripts.export_openapi`）；不改 `frontend/`。驗證：以上兩輪、`BT/unit/test_openapi.py`、「後端檢查」（等 1.2） [@backend-developer]
+- [x] 2.1 儲存收 1，概覽多一個欄位：`TK/service/problems.py` 的 `below_minimum` 改成 `Must be at least 1`；`TK/schemas/settings.py`、`TK/schemas/settings_sections.py` 的說明改字；`TK/schemas/overview.py` 的 `TaskPublicationOptionData` 加 `single_annotator`，`TK/service/overview.py` 先一律回假，判斷在 3.1。先改 `BT/integration/task/test_task_sampling_update.py`：`[03-03-S130]` 0 與 -1 回 `below_minimum`、存著的值不變，1 存得起來，1.5 與字串照舊 `422`；原本以 1 當錯誤值的案例改用 0（也在 `test_task_sections_error_echo.py`）；`BT/unit/task/test_task_member_errors.py` 的訊息。重新產生 `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`（`cd backend && uv run python -m app.scripts.export_openapi`）；不改 `frontend/`。驗證：以上兩輪、`BT/unit/test_openapi.py`、「後端檢查」（等 1.2） [@backend-developer]
 - [ ] 2.2 重新產生前端用戶端：`pnpm --filter frontend api:generate`，並在 `OV/overview-fixtures.test-helper.ts` 補上 `singleAnnotator: false`，同一個 commit。驗證：「前端檢查」（等 2.1） [@frontend-developer]
 
 ## 3. 後端：判斷與整條流程（可和第 4 組平行）

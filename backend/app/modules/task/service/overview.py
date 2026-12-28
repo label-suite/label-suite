@@ -146,6 +146,7 @@ def _option(
         revision_notes_required=later_round,
         arbiter_missing=not facts.arbiter_listed,
         unselected_reviewer_count=facts.unselected_reviewers,
+        single_annotator=False,
         can_publish=all(condition.met for condition in listed),
         conditions=[
             TaskPublicationConditionData(
