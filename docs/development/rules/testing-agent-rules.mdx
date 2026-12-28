@@ -4,7 +4,7 @@ description: '三層測試的範圍與生命週期、TDD、行為測試與自證
 category: '開發說明'
 tags: [開發說明, Agent, 規範, 測試]
 createdAt: '2026-11-10'
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-28'
 ---
 
 # 測試與交付證據規範
@@ -140,11 +140,23 @@ integration 測試走真實路由、真認證授權、真 test DB，harness 不�
 | **適用路徑** | `backend/tests/**` 的 fixture 與 `e2e/shared/fixtures/**` |
 | **禁止** | 測試之間共用可變資料而沒有隔離；測試結果隨執行時間變化（沒有固定時鐘）；在各個 spec 各自寫一份測試帳密；清庫時清掉別人的資料（`TRUNCATE` 全表、刪整個資料夾）；fixture 沒有 teardown；沒有 timeout 的等待；把輸出直接 pipe 給 `head`／`less` 之後讀退出碼 |
 | **正例** | 每個測試**自己準備、自己清**，或整個測試包在交易裡最後 rollback；檔案與上傳用 pytest 的 `tmp_path`；**資料建構的 factory helper 放 `backend/tests/factories/`**，不在測試本體裡堆大量資料；**E2E 的測試帳密以 `playwright.config.ts` 與 `e2e/shared/fixtures/` 為單一來源**，不散在各 spec；**時間用假時鐘固定**，不依賴執行當下的時間；明確寫出啟動、連線、timeout 與 teardown；共用同一個 test DB 的測試**同時只跑一個行程**，平行執行時以每個行程一個 PostgreSQL 資料庫（`<基底>_gw<n>`）滿足；長輸出**先落檔再讀**，退出碼才不會失真 |
-| **例外** | 唯讀的參考資料（輸出類型定義之類）允許在 session 層建立一次。**本條不照搬來源的框架修法**：scaffold 與 duty-mate 那套 `listen(0)`／`closeTestApp` 與 Jest 佇列的細節屬 NestJS 與 Jest，pytest 沒有對應問題 |
+| **例外** | 唯讀的參考資料（輸出類型定義之類）允許在 session 層建立一次。空的 head 資料庫也一樣：每個行程只跑一次 migration，做法見下方「測試資料庫」。**本條不照搬來源的框架修法**：scaffold 與 duty-mate 那套 `listen(0)`／`closeTestApp` 與 Jest 佇列的細節屬 NestJS 與 Jest，pytest 沒有對應問題 |
+
+**測試資料庫**：測試從空的 head 開始，但不自己跑 migration，由 `backend/tests/conftest.py` 的 `migrate_to_head` 準備：
+
+| 情況 | 做法 |
+| :--- | :--- |
+| 新的 SQLite 檔 | 每個行程第一次用到時 migrate 一個檔案，之後每個測試複製一份 |
+| 已在 head 的資料庫 | 不動；PostgreSQL 由同一個行程的測試共用，以 `clear_accounts` 或 `reset_audit_schema`（`backend/tests/integration/conftest.py`）刪掉資料列 |
+| 其他（新的 PostgreSQL 資料庫、停在舊 revision 的資料庫） | 跑 `alembic upgrade head` |
+
+- 稽核紀錄之類拒絕刪除的表，由 `backend/tests/support/protected_tables.py` 在清理的那個交易裡暫時停用觸發器；產品的觸發器不變，`backend/app/` 沒有對應的函式
+- 新增資料表時要加進 `backend/tests/integration/conftest.py` 的清理清單，漏了 `test_database_at_head.py` 會失敗
+- **測 migration 本身的測試**用 `db_engine` 加 `run_alembic`，一律真的升降級
 
 :::note{title="T5 的反例與檢查方式" collapsible}
 - **反例**：`conftest.py` 在 session 層建一筆任務讓二十個測試共用並各自改它；`await conn.execute("TRUNCATE tasks")`；`pytest ... | head -50` 之後以為 exit 0 就是過了（EPIPE 會截斷輸出並讓退出碼失真）
-- **檢查方式**：平行執行已在 CI 跑：`backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis and not lint"` 執行，PostgreSQL 輪每個行程連自己的 `<基底>_gw<n>` 資料庫，建不了庫就失敗、不跳過；`backend-redis` 維持單一行程。兩輪在 CI 各分成四份、在不同機器上跑，所以測試不得依賴其他測試檔先跑過。「只清自己的資料」仍靠審查
+- **檢查方式**：平行執行已在 CI 跑：`backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis and not lint"` 執行，PostgreSQL 輪每個行程連自己的 `<基底>_gw<n>` 資料庫，建不了庫就失敗、不跳過；`backend-redis` 維持單一行程。兩輪在 CI 各分成四份、在不同機器上跑，所以測試不得依賴其他測試檔先跑過。「只清自己的資料」仍靠審查。`backend/tests/integration/test_database_at_head.py` 比對複製的、清空的與從頭 migrate 的資料庫，結構、觸發器、種子資料與 `alembic_version` 都必須相同
 :::
 
 ### T6 外部替身設在邊界上
@@ -381,6 +393,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 測試資料庫每個行程只跑一次 migration，之後複製（SQLite）或刪資料列（PostgreSQL）（[T5](#t5-隔離清理與生命週期)）；理由是每個測試重跑 migration 占了整合測試一半以上的時間 | 每個測試從空的資料庫跑完全部 migration，寫稽核紀錄的再降級、升級一次 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-24 | CI 的旅程由五份改為七份：`chromium` 六份加矩陣一份（[T8](#t8-e2e-的選擇器設定與等待)） | 旅程分五份 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | 關鍵路徑 90% 分支覆蓋加第三項「答案隔離」，並由架構 lint 測試擋下漏列的後端檔案（[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)）；理由見 [ADR-006 的 D4](../adr/006-task-config-and-answer-isolation.mdx#d4-答案隔離涵蓋標記員能到達的每個出口) | 只有「認證」「授權與權限檢查」兩項，答案隔離標「尚未檢查」 | [#1279](https://github.com/label-suite/label-suite/issues/1279)、[#111](https://github.com/label-suite/label-suite/issues/111) |
 | 2026-12-23 | E2E 每份上限由 25 分鐘改為 40 分鐘（[T8](#t8-e2e-的選擇器設定與等待)） | 每份上限 25 分鐘 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |

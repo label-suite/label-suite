@@ -1,13 +1,11 @@
 """Fixtures for the task integration tests that write audit records or send mail.
 
 ``audit_db`` is ``account_db`` for tests that write audit records (a change of a task's
-data isolation): audit rows cannot be deleted and restrict deleting the accounts they
-name, so it resets the audit schema around the test, after emptying the task tables (the
-task revision refuses to step down over task rows); ``audit_client`` serves the harness
-app on top of it and stops before the reset on exit. ``mail_client`` serves the
-production app with mail configured, also on top of ``audit_db``, where ``resend``
-answers the provider's API at the network boundary; ``mail_app`` lets a test reach the
-app it serves. ``work_engine`` is the test database at an empty head, for the annotation
+data isolation): the numbers of the records start at 1 in every test; ``audit_client``
+serves the harness app on top of it and stops before the reset on exit. ``mail_client``
+serves the production app with mail configured, also on top of ``audit_db``, where
+``resend`` answers the provider's API at the network boundary; ``mail_app`` lets a test
+reach the app it serves. ``work_engine`` is the test database at an empty head, for the annotation
 work schema tests that write rows directly. ``serve_defaults`` serves the harness app with other
 default agreement thresholds registered; ``serve_source`` serves it with another dataset item
 source, for the faults an imported dataset never has.
@@ -23,88 +21,24 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.main import create_app
 from app.modules.task.dataset_items import DatasetItemSource
-from app.modules.task.models import (
-    AnnotationHistoryEvent,
-    AnnotationRecord,
-    AnnotationReviewRevision,
-    AnnotationReviewUnit,
-    Submission,
-    Task,
-    TaskAnnotationAssignment,
-    TaskAnnotationExclusion,
-    TaskConfigVersion,
-    TaskCreationRequest,
-    TaskExport,
-    TaskExportRun,
-    TaskGuidelineConfirmation,
-    TaskGuidelineVersion,
-    TaskMemberInvitation,
-    TaskMemberInvitationTrace,
-    TaskMembership,
-    TaskReviewerRosterMember,
-    TaskRun,
-    TaskRunCycle,
-    TaskRunItem,
-    TaskSampleSnapshot,
-    TaskTrialRound,
-)
-from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.output_types import get_output_type_catalog
 from app.modules.task.service.dataset_sources import get_dataset_item_source
-from tests.conftest import run_alembic
-from tests.integration.conftest import clear_accounts, reset_audit_schema
+from tests.integration.conftest import reset_audit_schema
 from tests.support.agreement import catalog_with
 from tests.support.lockout import FakeLoginFailureStore
-from tests.support.protected_tables import delete_rows, empty_history
 from tests.support.registration import mail_settings, serve
 from tests.support.resend import FakeResend
-
-TASK_TABLES = (
-    TaskExportRun,
-    TaskExport,
-    AnnotationReviewRevision,
-    AnnotationReviewDraft,
-    AnnotationReviewUnit,
-    TaskAnnotationExclusion,
-    AnnotationHistoryEvent,
-    AnnotationRecord,
-    Submission,
-    TaskAnnotationAssignment,
-    TaskRunItem,
-    TaskRun,
-    TaskSampleSnapshot,
-    TaskTrialRound,
-    TaskRunCycle,
-    TaskReviewerRosterMember,
-    TaskMemberInvitationTrace,
-    TaskMemberInvitation,
-    TaskMembership,
-    TaskCreationRequest,
-    TaskConfigVersion,
-    TaskGuidelineConfirmation,
-    TaskGuidelineVersion,
-    Task,
-)
-"""The task tables, children first."""
-
-
-async def _reset(engine: AsyncEngine) -> None:
-    """Empty the task tables, then reset the audit schema and the accounts."""
-    await run_alembic(engine, "upgrade", "head")
-    async with engine.begin() as conn:
-        await delete_rows(conn, TASK_TABLES)
-    await reset_audit_schema(engine)
 
 
 @pytest.fixture
 async def audit_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     """Yield a session on the test database with no account, task or audit rows."""
-    await _reset(migrated_engine)
+    await reset_audit_schema(migrated_engine)
     try:
         async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as session:
             yield session
     finally:
-        await _reset(migrated_engine)
+        await reset_audit_schema(migrated_engine)
 
 
 @pytest.fixture
@@ -145,15 +79,11 @@ async def mail_client(
 @pytest.fixture
 async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
     """Yield the test database at an empty head and leave it at an empty head."""
-    await empty_history(db_engine)
-    await run_alembic(db_engine, "downgrade", "base")
-    await run_alembic(db_engine, "upgrade", "head")
+    await reset_audit_schema(db_engine)
     try:
         yield db_engine
     finally:
-        await clear_accounts(db_engine)
-        await run_alembic(db_engine, "downgrade", "base")
-        await run_alembic(db_engine, "upgrade", "head")
+        await reset_audit_schema(db_engine)
 
 
 @pytest.fixture

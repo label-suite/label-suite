@@ -5,14 +5,15 @@ import { getListUsersQueryKey } from "@/api/generated/label-suite";
 import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
 import { ListPagination } from "@/components/list-pagination";
 import type { SheetSide } from "@/components/ui/sheet";
+import { useSortFocus, type SortRead } from "@/lib/use-sort-focus";
 
 import { AuditLogSheet } from "../audit-log/audit-log-sheet";
 import type { Notify } from "../notice";
 import { useAccessLoss, type AccessLoss, type QueryKeyPicker } from "../use-access-loss";
 import { DeleteUserDialog } from "./delete-user-dialog";
 import { DisableUserDialog } from "./disable-user-dialog";
+import { retryButton } from "./list-focus";
 import { useDeleteFocus, type DeleteFocus } from "./use-delete-focus";
-import { useSortFocus } from "./use-sort-focus";
 import { useUserActions, type LiveUser, type UserActions } from "./use-user-actions";
 import { useUserList, type UserListState } from "./use-user-list";
 import {
@@ -110,6 +111,12 @@ function useOverlay(list: UserListState, actions: UserActions): OverlayControl {
   return { overlay, open, close, handlers };
 }
 
+/** The list's read as far as the focus after a change of order is concerned. */
+function sortRead(list: UserListState): SortRead {
+  if (list.status === "error") return "failed";
+  return list.status === "loading" || list.busy ? "reading" : "done";
+}
+
 /** Props of {@link UserManagementView}. */
 export interface UserManagementViewProps {
   /** Shows a toast in the shell. */
@@ -151,7 +158,7 @@ export function UserManagementView(props: UserManagementViewProps) {
     }, [setPage]),
   });
   const deleteFocus = useDeleteFocus(list);
-  const watchSort = useSortFocus(list, control.params.sort);
+  const watchSort = useSortFocus(sortRead(list), control.params.sort, retryButton);
   const searchRef = useRef<HTMLInputElement>(null);
   // Both 「清除篩選」 go away once pressed; the search box is there throughout.
   const clearFilters = () => {
