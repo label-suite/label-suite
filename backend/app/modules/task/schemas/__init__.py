@@ -119,6 +119,7 @@ from app.modules.task.schemas.listing import (
     TaskListItem,
     TaskListKeyword,
     TaskListQuery,
+    TaskListSort,
     TaskOutputTypeCatalogData,
 )
 from app.modules.task.schemas.members import (
@@ -387,6 +388,7 @@ __all__ = [
     "TaskListItem",
     "TaskListKeyword",
     "TaskListQuery",
+    "TaskListSort",
     "TaskOutputTypeCatalogData",
     "ATTACHMENT_GROUPS",
     "FIELD_ROLES_MAX_KEYS",

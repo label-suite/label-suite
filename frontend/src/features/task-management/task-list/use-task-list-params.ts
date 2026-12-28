@@ -1,9 +1,9 @@
 /**
- * The task list's six conditions live in the URL (task-list design decision 8;
+ * The task list's conditions and its order live in the URL (task-list design decision 8;
  * ui-design §網址上的查詢條件, §網址與 API 參數的換算): `keyword`,
- * `output_type`, `run_stage`, `status`, `limit` and `page`. The last two, the
+ * `output_type`, `run_stage`, `status`, `sort`, `limit` and `page`. The last two, the
  * tidying of the URL and every write go through `@/lib/use-page-params`; this
- * hook reads the other four and gives the shared hook the rules for them:
+ * hook reads the other five and gives the shared hook the rules for them:
  *
  * - Invalid values are dropped and the URL is tidied by replacing the history
  *   entry; parameters it does not know stay as they are (S07, S18–S20).
@@ -13,6 +13,8 @@
  *   page size goes back to the first page.
  * - The search box is `@/lib/use-keyword-box`: its text is written after a
  *   300 ms pause, and every other change of a condition takes it along.
+ * - The order is no condition: clearing keeps it, and it alone does not make the
+ *   list a filtered one (S91, S92; task-list-controls design D5).
  * - A page past the last one is moved to the last page only right after a
  *   language switch (Q25, S66); otherwise the first page is loaded (S20, P1).
  */
@@ -22,9 +24,11 @@ import { useSearchParams } from "react-router";
 
 import {
   ListTasksAnnotationStage,
+  ListTasksSort,
   ListTasksStatus,
   type ListTasksParams,
 } from "@/api/generated/label-suite.schemas";
+import { readSort, writeSort, type ListSort } from "@/lib/list-sort";
 import { SEARCH_DELAY_MS, useKeywordBox, type KeywordComposition } from "@/lib/use-keyword-box";
 import {
   readPageParams,
@@ -53,12 +57,19 @@ export const TASK_STATUSES = Object.values(ListTasksStatus);
 /** A task status the filter can name. */
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-/** The URL's names of the six conditions. */
+/** The columns the list can be sorted by, as the URL and the API name them. */
+export const SORT_COLUMNS = ["task_name", "updated_at"] as const;
+
+/** The list's own order: the newest update first. */
+export const DEFAULT_SORT: ListSort = { column: "updated_at", direction: "desc" };
+
+/** The URL's names of the conditions and the order. */
 const KEYS = {
   keyword: "keyword",
   outputType: "output_type",
   runStage: "run_stage",
   status: "status",
+  sort: "sort",
 } as const;
 
 /** The parsed conditions. */
@@ -71,13 +82,15 @@ export interface TaskListParams {
   runStage: RunStage | null;
   /** The status, or null for every status. */
   status: TaskStatus | null;
+  /** How the list is sorted. */
+  sort: ListSort;
   /** Rows per page. */
   limit: PageSize;
   /** The page, 1-based. */
   page: number;
 }
 
-/** The list's own parameters: the keyword and the three filters, without the page. */
+/** The list's own parameters: the keyword, the three filters and the order, without the page. */
 type TaskListFilters = Omit<TaskListParams, keyof PageParams>;
 
 function readStage(value: string | null): RunStage | null {
@@ -113,12 +126,13 @@ export function readTaskListParams(
     outputType: knownType ? outputType : null,
     runStage: readStage(search.get(KEYS.runStage)),
     status: readStatus(search.get(KEYS.status)),
+    sort: readSort(search.get(KEYS.sort), SORT_COLUMNS, DEFAULT_SORT),
     ...readPageParams(search),
   };
 }
 
 /**
- * Writes the four filters over `base`: every one at its default is left out,
+ * Writes the filters and the order over `base`: every one at its default is left out,
  * and parameters the list does not know keep their place.
  */
 function writeTaskListFilters(base: URLSearchParams, filters: TaskListFilters): URLSearchParams {
@@ -128,6 +142,7 @@ function writeTaskListFilters(base: URLSearchParams, filters: TaskListFilters): 
     [KEYS.outputType, filters.outputType],
     [KEYS.runStage, filters.runStage],
     [KEYS.status, filters.status],
+    [KEYS.sort, writeSort(filters.sort, DEFAULT_SORT)],
   ];
   for (const [key, value] of entries) {
     if (value === null) search.delete(key);
@@ -167,14 +182,18 @@ export function tidyTaskListSearch(
 
 /**
  * The API's parameters for the conditions (ui-design §網址與 API 參數的換算):
- * an empty keyword is not sent, and the page becomes an offset.
+ * an empty keyword and the default order are not sent, and the page becomes an
+ * offset.
  */
 export function toListTasksParams(params: TaskListParams): ListTasksParams {
+  const order = writeSort(params.sort, DEFAULT_SORT);
+  const sort = Object.values(ListTasksSort).find((each) => each === order);
   return {
     ...(params.keyword === "" ? {} : { keyword: params.keyword }),
     ...(params.outputType === null ? {} : { outputType: params.outputType }),
     ...(params.runStage === null ? {} : { annotationStage: params.runStage }),
     ...(params.status === null ? {} : { status: params.status }),
+    ...(sort === undefined ? {} : { sort }),
     ...toApiRange(params),
   };
 }
@@ -217,11 +236,13 @@ export interface TaskListParamsControl {
   setRunStage: (runStage: RunStage | null) => void;
   /** Sets the status filter and goes back to the first page. */
   setStatus: (status: TaskStatus | null) => void;
+  /** Sets the order and goes back to the first page. */
+  setSort: (sort: ListSort) => void;
   /** Sets the page size and goes back to the first page. */
   setLimit: (limit: PageSize) => void;
   /** Goes to `page`, 1-based. */
   setPage: (page: number) => void;
-  /** Clears the keyword and the three filters and goes back to the first page; keeps the page size. */
+  /** Clears the keyword and the three filters and goes back to the first page; keeps the order and the page size. */
   clearFilters: () => void;
   /**
    * Fixes a page past the last one: the last page right after a language
@@ -235,7 +256,7 @@ export interface TaskListParamsControl {
 /** The setters that change the list's own parameters. */
 type FilterSetters = Pick<
   TaskListParamsControl,
-  "setOutputType" | "setRunStage" | "setStatus" | "clearFilters"
+  "setOutputType" | "setRunStage" | "setStatus" | "setSort" | "clearFilters"
 >;
 
 /**
@@ -264,6 +285,12 @@ function useFilterSetters(
     setStatus: useCallback(
       (status) => {
         change({ status });
+      },
+      [change],
+    ),
+    setSort: useCallback(
+      (sort) => {
+        change({ sort });
       },
       [change],
     ),

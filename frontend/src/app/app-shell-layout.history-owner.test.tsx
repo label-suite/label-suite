@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import { clearWorkspaceTabs } from "@/features/app-shell";
 import { TASK_NAME } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
+import { chooseFilter } from "@/features/task-management/task-list/filters.test-helper";
 import { DASHBOARD_HREF, TASK_LIST_HREF } from "@/lib/route-paths";
 import { server } from "@/test/msw-server";
 import { signedOutHandlers } from "@/test/session-fixtures";
@@ -49,8 +50,7 @@ describe("whose entry it is", () => {
       ["a page load", () => Promise.resolve(), TASK_LIST_HREF],
       [
         "the page's own condition",
-        () =>
-          userEvent.selectOptions(screen.getByRole("combobox", { name: "依狀態篩選" }), "draft"),
+        () => chooseFilter("狀態", "草稿"),
         `${TASK_LIST_HREF}?status=draft`,
       ],
       [
