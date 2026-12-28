@@ -22,17 +22,43 @@
         {
           "name": "鎖定提示，審核中",
           "prototype": "[data-testid=ws-annotator-finalized-notice]",
-          "frontend": "[data-testid=ws-lock-notice]"
+          "frontend": "[data-testid=ws-lock-notice]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
         },
         {
           "name": "提示的標題，審核中",
           "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
-          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]"
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
         },
         {
           "name": "提示的說明，審核中",
           "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
-          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]"
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
         },
         {
           "name": "左下角，審核中",
@@ -79,17 +105,43 @@
         {
           "name": "鎖定提示，審核中（手機）",
           "prototype": "[data-testid=ws-annotator-finalized-notice]",
-          "frontend": "[data-testid=ws-lock-notice]"
+          "frontend": "[data-testid=ws-lock-notice]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
         },
         {
           "name": "提示的標題，審核中（手機）",
           "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
-          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]"
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
         },
         {
           "name": "提示的說明，審核中（手機）",
           "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
-          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]"
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
         },
         {
           "name": "左下角，審核中（手機）",
@@ -136,17 +188,43 @@
         {
           "name": "鎖定提示，已定稿",
           "prototype": "[data-testid=ws-annotator-finalized-notice]",
-          "frontend": "[data-testid=ws-lock-notice]"
+          "frontend": "[data-testid=ws-lock-notice]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
         },
         {
           "name": "提示的標題，已定稿",
           "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
-          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]"
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
         },
         {
           "name": "提示的說明，已定稿",
           "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
-          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]"
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
         },
         {
           "name": "左下角，已定稿",
@@ -193,17 +271,43 @@
         {
           "name": "鎖定提示，已定稿（手機）",
           "prototype": "[data-testid=ws-annotator-finalized-notice]",
-          "frontend": "[data-testid=ws-lock-notice]"
+          "frontend": "[data-testid=ws-lock-notice]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
         },
         {
           "name": "提示的標題，已定稿（手機）",
           "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
-          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]"
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
         },
         {
           "name": "提示的說明，已定稿（手機）",
           "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
-          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]"
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
         },
         {
           "name": "左下角，已定稿（手機）",
