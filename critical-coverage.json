@@ -100,6 +100,7 @@
         "backend/app/modules/task/service/review_viewer.py",
         "backend/app/modules/task/service/review_workspace.py",
         "backend/app/modules/task/service/review_unit_reader.py",
+        "backend/app/modules/task/service/review_drafts.py",
         "backend/app/modules/task/service/reviewed_answer.py",
         "backend/app/modules/task/review_entities.py",
         "backend/app/modules/task/decision_payload.py",

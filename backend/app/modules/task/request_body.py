@@ -9,7 +9,7 @@ that far: the JSON parser refuses the request. A column without a role is not st
 task's configuration, so its name may hold anything the dataset may.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from app.core.schemas import RequestModel
 from app.modules.task.request_paths import declared_loc
 
-__all__ = ["validated_body"]
+__all__ = ["invalid_places", "validated_body"]
 
 type _Path = tuple[str | int, ...]
 
@@ -66,6 +66,19 @@ def _unstorable_places(request: RequestModel) -> list[_Path]:
     return list(dict.fromkeys(found))
 
 
+def invalid_places(problems: Iterable[tuple[_Path, str, str]]) -> RequestValidationError:
+    """Return the ``422`` for places of the body, each with a code and a fixed message.
+
+    The caller names declared places only and nothing that was sent.
+    """
+    return RequestValidationError(
+        [
+            {"loc": ("body", *place), "type": code, "msg": message}
+            for place, code, message in problems
+        ]
+    )
+
+
 def validated_body[M: RequestModel](model: type[M], text: str | bytes, *prefix: str) -> M:
     """Return ``text`` as ``model``.
 
@@ -94,9 +107,4 @@ def validated_body[M: RequestModel](model: type[M], text: str | bytes, *prefix: 
         ]
         if not problems:
             return request
-    raise RequestValidationError(
-        [
-            {"loc": ("body", *prefix, *place), "type": code, "msg": message}
-            for place, code, message in problems
-        ]
-    )
+    raise invalid_places([((*prefix, *place), code, message) for place, code, message in problems])

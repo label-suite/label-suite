@@ -17,6 +17,7 @@ from app.core.envelope import ok
 from app.core.schemas import ApiResponse, PaginatedResponse, RequestModel
 from app.modules.task.errors import AnnotationRequestTooLargeError
 from app.modules.task.guideline_attachments import may_be_inline
+from app.modules.task.request_body import invalid_places
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -56,6 +57,8 @@ from app.modules.task.service import (
     get_review_guideline_service,
     get_review_workspace_service,
 )
+from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES
+from app.modules.task.service.review_drafts import DecisionsError
 
 __all__ = ["REQUEST_MODELS", "router"]
 
@@ -194,7 +197,15 @@ async def update_review_draft(
         limit=REVIEW_DRAFT_REQUEST_MAX_BYTES,
         too_large=AnnotationRequestTooLargeError,
     )
-    data = await service.save(grant, run_type, unit_id, body)
+    try:
+        data = await service.save(grant, run_type, unit_id, body)
+    except DecisionsError as error:
+        raise invalid_places(
+            [
+                (("decisions", place, "outputType"), code, ANSWER_PROBLEM_MESSAGES[code])
+                for place, code in error.problems
+            ]
+        ) from None
     no_store(response, by_language=False)
     return ok(data, request)
 

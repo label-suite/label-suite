@@ -9,9 +9,9 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import select, update
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
@@ -64,6 +64,71 @@ class ReviewDraftRepository:
             )
         ).one_or_none()
         return None if row is None else DraftRow(*row)
+
+    async def add(
+        self,
+        reviewer_membership_id: uuid.UUID,
+        task_id: uuid.UUID,
+        run_id: uuid.UUID,
+        assignment_id: uuid.UUID,
+        payload: dict[str, Any],
+        at: datetime,
+    ) -> DraftRow:
+        """Add the reviewer's first draft on a unit, which the caller holds the lock of.
+
+        Args:
+            reviewer_membership_id: The reviewer.
+            task_id: The unit's task.
+            run_id: The unit's run.
+            assignment_id: The unit; he has no valid draft on it.
+            payload: The decisions.
+            at: When they are saved.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        row = AnnotationReviewDraft(
+            id=uuid.uuid4(),
+            task_id=task_id,
+            run_id=run_id,
+            assignment_id=assignment_id,
+            reviewer_membership_id=reviewer_membership_id,
+            decision_payload=payload,
+            version=1,
+            updated_at=at,
+        )
+        self._session.add(row)
+        await self._session.flush()
+        return DraftRow(row.id, 1, payload)
+
+    async def update(
+        self,
+        reviewer_membership_id: uuid.UUID,
+        stored: DraftRow,
+        payload: dict[str, Any],
+        at: datetime,
+    ) -> DraftRow:
+        """Put other decisions in the place of a draft that was found under the unit's lock.
+
+        Raises:
+            RuntimeError: The draft is not there as it was found, so nobody held the lock.
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        draft = AnnotationReviewDraft
+        found = await self._session.execute(
+            update(draft)
+            .where(
+                draft.id == stored.id,
+                draft.version == stored.version,
+                draft.reviewer_membership_id == reviewer_membership_id,
+                draft.invalidated_at.is_(None),
+            )
+            .values(decision_payload=payload, version=stored.version + 1, updated_at=at)
+            .execution_options(synchronize_session=False)
+        )
+        if cast("CursorResult[Any]", found).rowcount != 1:
+            raise RuntimeError("a draft changed under the lock of its unit")
+        return DraftRow(stored.id, stored.version + 1, payload)
 
     async def invalidate(
         self,
