@@ -32,7 +32,6 @@ from app.modules.task.router.common import (
     read_json_body,
 )
 from app.modules.task.schemas import (
-    DEFAULT_MEMBER_LIST_SORT,
     AssignableRole,
     MemberListSort,
     TaskMemberData,
@@ -43,6 +42,7 @@ from app.modules.task.schemas import (
     TaskMembershipImpactData,
     TaskMembershipStatusUpdate,
 )
+from app.modules.task.schemas.members import DEFAULT_MEMBER_LIST_SORT
 from app.modules.task.service import (
     TaskMemberInvitationService,
     TaskMemberService,
