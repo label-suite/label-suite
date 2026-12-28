@@ -21,6 +21,19 @@ const REVIEW_GROUP = {
 };
 
 describe("shortcutGroupsFor", () => {
+  it("asks a route whose keys depend on the address, with the query of now", () => {
+    const handle = {
+      shortcutGroups: (search: URLSearchParams) =>
+        search.get("role") === "reviewer" ? [REVIEW_GROUP] : [],
+    };
+
+    expect(shortcutGroupsFor([handle], new URLSearchParams("role=reviewer"))).toEqual([
+      GLOBAL_SHORTCUT_GROUP,
+      REVIEW_GROUP,
+    ]);
+    expect(shortcutGroupsFor([handle])).toEqual([GLOBAL_SHORTCUT_GROUP]);
+  });
+
   it("快捷鍵總覽只列目前頁面可用的: only Global, with ? and Esc, when no route declares more", () => {
     const groups = shortcutGroupsFor([{ navKey: "dashboard" }, undefined, null]);
 

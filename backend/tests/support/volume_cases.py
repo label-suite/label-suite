@@ -20,6 +20,10 @@ class Case:
         shown: Whether the column that prefills is a reference in the question as well.
         submitted: Whether everything but the last item is submitted right away.
         talks: Whether the items are dialogues, see ``dialogue_contents``.
+        reviewers: How many reviewers share the reviews of everything, which 40 annotators have
+            submitted; the measured account is one of them (``review_run_volume.add_large_review``).
+        settled: How many of those are finalized.
+        disputed: How many are in dispute; with any, the measured reviewer arbitrates.
     """
 
     tasks: int
@@ -32,6 +36,9 @@ class Case:
     shown: bool = False
     submitted: bool = False
     talks: bool = False
+    reviewers: int = 0
+    settled: int = 0
+    disputed: int = 0
 
 
 CASES = {
@@ -46,5 +53,9 @@ CASES = {
     "prefill-shown": Case(tasks=1, items=10, per_item=1, prefilled=True, shown=True),
     "submit": Case(tasks=1, items=200_000, per_item=1, submitted=True),
     "dialogue": Case(tasks=1, items=10, per_item=1, talks=True),
+    "review": Case(tasks=1, items=200_000, per_item=1, reviewers=10),
+    "review-arbiter": Case(
+        tasks=1, items=200_000, per_item=1, reviewers=10, settled=100_000, disputed=1_000
+    ),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

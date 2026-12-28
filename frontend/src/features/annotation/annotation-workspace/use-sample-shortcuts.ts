@@ -14,7 +14,7 @@ import { useEffect, type RefObject } from "react";
 export type SampleShortcut = "previous" | "next" | "save" | "submit";
 
 /** Something open on top of the page takes the keys for itself. */
-const OVERLAY = ["dialog", "alertdialog", "menu", "listbox"]
+export const OVERLAY = ["dialog", "alertdialog", "menu", "listbox"]
   .map((role) => `[role="${role}"]:not([data-state="closed"])`)
   .join();
 
@@ -26,7 +26,7 @@ const COMPOSING_KEY_CODE = 229;
  * browser nor the page may take it. Safari ends the composition before it
  * sends the last press, which only the old key code still tells.
  */
-function isComposing(event: KeyboardEvent): boolean {
+export function isComposing(event: KeyboardEvent): boolean {
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- Safari gives no other sign of it
   return event.isComposing || event.keyCode === COMPOSING_KEY_CODE;
 }

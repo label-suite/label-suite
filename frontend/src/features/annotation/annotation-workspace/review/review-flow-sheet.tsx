@@ -1,0 +1,92 @@
+import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+  type SheetSide,
+} from "@/components/ui/sheet";
+
+import { BANNER_BUTTON } from "../dimensions";
+import { ReviewStatusTrack, type ReviewRoute, type UnitState } from "./review-status-track";
+
+/** Props of {@link ReviewFlowSheet}. */
+export interface ReviewFlowSheetProps {
+  /** How far the unit is. */
+  state: UnitState;
+  /** Which way it went; null while the platform has not said. */
+  route: ReviewRoute | null;
+  /** Which edge the panel comes from: right from 768px, bottom below. */
+  side: SheetSide;
+}
+
+/** The sentence about its way; null while the way is not known, which a unit nobody reviewed has none of. */
+function routeKey(state: UnitState, route: ReviewRoute | null) {
+  if (state === "pending") return "review.flow.pending";
+  if (route === null) return null;
+  return state === "disputed" ? "review.flow.disputed" : (`review.flow.${route}` as const);
+}
+
+/**
+ * 「流程與目前狀態」 (annotation-review-unit ui-design §橫幅): the button in the
+ * banner and the panel with the way of the unit. On a phone the way is wider
+ * than the screen, so it scrolls, also by keyboard, and begins at the node the
+ * unit is at.
+ */
+export function ReviewFlowSheet({ state, route, side }: ReviewFlowSheetProps) {
+  const { t } = useTranslation("annotationWorkspace");
+  const key = routeKey(state, route);
+  const showCurrent = useCallback((way: HTMLElement | null) => {
+    way?.querySelector("[aria-current=step]")?.scrollIntoView({
+      block: "nearest",
+      inline: "center",
+    });
+  }, []);
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          data-testid="ws-flow-trigger"
+          className={BANNER_BUTTON}
+        >
+          {t("review.flow.open")}
+        </Button>
+      </SheetTrigger>
+      <SheetContent side={side} closeLabel={t("review.flow.close")}>
+        <SheetHeader>
+          <SheetTitle>{t("review.flow.title")}</SheetTitle>
+          <SheetDescription data-testid="ws-flow-description">
+            {t("review.flow.description")}
+          </SheetDescription>
+        </SheetHeader>
+        <SheetBody className="flex flex-col gap-(--space-lg)">
+          <section
+            ref={showCurrent}
+            // A box that scrolls has to be reached by the keyboard.
+            tabIndex={0}
+            aria-label={t("review.track.label")}
+            className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <ReviewStatusTrack state={state} route={route} />
+          </section>
+          {key === null ? null : (
+            <p
+              data-testid="ws-flow-route"
+              className="border-t border-border pt-(--space-md) text-(length:--text-meta) leading-(--leading-body-zh) text-foreground"
+            >
+              {t(key)}
+            </p>
+          )}
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
+  );
+}

@@ -14,6 +14,9 @@ __all__ = [
     "AnnotationRoundClosedError",
     "AnnotationSubmissionFinalError",
     "AnnotationVersionConflictError",
+    "ReviewDraftConflictError",
+    "ReviewOwnItemPendingError",
+    "ReviewUnitNotReviewableError",
     "TaskClosureInvalidError",
     "TaskCreateAccountMismatchError",
     "TaskCreateConflictError",
@@ -370,3 +373,30 @@ class AnnotationRequestTooLargeError(AppError):
     status_code = 413
     code = "ANNOTATION_REQUEST_TOO_LARGE"
     message_key = "annotation.request_too_large"
+
+
+class ReviewOwnItemPendingError(AppError):
+    """``409``: the reviewer has to submit his own annotation of the item first.
+
+    It is told before the unit is looked at, and says nothing of it, not even whether there is one.
+    """
+
+    status_code = 409
+    code = "REVIEW_OWN_ITEM_PENDING"
+    message_key = "task.review_own_item_pending"
+
+
+class ReviewUnitNotReviewableError(AppError):
+    """``409``: the unit is not the reviewer's to review now; it does not say why."""
+
+    status_code = 409
+    code = "REVIEW_UNIT_NOT_REVIEWABLE"
+    message_key = "task.review_unit_not_reviewable"
+
+
+class ReviewDraftConflictError(AppError):
+    """``409``: other decisions were saved since the caller read them; they are not told."""
+
+    status_code = 409
+    code = "REVIEW_DRAFT_CONFLICT"
+    message_key = "task.review_draft_conflict"

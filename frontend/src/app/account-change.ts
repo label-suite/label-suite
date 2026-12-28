@@ -6,7 +6,7 @@
  */
 import { flushSync } from "react-dom";
 
-import { pruneUnsavedAnswers } from "@/features/annotation";
+import { pruneUnsavedAnswers, pruneUnsavedReviews } from "@/features/annotation";
 import {
   clearWorkspaceTabs,
   dismissToast,
@@ -38,6 +38,7 @@ export function dropPreviousAccount(): boolean {
   clearWorkspaceTabs();
   pruneUnsavedWork([]);
   pruneUnsavedAnswers([]);
+  pruneUnsavedReviews([]);
   clearTaskNewDraft();
   clearListFocus();
   // An invitation link the previous account opened is not the new one's to use.

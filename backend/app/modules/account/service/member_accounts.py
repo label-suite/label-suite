@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.modules.account.repository import MemberRow, UserRepository, usable_account_ids
+from app.modules.account.service.account_codes import code_of
 
 __all__ = [
     "MAX_MEMBER_ACCOUNT_IDS",
@@ -48,6 +49,14 @@ class MemberAccount:
     email: str | None
     is_active: bool
     deleted_code: str | None
+
+    @property
+    def code(self) -> str:
+        """Six characters to tell it from another account of the same name; not stored.
+
+        Those of a deleted account are its deletion code.
+        """
+        return code_of(self.id) if self.deleted_code is None else self.deleted_code
 
 
 def _account(row: MemberRow) -> MemberAccount:

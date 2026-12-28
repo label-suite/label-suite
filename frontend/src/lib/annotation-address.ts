@@ -27,8 +27,11 @@ export type AnnotationRole = "annotator" | "reviewer";
 /** The annotation stage the URL names. */
 export type AnnotationRunType = "dry_run" | "official_run";
 
-/** The one notice a URL can carry, set by 「快速審核」 when nothing is left to review. */
-export type ListNotice = "no_actionable_review";
+/**
+ * The notices a reviewer's URL can carry, one at a time: 「快速審核」 found nothing
+ * left to review, or a unit was opened of an item he has to annotate first.
+ */
+export type ListNotice = "no_actionable_review" | "own_annotation_first";
 
 /** The annotator's three completion states, the only ones the backend takes. */
 export type AnnotatorStatus = "submitted" | "saved" | "pending";
@@ -47,7 +50,7 @@ export interface ListAddress {
   taskId: string | null;
   /** True for the entry mark (`entry=nav`); only counts when there is no task. */
   entry: boolean;
-  /** The one notice that is known, or none. */
+  /** One of the notices that are known, or none. */
   notice: ListNotice | null;
   /** The acting role; the annotator for a missing or unknown value. */
   role: AnnotationRole;
@@ -73,7 +76,7 @@ const RUN_TYPES: readonly AnnotationRunType[] = ["dry_run", "official_run"];
 export const ANNOTATOR_STATUSES: readonly AnnotatorStatus[] = ["submitted", "saved", "pending"];
 /** The longest search, in characters (Unicode code points), without the blanks around it. */
 export const SEARCH_MAX_LENGTH = 200;
-const NOTICE: ListNotice = "no_actionable_review";
+const NOTICES: readonly ListNotice[] = ["no_actionable_review", "own_annotation_first"];
 const ENTRY_NAV = "nav";
 /** The parameter that names the item a workspace shows. */
 const SAMPLE_ID = "sample_id";
@@ -115,7 +118,7 @@ export function readListAddress(search: URLSearchParams): ListAddress {
   return {
     taskId,
     entry: taskId === null && search.get("entry") === ENTRY_NAV,
-    notice: search.get("notice") === NOTICE ? NOTICE : null,
+    notice: NOTICES.find((notice) => notice === search.get("notice")) ?? null,
     role,
     runType: readRunType(search.get("run_type")),
     annotatorId: nonEmpty(search.get("annotator_id")),
@@ -334,6 +337,24 @@ export function replaceSample(search: URLSearchParams, datasetItemId: string): U
 }
 
 /**
+ * A workspace URL's query with another review unit in it: the item and the
+ * annotator whose work it is change together, and nothing else does.
+ *
+ * @param search The workspace URL's query; not changed.
+ * @param datasetItemId The item (`datasetItemId`).
+ * @param annotatorId The annotator's membership.
+ */
+export function replaceUnit(
+  search: URLSearchParams,
+  datasetItemId: string,
+  annotatorId: string,
+): URLSearchParams {
+  const next = replaceSample(search, datasetItemId);
+  next.set("annotator_id", annotatorId);
+  return next;
+}
+
+/**
  * The link from a workspace URL back to its list: takes the item off, keeps
  * everything else and gives the list's tidy URL. The sidebar, the redirect
  * for a task that cannot be read and the breadcrumb's second level all use it.
@@ -346,4 +367,18 @@ export function listHrefFromWorkspace(workspaceSearch: URLSearchParams): string 
   if (address === null)
     return withQuery(ANNOTATION_LIST_PATH, new URLSearchParams({ entry: ENTRY_NAV }));
   return listHref({ ...address, notice: null });
+}
+
+/**
+ * {@link listHrefFromWorkspace} with why the reviewer is sent back. An annotator
+ * is told nothing, and neither is an address without a task.
+ *
+ * @param workspaceSearch The workspace URL's query; not changed.
+ * @param notice Why.
+ */
+export function listHrefWithNotice(workspaceSearch: URLSearchParams, notice: ListNotice): string {
+  const href = listHrefFromWorkspace(workspaceSearch);
+  const address = readTaskAddress(workspaceSearch);
+  if (address?.role !== "reviewer") return href;
+  return `${href}&${new URLSearchParams({ notice }).toString()}`;
 }

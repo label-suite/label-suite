@@ -4842,6 +4842,95 @@ sequenceDiagram
   Note over W: 回應送出之後，交一件背景工作分掉積欠的
 ```
 
+### 04-02 開啟與審核一個單位
+
+審核員在標記工作區開啟一個審核單位、看受審的答案，並把逐輸出類型的決策存成草稿。送出審核不在這一節。
+
+- **兩種回應**：審核員有自己的五個端點、schema 與 service，標記員的回應與它的靜態檢查不因此放寬。
+- **先送出自己的**：自己也被指派標記同一筆、還沒送出時，外框、讀單位與存草稿都回同一個 `409`，先於其他判斷；以帳號判斷，和標記歷程同一條規則。
+- **六個分支**：純函式 `review_branch`，依序是仲裁、當事審核員重入、已定稿、已離冊、空單位、未指派；都不成立才可以審。畫面與存草稿用同一個結果。
+- **左欄**：歸他的、他的帳號審過的，與他有仲裁資格的爭議單位；條件與筆數只在 `ReviewerShareRepository`，順序只用 `review_units`。
+- **開一個單位**：每一句都以完整的鍵去查，工作量和執行有幾筆、有幾位成員無關。
+- **統計還不認得這次執行時**：PostgreSQL 以為它幾乎是空的，會把合併做成每一個單位走一遍整次執行。所以名額只以自己的主鍵查、執行在程式裡比對，編號、送出的人與自己還沒送出的都逐列查，不寫成合併。
+- **決策草稿**：每一個決策記它看的那一種答案的指紋，標記員改過的那一種不還原。全部的拒絕先以只讀決定，通過才開寫入的交易、鎖單位並再查一次，所以從等待的長短看不出有沒有人在動；不鎖名額，所以不擋標記員送出。不更新最後活動、不寫歷程，別人看不出他有動作。
+- **受審的答案**：只經 `reviewed_answer` 讀已送出的那一份；看的是哪一版只給雜湊，看不出標記員存過幾次。
+- **差異比對**：純函式 `answer_diff.py`，合併鍵用 `answer_values.py` 的 `merge_key`；只看登錄的形狀，和前端跑同一份案例檔。
+- **純關係任務的實體**：純函式 `review_entities.py`，合起標記員看得到的、他送出的與設定宣告的；宣告的欄位用途要是輸入或背景參考。任務有實體辨識時不讀任何宣告欄位。
+- **標記員的姓名**：同一筆有同名時加短碼，由帳號識別碼算出、不存；已刪除的帳號用刪除短碼。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/review_workspace.py` | 五個端點 |
+| Service | `service/review_workspace.py`、`service/review_unit_reader.py`、`service/review_drafts.py`、`service/review_viewer.py` | 外框與左欄；一個單位的內容；存決策草稿；檢視者的事實與分支 |
+| Service | `service/reviewed_answer.py`、`service/review_guideline.py`、`service/workspace_parts.py` | 受審的答案；兩組說明；兩種角色共用的回應組裝 |
+| 純函式 | `review_branch.py`、`answer_diff.py`、`review_entities.py`、`decision_payload.py` | 見上 |
+| Repository | `repository/reviewer_share.py`、`repository/review_viewers.py`、`repository/review_guidelines.py`、`repository/review_drafts.py` | 他那一份單位；自己還沒送出的與同一筆的標記員；兩組說明；本人的草稿 |
+| 跨模組 | `account` 的 `service/account_codes.py` | 由帳號識別碼算出的短碼；刪除短碼用同一組字元 |
+
+```mermaid
+classDiagram
+  direction LR
+  class review_workspace_router {
+    <<router>>
+  }
+  class ReviewWorkspaceService {
+    <<service>>
+  }
+  class ReviewUnitReader {
+    <<service>>
+  }
+  class ReviewDraftService {
+    <<service>>
+  }
+  class ReviewViewerReader {
+    <<service>>
+  }
+  class ReviewGuidelineService {
+    <<service>>
+  }
+  class reviewed_answer {
+    <<service 模組層函式>>
+  }
+  class ReviewerShareRepository {
+    <<repository>>
+  }
+  class ReviewDraftRepository {
+    <<repository>>
+  }
+  review_workspace_router --> ReviewWorkspaceService
+  review_workspace_router --> ReviewDraftService
+  review_workspace_router --> ReviewGuidelineService
+  ReviewWorkspaceService --> ReviewUnitReader
+  ReviewWorkspaceService --> ReviewViewerReader
+  ReviewWorkspaceService --> ReviewerShareRepository
+  ReviewUnitReader --> reviewed_answer
+  ReviewUnitReader --> ReviewDraftRepository
+  ReviewDraftService --> ReviewViewerReader
+  ReviewDraftService --> ReviewDraftRepository
+```
+
+存決策草稿：
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as ReviewDraftService
+  participant DB
+  C->>S: 全部的決策與修訂記號
+  S->>DB: 只讀：自己送出了沒有、歸不歸他、是不是待審
+  alt 不能審
+    S-->>C: 409，沒有拿任何鎖
+  end
+  S->>DB: 新的交易，鎖住單位，再查一次
+  alt 自己還沒送出、不歸他，或另一個視窗存過較新的
+    S->>DB: ROLLBACK
+    S-->>C: 409
+  else 可以
+    S->>DB: 寫本人的草稿，COMMIT
+    S-->>C: 新的修訂記號
+  end
+```
+
 ### 試標 IAA 計算
 
 試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；試標自動完成時排入、專案負責人重試時再排，兩者都在 commit 之後派送，見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)。
@@ -6541,6 +6630,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-28 | 測試資料庫每個行程只跑一次 migration（[§資料庫雙層](#資料庫雙層)） | 每個測試都對測試庫跑 `alembic upgrade head` | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
+| 2026-12-28 | 開啟與審核一個單位已落地並依實作校正：流程與拒絕的順序和規劃相同；一個單位的內容另成 `review_unit_reader.py`；短碼在 `account` 的 `account_codes.py`，和刪除短碼共用字元；查詢不寫成合併，理由是統計不認得新的執行時 PostgreSQL 會每一個單位走一遍整次執行（[§04-02 開啟與審核一個單位](#04-02-開啟與審核一個單位)） | 同日規劃列的「規劃中」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
+| 2026-12-28 | 開啟與審核一個單位（規劃，待實作後依程式校正）：審核員有自己的端點與 service；六個分支由平台判斷；決策逐種記答案的指紋；差異比對只有一份；開一個單位的工作不隨執行變大（[§04-02 開啟與審核一個單位](#04-02-開啟與審核一個單位)） | 工作區沒有審核員那一側 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-28 | 最少標記者數可以是 1：下限與預設拆成兩個常數；「是不是真的只有一位標記員」由概覽判斷一次，理由是前端缺送出的人數與草稿的輸出類型，分兩邊寫容易不一致；發布、指派與 IAA 的程式都不必改（[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 下限和預設是同一個常數，都是 2 | [#1406](https://github.com/label-suite/label-suite/issues/1406)、規格 03-03 §概覽 第 36 條 |
 | 2026-12-24 | 帳號列表可以依姓名、Email 或建立時間排：一句讀出全部符合的帳號，換成回應的樣子之後才在記憶體裡排與切頁，理由是已刪除帳號存著的替代值不能影響順序；建立時間相同時依看得到的內容（[§account](#account)） | 資料庫依建立時間排、同時間依識別碼，另一句算總數 | [#1372](https://github.com/label-suite/label-suite/issues/1372) |
 | 2026-12-24 | 任務列表可以依任務名稱與更新時間排序：一句讀完看得到的任務，在記憶體裡排好再切頁，因為文字不能交給資料庫排；同分依看得到的每一欄，最後才是識別碼（[§03-01 任務列表](#03-01-任務列表)） | 由資料庫依 `updated_at DESC, id DESC` 排序與分頁，另一句數總數；`TaskPage` | [#1371](https://github.com/label-suite/label-suite/issues/1371) |

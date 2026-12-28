@@ -20,8 +20,12 @@ __all__ = [
     "SUBMISSION_STATUSES",
     "AnnotationRecordStatus",
     "HistoryAction",
+    "ReviewUnitState",
     "RunType",
 ]
+
+ReviewUnitState = Literal["pending", "disputed", "finalized"]
+"""How far a review unit is: nobody reviewed it, somebody did, or it is settled. Never stored."""
 
 RunType = Literal["dry_run", "official_run"]
 """The annotation stage a run publishes: a dry run or the official run."""

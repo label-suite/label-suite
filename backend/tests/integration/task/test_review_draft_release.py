@@ -69,5 +69,5 @@ async def test_nothing_reads_a_draft(client: httpx.AsyncClient, account_db: Asyn
 
     assert [(await leader.request("GET", path)).json()["data"] for path in paths] == before
     offered = {name for name in vars(ReviewDraftRepository) if not name.startswith("_")}
-    assert offered == {"invalidate"}
+    assert offered == {"add", "find", "invalidate", "update"}
     assert "AnnotationReviewDraft" not in vars(repository)

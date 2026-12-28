@@ -1,5 +1,5 @@
 /** Relations over entities that are given, read-only: only the triples are reported. */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
@@ -89,4 +89,44 @@ it("draws the ends of a triple without a place as text alone, and no rule when a
   expect(tripleEnds()).toEqual(["左心耳", "位於", "心臟"]);
   expect(container.querySelector("[data-slot=separator]")).toBeNull();
   expect(screen.getAllByRole("heading").map((title) => title.tagName)).toEqual(["H3", "H3"]);
+});
+
+it("lists the entities it is told to, takes one that is only listed where he selects its words, and offers no 「刪除」", async () => {
+  const user = userEvent.setup();
+  const onTriples = vi.fn<(triples: Triple[]) => void>();
+  const list = [
+    { ...SMOKING, label: "" },
+    { label: "疾病", text: "肺癌" },
+    { label: "", text: "心臟" },
+  ];
+  render(
+    <RelationControl
+      name="關係"
+      items={[{ segment: null, name: null, source: { kind: "text", text: "吸菸導致肺癌" } }]}
+      entities={[SMOKING]}
+      listed={list}
+      types={[]}
+      triples={[]}
+      onTriples={onTriples}
+    />,
+  );
+  const text = screen.getByText(
+    (_, node) => node?.tagName === "P" && node.textContent === "吸菸導致肺癌",
+  );
+  const heading = screen.getByRole("heading", { name: "已標記實體" });
+  const rows = within(heading.parentElement ?? document.body).getAllByRole("listitem");
+
+  expect(rows.map((row) => row.textContent)).toEqual(["吸菸(0, 2)", "疾病肺癌", "心臟"]);
+  expect(screen.queryByRole("button", { name: "刪除" })).toBeNull();
+  expect(within(text).getAllByTestId("sequence-span")).toHaveLength(1);
+
+  dragSelect(text, 4, 6);
+  await user.click(screen.getByRole("button", { name: "E1/Arg1" }));
+  dragSelect(text, 2, 4);
+  await user.click(screen.getByRole("button", { name: "Relation" }));
+  dragSelect(text, 0, 2);
+  await user.click(screen.getByRole("button", { name: "E2/Arg2" }));
+  await user.click(screen.getByRole("button", { name: "新增" }));
+
+  expect(onTriples.mock.calls[0]?.[0][0]?.e1).toEqual(placed(CANCER));
 });

@@ -51,6 +51,9 @@ import type {
   GetAnnotationWorkspaceParams,
   GetCurrentProfileAvatarParams,
   GetCurrentProfileHeaders,
+  GetReviewGuidelineFileParams,
+  GetReviewWorkspaceParams,
+  GetReviewWorkspaceUnitParams,
   GetTaskMemberOverviewParams,
   GetTaskMemberSearchParams,
   GoogleAuthorizationDataResponse,
@@ -66,6 +69,7 @@ import type {
   ListAnnotationItemsParams,
   ListAnnotationTasksParams,
   ListAnnotationWorkspaceItemsParams,
+  ListReviewWorkspaceUnitsParams,
   ListRoleMatrixChangesParams,
   ListTasksParams,
   ListUsersParams,
@@ -91,6 +95,11 @@ import type {
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
   RegistrationVerificationRequest,
+  ReviewDraftRequest,
+  ReviewDraftSavedDataResponse,
+  ReviewWorkspaceDataResponse,
+  ReviewWorkspaceUnitContentDataResponse,
+  ReviewWorkspaceUnitDataPageResponse,
   RoleMatrixChangeDataPageResponse,
   RoleMatrixDataResponse,
   RoleMatrixUpdateDataResponse,
@@ -136,6 +145,7 @@ import type {
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
+  UpdateReviewDraftParams,
   UpdateTaskDatasetBody,
   UpdateTaskDatasetHeaders,
   UpdateTaskGuidelineBody,
@@ -5120,6 +5130,702 @@ export const useUpdateAnnotationSubmission = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getUpdateAnnotationSubmissionMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return one file of the instructions for annotators or for reviewers, as it was uploaded.
+ *
+ * The files are those of the version the stage's run was published with, and the version sent
+ * has to be that one. A PDF may be shown inside a page; every other type is a download, and a
+ * type that is not supported is sent as plain bytes. A file that does not exist, one of another
+ * version and a task that cannot be seen are all reported as not found.
+ * @summary Get Review Guideline File
+ */
+export const getReviewGuidelineFile = (
+    taskId: string,
+    actingRole: 'reviewer',
+    group: 'annotator' | 'reviewer',
+    index: string,
+    params: GetReviewGuidelineFileParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Blob>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-guideline-files/${group}/${index}`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetReviewGuidelineFileQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    group: 'annotator' | 'reviewer',
+    index: string,
+    params?: GetReviewGuidelineFileParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-guideline-files/${group}/${index}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReviewGuidelineFileQueryOptions = <TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    group: 'annotator' | 'reviewer',
+    index: string,
+    params: GetReviewGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewGuidelineFileQueryKey(taskId,actingRole,group,index,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewGuidelineFile>>> = ({ signal }) => getReviewGuidelineFile(taskId,actingRole,group,index,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && group !== null && group !== undefined && index !== null && index !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewGuidelineFileQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewGuidelineFile>>>
+export type GetReviewGuidelineFileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one file of the instructions for annotators or for reviewers, as it was uploaded.
+ *
+ * The files are those of the version the stage's run was published with, and the version sent
+ * has to be that one. A PDF may be shown inside a page; every other type is a download, and a
+ * type that is not supported is sent as plain bytes. A file that does not exist, one of another
+ * version and a task that cannot be seen are all reported as not found.
+ * @summary Get Review Guideline File
+ */
+export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    group: 'annotator' | 'reviewer',
+    index: string,
+    params: GetReviewGuidelineFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewGuidelineFile>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewGuidelineFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators or for reviewers, as it was uploaded.
+ *
+ * The files are those of the version the stage's run was published with, and the version sent
+ * has to be that one. A PDF may be shown inside a page; every other type is a download, and a
+ * type that is not supported is sent as plain bytes. A file that does not exist, one of another
+ * version and a task that cannot be seen are all reported as not found.
+ * @summary Get Review Guideline File
+ */
+export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    group: 'annotator' | 'reviewer',
+    index: string,
+    params: GetReviewGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewGuidelineFile>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewGuidelineFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators or for reviewers, as it was uploaded.
+ *
+ * The files are those of the version the stage's run was published with, and the version sent
+ * has to be that one. A PDF may be shown inside a page; every other type is a download, and a
+ * type that is not supported is sent as plain bytes. A file that does not exist, one of another
+ * version and a task that cannot be seen are all reported as not found.
+ * @summary Get Review Guideline File
+ */
+export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    group: 'annotator' | 'reviewer',
+    index: string,
+    params: GetReviewGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators or for reviewers, as it was uploaded.
+ *
+ * The files are those of the version the stage's run was published with, and the version sent
+ * has to be that one. A PDF may be shown inside a page; every other type is a download, and a
+ * type that is not supported is sent as plain bytes. A file that does not exist, one of another
+ * version and a task that cannot be seen are all reported as not found.
+ * @summary Get Review Guideline File
+ */
+export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    group: 'annotator' | 'reviewer',
+    index: string,
+    params: GetReviewGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewGuidelineFileQueryOptions(taskId,actingRole,group,index,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return the frame of a reviewer's workspace: progress, instructions and what to open.
+ *
+ * The unit to open is the one asked for, whoever reviews it; without an annotator it is the
+ * first of the caller's units on that item. When there is none it is the first of the caller's
+ * units that can be opened, and nothing says that it was replaced. An item the caller still has
+ * to annotate cannot be opened, whatever annotator is asked for. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Review Workspace
+ */
+export const getReviewWorkspace = (
+    taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewWorkspaceParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewWorkspaceDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetReviewWorkspaceQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    params?: GetReviewWorkspaceParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReviewWorkspaceQueryOptions = <TData = Awaited<ReturnType<typeof getReviewWorkspace>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewWorkspaceQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewWorkspace>>> = ({ signal }) => getReviewWorkspace(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspace>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewWorkspace>>>
+export type GetReviewWorkspaceQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the frame of a reviewer's workspace: progress, instructions and what to open.
+ *
+ * The unit to open is the one asked for, whoever reviews it; without an annotator it is the
+ * first of the caller's units on that item. When there is none it is the first of the caller's
+ * units that can be opened, and nothing says that it was replaced. An item the caller still has
+ * to annotate cannot be opened, whatever annotator is asked for. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Review Workspace
+ */
+export function useGetReviewWorkspace<TData = Awaited<ReturnType<typeof getReviewWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewWorkspaceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspace>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of a reviewer's workspace: progress, instructions and what to open.
+ *
+ * The unit to open is the one asked for, whoever reviews it; without an annotator it is the
+ * first of the caller's units on that item. When there is none it is the first of the caller's
+ * units that can be opened, and nothing says that it was replaced. An item the caller still has
+ * to annotate cannot be opened, whatever annotator is asked for. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Review Workspace
+ */
+export function useGetReviewWorkspace<TData = Awaited<ReturnType<typeof getReviewWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspace>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of a reviewer's workspace: progress, instructions and what to open.
+ *
+ * The unit to open is the one asked for, whoever reviews it; without an annotator it is the
+ * first of the caller's units on that item. When there is none it is the first of the caller's
+ * units that can be opened, and nothing says that it was replaced. An item the caller still has
+ * to annotate cannot be opened, whatever annotator is asked for. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Review Workspace
+ */
+export function useGetReviewWorkspace<TData = Awaited<ReturnType<typeof getReviewWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of a reviewer's workspace: progress, instructions and what to open.
+ *
+ * The unit to open is the one asked for, whoever reviews it; without an annotator it is the
+ * first of the caller's units on that item. When there is none it is the first of the caller's
+ * units that can be opened, and nothing says that it was replaced. An item the caller still has
+ * to annotate cannot be opened, whatever annotator is asked for. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Review Workspace
+ */
+export function useGetReviewWorkspace<TData = Awaited<ReturnType<typeof getReviewWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewWorkspaceQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * List the caller's review units in the stage's list order, the units of an item together.
+ *
+ * A unit whose item the caller still has to annotate is listed as blocked, without anything of
+ * the annotation. There is no filter and no other order. Counts in a summary follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary List Review Workspace Units
+ */
+export const listReviewWorkspaceUnits = (
+    taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewWorkspaceUnitsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewWorkspaceUnitDataPageResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListReviewWorkspaceUnitsQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    params?: ListReviewWorkspaceUnitsParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListReviewWorkspaceUnitsQueryOptions = <TData = Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewWorkspaceUnitsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReviewWorkspaceUnitsQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReviewWorkspaceUnits>>> = ({ signal }) => listReviewWorkspaceUnits(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReviewWorkspaceUnitsQueryResult = NonNullable<Awaited<ReturnType<typeof listReviewWorkspaceUnits>>>
+export type ListReviewWorkspaceUnitsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the caller's review units in the stage's list order, the units of an item together.
+ *
+ * A unit whose item the caller still has to annotate is listed as blocked, without anything of
+ * the annotation. There is no filter and no other order. Counts in a summary follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary List Review Workspace Units
+ */
+export function useListReviewWorkspaceUnits<TData = Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewWorkspaceUnitsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReviewWorkspaceUnits>>,
+          TError,
+          Awaited<ReturnType<typeof listReviewWorkspaceUnits>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's review units in the stage's list order, the units of an item together.
+ *
+ * A unit whose item the caller still has to annotate is listed as blocked, without anything of
+ * the annotation. There is no filter and no other order. Counts in a summary follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary List Review Workspace Units
+ */
+export function useListReviewWorkspaceUnits<TData = Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewWorkspaceUnitsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReviewWorkspaceUnits>>,
+          TError,
+          Awaited<ReturnType<typeof listReviewWorkspaceUnits>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's review units in the stage's list order, the units of an item together.
+ *
+ * A unit whose item the caller still has to annotate is listed as blocked, without anything of
+ * the annotation. There is no filter and no other order. Counts in a summary follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary List Review Workspace Units
+ */
+export function useListReviewWorkspaceUnits<TData = Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewWorkspaceUnitsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's review units in the stage's list order, the units of an item together.
+ *
+ * A unit whose item the caller still has to annotate is listed as blocked, without anything of
+ * the annotation. There is no filter and no other order. Counts in a summary follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary List Review Workspace Units
+ */
+export function useListReviewWorkspaceUnits<TData = Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewWorkspaceUnitsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewWorkspaceUnits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReviewWorkspaceUnitsQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return one review unit: the question, the submitted annotation and what can be done.
+ *
+ * The marks of the answers, the entities to choose from and the caller's saved decisions are
+ * there only when the caller can review the unit now. A saved decision on an answer that has
+ * changed since is left out and counted. An item the caller still has to annotate is refused
+ * before the unit is looked at. A unit that is not in this stage and a task that cannot be seen
+ * are both reported as not found.
+ * @summary Get Review Workspace Unit
+ */
+export const getReviewWorkspaceUnit = (
+    taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    params: GetReviewWorkspaceUnitParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewWorkspaceUnitContentDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units/${unitId}`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetReviewWorkspaceUnitQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    params?: GetReviewWorkspaceUnitParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units/${unitId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReviewWorkspaceUnitQueryOptions = <TData = Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    params: GetReviewWorkspaceUnitParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewWorkspaceUnitQueryKey(taskId,actingRole,unitId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewWorkspaceUnit>>> = ({ signal }) => getReviewWorkspaceUnit(taskId,actingRole,unitId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && unitId !== null && unitId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewWorkspaceUnitQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewWorkspaceUnit>>>
+export type GetReviewWorkspaceUnitQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one review unit: the question, the submitted annotation and what can be done.
+ *
+ * The marks of the answers, the entities to choose from and the caller's saved decisions are
+ * there only when the caller can review the unit now. A saved decision on an answer that has
+ * changed since is left out and counted. An item the caller still has to annotate is refused
+ * before the unit is looked at. A unit that is not in this stage and a task that cannot be seen
+ * are both reported as not found.
+ * @summary Get Review Workspace Unit
+ */
+export function useGetReviewWorkspaceUnit<TData = Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    params: GetReviewWorkspaceUnitParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewWorkspaceUnit>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewWorkspaceUnit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one review unit: the question, the submitted annotation and what can be done.
+ *
+ * The marks of the answers, the entities to choose from and the caller's saved decisions are
+ * there only when the caller can review the unit now. A saved decision on an answer that has
+ * changed since is left out and counted. An item the caller still has to annotate is refused
+ * before the unit is looked at. A unit that is not in this stage and a task that cannot be seen
+ * are both reported as not found.
+ * @summary Get Review Workspace Unit
+ */
+export function useGetReviewWorkspaceUnit<TData = Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    params: GetReviewWorkspaceUnitParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewWorkspaceUnit>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewWorkspaceUnit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one review unit: the question, the submitted annotation and what can be done.
+ *
+ * The marks of the answers, the entities to choose from and the caller's saved decisions are
+ * there only when the caller can review the unit now. A saved decision on an answer that has
+ * changed since is left out and counted. An item the caller still has to annotate is refused
+ * before the unit is looked at. A unit that is not in this stage and a task that cannot be seen
+ * are both reported as not found.
+ * @summary Get Review Workspace Unit
+ */
+export function useGetReviewWorkspaceUnit<TData = Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    params: GetReviewWorkspaceUnitParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one review unit: the question, the submitted annotation and what can be done.
+ *
+ * The marks of the answers, the entities to choose from and the caller's saved decisions are
+ * there only when the caller can review the unit now. A saved decision on an answer that has
+ * changed since is left out and counted. An item the caller still has to annotate is refused
+ * before the unit is looked at. A unit that is not in this stage and a task that cannot be seen
+ * are both reported as not found.
+ * @summary Get Review Workspace Unit
+ */
+export function useGetReviewWorkspaceUnit<TData = Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    params: GetReviewWorkspaceUnitParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewWorkspaceUnit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewWorkspaceUnitQueryOptions(taskId,actingRole,unitId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Save all of the caller's decisions on a unit, in the place of those saved before.
+ *
+ * Nobody else can read them or learn of them, and nothing is sent. The same decisions again
+ * change nothing. Decisions saved from another window since the revision are not overwritten. A
+ * unit the caller cannot review now, or whose item the caller still has to annotate, is refused.
+ * A unit that is not in this stage and a task that cannot be seen are both reported as not found.
+ * @summary Update Review Draft
+ */
+export const updateReviewDraft = (
+    taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    reviewDraftRequest: BodyType<ReviewDraftRequest>,
+    params: UpdateReviewDraftParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewDraftSavedDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units/${unitId}/review-draft`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewDraftRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateReviewDraftMutationKey = () => ['updateReviewDraft'] as const;
+
+export const getUpdateReviewDraftMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewDraft>>, TError,UpdateReviewDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateReviewDraft>>, TError,UpdateReviewDraftMutationVariables, TContext> => {
+
+const mutationKey = getUpdateReviewDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateReviewDraft>>, UpdateReviewDraftMutationVariables> = (props) => {
+          const {taskId,actingRole,unitId,data,params} = props ?? {};
+
+          return  updateReviewDraft(taskId,actingRole,unitId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateReviewDraftMutationResult = NonNullable<Awaited<ReturnType<typeof updateReviewDraft>>>
+    export type UpdateReviewDraftMutationBody = BodyType<ReviewDraftRequest>
+    export type UpdateReviewDraftMutationError = ErrorType<ErrorResponse>
+    export type UpdateReviewDraftMutationVariables = {taskId: string;actingRole: 'reviewer';unitId: string;data: BodyType<ReviewDraftRequest>;params: UpdateReviewDraftParams}
+
+    /**
+ * Save all of the caller's decisions on a unit, in the place of those saved before.
+ *
+ * Nobody else can read them or learn of them, and nothing is sent. The same decisions again
+ * change nothing. Decisions saved from another window since the revision are not overwritten. A
+ * unit the caller cannot review now, or whose item the caller still has to annotate, is refused.
+ * A unit that is not in this stage and a task that cannot be seen are both reported as not found.
+ * @summary Update Review Draft
+ */
+export const useUpdateReviewDraft = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewDraft>>, TError,UpdateReviewDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateReviewDraft>>,
+        TError,
+        UpdateReviewDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateReviewDraftMutationOptions(options), queryClient);
     }
 
 /**

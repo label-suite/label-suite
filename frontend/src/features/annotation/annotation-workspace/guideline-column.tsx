@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 import { GuidelineFileList } from "./guideline-file-list";
-import { TaskGuide, type GuidelineContents } from "./task-guide";
+import { GuidelineGroups, TaskGuide, type GuidelineContents } from "./task-guide";
 
 /** Props of {@link GuidelineColumn}. */
 export interface GuidelineColumnProps {
@@ -48,6 +48,7 @@ export function GuidelineColumn({ open, guide, className }: GuidelineColumnProps
       >
         <TaskGuide guide={guide} />
         <GuidelineFileList files={guide?.files ?? []} />
+        <GuidelineGroups groups={guide?.groups ?? []} />
       </div>
     </aside>
   );

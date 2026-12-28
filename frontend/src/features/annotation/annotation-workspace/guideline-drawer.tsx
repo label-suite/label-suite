@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 import { DRAWER_BOX, DRAWER_CLOSED, DRAWER_HANDLE } from "./dimensions";
 import { GuidelineFileList } from "./guideline-file-list";
-import { TaskGuide, type GuidelineContents } from "./task-guide";
+import { GuidelineGroups, TaskGuide, type GuidelineContents } from "./task-guide";
 
 /** Props of {@link GuidelineDrawer}. */
 export interface GuidelineDrawerProps {
@@ -68,6 +68,7 @@ export function GuidelineDrawer({ open, onToggle, guide }: GuidelineDrawerProps)
       >
         <TaskGuide guide={guide} />
         <GuidelineFileList files={guide?.files ?? []} />
+        <GuidelineGroups groups={guide?.groups ?? []} />
       </div>
     </section>
   );

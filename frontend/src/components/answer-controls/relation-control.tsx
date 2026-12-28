@@ -6,10 +6,13 @@ import { Separator } from "@/components/ui/separator";
 import type { Announce } from "./announcement";
 import type { ControlHeadingLevel } from "./control-heading";
 import type { DialogueWords } from "./dialogue-sources";
+import { listedSpans } from "./listed-spans";
+import { MarkedSpanList } from "./marked-span-list";
 import { shortened } from "./overlap-refusal";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple } from "./relation-triples";
 import { type SourceItem, textAt, turnNumbersOf } from "./source-text";
+import { isPlaced, type ListedSpan } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { SPAN_CONTROL } from "./finger-selection";
 
@@ -21,6 +24,12 @@ export interface RelationControlProps {
   items: readonly SourceItem[];
   /** The existing entities, read-only; an argument must be one of them. */
   entities: readonly TextSlot[];
+  /**
+   * The entities to list under the text, those without a place too; absent, there
+   * is no list. One without a place becomes an argument where its words are
+   * selected.
+   */
+  listed?: readonly (ListedSpan & { text?: string })[];
   /** The semantic types. */
   types: readonly string[];
   /** The triples, in the order added. */
@@ -52,6 +61,24 @@ export interface RelationControlProps {
 }
 
 /**
+ * The selection as an argument when it says the words of an entity that is only
+ * listed: he tells the place himself. One that names its turn of a dialogue is
+ * only that one's.
+ */
+function unplacedAt(
+  listed: NonNullable<RelationControlProps["listed"]>,
+  selection: TextSlot,
+): TextSlot | null {
+  const names = listed.some(
+    (each) =>
+      !isPlaced(each) &&
+      each.text === selection.text &&
+      (each.utterance === undefined || each.utterance - 1 === selection.segment),
+  );
+  return names ? selection : null;
+}
+
+/**
  * Relations over entities that already exist (ui-design §只選關係識別): they are
  * highlighted read-only, with no type chips, entity list or entity controls
  * (S94) and no inner title (S174). An argument must be one of them (S95).
@@ -60,6 +87,7 @@ export function RelationControl({
   name,
   items,
   entities,
+  listed = [],
   types,
   triples,
   onTriples,
@@ -97,6 +125,11 @@ export function RelationControl({
         saysSelection
       />
       {notes}
+      <MarkedSpanList
+        headingLevel={headingLevel}
+        title={t("entityList")}
+        spans={listedSpans(items, [], listed)}
+      />
       {ruled ? <Separator /> : null}
       <RelationBuilder
         name={name}
@@ -106,7 +139,7 @@ export function RelationControl({
         itemNames={items.map((item) => item.name)}
         turnNumbers={turnNumbersOf(items)}
         selection={selection}
-        resolve={(selected) => entityAt(entities, selected)}
+        resolve={(selected) => entityAt(entities, selected) ?? unplacedAt(listed, selected)}
         refusal={t("notEntity")}
         duplicateMessage={duplicateMessage}
         onAnnounce={onAnnounce}

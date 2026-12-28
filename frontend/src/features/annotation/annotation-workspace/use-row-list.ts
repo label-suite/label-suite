@@ -6,17 +6,25 @@
  */
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 
-import type { QueueEdge, QueueRows } from "./workspace-model";
+import type { QueueEdge } from "./workspace-model";
 
 /** How near to an end, in pixels, the list asks for the next page: about three rows. */
 const NEAR_END = 200;
+
+/** The rows as the list walks them. */
+export interface ListedRows {
+  /** What each row is known by, in order. */
+  ids: readonly string[];
+  /** Reads the page at that end, if there is one; asking twice reads it once. */
+  reach: (edge: QueueEdge) => void;
+}
 
 /** What {@link useRowList} gives the list. */
 export interface RowList {
   /** Goes on the box that scrolls. */
   listRef: RefObject<HTMLDivElement | null>;
-  /** Registers the link of a row. */
-  linkRef: (datasetItemId: string) => (link: HTMLAnchorElement | null) => void;
+  /** Registers the element of a row that takes the focus: a link or a button. */
+  rowRef: (id: string) => (row: HTMLElement | null) => void;
   /** Moves the focus with the arrow keys, Home and End. */
   onKeyDown: (event: KeyboardEvent) => void;
   /** Asks for the page at an end the list is scrolled to. */
@@ -45,13 +53,12 @@ function reveal(list: HTMLElement, link: HTMLElement): void {
 /**
  * Keeps the rows in place, in sight and within reach of the keyboard.
  *
- * @param queue The rows on the screen.
- * @param current The item in the address.
+ * @param rows The rows on the screen.
+ * @param current What the current row is known by.
  */
-export function useRowList(queue: QueueRows, current: string): RowList {
-  const { rows, reach } = queue;
+export function useRowList({ ids, reach }: ListedRows, current: string): RowList {
   const listRef = useRef<HTMLDivElement>(null);
-  const links = useRef(new Map<string, HTMLAnchorElement>());
+  const links = useRef(new Map<string, HTMLElement>());
   // The first row as it was last drawn: what moves it moves everything below it.
   const first = useRef<{ id: string; top: number } | null>(null);
   const shown = useRef<string | null>(null);
@@ -62,12 +69,12 @@ export function useRowList(queue: QueueRows, current: string): RowList {
     const before = first.current;
     const same = before === null ? undefined : links.current.get(before.id);
     if (before !== null && same !== undefined) list.scrollTop += same.offsetTop - before.top;
-    const id = rows.at(0)?.datasetItemId;
+    const id = ids.at(0);
     const link = id === undefined ? undefined : links.current.get(id);
     first.current = id === undefined || link === undefined ? null : { id, top: link.offsetTop };
   });
 
-  const placed = rows.some(({ datasetItemId }) => datasetItemId === current);
+  const placed = ids.includes(current);
   useLayoutEffect(() => {
     const list = listRef.current;
     const link = links.current.get(current);
@@ -80,29 +87,27 @@ export function useRowList(queue: QueueRows, current: string): RowList {
   }, [current, placed]);
 
   const focusRow = (index: number) => {
-    const id = rows.at(index)?.datasetItemId;
+    const id = ids.at(index);
     const link = id === undefined ? undefined : links.current.get(id);
     if (link === undefined || listRef.current === null) return;
     link.focus({ preventScroll: true });
     reveal(listRef.current, link);
     const edge: QueueEdge | null =
-      index === rows.length - 1 ? "after" : index === 0 ? "before" : null;
+      index === ids.length - 1 ? "after" : index === 0 ? "before" : null;
     if (edge !== null) reach(edge);
   };
 
   return {
     listRef,
-    linkRef: (datasetItemId) => (link) => {
-      if (link === null) links.current.delete(datasetItemId);
-      else links.current.set(datasetItemId, link);
+    rowRef: (id) => (row) => {
+      if (row === null) links.current.delete(id);
+      else links.current.set(id, row);
     },
     onKeyDown: (event) => {
       // With Alt an arrow moves to another item, wherever the focus is.
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const at = rows.findIndex(
-        ({ datasetItemId }) => links.current.get(datasetItemId) === event.target,
-      );
-      const to = at < 0 ? null : target(event.key, at, rows.length - 1);
+      const at = ids.findIndex((id) => links.current.get(id) === event.target);
+      const to = at < 0 ? null : target(event.key, at, ids.length - 1);
       if (to === null) return;
       event.preventDefault();
       focusRow(to);

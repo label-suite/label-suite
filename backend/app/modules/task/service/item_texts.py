@@ -33,7 +33,7 @@ from app.modules.task.item_summary import (
 )
 from app.modules.task.item_turns import turn_places
 from app.modules.task.output_settings_rules import OutputSettingsEntry
-from app.modules.task.prefill_sources import prefill_sources
+from app.modules.task.prefill_sources import declared_column, prefill_sources
 from app.modules.task.task_settings_rules import StoredSettings
 from app.modules.task.value_text import readable
 
@@ -43,6 +43,7 @@ __all__ = [
     "ListText",
     "OutputPrefill",
     "StoredPrefillError",
+    "UnitHeader",
     "prefills_of",
 ]
 
@@ -61,6 +62,19 @@ class ListText:
 
     label: str = field(repr=False)
     summary: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class UnitHeader:
+    """What a reviewer's left column shows of an item, once for all of its units.
+
+    Attributes:
+        label: What the item is called: its ``id`` or its position.
+        summary: The summary an annotator sees of it as well.
+    """
+
+    label: str = field(repr=False)
+    summary: ItemSummary
 
 
 @dataclass(frozen=True)
@@ -277,6 +291,57 @@ class ItemTextReader:
                 found[item_id] = summarise(config, values, locale, allow_id=False)
         return found
 
+    async def label(self, item: RunItem, *, named: bool) -> str:
+        """Return what one item is called; its ``id`` is not read when it is not named by it.
+
+        Raises:
+            Exception: Whatever the read raises, unchanged.
+        """
+        if not named:
+            return sample_label(item, None)
+        found = await dataset_service.public_values(self._db, [item.item_id], [ID_COLUMN])
+        return sample_label(item, found[item.item_id])
+
+    async def unit_headers(
+        self, config: StoredSettings, items: Sequence[RunItem], locale: str, *, named: bool
+    ) -> Mapping[uuid.UUID, UnitHeader]:
+        """Return the label and the summary of each item, from one read of its values.
+
+        The summary is the one of ``queue_summaries``, which never shows an ``id``.
+
+        Args:
+            config: The settings frozen for the run's cycle.
+            items: Items of the run, at most 100.
+            locale: The language of the request.
+            named: Whether they show their ``id``, as ``names_by_id`` said when they were prepared.
+
+        Raises:
+            Exception: Whatever the read raises, unchanged.
+        """
+        columns = dict.fromkeys(summary_columns(config, allow_id=False))
+        if named:
+            columns |= {ID_COLUMN: None}
+        listed = {item.item_id: item for item in items}
+
+        def header(item_id: uuid.UUID, values: Mapping[str, object]) -> UnitHeader:
+            summary = summarise(config, values, locale, allow_id=False)
+            return UnitHeader(sample_label(listed[item_id], values if named else None), summary)
+
+        if not columns:
+            return {item_id: header(item_id, {}) for item_id in listed}
+
+        def spelled(values: Mapping[str, object]) -> set[str]:
+            label = {ID_COLUMN} if isinstance(values.get(ID_COLUMN), float) else set[str]()
+            return label | numbers_shown(config, values, allow_id=False)
+
+        found: dict[uuid.UUID, UnitHeader] = {}
+        for some in batched(listed, _ITEMS_AT_ONCE):
+            async for item_id, values in dataset_service.iter_public_values(
+                self._db, some, tuple(columns), spelled=spelled
+            ):
+                found[item_id] = header(item_id, values)
+        return found
+
     async def answering(
         self,
         config: StoredSettings,
@@ -317,3 +382,38 @@ class ItemTextReader:
         if names:
             values = (await dataset_service.public_values(self._db, [item_id], names))[item_id]
         return AnsweringContent(columns, values, sources, shapes, nowhere)
+
+    async def declared_values(
+        self,
+        config: StoredSettings,
+        version_id: uuid.UUID,
+        item_id: uuid.UUID,
+        output_type: str,
+    ) -> object:
+        """Return an item's value of the column that names the entities of ``output_type``.
+
+        Only for somebody who corrects relations in a task that marks no entities itself: in any
+        other task they are the answer, and the caller must not ask. Whether there is such a
+        column is told by ``declared_column``; the name of one that may not be used is not sent.
+
+        Args:
+            config: The settings frozen for the run's cycle.
+            version_id: The dataset version frozen for the cycle.
+            item_id: An existing item of it.
+            output_type: The output type the settings declare the column for.
+
+        Returns:
+            The value, or ``None`` without a column to use.
+
+        Raises:
+            KeyError, LookupError: As ``answering`` raises them.
+            Exception: Whatever a read raises, unchanged.
+        """
+        if output_type not in config.prefill_fields:
+            return None
+        facts = await dataset_service.version_column_facts(self._db, version_id)
+        column = declared_column(config, facts, output_type)
+        if column is None:
+            return None
+        values = await dataset_service.public_values(self._db, [item_id], [column])
+        return values[item_id].get(column)
