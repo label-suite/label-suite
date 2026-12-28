@@ -1,57 +1,72 @@
-"""Why an annotator's answer cannot be written now (annotation-submission B8, D3).
+"""Why an annotator's answer cannot be changed now (annotation-answer-lock D1, D3).
 
-``AnswerLockReader`` is the one place that says so, and the one place that puts the reasons in
-order. #1319 adds an answer that is being reviewed and one that is settled here, and the steps
-of a write stay as they are.
+``AnswerLockReader`` is the one place that says so, for a write and for a read. It takes yes and no
+and nothing of the answer, because the reads of the workspace come through here and must not reach
+one (``tests/lint/test_annotation_list_readers.py``). Which reason comes first is told by
+``first_lock``.
 """
 
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
 
-from app.modules.task.answer_lock_rules import OtherRole, final_by_role
-from app.modules.task.repository import AnnotationRecordRow
-from app.modules.task.service.run_progress_reader import RunningRun
+from sqlalchemy.ext.asyncio import AsyncSession
 
-__all__ = ["AnswerLock", "AnswerLockReader", "AnswerTarget"]
+from app.modules.task.answer_lock_rules import AnswerLock, LockFacts, first_lock
+from app.modules.task.service.review_facts import review_lock
+from app.modules.task.work_states import RunType
 
-type AnswerLock = Literal["round_closed", "submission_final"]
-"""The reasons, the first one first.
-
-The run the item belongs to is over; or the answer was submitted and its author has also been
-reviewing or leading the task since then.
-"""
+__all__ = ["AnswerLockReader", "LockTarget"]
 
 
 @dataclass(frozen=True, slots=True)
-class AnswerTarget:
-    """The slot an answer is for and its run."""
+class LockTarget:
+    """An answer, by what its own side knows of it.
+
+    Attributes:
+        assignment_id: Its slot. Another round or cycle has another one, and so has everybody else
+            who annotates the item, so no lock reaches further than this answer.
+        run_type: The stage the item belongs to.
+        is_running: Whether the item's run is in progress.
+        is_submitted: Whether the answer was submitted.
+        is_final_by_role: Whether another role of its author makes it final once submitted.
+    """
 
     assignment_id: uuid.UUID
-    run_id: uuid.UUID
+    run_type: RunType
+    is_running: bool
+    is_submitted: bool
+    is_final_by_role: bool
 
 
 class AnswerLockReader:
-    """Says why an answer cannot be written, or that it can."""
+    """Says why an answer cannot be changed, or that it can."""
 
-    def reason(
-        self,
-        target: AnswerTarget,
-        running: RunningRun | None,
-        record: AnnotationRecordRow | None,
-        others: Sequence[OtherRole],
-    ) -> AnswerLock | None:
+    async def reason(self, db: AsyncSession, target: LockTarget) -> AnswerLock | None:
         """Return the first reason that holds, or ``None``.
 
+        The review is read in a statement of its own. A write has to have locked the slot before
+        it calls this: whoever sends a review locks the slot as well (``lock_for_review``), and
+        PostgreSQL would not show a review that was committed while an earlier statement waited.
+        An answer that was never submitted has no unit, so nothing is asked then.
+
         Args:
-            target: The slot and its run.
-            running: The task's run in progress; ``None`` when nothing is.
-            record: The slot's live record, or ``None``.
-            others: The other roles its author has or had in the task.
+            db: The caller's session, in his transaction.
+            target: The answer.
+
+        Raises:
+            Exception: Whatever the read raises, unchanged; it never counts as "not locked".
         """
-        if running is None or running.id != target.run_id:
-            return "round_closed"
-        if record is not None and record.status == "submitted":
-            return "submission_final" if final_by_role(others, record.submitted_at) else None
-        return None
+        is_reviewed = is_finalized = False
+        if target.is_submitted:
+            review = await review_lock(db, target.assignment_id)
+            is_reviewed, is_finalized = review.reviewed, review.finalized
+        return first_lock(
+            LockFacts(
+                run_type=target.run_type,
+                is_running=target.is_running,
+                is_submitted=target.is_submitted,
+                is_reviewed=is_reviewed,
+                is_finalized=is_finalized,
+                is_final_by_role=target.is_final_by_role,
+            )
+        )
