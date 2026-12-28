@@ -151,10 +151,16 @@ class ReviewerShareRepository:
             The unit, or ``None`` without one.
         """
         unit = AnnotationReviewUnit
-        owed = own_open_slots(run_id, viewer.user_id).where(
-            TaskAnnotationAssignment.dataset_item_id == unit.dataset_item_id
+        # Counted for each unit. ``NOT EXISTS`` says the same, but PostgreSQL makes a join of it,
+        # and one that goes through the whole run per unit while its statistics do not know the run.
+        owed = (
+            own_open_slots(run_id, viewer.user_id)
+            .where(TaskAnnotationAssignment.dataset_item_id == unit.dataset_item_id)
+            .with_only_columns(func.count())
+            .correlate(unit)
+            .scalar_subquery()
         )
-        units = review_units(task_id, run_id).where(~owed.correlate(unit).exists())
+        units = review_units(task_id, run_id).where(owed == 0)
         if item_id is not None:
             units = units.where(unit.dataset_item_id == item_id)
         share = _together([units.where(part) for part in _parts(viewer)])
