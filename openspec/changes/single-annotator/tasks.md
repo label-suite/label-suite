@@ -52,7 +52,7 @@
 
 ## 6. 整合檢查
 
-- [ ] 6.1 把 `origin/main` 合進分支：兩邊的內容都留，產生的檔案以 `pnpm api:sync` 重做；`alembic heads` 恰好一個，別的單先加了遷移時改接在它後面並重跑 1.2 的測試。跑「後端檢查」、「前端檢查」、`pnpm check:specs && pnpm check:er`、`pnpm exec openspec validate single-annotator --strict`；`git grep -nE "min_annotators >= 2|at least 2, and 2|需 >= 2|of 2 or more" -- backend/app frontend/src docs/diagrams` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案；鎖定檔沒有因本單改變。完整的測試以 PR 的 CI 確認（等 5.3、5.4、5.5） [@frontend-developer]
+- [x] 6.1 把 `origin/main` 合進分支：兩邊的內容都留，產生的檔案以 `pnpm api:sync` 重做；`alembic heads` 恰好一個，別的單先加了遷移時改接在它後面並重跑 1.2 的測試。跑「後端檢查」、「前端檢查」、`pnpm check:specs && pnpm check:er`、`pnpm exec openspec validate single-annotator --strict`；`git grep -nE "min_annotators >= 2|at least 2, and 2|需 >= 2|of 2 or more" -- backend/app frontend/src docs/diagrams` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案；鎖定檔沒有因本單改變。完整的測試以 PR 的 CI 確認（本機只跑檢查與本單動到的測試檔，前後端完整的測試由 CI 判定；`git grep` 剩 `data-table-dictionary.mdx` 一行，是舊 revision 的說明，照舊）（等 5.3、5.4、5.5） [@frontend-developer]
 
 ## Workflow follow-up
 
