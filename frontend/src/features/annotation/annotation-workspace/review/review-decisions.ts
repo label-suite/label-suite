@@ -119,3 +119,10 @@ export function decisionsToSave(
     ];
   });
 }
+
+/** The keys of the three words in `common`; the buttons, the overview and what is read out share them. */
+export const DECISION_WORDS = {
+  accept: "annotation.reviewDecisions.accepted",
+  modify: "annotation.reviewDecisions.modified",
+  bypass: "annotation.reviewDecisions.bypassed",
+} as const satisfies Record<Decision, string>;
