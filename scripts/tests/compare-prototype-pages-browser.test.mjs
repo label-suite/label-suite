@@ -146,7 +146,8 @@ document.getElementById("t").addEventListener("mouseup", () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(found, [
     "result address: none -> sure=1&demo=1",
-    'result focus: textbox "" -> button "word"',
+    // Dragging over the text took the focus from the field on both sides.
+    'result focus: none -> button "word"',
   ]);
 });
 
