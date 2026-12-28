@@ -128,17 +128,25 @@ async function expectTone(part: Locator, tone: "info" | "warning"): Promise<void
     .toBe(true);
 }
 
-/** Expects every part to be inside the window, and the page not to be wider than it. */
+/**
+ * Expects every part to be whole inside the window once it is scrolled to, with
+ * nothing of it cut off, and the page not to be wider than the window.
+ */
 async function expectInside(page: Page, parts: readonly Locator[]): Promise<void> {
-  const width = page.viewportSize()!.width;
+  const { width, height } = page.viewportSize()!;
   for (const part of parts) {
+    // What does not scroll with the page, like a notice at its top, stays where it is.
+    await part.scrollIntoViewIfNeeded();
     const box = await part.boundingBox();
     if (box === null) throw new Error("it is not drawn");
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(await part.evaluate((each) => each.scrollWidth - each.clientWidth)).toBeLessThanOrEqual(
-      0,
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    const cut = await part.evaluate((each) =>
+      Math.max(each.scrollWidth - each.clientWidth, each.scrollHeight - each.clientHeight),
     );
+    expect(cut).toBeLessThanOrEqual(0);
   }
   const over = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -220,6 +228,8 @@ test("[04-02-S329] 開著頁面時被鎖住會說明: what he submitted is back,
     });
     await test.step(`(3) not changed, 「送出標記」 (${language})`, async () => {
       await openAndLock(own[2]!, language, "disputed", false);
+      // Nothing on the page tells: without the lock the next one would open just the same.
+      expect((await readAnswer(page, context, own[2]!)).lock).toBe("in_review");
       await submitButton(page).click();
       await expect.poll(() => sampleInAddress(page)).toBe(items[8]!.datasetItemId);
       await expect(label(page, LABELS.first)).toBeVisible();

@@ -126,13 +126,14 @@ export async function readUnits(
   return (found as { items: ReviewWorkspaceUnitData[] }).items;
 }
 
-/** One unit as the platform gives it to the reviewer signed in on `page`, with his draft. */
+/** One unit of a stage as the platform gives it to the reviewer signed in on `page`, with his draft. */
 export async function readUnit(
   page: Page,
   taskId: string,
   unitId: string,
+  runType?: RunType,
 ): Promise<ReviewWorkspaceUnitContentData> {
-  return (await read(page, taskId, `/${unitId}?`)) as ReviewWorkspaceUnitContentData;
+  return (await read(page, taskId, `/${unitId}?`, runType)) as ReviewWorkspaceUnitContentData;
 }
 
 /** What is saved of his decisions on a unit: each output type's key with its decision. */
@@ -140,8 +141,9 @@ export async function savedDecisions(
   page: Page,
   taskId: string,
   unitId: string,
+  runType?: RunType,
 ): Promise<Record<string, string>> {
-  const { draft } = await readUnit(page, taskId, unitId);
+  const { draft } = await readUnit(page, taskId, unitId, runType);
   return Object.fromEntries(
     (draft?.decisions ?? []).map(({ outputType, decision }) => [outputType, decision]),
   );
