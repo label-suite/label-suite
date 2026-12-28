@@ -255,7 +255,7 @@ describe("hooks matrix keeps macOS for tool files (issue #1353)", () => {
 
 describe("C4: the backend-sqlite parts", () => {
   const pytest =
-    /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml @test-results\/part-files\.txt$/;
+    /pytest -n auto -m "not redis and not lint" --junitxml=test-results\/junit-sqlite\.xml @test-results\/part-files\.txt$/;
 
   const archLint = /^uv run pytest -m lint -p no:xdist tests\/lint$/;
 
@@ -295,23 +295,19 @@ describe("C4: the backend-sqlite parts", () => {
     assert.match(run, /\$GITHUB_STEP_SUMMARY/);
   });
 
-  test("the pytest step writes this part's coverage file and runs without TEST_DATABASE_URL", () => {
+  test("the pytest step runs without TEST_DATABASE_URL", () => {
     const step = job("backend-sqlite-parts").steps[requireStep("backend-sqlite-parts", pytest)];
-    assert.equal(step.env?.COVERAGE_FILE, ".coverage.sqlite.${{ matrix.part }}");
     assert.equal(step.env?.PYTEST_ADDOPTS, "--durations=30");
     assert.equal("TEST_DATABASE_URL" in (step.env ?? {}), false);
     assert.equal("TEST_DATABASE_URL" in (job("backend-sqlite-parts").env ?? {}), false);
   });
 
-  test("the coverage upload keeps hidden files and fails when the file is missing", () => {
-    const uploads = uploadSteps("backend-sqlite-parts").filter((step) =>
-      step.with.name.startsWith("coverage-"),
-    );
-    assert.equal(uploads.length, 1);
-    assert.equal(uploads[0].with.name, "coverage-backend-sqlite-${{ matrix.part }}");
-    assert.equal(uploads[0].with.path, "backend/.coverage.sqlite.${{ matrix.part }}");
-    assert.equal(uploads[0].with["include-hidden-files"], true);
-    assert.equal(uploads[0].with["if-no-files-found"], "error");
+  // Only the PostgreSQL round and backend-redis measure coverage (#1353).
+  test("no step measures, stores or uploads coverage", () => {
+    for (const step of job("backend-sqlite-parts").steps) {
+      const { name, ...rest } = step;
+      assert.doesNotMatch(JSON.stringify(rest), /--cov\b|COVERAGE_FILE|coverage/, name);
+    }
   });
 
   test("the JUnit report is uploaded even when the tests fail", () => {
@@ -479,7 +475,7 @@ describe("C4: the three backend jobs do not collide", () => {
   const names = ["backend-sqlite-parts", "backend-postgres-parts", "backend-redis"];
 
   test("COVERAGE_FILE values and artifact names differ", () => {
-    assert.equal(new Set(names.map(coverageFile)).size, 3);
+    assert.notEqual(coverageFile("backend-postgres-parts"), coverageFile("backend-redis"));
     assert.equal(new Set(names.map((name) => uploadSteps(name)[0].with.name)).size, 3);
   });
 
@@ -497,13 +493,17 @@ describe("C4: the parts of the database rounds (issue #1168)", () => {
   const SELECT =
     /^mkdir -p test-results && node \.\.\/scripts\/backend-test-parts\.mjs select \$\{\{ matrix\.part \}\} (\d+) test-results\/part-files\.txt$/;
 
-  for (const round of ["backend-sqlite", "backend-postgres"]) {
+  // PostgreSQL measures coverage, so it is the slower round and gets more machines (#1353).
+  for (const [round, parts] of [
+    ["backend-sqlite", [1, 2]],
+    ["backend-postgres", [1, 2, 3, 4, 5, 6]],
+  ]) {
     const name = `${round}-parts`;
 
-    test(`${name}: four parts under their own names, and a failing one cancels no other`, () => {
+    test(`${name}: ${parts.length} parts under their own names, and a failing one cancels no other`, () => {
       const found = job(name);
       assert.equal(found.name, `${round} (\${{ matrix.part }})`);
-      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: [1, 2, 3, 4] } });
+      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: parts } });
       assert.equal(found["timeout-minutes"], 60);
       assert.equal("continue-on-error" in found, false);
     });
@@ -614,7 +614,7 @@ describe("the backend pass record (issue #1039)", () => {
   const JOBS = {
     "backend-sqlite-parts": {
       record: "backend-sqlite-${{ matrix.part }}",
-      coverage: "backend/.coverage.sqlite.${{ matrix.part }}",
+      coverage: null,
       report: "backend/test-results/junit-sqlite.xml",
       service: null,
       once: [
@@ -685,7 +685,7 @@ describe("the backend pass record (issue #1039)", () => {
 
   for (const [name, { record, coverage, report, service, once, checks }] of Object.entries(JOBS)) {
     const allChecks = [...once, ...checks];
-    const saved = [coverage, RECORD, ...(report ? [report] : [])].sort();
+    const saved = [RECORD, coverage, report].filter((path) => path !== null).sort();
     describe(name, () => {
       test("hashes its inputs after uv sync, naming the job, the Python version and its service", () => {
         const hash = requireStep(name, /ci-backend-inputs\.mjs hash\b/);
@@ -802,7 +802,7 @@ describe("the backend pass record (issue #1039)", () => {
         for (const step of steps) assert.equal(step["continue-on-error"], undefined);
       });
 
-      test("a miss runs every check, writes and saves the record, and uploads fresh coverage", () => {
+      test("a miss runs every check, and writes and saves the record", () => {
         const steps = plan(name, { hit: false, sameRepo: true });
         for (const pattern of allChecks) assert.ok(runsCommand(steps, pattern), String(pattern));
         assert.ok(runsCommand(steps, /ci-backend-inputs\.mjs write-record\b/));
@@ -810,7 +810,7 @@ describe("the backend pass record (issue #1039)", () => {
         assert.equal(runsCommand(steps, /check-record\b/), false);
       });
 
-      test("a hit runs no check, saves nothing, and uploads the restored coverage data", () => {
+      test("a hit runs no check, saves nothing, and uploads the restored files", () => {
         const steps = plan(name, { hit: true, sameRepo: true });
         for (const pattern of allChecks)
           assert.equal(runsCommand(steps, pattern), false, String(pattern));
@@ -821,9 +821,11 @@ describe("the backend pass record (issue #1039)", () => {
             String(step.uses ?? "").startsWith("actions/upload-artifact@") &&
             step.with.name.startsWith("coverage-"),
         );
-        assert.equal(uploads.length, 1);
-        assert.equal(uploads[0].with.path, coverage);
-        assert.equal(uploads[0].with["if-no-files-found"], "error");
+        assert.deepEqual(
+          uploads.map((step) => step.with.path),
+          coverage ? [coverage] : [],
+        );
+        for (const upload of uploads) assert.equal(upload.with["if-no-files-found"], "error");
         const restore = job(name).steps[usesIndex(name, "actions/cache/restore")];
         // The judging job counts the tests of the saved report.
         const reports = steps.filter((step) => String(step.with?.name).startsWith("junit-"));
@@ -831,10 +833,12 @@ describe("the backend pass record (issue #1039)", () => {
           reports.map((step) => step.with.path),
           report ? [report] : [],
         );
-        assert.ok(
-          pathsOf(restore).includes(uploads[0].with.path),
-          "the upload reads a restored file",
-        );
+        for (const upload of [...uploads, ...reports]) {
+          assert.ok(
+            pathsOf(restore).includes(upload.with.path),
+            "the upload reads a restored file",
+          );
+        }
       });
 
       test("a fork neither reads nor writes a record and runs every check", () => {
@@ -865,9 +869,9 @@ describe("the backend pass record (issue #1039)", () => {
     assert.ok(check < write);
   });
 
-  test("the other SQLite parts run their tests on a miss, without the checks of part 1", () => {
+  test("the other SQLite part runs their tests on a miss, without the checks of part 1", () => {
     const { once, checks } = JOBS["backend-sqlite-parts"];
-    for (const part of [2, 3, 4]) {
+    for (const part of job("backend-sqlite-parts").strategy.matrix.part.slice(1)) {
       const steps = plan("backend-sqlite-parts", { hit: false, sameRepo: true, part });
       for (const pattern of once) assert.equal(runsCommand(steps, pattern), false);
       for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
@@ -1965,9 +1969,9 @@ describe("C2: the workflow reruns when a label is added or removed", () => {
 });
 
 describe("C3: coverage", () => {
-  // Nine named files: coverage combine fails when one of them is missing.
+  // Seven named files: coverage combine fails when one of them is missing.
   const combine =
-    /^uv run coverage combine \.coverage\.sqlite\.1 \.coverage\.sqlite\.2 \.coverage\.sqlite\.3 \.coverage\.sqlite\.4 \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.postgres\.4 \.coverage\.redis$/;
+    /^uv run coverage combine \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.postgres\.4 \.coverage\.postgres\.5 \.coverage\.postgres\.6 \.coverage\.redis$/;
 
   test("needs exactly changes and the four checks it judges", () => {
     assert.deepEqual([...job("coverage").needs].sort(), [
@@ -2014,16 +2018,16 @@ describe("C3: coverage", () => {
     assert.ok(requireStep("coverage", combine) > lastDownload);
   });
 
-  test("combines one file per part of each database round", () => {
+  test("combines one file per PostgreSQL part and the Redis file, and nothing else", () => {
     const run = job("coverage").steps[requireStep("coverage", combine)].run;
-    for (const round of ["sqlite", "postgres"]) {
-      const parts = job(`backend-${round}-parts`).strategy.matrix.part;
-      const files = run.split(" ").filter((word) => word.startsWith(`.coverage.${round}.`));
-      assert.deepEqual(
-        files,
-        parts.map((part) => `.coverage.${round}.${part}`),
-      );
-    }
+    const parts = job("backend-postgres-parts").strategy.matrix.part;
+    assert.deepEqual(
+      run
+        .trim()
+        .split(/\s+/)
+        .filter((word) => word.startsWith(".coverage.")),
+      [...parts.map((part) => `.coverage.postgres.${part}`), ".coverage.redis"],
+    );
   });
 
   test("the data is combined, and only then exported to JSON", () => {
