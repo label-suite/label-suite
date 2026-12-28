@@ -30,7 +30,7 @@
 - [x] 2.4 分派不變（D4）：先寫、預期直接通過：`BT/integration/task/test_task_publication_member_order.py` 的 `[03-03-S476]`，以八種排序各讀一次成員清單再開始正式標記，4 筆的分派逐筆寫定；`git diff --exit-code origin/main -- backend/app/modules/task/run_selection.py backend/app/modules/task/service/publication.py` 沒有差異。驗證：該檔兩輪；「後端檢查」（等 2.2） [@backend-developer]
 - [x] 2.5 量一次 1,000 列（成員資格 900、邀請 100，300 位審核員有審核單位）：用正式的程式，兩種資料庫、四欄各 5 次，記下讀取加排序的時間、事件迴圈最長停頓、1 分鐘平均負載，寫進 issue #1373。在負載低的 GitHub 主機上量；量測的程式與跑它的設定都不進這個 PR。**讀取加排序超過 0.5 秒就停下來回報**；停頓超過 100 毫秒只回報、照樣往下做。驗證：數字在 issue 上（等 2.2） [@backend-developer]
 - [x] 2.6 文件：依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（sd §常駐文件異動），寫法照 `openspec/config.yaml` 的四條。驗證：`pnpm check:specs`（等 2.3、2.4） [@backend-developer]
-- [ ] 2.7 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：跑 `pnpm api:sync`，三處都沒有差異；有差異時只提交後端的兩個，用戶端交給前端開發者。驗證：沒有差異；「後端檢查」（等 2.6） [@backend-developer]
+- [x] 2.7 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：跑 `pnpm api:sync`，三處都沒有差異；有差異時只提交後端的兩個，用戶端交給前端開發者。驗證：沒有差異；「後端檢查」（等 2.6） [@backend-developer]
 
 ## 3. 前端（可和第 2 組平行）
 
