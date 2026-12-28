@@ -10,7 +10,7 @@ share and ``TaskListQuery``, the service's input, live here.
 
 import uuid
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import StringConstraints
 
@@ -18,12 +18,14 @@ from app.core.schemas import ResponseModel, Timestamp
 from app.modules.task.statuses import AnnotationStage, TaskStatus
 
 __all__ = [
+    "DEFAULT_TASK_LIST_SORT",
     "MAX_TASK_LIST_LIMIT",
     "OutputTypeOption",
     "TaskListAccessData",
     "TaskListItem",
     "TaskListKeyword",
     "TaskListQuery",
+    "TaskListSort",
     "TaskOutputTypeCatalogData",
 ]
 
@@ -32,6 +34,12 @@ MAX_TASK_LIST_LIMIT = 100
 
 TaskListKeyword = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 """The list keyword: 0 to 200 characters once surrounding whitespace is removed."""
+
+TaskListSort = Literal["task_name.asc", "task_name.desc", "updated_at.asc", "updated_at.desc"]
+"""What the list can be ordered by: one column and its direction."""
+
+DEFAULT_TASK_LIST_SORT: TaskListSort = "updated_at.desc"
+"""The order when none is asked for: the newest update first."""
 
 
 @dataclass(frozen=True)
@@ -45,6 +53,7 @@ class TaskListQuery:
         status: One task status.
         limit: The page size, 1 to ``MAX_TASK_LIST_LIMIT``.
         offset: How many matches to skip.
+        sort: The column to order by and its direction.
     """
 
     keyword: str | None
@@ -53,6 +62,7 @@ class TaskListQuery:
     status: TaskStatus | None
     limit: int
     offset: int
+    sort: TaskListSort = DEFAULT_TASK_LIST_SORT
 
 
 class OutputTypeOption(ResponseModel):

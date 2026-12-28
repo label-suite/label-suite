@@ -5,12 +5,6 @@
     "label": "Task search and filters",
     "searchPlaceholder": "Search",
     "search": "Search by task name, output type, annotation stage or status",
-    "outputTypeFilter": "Filter by output type",
-    "stageFilter": "Filter by annotation stage",
-    "statusFilter": "Filter by status",
-    "allOutputTypes": "All output types",
-    "allStages": "All annotation stages",
-    "allStatuses": "All statuses",
     "clearFilters": "Clear Filters",
     "newTask": "New Task"
   },

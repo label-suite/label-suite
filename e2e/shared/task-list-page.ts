@@ -59,6 +59,47 @@ export async function openList(page: Page, query = ""): Promise<void> {
   await expect(page.getByRole("status").filter({ hasText: "載入中" })).toHaveCount(0);
 }
 
+/** The toolbar with the filters above a list, of the task list and of the account list alike. */
+function toolbar(page: Page): Locator {
+  return page.getByRole("tabpanel").locator("[data-slot='list-toolbar']");
+}
+
+/** The list's filter named `label` (its column), whatever is chosen in it; the × has another name. */
+export function filterButton(page: Page, label: string): Locator {
+  return toolbar(page).getByRole("button", { name: new RegExp(`^${label}(：|: |$)`) });
+}
+
+/** Opens the filter `label` and chooses `option`, which closes it. */
+export async function chooseFilter(page: Page, label: string, option: string): Promise<void> {
+  await filterButton(page, label).click();
+  await page.getByRole("listbox").getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
+/** Clears only the filter `label` with its ×. */
+export async function clearFilter(page: Page, label: string): Promise<void> {
+  await toolbar(page)
+    .getByRole("button", { name: `清除${label}篩選`, exact: true })
+    .click();
+}
+
+/** The toolbar's 「清除篩選」; the empty result has a button of its own. */
+export function toolbarClear(page: Page): Locator {
+  return toolbar(page).getByRole("button", { name: "清除篩選", exact: true });
+}
+
+/** The phone's sort button. */
+export function sortButton(page: Page): Locator {
+  return toolbar(page).getByRole("button", { name: /^(排序，|Sort, )/ });
+}
+
+/** Opens the phone's sort button and chooses `option`. */
+export async function chooseSort(page: Page, option: string): Promise<void> {
+  await sortButton(page).click();
+  await page.getByRole("listbox").getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
 /** The shell's one toast. */
 export function toast(page: Page): Locator {
   return page.locator("[data-slot='toast']");

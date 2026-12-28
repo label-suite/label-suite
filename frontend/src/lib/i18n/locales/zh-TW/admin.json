@@ -19,10 +19,6 @@
   "toolbar": {
     "search": "搜尋使用者",
     "searchPlaceholder": "搜尋姓名或 Email…",
-    "roleFilter": "角色篩選",
-    "allRoles": "全部角色",
-    "statusFilter": "狀態篩選",
-    "allStatuses": "全部狀態",
     "add": "新增使用者"
   },
   "table": {

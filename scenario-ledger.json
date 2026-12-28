@@ -852,7 +852,7 @@
     {
       "id": "06-01-S73",
       "owner": "integration",
-      "note": "Both layers carry this ID; integration owns it because leaving deleted accounts out of the default list and its total is a query condition; the frontend test checks the rendered list."
+      "note": "Both layers carry this ID; integration owns it because leaving deleted accounts out while no status is chosen, and out of the total, is a query condition; the frontend test checks the rendered list."
     },
     {
       "id": "06-01-S74",
@@ -2548,62 +2548,62 @@
     {
       "id": "04-01-S196",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S197",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1479,
+      "note": "Added by a spec change (#1214); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
       "id": "04-01-S198",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1479,
+      "note": "Added by a spec change (#1214); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
       "id": "04-01-S199",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S200",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S201",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S202",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S203",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S204",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S206",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-02-S359",
@@ -2728,8 +2728,8 @@
     {
       "id": "04-01-S207",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1236); no test yet. #776 builds the review list and its task summary."
+      "issue": 1479,
+      "note": "Added by a spec change (#1236); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
       "id": "04-02-S370",
@@ -3181,14 +3181,14 @@
     {
       "id": "04-01-S109",
       "status": "partial",
-      "issue": 776,
-      "note": "The annotator-list-view change (#1338) verifies the name and the neutral tone of both actions (history-action-pill.test.tsx); a reviewer who sees 「審核退回」 in the list goes to #776."
+      "issue": 1478,
+      "note": "The annotator-list-view change (#1338) verifies the name and the neutral tone of both actions (history-action-pill.test.tsx); a reviewer who sees 「審核退回」 in the list goes to #1478."
     },
     {
       "id": "04-01-S110",
       "status": "partial",
-      "issue": 776,
-      "note": "The annotator-list-view change (#1338) verifies that the word is the review decision's own (history-actions.test.ts); a reviewer who sees it in the list goes to #776."
+      "issue": 1478,
+      "note": "The annotator-list-view change (#1338) verifies that the word is the review decision's own (history-actions.test.ts); a reviewer who sees it in the list goes to #1478."
     },
     {
       "id": "03-03-S394",
@@ -3229,26 +3229,26 @@
     {
       "id": "04-01-S217",
       "status": "moved",
-      "issue": 776,
-      "note": "Added by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Added by a spec change (#1294); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S132",
       "status": "moved",
-      "issue": 776,
-      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S158",
       "status": "moved",
-      "issue": 776,
-      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1479,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
       "id": "04-01-S160",
       "status": "moved",
-      "issue": 776,
-      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1479,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
       "id": "04-02-S386",
@@ -3289,8 +3289,8 @@
     {
       "id": "04-01-S183",
       "status": "moved",
-      "issue": 776,
-      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1351,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1351 builds the history tab."
     },
     {
       "id": "04-02-S182",
@@ -3566,8 +3566,8 @@
     {
       "id": "04-01-S177",
       "status": "moved",
-      "issue": 776,
-      "note": "Rewritten by a spec change (#1326); no test yet. #776 builds the reviewer view of the annotation list."
+      "issue": 1478,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S164",
@@ -3934,172 +3934,29 @@
       "note": "The e2e test verifies all kinds on the screen; e2e owns it because the Then is what the annotator sees. The integration test verifies a task with two files."
     },
     {
-      "id": "03-01-S82",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S83",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S84",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S85",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S86",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S87",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S88",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
       "id": "03-01-S89",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S90",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S91",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S92",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+      "owner": "integration",
+      "note": "The integration test verifies the seven names in both languages and both directions; integration owns it because the Then is the order the platform sends. The e2e test verifies that a press on the head turns the rows."
     },
     {
       "id": "03-01-S93",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S94",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S95",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+      "owner": "e2e",
+      "note": "The e2e test reloads the page; e2e owns it because the When is a reload. The hook test verifies that the order is read from the URL."
     },
     {
       "id": "03-01-S96",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S97",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "06-01-S100",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S101",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S102",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S103",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S104",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+      "owner": "e2e",
+      "note": "The e2e test verifies the whole Then on a phone's width with rows the platform ordered; e2e owns it because the button is there only on a phone. The component test verifies the request."
     },
     {
       "id": "06-01-S105",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S106",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S107",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+      "owner": "integration",
+      "note": "The integration test verifies the names in both languages and both directions; integration owns it because the Then is the order the platform sends. The e2e test verifies that a press on the head turns the rows."
     },
     {
       "id": "06-01-S108",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S109",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S110",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
-    },
-    {
-      "id": "06-01-S111",
-      "status": "moved",
-      "issue": 1372,
-      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+      "owner": "e2e",
+      "note": "The e2e test reloads the page; e2e owns it because the When is a reload. The hook test verifies that the order is read from the URL."
     },
     {
       "id": "03-03-S471",
@@ -4178,30 +4035,6 @@
       "status": "moved",
       "issue": 1373,
       "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-01-S46",
-      "status": "partial",
-      "issue": 1371,
-      "note": "Rewritten by a spec change (#1366): the test still finds the option 全部標記階段, which goes away. #1371 applies the filter buttons."
-    },
-    {
-      "id": "03-01-S65",
-      "status": "partial",
-      "issue": 1371,
-      "note": "Extended by a spec change (#1366): the filter buttons and the sorting words are not tested yet. #1371 applies them."
-    },
-    {
-      "id": "03-01-S66",
-      "status": "partial",
-      "issue": 1371,
-      "note": "Extended by a spec change (#1366): keeping the order when the language changes is not tested yet. #1371 applies the sortable headers."
-    },
-    {
-      "id": "03-01-S73",
-      "status": "partial",
-      "issue": 1371,
-      "note": "Extended by a spec change (#1366): that a change of order leaves no history is not tested yet. #1371 applies the sortable headers."
     },
     {
       "id": "03-03-S484",
@@ -4472,6 +4305,102 @@
       "status": "partial",
       "issue": 1258,
       "note": "The iaa-computing change (#1419) verifies that an excluded slot does not count for the agreement (test_iaa_measures_inputs.py); the completion rate and the label distribution go to #1258."
+    },
+    {
+      "id": "04-01-S191",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S225",
+      "status": "moved",
+      "issue": 1479,
+      "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
+    },
+    {
+      "id": "04-01-S226",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S227",
+      "status": "moved",
+      "issue": 1479,
+      "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
+    },
+    {
+      "id": "04-01-S228",
+      "status": "moved",
+      "issue": 1479,
+      "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
+    },
+    {
+      "id": "04-01-S229",
+      "status": "moved",
+      "issue": 1479,
+      "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
+    },
+    {
+      "id": "04-01-S230",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S231",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S232",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S233",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S234",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S235",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-02-S469",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list and checks them against the workspace."
+    },
+    {
+      "id": "02-01-S116",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1477); no test yet. #736 builds the reviewer's block of the dashboard."
+    },
+    {
+      "id": "04-01-S152",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+    },
+    {
+      "id": "04-01-S174",
+      "status": "moved",
+      "issue": 1478,
+      "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
     }
   ]
 }
