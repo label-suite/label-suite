@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from sqlalchemy import Table, insert, select
+from sqlalchemy import Table, delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.audit import AuditEvent
@@ -25,6 +25,7 @@ from tests.conftest import migrate_to_head, run_alembic
 from tests.integration.annotation_work_rows import write_chain
 from tests.integration.conftest import (
     CLEARED_MODELS,
+    changed_matrix,
     reset_audit_schema,
 )
 from tests.support.database_state import database_state
@@ -109,11 +110,6 @@ async def test_a_file_below_head_is_migrated(tmp_path: Path) -> None:
 
 
 async def test_an_emptied_database_is_the_one_the_migrations_make(db_engine: AsyncEngine) -> None:
-    """The version of the matrix is left out: ``reset_matrix`` keeps it at 1 on purpose."""
-
-    def left_out(column: str) -> bool:
-        return _is_time(column) or column == "version"
-
     await reset_audit_schema(db_engine)
     await write_chain(db_engine, "before-the-reset@example.test", dataset=True)
     async with db_engine.begin() as conn:
@@ -121,13 +117,16 @@ async def test_an_emptied_database_is_the_one_the_migrations_make(db_engine: Asy
         await conn.execute(
             insert(UserDeletionRequest).values(user_id=uuid.uuid4(), requested_at=WHEN)
         )
+    async with changed_matrix(db_engine), db_engine.begin() as conn:
+        await conn.execute(update(AdminRolePermissionVersion).values(version=7))
+        await conn.execute(delete(AdminRolePermission).where(AdminRolePermission.allowed))
 
     await reset_audit_schema(db_engine)
 
-    emptied = await database_state(db_engine, without=left_out)
+    emptied = await database_state(db_engine, without=_is_time)
     await run_alembic(db_engine, "downgrade", "base")
     await run_alembic(db_engine, "upgrade", "head")
-    assert emptied == await database_state(db_engine, without=left_out)
+    assert emptied == await database_state(db_engine, without=_is_time)
 
 
 async def test_audit_record_numbers_start_at_one_again(db_engine: AsyncEngine) -> None:

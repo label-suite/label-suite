@@ -21,7 +21,10 @@ def _constraints_in_order(sql: str | None) -> list[str]:
 
 
 def definitions(connection: Connection) -> Any:
-    """Return the text of everything the database holds: tables, keys, triggers, comments."""
+    """Return the text of everything the database holds: tables, keys, triggers, comments.
+
+    On PostgreSQL also the last number each sequence gave, which no row shows.
+    """
     if connection.dialect.name == "sqlite":
         query = "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
         rows = connection.execute(text(query))
@@ -39,6 +42,7 @@ def definitions(connection: Connection) -> Any:
         "SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY 1",
         "SELECT relname, obj_description(oid) FROM pg_class WHERE relkind = 'r'"
         " AND relnamespace = 'public'::regnamespace ORDER BY 1",
+        "SELECT sequencename, last_value FROM pg_sequences WHERE schemaname = 'public' ORDER BY 1",
     )
     return [[tuple(row) for row in connection.execute(text(query))] for query in queries]
 

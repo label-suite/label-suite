@@ -7,12 +7,13 @@ cascade from, are emptied before and after each test; emptying ``users`` lifts t
 Seeder protection triggers for that one delete. The task and dataset tables point at
 ``users`` with ``RESTRICT``, so they are emptied first in the same transaction; emptying the
 dataset tables lifts the triggers that protect sealed versions. ``matrix_db`` rewrites
-the role permission matrix to the registry's initial cells and version 1 before and after
-each test that writes it. ``reset_audit_schema`` brings any database to an empty head,
-the append-only ``audit_events`` included.
+the role permission matrix to the registry's initial cells and version 1 before each test
+that writes it, and to what the migrations make after it. ``reset_audit_schema`` brings any
+database to an empty head, the append-only ``audit_events`` included.
 """
 
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import cast
 
@@ -135,12 +136,20 @@ async def clear_accounts(engine: AsyncEngine) -> None:
 
 
 async def _delete_audit_events(conn: AsyncConnection) -> None:
-    """Delete the audit records, if the table is there and has any."""
+    """Delete the audit records, if the table is there, and number the next ones from 1.
+
+    SQLite starts again by itself in an empty table. PostgreSQL keeps counting, also after an
+    insert that was rolled back, so its sequence is set back every time.
+    """
     table = AuditEvent.__tablename__
-    present = await conn.run_sync(lambda sync: inspect(sync).has_table(table))
-    if present and await conn.scalar(select(exists(AuditEvent.id))):
+    if not await conn.run_sync(lambda sync: inspect(sync).has_table(table)):
+        return
+    if await conn.scalar(select(exists(AuditEvent.id))):
         async with triggers_lifted(conn, table):
             await conn.execute(delete(AuditEvent))
+    if conn.dialect.name == "postgresql":
+        sequence = func.pg_get_serial_sequence(table, "id")
+        await conn.execute(select(func.setval(sequence, 1, False)))
 
 
 async def _delete_tasks_and_datasets(conn: AsyncConnection) -> None:
@@ -182,16 +191,11 @@ async def reset_audit_schema(engine: AsyncEngine) -> None:
 
     The database may be new, at head with rows, or at an older revision with rows, as a
     migration test leaves it. Nothing is stepped down: the rows are deleted, with the triggers
-    that refuse it lifted for that one transaction, and the numbers of the audit records start
-    at 1 again (SQLite starts again by itself in an empty table). The role permission matrix is
+    that refuse it lifted for that one transaction. The role permission matrix is
     left alone; a test that changes it uses ``matrix_db``.
     """
     await migrate_to_head(engine)
     await clear_accounts(engine)
-    if engine.dialect.name == "postgresql":
-        async with engine.begin() as conn:
-            numbers = func.pg_get_serial_sequence(AuditEvent.__tablename__, "id")
-            await conn.execute(select(func.setval(numbers, 1, False)))
 
 
 @pytest.fixture
@@ -230,17 +234,20 @@ def _reviewer_dataset_cells() -> tuple[tuple[str, str], ...]:
     return cast(tuple[tuple[str, str], ...], script.module.REVIEWER_DATASET_CELLS)
 
 
-async def reset_matrix(engine: AsyncEngine) -> None:
-    """Rewrite the two matrix tables to the registry's 62 initial cells and version 1.
+MIGRATED_MATRIX_VERSION = 2
+"""The matrix version of a database migrated to head: the reviewer data fix raised it once."""
+
+
+async def reset_matrix(engine: AsyncEngine, *, version: int = 1) -> None:
+    """Rewrite the two matrix tables to the registry's 62 initial cells and ``version``.
 
     Deletes every row of both tables, inserts the admin-group migration's literal seed
     again and then turns off the cells the reviewer data-fix revision lists, so no
     migration runs and any later revision's tables and rows are left as they are
-    (authz-steps-3-4 design D9). The version stays at 1 on purpose: the reset only
-    restores the registry's initial cells, and 1 is the shared fixture baseline, even
-    though a database migrated to head holds version 2 because the data fix bumped it.
-    That version 2 is checked by the tests that rebuild the matrix with the migrations
-    (sidebar-task-role-disable design D2).
+    (authz-steps-3-4 design D9). The version is 1 unless given, the baseline of the tests that
+    change the matrix, even though a database migrated to head holds
+    ``MIGRATED_MATRIX_VERSION`` (sidebar-task-role-disable design D2). ``changed_matrix``
+    puts that one back for the next test.
     """
     now = datetime.now(UTC)
     m = AdminRolePermission
@@ -259,20 +266,27 @@ async def reset_matrix(engine: AsyncEngine) -> None:
                 .values(allowed=False)
             )
         await conn.execute(
-            insert(AdminRolePermissionVersion), [{"id": 1, "version": 1, "updated_at": now}]
+            insert(AdminRolePermissionVersion), [{"id": 1, "version": version, "updated_at": now}]
         )
+
+
+@asynccontextmanager
+async def changed_matrix(engine: AsyncEngine) -> AsyncIterator[None]:
+    """Give the block the initial matrix at version 1, then leave the one the migrations make."""
+    await reset_matrix(engine)
+    try:
+        yield
+    finally:
+        await reset_matrix(engine, version=MIGRATED_MATRIX_VERSION)
 
 
 @pytest.fixture
 async def matrix_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """Yield the migrated test engine with the initial matrix, and restore it afterwards.
+    """Yield the migrated test engine with the initial matrix at version 1.
 
     Every test that updates, deletes or inserts matrix rows uses this fixture, so a
     PostgreSQL run that shares one database never carries a changed matrix into the
-    next test.
+    next test, which finds the matrix and the version the migrations make.
     """
-    await reset_matrix(migrated_engine)
-    try:
+    async with changed_matrix(migrated_engine):
         yield migrated_engine
-    finally:
-        await reset_matrix(migrated_engine)
