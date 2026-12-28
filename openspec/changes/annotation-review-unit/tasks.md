@@ -40,7 +40,7 @@
 ## 2. 後端：不讀資料庫的規則
 
 - [x] 2.1 差異比對：`TK/answer_diff.py`，合併鍵用 `TK/answer_values.py` 現有的 `merge_key`、`answer_entries`，不另寫；`TK/answer_revision.py` 加 `review_revision`。先寫失敗的 `BT/unit/task/test_answer_diff.py`：`[04-02-S218]`、`[04-02-S219]`、`[04-02-S294]`、`[04-02-S295]`、`[04-02-S296]`、`[04-02-S305]`、`[04-02-S333]`、`[04-02-S334]`、`[04-02-S335]`、`[04-02-S336]`、`[04-02-S352]`、`[04-02-S353]`、「只換順序是相同」「無法判定的比法」「虛構的輸出類型照樣比」；指紋和順序無關、改了無法判定的理由會變；`BT/unit/task/test_answer_revision.py` 加「雜湊看不出版本」。驗證：以上、現有的 `BT/unit/task/test_answer_values.py`（不改）；「後端檢查」（D5、D10） [@backend-developer]
-- [ ] 2.2 六個分支與草稿的內容：`TK/review_branch.py`、`TK/decision_payload.py`。先寫失敗的 `BT/unit/task/test_review_branch.py`：「判斷的順序」走遍每一種組合、重新加入的人落在未指派、可以審而狀態不是待審時丟錯；`BT/unit/task/test_decision_payload.py`：只還原指紋相符的、個數、取消的不在裡面、看不懂的舊內容不還原也不報錯。`BT/support/review_units.py` 的 `add_review_draft` 改用真的形狀。驗證：以上與用到它的 `IT/test_review_draft_release.py`、`test_review_assignment_isolation.py` 兩輪；「後端檢查」（D4、D6；等 2.1） [@backend-developer]
+- [x] 2.2 六個分支與草稿的內容：`TK/review_branch.py`、`TK/decision_payload.py`。先寫失敗的 `BT/unit/task/test_review_branch.py`：「判斷的順序」走遍每一種組合、重新加入的人落在未指派、可以審而狀態不是待審時丟錯；`BT/unit/task/test_decision_payload.py`：只還原指紋相符的、個數、取消的不在裡面、看不懂的舊內容不還原也不報錯。`BT/support/review_units.py` 的 `add_review_draft` 改用真的形狀。驗證：以上與用到它的 `IT/test_review_draft_release.py`、`test_review_assignment_isolation.py` 兩輪；「後端檢查」（D4、D6；等 2.1） [@backend-developer]
 - [ ] 2.3 可以選的實體：`TK/review_entities.py`。先寫失敗的 `BT/unit/task/test_review_entities.py`：三處合起來去重、兩段各找一次、已被占用的略過、找不到就沒有位置、對話串恰好一次才放、宣告的起訖取完就丟、其他形狀略過、受審的三元組不變。驗證：該檔與「後端檢查」（sd §純關係任務的實體；等 2.2） [@backend-developer]
 
 ## 3. 後端：五個端點

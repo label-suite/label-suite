@@ -14,6 +14,8 @@ from pydantic import Field, model_validator
 
 from app.core.schemas import RequestModel, ResponseModel
 from app.modules.task.answer_revision import REVISION_MAX_LENGTH
+from app.modules.task.decision_payload import Decision
+from app.modules.task.review_branch import UnitBranch
 from app.modules.task.schemas.annotation_answers import AnswerMark, AnswerValue
 from app.modules.task.schemas.annotation_workspace import (
     AnnotationWorkspaceOutputTypeData,
@@ -21,6 +23,7 @@ from app.modules.task.schemas.annotation_workspace import (
     ItemFieldData,
 )
 from app.modules.task.schemas.settings import GuidelineGroup
+from app.modules.task.work_states import ReviewUnitState
 
 __all__ = [
     "REVIEW_DRAFT_REQUEST_MAX_BYTES",
@@ -46,12 +49,6 @@ REVIEW_DRAFT_REQUEST_MAX_BYTES = 256 * 1024
 
 REVIEW_REASON_MAX_LENGTH = 500
 """The most characters of a reason, counted in Unicode code points."""
-
-UnitState = Literal["pending", "disputed", "finalized"]
-UnitBranch = Literal[
-    "reviewable", "arbitration", "own_dispute", "finalized", "off_roster", "not_assigned"
-]
-Decision = Literal["accept", "modify", "bypass"]
 
 
 class ReviewAnnotatorData(ResponseModel):
@@ -170,7 +167,7 @@ class ReviewWorkspaceUnitData(ResponseModel):
     unit_id: uuid.UUID
     position: Annotated[int, Field(ge=1)]
     annotator: ReviewAnnotatorData
-    state: UnitState
+    state: ReviewUnitState
     blocked: bool
     sample: ReviewWorkspaceSampleData
 
@@ -254,7 +251,7 @@ class ReviewWorkspaceUnitContentData(ResponseModel):
 
     unit_id: uuid.UUID
     dataset_item_id: uuid.UUID
-    state: UnitState
+    state: ReviewUnitState
     branch: UnitBranch
     fields: list[ItemFieldData]
     answer: ReviewedAnswerData
