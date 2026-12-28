@@ -1,0 +1,2288 @@
+{
+  "about": [
+    "One list of what two answers differ in, for the platform and for the browser (annotation-review-unit D5).",
+    "backend/tests/unit/task/test_answer_diff.py and the browser's answer-diff.test.ts run every case.",
+    "format: the registered shape of the output type; maxPaths is the most labels it can have, null for any number. No case names an output type.",
+    "source and texts: what was annotated. Of a text there is one; of a pair two, which a place names by segment from 0; of a dialogue its turns, which a place names by utterance from 1.",
+    "annotator and reviewer: the answer to that output type as it is sent. A value is null when nothing is answered or it is bypassed.",
+    "items: everything that differs, first what only the annotator has and then what only the reviewer has, each in the order of its answer; none when the two are the same. A dimension is one item with both scores. When an answer is compared as a whole, before and after are its value; when one side is bypassed they are the whole answers.",
+    "beforeWords and afterWords: the words of a span, or of the subject, relation and object, taken from the text where they have a place; null for any other shape.",
+    "start and end count Unicode code points, and end is not included. All content is made up."
+  ],
+  "cases": [
+    {
+      "name": "one label that is the same",
+      "source": "text",
+      "format": {
+        "presentation": "labels",
+        "maxPaths": 1
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "paths": [["positive"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "paths": [["positive"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "one label for another is the whole answer",
+      "source": "text",
+      "format": {
+        "presentation": "labels",
+        "maxPaths": 1
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "paths": [["positive"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "paths": [["negative"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "paths": [["positive"]]
+          },
+          "after": {
+            "paths": [["negative"]]
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "one label of a tree one level deeper is another",
+      "source": "text",
+      "format": {
+        "presentation": "labels",
+        "maxPaths": 1
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "paths": [["food"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "paths": [["food", "coffee"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "paths": [["food"]]
+          },
+          "after": {
+            "paths": [["food", "coffee"]]
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "one label taken away",
+      "source": "text",
+      "format": {
+        "presentation": "labels",
+        "maxPaths": 1
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "paths": [["positive"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": null,
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "paths": [["positive"]]
+          },
+          "after": null,
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "many labels in another order are the same",
+      "source": "text",
+      "format": {
+        "presentation": "labels",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "paths": [["a"], ["b", "c"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "paths": [["b", "c"], ["a"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "many labels, one swapped",
+      "source": "text",
+      "format": {
+        "presentation": "labels",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "paths": [["a"], ["b"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "paths": [["b"], ["c"]]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": ["a"],
+          "after": null,
+          "beforeWords": null,
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": ["c"],
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "no label and an empty list are the same",
+      "source": "text",
+      "format": {
+        "presentation": "labels",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": null,
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "paths": []
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "a score has no tolerance",
+      "source": "text",
+      "format": {
+        "presentation": "scores",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "fluency",
+              "value": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "fluency",
+              "value": 3.1
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "dimension": "fluency",
+            "value": 3
+          },
+          "after": {
+            "dimension": "fluency",
+            "value": 3.1
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "scores by dimension, in another order",
+      "source": "text",
+      "format": {
+        "presentation": "scores",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "fluency",
+              "value": 3
+            },
+            {
+              "dimension": "accuracy",
+              "value": 4.5
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "accuracy",
+              "value": 4.5
+            },
+            {
+              "dimension": "fluency",
+              "value": 2
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "dimension": "fluency",
+            "value": 3
+          },
+          "after": {
+            "dimension": "fluency",
+            "value": 2
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "a whole number written with a point is the same",
+      "source": "text",
+      "format": {
+        "presentation": "scores",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "fluency",
+              "value": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "fluency",
+              "value": 3.0
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "a score that was not given any more",
+      "source": "text",
+      "format": {
+        "presentation": "scores",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "fluency",
+              "value": 3
+            },
+            {
+              "dimension": "accuracy",
+              "value": 4
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "accuracy",
+              "value": 4
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "dimension": "fluency",
+            "value": 3
+          },
+          "after": null,
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "three spans in another order are the same",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "label": "place",
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            },
+            {
+              "label": "verb",
+              "text": "設廠",
+              "start": 6,
+              "end": 8
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "verb",
+              "text": "設廠",
+              "start": 6,
+              "end": 8
+            },
+            {
+              "label": "place",
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            },
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "an entity of five characters with another type is two",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電在台",
+              "start": 0,
+              "end": 5
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "place",
+              "text": "台積電在台",
+              "start": 0,
+              "end": 5
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "company",
+            "text": "台積電在台",
+            "start": 0,
+            "end": 5
+          },
+          "after": null,
+          "beforeWords": ["台積電在台"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "label": "place",
+            "text": "台積電在台",
+            "start": 0,
+            "end": 5
+          },
+          "beforeWords": null,
+          "afterWords": ["台積電在台"]
+        }
+      ]
+    },
+    {
+      "name": "a span that is one character longer is two",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "label": "place",
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "label": "place",
+              "text": "台北設",
+              "start": 4,
+              "end": 7
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "place",
+            "text": "台北",
+            "start": 4,
+            "end": 6
+          },
+          "after": null,
+          "beforeWords": ["台北"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "label": "place",
+            "text": "台北設",
+            "start": 4,
+            "end": 7
+          },
+          "beforeWords": null,
+          "afterWords": ["台北設"]
+        }
+      ]
+    },
+    {
+      "name": "the words come from the text and are not corrected by",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "寫錯的字",
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": []
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "company",
+            "text": "寫錯的字",
+            "start": 0,
+            "end": 3
+          },
+          "after": null,
+          "beforeWords": ["台積電"],
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "other words at the same place are the same span",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "寫錯的字",
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "places count an emoji as one character",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["😀好😀吃"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "x",
+              "text": "好",
+              "start": 1,
+              "end": 2
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "x",
+              "text": "吃",
+              "start": 3,
+              "end": 4
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "x",
+            "text": "好",
+            "start": 1,
+            "end": 2
+          },
+          "after": null,
+          "beforeWords": ["好"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "label": "x",
+            "text": "吃",
+            "start": 3,
+            "end": 4
+          },
+          "beforeWords": null,
+          "afterWords": ["吃"]
+        }
+      ]
+    },
+    {
+      "name": "entities without a place go by their words",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "鴻海"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "廣達"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "company",
+            "text": "鴻海"
+          },
+          "after": null,
+          "beforeWords": ["鴻海"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "label": "company",
+            "text": "廣達"
+          },
+          "beforeWords": null,
+          "afterWords": ["廣達"]
+        }
+      ]
+    },
+    {
+      "name": "the same words with and without a place are two",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "company",
+            "text": "台積電",
+            "start": 0,
+            "end": 3
+          },
+          "after": null,
+          "beforeWords": ["台積電"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "label": "company",
+            "text": "台積電"
+          },
+          "beforeWords": null,
+          "afterWords": ["台積電"]
+        }
+      ]
+    },
+    {
+      "name": "a pair: the same place in the other text is another span, with that text's words",
+      "source": "pair",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠", "聯發科在新竹徵才"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3,
+              "segment": 0
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "聯發科",
+              "start": 0,
+              "end": 3,
+              "segment": 1
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "company",
+            "text": "台積電",
+            "start": 0,
+            "end": 3,
+            "segment": 0
+          },
+          "after": null,
+          "beforeWords": ["台積電"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "label": "company",
+            "text": "聯發科",
+            "start": 0,
+            "end": 3,
+            "segment": 1
+          },
+          "beforeWords": null,
+          "afterWords": ["聯發科"]
+        }
+      ]
+    },
+    {
+      "name": "a dialogue: the same place in another turn is another entity",
+      "source": "dialogue",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["今天天氣很好", "天氣真的很好嗎", "😀天氣不好"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "topic",
+              "text": "今天",
+              "start": 0,
+              "end": 2,
+              "utterance": 1
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "topic",
+              "text": "天氣",
+              "start": 0,
+              "end": 2,
+              "utterance": 2
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "topic",
+            "text": "今天",
+            "start": 0,
+            "end": 2,
+            "utterance": 1
+          },
+          "after": null,
+          "beforeWords": ["今天"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "label": "topic",
+            "text": "天氣",
+            "start": 0,
+            "end": 2,
+            "utterance": 2
+          },
+          "beforeWords": null,
+          "afterWords": ["天氣"]
+        }
+      ]
+    },
+    {
+      "name": "a dialogue: a place after an emoji",
+      "source": "dialogue",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["今天天氣很好", "天氣真的很好嗎", "😀天氣不好"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "topic",
+              "text": "天氣",
+              "start": 1,
+              "end": 3,
+              "utterance": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": null,
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "topic",
+            "text": "天氣",
+            "start": 1,
+            "end": 3,
+            "utterance": 3
+          },
+          "after": null,
+          "beforeWords": ["天氣"],
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "a dialogue: the same words without a place in two turns are two",
+      "source": "dialogue",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["今天天氣很好", "天氣真的很好嗎", "😀天氣不好"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "topic",
+              "text": "天氣",
+              "utterance": 1
+            },
+            {
+              "label": "topic",
+              "text": "天氣",
+              "utterance": 2
+            },
+            {
+              "label": "topic",
+              "text": "天氣"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "topic",
+              "text": "天氣",
+              "utterance": 1
+            },
+            {
+              "label": "topic",
+              "text": "天氣"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "label": "topic",
+            "text": "天氣",
+            "utterance": 2
+          },
+          "after": null,
+          "beforeWords": ["天氣"],
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "another type of a relation is two",
+      "source": "text",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6
+              },
+              "type": "built"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "subject": {
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "在",
+              "start": 3,
+              "end": 4
+            },
+            "object": {
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            },
+            "type": "located"
+          },
+          "after": null,
+          "beforeWords": ["台積電", "在", "台北"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "subject": {
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "在",
+              "start": 3,
+              "end": 4
+            },
+            "object": {
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            },
+            "type": "built"
+          },
+          "beforeWords": null,
+          "afterWords": ["台積電", "在", "台北"]
+        }
+      ]
+    },
+    {
+      "name": "a relation without a type and with one are two",
+      "source": "text",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6
+              }
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "subject": {
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "在",
+              "start": 3,
+              "end": 4
+            },
+            "object": {
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            }
+          },
+          "after": null,
+          "beforeWords": ["台積電", "在", "台北"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "subject": {
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "在",
+              "start": 3,
+              "end": 4
+            },
+            "object": {
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            },
+            "type": "located"
+          },
+          "beforeWords": null,
+          "afterWords": ["台積電", "在", "台北"]
+        }
+      ]
+    },
+    {
+      "name": "an end without a place goes by its words",
+      "source": "text",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "美國"
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "日本"
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "subject": {
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "在",
+              "start": 3,
+              "end": 4
+            },
+            "object": {
+              "text": "美國"
+            },
+            "type": "located"
+          },
+          "after": null,
+          "beforeWords": ["台積電", "在", "美國"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "subject": {
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "在",
+              "start": 3,
+              "end": 4
+            },
+            "object": {
+              "text": "日本"
+            },
+            "type": "located"
+          },
+          "beforeWords": null,
+          "afterWords": ["台積電", "在", "日本"]
+        }
+      ]
+    },
+    {
+      "name": "the types of its ends do not make another relation",
+      "source": "text",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3,
+                "label": "company"
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3,
+                "label": "person"
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "relations in another order are the same",
+      "source": "text",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6
+              },
+              "type": "located"
+            },
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "美國"
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "美國"
+              },
+              "type": "located"
+            },
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "the same word between them at two places are two relations",
+      "source": "text",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["甲在乙，甲在丙"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "甲",
+                "start": 0,
+                "end": 1
+              },
+              "relation": {
+                "text": "在",
+                "start": 1,
+                "end": 2
+              },
+              "object": {
+                "text": "乙",
+                "start": 2,
+                "end": 3
+              },
+              "type": "at"
+            },
+            {
+              "subject": {
+                "text": "甲",
+                "start": 0,
+                "end": 1
+              },
+              "relation": {
+                "text": "在",
+                "start": 5,
+                "end": 6
+              },
+              "object": {
+                "text": "乙",
+                "start": 2,
+                "end": 3
+              },
+              "type": "at"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "甲",
+                "start": 0,
+                "end": 1
+              },
+              "relation": {
+                "text": "在",
+                "start": 1,
+                "end": 2
+              },
+              "object": {
+                "text": "乙",
+                "start": 2,
+                "end": 3
+              },
+              "type": "at"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "subject": {
+              "text": "甲",
+              "start": 0,
+              "end": 1
+            },
+            "relation": {
+              "text": "在",
+              "start": 5,
+              "end": 6
+            },
+            "object": {
+              "text": "乙",
+              "start": 2,
+              "end": 3
+            },
+            "type": "at"
+          },
+          "after": null,
+          "beforeWords": ["甲", "在", "乙"],
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "a dialogue: the word between them in two turns are two relations",
+      "source": "dialogue",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["甲在乙", "甲在乙"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "甲",
+                "start": 0,
+                "end": 1,
+                "utterance": 1
+              },
+              "relation": {
+                "text": "在",
+                "start": 1,
+                "end": 2,
+                "utterance": 1
+              },
+              "object": {
+                "text": "乙",
+                "start": 2,
+                "end": 3,
+                "utterance": 1
+              },
+              "type": "at"
+            },
+            {
+              "subject": {
+                "text": "甲",
+                "start": 0,
+                "end": 1,
+                "utterance": 1
+              },
+              "relation": {
+                "text": "在",
+                "start": 1,
+                "end": 2,
+                "utterance": 2
+              },
+              "object": {
+                "text": "乙",
+                "start": 2,
+                "end": 3,
+                "utterance": 1
+              },
+              "type": "at"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "甲",
+                "start": 0,
+                "end": 1,
+                "utterance": 1
+              },
+              "relation": {
+                "text": "在",
+                "start": 1,
+                "end": 2,
+                "utterance": 1
+              },
+              "object": {
+                "text": "乙",
+                "start": 2,
+                "end": 3,
+                "utterance": 1
+              },
+              "type": "at"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "subject": {
+              "text": "甲",
+              "start": 0,
+              "end": 1,
+              "utterance": 1
+            },
+            "relation": {
+              "text": "在",
+              "start": 1,
+              "end": 2,
+              "utterance": 2
+            },
+            "object": {
+              "text": "乙",
+              "start": 2,
+              "end": 3,
+              "utterance": 1
+            },
+            "type": "at"
+          },
+          "after": null,
+          "beforeWords": ["甲", "在", "乙"],
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "a dialogue: relations without any place in two turns are two",
+      "source": "dialogue",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["甲在乙", "甲在乙"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "甲",
+                "utterance": 1
+              },
+              "relation": {
+                "text": "在",
+                "utterance": 1
+              },
+              "object": {
+                "text": "丁",
+                "utterance": 1
+              },
+              "type": "at"
+            },
+            {
+              "subject": {
+                "text": "甲",
+                "utterance": 2
+              },
+              "relation": {
+                "text": "在",
+                "utterance": 2
+              },
+              "object": {
+                "text": "丁",
+                "utterance": 2
+              },
+              "type": "at"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "甲",
+                "utterance": 1
+              },
+              "relation": {
+                "text": "在",
+                "utterance": 1
+              },
+              "object": {
+                "text": "丁",
+                "utterance": 1
+              },
+              "type": "at"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "subject": {
+              "text": "甲",
+              "utterance": 2
+            },
+            "relation": {
+              "text": "在",
+              "utterance": 2
+            },
+            "object": {
+              "text": "丁",
+              "utterance": 2
+            },
+            "type": "at"
+          },
+          "after": null,
+          "beforeWords": ["甲", "在", "丁"],
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "a pair: an end in the other text is another relation",
+      "source": "pair",
+      "format": {
+        "presentation": "relations",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠", "聯發科在新竹徵才"],
+      "annotator": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3,
+                "segment": 0
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4,
+                "segment": 0
+              },
+              "object": {
+                "text": "台北",
+                "start": 4,
+                "end": 6,
+                "segment": 0
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "triples": [
+            {
+              "subject": {
+                "text": "台積電",
+                "start": 0,
+                "end": 3,
+                "segment": 0
+              },
+              "relation": {
+                "text": "在",
+                "start": 3,
+                "end": 4,
+                "segment": 0
+              },
+              "object": {
+                "text": "新竹",
+                "start": 4,
+                "end": 6,
+                "segment": 1
+              },
+              "type": "located"
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "subject": {
+              "text": "台積電",
+              "start": 0,
+              "end": 3,
+              "segment": 0
+            },
+            "relation": {
+              "text": "在",
+              "start": 3,
+              "end": 4,
+              "segment": 0
+            },
+            "object": {
+              "text": "台北",
+              "start": 4,
+              "end": 6,
+              "segment": 0
+            },
+            "type": "located"
+          },
+          "after": null,
+          "beforeWords": ["台積電", "在", "台北"],
+          "afterWords": null
+        },
+        {
+          "before": null,
+          "after": {
+            "subject": {
+              "text": "台積電",
+              "start": 0,
+              "end": 3,
+              "segment": 0
+            },
+            "relation": {
+              "text": "在",
+              "start": 3,
+              "end": 4,
+              "segment": 0
+            },
+            "object": {
+              "text": "新竹",
+              "start": 4,
+              "end": 6,
+              "segment": 1
+            },
+            "type": "located"
+          },
+          "beforeWords": null,
+          "afterWords": ["台積電", "在", "新竹"]
+        }
+      ]
+    },
+    {
+      "name": "a text that is the same",
+      "source": "text",
+      "format": {
+        "presentation": "text",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "text": "很好"
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "text": "很好"
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "a text with one space more",
+      "source": "text",
+      "format": {
+        "presentation": "text",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "text": "很好"
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": {
+          "text": "很好 "
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "text": "很好"
+          },
+          "after": {
+            "text": "很好 "
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "bypassed on both sides, for other reasons",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": null,
+        "bypassed": true,
+        "bypassReason": "看不懂"
+      },
+      "reviewer": {
+        "value": null,
+        "bypassed": true,
+        "bypassReason": ""
+      },
+      "items": []
+    },
+    {
+      "name": "bypassed by the annotator alone is one",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": null,
+        "bypassed": true,
+        "bypassReason": "看不懂"
+      },
+      "reviewer": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "label": "place",
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "value": null,
+            "bypassed": true,
+            "bypassReason": "看不懂"
+          },
+          "after": {
+            "value": {
+              "spans": [
+                {
+                  "label": "company",
+                  "text": "台積電",
+                  "start": 0,
+                  "end": 3
+                },
+                {
+                  "label": "place",
+                  "text": "台北",
+                  "start": 4,
+                  "end": 6
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypassReason": ""
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "bypassed by the reviewer alone is one",
+      "source": "text",
+      "format": {
+        "presentation": "spans",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "spans": [
+            {
+              "label": "company",
+              "text": "台積電",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "label": "place",
+              "text": "台北",
+              "start": 4,
+              "end": 6
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": null,
+        "bypassed": true,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "value": {
+              "spans": [
+                {
+                  "label": "company",
+                  "text": "台積電",
+                  "start": 0,
+                  "end": 3
+                },
+                {
+                  "label": "place",
+                  "text": "台北",
+                  "start": 4,
+                  "end": 6
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypassReason": ""
+          },
+          "after": {
+            "value": null,
+            "bypassed": true,
+            "bypassReason": ""
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "bypassed by one and not begun by the other is one",
+      "source": "text",
+      "format": {
+        "presentation": "labels",
+        "maxPaths": 1
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": null,
+        "bypassed": true,
+        "bypassReason": "看不懂"
+      },
+      "reviewer": {
+        "value": null,
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "value": null,
+            "bypassed": true,
+            "bypassReason": "看不懂"
+          },
+          "after": {
+            "value": null,
+            "bypassed": false,
+            "bypassReason": ""
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    },
+    {
+      "name": "one score and bypassed",
+      "source": "text",
+      "format": {
+        "presentation": "scores",
+        "maxPaths": null
+      },
+      "texts": ["台積電在台北設廠"],
+      "annotator": {
+        "value": {
+          "scores": [
+            {
+              "dimension": "fluency",
+              "value": 3
+            }
+          ]
+        },
+        "bypassed": false,
+        "bypassReason": ""
+      },
+      "reviewer": {
+        "value": null,
+        "bypassed": true,
+        "bypassReason": ""
+      },
+      "items": [
+        {
+          "before": {
+            "value": {
+              "scores": [
+                {
+                  "dimension": "fluency",
+                  "value": 3
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypassReason": ""
+          },
+          "after": {
+            "value": null,
+            "bypassed": true,
+            "bypassReason": ""
+          },
+          "beforeWords": null,
+          "afterWords": null
+        }
+      ]
+    }
+  ]
+}
