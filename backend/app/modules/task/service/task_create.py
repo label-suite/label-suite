@@ -71,6 +71,7 @@ from app.modules.task.service.dataset_import_plan import (
     file_plans,
     uploads,
 )
+from app.modules.task.service.dataset_rereading import reread_when_replaced
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.task_create_files import (
     CreationFiles,
@@ -286,9 +287,13 @@ class TaskCreateService:
             return None
         if record.request_digest != digest:
             raise TaskCreateConflictError
-        version_id = await self._requests.dataset_version_of(record.task_id)
-        count = None if version_id is None else await version_item_count(self._db, version_id)
-        return TaskCreateOutcome(record.task_id, replayed=True, dataset_record_count=count)
+        task_id = record.task_id
+        count = await reread_when_replaced(lambda: self._item_count(task_id))
+        return TaskCreateOutcome(task_id, replayed=True, dataset_record_count=count)
+
+    async def _item_count(self, task_id: uuid.UUID) -> int | None:
+        version_id = await self._requests.dataset_version_of(task_id)
+        return None if version_id is None else await version_item_count(self._db, version_id)
 
     async def _after_lost_race(
         self, user_id: uuid.UUID, key: uuid.UUID, digest: str, now: datetime

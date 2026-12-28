@@ -15,9 +15,11 @@ from app.modules.dataset.classification import (
     NestedFields,
 )
 from app.modules.dataset.errors import (
+    DatasetContentLeftError,
     DatasetDraftError,
     DatasetImportRefusedError,
     DatasetNotSealableError,
+    DatasetVersionGoneError,
 )
 from app.modules.dataset.import_plan import (
     FilePlan,
@@ -48,6 +50,7 @@ from app.modules.dataset.service.public_values import (
     iter_public_values,
     public_values,
 )
+from app.modules.dataset.service.replaced_versions import ReplacedVersionService, VersionUsage
 from app.modules.dataset.service.replacing import DatasetReplacementService
 from app.modules.dataset.service.sealing import (
     DatasetSealingService,
@@ -68,6 +71,7 @@ from app.modules.dataset.service.version_preview import (
     first_public_record,
     version_preview,
 )
+from app.modules.dataset.service.whole_version import whole_version
 from app.modules.dataset.stored_files import StoredFiles
 
 __all__ = [
@@ -99,7 +103,12 @@ __all__ = [
     "DatasetNotSealableError",
     "DatasetProblem",
     "DatasetProblemCode",
+    "DatasetContentLeftError",
+    "DatasetVersionGoneError",
+    "whole_version",
     "DatasetReplacementService",
+    "ReplacedVersionService",
+    "VersionUsage",
     "DatasetSealingService",
     "DiscardedFiles",
     "FileClassification",
