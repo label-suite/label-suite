@@ -121,6 +121,12 @@
               "properties": {
                 "font-family": "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
               }
+            },
+            {
+              "id": "W4",
+              "properties": {
+                "padding": "3px 8px"
+              }
             }
           ]
         }
