@@ -18,10 +18,12 @@ import type { TaskAddress } from "@/lib/annotation-address";
 import { scopeOf, type WorkspaceScope } from "../annotation-workspace-cache";
 import { answeringKey } from "../answering/answering-key";
 import type { WorkspacePage } from "../submission/use-answer-writes";
+import { useRecheck } from "../use-recheck";
 import { useWorkspaceAddress } from "../use-workspace-address";
 import type { PartFailed, QueueEdge } from "../workspace-model";
 import { lastPageOf, pagesOf } from "../workspace-rules";
 import { isFinal } from "../workspace-screen";
+import { reviewerGuidelines } from "./review-guidelines";
 import type {
   DraftOutcomes,
   OpenReviewWorkspace,
@@ -253,12 +255,18 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
 
   const { flush } = useDecisionDraft({ scope, tabId: page.tabId, key: snapshot.key, outcomes });
 
+  const recheck = useRecheck(scope, options.language, frame.refetch);
+
   const shown =
     answer === undefined || place === null
       ? null
       : {
           ...{ answer, place, standing, queue, runType: scope.runType },
           ...movesOf(queue, at, go),
+          guidelines: reviewerGuidelines(scope, answer.frame.guidelineId, {
+            recheck,
+            deny: outcomes.denied,
+          }),
           unit: foldUnit({
             ...{ answer, place, unit, retry: retries.unit },
             ...{ reviewKey: snapshot.key, isOpen: snapshot.isOpen },

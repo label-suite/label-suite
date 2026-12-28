@@ -111,7 +111,7 @@ export function foldUnit(parts: UnitParts): UnitState {
 /** What {@link openScreen} puts together. */
 export interface OpenParts extends Pick<
   OpenReviewWorkspace,
-  "runType" | "unit" | "queue" | "step" | "pick"
+  "runType" | "unit" | "queue" | "step" | "pick" | "guidelines"
 > {
   answer: ReviewFrameAnswer;
   place: UnitPlace;
@@ -130,7 +130,6 @@ function openScreen({ answer, place, standing, ...parts }: OpenParts): OpenRevie
     itemNames: frame.itemNames,
     unitCount: frame.unitCount,
     submittedCount: frame.submittedCount,
-    guidelineId: frame.guidelineId,
     guidelineGroups: frame.guidelineGroups,
     title: { sampleId: place.sampleId, annotator: place.annotator },
     unitId: place.unitId,

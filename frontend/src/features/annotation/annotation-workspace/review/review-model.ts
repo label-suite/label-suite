@@ -11,7 +11,7 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
 
-import type { PartFailed, QueueEdge } from "../workspace-model";
+import type { OpenGuidelines, PartFailed, QueueEdge } from "../workspace-model";
 import type { UnitTitle } from "./review-snapshot";
 
 /** The unit in the middle. */
@@ -65,8 +65,8 @@ export interface OpenReviewWorkspace {
   unitCount: number;
   /** How many of them he has submitted a review of. */
   submittedCount: number;
-  /** The version of the instructions; it goes with every request for a file. */
-  guidelineId: string | null;
+  /** The version of the instructions, and what its files need. */
+  guidelines: OpenGuidelines;
   /** The instructions for annotators, then those for reviewers. */
   guidelineGroups: readonly ReviewGuidelineGroupData[];
   /** What the unit in the address is called. */

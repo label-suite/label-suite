@@ -16,6 +16,7 @@ import {
 } from "../dimensions";
 import { GuidelineColumn } from "../guideline-column";
 import { GuidelineDrawer } from "../guideline-drawer";
+import { GuidelineLayer } from "../guideline-layer";
 import { countText } from "../numbers";
 import { retrying } from "../retrying";
 import { SampleNavigation } from "../sample-navigation";
@@ -136,9 +137,17 @@ function ReviewColumns(props: ReviewColumnsProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const shown = open ?? NOTHING_YET;
   const progress = useProgress(open);
-  const guide = open === null ? null : { taskName: open.taskName, instructions: "", files: [] };
+  const guide =
+    open === null
+      ? null
+      : { taskName: open.taskName, instructions: "", files: [], groups: open.guidelineGroups };
   return (
-    <>
+    <GuidelineLayer
+      guidelines={open?.guidelines ?? null}
+      notify={notify}
+      // Nothing has to be read first, so nothing is ever begun after it.
+      onStarted={() => undefined}
+    >
       <div className="@container/workspace">
         <div className={guideOpen ? WORKSPACE_COLUMNS : WORKSPACE_COLUMNS_WITHOUT_GUIDE}>
           <UnitColumn
@@ -192,7 +201,7 @@ function ReviewColumns(props: ReviewColumnsProps) {
           setDrawerOpen(!drawerOpen);
         }}
       />
-    </>
+    </GuidelineLayer>
   );
 }
 

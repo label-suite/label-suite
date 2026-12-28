@@ -99,10 +99,14 @@ export function aheadKey(scope: WorkspaceScope, datasetItemId: string) {
  *
  * @param scope The task, the role and the stage.
  * @param guidelineId The version the file was opened from.
- * @param index Its place among the files.
+ * @param place Its place among the files; with its group where there are two.
  */
-export function guidelineFileKey(scope: WorkspaceScope, guidelineId: string, index: number) {
-  return [...scopeKey(scope), "file", guidelineId, index] as const;
+export function guidelineFileKey(
+  scope: WorkspaceScope,
+  guidelineId: string,
+  place: number | string,
+) {
+  return [...scopeKey(scope), "file", guidelineId, place] as const;
 }
 
 /** Drops the files of every other version that nothing shows any more. */
