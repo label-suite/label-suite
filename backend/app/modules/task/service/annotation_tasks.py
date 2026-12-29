@@ -47,6 +47,7 @@ __all__ = [
     "frozen_settings",
     "get_annotation_task_service",
     "output_types_of",
+    "shown_round",
 ]
 
 STATE_OF: Mapping[AnnotationItemStatus, SlotState] = {
@@ -93,6 +94,16 @@ def frozen_settings(row: AnnotationTaskRow) -> StoredSettings:
         agreement_overrides={},
         reset_setting_keys=(),
     )
+
+
+def shown_round(row: AnnotationTaskRow, run_type: RunType) -> tuple[int | None, int | None]:
+    """Return the cycle and the round a stage is shown with; the official run has neither.
+
+    A task that went back to draft shows its next cycle, and one without a round the first.
+    """
+    if run_type == "official_run":
+        return None, None
+    return row.cycle_no if row.is_current else row.cycle_no + 1, row.round_no or 1
 
 
 def _stats(stats: WorkStats | None) -> AnnotationWorkStatsData | None:
@@ -212,15 +223,15 @@ class AnnotationTaskService:
         async with read_snapshot(self._db):
             row = await find_granted_task(self._tasks, grant)
             count, stats, resume = await self._own(row, run_type, now)
-        dry = run_type == "dry_run"
+        cycle_no, round_no = shown_round(row, run_type)
         return AnnotationTaskData(
             task_id=row.task_id,
             task_name=row.name,
             acting_role=cast(ActingRole, row.role),
             run_type=run_type,
             output_types=output_types_of(row, self._catalog, locale),
-            cycle_no=(row.cycle_no if row.is_current else row.cycle_no + 1) if dry else None,
-            round_no=(row.round_no or 1) if dry else None,
+            cycle_no=cycle_no,
+            round_no=round_no,
             item_count=count,
             work_stats=_stats(stats),
             resume_dataset_item_id=resume,

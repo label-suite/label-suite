@@ -113,13 +113,20 @@ export function unit(overrides: Partial<ReviewListUnitData> = {}): ReviewListUni
   };
 }
 
+/** The run a page is of unless a test says otherwise. */
+export const RUN_ID = "b8a4f3d2-6c17-4e95-8f20-3d7e1c5a9b46";
+
 /** A success envelope for one page; `unitCount` is the total when left out. */
 export function unitsBody({
   unitCount,
+  runId = RUN_ID,
   ...shape
-}: PageShape<ReviewListUnitData> & { unitCount?: number }): ReviewUnitPageDataResponse {
+}: PageShape<ReviewListUnitData> & {
+  unitCount?: number;
+  runId?: string | null;
+}): ReviewUnitPageDataResponse {
   const page = pageOf(shape);
-  return { ...ENVELOPE, data: { ...page, unitCount: unitCount ?? page.total } };
+  return { ...ENVELOPE, data: { ...page, unitCount: unitCount ?? page.total, runId } };
 }
 
 type Answer = Parameters<typeof counting>[1];

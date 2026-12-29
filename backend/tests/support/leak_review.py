@@ -32,6 +32,9 @@ REVIEWS = (
     "updateReviewDraft",
     "updateReviewSubmission",
     "getReviewGuidelineFile",
+    "getReviewSummary",
+    "listUnsubmittedItems",
+    "getNextReviewUnit",
     "listReviewUnits",
     "getReviewItem",
 )
@@ -120,13 +123,15 @@ async def send(
 
 
 async def read_list(scan: Scan, target: Target, **params: str) -> dict[str, Any]:
-    """Read the reviewer's list and the item on its own; both have to agree on the answers.
+    """Read the reviewer's list with what is above it, and the item on its own.
+
+    The list and the item have to agree on the answers.
 
     Without ``params`` the list is searched, with them it is asked for with these instead.
     """
     known = {operation.id: operation for operation in operations(DOCUMENT)}
     told: dict[str, Any] = {}
-    for name in REVIEWS[-2:]:
+    for name in REVIEWS[-5:]:
         request = await CALLS[name](target)
         if params and name == "listReviewUnits":
             request["params"] = {"runType": "dry_run"} | params

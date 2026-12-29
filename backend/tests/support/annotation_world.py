@@ -5,6 +5,7 @@ records, the same item identifiers and the same seed, so their answers may only 
 the protected half says. ``world_records`` gives the pair with and without a test set.
 """
 
+import re
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -62,6 +63,8 @@ SPARE = 3
 STAGES = ("dry_run", "official_run")
 STATUSES = (None, "submitted", "saved", "pending")
 REVIEW_UNITS = "review-units"
+_RUN = re.compile(rb'"runId":"[0-9a-f-]{36}"')
+"""Which run a list is of is random."""
 LISTS: Mapping[str, tuple[str, tuple[dict[str, str], ...]]] = {
     "annotator": (ITEMS, ({}, *({"status": each} for each in STATUSES if each))),
     "reviewer": (
@@ -127,7 +130,7 @@ class World:
             response = await browser.request("GET", path, params=params, headers=headers)
             ok_data(response)
             name = f"{path.rsplit('/', 1)[-1]} {params}"
-            bodies[name] = masked(response, str(self.task_id))
+            bodies[name] = _RUN.sub(b'"runId":"-"', masked(response, str(self.task_id)))
         return bodies
 
     async def rows(self, person: str = "annotator") -> list[dict[str, Any]]:

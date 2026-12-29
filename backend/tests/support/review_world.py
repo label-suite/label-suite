@@ -19,6 +19,7 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskMembership,
     TaskReviewerRosterMember,
+    TaskRun,
     TaskRunItem,
 )
 from tests.factories.tasks import add_membership
@@ -169,6 +170,8 @@ async def set_up_review(world: World) -> dict[str, str]:
         names[str(membership_id)] = f"<{email}>"
         await db.execute(update(User).where(User.id == user_id).values(name=f"人 {email}"))
     await db.commit()
+    for run_id in await db.scalars(select(TaskRun.id).where(TaskRun.task_id == task_id)):
+        names[str(run_id)] = "<run>"
     units = await units_of_run(db)
     assert len(units) >= 6
     for number, (slot, _, position) in enumerate(units):

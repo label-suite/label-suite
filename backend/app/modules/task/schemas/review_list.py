@@ -184,9 +184,12 @@ class ReviewUnitPageData(PaginatedResponse[ReviewListUnitData]):
     Attributes:
         unit_count: How many units the caller has in the stage, whatever is searched for or
             filtered by; the total counts those that match.
+        run_id: The run they are of; ``None`` when the stage has none. Another request may have
+            seen the run before, so whoever shows both compares.
     """
 
     unit_count: Annotated[int, Field(ge=0)]
+    run_id: uuid.UUID | None
 
 
 class ReviewListItemUnitData(ResponseModel):

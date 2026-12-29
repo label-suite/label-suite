@@ -94,7 +94,7 @@ async def _settle(scan: Scan, target: Target, told: dict[str, Any]) -> list[dict
         # The time the review took is new; the answers are not.
         time = {"totalTime": before["review"]["totalTime"]}
         assert (row["state"], row["review"] | time) == (state, before["review"])
-        assert "lock" not in json.dumps(listed)
+        assert "lock" not in json.dumps([listed["listReviewUnits"], listed["getReviewItem"]])
         everything.append(sent | listed)
     disputed, finalized = (each["getReviewWorkspaceUnit"] for each in everything)
     assert disputed["review"] is not None
@@ -143,6 +143,9 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
             "updateReviewDraft": 409,
             "updateReviewSubmission": 409,
             "getReviewGuidelineFile": 200,
+            "getReviewSummary": 200,
+            "listUnsubmittedItems": 200,
+            "getNextReviewUnit": 200,
             "listReviewUnits": 200,
             "getReviewItem": 409,
         }
