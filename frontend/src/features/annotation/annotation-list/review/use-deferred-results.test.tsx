@@ -191,6 +191,91 @@ describe("useDeferredResults", () => {
     expect(items.urls().every((url) => url.searchParams.get("runType") === "dry_run")).toBe(true);
   });
 
+  describe("a read that takes long", () => {
+    /** Waits without moving the clock, which stands still here. */
+    async function until(check: () => void): Promise<void> {
+      for (let tries = 0; ; tries += 1) {
+        try {
+          check();
+          return;
+        } catch (error) {
+          if (tries >= 200) throw error;
+          await act(async () => {
+            await new Promise<void>((resolve) => {
+              setImmediate(resolve);
+            });
+          });
+        }
+      }
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Opens a page with one large item whose read is held. */
+    async function reading() {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const slow = held();
+      const units = large(1);
+      const signals: AbortSignal[] = [];
+      server.use(
+        taskDataHandler(REVIEWER_TASK),
+        unitsHandler((request) =>
+          new URL(request.url).searchParams.get("offset") === "20"
+            ? HttpResponse.json(unitsBody({ items: [small(9)], total: 21, offset: 20 }))
+            : HttpResponse.json(unitsBody({ items: units, total: 21 })),
+        ),
+        reviewItemHandler(async (request, _n, { datasetItemId = "" }) => {
+          signals.push(request.signal);
+          await slow.wait;
+          return HttpResponse.json(reviewItemBody(filled(units, datasetItemId)));
+        }),
+      );
+      const view = renderAnnotationList({ url: URL_DRY });
+      await until(() => {
+        expect(signals).toHaveLength(1);
+      });
+      const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+      return { view, slow, pass, aborted: () => signals[0]?.aborted };
+    }
+
+    it("still arrives after the platform's 20 seconds, which other reads do not get", async () => {
+      const { slow, pass, aborted } = await reading();
+
+      await pass(24_000);
+      expect(aborted()).toBe(false);
+      expect(bars()).toBe(2);
+      slow.release();
+
+      await until(() => {
+        expect(screen.getByText("答案1-王小明")).toBeVisible();
+      });
+    });
+
+    it("is given up at once on a page change, however long it has been going on", async () => {
+      const { view, pass, aborted } = await reading();
+      await pass(18_000);
+
+      act(() => {
+        view.navigate(`${URL_DRY}&page=2`);
+      });
+
+      await until(() => {
+        expect(aborted()).toBe(true);
+        expect(screen.getByText("small-9")).toBeVisible();
+      });
+    });
+
+    it("ends as a failure when nothing comes at all", async () => {
+      const { pass } = await reading();
+      await pass(31_000);
+      await until(() => {
+        expect(screen.getByText("標記清單載入失敗")).toBeVisible();
+      });
+    });
+  });
+
   it("換頁時停掉: the request is given up, and the items of the old page are not asked for any more", async () => {
     const units = [...large(1), ...large(2)];
     const signals: AbortSignal[] = [];

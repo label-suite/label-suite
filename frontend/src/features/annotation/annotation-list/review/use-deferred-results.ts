@@ -25,6 +25,13 @@ import { failureOf } from "../../read-failure";
 /** The only role this read is for. */
 const ROLE = "reviewer";
 
+/**
+ * How long one item may take: the 20 seconds the platform has for it (clarification
+ * A-9), and 10 more for the way there and back. The usual 15 seconds of a request
+ * would give up an answer that is still coming.
+ */
+const TIMEOUT_MS = 30_000;
+
 /** The key while nothing is to be read. */
 const NOTHING = ["annotation-list", "no-review-item"] as const;
 
@@ -139,7 +146,7 @@ export function useDeferredResults(list: DeferredList): DeferredResults {
     queryKey: next === undefined ? NOTHING : keyOf(next),
     queryFn: async ({ signal }) => {
       const answer = await guardedRead(client, signal, (guarded) =>
-        getReviewItem(taskId, ROLE, next ?? "", params, undefined, guarded),
+        getReviewItem(taskId, ROLE, next ?? "", params, { timeoutMs: TIMEOUT_MS }, guarded),
       );
       return answer.data;
     },
