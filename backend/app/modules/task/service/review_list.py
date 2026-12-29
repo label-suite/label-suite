@@ -209,7 +209,10 @@ class ReviewListService:
             each.dataset_item_id: RunItem(each.dataset_item_id, each.list_position)
             for each in units
         }
-        slots = await self._answers.slots(run_id, items)
+        # In the order of the page: its first items are the ones whose answers have room.
+        slots = sorted(
+            await self._answers.slots(run_id, items), key=lambda slot: items[slot.item_id].position
+        )
         people: defaultdict[uuid.UUID, dict[uuid.UUID, uuid.UUID]] = defaultdict(dict)
         for slot in slots:
             people[slot.item_id][slot.membership_id] = slot.user_id
@@ -231,7 +234,7 @@ class ReviewListService:
         # not even read, so that nothing, not the time either, tells of them (D3).
         owed = await self._viewers.own_open_items(run_id, viewer.user_id, items)
         answers = await self._answers.page(
-            config, [slot for slot in slots if slot.item_id not in owed], unit_ids
+            run_id, config, [slot for slot in slots if slot.item_id not in owed], unit_ids
         )
         rows = list[ReviewListUnitData]()
         for each in units:
@@ -296,7 +299,7 @@ class ReviewListService:
                 raise NotFoundError
             units = [unit.assignment_id for unit in found]
             slots = await self._answers.slots(run_id, [wanted])
-            answers = await self._answers.item(frozen_settings(row), slots, units)
+            answers = await self._answers.item(run_id, frozen_settings(row), slots, units)
         return ReviewListItemData(
             dataset_item_id=wanted,
             statistics=answers.statistics,

@@ -11,7 +11,7 @@ import json
 import logging
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import AsyncGenerator, Collection, Mapping, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from functools import partial
@@ -46,7 +46,10 @@ from app.modules.task.workspace_settings import (
 __all__ = ["ItemAnswers", "ReviewAnswerReader", "StoredAnswerError", "SubmittedSlot"]
 
 PAGE_BYTES = 8 << 20
-"""How much of the answers is read for one page; the answers of an item more are read alone."""
+"""How much of the answers is read for one page, up to the end of the answer that fills it."""
+
+_BATCH_BYTES = 1 << 20
+"""How much is decoded at once: a thread for each small answer would take longer than the work."""
 
 MOST_COUNTS = 10
 """How many labels, types or relations of an output type are listed."""
@@ -153,9 +156,12 @@ class _ItemTally:
             self._written[slot_id] = written
 
     def count(self) -> dict[str, OutputStatistics]:
-        """Return the statistics of each output type."""
+        """Return the statistics of each output type, and forget what they were counted from.
+
+        That can be 14 MB, which nobody needs any more while names are looked up.
+        """
         return {
-            key: tally.result(most_relations=MOST_COUNTS) for key, tally in self._tallies.items()
+            key: self._tallies.pop(key).result(most_relations=MOST_COUNTS) for key in self._forms
         }
 
     def slot_of(self, answer: int) -> uuid.UUID:
@@ -208,6 +214,26 @@ def _statistics(
     )
 
 
+async def _in_batches(
+    stored: AsyncGenerator[StoredAnswer], most_bytes: int | None
+) -> AsyncGenerator[Sequence[StoredAnswer]]:
+    """Yield the answers in batches and ask for no other once ``most_bytes`` have come."""
+    batch: list[StoredAnswer] = []
+    size = read = 0
+    async with aclosing(stored):
+        async for answer in stored:
+            batch.append(answer)
+            size, read = size + answer.size, read + answer.size
+            is_full = most_bytes is not None and read >= most_bytes
+            if is_full or size >= _BATCH_BYTES:
+                yield batch
+                batch, size = [], 0
+            if is_full:
+                return
+    if batch:
+        yield batch
+
+
 class ReviewAnswerReader:
     """Reads what was submitted, in the caller's transaction.
 
@@ -231,13 +257,19 @@ class ReviewAnswerReader:
         return await self._answers.slots(run_id, item_ids)
 
     async def page(
-        self, config: StoredSettings, slots: Sequence[SubmittedSlot], shown: Collection[uuid.UUID]
+        self,
+        run_id: uuid.UUID,
+        config: StoredSettings,
+        slots: Sequence[SubmittedSlot],
+        shown: Collection[uuid.UUID],
     ) -> Mapping[uuid.UUID, ItemAnswers | None]:
         """Return what the list says of the answers to each item, as far as they fit on a page.
 
-        Reading stops once ``PAGE_BYTES`` were read, so that no page takes long or much memory.
+        No answer is asked for once ``PAGE_BYTES`` have come, so that no page takes long or much
+        memory. Those are kept until the page is told, so none is read a second time.
 
         Args:
+            run_id: The run.
             config: The settings frozen for the run's cycle.
             slots: Every submitted slot of the items, in the order of the page, and only of items
                 the caller may see the answers of.
@@ -251,14 +283,19 @@ class ReviewAnswerReader:
             StoredAnswerError: An answer is broken; the log names its slot.
             Exception: Whatever a read raises, unchanged.
         """
-        return await self._read(config, slots, shown, PAGE_BYTES)
+        return await self._read(run_id, config, slots, shown, PAGE_BYTES)
 
     async def item(
-        self, config: StoredSettings, slots: Sequence[SubmittedSlot], shown: Collection[uuid.UUID]
+        self,
+        run_id: uuid.UUID,
+        config: StoredSettings,
+        slots: Sequence[SubmittedSlot],
+        shown: Collection[uuid.UUID],
     ) -> ItemAnswers:
         """Return the same of one item, however large its answers are.
 
         Args:
+            run_id: As in ``page``.
             config: As in ``page``.
             slots: Every submitted slot of the one item; at least one.
             shown: As in ``page``.
@@ -268,13 +305,14 @@ class ReviewAnswerReader:
             StoredAnswerError: As in ``page``.
             Exception: Whatever a read raises, unchanged.
         """
-        [answers] = (await self._read(config, slots, shown, None)).values() or [None]
+        [answers] = (await self._read(run_id, config, slots, shown, None)).values() or [None]
         if answers is None:
             raise LookupError("a submitted answer is not there")
         return answers
 
     async def _read(
         self,
+        run_id: uuid.UUID,
         config: StoredSettings,
         slots: Sequence[SubmittedSlot],
         shown: Collection[uuid.UUID],
@@ -284,16 +322,14 @@ class ReviewAnswerReader:
         forms = _forms(config, self._catalog)
         items = {slot.slot_id: slot.item_id for slot in slots}
         tallies = {item_id: _ItemTally(forms) for item_id in items.values()}
-        left, read = Counter(items.values()), 0
+        left = Counter(items.values())
+        names_later = any(form.presentation == "relations" for form in forms.values())
+        kept: dict[uuid.UUID, StoredAnswer] = {}
 
         def add(answers: Sequence[StoredAnswer]) -> None:
-            nonlocal read
             for answer in answers:
-                if most_bytes is not None and read >= most_bytes:
-                    return
                 slot_id = answer.slot_id
                 try:
-                    read += len(answer.text.encode())
                     outputs = _outputs_in(answer)
                     tallies[items[slot_id]].add(slot_id, outputs, is_shown=slot_id in shown)
                 except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError):
@@ -301,29 +337,37 @@ class ReviewAnswerReader:
                     _log.error("storedAnswer=broken assignment=%s", slot_id)
                     raise StoredAnswerError from None
                 left[items[slot_id]] -= 1
+                if names_later and most_bytes is not None:
+                    kept[slot_id] = answer
 
-        async with aclosing(self._answers.submitted_answers(items)) as stored:
-            async for answers in stored:
+        async with aclosing(
+            _in_batches(self._answers.submitted_answers(run_id, items), most_bytes)
+        ) as batches:
+            async for answers in batches:
                 await to_thread.run_sync(partial(add, answers))
-                if most_bytes is not None and read >= most_bytes:
-                    break
         whole = {item_id: tally for item_id, tally in tallies.items() if not left[item_id]}
-        return dict.fromkeys(tallies) | await self._told(forms, whole)
+        return dict.fromkeys(tallies) | await self._told(run_id, forms, whole, kept)
 
     async def _told(
-        self, forms: Mapping[str, AnsweredForm], tallies: Mapping[uuid.UUID, _ItemTally]
+        self,
+        run_id: uuid.UUID,
+        forms: Mapping[str, AnsweredForm],
+        tallies: Mapping[uuid.UUID, _ItemTally],
+        kept: Mapping[uuid.UUID, StoredAnswer],
     ) -> dict[uuid.UUID, ItemAnswers]:
-        """Return what is said of items whose answers are all counted."""
+        """Return what is said of items whose answers are all counted; ``kept`` are still there."""
         counted = await to_thread.run_sync(
             lambda: {item_id: tally.count() for item_id, tally in tallies.items()}
         )
         named = await self._relation_names(
+            run_id,
             {
                 (key, (tallies[item_id].slot_of(relation.answer), relation.entry))
                 for item_id, outputs in counted.items()
                 for key, output in outputs.items()
                 for relation in output.relations
-            }
+            },
+            kept,
         )
         found = {}
         for item_id, outputs in counted.items():
@@ -339,12 +383,16 @@ class ReviewAnswerReader:
         return found
 
     async def _relation_names(
-        self, places: Collection[tuple[str, _Place]]
+        self,
+        run_id: uuid.UUID,
+        places: Collection[tuple[str, _Place]],
+        kept: Mapping[uuid.UUID, StoredAnswer],
     ) -> Mapping[tuple[str, _Place], str]:
-        """Return what the relations at these places are called, by reading those answers again.
+        """Return what the relations at these places are called.
 
         Only their digests were kept while counting, because there is no limit to how many kinds
-        there are; those that are listed are few.
+        there are. Those that are listed are few, and an answer that was not kept is read again
+        for them.
         """
         wanted: defaultdict[uuid.UUID, list[tuple[str, int]]] = defaultdict(list)
         for key, (slot_id, entry) in places:
@@ -358,7 +406,11 @@ class ReviewAnswerReader:
                     relation = outputs[key]["value"]["triples"][entry]
                     found[key, (answer.slot_id, entry)] = relation_name(relation)
 
-        if wanted:
-            async for answers in self._answers.submitted_answers(wanted):
-                await to_thread.run_sync(partial(add, answers))
+        await to_thread.run_sync(partial(add, [kept[slot] for slot in wanted if slot in kept]))
+        if again := [slot for slot in wanted if slot not in kept]:
+            async with aclosing(
+                _in_batches(self._answers.submitted_answers(run_id, again), None)
+            ) as batches:
+                async for answers in batches:
+                    await to_thread.run_sync(partial(add, answers))
         return found

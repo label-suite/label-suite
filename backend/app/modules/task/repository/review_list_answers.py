@@ -7,13 +7,15 @@ takes longer in a larger run.
 """
 
 import uuid
-from collections.abc import AsyncGenerator, Collection, Sequence
+from collections.abc import AsyncGenerator, Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from itertools import batched
+from typing import Any
 
-from sqlalchemy import Text, cast, select
+from sqlalchemy import ColumnElement, Select, Text, case, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.modules.task.models import (
     AnnotationRecord,
@@ -21,13 +23,17 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskMembership,
 )
-from app.modules.task.repository.review_viewers import listed_slots, of_submission
+from app.modules.task.repository.review_viewers import of_submission
+from app.modules.task.repository.search_texts import is_sqlite
 
 __all__ = ["ReviewListAnswerRepository", "StoredAnswer", "SubmittedSlot"]
 
-_SLOTS_PER_STATEMENT = 1_000
-_ANSWERS_AT_ONCE = 4
-"""How many answers are held as text at a time; one takes up to 5 MiB."""
+_ANSWERS_AT_ONCE = 16
+_SHORT = 1 << 16
+"""The most characters an answer may have to be sent together with others."""
+_SHORT_STORED = 1 << 16
+"""The most bytes it may take in PostgreSQL's table, where it is compressed. Whatever takes more is
+long, which is known without unpacking it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +64,11 @@ class StoredAnswer:
 
     slot_id: uuid.UUID
     text: str = field(repr=False)
+
+    @property
+    def size(self) -> int:
+        """How many bytes it takes in UTF-8."""
+        return len(self.text) if self.text.isascii() else len(self.text.encode())
 
 
 class ReviewListAnswerRepository:
@@ -110,47 +121,65 @@ class ReviewListAnswerRepository:
         ]
 
     async def submitted_answers(
-        self, slot_ids: Collection[uuid.UUID]
-    ) -> AsyncGenerator[Sequence[StoredAnswer]]:
-        """Yield the submitted answers of some slots, a few at a time and in the order of the list.
+        self, run_id: uuid.UUID, slot_ids: Collection[uuid.UUID]
+    ) -> AsyncGenerator[StoredAnswer]:
+        """Yield the submitted answers of some slots one by one, in the order they are given.
 
-        They are sent as they are asked for, so whoever stops early has not read the rest.
+        Whoever stops early has not got the rest: a statement sends some short answers, or a long
+        one alone when it is its turn. A cursor would not do, because the driver's adapter asks it
+        for 50 rows at a time, which is 250 MiB of the longest answers.
 
         Args:
-            slot_ids: The slots. One that nobody submitted or that was excluded is left out.
+            run_id: The run.
+            slot_ids: The slots, in the order of the list. One that nobody submitted or that was
+                excluded is left out.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        slot = TaskAnnotationAssignment
-        for some in batched(slot_ids, _SLOTS_PER_STATEMENT):
-            # Put in order before any answer is looked up: sorting them would hold them all. The
-            # limit says nothing more, but it keeps both databases from turning that around.
-            listed = (
-                listed_slots()
-                .add_columns(slot.task_run_id.label("run_id"))
-                .where(slot.id.in_(some))
-                .order_by("place", slot.slot_no)
-                .limit(len(some))
-                .subquery("listed")
-            )
-            answer = (
-                select(cast(AnnotationRecord.answer_payload, Text))
-                .where(
-                    AnnotationRecord.run_id == listed.c.run_id,
-                    AnnotationRecord.assignment_id == listed.c.id,
-                    AnnotationRecord.status == "submitted",
-                    # As in ``review_units``: SQLite needs it to use the index.
-                    AnnotationRecord.status != "abandoned",
-                )
-                .correlate(listed)
-                .scalar_subquery()
-            )
-            found = await self._session.stream(
-                select(listed.c.id, answer).execution_options(yield_per=_ANSWERS_AT_ONCE)
-            )
-            try:
-                async for rows in found.partitions():
-                    yield [StoredAnswer(slot_id, text) for slot_id, text in rows if text]
-            finally:
-                await found.close()
+        for some in batched(slot_ids, _ANSWERS_AT_ONCE):
+            sent = await self._short_ones(run_id, some)
+            for slot_id in some:
+                if slot_id not in sent:
+                    continue
+                text = sent.pop(slot_id)
+                if text is None:
+                    text = await self._session.scalar(
+                        _answers(run_id, [slot_id], _text_of(AnnotationRecord.answer_payload))
+                    )
+                if text is not None:
+                    yield StoredAnswer(slot_id, text)
+
+    async def _short_ones(
+        self, run_id: uuid.UUID, slot_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, str | None]:
+        """Return the answers of some slots; one that is long has ``NULL`` in its place."""
+        payload = AnnotationRecord.answer_payload
+        text = _text_of(payload)
+        is_short: ColumnElement[bool] = func.length(text) <= _SHORT
+        if not is_sqlite(self._session):
+            # One after the other: the second is not looked at when the first says no.
+            fits = func.pg_column_size(payload) <= _SHORT_STORED
+            is_short = case((fits, is_short), else_=False)
+        found = await self._session.execute(
+            _answers(run_id, slot_ids, AnnotationRecord.assignment_id, case((is_short, text)))
+        )
+        return {slot_id: answer for slot_id, answer in found}
+
+
+def _text_of(payload: InstrumentedAttribute[dict[str, Any]]) -> ColumnElement[str]:
+    return cast(payload, Text)
+
+
+def _answers(run_id: uuid.UUID, slot_ids: Collection[uuid.UUID], *columns: Any) -> Select[Any]:
+    """Return the statement of the submitted records of some slots, which were not excluded."""
+    slot_id = AnnotationRecord.assignment_id
+    is_excluded = exists().where(TaskAnnotationExclusion.assignment_id == slot_id)
+    return select(*columns).where(
+        slot_id.in_(slot_ids),
+        AnnotationRecord.run_id == run_id,
+        AnnotationRecord.status == "submitted",
+        # As in ``review_units``: SQLite needs it to use the index.
+        AnnotationRecord.status != "abandoned",
+        ~is_excluded,
+    )
