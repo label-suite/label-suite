@@ -78,6 +78,13 @@
       }
     });
 
+    all(preview, 'input[type="range"], input[type="number"]').forEach(function (engineInput) {
+      if (engineInput.dataset.sent !== undefined) return;
+      /* 換成一份沒有引擎按鍵處理的，方向鍵才不會改到值。 */
+      var input = engineInput.cloneNode(true);
+      input.dataset.sent = input.value;
+      engineInput.replaceWith(input);
+    });
     /* 停用的滑桿會被瀏覽器畫成灰色，所以只是不能動。 */
     all(preview, 'input[type="range"]').forEach(function (slider) {
       slider.setAttribute('aria-disabled', 'true');
@@ -116,12 +123,15 @@
     watching.observe(preview, { childList: true, subtree: true });
   }
 
+  /* 只擋會改到作答的；按鍵照常往上傳，工作區的快捷鍵（儲存、送出、換筆）在文字框裡也要有作用。 */
   function refuse(event) {
     if (!isOn || !event.target.closest || event.target.closest(STILL_USABLE)) return;
+    /* 滑桿沒有唯讀，用鍵盤還是會動，所以放回原來的值。 */
+    if (event.target.type === 'range') event.target.value = event.target.dataset.sent;
     event.stopPropagation();
   }
   var preview = document.getElementById('annotationPreview');
-  ['mouseup', 'click', 'input', 'change', 'keydown'].forEach(function (name) { preview.addEventListener(name, refuse, true); });
+  ['mouseup', 'click', 'input', 'change'].forEach(function (name) { preview.addEventListener(name, refuse, true); });
 
   window.LabelSuiteWorkspaceReadOnly = { set: set, isOn: function () { return isOn; } };
 })();

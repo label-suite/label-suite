@@ -2105,13 +2105,18 @@
     showToast(function () { return lostInput ? t('annotatorLockNotStored').replace('{refused}', t(key)) : t(key); }, isReview ? 'warning' : 'info');
   }
 
-  /* 開啟之後有沒有改過這一筆。圈選到一半的範圍不算作答。 */
+  /* 開啟之後有沒有改過這一筆。只比答案、「無法判定」與它的理由；選單開著、搜尋的字、圈選到一半的範圍都不算作答。 */
   var openedAnswer = '';
   var unsavedSamples = {};
   function answerText() {
     var payload = collectAnswerPayload();
-    delete payload.timing;
-    return JSON.stringify(payload, function (key, value) { return key === 'pendingSelection' ? undefined : value; });
+    return JSON.stringify(state.selectedOutputTypes.map(function (outKey) {
+      return [
+        window.LabelSuiteAnnotationWorkspaceData.convertSubmissionAnswer(outKey, payload),
+        !!payload.previewBypass[outKey],
+        payload.bypassReasons[outKey] || '',
+      ];
+    }));
   }
   function hasUnsavedAnswer() {
     return unsavedSamples[unitKey(currentSampleId)] === true || answerText() !== openedAnswer;
@@ -2139,7 +2144,6 @@
       restoreSample(currentSampleId);
       delete unsavedSamples[unitKey(currentSampleId)];
       clearUnsaved();
-      hasUnsavedChanges = Object.keys(unsavedSamples).length > 0;
     }
     renderWorkspace();
     if (reason !== 'round_closed') {
@@ -2574,8 +2578,9 @@
     currentSampleDirty = true;
     renderAutosaveStatus();
   }
+  /* 這一筆沒有未儲存的了；別筆還留著沒存的，離開時照樣要問。 */
   function clearUnsaved() {
-    hasUnsavedChanges = false;
+    hasUnsavedChanges = Object.keys(unsavedSamples).length > 0;
     currentSampleDirty = false;
   }
   var workColumn = document.querySelector('.col-content');
