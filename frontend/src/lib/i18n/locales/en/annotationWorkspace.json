@@ -316,6 +316,18 @@
       "reviewer": "Reviewed B ({{decision}})",
       "then": "then ",
       "colon": ": "
+    },
+    "own": {
+      "title": "You already submitted a decision on this unit",
+      "note": "Your review has items that were modified, could not be adjudicated, or changed, so this unit is now disputed. The decisions and corrections below are what you submitted, shown read-only.",
+      "decision": "Your decision:",
+      "opened": " (Corrected value: ",
+      "closed": ")",
+      "value": "Corrected value: ",
+      "reason": "Reason (optional):",
+      "noReason": "No reason given",
+      "change": "Edit my decision",
+      "cancel": "Cancel, keep original decision"
     }
   }
 }

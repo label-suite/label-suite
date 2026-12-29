@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 
 import { OVERLAY, isComposing } from "../use-sample-shortcuts";
 import { allAre, pressAll, type Decision } from "./review-decisions";
+import { canDecide } from "./review-snapshot";
 import { changeDecisions, getReview, isSendingReview } from "./unsaved-reviews";
 
 const KEYS: Readonly<Record<string, Decision>> = { a: "accept", b: "bypass" };
@@ -45,7 +46,7 @@ export function useDecisionShortcuts(
       if (event.target instanceof Element && event.target.closest(TYPING) !== null) return;
       if (document.querySelector(OVERLAY) !== null) return;
       const review = getReview(key);
-      if (review?.unit.branch !== "reviewable" || isSendingReview(key)) return;
+      if (review === null || !canDecide(review) || isSendingReview(key)) return;
       event.preventDefault();
       const outputs = review.outputTypes.map((output) => output.key);
       const isTakenBack = allAre(review.decisions, outputs, decision);

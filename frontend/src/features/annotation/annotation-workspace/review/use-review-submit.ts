@@ -23,8 +23,8 @@ import { blockOf, reviewOutcome, type ReviewBlock, type ReviewProblem } from "./
 import { showReviewed } from "./review-cache";
 import type { DraftOutcomes } from "./review-model";
 import type { UnitReading } from "./review-reads";
-import type { KeptReview } from "./review-snapshot";
-import { sendReview, sentOutputs, type ReviewResult } from "./send-review";
+import { canDecide, sentOutputs, type KeptReview } from "./review-snapshot";
+import { sendReview, type ReviewResult } from "./send-review";
 import { unitName } from "./unit-name";
 import { beginReview, discardReview, endReview, getReview } from "./unsaved-reviews";
 import { useReview } from "./use-review";
@@ -165,7 +165,7 @@ export function useReviewSubmit(
   const client = useQueryClient();
   const { t } = useTranslation("annotationWorkspace");
   const review = useReview(key);
-  useLeadTime(isOpen && review?.unit.branch === "reviewable" ? review.clock : null);
+  useLeadTime(isOpen && review !== null && canDecide(review) ? review.clock : null);
 
   const latest = useRef({ ...options, t });
   latest.current = { ...options, t };

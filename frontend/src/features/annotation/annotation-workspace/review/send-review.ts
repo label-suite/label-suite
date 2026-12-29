@@ -14,11 +14,10 @@ import type { ReviewSubmissionData } from "@/api/generated/label-suite.schemas";
 import { NEVER_GIVEN_UP, guardedRead } from "../../guarded-read";
 import { failureOf } from "../../read-failure";
 import type { WorkspaceScope } from "../annotation-workspace-cache";
-import type { ReviewProblem, ReviewProblemCode, SentReviewOutput } from "./review-check";
-import { NO_DECISION, takesReason } from "./review-decisions";
+import type { ReviewProblem, ReviewProblemCode } from "./review-check";
 import { readUnit, type UnitReading } from "./review-reads";
 import { OWN_ITEM_PENDING } from "./review-screen";
-import type { KeptReview } from "./review-snapshot";
+import { sentOutputs, type KeptReview } from "./review-snapshot";
 
 /** A refusal that says what is wrong with one word. */
 type ReviewRefusal =
@@ -87,17 +86,6 @@ function resultOf(error: unknown): ReviewResult {
 
 function isConflict(error: unknown): boolean {
   return isApiError(error) && error.kind === "http" && error.code === "REVIEW_SUBMISSION_CONFLICT";
-}
-
-/**
- * The review as it is on the screen: every output type with its answer, also
- * one nobody changed, and a reason only where its field can be seen.
- */
-export function sentOutputs({ content, decisions }: KeptReview): SentReviewOutput[] {
-  return content.map((answer) => {
-    const { decision, reason } = decisions[answer.outputType] ?? NO_DECISION;
-    return { ...answer, decision, reason: takesReason(decision) ? reason : "" };
-  });
 }
 
 /**

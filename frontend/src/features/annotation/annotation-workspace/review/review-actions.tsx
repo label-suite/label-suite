@@ -5,7 +5,7 @@ import type { AnnotationRunType } from "@/lib/annotation-address";
 
 import { ActionRow } from "../submission/action-row";
 import { consequenceOf } from "./review-check";
-import type { KeptReview } from "./review-snapshot";
+import { canDecide, type KeptReview } from "./review-snapshot";
 import { useIsSending, useReview } from "./use-review";
 
 /** Props of {@link ReviewActions}. */
@@ -44,7 +44,7 @@ export function ReviewActions(props: ReviewActionsProps) {
   const review = useReview(key);
   const consequence = useConsequence(review, runType);
   const isSending = useIsSending(key);
-  if (review?.unit.branch !== "reviewable") return null;
+  if (review === null || !canDecide(review)) return null;
   const { trouble } = review;
   const note =
     trouble === null

@@ -20,6 +20,8 @@ import type { Decisions } from "./review-decisions";
 import {
   begin,
   bodyOf,
+  canDecide,
+  changingOwn,
   isLosable,
   isMarked,
   isUnsaved,
@@ -126,7 +128,7 @@ export function refreshReview(key: string, unit: ReviewWorkspaceUnitContentData)
 /** Changes what one that can be decided holds; while it is being sent, nothing does. */
 function change(key: string, by: (review: KeptReview) => KeptReview): void {
   const review = getReview(key);
-  if (review?.unit.branch !== "reviewable" || sending.has(key)) return;
+  if (review === null || !canDecide(review) || sending.has(key)) return;
   const next = by(review);
   if (next !== review) put(key, next);
 }
@@ -160,6 +162,19 @@ export function changeCorrection(
   return lost;
 }
 
+/** He changes the review he sent of the unit. Nothing of it is saved until he sends it. */
+export function changeOwnReview(key: string): void {
+  const review = getReview(key);
+  if (review !== null) put(key, changingOwn(review));
+}
+
+/** He keeps the review he sent after all: what he changed of it goes, and nothing is written. */
+export function keepOwnReview(key: string): void {
+  const review = getReview(key);
+  if (review === null || review.changing === null || sending.has(key)) return;
+  put(key, begin(review).review);
+}
+
 /**
  * The review of a unit goes out now: until {@link endReview} nothing of it can
  * be changed, no draft of it is saved, and it is not sent a second time.
@@ -168,7 +183,7 @@ export function changeCorrection(
  */
 export function beginReview(key: string): KeptReview | null {
   const review = getReview(key);
-  if (review?.unit.branch !== "reviewable" || sending.has(key)) return null;
+  if (review === null || !canDecide(review) || sending.has(key)) return null;
   sending.add(key);
   emit(reviews);
   return review;
