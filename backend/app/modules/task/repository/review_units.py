@@ -15,7 +15,18 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
-from sqlalchemy import ColumnElement, CursorResult, Select, case, func, select, update
+from sqlalchemy import (
+    ColumnElement,
+    CursorResult,
+    Join,
+    Select,
+    Subquery,
+    case,
+    func,
+    join,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -42,6 +53,8 @@ __all__ = [
     "ReviewUnitRow",
     "ReviewUnitState",
     "UnitStateCounts",
+    "beside_exclusions",
+    "has_no_exclusion",
     "in_state",
     "not_excluded",
     "review_units",
@@ -167,17 +180,44 @@ def in_state(state: ReviewUnitState) -> ColumnElement[bool]:
     return _state(AnnotationReviewUnit) == state
 
 
-def not_excluded() -> ColumnElement[bool]:
-    """Return the condition that a unit was not excluded, for a statement about units.
+def has_no_exclusion(slot_id: ColumnElement[uuid.UUID]) -> ColumnElement[bool]:
+    """Return the condition that a slot was not excluded, looked up for each row it is asked for.
 
-    The exclusion is counted for each unit, by the key of its slot. ``NOT EXISTS`` says the same,
-    but PostgreSQL may make a join of it and read the exclusions of every task.
+    It asks the index for the first exclusion at or after the slot and compares the two, which is
+    one row whatever the table holds. Asked for equality or as ``NOT EXISTS``, PostgreSQL may read
+    all exclusions again for every row, because it takes the rows for few or the table is small.
+    Whoever counts a whole run goes by ``beside_exclusions`` instead.
+
+    Args:
+        slot_id: The slot's id in the enclosing query.
     """
-    unit = AnnotationReviewUnit
-    excluded = select(func.count()).where(
-        TaskAnnotationExclusion.assignment_id == unit.assignment_id
+    excluded = TaskAnnotationExclusion.assignment_id
+    first = select(excluded).where(excluded >= slot_id).order_by(excluded).limit(1)
+    found = first.correlate_except(TaskAnnotationExclusion).scalar_subquery()
+    return found.is_distinct_from(slot_id)
+
+
+def not_excluded() -> ColumnElement[bool]:
+    """Return the condition that a unit was not excluded, for a statement about some units."""
+    return has_no_exclusion(AnnotationReviewUnit.assignment_id.expression)
+
+
+def beside_exclusions(rows: Subquery, slot_id: ColumnElement[uuid.UUID]) -> Join:
+    """Return the slots or units of a run with their exclusions, for a statement that counts them.
+
+    It is a full join on purpose. PostgreSQL does one by hash or by merging and never as a loop, so
+    it goes through both sides once, whatever it takes their sizes for. That includes the
+    exclusions of other tasks, which have nothing to tell a run by. They come with nothing on this
+    side and do not count: whoever uses it counts ``slot_id``, and says nothing of it in a
+    ``WHERE``, which would make another join of it.
+
+    Args:
+        rows: The slots or units.
+        slot_id: The slot's id among their columns.
+    """
+    return join(
+        rows, TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot_id, full=True
     )
-    return excluded.correlate(unit).scalar_subquery() == 0
 
 
 def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewUnitState]:
@@ -299,17 +339,21 @@ class ReviewUnitRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         unit = AnnotationReviewUnit
-        state = _state(unit).label("state")
         if not run_ids:
             return {}
+        of_runs = select(unit).where(unit.run_id.in_(run_ids)).subquery("units")
+        each = aliased(unit, of_runs)
+        state = _state(each).label("state")
+        left = case((TaskAnnotationExclusion.id.is_(None), each.assignment_id))
         rows = await self._session.execute(
-            select(unit.run_id, state, func.count())
-            .where(unit.run_id.in_(run_ids), not_excluded())
-            .group_by(unit.run_id, state)
+            select(each.run_id, state, func.count(left))
+            .select_from(beside_exclusions(of_runs, each.assignment_id.expression))
+            .group_by(each.run_id, state)
         )
         found: dict[uuid.UUID, dict[str, int]] = {run_id: {} for run_id in run_ids}
         for run_id, name, count in rows:
-            found[run_id][name] = count
+            if run_id is not None:
+                found[run_id][name] = count
         return {
             run_id: UnitStateCounts(
                 pending=counts.get("pending", 0),

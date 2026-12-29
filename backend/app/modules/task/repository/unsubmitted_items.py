@@ -3,16 +3,16 @@
 An item is one of them while none of the slots that still count has a review unit, which there is
 exactly for a submitted slot. An item all of whose slots were excluded is not.
 
-How many there are is a difference of three counts, each of which goes through the run once: right
+How many there are is a difference: the items with a slot that counts, less those with a unit that
+does. Each number goes through the run once and through the exclusions of every task once: right
 after a publication nearly every item is one, and to ask each of them would take longest then. The
-exclusions are only ever looked up by the key of a slot. Their table has those of every task and
-nothing to tell a run by, so nothing starts from it or joins it.
+page does ask item by item, and looks up one row for each slot.
 """
 
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, case, func, select
+from sqlalchemy import ColumnElement, ScalarSelect, Select, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
@@ -22,7 +22,7 @@ from app.modules.task.models import (
     TaskRun,
     TaskRunItem,
 )
-from app.modules.task.repository.review_units import not_excluded
+from app.modules.task.repository.review_units import beside_exclusions, has_no_exclusion
 
 __all__ = ["ItemCounts", "UnsubmittedItem", "UnsubmittedItemRepository"]
 
@@ -50,34 +50,54 @@ class UnsubmittedItem:
     slot_id: uuid.UUID
 
 
-def _still_counts() -> ColumnElement[bool]:
-    """Return whether a slot was not excluded, for a statement about slots."""
-    slot = TaskAnnotationAssignment
-    excluded = select(func.count()).where(TaskAnnotationExclusion.assignment_id == slot.id)
-    return excluded.correlate(slot).scalar_subquery() == 0
+def _items_of(rows: Select[uuid.UUID, uuid.UUID]) -> ScalarSelect[int]:
+    """Return how many items some slots or units are of that were not excluded.
+
+    Args:
+        rows: The slot's id and the item of each.
+    """
+    each = rows.subquery("each")
+    slot_id, item_id = each.c
+    counts = case((TaskAnnotationExclusion.id.is_(None), slot_id))
+    items = (
+        select(item_id)
+        .select_from(beside_exclusions(each, slot_id))
+        .group_by(item_id)
+        .having(func.count(counts) > 0)
+    )
+    return select(func.count()).select_from(items.subquery("items")).scalar_subquery()
+
+
+def _first_slot(run_id: uuid.UUID, *conditions: ColumnElement[bool]) -> ScalarSelect[int]:
+    """Return a slot of a listed item that counts and meets the conditions, ``NULL`` without one.
+
+    For a statement about ``TaskRunItem``. The slots are found by the whole key and it stops at the
+    first, so an item that was submitted costs one of its slots and not all of them.
+    """
+    slot, listed = TaskAnnotationAssignment, TaskRunItem
+    return (
+        select(slot.slot_no)
+        .where(
+            slot.task_run_id == run_id,
+            slot.dataset_item_id == listed.dataset_item_id,
+            *conditions,
+            has_no_exclusion(slot.id.expression),
+        )
+        .limit(1)
+        .correlate(listed)
+        .scalar_subquery()
+    )
 
 
 def _is_unsubmitted(run_id: uuid.UUID) -> ColumnElement[bool]:
     """Return whether nobody submitted a listed item, for a statement about ``TaskRunItem``.
 
-    Its slots are found by the whole key and their units by theirs. The units have no index that
-    begins with the run and the item, so they are not asked for by the item. The minimum is
-    ``NULL`` for an item without a slot that counts, and such an item is none of these.
+    The units have no index that begins with the run and the item, so they are asked for by slot.
     """
-    slot, unit, listed = TaskAnnotationAssignment, AnnotationReviewUnit, TaskRunItem
+    slot, unit = TaskAnnotationAssignment, AnnotationReviewUnit
     units = select(func.count()).where(unit.assignment_id == slot.id).correlate(slot)
-    is_open = case((units.scalar_subquery() == 0, 1), else_=0)
-    return (
-        select(func.min(is_open))
-        .where(
-            slot.task_run_id == run_id,
-            slot.dataset_item_id == listed.dataset_item_id,
-            _still_counts(),
-        )
-        .correlate(listed)
-        .scalar_subquery()
-        == 1
-    )
+    submitted = _first_slot(run_id, units.scalar_subquery() > 0)
+    return and_(submitted.is_(None), _first_slot(run_id).is_not(None))
 
 
 class UnsubmittedItemRepository:
@@ -98,26 +118,16 @@ class UnsubmittedItemRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         slot, unit = TaskAnnotationAssignment, AnnotationReviewUnit
-        begun = (
-            select(unit.dataset_item_id).where(unit.run_id == run_id, not_excluded()).distinct()
-        ).subquery("begun")
-        gone = (
-            select(slot.dataset_item_id)
-            .where(slot.task_run_id == run_id)
-            .group_by(slot.dataset_item_id)
-            .having(func.sum(case((_still_counts(), 1), else_=0)) == 0)
-        ).subquery("gone")
-        row = (
+        slots = select(slot.id, slot.dataset_item_id).where(slot.task_run_id == run_id)
+        units = select(unit.assignment_id, unit.dataset_item_id).where(unit.run_id == run_id)
+        items, left, submitted = (
             await self._session.execute(
-                select(
-                    TaskRun.item_count,
-                    select(func.count()).select_from(begun).scalar_subquery(),
-                    select(func.count()).select_from(gone).scalar_subquery(),
-                ).where(TaskRun.id == run_id)
+                select(TaskRun.item_count, _items_of(slots), _items_of(units)).where(
+                    TaskRun.id == run_id
+                )
             )
         ).one()
-        items, submitted, excluded = row
-        return ItemCounts(items, items - (submitted or 0) - (excluded or 0))
+        return ItemCounts(items, left - submitted)
 
     async def page(self, run_id: uuid.UUID, limit: int, offset: int) -> list[UnsubmittedItem]:
         """Return one page of the items nobody has submitted yet, in list order.

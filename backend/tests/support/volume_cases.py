@@ -90,5 +90,8 @@ CASES = {
     "summary-elsewhere": Case(
         tasks=1, items=200_000, per_item=1, reviewers=10, open_items=20, elsewhere=600_000
     ),
+    "summary-trial-few": Case(
+        tasks=1, items=200_000, per_item=3, reviewers=10, open_items=20, elsewhere=300
+    ),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

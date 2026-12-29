@@ -18,10 +18,11 @@
 // The "summary-" cases read what a reviewer is told of the whole task (reviewer-list-summary, "花多
 // 少"): right after a publication, with twenty items left and once everything is settled, for the
 // official run and for a dry run of 600,000 slots, and with very many excluded slots in this run or
-// in another task. Nobody works on those any more; "worked" has statistics and nothing else. A run
-// that was just published has to keep the limit without statistics as well. The later moments have
-// to keep it with them: autovacuum, which is off only here, has normally counted before hundreds of
-// thousands of rows are there, though PostgreSQL promises no time for it. How long they take without
+// in another task, or with three hundred: PostgreSQL would rather read so small a table whole.
+// Nobody works on those any more; "worked" has statistics and nothing else. A run that was just
+// published has to keep the limit without statistics as well. The later moments have to keep it
+// with them: autovacuum, which is off only here, has normally counted before hundreds of thousands
+// of rows are there, though PostgreSQL promises no time for it. How long they take without
 // is printed as a NOTE, because it is a known limit.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
@@ -474,6 +475,7 @@ const AS_LOADED = new Set([
   "summary-trial-done",
   "summary-excluded",
   "summary-elsewhere",
+  "summary-trial-few",
 ]);
 
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
@@ -529,6 +531,7 @@ export const CASES = {
     const units = MINE - LEFT;
     return readsOfASummary("official_run", { units, pending: units, open: LEFT, next: units / 10 });
   },
+  "summary-trial-few": OF_A_DRY_RUN.late,
 };
 
 /**

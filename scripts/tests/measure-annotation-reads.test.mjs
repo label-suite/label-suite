@@ -733,6 +733,7 @@ describe("what a reviewer is told of a whole task", () => {
       "summary-trial-done",
       "summary-excluded",
       "summary-elsewhere",
+      "summary-trial-few",
     ]);
     for (const amount of [
       "per_item=1, reviewers=10, open_items=200_000",
@@ -743,6 +744,7 @@ describe("what a reviewer is told of a whole task", () => {
       "per_item=3, reviewers=10, settled=600_000",
       "open_items=20, excluded=100_000",
       "open_items=20, elsewhere=600_000",
+      "open_items=20, elsewhere=300",
     ])
       assert.ok(AMOUNTS.includes(amount), amount);
   });
@@ -762,7 +764,13 @@ describe("what a reviewer is told of a whole task", () => {
     assert.deepEqual([first.name, first.fresh], ["summary of a new process", true]);
   });
 
-  const LATER = ["summary-late", "summary-done", "summary-trial-late", "summary-trial-done"];
+  const LATER = [
+    "summary-late",
+    "summary-done",
+    "summary-trial-late",
+    "summary-trial-done",
+    "summary-trial-few",
+  ];
   const slowNew =
     (name, change = { seconds: 7.27 }) =>
     (measured) =>
@@ -814,6 +822,7 @@ describe("what a reviewer is told of a whole task", () => {
       "600000/0/0/true",
       "99980/99980/20/false",
       "199980/199980/20/false",
+      "599940/599940/20/false",
     ]);
     assert.deepEqual(
       problems("lite", (measured) => {
