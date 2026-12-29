@@ -533,7 +533,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 10. 存檔時「審核員**扣掉**仲裁者」**也至少要留一人**，否則整筆擋下來並顯示「請至少保留一位未被指定為仲裁者的審核員」
 11. 第 10 條是比**人的集合差**，不是比兩份清單的長度
 12. 仲裁者**可以留空**，不擋存檔
-13. 編輯區要寫清楚兩件事：被指定為:ref[仲裁者]{id="term.arbiter"}的人**保留處理仲裁、不再收到新的審核工作**；仲裁另外受<mark>「不能裁自己標記過或審過的那一單位」</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>限制<mark>。同一個人在一個任務裡可以同時是標記員與審核員，所以仲裁者也可能是標記員</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>
+13. 編輯區要寫清楚兩件事：被指定為:ref[仲裁者]{id="term.arbiter"}的人**保留處理仲裁、不再收到新的審核工作**；仲裁另外受<mark>「不能裁自己標記過或審過的那一單位」</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>限制<mark>。同一個人在一個任務裡可以同時是標記員與審核員，所以仲裁者也可能是標記員。全文是 `被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己標記過或審過的那一單位。可留空，留空時由專案負責人裁定爭議。`（英文 `Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they annotated or reviewed. Leave empty to have the project leader rule on disputes.`）</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>
 14. 系統**不會**因為某個審核員剛好是那一筆的標記員，就把他從審核派工裡排除
 15. 原本的四個欄位（每筆資料審核員數、審核指派方式、一致即定案、第三人仲裁）**都不再出現**
 16. 已勾選的審核員被停用或移除時，系統**自動把他移出**審核員與仲裁者兩份名單；被停用的人重新啟用時**自動恢復停用前的勾選**，被移除的人不恢復。任務離開草稿之後也一樣（[§已確認決議](#已確認決議) Q73）
@@ -904,7 +904,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 1. 這個通道**只在任務沒有任何啟用中的仲裁者時**對專案負責人開放（[§已確認決議](#已確認決議) Q46）；<mark>**啟用中的仲裁者全都標記過或審過某一個審核單位時，那一個單位也開放**</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>（[§已確認決議](#已確認決議) Q95<mark>；標記員也不能仲裁見[規格 04-01 §已確認決議](../04-annotation/01-annotation-list.mdx#已確認決議) Q70</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>），標示用第 9 條的第二句<mark>。平台帳號已停用或刪除的仲裁者**不算啟用中**，和審核指派相同（[§已確認決議](#已確認決議) Q112、Q131）</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>
 2. 名冊裡<mark>**還有啟用中、而且沒有標記過也沒有審過那個單位的仲裁者**</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>時**不提供這個通道**；那種情況的爭議仍由有仲裁資格的人依非當事人條件處理，專案負責人**不得藉這一條繞過仲裁者**
-3. 裁定選項**與仲裁者完全相同**：採標記員答案、採審核員答案、兩者皆非
+3. 裁定選項**與仲裁者完全相同**：採標記員答案、採審核員答案、兩者皆非<mark>；選定的各項合起來不符合作答規則時同樣擋下，查什麼與字面都照[規格 04-02 §仲裁版面：仲裁者選邊，不重新標記](../04-annotation/02-annotation-workspace.mdx#仲裁版面仲裁者選邊不重新標記)第 19 條</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>
 4. 裁定為「兩者皆非」時，該項**依既有規則落入[§最終例外池](#最終例外池)**由專案負責人逐筆收尾；**不因為裁定者本身就是專案負責人而跳過例外池**
 5. 試標的例外池收尾**不提供自填答案**，那個動作只適用正式標記
 6. 裁定要記下**裁定者帳號、裁定時間與理由**
@@ -1338,6 +1338,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 最終例外池待處置為 0 就把區塊隱藏 | 不允許——要顯示空狀態，它是結案閘門唯一可稽核的呈現點 |
 | 非專案負責人要看最終例外池 | 看不到；直連進入導回概覽並提示無權限 |
 | 任務還有啟用中、而且沒有<mark>標記過也沒有</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>審過那個單位的仲裁者，而專案負責人要自己裁定 | 不提供這個通道（判定看的是**有沒有啟用中的仲裁者**可以仲裁那個單位，不是名冊空不空） |
+| <mark>負責人裁定選定的各項合起來不符合作答規則</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> | <mark>擋下並指名是哪幾項，不寫入任何狀態；和仲裁者相同</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> |
 | 負責人裁定「兩者皆非」而沒填理由 | **不得**讓「確認裁定」停用、**不得**阻擋送出；**兩層都要放行**——畫面的確認鈕與送出端的有效性條件 |
 | 負責人裁定被呈現成一般的仲裁者裁定 | 不允許——畫面與匯出都要標明「負責人裁定（無指定仲裁者）」或<mark>「負責人裁定（仲裁者都標記過或審過這個單位）」</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> |
 | 負責人裁定時看到還沒提交的審核判斷 | 不允許——盲審隔離不因這一條放寬 |
@@ -1594,7 +1595,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S141 | 仲裁者留空不擋存檔 | 審核員至少一位、仲裁者一個都沒勾 | 按「儲存」 | 存得起來，仲裁者那一列顯示「未指定仲裁者」 |
 | 03-03-S142 | 仲裁者人選限審核員 | 專案負責人在「審核設定」編輯狀態 | 查看仲裁者清單的人選 | 只有已被勾為審核員的人；沒被勾的人不在清單裡 |
 | 03-03-S143 | 取消審核員會連帶取消仲裁者 | 某個人同時被勾為審核員與仲裁者 | 取消他的審核員勾選 | 他的仲裁者勾選一起被取消，並在存檔前提示 |
-| 03-03-S144 | 編輯區講明仲裁者不接新審核 | 專案負責人在「審核設定」編輯狀態 | 閱讀說明文字 | 寫明被指定為仲裁者的人保留處理仲裁、不再收到新的審核工作，而且仲裁另外受<mark>「不能裁自己標記過或審過的那一單位」</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>限制 |
+| 03-03-S144 | 編輯區講明仲裁者不接新審核 | 專案負責人在「審核設定」編輯狀態<mark>。介面語言分中文與英文</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> | 閱讀<mark>仲裁者清單的</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup>說明文字 | <mark>中文是 `被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己標記過或審過的那一單位。可留空，留空時由專案負責人裁定爭議。`，英文是 `Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they annotated or reviewed. Leave empty to have the project leader rule on disputes.`</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> |
 | 03-03-S145 | 原本的四個審核欄位不再出現 | 使用者在「審核設定」 | 查看檢視與編輯狀態 | 都沒有每筆資料審核員數、審核指派方式、一致即定案、第三人仲裁這四個欄位 |
 | 03-03-S146 | 設定分頁不動成員 | 專案負責人在設定分頁 | 找成員異動的入口 | 設定分頁沒有；成員異動只在「成員管理」 |
 | 03-03-S147 | 設定檔少了某個輸出類型就不通過 | 專案負責人在「標記設定」編輯狀態，任務選了兩個輸出類型 | 在設定檔文字區貼上只含其中一個輸出類型的合法內容並按「套用」後儲存 | 不通過、不得送出 |
@@ -1944,6 +1945,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S508 | 正式標記中已滿足的條件不寫已完成 | 任務在正式標記中，結案條件都滿足，品質指標也已就緒。介面語言分中文與英文 | 專案負責人查看「下一步」卡片 | 五列都是「已滿足」（英文 `Met`），只有條件：標註全部送出、審核單位全部定稿、爭議都已仲裁、最終例外池已處置、品質指標就緒；都沒有目前值，也沒有「已完成」或 `Done`。「標記完成」可以按 |
 | 03-03-S509 | 帳號不能用的仲裁者不算啟用中 | <mark>任務唯一的仲裁者在任務裡仍是啟用，沒有標記過也沒有審過那個爭議中的單位；他的平台帳號分兩種：(1) 已停用；(2) 已刪除</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> | <mark>專案負責人查看負責人裁定</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> | <mark>兩種都可以裁定那個單位，選項與仲裁者相同</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> |
 | 03-03-S510 | 負責人裁定理由最多 500 字 | <mark>專案負責人開著一個要由他裁定的爭議項，理由欄已有 500 字。介面語言分中文與英文</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> | <mark>在理由欄繼續輸入</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> | <mark>輸入不進去，欄位下方中文是 `已達字數上限 500 字`，英文是 `You have reached the 500-character limit`</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> |
+| 03-03-S511 | 負責人裁定合起來不成立也擋下 | <mark>某單位由專案負責人裁定，實體辨識有兩個爭議項：審核員把「台北」改成「台北市」，移除與新增各是一項；任務不允許重疊標記。他對移除那一項採標記員答案、對新增那一項採審核員答案。介面語言分中文與英文</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> | <mark>按「確認裁定」</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> | <mark>被擋下，沒有寫入任何狀態，選的還在；那兩項旁邊中文是 `這幾項合起來不符合作答規則：選的範圍互相重疊。請改選其中一項。`，英文是 `These choices don't work together: the selected ranges overlap. Change one of them.`</mark><sup>[#1511](https://github.com/label-suite/label-suite/issues/1511)</sup> |
 
 ## 待釐清
 
@@ -3180,7 +3182,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1511](https://github.com/label-suite/label-suite/issues/1511) | 2026-12-29 | 頁首、§規格 › 審核設定（第 13 條）、負責人裁定（前言、第 1、2、8、9 條）、最終例外池（第 11 條）、匯出（第 44 條）、§資料欄位、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S144`、`03-03-S293`、`03-03-S385`、`03-03-S387`，後兩條改名：原為「仲裁者都審過的單位開放負責人裁定」「仲裁者都審過時的定案來源」；新增 `03-03-S509`、`03-03-S510`）、§待釐清、§已確認決議（Q95、Q97 補註）；清掉上一輪（#1454）的變更標示 | 只有審過那個單位的仲裁者不能裁；沒有寫平台帳號停用或刪除的仲裁者算不算啟用中；裁定理由沒有寫最多幾個字 | 標記過那個單位的仲裁者也不能裁，都不能裁時由專案負責人裁定，標示改成「仲裁者都標記過或審過這個單位」；帳號不能用的不算啟用中；理由最多 500 字 | **新增 Q131**（主 session 2026-12-29 依維護者的授權裁定，維護者可覆核）；字數依[規格 04-02 §已確認決議](../04-annotation/02-annotation-workspace.mdx#已確認決議) Q118；標記員不能仲裁依[規格 04-01 §已確認決議](../04-annotation/01-annotation-list.mdx#已確認決議) Q70（維護者裁定 2026-12-29） |
+| [#1511](https://github.com/label-suite/label-suite/issues/1511) | 2026-12-29 | 頁首、§規格 › 審核設定（第 13 條）、負責人裁定（前言、第 1、2、3、8、9 條）、最終例外池（第 11 條）、匯出（第 44 條）、§資料欄位、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S144`、`03-03-S293`、`03-03-S385`、`03-03-S387`，後兩條改名：原為「仲裁者都審過的單位開放負責人裁定」「仲裁者都審過時的定案來源」；新增 `03-03-S509`～`03-03-S511`）、§待釐清、§已確認決議（Q95、Q97 補註）；清掉上一輪（#1454）的變更標示 | 只有審過那個單位的仲裁者不能裁；沒有寫平台帳號停用或刪除的仲裁者算不算啟用中；裁定理由沒有寫最多幾個字 | 標記過那個單位的仲裁者也不能裁，都不能裁時由專案負責人裁定，標示改成「仲裁者都標記過或審過這個單位」；帳號不能用的不算啟用中；選定的各項合起來不成立時擋下；理由最多 500 字；審核設定的說明定下中英文全文 | **新增 Q131**（主 session 2026-12-29 依維護者的授權裁定，維護者可覆核）；字數依[規格 04-02 §已確認決議](../04-annotation/02-annotation-workspace.mdx#已確認決議) Q118、合不合得起來依同一頁 Q114；標記員不能仲裁依[規格 04-01 §已確認決議](../04-annotation/01-annotation-list.mdx#已確認決議) Q70（維護者裁定 2026-12-29） |
 | [#1504](https://github.com/label-suite/label-suite/issues/1504) | 2026-12-29 | §規格 › 標記進度（第 14、20 條）、§邊界情況、§驗收標準（更正 `03-03-S246`、`03-03-S251`、`03-03-S330` 的字） | 寫每一列都有「查看細項」 | 只有標記員的列有，審核員的列沒有，照 [#1258 的裁定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-8171351051)與[原型的更新單 #1499](https://github.com/label-suite/label-suite/issues/1499)。更正字句，不加變更標示 | 無新決議 |
 | [#1490](https://github.com/label-suite/label-suite/issues/1490) | 2026-12-28 | §驗收標準（`03-03-S455` 第 (3) 種的操作） | 寫「按「標記完成」並確認」，像是有確認視窗 | 改成「按「標記完成」」：標記完成沒有確認視窗，畫面本來就是這樣。更正筆誤，規則一條未改，不加變更標示 | 無新決議 |
 | [#1454](https://github.com/label-suite/label-suite/issues/1454) | 2026-12-24 | 頁首、§規格 › 概覽（第 15 條）、§驗收標準（新增 `03-03-S507`、`03-03-S508`）、§待釐清、§已確認決議；清掉上一輪（#1367）的變更標示 | 每一列都有目前值，已滿足的完成條件寫「已完成」 | 六項完成條件滿足時不寫目前值；其他列照舊 | **新增 Q130**（維護者裁定 2026-12-24） |
