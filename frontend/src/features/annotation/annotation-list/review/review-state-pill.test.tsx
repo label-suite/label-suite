@@ -48,5 +48,7 @@ describe("ReviewStatePill", () => {
 
     expect(element).toHaveTextContent(new RegExp(`^${word}$`));
     expect(element).toHaveClass("bg-border");
+    // Two English words are wider than the column: they may stand on two lines.
+    expect(element.querySelector(".whitespace-nowrap")).toBeNull();
   });
 });

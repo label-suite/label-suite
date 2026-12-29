@@ -51,7 +51,7 @@ export const REVIEW_LAYOUT: TableLayout = {
   columns: REVIEW_COLUMNS.map((key) => ({
     key,
     head: HEADS[key],
-    className: `px-2 ${WIDTHS[key]}`,
+    className: `px-2 whitespace-normal ${WIDTHS[key]}`,
   })),
   minWidth: "min-w-287.5",
 };

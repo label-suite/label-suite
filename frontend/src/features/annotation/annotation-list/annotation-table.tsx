@@ -43,7 +43,8 @@ export function AnnotationTable({
     <DataTable
       label={t("table.label")}
       busy={busy}
-      containerClassName="@container"
+      // Positioned: a word only for a screen reader is absolute, and would widen the page otherwise.
+      containerClassName="@container relative"
       className={`table-fixed ${layout.minWidth}`}
     >
       <DataTableHeader>

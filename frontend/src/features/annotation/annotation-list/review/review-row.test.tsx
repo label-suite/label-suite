@@ -112,7 +112,10 @@ describe("審核員的表格", () => {
     await changeInterfaceLanguage(language);
     renderRows([unit()]);
 
-    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(heads);
+    const drawn = screen.getAllByRole("columnheader");
+    expect(drawn.map((head) => head.textContent)).toEqual(heads);
+    // 「Annotation Result」 is wider than its column: a head breaks instead of running into the next.
+    for (const head of drawn) expect(head).toHaveClass("whitespace-normal");
     expect(within(row()).getAllByRole("cell")).toHaveLength(9);
   });
 
@@ -198,6 +201,13 @@ describe("審核員的表格", () => {
     expect(names).toEqual(["編輯", "仲裁"]);
     expect(document.querySelector("[aria-expanded], input, select, summary")).toBeNull();
     expect(document.body.textContent).not.toMatch(/退回|送出審核|批次/);
+  });
+
+  it("keeps the words for a screen reader inside the scrolling table, so the page never gets wider", () => {
+    renderRows([unit()]);
+    // They are placed absolutely: without a positioned box around them they widen the page.
+    expect(document.querySelector("td .sr-only")).not.toBeNull();
+    expect(document.querySelector("[data-slot=data-table]")).toHaveClass("relative");
   });
 
   it("draws the skeleton in the same nine columns", () => {

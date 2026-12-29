@@ -28,10 +28,11 @@ export function ReviewStatePill({ state }: ReviewStatePillProps) {
   return (
     <StatusPill tone={TONES[state]} data-testid="list-review-state" data-state={state}>
       <span>
-        <span className="whitespace-nowrap">{note === null ? name : `${name} ·`}</span>
-        {note === null ? null : (
+        {note === null ? (
+          name
+        ) : (
           <>
-            {" "}
+            <span className="whitespace-nowrap">{name} ·</span>{" "}
             <span className="whitespace-nowrap">{note}</span>
           </>
         )}
