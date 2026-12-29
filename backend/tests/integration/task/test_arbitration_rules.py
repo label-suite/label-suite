@@ -16,7 +16,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import TaskReviewerRosterMember
-from tests.support.arbitration import annotated_by, arbitration_body, leave_ruled
+from tests.support.arbitration import annotated_by, arbitration_body, leave_ruled, ruled
 from tests.support.history import add_person
 from tests.support.review_floor import Floor, add_floor, put_on_roster
 from tests.support.review_list import make_arbiter, whole_list
@@ -153,7 +153,9 @@ async def test_every_place_says_the_same_of_who_may_rule(
 
 
 async def _sends(who: Reviewer, slot: uuid.UUID) -> bool:
-    return (await who.ask(ARBITRATION, unit=slot, content=arbitration_body())).status_code == 200
+    # With a reason nobody gave before, so it is never the same ruling again.
+    body = arbitration_body([ruled(reason="anew")])
+    return (await who.ask(ARBITRATION, unit=slot, content=body)).status_code == 200
 
 
 async def test_a_ruling_is_taken_exactly_where_one_is_offered(
@@ -200,7 +202,7 @@ async def test_the_account_decides_and_not_the_membership(
     former = (await add_person(db, floor.ready.id, "annotator", user_id=user)).membership_id
     await annotated_by(db, annotated, former)
     for slot in floor.prepared:
-        await review_unit(db, slot, other)
+        await review_unit(db, slot, other, decided=UNDECIDED)
     assert (await floor.remove(former)).status_code == 204
     await floor.join(user, "annotator")
     who = await as_reviewer(client, floor, arbiter)
