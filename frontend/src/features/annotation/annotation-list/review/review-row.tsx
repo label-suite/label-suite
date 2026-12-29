@@ -8,6 +8,7 @@ import type {
   ReviewListUnitData,
 } from "@/api/generated/label-suite.schemas";
 import { DataTableCell, DataTableRow } from "@/components/ui/data-table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { formatLocalDateTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -86,9 +87,28 @@ function HiddenAnswer() {
   );
 }
 
+/** One block as tall as three lines of a tag. */
+const RESULT_BAR = ["h-16 w-full rounded-md"];
+/** Three lines of the distribution, 19px each with the space between them. */
+const STATISTICS_BARS = ["my-0.5 h-3.75 w-full", "my-0.5 h-3.75 w-full", "my-0.5 h-3.75 w-3/5"];
+
+/** What stands where the answers were too large for the page and are still being read (S238). */
+function DeferredAnswer({ name, bars }: { name: "answer" | "stats"; bars: readonly string[] }) {
+  const { t } = useTranslation("common");
+  return (
+    <div data-testid={`list-review-${name}-skeleton`} aria-busy="true">
+      <span className="sr-only">{t("annotation.loading")}</span>
+      {bars.map((bar, index) => (
+        <Skeleton key={index} className={bar} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * 「標記結果」 and 「標記分布統計」. Without `review` the reviewer has to annotate
- * the item first, and both say when they will be there.
+ * the item first, and both say when they will be there. Answers that are not
+ * there yet are never written as answers that are missing.
  */
 function AnswerCells({ review, outputTypes }: AnswerCellsProps) {
   if (review === null) {
@@ -104,14 +124,25 @@ function AnswerCells({ review, outputTypes }: AnswerCellsProps) {
     );
   }
   const { results, statistics } = review;
-  const isThere = results !== null && statistics !== null;
+  if (results === null || statistics === null) {
+    return (
+      <>
+        <DataTableCell className={REVIEW_CELL}>
+          <DeferredAnswer name="answer" bars={RESULT_BAR} />
+        </DataTableCell>
+        <DataTableCell className={REVIEW_CELL}>
+          <DeferredAnswer name="stats" bars={STATISTICS_BARS} />
+        </DataTableCell>
+      </>
+    );
+  }
   return (
     <>
       <DataTableCell className={REVIEW_CELL}>
-        {isThere ? <ResultTags results={results} statistics={statistics} /> : null}
+        <ResultTags results={results} statistics={statistics} />
       </DataTableCell>
       <DataTableCell className={REVIEW_CELL}>
-        {isThere ? <Distribution statistics={statistics} outputTypes={outputTypes} /> : null}
+        <Distribution statistics={statistics} outputTypes={outputTypes} />
       </DataTableCell>
     </>
   );
