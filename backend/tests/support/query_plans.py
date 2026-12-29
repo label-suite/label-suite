@@ -110,13 +110,36 @@ def _scanned(plan: dict[str, Any]) -> Iterator[str]:
         yield from _scanned(each)
 
 
-def rows_visited(conn: Connection, asked: Asked) -> float:
-    """Return how many rows of ``LARGE`` PostgreSQL looks at for a ``SELECT``, by running it."""
+def _written(value: Any) -> str:
+    """Return a value of a statement the way ``EXECUTE`` takes it."""
+    if value is None or isinstance(value, bool | int | float):
+        return "NULL" if value is None else str(value)
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def rows_visited(conn: Connection, asked: Asked, *, generic: bool = False) -> float:
+    """Return how many rows of ``LARGE`` PostgreSQL looks at for a ``SELECT``, by running it.
+
+    Args:
+        conn: A connection like the one that sent it; rolled back.
+        asked: The statement.
+        generic: Whether to run it by the plan PostgreSQL may keep for a prepared statement, which
+            is made without the values. The driver prepares every statement, so either can happen.
+    """
     statement, values = asked
+    explain = "EXPLAIN (ANALYZE, FORMAT JSON)"
     try:
-        found = conn.exec_driver_sql(
-            f"EXPLAIN (ANALYZE, FORMAT JSON) {statement}", values
-        ).scalar_one()
+        if generic:
+            conn.exec_driver_sql("SET LOCAL plan_cache_mode = force_generic_plan")
+            conn.exec_driver_sql(f"PREPARE measured AS {statement}")
+            given = f"({', '.join(map(_written, values))})" if values else ""
+            try:
+                asked_for = f"{explain} EXECUTE measured{given}"
+                found = conn.exec_driver_sql(asked_for).scalar_one()
+            finally:
+                conn.exec_driver_sql("DEALLOCATE measured")
+        else:
+            found = conn.exec_driver_sql(f"{explain} {statement}", values).scalar_one()
     finally:
         conn.rollback()
     plan = json.loads(found) if isinstance(found, str) else found
@@ -131,14 +154,21 @@ def _visited(plan: dict[str, Any]) -> float:
     return here + sum(_visited(each) for each in plan.get("Plans", ()))
 
 
-async def visits_of(engine: AsyncEngine, asked: list[Asked]) -> list[float]:
-    """Return how many rows each ``SELECT`` looks at; SQLite does not count them."""
+async def visits_of(
+    engine: AsyncEngine, asked: list[Asked], *, generic: bool = False
+) -> list[float]:
+    """Return how many rows each ``SELECT`` looks at; SQLite does not count them.
+
+    ``generic`` is that of ``rows_visited``.
+    """
     if engine.dialect.name == "sqlite":
         return []
+
+    def count(conn: Connection, each: Asked) -> float:
+        return rows_visited(conn, each, generic=generic)
+
     async with engine.connect() as conn:
-        return [
-            await conn.run_sync(rows_visited, each) for each in asked if each[0].startswith("SEL")
-        ]
+        return [await conn.run_sync(count, each) for each in asked if each[0].startswith("SEL")]
 
 
 async def read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:

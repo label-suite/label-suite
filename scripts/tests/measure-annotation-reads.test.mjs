@@ -23,6 +23,7 @@ import {
   UNIT_LIMIT,
   judge,
   roundsOf,
+  settingsOf,
   marksOf,
   ofRounds,
   report,
@@ -532,6 +533,25 @@ describe("a reviewer's annotation list", () => {
       assert.deepEqual(breaks(0, { memory }), [
         `review-large (worked), ${page}: ${memory} MB, limit 700 MB`,
       ]);
+  });
+});
+
+describe("the plans PostgreSQL may keep", () => {
+  test("they are asked for with a switch and otherwise left to it", () => {
+    assert.match(
+      settingsOf(true),
+      /plan_cache_mode = 'force_generic_plan';\nSELECT pg_reload_conf/,
+    );
+    assert.doesNotMatch(settingsOf(false), /plan_cache_mode/);
+    for (const kept of [true, false]) assert.match(settingsOf(kept), /autovacuum = off/);
+  });
+
+  test("SQLite keeps none, so the switch is refused there", () => {
+    const args = [SCRIPT, "--compose", "docker-compose.yml", "--kept-plans"];
+    const { status, stderr } = spawnSync(process.execPath, args, { encoding: "utf8" });
+
+    assert.equal(status, 2);
+    assert.match(stderr, /PostgreSQL only/);
   });
 });
 

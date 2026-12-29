@@ -31,6 +31,9 @@ SMALL, LARGE = 20, 200_000
 UNKNOWN = 1_000
 PASSES = 3
 """How often a statement may go through a run; once per unit would be 100 times and more."""
+KEPT_PLAN = 5
+"""The same for a plan made without the values, which may read each part of an arbiter's share
+twice from end to end."""
 
 type Use = Callable[[Browser, LargeReview], Awaitable[Any]]
 
@@ -107,8 +110,10 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
         if engine.dialect.name == "sqlite":
             assert await _walked(engine, asked) == set(), name
             continue
-        visits = await visits_of(engine, asked)
-        assert 0 < max(visits) <= PASSES * UNKNOWN * per_item, (name, sorted(visits)[-3:])
+        for generic in (False, True):
+            visits = await visits_of(engine, asked, generic=generic)
+            most = (KEPT_PLAN if generic else PASSES) * UNKNOWN * per_item
+            assert 0 < max(visits) <= most, (name, generic, sorted(visits)[-3:])
 
 
 async def _walked(engine: AsyncEngine, asked: list[Asked]) -> set[str]:

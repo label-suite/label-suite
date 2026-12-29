@@ -17,6 +17,8 @@
 //
 //   --only <case,...>  measure and judge these cases only (see CASES)
 //   --port <number>    host port of the public entry (default 18260)
+//   --kept-plans       PostgreSQL only: let it run every statement by the plan it may keep for all
+//                      values, which it chooses by itself only now and then
 //
 // Run by hand, not in CI, on an idle machine: the load average is printed with the numbers. It
 // needs Docker and `pnpm install`. For each case it starts the given compose file under a project,
@@ -588,11 +590,17 @@ async function readOnce(stack, headers, url) {
   };
 }
 
-async function measureCase(stack, name) {
+/** What PostgreSQL is told before anything is measured. */
+export function settingsOf(keptPlans) {
+  const plans = keptPlans ? "ALTER SYSTEM SET plan_cache_mode = 'force_generic_plan';\n" : "";
+  return `ALTER SYSTEM SET autovacuum = off;\n${plans}SELECT pg_reload_conf();\n`;
+}
+
+async function measureCase(stack, name, keptPlans) {
   const headers = await stack.signIn();
   const email = stack.emailOf(stack.accounts);
   const production = stack.tier === "production";
-  if (production) sql(stack, "ALTER SYSTEM SET autovacuum = off;\nSELECT pg_reload_conf();\n");
+  if (production) sql(stack, settingsOf(keptPlans));
   const tasks = load(stack, name, email);
   const reads = [];
   if (production) await readAll(stack, name, headers, tasks, reads, "new");
@@ -656,7 +664,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
 
 function usage(message) {
   console.error(
-    `${message}\nusage: node scripts/measure-annotation-reads.mjs --compose <${Object.keys(TIERS).join("|")}> [--only ${Object.keys(CASES).join(",")}] [--port 18260]`,
+    `${message}\nusage: node scripts/measure-annotation-reads.mjs --compose <${Object.keys(TIERS).join("|")}> [--only ${Object.keys(CASES).join(",")}] [--port 18260] [--kept-plans]`,
   );
   return 2;
 }
@@ -670,6 +678,7 @@ async function main(argv) {
         compose: { type: "string" },
         only: { type: "string", default: Object.keys(CASES).join(",") },
         port: { type: "string", default: "18260" },
+        "kept-plans": { type: "boolean", default: false },
       },
     }));
   } catch (error) {
@@ -681,6 +690,8 @@ async function main(argv) {
   if (!chosen.every((name) => Object.hasOwn(CASES, name)))
     return usage("--only names an unknown case");
   if (!/^\d+$/.test(values.port)) return usage("--port is not a number");
+  const keptPlans = values["kept-plans"];
+  if (keptPlans && tier !== "production") return usage("--kept-plans is for PostgreSQL only");
 
   const dir = mkdtempSync(join(tmpdir(), "measure-annotation-reads-"));
   const stack = new Stack(values.compose, tier, Number(values.port), dir, {
@@ -704,7 +715,7 @@ async function main(argv) {
   try {
     for (const name of chosen) {
       stack.up();
-      measured[name] = await measureCase(stack, name);
+      measured[name] = await measureCase(stack, name, keptPlans);
       stack.down();
     }
   } catch (error) {

@@ -156,7 +156,8 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
     """A run counts as almost empty until PostgreSQL has looked again, which can take long.
 
     It then takes any index that begins with the run to be as good as the whole key, and a join to
-    be as good as looking one row up. Neither may be left to it. SQLite counts no rows.
+    be as good as looking one row up. Neither may be left to it, nor whether it keeps one plan for
+    every value of a statement. SQLite counts no rows.
     """
     engine: AsyncEngine = app.state.engine
     await sign_in(client, account_db, "before@example.com")
@@ -170,9 +171,9 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
     run = await add_large_review(account_db, after, items=UNKNOWN, reviewers=10)
     await _held_himself(account_db, run, after)
 
-    for name, use in NARROW.items():
-        visits = await visits_of(engine, await _asked(engine, who, run, use))
-        assert max(visits, default=0) < 100, (name, sorted(visits)[-3:])
-    for name, use in WIDE.items():
-        visits = await visits_of(engine, await _asked(engine, who, run, use))
-        assert max(visits, default=0) <= PASSES * UNKNOWN, (name, sorted(visits)[-3:])
+    bounds = dict.fromkeys(NARROW, 100) | dict.fromkeys(WIDE, PASSES * UNKNOWN)
+    for name, use in (NARROW | WIDE).items():
+        asked = await _asked(engine, who, run, use)
+        for generic in (False, True):
+            visits = await visits_of(engine, asked, generic=generic)
+            assert max(visits, default=0) <= bounds[name], (name, generic, sorted(visits)[-3:])
