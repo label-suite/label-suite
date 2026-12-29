@@ -60,7 +60,7 @@
 
 ## 5. 關卡：後端完成
 
-- [ ] 5.1 併入最新的 `origin/main`，跑「後端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`answer-isolation` 不低於 90%。再由主 session 以 `codex exec` 審查，特別看：自己還沒送出的那幾筆有沒有任何一條路（篩選、搜尋、筆數、順序、`answersDeferred`、時間、紀錄檔）說得出別人的答案；讀作答之前是不是已經扣掉；和左欄的條件是不是同一份；統計有沒有算到草稿或排除的；短碼會不會說出別的單位；標記員的句子與計畫有沒有變。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 6** [@backend-developer]
+- [x] 5.1 併入最新的 `origin/main`，跑「後端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`answer-isolation` 不低於 90%。再由主 session 以 `codex exec` 審查，特別看：自己還沒送出的那幾筆有沒有任何一條路（篩選、搜尋、筆數、順序、`answersDeferred`、時間、紀錄檔）說得出別人的答案；讀作答之前是不是已經扣掉；和左欄的條件是不是同一份；統計有沒有算到草稿或排除的；短碼會不會說出別的單位；標記員的句子與計畫有沒有變。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 6**（[CI 37 項全部通過](https://github.com/label-suite/label-suite/actions/runs/52468297902)（`59a997a66`）；Codex 後端審查沒有未解決的 Critical 或 High） [@backend-developer]
 
 ## 6. 前端
 
@@ -72,7 +72,7 @@
 
 ## 7. 關卡：前端完成
 
-- [ ] 7.1 併入最新的 `origin/main`，「前端檢查」、契約零差異、`pnpm check:specs`；CI 全部 `success`。主 session 以 `codex exec` 審查群組 6，特別看：`review` 是 `null` 時有沒有任何地方寫成「（無）」；切換角色、任務與語言時會不會看到別的清單的列；補讀失敗與過期；鍵盤與讀螢幕；標記員的畫面有沒有變；主控台有沒有內容。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 8** [@frontend-developer]
+- [x] 7.1 併入最新的 `origin/main`，「前端檢查」、契約零差異、`pnpm check:specs`；CI 全部 `success`。主 session 以 `codex exec` 審查群組 6，特別看：`review` 是 `null` 時有沒有任何地方寫成「（無）」；切換角色、任務與語言時會不會看到別的清單的列；補讀失敗與過期；鍵盤與讀螢幕；標記員的畫面有沒有變；主控台有沒有內容。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 8**（[CI 37 項全部通過](https://github.com/label-suite/label-suite/actions/runs/52468297902)（`59a997a66`）；Codex 前端審查沒有未解決的 Critical 或 High） [@frontend-developer]
 
 ## 8. E2E 與畫面
 
@@ -82,8 +82,8 @@
 
 ## 9. 收尾
 
-- [ ] 9.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-01,04-02`、`pnpm exec openspec validate reviewer-list-rows --strict`；`git diff --name-only origin/main...` 沒有 `docs/specs/`（索引的實作進度除外）、`design/prototype/`、`design/system/tokens/` [@backend-developer]
-- [ ] 9.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：後端兩種資料庫（PostgreSQL 0 skipped）、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+- [x] 9.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-01,04-02`、`pnpm exec openspec validate reviewer-list-rows --strict`；`git diff --name-only origin/main...` 沒有 `docs/specs/`（索引的實作進度除外）、`design/prototype/`、`design/system/tokens/`（2026-12-29：`origin/main` 沒有新的提交；上列檢查都通過） [@backend-developer]
+- [x] 9.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：後端兩種資料庫（PostgreSQL 0 skipped）、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（[CI 37 項全部通過](https://github.com/label-suite/label-suite/actions/runs/52468297902)（`59a997a66`）。之後只加 `acceptance.md`、兩個 E2E 檔案較嚴的斷言與歸檔，以合併前最後一次的 CI 為準） [@backend-developer]
 
 ## 預計的索引異動
 

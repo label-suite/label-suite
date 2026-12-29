@@ -22,7 +22,7 @@ async def _actions(who: Reviewer) -> list[tuple[str, str]]:
 async def test_an_arbiter_who_did_not_review_it_arbitrates_a_dispute(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[04-01-S126] 爭議中且具資格就換成仲裁; [04-01-S129] 非爭議中不出現仲裁."""
+    """[04-01-S126][04-01-S129] 爭議中且具資格就換成仲裁; 非爭議中不出現仲裁."""
     db = account_db
     floor = await add_floor(
         client, db, reviewers=1, arbiters=1, pending=[0, 1, 1], slots=0, kind="dry_run"

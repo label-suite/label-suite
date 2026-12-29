@@ -176,7 +176,7 @@ describe("審核員的篩選與搜尋", () => {
     ["zh-TW", ["全部審核狀態", "待審", "爭議中", "已定稿"]],
     ["en", ["All review statuses", "Pending review", "Disputed", "Finalized"]],
   ] as const)(
-    "[04-01-S121] 審核狀態篩選的選項, [04-01-S147] 篩選選項不附註記 (%s)",
+    "[04-01-S121][04-01-S147] 審核狀態篩選的選項, 篩選選項不附註記 (%s)",
     async (language, words) => {
       await changeInterfaceLanguage(language);
       server.use(taskDataHandler(REVIEWER_TASK), unitsPageHandler({ items: [row("absa-001")] }));

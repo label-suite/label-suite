@@ -191,7 +191,7 @@ describe("審核員的表格", () => {
     ]);
   });
 
-  it("[04-01-S122] 清單沒有展開控制項, [04-01-S123] 清單沒有決策控件", () => {
+  it("[04-01-S122][04-01-S123] 清單沒有展開控制項, 清單沒有決策控件", () => {
     renderRows([unit({ state: "disputed" }), unit({ action: "arbitrate", state: "disputed" })]);
 
     const names = screen

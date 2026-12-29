@@ -90,7 +90,7 @@ async def test_names_and_the_notes_of_a_state_are_found_and_answers_are_not(
 async def test_a_speaker_is_found_without_the_colon_of_the_page(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[04-01-S196] 連著冒號搜發言者搜不到; [04-01-S206] 發言者接著文字搜得到."""
+    """[04-01-S196][04-01-S206] 連著冒號搜發言者搜不到; 發言者接著文字搜得到."""
     records = [{"id": f"t-{number}", "text": TALK} for number in range(2)]
     file = source_file(records, public=["id", "text"])
     jia = await own_floor(client, account_db, LABEL, files=[file])
