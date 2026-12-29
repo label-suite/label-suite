@@ -6,6 +6,7 @@ runs the same list. What is stored of a review is only told here.
 """
 
 import copy
+from itertools import product
 from typing import Any
 
 import pytest
@@ -18,6 +19,7 @@ from tests.unit.task.test_answer_check import _invented, _item, _made_up, _rules
 from tests.unit.task.test_review_outcome_cases import CASES
 
 BY_NAME = {case["name"]: case for case in CASES}
+TOLD = {"modify": "modified", "bypass": "bypassed"}
 
 
 def _stored(answer: dict[str, Any]) -> dict[str, Any]:
@@ -104,9 +106,40 @@ def test_what_is_stored_is_whole_and_in_the_order_of_the_settings() -> None:
         (each.output_key, each.action, each.reason, each.answer_changed) for each in outcome.events
     ] == [
         ("single_label", "accepted", "", False),
-        ("single_dimension", "modified", "CANARY-reason", True),
         ("sequence_tagging", "accepted", "", False),
+        ("single_dimension", "modified", "CANARY-reason", True),
     ]
+
+
+@pytest.mark.parametrize("decisions", [*product(("accept", "modify", "bypass"), repeat=3)])
+def test_what_leads_to_the_dispute_is_written_last(decisions: tuple[str, ...]) -> None:
+    """The last event of a slot is its last action (spec 04-01 §處理狀況 第 52 條).
+
+    Every mix of three output types in every order: a review with a correction or with something
+    that cannot be decided never looks accepted, whichever output type comes last.
+    """
+    case = copy.deepcopy(BY_NAME["one of three changed is enough for a dispute"])
+    others = (
+        {"paths": [["neutral"]]},
+        {"scores": [{"dimension": "score", "value": 5}]},
+        {"spans": [{"label": "LOC", "text": "Ann", "start": 0, "end": 3}]},
+    )
+    case["sent"] = [
+        {**answer, "decision": decision, "reason": ""}
+        | ({"value": other} if decision == "modify" else {})
+        for answer, decision, other in zip(case["annotator"], decisions, others, strict=True)
+    ]
+    kinds = [answer["outputType"] for answer in case["annotator"]]
+
+    outcome = _outcome(case)
+
+    decided = list(zip(kinds, decisions, strict=True))
+    accepted = [(kind, "accepted") for kind, decision in decided if decision == "accept"]
+    disputed = [(kind, TOLD[decision]) for kind, decision in decided if decision != "accept"]
+    assert [(event.output_key, event.action) for event in outcome.events] == accepted + disputed
+    assert (outcome.events[-1].action == "accepted") is outcome.settled
+    # What is stored keeps the order of the settings.
+    assert [entry["output_key"] for entry in outcome.payload["outputs"]] == kinds
 
 
 def _entry(

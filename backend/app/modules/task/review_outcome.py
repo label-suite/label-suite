@@ -101,7 +101,10 @@ class ReviewOutcome:
             decision, the reason and the whole answer of every output type, in the settings' order.
         settled: Whether everything was accepted without a change.
         dispute_count: How many items are in dispute; 0 exactly when it is settled.
-        events: One per output type, in the settings' order.
+        events: One per output type, as they are to be written: what was accepted first, then what
+            was corrected or cannot be decided, each in the settings' order. They have the same
+            time, and the last one written is the last action of the unit wherever that is shown,
+            so a unit in dispute does not look accepted.
     """
 
     problems: tuple[ReviewProblem, ...] = ()
@@ -240,5 +243,5 @@ def _result(
         payload={"outputs": outputs},
         settled=disputed == 0,
         dispute_count=disputed,
-        events=tuple(events),
+        events=tuple(sorted(events, key=lambda event: event.action != "accepted")),
     )

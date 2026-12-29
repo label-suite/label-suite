@@ -220,17 +220,17 @@ async def test_every_kind_of_event(client: httpx.AsyncClient, account_db: AsyncS
     await jia.sent(
         unit,
         {
+            ONE: {"decision": "bypass", "reason": "unclear"},
             TWO: {**other, "decision": "modify", "reason": "too many"},
-            TEXT: {"decision": "bypass", "reason": "unclear"},
         },
     )
 
     now = await kept(account_db)
     events, [review] = now.events[len(submitted) :], now.revisions
     assert [(each.action, each.output_key, each.reason) for each in events] == [
-        ("accepted", ONE, ""),
+        ("accepted", TEXT, ""),
+        ("bypassed", ONE, "unclear"),
         ("modified", TWO, "too many"),
-        ("bypassed", TEXT, "unclear"),
     ]
     assert {
         (each.assignment_id, each.actor_membership_id, each.actor_task_role) for each in events
@@ -243,8 +243,8 @@ async def test_every_kind_of_event(client: httpx.AsyncClient, account_db: AsyncS
     texts = _stored(output(TEXT, {"text": "made up"}))
     assert [each.result_snapshot for each in events] == [
         None,
-        {"outputs": [_stored(label()), _stored(other), texts]},
         None,
+        {"outputs": [_stored(label()), _stored(other), texts]},
     ]
 
 
