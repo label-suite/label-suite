@@ -5774,7 +5774,7 @@ function interpolate(template, payload) {
     var peopleDemo = params.get('sim_people');
     var namesakes = { reviewer_wang: '113450022', reviewer_li: 'kioleemg12' };
     TASK_MEMBERS.filter(function(member) { return peopleDemo && namesakes[member.id]; }).forEach(function(member) {
-      if (peopleDemo === 'deleted') member.accountStatus = 'deleted'; else member.name = ANNOTATOR_NAMES[namesakes[member.id]];
+      if (peopleDemo === 'deleted') Object.assign(member, { accountStatus: 'deleted', accountCode: window.LabelSuiteWorkspaceDemo.accountCode(member.id) }); else member.name = ANNOTATOR_NAMES[namesakes[member.id]];
     });
     if (params.get('sim_leader_units') === '1') window.LabelSuiteWorkspaceDemo.seedLeaderUnits(Object.assign({}, profile, { id: params.get('task_id') }));
     if (params.get('sim_no_arbiter') === '1' || params.get('sim_leader_units') === '1') profile.arbiterIds = []; LabelSuiteTaskDataset.applyDemo(profile); /* sim_no_dataset、sim_missing_answers */ applySingleAnnotatorDemo(params);
