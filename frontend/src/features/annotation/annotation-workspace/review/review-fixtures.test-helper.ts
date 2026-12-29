@@ -12,8 +12,11 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 import type {
   AnnotationWorkspaceOutputTypeData,
   AnswerMarkData,
+  ArbitrationData,
   ItemFieldData,
+  ItemRulingRequest,
   ReviewAnnotatorData,
+  ReviewArbitrationRequest,
   ReviewCurrentUnitData,
   ReviewDecisionRequest,
   ReviewDraftRequest,
@@ -28,6 +31,7 @@ import type {
   ReviewWorkspaceUnitData,
   ReviewWorkspaceUnitDataPageResponse,
   ReviewedOutputData,
+  RulingData,
 } from "@/api/generated/label-suite.schemas";
 import { sameValue } from "@/lib/same-value";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
@@ -59,8 +63,8 @@ export function annotatorIdOf(n: number): string {
   return `b0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
-/** Which of the reads, the save, or the sending of a review. */
-export type ReviewPart = "frame" | "queue" | "unit" | "file" | "draft" | "review";
+/** Which of the reads, the save, or the sending of a review or of a ruling. */
+export type ReviewPart = "frame" | "queue" | "unit" | "file" | "draft" | "review" | "ruling";
 
 /** A request the stand-in was sent. */
 export interface ReviewAsked {
@@ -75,6 +79,8 @@ export interface ReviewAsked {
   sent: ReviewDraftRequest | null;
   /** The review that was sent. */
   review: ReviewSubmissionRequest | null;
+  /** The ruling that was sent. */
+  ruling: ReviewArbitrationRequest | null;
 }
 
 /** How a request is refused or fails. */
@@ -90,7 +96,11 @@ export type ReviewTrouble =
   | "REVIEW_UNIT_NOT_REVIEWABLE"
   | "REVIEW_DRAFT_CONFLICT"
   | "REVIEW_ANSWER_CHANGED"
-  | "REVIEW_SUBMISSION_CONFLICT";
+  | "REVIEW_SUBMISSION_CONFLICT"
+  | "ARBITRATION_NOT_ALLOWED"
+  | "ARBITRATION_ALREADY_RULED"
+  | "ARBITRATION_REVIEW_CHANGED"
+  | "ARBITRATION_CONFLICT";
 
 function troubleResponse(trouble: ReviewTrouble): Response {
   switch (trouble) {
@@ -131,6 +141,12 @@ export interface FixtureUnit {
   review: { version: number; outputs: ReviewSubmissionRequest["outputs"] } | null;
   /** What the card of a finalized one says was in dispute. */
   conflicts: ReviewFinalCardData["conflicts"];
+  /** What is in dispute, for who can rule on it, and how often the review of it was sent. */
+  dispute: { version: number; data: ArbitrationData } | null;
+  /** What somebody ruled. */
+  ruled: readonly ItemRulingRequest[] | null;
+  /** What the final card says more. */
+  final: Partial<ReviewFinalCardData>;
 }
 
 /** The stand-in: change it at any time, and the next request is answered accordingly. */
@@ -160,7 +176,9 @@ export interface ReviewBackend {
   losesAnswers: boolean;
   /** Reviews are stored, but their answers are lost on the way. */
   losesReviews: boolean;
-  /** What the platform finds wrong with a review that the browser had not seen. */
+  /** Rulings are stored, but their answers are lost on the way. */
+  losesRulings: boolean;
+  /** What the platform finds wrong with a review, or a ruling, that the browser had not seen. */
   invalid: { field: string; code: string }[] | null;
   /** Every request so far. */
   asked: ReviewAsked[];
@@ -169,6 +187,12 @@ export interface ReviewBackend {
   saves: (n?: number) => ReviewDraftRequest[];
   /** The reviews that were sent, in order. */
   reviews: (n?: number) => ReviewSubmissionRequest[];
+  /** The rulings that were sent, in order. */
+  rulings: (n?: number) => ReviewArbitrationRequest[];
+  /** Puts a unit in dispute, and he can rule on it; once more, the reviewer has changed his review. */
+  dispute: (n: number, data: ArbitrationData) => void;
+  /** Another arbiter rules on the unit, one choice for each item. */
+  ruleElsewhere: (n: number, choices: ItemRulingRequest["choice"][]) => void;
   unit: (n: number) => FixtureUnit;
   /** Sends a review of a unit, as another window of his would. */
   reviewElsewhere: (
@@ -227,11 +251,16 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
     request: Request,
     id: string | null,
     answer: (asked: ReviewAsked) => Response,
-    { sent = null, review = null }: Partial<Pick<ReviewAsked, "sent" | "review">> = {},
+    {
+      sent = null,
+      review = null,
+      ruling = null,
+    }: Partial<Pick<ReviewAsked, "sent" | "review" | "ruling">> = {},
   ): Promise<Response> {
     const url = new URL(request.url);
     const offset = Number(url.searchParams.get("offset") ?? 0);
-    const asked = { part, id, offset, url: `${url.pathname}${url.search}`, sent, review };
+    const path = `${url.pathname}${url.search}`;
+    const asked = { part, id, offset, url: path, sent, review, ruling };
     return reply(asked, () => answer(asked));
   }
 
@@ -280,13 +309,11 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
 
   const answerRevisionOf = (unit: FixtureUnit) =>
     markOf(JSON.stringify(unit.outputs.map((each) => withMark(each).answerMark)));
-  const isActionable = ({ branch, item }: FixtureUnit) =>
-    branch === "reviewable" && !backend.owed.has(item);
+  const isHis = ({ branch }: FixtureUnit) => branch === "reviewable" || branch === "arbitration";
+  const isActionable = (unit: FixtureUnit) => isHis(unit) && !backend.owed.has(unit.item);
   function remaining() {
     const units = listed();
-    const hasBlocked = units.some(
-      ({ branch, item }) => branch === "reviewable" && backend.owed.has(item),
-    );
+    const hasBlocked = units.some((unit) => isHis(unit) && backend.owed.has(unit.item));
     return { count: units.filter(isActionable).length, hasBlocked };
   }
 
@@ -318,7 +345,13 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
       if (backend.invalid !== null) return refusal("REVIEW_INVALID", 400, backend.invalid);
       store(unit, sent.outputs);
     }
-    const next = listed().find(isActionable);
+    return stored(unit);
+  }
+
+  /** What a review or a ruling that stands is answered with; a dispute comes after what is pending. */
+  function stored(unit: FixtureUnit): Response {
+    const left = listed().filter(isActionable);
+    const next = left.find(({ branch }) => branch === "reviewable") ?? left[0];
     return HttpResponse.json({
       ...ENVELOPE,
       data: {
@@ -338,30 +371,80 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
     } satisfies ReviewSubmissionDataResponse);
   }
 
+  /** Stores a ruling; the unit is settled unless an item is left to the project leader. */
+  function storeRuling(unit: FixtureUnit, items: readonly ItemRulingRequest[]) {
+    const isSettled = items.every(({ choice }) => choice !== "neither");
+    unit.ruled = items;
+    unit.state = isSettled ? "finalized" : "disputed";
+    if (isSettled) unit.branch = "finalized";
+    else if (unit.branch === "arbitration") unit.branch = "ruled";
+  }
+
+  function rule(id: string, sent: ReviewArbitrationRequest): Response {
+    const unit = byId(id);
+    if (unit === undefined) return troubleResponse("notFound");
+    if (backend.owed.has(unit.item)) return troubleResponse("REVIEW_OWN_ITEM_PENDING");
+    if (sameValue(unit.ruled, sent.items)) return stored(unit);
+    if (unit.ruled !== null) return troubleResponse("ARBITRATION_ALREADY_RULED");
+    if (sent.reviewRevision !== String(unit.dispute?.version ?? 0))
+      return troubleResponse("ARBITRATION_REVIEW_CHANGED");
+    if (unit.branch !== "arbitration") return troubleResponse("ARBITRATION_NOT_ALLOWED");
+    if (backend.invalid !== null) return refusal("ARBITRATION_INVALID", 400, backend.invalid);
+    storeRuling(unit, sent.items);
+    return stored(unit);
+  }
+
+  /** What became of each item, as every reviewer may read it. */
+  function rulingOf({ dispute, ruled, state }: FixtureUnit): RulingData | null {
+    if (ruled === null || state === "finalized") return null;
+    const items = (dispute?.data.items ?? []).map((item, index): RulingData["items"][number] => {
+      const choice = ruled[index]?.choice ?? "neither";
+      return {
+        ...{ outputType: item.outputType, isWhole: item.isWhole },
+        item: item.isWhole ? null : (item.annotator.value ?? item.reviewer.value),
+        outcome: choice === "neither" ? "pending" : choice,
+        value: choice === "neither" ? null : { ...item[choice], relationUses: [] },
+        by: "arbiter",
+      };
+    });
+    return { pendingCount: items.filter(({ outcome }) => outcome === "pending").length, items };
+  }
+
+  /** The way a settled unit went, and its card; both null for any other. */
+  function settledPartOf(unit: FixtureUnit) {
+    const { review, conflicts, dispute, ruled } = unit;
+    if (unit.state !== "finalized") return { route: null, finalCard: null };
+    const isRevised = (review?.version ?? 0) > 1 || dispute !== null;
+    const choices = new Set((ruled ?? []).map(({ choice }) => choice));
+    const basis = (["annotator", "reviewer"] as const).flatMap((side) =>
+      choices.has(side) ? [`arbitration_${side}` as const] : [],
+    );
+    const finalCard: ReviewFinalCardData = {
+      conflicts,
+      remaining: remaining(),
+      results: unit.outputs.map((output) => ({ ...output, excluded: [] })),
+      basis,
+      leftOut: [],
+      undecidableWith: [],
+      ...unit.final,
+    };
+    const own = isRevised ? ("revised" as const) : ("direct" as const);
+    return { route: ruled === null ? own : ("arbitration" as const), finalCard };
+  }
+
   /** What the platform says of the review that was sent. */
   function reviewedPartOf(unit: FixtureUnit) {
-    const { branch, state, review, conflicts } = unit;
-    const canSend = branch === "reviewable" || branch === "own_dispute";
-    const version = review?.version ?? 0;
-    const isFinal = state === "finalized";
-    const route: ReviewWorkspaceUnitContentData["route"] = version > 1 ? "revised" : "direct";
+    const { branch, state, review, dispute, ruled } = unit;
+    const isRuling = branch === "arbitration";
+    const canSend = branch === "reviewable" || (branch === "own_dispute" && ruled === null);
+    const version = (isRuling ? dispute?.version : review?.version) ?? 0;
     return {
       entities: canSend ? backend.entities : [],
-      reviewRevision: canSend ? String(version) : null,
-      review: review === null || isFinal ? null : { outputs: ownOutputs(unit) },
-      route: isFinal ? route : null,
-      finalCard: isFinal
-        ? {
-            conflicts,
-            remaining: remaining(),
-            results: [],
-            basis: [],
-            leftOut: [],
-            undecidableWith: [],
-          }
-        : null,
-      arbitration: null,
-      ruling: null,
+      reviewRevision: canSend || isRuling ? String(version) : null,
+      review: review === null || state === "finalized" ? null : { outputs: ownOutputs(unit) },
+      ...settledPartOf(unit),
+      arbitration: isRuling ? (dispute?.data ?? null) : null,
+      ruling: rulingOf(unit),
     };
   }
 
@@ -444,6 +527,9 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
         draft: null,
         review: null,
         conflicts: [],
+        dispute: null,
+        ruled: null,
+        final: {},
       };
     }),
     owed: new Set(),
@@ -466,6 +552,7 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
     trouble: new Map(),
     losesAnswers: false,
     losesReviews: false,
+    losesRulings: false,
     invalid: null,
     asked: [],
     count: (part, id) =>
@@ -479,6 +566,25 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
       backend.asked.flatMap(({ id, review }) =>
         review !== null && (n === undefined || id === unitIdOf(n)) ? [review] : [],
       ),
+    rulings: (n) =>
+      backend.asked.flatMap(({ id, ruling }) =>
+        ruling !== null && (n === undefined || id === unitIdOf(n)) ? [ruling] : [],
+      ),
+    dispute: (n, data) => {
+      const unit = backend.unit(n);
+      unit.dispute = { version: (unit.dispute?.version ?? 0) + 1, data };
+      Object.assign(unit, { state: "disputed", branch: "arbitration" });
+    },
+    ruleElsewhere: (n, choices) => {
+      const unit = backend.unit(n);
+      const items = unit.dispute?.data.items ?? [];
+      storeRuling(
+        unit,
+        items.map(({ outputType, itemKey }, index) => ({
+          ...{ outputType, itemKey, choice: choices[index] ?? "neither", reason: "" },
+        })),
+      );
+    },
     reviewElsewhere: (n, made) => {
       const unit = backend.unit(n);
       store(
@@ -607,6 +713,20 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
             return backend.losesReviews ? HttpResponse.error() : answer;
           },
           { review },
+        );
+      }),
+      http.put(`${BASE}/review-workspace-units/:unitId/review-arbitration`, async (context) => {
+        const id = String(context.params.unitId);
+        const ruling = (await context.request.clone().json()) as ReviewArbitrationRequest;
+        return read(
+          "ruling",
+          context.request,
+          id,
+          () => {
+            const answer = rule(id, ruling);
+            return backend.losesRulings ? HttpResponse.error() : answer;
+          },
+          { ruling },
         );
       }),
       http.get(`${BASE}/review-guideline-files/:group/:index`, ({ request, params }) =>

@@ -12,14 +12,13 @@ import type { AnnotationRunType } from "@/lib/annotation-address";
 import type { Misfit } from "@/lib/final-answer";
 
 import type { AnswerItem, OutputType } from "../../answering/answer-blocks";
-import { limitFor } from "../../answering/output-rules";
-import { countText } from "../../numbers";
 import { AnswerRows } from "../result-rows";
 import type { KeptReview } from "../review-snapshot";
 import { changeRulings } from "../unsaved-reviews";
 import { useRelationName } from "../use-mark-words";
 import { useIsSending } from "../use-review";
 import { finalAnswerOf } from "./disputes";
+import { misfitWords } from "./misfit-words";
 import { ItemName, SideWords } from "./side-words";
 import { chosen, reasoned, rulingOf, type MadeRuling } from "./unsaved-rulings";
 
@@ -48,10 +47,6 @@ const Dispute = memo(function Dispute(props: DisputeProps) {
   const { reviewKey: key, disputed, index, output, item, made, misfit } = props;
   const { t } = useTranslation("common");
   const { annotator, reviewer, isWhole, reviewerDecision, reviewerReason } = disputed;
-  const reason =
-    misfit === "too_many"
-      ? t("ruling.tooMany", { n: countText(limitFor(output)) })
-      : t("ruling.overlap");
   return (
     <RulingItem
       {...{ index, reviewerReason }}
@@ -65,7 +60,7 @@ const Dispute = memo(function Dispute(props: DisputeProps) {
       reviewer={<SideWords {...{ output, item }} side={reviewer} decision={reviewerDecision} />}
       choice={made.choice}
       reason={made.reason}
-      conflict={misfit === undefined ? null : t("ruling.conflict", { reason })}
+      conflict={misfit === undefined ? null : misfitWords(misfit, output, t)}
       audienceId={props.audienceId}
       readOnly={props.readOnly}
       onChoose={(choice) => {

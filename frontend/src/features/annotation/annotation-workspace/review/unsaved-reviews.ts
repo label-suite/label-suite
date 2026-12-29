@@ -85,6 +85,14 @@ function scopeOfKey(key: string): string {
   return key.slice(0, key.lastIndexOf(SEPARATOR));
 }
 
+/** Whether the unit on the page of a tab is one he can rule on, for the keys that are listed. */
+export function hasOpenRuling(tabId: string): boolean {
+  return [...opened.values()].some((key) => {
+    const review = getReview(key);
+    return isOfTab(key, tabId) && review !== null && canRule(review);
+  });
+}
+
 /** What is kept of a unit; null when it is not open and has nothing to keep. */
 export function getReview(key: string): KeptReview | null {
   return reviews.get(key) ?? null;

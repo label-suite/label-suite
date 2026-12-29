@@ -45,6 +45,7 @@ export {
   discardTabReviews,
   hasLosableReviews,
   hasMarkedReviews,
+  hasOpenRuling,
   losableReviews,
   pruneUnsavedReviews,
   subscribeUnsavedReviews,

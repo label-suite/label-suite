@@ -27,6 +27,8 @@ import {
   REVIEWER_TASK,
   RUN_ID,
   itemId,
+  nextUnitBody,
+  nextUnitHandler,
   reviewSummaryBody,
   reviewSummaryDataHandler,
   reviewSummaryHandler,
@@ -662,4 +664,40 @@ describe("離開頁籤時丟掉快取", () => {
       expect(reviewReads(client)).toEqual([]);
     });
   });
+});
+
+describe("裁定過的單位", () => {
+  it.each([
+    ["zh-TW", "快速審核", "編輯", "爭議中 · 未定稿", "這個任務沒有待你處理的審核"],
+    [
+      "en",
+      "Quick Review",
+      "Edit",
+      "Disputed · not finalized",
+      "No reviews waiting for you in this task",
+    ],
+  ] as const)(
+    "[04-01-S240] 快速審核不開裁定過的單位 (%s)",
+    async (language, quick, edit, state, title) => {
+      await changeInterfaceLanguage(language);
+      server.use(
+        taskDataHandler(REVIEWER_TASK),
+        reviewSummaryDataHandler(),
+        // He ruled on the second one, and an item of it is left to the project leader.
+        unitsPageHandler({
+          items: [row("absa-001", { state: "finalized" }), row("absa-002", { state: "disputed" })],
+        }),
+        nextUnitHandler(() => HttpResponse.json(nextUnitBody(null))),
+      );
+      openAt(URL_OFFICIAL);
+      const ruled = (await screen.findByText("absa-002")).closest("tr") ?? document.body;
+      expect(ruled).toHaveTextContent(state);
+      expect(within(ruled).getByRole("link", { name: new RegExp(edit) })).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: quick }));
+
+      expect(await screen.findByText(title)).toBeVisible();
+      expect(currentRouter().state.location.pathname).toBe(LIST_PATH);
+      await changeInterfaceLanguage("zh-TW");
+    },
+  );
 });
