@@ -7,7 +7,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T001&sample_id=sent-001&annotator_id=113450022"
       },
       "frontend": {
-        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=SEND_TASK&run_type=official_run&sample_id=SEND_ITEM&annotator_id=SEND_ANNOTATOR"
       },
       "elements": [
         {
@@ -41,7 +41,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T001&sample_id=sent-001&annotator_id=113450022"
       },
       "frontend": {
-        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=SEND_TASK&run_type=official_run&sample_id=SEND_ITEM&annotator_id=SEND_ANNOTATOR"
       },
       "elements": [
         {
@@ -75,7 +75,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=dry_run&task_id=T014&annotator_id=kioleemg12&sample_id=dry-01-all-agree"
       },
       "frontend": {
-        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=dry_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=DIRECT_TASK&run_type=dry_run&sample_id=DIRECT_ITEM&annotator_id=DIRECT_ANNOTATOR"
       },
       "elements": [
         {
@@ -149,7 +149,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=dry_run&task_id=T014&annotator_id=kioleemg12&sample_id=dry-01-all-agree"
       },
       "frontend": {
-        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=dry_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=DIRECT_TASK&run_type=dry_run&sample_id=DIRECT_ITEM&annotator_id=DIRECT_ANNOTATOR"
       },
       "elements": [
         {
@@ -223,7 +223,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sim_state=finalized_mixed&sample_id=med-001&annotator_id=113450022"
       },
       "frontend": {
-        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=REVISED_TASK&run_type=official_run&sample_id=REVISED_ITEM&annotator_id=REVISED_ANNOTATOR"
       },
       "elements": [
         {
@@ -256,7 +256,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T016&sample_id=ofm-03-awaiting-arbitration&annotator_id=kioleemg12&reviewer_id=reviewer_lin"
       },
       "frontend": {
-        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=DISPUTED_TASK&run_type=official_run&sample_id=DISPUTED_ITEM&annotator_id=DISPUTED_ANNOTATOR"
       },
       "elements": [
         {
@@ -320,7 +320,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T016&sample_id=ofm-03-awaiting-arbitration&annotator_id=kioleemg12&reviewer_id=reviewer_lin"
       },
       "frontend": {
-        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR"
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=DISPUTED_TASK&run_type=official_run&sample_id=DISPUTED_ITEM&annotator_id=DISPUTED_ANNOTATOR"
       },
       "elements": [
         {
@@ -389,7 +389,7 @@
         ]
       },
       "frontend": {
-        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TASK&run_type=official_run&sample_id=ITEM&annotator_id=ANNOTATOR",
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=DISPUTED_TASK&run_type=official_run&sample_id=DISPUTED_ITEM&annotator_id=DISPUTED_ANNOTATOR",
         "steps": [
           {
             "click": "[data-testid=ws-review-edit-my-decision-btn]"

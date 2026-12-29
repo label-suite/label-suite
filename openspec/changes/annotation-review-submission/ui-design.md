@@ -193,7 +193,7 @@ ActionRow                      設計系統無：沿用 AW/submission/action-row
 
 ### selector 對照
 
-- 對照檔：`style-map.json`，8 個畫面。前端的網址裡 `TASK`、`ITEM`、`ANNOTATOR` 是佔位，與 `data-testid` 一起由 `frontend-developer` 校正
+- 對照檔：`style-map.json`，8 個畫面。前端以網址直接開，每一種畫面一個單位，網址裡的代號執行前換成自己造的那一筆：`SEND_*` 是正式標記還沒決策的、`DIRECT_*` 是試標一次就通過而且沒有別的可處理的、`REVISED_*` 是改判後定稿的、`DISPUTED_*` 是自己送出而在爭議中的
 
 ### 已核可例外
 

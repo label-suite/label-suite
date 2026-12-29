@@ -45,7 +45,7 @@ export function RemainingUnits({ remaining: { count, hasBlocked } }: RemainingUn
       <Link
         to={listHrefWithNotice(search, notice)}
         data-testid="ws-finalized-back-to-list"
-        className="inline-flex min-h-11 items-center rounded-(--radius-sm) text-primary underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="inline-flex min-h-11 items-center text-primary underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         {t("review.final.back")}
       </Link>

@@ -172,7 +172,6 @@ function Deciding(props: FaceProps & { area: Ref<HTMLDivElement> }) {
           variant="neutral-outline"
           size="xs"
           data-testid="ws-review-cancel-edit-btn"
-          className="self-start"
           aria-disabled={isSending}
           onClick={() => {
             keepOwnReview(key);
