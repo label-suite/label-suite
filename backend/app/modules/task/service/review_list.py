@@ -3,8 +3,9 @@
 Spec 04-01 §審核員視圖的清單; reviewer-list-rows system-design §一頁怎麼組. A page is one
 ``read_snapshot``, and how many statements it takes depends on neither the run nor the page. Which
 units are his is said by ``ReviewerShareRepository`` alone, as for the workspace's left column, and
-what he can do with one by ``ReviewViewerReader`` alone. Nothing here tells whom a unit belongs to,
-who reviewed it or that somebody has not submitted yet (Hard Rule 6), and nothing is written.
+what he can do with one by ``ReviewViewerReader`` alone. What was done with one, and how long that
+took, comes from ``HistoryReader``. Nothing here tells whom a unit belongs to, who reviewed it or
+that somebody has not submitted yet (Hard Rule 6), and nothing is written.
 """
 
 import uuid
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authz import AccessGrant
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
+from app.modules.task.history_types import TimedUnitActivity, UnitActivity
 from app.modules.task.item_summary import RunItem
 from app.modules.task.output_settings import OutputSettingsCatalog
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
@@ -33,11 +35,13 @@ from app.modules.task.schemas.review_list import (
     ReviewListContentData,
     ReviewListItemData,
     ReviewListUnitData,
+    ReviewTotalTimeData,
     ReviewUnitPageData,
 )
 from app.modules.task.schemas.review_workspace import ReviewAnnotatorData
 from app.modules.task.search_rules import Search
 from app.modules.task.service.annotation_tasks import find_granted_task, frozen_settings
+from app.modules.task.service.history_reader import HistoryReader
 from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import annotator_names
@@ -63,7 +67,18 @@ class ReviewQuery:
     search: Search | None = None
 
 
-def _content(unit_id: uuid.UUID, answers: ItemAnswers | None) -> ReviewListContentData | None:
+def _total_time(done: UnitActivity | None) -> ReviewTotalTimeData | None:
+    """Return how long a unit took; nothing for whoever the history does not tell (A-2, A-3)."""
+    if not isinstance(done, TimedUnitActivity):
+        return None
+    if done.total.state != "measured":
+        return ReviewTotalTimeData(state="unknown", lead_time_ms=None)
+    return ReviewTotalTimeData(state="measured", lead_time_ms=done.total.lead_time_ms)
+
+
+def _content(
+    unit_id: uuid.UUID, answers: ItemAnswers | None, done: UnitActivity | None
+) -> ReviewListContentData | None:
     """Return what a row says of the answers; nothing at all when they may not be shown."""
     if answers is None:
         return None
@@ -71,7 +86,7 @@ def _content(unit_id: uuid.UUID, answers: ItemAnswers | None) -> ReviewListConte
         answers_deferred=False,
         results=answers.results[unit_id],
         statistics=answers.statistics,
-        total_time=None,
+        total_time=_total_time(done),
     )
 
 
@@ -89,6 +104,7 @@ class ReviewListService:
         self._viewers = ReviewViewerReader(db)
         self._shares = ReviewerShareRepository(db)
         self._answers = ReviewAnswerReader(db, catalog=catalog)
+        self._history = HistoryReader(db)
         self._texts = ItemTextReader(db)
         self._prepared = SearchTextRepository(db)
 
@@ -166,6 +182,10 @@ class ReviewListService:
             named=await shows_ids(self._prepared, row.config_version_id, unit_ids),
         )
         branches = await self._viewers.branches(viewer, units)
+        reader = await self._history.viewer(row.task_id, viewer.user_id, "reviewer")
+        if reader is None:
+            raise NotFoundError
+        activity = await self._history.activity(reader, unit_ids)
         # Answers come last, and never those of an item he still has to annotate himself: they are
         # not even read, so that nothing, not the time either, tells of them (D3).
         owed = await self._viewers.own_open_items(run_id, viewer.user_id, items)
@@ -175,7 +195,7 @@ class ReviewListService:
         rows = list[ReviewListUnitData]()
         for each in units:
             named = names[each.dataset_item_id, each.annotator_membership_id]
-            text = texts[each.dataset_item_id]
+            text, done = texts[each.dataset_item_id], activity.get(each.assignment_id)
             rows.append(
                 ReviewListUnitData(
                     unit_id=each.assignment_id,
@@ -188,9 +208,9 @@ class ReviewListService:
                     state=each.state,
                     action="arbitrate" if branches[each.assignment_id] == "arbitration" else "edit",
                     submitted_at=submitted_at[each.assignment_id],
-                    last_action=None,
-                    last_activity_at=None,
-                    review=_content(each.assignment_id, answers.get(each.dataset_item_id)),
+                    last_action=None if done is None else done.last_action,
+                    last_activity_at=None if done is None else done.last_at,
+                    review=_content(each.assignment_id, answers.get(each.dataset_item_id), done),
                 )
             )
         return rows
