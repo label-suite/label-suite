@@ -821,9 +821,9 @@
 
 ### Requirement: 標記工作區的讀取碰不到作答與整個任務的進度
 
-標記員的標記工作區三個讀取的程式 MUST NOT 使用作答內容的出口、標記進度與整個任務的合計；讀資料集 SHALL 只經產生樣本文字的那一處。唯一的例外是讀一筆題目時的自己那一份作答，SHALL 只經「目前受派、作者是自己」的那一處；外框與左欄沒有例外。審核員讀受審的答案 SHALL 只經讀一個審核單位的那一處，而且只讀已送出的；審核的其他程式 MUST NOT 讀作答的資料表、送出過的審核內容或受保護的資料，標記員的讀取也 MUST NOT 用到審核的程式；唯一的例外是只回「有沒有人送出過審核」「是不是已定稿」兩個是非的那一個函式，而且 SHALL 只由回答能不能改的那一處使用。檢查 SHALL 從兩種角色的讀取入口沿著匯入找到每一個用到的檔案。違反時檢查 MUST 失敗，並指出檔案與被禁止的來源。
+標記員的標記工作區三個讀取的程式 MUST NOT 使用作答內容的出口、標記進度與整個任務的合計；讀資料集 SHALL 只經產生樣本文字的那一處。唯一的例外是讀一筆題目時的自己那一份作答，SHALL 只經「目前受派、作者是自己」的那一處；外框與左欄沒有例外。審核員讀受審的答案 SHALL 只經讀一個審核單位的那一處，而且只讀已送出的；送出過的審核內容 SHALL 只經存取它的那一處，而且只由送出審核與「自己送出的審核、定稿卡」兩處使用；審核的其他程式 MUST NOT 讀作答的資料表、送出過的審核內容或受保護的資料，標記員的讀取也 MUST NOT 用到審核的程式；唯一的例外是只回「有沒有人送出過審核」「是不是已定稿」兩個是非的那一個函式，而且 SHALL 只由回答能不能改的那一處使用。檢查 SHALL 從兩種角色的讀取入口沿著匯入找到每一個用到的檔案。違反時檢查 MUST 失敗，並指出檔案與被禁止的來源。
 
-來源：`AGENTS.md` Hard Rule 6；#1317 clarification P5；security-agent-rules S4、S5；`system-design.md` §測試「靜態檢查」；annotation-review-unit `system-design.md` §誰收到什麼；annotation-answer-lock `system-design.md` §分層與類別。
+來源：`AGENTS.md` Hard Rule 6；#1317 clarification P5；security-agent-rules S4、S5；`system-design.md` §測試「靜態檢查」；annotation-review-unit `system-design.md` §誰收到什麼；annotation-answer-lock `system-design.md` §分層與類別；annotation-review-submission `system-design.md` §分層與類別。
 
 #### Scenario: 工作區的三種越界都被擋下
 
@@ -844,6 +844,11 @@
 
 - **WHEN** 樣本程式在標記員的讀取裡匯入同一個檔案的另一個函式；另一個在外框的讀取裡直接使用那兩個是非
 - **THEN** 兩種都讓檢查失敗，指出檔案與名稱；現有的程式通過
+
+#### Scenario: 讀送出過的審核內容只有兩處
+
+- **WHEN** 樣本程式分別在左欄、外框、存草稿與標記員的讀取裡使用送出過的審核內容，其中一個經另一個中性名稱的檔案
+- **THEN** 四種都讓檢查失敗，指出檔案；現有的程式通過
 
 ### Requirement: 審核清單讀作答只有一個出口
 

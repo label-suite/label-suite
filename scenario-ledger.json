@@ -829,12 +829,6 @@
       "note": "Several layers carry this ID; e2e owns it because opening the submenu, following the entry to the real page and reading which item carries aria-current is a browser journey; app-shell.test.tsx checks the marking alone."
     },
     {
-      "id": "06-01-S77",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Annotations, reviews and task membership do not exist yet; moved out of the account-deletion change (#942) to 04-02 review, where all three records exist (maintainer ruling 2026-12-06)."
-    },
-    {
       "id": "06-01-S64",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because deactivating, deleting, seeing the toast and finding the row under the Deleted filter is one browser journey against the real backend."
@@ -884,12 +878,6 @@
       "status": "moved",
       "issue": 1350,
       "note": "Pending keys guard real operations only once 04-02 arbitration and final-exception actions exist; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
-    },
-    {
-      "id": "06-02-S45",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Judging writes by the active role needs real workspace review writes; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
     },
     {
       "id": "06-02-S14",
@@ -1229,12 +1217,6 @@
       "note": "Several layers carry this ID; e2e owns it because the browser shows the header name, the stage with its round number and the breadcrumb the user sees; the header unit test checks the same text and the missing link."
     },
     {
-      "id": "03-03-S329",
-      "status": "partial",
-      "issue": 1229,
-      "note": "#1147 verifies with real slots that an unassigned one keeps the round open; that every review is done is set by the test until #1229."
-    },
-    {
       "id": "03-03-S334",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because one-line truncation and the page not scrolling sideways at 375 are measured in the browser; the header unit test checks the full name as text and title."
@@ -1311,9 +1293,8 @@
     },
     {
       "id": "03-03-S174",
-      "status": "partial",
-      "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the review load field and the assigned = pending + completed shape with figures 0; the real figures wait for #1229. #1327 builds the assignment and proves the pending half; the completed reviews need #1229."
+      "owner": "integration",
+      "note": "integration owns it: test_review_numbers.py counts the pending and the really sent reviews of two rounds; task-members.spec.ts shows the field and its shape on the page."
     },
     {
       "id": "03-03-S179",
@@ -1335,9 +1316,8 @@
     },
     {
       "id": "03-03-S326",
-      "status": "partial",
-      "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #1229. #1327 builds the assignment and proves the pending half; the completed reviews need #1229."
+      "owner": "integration",
+      "note": "integration owns it: test_review_numbers.py removes a reviewer with pending and really sent reviews; the three that waited go to others and the two he reviewed stay. task-members.spec.ts shows that he leaves the roster."
     },
     {
       "id": "03-03-S339",
@@ -2456,22 +2436,10 @@
       "note": "The annotation-submission change (#1317) verifies that the relations take over the bypass and the reason of the entities, stored and in the event (test_annotation_writes.py); reading the reasons in the history tab goes to #1351."
     },
     {
-      "id": "04-02-S332",
-      "status": "partial",
-      "issue": 1229,
-      "note": "The annotation-review-unit change (#1228) verifies the two explanations and that nothing can be changed or arbitrated, off the roster and after joining again (review-unit.test.tsx); seeing what he sent himself goes to #1229."
-    },
-    {
       "id": "04-02-S338",
       "status": "moved",
       "issue": 1350,
       "note": "Added by a spec change (#1231), moved from #1229 by a spec change (#1352); no test yet. It needs a real arbitration, which #1350 builds."
-    },
-    {
-      "id": "04-02-S339",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
     },
     {
       "id": "04-01-S197",
@@ -2538,12 +2506,6 @@
       "status": "moved",
       "issue": 736,
       "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
-    },
-    {
-      "id": "04-02-S367",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1236); no test yet. #1327 builds handing pending reviews over and proves that half; the unit that keeps its reviewer needs a submitted review (#1229)."
     },
     {
       "id": "04-02-S368",
@@ -2942,12 +2904,6 @@
       "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the progress figures of a round."
     },
     {
-      "id": "04-02-S32",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #1229 builds submitting a review."
-    },
-    {
       "id": "04-02-S17",
       "status": "moved",
       "issue": 1517,
@@ -3035,18 +2991,6 @@
       "note": "Rewritten by a spec change (#1294); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
-      "id": "04-02-S388",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1294); no test yet. #1229 builds submitting a review, which has to refuse and write nothing here."
-    },
-    {
-      "id": "04-02-S187",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1229 builds submitting a review and the finalized card."
-    },
-    {
       "id": "03-03-S400",
       "status": "moved",
       "issue": 1259,
@@ -3063,12 +3007,6 @@
       "status": "moved",
       "issue": 1351,
       "note": "Rewritten by a spec change (#1294); no test yet. #1351 builds the history tab."
-    },
-    {
-      "id": "04-02-S182",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1229 builds submitting a review and where it leads."
     },
     {
       "id": "04-02-S253",
@@ -3198,34 +3136,10 @@
       "note": "The annotation-submission change (#1317) verifies the changed answer, its time and the progress (test_annotation_writes.py, annotation-workspace-page.results.test.tsx); the history tab goes to #1351, and that the review unit and its reviewer stay the same is verified here as well (test_annotation_writes.py, #1327)."
     },
     {
-      "id": "04-02-S409",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Rewritten by a spec change (#1340); no test yet. #1229 builds submitting a review."
-    },
-    {
       "id": "03-03-S419",
       "status": "moved",
       "issue": 1258,
       "note": "Added by a spec change (#1321); no test yet. #1258 builds the annotation progress and result tabs."
-    },
-    {
-      "id": "04-02-S206",
-      "status": "partial",
-      "issue": 1229,
-      "note": "The annotation-review-unit change (#1228) verifies that a finalized unit has no answering panel that can be used (review-unit.test.tsx); what the finalized card says goes to #1229."
-    },
-    {
-      "id": "04-02-S207",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
-    },
-    {
-      "id": "04-02-S212",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
     },
     {
       "id": "04-02-S216",
@@ -3234,28 +3148,10 @@
       "note": "#1229 verifies that the annotator's answer and every review are kept and that their difference can be computed (test_review_submission.py); #1351 completes it with the history tab."
     },
     {
-      "id": "04-02-S221",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
-    },
-    {
-      "id": "04-02-S234",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Rewritten by a spec change (#1326); no test yet. #1229 builds the card of a finalized unit."
-    },
-    {
       "id": "03-03-S421",
       "status": "moved",
       "issue": 1259,
       "note": "Added by a spec change (#1326); no test yet. #1259 builds the review history and its filter in the result tab."
-    },
-    {
-      "id": "04-02-S425",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the choice of the reviewer; the item with two reviewers needs a submitted review (#1229)."
     },
     {
       "id": "04-01-S177",
@@ -3461,36 +3357,6 @@
       "status": "partial",
       "issue": 1258,
       "note": "#1414 verifies (1) to (4) in the browser (next-step-links.spec.ts); (5), the link to the progress tab, waits for #1258, which opens the tab."
-    },
-    {
-      "id": "04-02-S175",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Rewritten by a spec change (#1352); no test yet. #1229 builds submitting a review."
-    },
-    {
-      "id": "04-02-S430",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
-    },
-    {
-      "id": "04-02-S431",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
-    },
-    {
-      "id": "04-02-S243",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Moved from #781 by its split (#1352); no test yet. #1229 builds changing one's own review."
-    },
-    {
-      "id": "04-02-S244",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Moved from #781 by its split (#1352); no test yet. #1229 builds changing one's own review."
     },
     {
       "id": "04-01-S02",
@@ -3925,18 +3791,6 @@
       "id": "03-03-S473",
       "owner": "integration",
       "note": "The integration test compares the answers for an invited Email with and without an account word for word in all eight orders; integration owns it because the Then is about what the platform sends. The e2e test verifies that the invitation stands where its Email belongs."
-    },
-    {
-      "id": "04-02-S470",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1490); no test yet. #1229 builds submitting a review and the finalized card."
-    },
-    {
-      "id": "04-02-S471",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1490); no test yet. #1229 builds the card of one's own review."
     },
     {
       "id": "04-01-S159",
