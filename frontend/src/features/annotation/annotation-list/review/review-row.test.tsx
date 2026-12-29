@@ -163,12 +163,12 @@ describe("審核員的表格", () => {
       false,
       true,
     ]);
-    // Two lines that meet are drawn as the upper one, so the last row of a group has none.
-    expect(rows().map((each) => each.classList.contains("border-b-0"))).toEqual([
-      false,
-      false,
+    // The lines inside a group are the cells'; the last row has none, or it would hide the next one.
+    expect(rows().map((each) => each.classList.contains("*:border-b"))).toEqual([
       true,
       true,
+      false,
+      false,
     ]);
   });
 

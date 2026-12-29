@@ -80,7 +80,7 @@ function HiddenAnswer() {
   return (
     <span
       data-testid="list-own-pending-hidden"
-      className="text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground"
+      className="text-(length:--text-label) leading-(--leading-body) text-muted-foreground"
     >
       {t("review.hidden")}
     </span>
@@ -197,8 +197,10 @@ function ReviewRow({
       className={cn(
         review === null ? "cursor-default" : "cursor-pointer",
         isGroupStart && !isFirst ? "border-t border-t-border" : null,
-        // Two lines that meet are drawn as the upper one, so the next item's line stands alone.
-        isGroupEnd ? "border-b-0" : null,
+        "border-b-0",
+        // The lines inside an item are the cells', as in the prototype; the last row of an item has
+        // none, because of two lines that meet the cell's is drawn and would hide the next item's.
+        isGroupEnd ? null : "*:border-b *:border-muted",
       )}
       onClick={open}
     >

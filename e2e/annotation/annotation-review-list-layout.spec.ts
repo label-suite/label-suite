@@ -235,9 +235,11 @@ test("九欄在桌面放得下: names, states, two dimensions, a deferred item a
 
   await expect(cellOf(reviewRows(page).first(), "state")).toHaveText("Disputed · not finalized");
   await page.setViewportSize(DESKTOP);
-  const muted = { color: "var(--color-ink-muted)" };
-  await expectStyleInBothThemes(page, page.getByTestId("list-own-pending-hidden").first(), muted);
-  await expectStyleInBothThemes(page, page.getByTestId("list-own-pending-reason").first(), muted);
+  // 12px in lines of 1.6, as the prototype has them.
+  const small = { color: "var(--color-ink-muted)", "font-size": "12px", "line-height": "19.2px" };
+  for (const name of ["list-review-stats", "list-own-pending-hidden", "list-own-pending-reason"]) {
+    await expectStyleInBothThemes(page, page.getByTestId(name).first(), small);
+  }
 });
 
 test("九欄在桌面放得下: entities and relations, one a line, with a name wider than its cell", async ({

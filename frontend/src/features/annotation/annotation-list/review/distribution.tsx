@@ -27,7 +27,7 @@ export function Distribution({ statistics, outputTypes }: DistributionProps) {
   return (
     <div
       data-testid="list-review-stats"
-      className="font-mono text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground"
+      className="font-mono text-(length:--text-label) leading-(--leading-body) text-muted-foreground"
     >
       {statistics.map((each) => (
         <Paragraph

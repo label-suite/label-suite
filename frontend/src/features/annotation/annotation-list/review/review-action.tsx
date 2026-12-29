@@ -57,7 +57,7 @@ export function ReviewAction({ action, names, href, isBlocked, blockedRef }: Rev
       <span
         id={reasonId}
         data-testid="list-own-pending-reason"
-        className="mt-1 block w-28 text-(length:--text-label) leading-(--leading-body-zh) text-balance text-muted-foreground"
+        className="mt-1 block w-28 text-(length:--text-label) leading-(--leading-body) text-balance text-muted-foreground"
       >
         {tCommon("annotation.ownAnnotationFirst")}
       </span>
