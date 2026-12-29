@@ -10,15 +10,24 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReviewListUnitData } from "@/api/generated/label-suite.schemas";
 import { readTaskAddress } from "@/lib/annotation-address";
 import { formatLocalDateTime } from "@/lib/date";
-import { changeInterfaceLanguage } from "@/lib/i18n";
+import { changeInterfaceLanguage, i18n } from "@/lib/i18n";
 
-import { TASK_ID } from "../annotation-fixtures.test-helper";
+import { SINGLE_LABEL, TASK_ID } from "../annotation-fixtures.test-helper";
 import { AnnotationTable } from "../annotation-table";
-import { annotator, itemId, unit } from "./review-fixtures.test-helper";
+import {
+  annotator,
+  content,
+  itemId,
+  result,
+  statistics,
+  unit,
+} from "./review-fixtures.test-helper";
 import { REVIEW_LAYOUT } from "./review-columns";
 import { ReviewRows } from "./review-row";
 import { ReviewTableSkeleton } from "./review-table-skeleton";
 
+/** The task has one output type; the names come from the platform (Hard Rule 5). */
+const OUTPUT_TYPES = [SINGLE_LABEL];
 const VIEW = "&reviewer_id=r-1&status=disputed&q=abc&limit=50&page=2";
 
 afterEach(async () => {
@@ -39,7 +48,7 @@ function renderRows(units: ReviewListUnitData[]): void {
   render(
     <MemoryRouter initialEntries={["/here"]}>
       <AnnotationTable busy={false} layout={REVIEW_LAYOUT}>
-        <ReviewRows units={units} address={address} />
+        <ReviewRows units={units} address={address} outputTypes={OUTPUT_TYPES} />
       </AnnotationTable>
       <Where />
     </MemoryRouter>,
@@ -303,5 +312,84 @@ describe("自己沒送出就先不能審那一筆", () => {
     expect(screen.getByRole("button", { name: /^仲裁/ })).toHaveFocus();
     const ids = screen.getAllByTestId("list-own-pending-reason").map(({ id }) => id);
     expect(new Set(ids).size).toBe(2);
+  });
+});
+
+describe("答案與處理狀況", () => {
+  it("[04-01-S235] 還沒審完也看得到統計與顏色: each row its own answer, all of them the same statistics", () => {
+    const scored = (value: string, tone: "within" | "over_one") =>
+      content({
+        results: [result({ outputType: "single_dimension", lines: [[value]], tone })],
+        statistics: [
+          statistics({
+            outputType: "single_dimension",
+            presentation: "scores",
+            counts: [],
+            dimensions: [{ name: null, mean: 13 / 3, std: 0.4714, lower: 3.6262, upper: 5.0404 }],
+          }),
+        ],
+      });
+    renderRows([
+      unit({ review: scored("4", "within") }),
+      unit({ review: scored("4", "within") }),
+      unit({ review: scored("5", "over_one") }),
+    ]);
+
+    expect(
+      screen.getAllByTestId("list-review-answer").map((cell) => cell.firstElementChild),
+    ).toSatisfy((tags: Element[]) =>
+      tags.every(
+        (tag, index) => tag.getAttribute("data-tone") === ["within", "within", "over_one"][index],
+      ),
+    );
+    const texts = screen.getAllByTestId("list-review-stats").map((cell) => cell.textContent);
+    expect(new Set(texts)).toEqual(
+      new Set(["平均 4.33、標準差 0.47，±1.5 標準差範圍 3.626~5.040"]),
+    );
+  });
+
+  it("[04-01-S109] 退場但有標籤的兩個仍顯示中文: 「審核退回」, neutral, on a reviewer's row", () => {
+    renderRows([unit({ lastAction: "rejected" })]);
+    const pill = screen.getByTestId("list-summary-last-action");
+    expect(pill).toHaveTextContent(/^審核退回$/);
+    expect(pill).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it.each(["zh-TW", "en"] as const)(
+    "[04-01-S110] 無法裁決的文案同源 (%s): the word the reviewer decides with",
+    async (language) => {
+      await changeInterfaceLanguage(language);
+      renderRows([unit({ lastAction: "bypassed" })]);
+      expect(screen.getByTestId("list-summary-last-action").textContent).toBe(
+        i18n.t("annotation.reviewDecisions.bypassed", { ns: "common" }),
+      );
+    },
+  );
+
+  it.each(["zh-TW", "en"] as const)(
+    "三種列不顯示累計耗時 (%s): a unit he can only arbitrate, and an item he has to annotate first",
+    async (language) => {
+      await changeInterfaceLanguage(language);
+      renderRows([
+        unit({ state: "disputed", action: "arbitrate", review: content({ totalTime: null }) }),
+        unit({ review: null }),
+        unit(),
+      ]);
+      const [arbitrated, own, mine] = rows();
+      if (!arbitrated || !own || !mine) throw new Error("rows missing");
+      for (const each of [arbitrated, own]) {
+        expect(within(each).getByTestId("list-summary-last-activity")).toBeVisible();
+        expect(within(each).queryByTestId("list-summary-lead-time")).toBeNull();
+        expect(each).not.toHaveTextContent(/未知|Unknown|累計耗時|Total time|—/);
+      }
+      expect(within(mine).getByTestId("list-summary-lead-time")).toBeVisible();
+    },
+  );
+
+  it("還有沒列出的標籤 is said in words, and the dots are not read", () => {
+    renderRows([unit({ review: content({ statistics: [statistics({ hasMore: true })] }) })]);
+    const cell = screen.getByTestId("list-review-stats");
+    expect(within(cell).getByText("還有其他標籤")).toHaveClass("sr-only");
+    expect(within(cell).getByText("…")).toHaveAttribute("aria-hidden", "true");
   });
 });

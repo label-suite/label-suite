@@ -282,6 +282,7 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
           <AnnotationListCard
             area={screen.area}
             address={screen.address}
+            outputTypes={screen.task.outputTypes}
             limit={params.page.params.limit}
             noActionable={screen.noActionable}
             isOwnFirst={screen.isOwnFirst}

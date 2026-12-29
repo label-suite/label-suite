@@ -1,7 +1,7 @@
 /**
  * The pill of one history action (annotator-list-view ui-design §處理狀況; spec
  * 04-01 §處理狀況 第 55–58 條). The values are prepared here: which ones a
- * person gets is the platform's decision (the reviewer's list is #776).
+ * person gets is the platform's decision (a reviewer's row is in review-row.test.tsx).
  */
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -30,18 +30,15 @@ describe("HistoryActionPill", () => {
   it.each([
     ["saved", "已存草稿", "Draft saved"],
     ["rejected", "審核退回", "Returned in review"],
-  ])(
-    "[04-01-S109] 退場但有標籤的兩個仍顯示中文: %s is %s, neutral",
-    async (action, chinese, english) => {
-      const { unmount } = render(<HistoryActionPill action={action} />);
-      expect(screen.getByText(chinese)).toHaveAttribute("data-tone", "neutral");
-      unmount();
+  ])("退場但有標籤的兩個仍顯示中文: %s is %s, neutral", async (action, chinese, english) => {
+    const { unmount } = render(<HistoryActionPill action={action} />);
+    expect(screen.getByText(chinese)).toHaveAttribute("data-tone", "neutral");
+    unmount();
 
-      await changeInterfaceLanguage("en");
-      render(<HistoryActionPill action={action} />);
-      expect(screen.getByText(english)).toHaveAttribute("data-tone", "neutral");
-    },
-  );
+    await changeInterfaceLanguage("en");
+    render(<HistoryActionPill action={action} />);
+    expect(screen.getByText(english)).toHaveAttribute("data-tone", "neutral");
+  });
 
   it("shows what a reviewer sees by name and tone, too", () => {
     render(<HistoryActionPill action="bypassed" />);

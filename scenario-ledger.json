@@ -3035,18 +3035,6 @@
       "note": "Both layers fully verify the Then; e2e owns it because the applied file is saved and the platform then holds the switch on; the component test checks the same in both languages."
     },
     {
-      "id": "04-01-S109",
-      "status": "partial",
-      "issue": 1478,
-      "note": "The annotator-list-view change (#1338) verifies the name and the neutral tone of both actions (history-action-pill.test.tsx); a reviewer who sees 「審核退回」 in the list goes to #1478."
-    },
-    {
-      "id": "04-01-S110",
-      "status": "partial",
-      "issue": 1478,
-      "note": "The annotator-list-view change (#1338) verifies that the word is the review decision's own (history-actions.test.ts); a reviewer who sees it in the list goes to #1478."
-    },
-    {
       "id": "03-03-S394",
       "status": "moved",
       "issue": 1258,

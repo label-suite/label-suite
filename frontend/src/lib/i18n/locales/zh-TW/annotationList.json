@@ -114,7 +114,7 @@
       "over_one_and_half": "偏差超過 1.5 個標準差"
     },
     "distribution": {
-      "named": "{{name}}：{{text}}",
+      "named": "{{name}}：",
       "scores": "平均 {{mean}}、標準差 {{std}}，±1.5 標準差範圍 {{lower}}~{{upper}}",
       "text": "自由文本任務——請並列比對各標記員結果",
       "more": "還有其他標籤"

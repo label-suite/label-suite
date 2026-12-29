@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { OutputTypeOption } from "@/api/generated/label-suite.schemas";
 import { ListPagination } from "@/components/list-pagination";
 import { Card } from "@/components/ui/card";
 import type { TaskAddress } from "@/lib/annotation-address";
@@ -29,6 +30,8 @@ export interface AnnotationListCardProps {
   area: ListArea;
   /** What the address says; a row's link into the workspace carries its view. */
   address: TaskAddress;
+  /** What the task's output types are called; a reviewer's statistics name them. */
+  outputTypes?: readonly OutputTypeOption[];
   /** Rows per page, for the page bar. */
   limit: PageSize;
   /** 「快速審核」 was pressed and nothing is left to review: without rows, the words replace the empty ones. */
@@ -56,12 +59,17 @@ function Notice({ noActionable, isOwnFirst }: { noActionable: boolean; isOwnFirs
 }
 
 /** The table's rows: bars while there is no answer, then the acting role's own. */
-function Rows({ area, address }: Pick<AnnotationListCardProps, "area" | "address">) {
+function Rows({
+  area,
+  address,
+  outputTypes = [],
+}: Pick<AnnotationListCardProps, "area" | "address" | "outputTypes">) {
   if (area.kind === "skeleton") {
     return address.role === "reviewer" ? <ReviewTableSkeleton /> : <AnnotationTableSkeleton />;
   }
   if (area.kind !== "rows") return null;
-  if (area.units !== undefined) return <ReviewRows units={area.units} address={address} />;
+  if (area.units !== undefined)
+    return <ReviewRows units={area.units} address={address} outputTypes={outputTypes} />;
   return area.items.map((item) => (
     <AnnotationRow key={item.datasetItemId} item={item} address={address} />
   ));
@@ -77,6 +85,7 @@ function Rows({ area, address }: Pick<AnnotationListCardProps, "area" | "address
 export function AnnotationListCard({
   area,
   address,
+  outputTypes,
   limit,
   noActionable,
   isOwnFirst = false,
@@ -106,7 +115,9 @@ export function AnnotationListCard({
           busy={area.kind === "rows" && area.busy}
           layout={address.role === "reviewer" ? REVIEW_LAYOUT : undefined}
         >
-          {area.kind === "skeleton" && isTold ? null : <Rows area={area} address={address} />}
+          {area.kind === "skeleton" && isTold ? null : (
+            <Rows area={area} address={address} outputTypes={outputTypes} />
+          )}
         </AnnotationTable>
         {area.kind === "rows" ? null : (
           <Notice noActionable={noActionable} isOwnFirst={isOwnFirst} />
