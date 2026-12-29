@@ -158,7 +158,7 @@ async function settle(
       const isFirst = branch === "reviewable";
       await showReviewed(client, scope, { unitId, state: result.state, isFirst });
     }
-    settleUnit(client, scope, unitId, result.kind === "elsewhere" ? result.reading : null);
+    await settleUnit(client, scope, unitId, result.kind === "elsewhere" ? result.reading : null);
     // It is let go of last: until now it was on its way, so nothing of it could be changed.
     discardReview(key);
   }

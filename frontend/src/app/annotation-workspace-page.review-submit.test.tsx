@@ -708,6 +708,43 @@ describe("送出之後", () => {
       expect(screen.getByTestId("ws-review-finalized-card")).toBeVisible();
     });
 
+    it.each(["conflict", "standing"])(
+      "an older reading that comes last changes nothing: after a %s",
+      async (kind) => {
+        await open(1, 1);
+        await press("通過");
+        await settled();
+        await act(() => currentRouter().navigate(DASHBOARD_PATH));
+        await waitFor(() => {
+          expect(screen.queryByTestId("ws-root")).toBeNull();
+        });
+        // The next reading of the unit is answered as it is now, and comes last of all.
+        const before = backend.count("unit");
+        const release = backend.hold(
+          ({ part }) => part === "unit" && backend.count("unit") === before + 1,
+        );
+        await userEvent.click(await screen.findByRole("tab", { name: /審核 CANARY-任務甲/ }));
+        await screen.findByTestId("ws-review-card");
+        await waitFor(() => {
+          expect(backend.count("unit")).toBe(before + 1);
+        });
+        if (kind === "conflict") backend.reviewElsewhere(1, [{ decision: "bypass" }]);
+        await submit();
+        const card = kind === "conflict" ? "ws-review-submitted-card" : "ws-review-finalized-card";
+        expect(await screen.findByTestId(card)).toBeVisible();
+        release();
+        await settled();
+
+        expect(screen.getByTestId(card)).toBeVisible();
+        expect(screen.queryByTestId("ws-review-card")).toBeNull();
+        // Nor does it come out of what was read once he goes on and is back.
+        await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+        await screen.findByTestId("ws-review-card");
+        await userEvent.click(screen.getByRole("button", { name: "上一筆" }));
+        expect(await screen.findByTestId(card)).toBeVisible();
+      },
+    );
+
     it("the unit is not his any more", async () => {
       await open(1, 1);
       await press("通過");

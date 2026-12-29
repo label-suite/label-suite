@@ -77,13 +77,15 @@ export async function showReviewed(
  * @param unitId The unit.
  * @param reading The unit as it is now, when that was read already.
  */
-export function settleUnit(
+export async function settleUnit(
   client: QueryClient,
   scope: WorkspaceScope,
   unitId: string,
   reading: UnitReading | null,
-): void {
+): Promise<void> {
   const queryKey = unitKey(scope, unitId);
+  // A reading that began before may be older than this one and come after it.
+  await client.cancelQueries({ queryKey, exact: true });
   if (reading === null) void client.resetQueries({ queryKey, exact: true });
   else if (client.getQueryState(queryKey) !== undefined)
     client.setQueryData<UnitReading>(queryKey, reading);
