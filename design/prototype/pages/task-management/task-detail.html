@@ -10548,7 +10548,6 @@ function interpolate(template, payload) {
   var REVIEW_POOLS_DERIVED = { awaitingArbitration: [], pendingExceptions: [] };
 
   function refreshReviewWorkload() {
-    var wsData = window.LabelSuiteAnnotationWorkspaceData;
     /* §成員管理 第 16、28 條：目前這一輪的每一個回合都算，歸誰和成員進度表同一份（#1508）。 */
     REVIEW_WORKLOAD_DERIVED = { byReviewer: {}, unassigned: 0 };
     TASK_RUNS.forEach(function(run) {
@@ -10558,9 +10557,15 @@ function interpolate(template, payload) {
         load[unit.reviewer ? 'done' : 'pending'] += 1;
       });
     });
-    REVIEW_POOLS_DERIVED = wsData.listReviewPoolItems
-      ? wsData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType())
-      : { awaitingArbitration: [], pendingExceptions: [] };
+    REVIEW_POOLS_DERIVED = getRunReviewPools();
+  }
+
+  /* 選中的回合裡還沒解決的爭議項與例外項；結束的回合都已定稿，是空的。只有 T014–T016 有真的項目，其他任務只有個數。 */
+  function getRunReviewPools() {
+    var disputed = summarizeRun(state.progressStage).disputed;
+    return disputed && REVIEW_FLOW_TASKS.indexOf(TASK_DATA.taskId) !== -1
+      ? window.LabelSuiteAnnotationWorkspaceData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType())
+      : { awaitingArbitration: new Array(disputed), pendingExceptions: [] };
   }
 
   function getReviewWorkload(id) {
@@ -10953,10 +10958,15 @@ function interpolate(template, payload) {
     var units = (run ? getRunAssignments(run) : []).filter(function(item) {
       return item.annotation.submittedAt && !item.annotation.excluded;
     }).map(function(item) {
-      if (item.annotation.unitTimes) return Object.assign({}, item.annotation.unitTimes);
       var review = (item.annotation.reviews || [])[0] || {};
-      return { sampleId: String(item.sample.sampleId), annotatorId: item.annotation.annotator, arrivedAt: '',
-        reviewer: DEMO_REVIEWER_IDS[review.reviewer] || review.reviewer || '', reviewedAt: review.reviewedAt || '' };
+      var unit = Object.assign({ sampleId: String(item.sample.sampleId), annotatorId: item.annotation.annotator, arrivedAt: '',
+        reviewer: '', reviewedAt: '' }, item.annotation.unitTimes);
+      /* 示範作答的審核，以及回合結束時補上的那一份（`closeRun`）：結束的回合沒有待審。 */
+      if (!unit.reviewer) {
+        unit.reviewer = DEMO_REVIEWER_IDS[review.reviewer] || review.reviewer || '';
+        unit.reviewedAt = review.reviewedAt || '';
+      }
+      return unit;
     });
     window.LabelSuiteReviewOwners.trace({
       runType: stageId === 'official' ? 'official_run' : 'dry_run', units: units,
@@ -11352,11 +11362,8 @@ function interpolate(template, payload) {
     setText('progressMetricIAAValue', getProgressIaaText(stageData, unassignedCount));
 
     /* 審核的四個數字也從同一份作業算；只有 T014–T016 有真的爭議項與例外項。 */
-    var workspaceData = window.LabelSuiteAnnotationWorkspaceData;
     var reviewSummary = { finalized: stageData.finalized, disputed: stageData.disputed, total: stageData.completedSamples };
-    var reviewPools = stageData.disputed && REVIEW_FLOW_TASKS.indexOf(TASK_DATA.taskId) !== -1
-      ? workspaceData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType())
-      : { awaitingArbitration: new Array(stageData.disputed), pendingExceptions: [] };
+    var reviewPools = getRunReviewPools();
     /* D4（#1258）：一筆都沒送出就沒有審核資料，寫 0 會被看成都審完了。 */
     var hasReviewData = stageData.completedSamples > 0;
     document.getElementById('reviewProgressNoData').classList.toggle('hidden', hasReviewData);
@@ -11995,10 +12002,7 @@ function interpolate(template, payload) {
     section.classList.toggle('hidden', !isLeader);
     if (!isLeader) return;
 
-    var detailData = window.LabelSuiteTaskDetailData;
-    var items = detailData
-      ? detailData.getFinalExceptionPoolItems(TASK_DATA.taskId, getSelectedRunType())
-      : [];
+    var items = getRunReviewPools().pendingExceptions;
 
     setText('finalExceptionPoolTitle', interpolate(t('finalExceptionPoolTpl'), { count: formatCount(items.length) }));
 
@@ -12108,7 +12112,7 @@ function interpolate(template, payload) {
     section.classList.toggle('hidden', !active);
     if (!active) return;
 
-    var items = wsData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType()).awaitingArbitration;
+    var items = getRunReviewPools().awaitingArbitration.filter(Boolean);
     setText('leaderAdjudicationTitle', interpolate(t('leaderAdjudicationTitleTpl'), { count: formatCount(items.length) }));
     setText('leaderAdjudicationSubtitle', t('leaderAdjudicationSubtitle'));
     /* Full-page re-renders (e.g. the post-skeleton one) must not wipe a
