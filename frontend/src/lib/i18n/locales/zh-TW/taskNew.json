@@ -327,6 +327,7 @@
     },
     "tree": {
       "name": "標籤分類樹",
+      "help": "所有層級皆可選 — 父、子標籤可分別勾選，系統會保留其分類位置。",
       "newLabel": "新標籤",
       "namePlaceholder": "顯示名稱",
       "idPlaceholder": "node_id",

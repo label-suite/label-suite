@@ -5,6 +5,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { UNLISTED_COLOR } from "@/components/answer-controls/entity-palette";
+
 import { chosenOf, previewPrefillOf, previewRecord } from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
 import { LabelPreviewPanel } from "./label-preview-panel";
@@ -94,6 +96,76 @@ describe("EntityRecognitionPreview", () => {
     expect(screen.queryByTestId("sequence-source-text")).toBeNull();
     expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "target" })).toBeInTheDocument();
+  });
+});
+
+describe("EntityRecognitionPreview: a type that is not in the settings", () => {
+  const TEXT = "服務很好但價格太高";
+  const span = (start: number, end: number, label: string) => ({
+    segment: null,
+    start,
+    end,
+    text: TEXT.slice(start, end),
+    label,
+  });
+  const prefill = previewPrefillOf({
+    entity_recognition: {
+      value: { shape: "spans", value: [span(0, 2, "BODY"), span(5, 7, "SYMP")] },
+    },
+  });
+  function panel(added: { name: string; color: string }[] = []) {
+    const [type] = chosenOf(["entity_recognition"]);
+    if (type === undefined) throw new Error("expected entity recognition");
+    const { entities } = type.settings;
+    if (!Array.isArray(entities)) throw new Error("expected entity types");
+    const own: readonly unknown[] = entities;
+    return (
+      <LabelPreviewPanel
+        chosen={chosenOf(["entity_recognition"], {
+          entity_recognition: { ...type.settings, entities: [...own, ...added] },
+        })}
+        record={previewRecord({ text: TEXT }, { text: "input" })}
+        inputFieldCount={1}
+        locale="zh-TW"
+        prefill={prefill}
+      />
+    );
+  }
+  /** The colour of each mark in the text and of its name in the list. */
+  const colors = () => ({
+    text: screen
+      .getAllByTestId("sequence-span")
+      .map((mark) => mark.style.getPropertyValue("--span-color")),
+    list: screen
+      .getAllByRole("listitem")
+      .map((row) =>
+        row.querySelector<HTMLElement>("[style]")?.style.getPropertyValue("--badge-color"),
+      ),
+  });
+  const types = () =>
+    screen
+      .getAllByRole("button", { pressed: false })
+      .map((button) => button.textContent)
+      .filter((name) => name !== "無法判定 (Bypass)");
+
+  it("類型不在設定裡: one grey in the text and in the list, the names written out, no type added", () => {
+    render(panel());
+
+    expect(colors()).toEqual({
+      text: [UNLISTED_COLOR, UNLISTED_COLOR],
+      list: [UNLISTED_COLOR, UNLISTED_COLOR],
+    });
+    expect(rows()).toEqual(["BODY服務(0, 2)刪除", "SYMP價格(5, 7)刪除"]);
+    expect(types()).toEqual(["target", "aspect", "opinion"]);
+  });
+
+  it("後來加了那個類型: its marks take its colour at once, the other type's stay grey", () => {
+    const { rerender } = render(panel());
+
+    rerender(panel([{ name: "BODY", color: "#10B981" }]));
+
+    const expected = ["var(--data-entity-2)", UNLISTED_COLOR];
+    expect(colors()).toEqual({ text: expected, list: expected });
   });
 });
 

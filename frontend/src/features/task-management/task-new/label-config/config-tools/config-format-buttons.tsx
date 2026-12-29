@@ -2,6 +2,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import type { ConfigFormat } from "../config-document";
 
@@ -28,7 +29,7 @@ const FORMATS: readonly { format: ConfigFormat; label: string }[] = [
 
 /**
  * The 「YAML」「JSON」 buttons by the editor's 「Code」 heading (ui-design
- * §設定檔工具卡 第 3 點): the current one bold with `aria-pressed="true"`.
+ * §設定檔工具卡 第 3 點), in the primary colour: the current one bold with `aria-pressed="true"`.
  * While the format cannot switch, both stay focusable with
  * `aria-disabled="true"`, the button's disabled look, and a description
  * pointing at 「請先儲存 Code 內容」 (clarification Q22), or at the caller's
@@ -55,7 +56,7 @@ export function ConfigFormatButtons({
             aria-pressed={pressed}
             aria-disabled={canSwitch ? undefined : true}
             aria-describedby={canSwitch ? undefined : reasonId}
-            className={pressed ? "font-bold" : "font-medium"}
+            className={cn("text-primary", pressed ? "font-bold" : "font-medium")}
             onClick={() => {
               if (canSwitch && !pressed) onFormat(entry.format);
             }}

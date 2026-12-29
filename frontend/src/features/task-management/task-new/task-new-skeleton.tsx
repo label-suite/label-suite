@@ -18,7 +18,7 @@ export function TaskNewSkeleton() {
         <Skeleton className="h-9 w-48" />
         <Skeleton className="h-4 w-72" />
       </div>
-      <Card className="gap-(--space-md) px-(--space-lg)">
+      <Card className="gap-(--space-md) px-(--space-lg) shadow-none">
         <Skeleton className="h-5 w-24" />
         <Skeleton className="h-10 w-full" />
         <Skeleton className="h-32 w-full" />

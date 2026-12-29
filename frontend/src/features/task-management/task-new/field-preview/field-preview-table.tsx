@@ -123,7 +123,7 @@ export function FieldPreviewTable(props: FieldPreviewTableProps) {
                           ? `${cell.raw}…\n${t("fieldPreview.cell.fullInPreview")}`
                           : cell.raw
                     }
-                    className="max-w-60 truncate"
+                    className="max-w-80 truncate"
                   >
                     {cell === undefined ? "" : summary(cell)}
                   </DataTableCell>

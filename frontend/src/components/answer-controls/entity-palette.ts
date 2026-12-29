@@ -24,6 +24,14 @@ export function paletteColor(index: number): string {
   return ENTITY_COLORS[index % ENTITY_COLORS.length] ?? "";
 }
 
+/**
+ * The colour of a mark whose label is not in the settings: a neutral grey, so
+ * that it reads as no type at all. It stands on 20% of itself and carries the
+ * list's white name, for which the muted grey alone is too light; a quarter of
+ * the ink makes both at least 4.5:1 in either theme (unlisted-color.test.ts).
+ */
+export const UNLISTED_COLOR = "color-mix(in srgb, var(--muted-foreground) 75%, var(--foreground))";
+
 /** What to paint for a stored colour: a palette entry's variable, else the colour itself. */
 export function paintColor(stored: string | null): string {
   if (stored === null) return "var(--border)";
