@@ -16,9 +16,10 @@ No unit is in two parts, so they are put together with ``UNION ALL``. Each is a 
 own that names the run and the reviewers, which are the first columns of the index: put into one
 condition with ``OR``, a database would go through the whole run. What is excluded is in none.
 
-What he can still review is less: ``_waiting`` and ``_owed`` are the only place that says it, and
-how much is left and where to go on are two results of it, so one is none exactly when the other
-is 0. A dispute he could arbitrate does not count yet; #1350 adds it there.
+What he can act on is less: ``_actionable`` and ``_owed`` are the only place that says it, and how
+much is left and where to go on are two results of it, so one is none exactly when the other is 0.
+What waits for his review comes before what he can rule on, wherever either stands in the list. The
+two are asked one after the other: in one condition a database would go through the whole run.
 
 None of this reads an answer or a review.
 """
@@ -49,7 +50,11 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskMembership,
 )
-from app.modules.task.repository.arbitration_rules import can_read_dispute, ruled_by
+from app.modules.task.repository.arbitration_rules import (
+    can_read_dispute,
+    can_rule,
+    ruled_by,
+)
 from app.modules.task.repository.review_units import (
     LIST_POSITION,
     SLOT_NO,
@@ -75,7 +80,7 @@ class ShareCounts:
 
 @dataclass(frozen=True, slots=True)
 class Remaining:
-    """What a reviewer can still review in a run.
+    """What a reviewer can still review or rule on in a run.
 
     Attributes:
         count: How many units.
@@ -118,25 +123,45 @@ def _waiting(viewer: ReviewViewer, run_id: uuid.UUID) -> ColumnElement[bool]:
     )
 
 
+def _of_others(viewer: ReviewViewer) -> ColumnElement[bool]:
+    """Return the condition that somebody else's review of a unit was sent.
+
+    It says no more than that he is no party to a dispute, but it leads into the index.
+    """
+    unit, member = AnnotationReviewUnit, TaskMembership
+    own_task = select(member.task_id).where(member.id == viewer.membership_id).scalar_subquery()
+    others = select(member.id).where(
+        member.task_id == own_task,
+        member.task_role == "reviewer",
+        member.id.not_in(viewer.membership_ids),
+    )
+    return and_(unit.reviewer_membership_id.in_(others), unit.review_version > 0)
+
+
+def _to_rule(viewer: ReviewViewer, run_id: uuid.UUID) -> ColumnElement[bool]:
+    """Return the condition that this reviewer can rule on a unit of the run now."""
+    in_run = AnnotationReviewUnit.run_id == run_id
+    return and_(in_run, _of_others(viewer), can_rule(viewer), not_excluded())
+
+
+def _actionable(viewer: ReviewViewer, run_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    """Return what a reviewer can act on in the run, the first to go to first; none has both."""
+    found = [_waiting(viewer, run_id)]
+    if viewer.can_arbitrate:
+        found.append(_to_rule(viewer, run_id))
+    return found
+
+
 def _parts(viewer: ReviewViewer) -> list[ColumnElement[bool]]:
     """Return the condition of each part of a reviewer's units; no unit meets two of them."""
-    unit, member = AnnotationReviewUnit, TaskMembership
+    unit = AnnotationReviewUnit
     reviewed = unit.review_version > 0
     parts = [unit.reviewer_membership_id == viewer.membership_id]
     former = viewer.membership_ids - {viewer.membership_id}
     if former:
         parts.append(and_(unit.reviewer_membership_id.in_(former), reviewed))
     if viewer.can_arbitrate:
-        # Somebody else reviewed it: that says nothing more, but leads into the index.
-        own_task = select(member.task_id).where(member.id == viewer.membership_id).scalar_subquery()
-        others = select(member.id).where(
-            member.task_id == own_task,
-            member.task_role == "reviewer",
-            member.id.not_in(viewer.membership_ids),
-        )
-        parts.append(
-            and_(unit.reviewer_membership_id.in_(others), reviewed, can_read_dispute(viewer))
-        )
+        parts.append(and_(_of_others(viewer), can_read_dispute(viewer)))
     parts.append(
         and_(
             ruled_by(viewer),
@@ -256,27 +281,33 @@ class ReviewerShareRepository:
         return None if row is None else ReviewUnitRow(*row).assignment_id
 
     async def remaining(self, viewer: ReviewViewer, run_id: uuid.UUID) -> Remaining:
-        """Return how many units of the run the reviewer can still review."""
+        """Return how many units of the run the reviewer can still review or rule on."""
         is_blocked = case((_owed(viewer, run_id) > 0, 1), else_=0)
         counted = select(func.count(), func.coalesce(func.sum(is_blocked), 0))
-        found = await self._session.execute(
-            counted.select_from(AnnotationReviewUnit).where(_waiting(viewer, run_id))
-        )
-        waiting, blocked = found.one()
-        return Remaining(waiting - blocked, has_blocked=blocked > 0)
+        units = blocked = 0
+        for part in _actionable(viewer, run_id):
+            found = await self._session.execute(
+                counted.select_from(AnnotationReviewUnit).where(part)
+            )
+            of_part, blocked_of_it = found.one()
+            units += of_part
+            blocked += blocked_of_it
+        return Remaining(units - blocked, has_blocked=blocked > 0)
 
     async def next_actionable(
         self, viewer: ReviewViewer, task_id: uuid.UUID, run_id: uuid.UUID
     ) -> ReviewUnitRow | None:
         """Return the first unit in list order he can still review, ``None`` without one.
 
-        It is looked for from the start of the list and not from the unit he comes from.
+        Only without any it is the first one he can rule on. It is looked for from the start of the
+        list and not from the unit he comes from.
         """
-        units = review_units(task_id, run_id).where(
-            _waiting(viewer, run_id), _owed(viewer, run_id) == 0
-        )
-        row = (await self._session.execute(units.limit(1))).one_or_none()
-        return None if row is None else ReviewUnitRow(*row)
+        units = review_units(task_id, run_id).where(_owed(viewer, run_id) == 0)
+        for part in _actionable(viewer, run_id):
+            row = (await self._session.execute(units.where(part).limit(1))).one_or_none()
+            if row is not None:
+                return ReviewUnitRow(*row)
+        return None
 
     async def of_item(
         self, viewer: ReviewViewer, task_id: uuid.UUID, run_id: uuid.UUID, item_id: uuid.UUID

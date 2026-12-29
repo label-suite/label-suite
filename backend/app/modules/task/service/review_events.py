@@ -1,7 +1,7 @@
 """What happens after a reviewer has reviewed everything that waited for him (#1229).
 
 ``after_all_reviewed`` is the place for #740 to tell somebody. It is called after the commit, when
-no unit of the run waits for the reviewer any more and none is held back by his own annotation;
+no unit of the run waits for his review or his ruling and none is held back by his own annotation;
 what goes wrong in it must not reach him, whose review is stored by then.
 
 It is told at least once, so whatever hangs on it has to be harmless when it is told again: when a

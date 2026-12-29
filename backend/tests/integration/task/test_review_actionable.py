@@ -34,6 +34,7 @@ from app.modules.task.service.review_viewer import ReviewViewerReader
 from app.modules.task.workspace_settings import WorkspaceCatalog
 from tests.support.annotation_list import exclude_slot, ok_data
 from tests.support.annotation_writes import label
+from tests.support.arbitration import annotated_by, leave_ruled
 from tests.support.history import add_person, add_slot_on, submit_slot
 from tests.support.publications import end_round
 from tests.support.review_floor import Floor, add_floor
@@ -86,13 +87,33 @@ async def _own_open(db: AsyncSession, floor: Floor) -> None:
         await give_unit(db, slot, None)
 
 
-async def _disputed(db: AsyncSession, floor: Floor) -> None:
-    """Leave only disputes: his own, and somebody else's he could arbitrate."""
+async def _one_dispute(db: AsyncSession, floor: Floor) -> uuid.UUID:
+    """Leave one dispute the arbiter can rule on, his own one and a settled unit."""
     jia, arbiter = floor.reviewers
     first, second, third = floor.prepared
-    await review_unit(db, first, arbiter)
-    await review_unit(db, second, jia)
+    await review_unit(db, first, jia)
+    await review_unit(db, second, arbiter)
     await review_unit(db, third, jia, settled=True)
+    return first
+
+
+async def _to_rule(db: AsyncSession, floor: Floor) -> None:
+    await _one_dispute(db, floor)
+
+
+async def _to_rule_and_owed(db: AsyncSession, floor: Floor) -> None:
+    dispute = await _one_dispute(db, floor)
+    await _owe(db, floor, floor.reviewers[ARBITER], dispute)
+
+
+async def _ruled(db: AsyncSession, floor: Floor) -> None:
+    await leave_ruled(db, await _one_dispute(db, floor), floor.reviewers[ARBITER])
+
+
+async def _annotated(db: AsyncSession, floor: Floor) -> None:
+    dispute, user = await _one_dispute(db, floor), await floor.user_of(floor.reviewers[ARBITER])
+    own = await add_person(db, floor.ready.id, "annotator", user_id=user)
+    await annotated_by(db, dispute, own.membership_id)
 
 
 async def _excluded(db: AsyncSession, floor: Floor) -> None:
@@ -105,7 +126,14 @@ PREPARED: Mapping[str, tuple[Prepare, int, Remaining]] = {
     "three to review": (_three, JIA, Remaining(3, has_blocked=False)),
     "none at all": (_none, JIA, Remaining(0, has_blocked=False)),
     "only one he has to annotate first": (_own_open, JIA, Remaining(0, has_blocked=True)),
-    "only disputes, to an arbiter": (_disputed, ARBITER, Remaining(0, has_blocked=False)),
+    "only a dispute he can rule on": (_to_rule, ARBITER, Remaining(1, has_blocked=False)),
+    "only one he has to annotate first, too": (
+        _to_rule_and_owed,
+        ARBITER,
+        Remaining(0, has_blocked=True),
+    ),
+    "only one he ruled on": (_ruled, ARBITER, Remaining(0, has_blocked=False)),
+    "only one he annotated": (_annotated, ARBITER, Remaining(0, has_blocked=False)),
     "only excluded ones": (_excluded, JIA, Remaining(0, has_blocked=False)),
 }
 
@@ -128,7 +156,7 @@ async def test_what_is_left_and_where_to_go_on_agree(
 async def test_the_units_of_another_round_do_not_count(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 剩餘量與前進目標一致, the last of the six; nor do those of the other stage."""
+    """Scenario: 剩餘量與前進目標一致, the last of the nine; nor do those of the other stage."""
     db = account_db
     floor = await add_floor(client, db, kind="dry_run", reviewers=1, pending=[JIA, JIA], slots=0)
     [jia] = floor.reviewers
@@ -137,6 +165,30 @@ async def test_the_units_of_another_round_do_not_count(
 
     assert (await _told(db, floor, jia))[0].count == 2
     assert await _told(db, floor, jia, later.run_id) == (Remaining(0, has_blocked=False), None)
+
+
+async def test_a_dispute_comes_after_everything_that_waits_for_his_review(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """[04-01-S159] 爭議優先序不要求指派: nobody has to give it to him, and what is assigned to him
+    comes first although it stands behind it in the list."""
+    db = account_db
+    floor = await add_floor(client, db, reviewers=1, arbiters=1, pending=[0, 0, 0], slots=0)
+    jia, arbiter = floor.reviewers
+    dispute, later, waiting = floor.prepared
+    await review_unit(db, dispute, jia)
+
+    assert await _told(db, floor, arbiter) == (Remaining(1, has_blocked=False), dispute)
+    await review_unit(db, later, jia)
+    assert await _told(db, floor, arbiter) == (Remaining(2, has_blocked=False), dispute)
+    await give_unit(db, waiting, arbiter)
+    assert await _told(db, floor, arbiter) == (Remaining(3, has_blocked=False), waiting)
+    own = await _owe(db, floor, arbiter, waiting)
+    assert await _told(db, floor, arbiter) == (Remaining(2, has_blocked=True), dispute)
+    await exclude_slot(db, dispute)
+    assert await _told(db, floor, arbiter) == (Remaining(1, has_blocked=True), later)
+    await submit_slot(db, own)
+    assert await _told(db, floor, arbiter) == (Remaining(2, has_blocked=False), waiting)
 
 
 async def test_the_first_one_he_does_not_have_to_annotate_comes_next(

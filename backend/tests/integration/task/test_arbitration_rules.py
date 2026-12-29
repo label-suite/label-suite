@@ -1,9 +1,9 @@
 """Who may rule on a unit is said in one place (annotation-arbitration D1; spec review-arbitration
 "只有不是當事人的仲裁者裁得了").
 
-The left column, the list with its actions and what opens are asked about the same units, for every
-combination of what the rule rests on: the roster, who reviewed the unit, who annotated it, who
-ruled on it, and whether the reviewer still has to annotate the item himself.
+The left column, the list with its actions, what opens and what comes next are asked about the same
+units, for every combination of what the rule rests on: the roster, who reviewed the unit, who
+annotated it, who ruled on it, and whether the reviewer still has to annotate the item himself.
 """
 
 import uuid
@@ -20,6 +20,7 @@ from tests.support.arbitration import annotated_by, leave_ruled
 from tests.support.history import add_person
 from tests.support.review_floor import Floor, add_floor
 from tests.support.review_list import whole_list
+from tests.support.review_summary import NEXT, told
 from tests.support.review_units import review_unit
 from tests.support.review_workspace import UNIT, Reviewer, as_reviewer
 
@@ -111,7 +112,7 @@ async def _on_roster(floor: Floor, member: uuid.UUID, *, on_roster: bool, arbite
 async def test_every_place_says_the_same_of_who_may_rule(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 每一處說的資格都相同: the left column, the list and what opens."""
+    """Scenario: 每一處說的資格都相同: the left column, the list, what opens and what comes next."""
     floor, who = await _disputes(client, account_db)
 
     for on_roster, arbiter in ((True, True), (True, False), (False, False)):
@@ -122,14 +123,30 @@ async def test_every_place_says_the_same_of_who_may_rule(
         assert [row["unitId"] for row in column] == list(rows)
         for slot, dispute in zip(floor.prepared, DISPUTES, strict=True):
             listed, branch = _expected(dispute, on_roster=on_roster, arbiter=arbiter)
-            unit, told = str(slot), await who.ask(UNIT, unit=slot)
+            unit, opened = str(slot), await who.ask(UNIT, unit=slot)
             assert (unit in rows) is listed, dispute
             if listed:
                 assert (rows[unit] == "arbitrate") is (branch == "arbitration"), dispute
             if dispute.owes:
-                assert told.json()["code"] == "REVIEW_OWN_ITEM_PENDING", dispute
+                assert opened.json()["code"] == "REVIEW_OWN_ITEM_PENDING", dispute
             else:
-                assert told.json()["data"]["branch"] == branch, dispute
+                assert opened.json()["data"]["branch"] == branch, dispute
+        await _what_he_can_act_on(who, on_roster=on_roster, arbiter=arbiter)
+
+
+async def _what_he_can_act_on(who: Reviewer, *, on_roster: bool, arbiter: bool) -> None:
+    """Assert that he goes on with the first dispute he can rule on, and how many there are."""
+    open_to_him = [
+        (slot, dispute.owes)
+        for slot, dispute in zip(who.floor.prepared, DISPUTES, strict=True)
+        if _expected(dispute, on_roster=on_roster, arbiter=arbiter)[1] == "arbitration"
+    ]
+    free = [str(slot) for slot, owes in open_to_him if not owes]
+
+    found = (await told(who, NEXT))["actionable"]
+
+    assert (found["count"], found["hasBlocked"]) == (len(free), len(free) < len(open_to_him))
+    assert (found["next"] and found["next"]["unitId"]) == (free[0] if free else None)
 
 
 async def test_the_account_decides_and_not_the_membership(

@@ -1,5 +1,5 @@
 """Where a reviewer goes on when he does not choose a unit himself (spec review-task-summary
-"快速審核開下一個可處理的單位", "沒有可處理的單位時留在清單並說明").
+"快速審核先開待審的，再開能仲裁的", "沒有可處理的單位時留在清單並說明").
 
 What he can review is decided in one place (``test_review_actionable.py``); here is that the list
 asks that place, for the caller, the stage and nothing else.
@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.support.annotation_list import exclude_slot
+from tests.support.arbitration import leave_ruled
 from tests.support.review_floor import Floor, add_floor
 from tests.support.review_list import leave_the_roster, listed
 from tests.support.review_sending import ONE, desk
@@ -98,15 +99,21 @@ async def test_no_kind_of_task_is_treated_differently(
     assert places == [(3, 1, True)] * 2
 
 
-async def test_a_dispute_he_could_arbitrate_does_not_count_yet(
+async def test_a_dispute_he_can_rule_on_comes_after_what_waits(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 爭議中的單位在仲裁做好前不算; #1350 adds them."""
-    floor, _ = await _jia(client, account_db, [0], reviewers=1, arbiters=1)
-    await review_unit(account_db, floor.prepared[0], floor.reviewers[0])
+    """Scenario: 爭議中的單位接在待審之後; and one that was ruled on is none."""
+    db = account_db
+    floor, _ = await _jia(client, db, [0], reviewers=1, arbiters=1)
+    [dispute] = floor.prepared
+    await review_unit(db, dispute, floor.reviewers[0])
     arbiter = await as_reviewer(client, floor, floor.reviewers[1])
 
-    assert (await listed(arbiter))["items"][0]["action"] == "arbitrate"
+    found = await _next(arbiter)
+    await leave_ruled(db, dispute, arbiter.member)
+
+    assert found == {"count": 1, "hasBlocked": False, "next": await _unit(floor, dispute)}
+    assert (await listed(arbiter))["items"][0]["action"] == "edit"
     assert await _next(arbiter) == NOTHING
 
 
