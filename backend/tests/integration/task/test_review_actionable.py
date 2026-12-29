@@ -1,23 +1,45 @@
 """Which units a reviewer can still review, and which one he goes on with (spec review-submission
-"下一個可處理的單位與剩餘量是同一個判斷"; annotation-review-submission system-design §送出之後).
+"下一個可處理的單位與剩餘量是同一個判斷", "他審完了才告訴通知的接點"; annotation-review-submission
+system-design §送出之後).
 """
 
+import json
+import logging
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
+from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import delete
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import FastAPI
+from sqlalchemy import delete, event, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.auth import Principal
+from app.core.authz import AccessGrant
+from app.core.permissions import PermissionKey
+from app.modules.account.models import AccountSession
 from app.modules.task.models import TaskReviewerRosterMember
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
+from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository.reviewer_share import Remaining, ReviewerShareRepository
+from app.modules.task.schemas.review_submission import (
+    ReviewSubmissionData,
+    ReviewSubmissionRequest,
+)
+from app.modules.task.service import ClosingActionRunner
+from app.modules.task.service.review_events import AllReviewed
+from app.modules.task.service.review_submission import ReviewSubmissionService
 from app.modules.task.service.review_viewer import ReviewViewerReader
-from tests.support.annotation_list import exclude_slot
+from app.modules.task.workspace_settings import WorkspaceCatalog
+from tests.support.annotation_list import exclude_slot, ok_data
+from tests.support.annotation_writes import label
 from tests.support.history import add_person, add_slot_on, submit_slot
 from tests.support.publications import end_round
 from tests.support.review_floor import Floor, add_floor
+from tests.support.review_sending import ONE, Sender, desk, kept
 from tests.support.review_units import give_unit, review_unit
+from tests.support.task_authz import assert_status
 from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
@@ -151,3 +173,139 @@ async def test_off_the_roster_nothing_is_left_to_do(
     await db.commit()
 
     assert await _told(db, floor, jia) == (Remaining(0, has_blocked=False), None)
+
+
+# --- after a review was sent ------------------------------------------------------------
+
+DISPUTE = {ONE: {**label("negative"), "decision": "modify", "reason": "one"}}
+
+
+async def test_going_on_can_lead_back(client: httpx.AsyncClient, account_db: AsyncSession) -> None:
+    """[04-02-S180] 前進可以往前: from the fifth item to the second, with its annotator."""
+    db = account_db
+    floor, jia = await desk(client, db, slots=9, annotators=2)
+    for number, slot in enumerate(floor.slots, start=1):
+        if number not in (2, 5, 9):
+            await give_unit(db, slot, floor.reviewers[1])
+    second, fifth = floor.slots[1], floor.slots[4]
+
+    data = await jia.sent(fifth, DISPUTE)
+
+    assert data == {
+        "state": "disputed",
+        "actionable": {
+            "count": 2,
+            "hasBlocked": False,
+            "next": {
+                "unitId": str(second),
+                "datasetItemId": str(await floor.item_of(second)),
+                "annotatorId": str(floor.annotators[1].member),
+            },
+        },
+    }
+
+
+async def test_when_looking_for_the_next_one_fails_the_review_stands(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """The caller hears that it is not certain; sending it again finds it and looks once more."""
+
+    def fail(_conn: object, _cursor: object, statement: str, *_rest: object) -> None:
+        if "annotation_review_unit.review_version = " in statement and "LIMIT" in statement:
+            raise RuntimeError("CANARY-the search failed")
+
+    floor, jia = await desk(client, account_db, slots=2)
+    unit, other = floor.slots
+    body = await jia.body(unit, DISPUTE)
+    engine = app.state.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", fail)
+    try:
+        response = await jia.send_body(unit, body)
+    finally:
+        event.remove(engine, "before_cursor_execute", fail)
+    stored = await kept(account_db)
+
+    assert_status(response, 500, "INTERNAL_ERROR")
+    assert len(stored.revisions) == 1
+    again = ok_data(await jia.send_body(unit, body))
+    assert (again["state"], again["actionable"]["next"]["unitId"]) == ("disputed", str(other))
+    assert (await kept(account_db)).written() == stored.written()
+
+
+async def _submit(
+    app: FastAPI, jia: Sender, unit: uuid.UUID, body: dict[str, Any], tell: AllReviewed
+) -> ReviewSubmissionData:
+    """Send a review through the service itself, which tells ``tell`` that nothing is left."""
+    floor = jia.who.floor
+    async with async_sessionmaker(app.state.engine, expire_on_commit=False)() as db:
+        [session_id] = await db.scalars(
+            select(AccountSession.id).where(AccountSession.user_id == jia.who.user_id)
+        )
+        grant = AccessGrant(
+            principal=Principal(user_id=jia.who.user_id, session_id=session_id, role="user"),
+            key=PermissionKey.ANNOTATION_REVIEW,
+            task_id=floor.ready.id,
+            task_roles=frozenset({"reviewer"}),
+            effective_roles=frozenset({"reviewer"}),
+            acting_role="reviewer",
+            matrix_version=1,
+        )
+        service = ReviewSubmissionService(
+            db,
+            ClosingActionRunner(db, app.state.celery_app),
+            catalog=WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG),
+            all_reviewed=tell,
+        )
+        request = ReviewSubmissionRequest.model_validate_json(json.dumps(body))
+        return await service.submit(grant, floor.kind, str(unit), request)
+
+
+async def test_it_is_told_once_nothing_waits_any_more(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """Scenario: 還有待審時不說, and what goes wrong in telling it does not reach the reviewer."""
+    floor, jia = await desk(client, account_db, slots=2)
+    told: list[tuple[uuid.UUID, ...]] = []
+
+    async def tell(*what: uuid.UUID) -> None:
+        told.append(what)
+        raise RuntimeError("nobody listens")
+
+    first, second = [await jia.body(slot, DISPUTE) for slot in floor.slots]
+    before = await _submit(app, jia, floor.slots[0], first, tell)
+    assert (before.actionable.count, told) == (1, [])
+    after = await _submit(app, jia, floor.slots[1], second, tell)
+
+    assert (after.state, after.actionable.count) == ("disputed", 0)
+    assert told == [(floor.ready.id, floor.work.run_id, jia.who.member)]
+    assert len((await kept(account_db)).revisions) == 2
+
+
+async def test_it_is_not_told_while_he_has_to_annotate_something_first(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    floor, jia = await desk(client, account_db, slots=2)
+    unit, blocked = floor.slots
+    await jia.who.owes(blocked)
+    told: list[tuple[uuid.UUID, ...]] = []
+
+    async def tell(*what: uuid.UUID) -> None:
+        told.append(what)
+
+    data = await _submit(app, jia, unit, await jia.body(unit), tell)
+
+    assert (data.actionable.count, data.actionable.has_blocked, told) == (0, True, [])
+
+
+async def test_the_route_takes_note_of_it(
+    client: httpx.AsyncClient, account_db: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    """What the route tells is #740's place; the record has no decision, reason or answer."""
+    floor, jia = await desk(client, account_db)
+    caplog.set_level(logging.INFO)
+
+    await jia.sent(floor.slots[0], {ONE: {**DISPUTE[ONE], "reason": "CANARY-reason"}})
+
+    [line] = [each.message for each in caplog.records if "reviewed every unit" in each.message]
+    assert str(floor.ready.id) in line and str(jia.who.member) in line
+    assert "CANARY" not in caplog.text and "negative" not in caplog.text

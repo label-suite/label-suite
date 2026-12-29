@@ -17,6 +17,7 @@ From then on neither the run, the task nor a membership is locked, and nothing i
 - The annotator's record is not touched: he could tell from it when a review was sent.
 - Where to go on is looked for after the commit, when no lock is held any more. When that fails the
   review is stored all the same, and sending it again finds it.
+- When nothing waits for the reviewer any more, ``after_all_reviewed`` is told, last of all.
 """
 
 import asyncio
@@ -70,6 +71,7 @@ from app.modules.task.service.closing_actions import (
 )
 from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.item_texts import AnsweringContent, ItemTextReader
+from app.modules.task.service.review_events import AllReviewed, after_all_reviewed
 from app.modules.task.service.review_facts import find_unit, lock_for_review
 from app.modules.task.service.review_problems import review_problem_details
 from app.modules.task.service.review_viewer import LocatedUnit, ReviewViewerReader
@@ -167,14 +169,21 @@ class ReviewSubmissionService:
         db: The request's session; written and committed by ``runner``.
         runner: Runs the write as a closing action, over the same session.
         catalog: The platform's output types and what each one declares.
+        all_reviewed: What is told, at least once, that nothing waits for a reviewer any more.
     """
 
     def __init__(
-        self, db: AsyncSession, runner: ClosingActionRunner, *, catalog: WorkspaceCatalog
+        self,
+        db: AsyncSession,
+        runner: ClosingActionRunner,
+        *,
+        catalog: WorkspaceCatalog,
+        all_reviewed: AllReviewed = after_all_reviewed,
     ) -> None:
         self._db = db
         self._runner = runner
         self._catalog = catalog
+        self._all_reviewed = all_reviewed
         self._tasks = AnnotationTaskRepository(db)
         self._viewers = ReviewViewerReader(db)
         self._revisions = ReviewRevisionRepository(db)
@@ -225,7 +234,10 @@ class ReviewSubmissionService:
             if outcome.problems:
                 raise ReviewInvalidError(errors=review_problem_details(outcome.problems))
             state = await self._send(grant, run_type, wanted, request, found, outcome)
-        return ReviewSubmissionData(state=state, actionable=await self._actionable(found))
+        actionable = await self._actionable(found)
+        if actionable.count == 0 and not actionable.has_blocked:
+            await self._tell(found)
+        return ReviewSubmissionData(state=state, actionable=actionable)
 
     async def _own_unit(
         self,
@@ -412,6 +424,19 @@ class ReviewSubmissionService:
                 annotator_id=following.annotator_membership_id,
             ),
         )
+
+    async def _tell(self, found: _Unit) -> None:
+        """Tell that nothing is left; the review is stored whatever becomes of it."""
+        try:
+            await self._all_reviewed(
+                found.row.task_id, found.run_id, found.located.viewer.membership_id
+            )
+        except Exception:
+            _log.exception(
+                "telling that everything is reviewed failed: task=%s run=%s",
+                found.row.task_id,
+                found.run_id,
+            )
 
 
 def get_review_submission_service(
