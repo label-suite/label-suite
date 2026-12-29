@@ -2779,7 +2779,7 @@
      "name": "arbiter_membership_id",
      "type": "uuid",
      "required": "required",
-     "note": "仲裁者；複合 FK → task_membership(task_id, id)。來源：04-01：仲裁資格是名冊勾選且在該單位沒有自己的審核提交（應用層）"
+     "note": "仲裁者；複合 FK → task_membership(task_id, id)。來源：04-01：仲裁資格是名冊勾選且在該單位沒有自己的審核提交、也不是它的標記員（應用層）"
     },
     {
      "name": "review_revision_id",
