@@ -26,6 +26,11 @@
     "officialOne": "共 {{n}} 筆資料",
     "progressName": "{{task}} 的完成率"
   },
+  "unsubmitted": {
+    "note": "其中 {{n}} 筆尚未送出，不計入審核清單：",
+    "entry": "查看 {{id}}",
+    "more": "顯示更多"
+  },
   "picker": {
     "label": "可挑的任務",
     "open": "進入",

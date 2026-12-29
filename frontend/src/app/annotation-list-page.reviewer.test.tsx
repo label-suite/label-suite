@@ -34,6 +34,8 @@ import {
   unitsBody,
   unitsHandler,
   unitsPageHandler,
+  unsubmittedHandler,
+  unsubmittedPage,
 } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import { deviceTimeZone } from "@/lib/date";
 import { changeInterfaceLanguage } from "@/lib/i18n";
@@ -317,6 +319,28 @@ describe("審核員的任務摘要", () => {
     expect(await screen.findByText(/任務覆蓋 3 \/ 4/)).toBeVisible();
     release();
     expect(await screen.findByText(/任務覆蓋 4 \/ 4/)).toBeVisible();
+  });
+});
+
+describe("讀取失敗的通知", () => {
+  it("「顯示更多」 that failed is told at the top of the page, in the middle", async () => {
+    const user = userEvent.setup();
+    server.use(
+      taskDataHandler(REVIEWER_TASK),
+      unitsPageHandler({ items: [row("absa-001")] }),
+      reviewSummaryDataHandler({ unsubmittedItemCount: 45 }),
+      unsubmittedHandler((request, n) =>
+        n === 1 ? unsubmittedPage(request, 45) : errorResponse("INTERNAL_ERROR", 500),
+      ),
+    );
+    openAt(URL_DRY);
+
+    await user.click(await screen.findByRole("button", { name: "顯示更多" }));
+
+    const words = await screen.findByText("沒有讀到更多樣本，請再試一次。");
+    expect(words.closest("[data-slot='toast-viewport']")).toHaveClass("bottom-auto", "left-1/2");
+    expect(screen.getByRole("button", { name: "顯示更多" })).toHaveFocus();
+    expect(screen.getByText("absa-001")).toBeVisible();
   });
 });
 

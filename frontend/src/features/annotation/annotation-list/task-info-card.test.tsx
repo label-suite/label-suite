@@ -37,7 +37,12 @@ function renderCard(
   if (address === null) throw new Error("the fixture names a task");
   return render(
     <MemoryRouter initialEntries={[`/annotation/annotation-list?${search.toString()}`]}>
-      <TaskInfoCard task={task} address={address} review={summary && { summary }} />
+      <TaskInfoCard
+        task={task}
+        address={address}
+        review={summary && { summary, unsubmitted: { kind: "reading" } }}
+        notify={() => undefined}
+      />
       <Where />
     </MemoryRouter>,
   );

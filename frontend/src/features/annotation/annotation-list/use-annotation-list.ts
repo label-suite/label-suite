@@ -176,8 +176,9 @@ function foldAnnotationList(folded: Folded): AnnotationListModel {
     const kind = params.address.entry ? "picker" : "notSelected";
     return { ...FINAL, params, screen: { kind } };
   }
-  const card = [taskQuery, ...(review?.reads ?? [])].map(refusalOf);
-  const refusal = [...card, refusalOf(list)].find(
+  const card = [taskQuery, ...(review === null ? [] : [review.card])].map(refusalOf);
+  const rest = [list, ...(review === null ? [] : [review.entries])].map(refusalOf);
+  const refusal = [...card, ...rest].find(
     (failure) => failure === "notFound" || failure === "denied",
   );
   if (refusal === "notFound") {
@@ -185,23 +186,22 @@ function foldAnnotationList(folded: Folded): AnnotationListModel {
   }
   if (refusal === "denied") return { ...FINAL, params, screen: { kind: "denied" }, blocked: true };
 
-  const reading = taskQuery.isFetching || list.isFetching || review?.isFetching === true;
   if (card.includes("failed") || review?.isOutOfStep === true) {
     const retry = () => {
       void taskQuery.refetch();
       review?.refetch();
       list.refetch();
     };
-    return { ...FINAL, params, screen: { kind: "failed", retry, retrying: reading } };
+    const retrying = taskQuery.isFetching || list.isFetching || review?.isReading === true;
+    return { ...FINAL, params, screen: { kind: "failed", retry, retrying } };
   }
-  return foldOpenTask(folded, task, reading);
+  return foldOpenTask(folded, task);
 }
 
 /** The task with its list, or the skeletons until the card's reads are all there. */
 function foldOpenTask(
   { params, taskQuery, list, review }: Folded,
   address: TaskAddress,
-  reading: boolean,
 ): AnnotationListModel {
   const progress = review === null ? null : review.progress;
   if (taskQuery.data === undefined || progress === undefined) {
@@ -209,6 +209,7 @@ function foldOpenTask(
   }
   const task = taskQuery.data.data;
   const area = areaUnder(review, list, task);
+  const reading = taskQuery.isFetching || list.isFetching || review?.card.isFetching === true;
   const notice = address.role === "reviewer" ? address.notice : null;
   return {
     ...FINAL,

@@ -14,6 +14,7 @@ import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { useRequestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 import { coverageText, groupedCount, reviewSummaryText } from "@/lib/review-summary";
 
+import type { NotifyWorkspace } from "../annotation-workspace/workspace-notice";
 import { useFocusDestinations } from "./focus-destination";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import {
@@ -22,6 +23,7 @@ import {
   RETRY_TITLE_TARGET,
   TITLE_TARGET,
 } from "./pagination-focus";
+import { UnsubmittedNote } from "./review/unsubmitted-note";
 import type { ReviewProgress } from "./review/use-review-progress";
 import { TASK_ACTION_WIDTH, TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { countText, joinSummary, workStatsText } from "./work-summary";
@@ -38,6 +40,8 @@ interface QuickEntryProps {
 export interface TaskInfoCardProps extends QuickEntryProps {
   /** The reviews of the whole task; null for an annotator. */
   review: ReviewProgress | null;
+  /** Shows a notice. */
+  notify: NotifyWorkspace;
 }
 
 /** Adds `notice` to the address by replacing, so it is not a history entry of its own. */
@@ -179,7 +183,7 @@ function useReviewProgress(
  * reviewer's how far the reviews of the whole task are. Whether it is completed
  * and every rate are written as the backend gave them, never counted again.
  */
-export function TaskInfoCard({ task, address, review }: TaskInfoCardProps) {
+export function TaskInfoCard({ task, address, review, notify }: TaskInfoCardProps) {
   const { t } = useTranslation("annotationList");
   const { t: tCommon } = useTranslation("common");
   const title = useRef<HTMLHeadingElement>(null);
@@ -196,6 +200,7 @@ export function TaskInfoCard({ task, address, review }: TaskInfoCardProps) {
   useRestoreListFocus({ key: LIST_FOCUS_KEY, accepts: isInfoCardTarget, find });
   const own = useOwnProgress(task);
   const { summary, isCompleted, bar } = useReviewProgress(task, review) ?? own;
+  const unsubmittedCount = review?.summary.unsubmittedItemCount ?? 0;
   const names = task.outputTypes.map((type) => type.name).join(tCommon("outputTypes.separator"));
 
   return (
@@ -240,6 +245,17 @@ export function TaskInfoCard({ task, address, review }: TaskInfoCardProps) {
             </div>
           }
           action={<QuickEntry task={task} address={address} quickRef={quick} />}
+          note={
+            review === null || unsubmittedCount === 0 ? null : (
+              <UnsubmittedNote
+                key={`${address.taskId}|${address.runType}`}
+                count={unsubmittedCount}
+                unsubmitted={review.unsubmitted}
+                address={address}
+                notify={notify}
+              />
+            )
+          }
           progress={bar}
         />
       </Card>

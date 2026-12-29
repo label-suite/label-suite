@@ -18,6 +18,8 @@ import type {
   ReviewSummaryData,
   ReviewSummaryDataResponse,
   ReviewUnitPageDataResponse,
+  UnsubmittedItemData,
+  UnsubmittedItemPageDataResponse,
 } from "@/api/generated/label-suite.schemas";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 
@@ -40,6 +42,9 @@ export const REVIEW_ITEM_URL = `${BASE}/review-items/:datasetItemId`;
 
 /** GET of the summary of a task's reviews. */
 export const SUMMARY_URL = `${BASE}/review-summary`;
+
+/** GET of the items nobody has submitted yet. */
+export const UNSUBMITTED_URL = `${BASE}/unsubmitted-items`;
 
 /** The task as a reviewer sees it: no numbers and nothing to go on with. */
 export const REVIEWER_TASK = taskData({
@@ -174,6 +179,37 @@ export function reviewSummaryDataHandler(overrides: Partial<ReviewSummaryData> =
       ),
     ),
   );
+}
+
+/** The `n`th item nobody has submitted yet, called `S-n`. */
+export function unsubmittedItem(n: number): UnsubmittedItemData {
+  return { datasetItemId: itemId(n), sampleId: `S-${String(n)}` };
+}
+
+/** A success envelope for one page of the items nobody has submitted yet. */
+export function unsubmittedBody({
+  runId = RUN_ID,
+  ...shape
+}: PageShape<UnsubmittedItemData> & {
+  runId?: string | null;
+}): UnsubmittedItemPageDataResponse {
+  return { ...ENVELOPE, data: { ...pageOf(shape), runId } };
+}
+
+/** The page a request asks for out of `total` items, of the run `runId`. */
+export function unsubmittedPage(request: Request, total: number, runId = RUN_ID): Response {
+  const query = new URL(request.url).searchParams;
+  const limit = Number(query.get("limit"));
+  const offset = Number(query.get("offset"));
+  const items = Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, index) =>
+    unsubmittedItem(offset + index + 1),
+  );
+  return HttpResponse.json(unsubmittedBody({ items, total, limit, offset, runId }));
+}
+
+/** Answers GET of the items nobody has submitted yet with `answer(request, n, params)`. */
+export function unsubmittedHandler(answer: Answer): Counting {
+  return counting(UNSUBMITTED_URL, answer);
 }
 
 /** A success envelope for one page; `unitCount` is the total when left out. */
