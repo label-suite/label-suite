@@ -3972,8 +3972,8 @@
     {
       "id": "04-02-S472",
       "status": "moved",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1350 builds arbitration."
+      "issue": 1351,
+      "note": "Rewritten by a spec change (#1514); no test yet. #1350 verifies the arbitration and the finalized card; #1351 completes it with the history tab."
     },
     {
       "id": "04-02-S473",
