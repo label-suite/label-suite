@@ -1904,11 +1904,11 @@
 
       /* A disputed unit this reviewer may claim (FR-060) swaps the entry
          label to 仲裁 -- same navigation, the workspace decides the layout. */
-      var actionLabel = t(item.arbiterEntry ? 'arbitrateBtnLabel' : 'editBtnLabel');
+      var actionLabel = t(item.canArbitrate ? 'arbitrateBtnLabel' : 'editBtnLabel');
       var editLink = item.ownPending
         ? buildOwnPendingAction(actionLabel, item.displayId, 'ownPending' + index)
         : buildRowLink(actionLabel, item.displayId, url);
-      if (item.arbiterEntry) editLink.setAttribute('data-testid', 'list-arbitrate-entry');
+      if (item.canArbitrate) editLink.setAttribute('data-testid', 'list-arbitrate-entry');
       actionsDiv.appendChild(editLink);
 
       /* Stats stay a per-sample cross-annotator figure (FR-047) and so
@@ -2004,6 +2004,10 @@
           annotatorCode: person.code,
           arbiterEntry: status === REVIEW_UNIT_STATUS.DISPUTED &&
             data.isArbiterCandidate(profile.id, context.runType, recordId, identity),
+          /* 已經裁定、只等專案負責人處置例外的還在清單裡，動作是「編輯」（第 26 條，Q69）。 */
+          canArbitrate: status === REVIEW_UNIT_STATUS.DISPUTED &&
+            data.isArbiterCandidate(profile.id, context.runType, recordId, identity) &&
+            data.hasOpenDispute(profile.id, context.runType, recordId, identity, profile.outputTypes),
           ownPending: ownPending,
           status: status,
           statusLabel: reviewUnitStatusText(status),
@@ -2033,8 +2037,8 @@
      work they were not given and context they do not need.
 
      The `arbiterEntry` disjunct is not a convenience. FR-060 gives the 仲裁
-     entry to a reviewer who is flagged can_arbitrate AND holds no submission
-     on the unit -- and the unit's own assigned reviewer is exactly the
+     entry to an active arbiter who neither annotated nor reviewed
+     the unit -- and the unit's own assigned reviewer is exactly the
      person who does hold one, so an eligible arbiter is never the assignee.
      Filtering to assigned units alone would therefore delete every row on
      which 仲裁 could appear and leave FR-060 unreachable. It stays narrow:
@@ -2730,6 +2734,11 @@
     el.setAttribute('data-output-key', output.outKey);
     if (profile.outputTypes.length > 1) el.appendChild(buildText('span', 'dry-run-feedback-output-name', getOutputTypeLabel(output.outKey)));
     if (output.modified || output.excluded) el.appendChild(buildFeedbackCompare(output));
+    /* 用到的實體不在最終答案裡而一起不列入的關係，一筆一列；那一列就是原因（第 3 條，Q71）。 */
+    var leftOut = output.leftOut || [];
+    window.LabelSuiteAnnotationWorkspaceData.listLeftRelations({ leftOut: leftOut }, CURRENT_LANG).forEach(function (text) {
+      el.appendChild(buildText('span', 'dry-run-feedback-reason', text, 'ws-dry-run-feedback-left-relation'));
+    });
 
     output.deciders.forEach(function (decider) {
       el.appendChild(buildText('span', 'dry-run-feedback-source', t('dryRunFeedbackSourceTpl', {
@@ -2748,7 +2757,7 @@
     /* 沒有引用寫法時另給入口；沒寫理由就沒有入口，被修改的那一種顯示佔位文案（第 9、10 條）。 */
     if (output.reasons.length && !cited) {
       el.appendChild(buildGuidelineButton(t('dryRunFeedbackGuidelineLink'), profile, null));
-    } else if (!output.reasons.length && output.modified) {
+    } else if (!output.reasons.length && output.modified && !leftOut.length) {
       el.appendChild(buildText('span', 'dry-run-feedback-reason', t('dryRunFeedbackNoReason'), 'ws-dry-run-feedback-no-reason'));
     }
     return el;
