@@ -25,6 +25,7 @@ import {
   taskOption,
   tasksPageHandler,
 } from "./annotation-fixtures.test-helper";
+import { unitsPageHandler } from "./review/review-fixtures.test-helper";
 import { LIST_PATH, renderAnnotationList } from "./render-annotation-list.test-helper";
 
 const LIST = `${LIST_PATH}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`;
@@ -120,7 +121,7 @@ describe("AnnotationToolbar", () => {
     expect(toolbar()).toBeInTheDocument();
   });
 
-  it("is not there while a task is picked, for a reviewer and for a task that is not found", async () => {
+  it("is not there while a task is picked and for a task that is not found; a reviewer has his own", async () => {
     server.use(tasksPageHandler({ items: [taskOption()] }));
     const picking = renderAnnotationList({ url: `${LIST_PATH}?entry=nav` });
     await screen.findByText("CANARY-任務甲");
@@ -129,11 +130,13 @@ describe("AnnotationToolbar", () => {
 
     server.use(
       taskHandler(() => HttpResponse.json(reviewerBody())),
-      itemsPageHandler({ items: [] }),
+      unitsPageHandler({ items: [] }),
     );
     const reviewing = renderAnnotationList({ url: LIST.replace("=annotator", "=reviewer") });
-    await screen.findByText("目前尚無資料。");
-    expect(screen.queryByRole("search")).toBeNull();
+    await screen.findAllByText("目前尚無資料。");
+    expect(within(screen.getByRole("search")).getByRole("combobox")).toHaveAccessibleName(
+      "依審核狀態篩選",
+    );
     reviewing.unmount();
 
     server.use(taskHandler(notFound), itemsHandler(notFound));

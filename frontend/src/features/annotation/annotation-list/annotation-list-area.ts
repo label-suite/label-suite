@@ -1,4 +1,17 @@
-import type { AnnotationItemData } from "@/api/generated/label-suite.schemas";
+import type { AnnotationItemData, ReviewListUnitData } from "@/api/generated/label-suite.schemas";
+
+/** The rows of a page: an annotator's items or a reviewer's units, never both. */
+export type ListRows =
+  | {
+      /** The annotator's rows. */
+      items: AnnotationItemData[];
+      units?: undefined;
+    }
+  | {
+      /** The reviewer's rows. */
+      units: ReviewListUnitData[];
+      items?: undefined;
+    };
 
 /** What the list card shows (annotation-list-shell ui-design §畫面狀態). */
 export type ListArea =
@@ -17,14 +30,12 @@ export type ListArea =
   | {
       /** Nothing to show. */
       kind: "empty";
-      /** A status is applied and the annotator has items, so this is "no match". */
+      /** A condition is applied and there are rows without it, so this is "no match". */
       filtered: boolean;
     }
-  | {
+  | ({
       /** Rows to show. */
       kind: "rows";
-      /** This page's rows. */
-      items: AnnotationItemData[];
       /** Every match across all pages. */
       total: number;
       /** How many pages the matches fill; at least 1. */
@@ -33,4 +44,4 @@ export type ListArea =
       page: number;
       /** A newer read is on the way; the rows are the previous answer. */
       busy: boolean;
-    };
+    } & ListRows);

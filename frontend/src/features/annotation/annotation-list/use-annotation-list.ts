@@ -2,7 +2,7 @@
  * The annotation list's reads and what the page draws from them
  * (annotation-list-shell ui-design §資料來源, §畫面狀態; design D4):
  *
- * - The task's card and the list are read together once the address is tidy;
+ * - The task's card and the acting role's list are read together once the address is tidy;
  *   they live until the tab closes and are read again each time the page
  *   mounts, so a switch back draws the last answer first. Their keys carry the
  *   task, the role and the stage, so a task never shows another's data, and
@@ -20,29 +20,30 @@ import { useTranslation } from "react-i18next";
 import {
   getAnnotationTask,
   getGetAnnotationTaskQueryKey,
-  getListAnnotationItemsQueryKey,
-  listAnnotationItems,
   useGetAnnotationTask,
-  useListAnnotationItems,
 } from "@/api/generated/label-suite";
-import type {
-  AnnotationItemDataPage,
-  AnnotationTaskData,
-  ListAnnotationItemsParams,
-} from "@/api/generated/label-suite.schemas";
+import type { AnnotationTaskData } from "@/api/generated/label-suite.schemas";
 import { toTaskAddress, type AnnotationRole, type TaskAddress } from "@/lib/annotation-address";
-import { deviceTimeZone } from "@/lib/date";
-import { useKeepsOldRows } from "@/lib/use-keeps-old-rows";
-import { toApiRange } from "@/lib/use-page-params";
 
 import { guardedRead } from "../guarded-read";
 import { failureOf } from "../read-failure";
 import type { ListArea } from "./annotation-list-area";
+import { KEEP_UNTIL_TAB_CLOSES, type ListRead, type Read } from "./list-read";
+import { useReviewList } from "./review/use-review-list";
 import type { AnnotationListParams } from "./use-annotation-list-params";
 import { useAnnotationListParams } from "./use-annotation-list-params";
+import { useItemList } from "./use-item-list";
 
-/** The reads stay cached until the tab closes (ui-design §資料來源). */
-const KEEP_UNTIL_TAB_CLOSES = Number.POSITIVE_INFINITY;
+/** Stands in while the address names no task: nothing is read then. */
+const NO_TASK: TaskAddress = {
+  taskId: "",
+  notice: null,
+  role: "annotator",
+  runType: "dry_run",
+  annotatorId: null,
+  reviewerId: null,
+  view: { status: null, q: "", page: 1, limit: 20 },
+};
 
 /** What the page draws under the header. */
 export type AnnotationListScreen =
@@ -92,82 +93,6 @@ export interface AnnotationListModel {
   actingRole: AnnotationRole | null;
 }
 
-/** The part of a query this module reads. */
-interface Read<Data> {
-  data: Data | undefined;
-  error: unknown;
-  isError: boolean;
-  isFetching: boolean;
-  isPlaceholderData: boolean;
-  refetch: () => Promise<unknown>;
-}
-
-/** The list's area: the rows, or why there are none. */
-function areaOf(
-  items: Read<{ data: AnnotationItemDataPage }>,
-  keepsOldRows: boolean,
-  task: AnnotationTaskData,
-  address: TaskAddress,
-  retry: () => void,
-): ListArea {
-  const page = items.data?.data;
-  if (items.isError) {
-    if (failureOf(items.error) === "pending") return { kind: "skeleton" };
-    return { kind: "error", retry, retrying: items.isFetching };
-  }
-  // An empty answer of earlier conditions says nothing about these ones.
-  if (page === undefined || !keepsOldRows) return { kind: "skeleton" };
-  const overflow = page.items.length === 0 && page.total > 0;
-  if (overflow) return { kind: "skeleton" };
-  if (page.total === 0) {
-    // A filter only explains an empty list when the annotator has items at all.
-    const filtered = address.role === "annotator" && (task.itemCount ?? 0) > 0;
-    return { kind: "empty", filtered };
-  }
-  return {
-    kind: "rows",
-    items: page.items,
-    total: page.total,
-    totalPages: Math.max(1, page.totalPages),
-    page: address.view.page,
-    busy: items.isPlaceholderData || items.isFetching,
-  };
-}
-
-/** The stage a list read was asked for; it is in the parameters, not in the url part of the key. */
-function runTypeOf(key: readonly unknown[]): unknown {
-  const params = key[1];
-  return typeof params === "object" && params !== null && "runType" in params
-    ? params.runType
-    : undefined;
-}
-
-/** Two list reads are of the same list when the task and role (the url) and the stage are the same. */
-function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return a[0] === b[0] && runTypeOf(a) === runTypeOf(b);
-}
-
-/** {@link useKeepsOldRows} for the list's read. */
-function useKeepsOldItems(items: Read<{ data: AnnotationItemDataPage }>): boolean {
-  const { isPlaceholderData, isError, data } = items;
-  return useKeepsOldRows({ isPlaceholderData, isError, rowCount: data?.data.items.length ?? 0 });
-}
-
-/**
- * What the list asks the platform for. The search and the zone its times are
- * compared in go together; a reviewer's search stays in the address (#776).
- */
-function itemParamsOf(params: AnnotationListParams): ListAnnotationItemsParams {
-  const { role, runType, view } = params.address;
-  const search = role === "annotator" ? view.q : "";
-  return {
-    runType,
-    ...(params.status === null ? {} : { status: params.status }),
-    ...(search === "" ? {} : { search, timeZone: deviceTimeZone() }),
-    ...toApiRange(params.page.params),
-  };
-}
-
 /** Reads the annotation list for the address and folds the reads into one screen. */
 export function useAnnotationList(): AnnotationListModel {
   const client = useQueryClient();
@@ -192,51 +117,21 @@ export function useAnnotationList(): AnnotationListModel {
           getAnnotationTask(taskId, role, taskParams, undefined, guarded),
         ),
       enabled,
-      staleTime: 0,
-      refetchOnMount: "always",
-      gcTime: KEEP_UNTIL_TAB_CLOSES,
+      ...KEEP_UNTIL_TAB_CLOSES,
     },
   });
 
-  const itemParams = itemParamsOf(params);
-  // The answer is in the interface language, so the key holds it, last (annotation-list-cache reads the first two).
-  const itemsKey = [
-    ...getListAnnotationItemsQueryKey(taskId, role, itemParams),
-    { language: i18n.language },
-  ];
-  const itemsQuery = useListAnnotationItems(taskId, role, itemParams, {
-    query: {
-      queryKey: itemsKey,
-      queryFn: ({ signal }) =>
-        guardedRead(client, signal, (guarded) =>
-          listAnnotationItems(taskId, role, itemParams, undefined, guarded),
-        ),
-      enabled,
-      staleTime: 0,
-      refetchOnMount: "always",
-      gcTime: KEEP_UNTIL_TAB_CLOSES,
-      // Another page of the same task, role and stage keeps its rows on screen; no other read does.
-      placeholderData: (previous, previousQuery) =>
-        previousQuery !== undefined && sameList(previousQuery.queryKey, itemsKey)
-          ? previous
-          : undefined,
-    },
-  });
+  const pages = params.page.params;
+  const items = useItemList(task ?? NO_TASK, pages, enabled && role === "annotator");
+  const units = useReviewList(task ?? NO_TASK, pages, enabled && role === "reviewer");
+  const list = role === "reviewer" ? units : items;
 
-  const answered = itemsQuery.data?.data;
-  const overflow =
-    answered !== undefined &&
-    !itemsQuery.isPlaceholderData &&
-    !itemsQuery.isFetching &&
-    answered.items.length === 0 &&
-    answered.total > 0;
   const { correctOverflow } = params;
   useEffect(() => {
-    if (overflow) correctOverflow();
-  }, [overflow, correctOverflow]);
+    if (list.isPastEnd) correctOverflow();
+  }, [list.isPastEnd, correctOverflow]);
 
-  const keepsOldRows = useKeepsOldItems(itemsQuery);
-  return foldAnnotationList({ params, task, taskQuery, itemsQuery, keepsOldRows });
+  return foldAnnotationList({ params, task, taskQuery, list });
 }
 
 /** What {@link foldAnnotationList} folds. */
@@ -244,19 +139,12 @@ interface Folded {
   params: AnnotationListParams;
   task: TaskAddress | null;
   taskQuery: Read<{ data: AnnotationTaskData }>;
-  itemsQuery: Read<{ data: AnnotationItemDataPage }>;
-  /** The rows of earlier conditions may stay while the new ones are read. */
-  keepsOldRows: boolean;
+  /** The list of the acting role. */
+  list: ListRead;
 }
 
 /** Decides the screen from the address and the two reads. */
-function foldAnnotationList({
-  params,
-  task,
-  taskQuery,
-  itemsQuery,
-  keepsOldRows,
-}: Folded): AnnotationListModel {
+function foldAnnotationList({ params, task, taskQuery, list }: Folded): AnnotationListModel {
   const { address } = params;
   const base = { params, blocked: false, actingRole: null, settled: true } as const;
   if (task === null) {
@@ -264,7 +152,7 @@ function foldAnnotationList({
   }
   const failures = [
     taskQuery.isError ? failureOf(taskQuery.error) : null,
-    itemsQuery.isError ? failureOf(itemsQuery.error) : null,
+    list.isError ? failureOf(list.error) : null,
   ];
   const refusal = failures.find((failure) => failure === "notFound" || failure === "denied");
   if (refusal === "notFound") {
@@ -272,10 +160,10 @@ function foldAnnotationList({
   }
   if (refusal === "denied") return { ...base, screen: { kind: "denied" }, blocked: true };
 
-  const reading = taskQuery.isFetching || itemsQuery.isFetching;
+  const reading = taskQuery.isFetching || list.isFetching;
   const retryAll = () => {
     void taskQuery.refetch();
-    void itemsQuery.refetch();
+    list.refetch();
   };
   if (failures[0] === "failed") {
     return {
@@ -286,9 +174,7 @@ function foldAnnotationList({
   if (taskQuery.data === undefined) {
     return { ...base, screen: { kind: "loading", address: task }, settled: false };
   }
-  const area = areaOf(itemsQuery, keepsOldRows, taskQuery.data.data, task, () => {
-    void itemsQuery.refetch();
-  });
+  const area = list.area(taskQuery.data.data);
   return {
     ...base,
     screen: {

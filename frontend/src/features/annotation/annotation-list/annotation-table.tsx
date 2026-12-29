@@ -16,20 +16,27 @@ import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { formatLocalDateTime } from "@/lib/date";
 
 import { LastActivity } from "../last-activity";
-import { CELL, COLUMNS, COLUMN_WIDTHS, TABLE_MIN_WIDTH } from "./annotation-columns";
+import { ANNOTATOR_LAYOUT, CELL, type TableLayout } from "./annotation-columns";
 import { CompletionStatusPill } from "./completion-status-pill";
+import { isSelectingText } from "./selecting-text";
 import { SummaryCell } from "./summary-cell";
 
 /** Props of {@link AnnotationTable}. */
 export interface AnnotationTableProps {
   /** New rows are on the way: the old rows stay and the table reports `aria-busy`. */
   busy: boolean;
+  /** The columns; the annotator's when left out. */
+  layout?: TableLayout;
   /** The body rows. */
   children: ReactNode;
 }
 
-/** The table with its six headers always drawn, so every state keeps them. */
-export function AnnotationTable({ busy, children }: AnnotationTableProps) {
+/** The table with its headers always drawn, so every state keeps them. */
+export function AnnotationTable({
+  busy,
+  layout = ANNOTATOR_LAYOUT,
+  children,
+}: AnnotationTableProps) {
   const { t } = useTranslation("annotationList");
 
   return (
@@ -37,13 +44,13 @@ export function AnnotationTable({ busy, children }: AnnotationTableProps) {
       label={t("table.label")}
       busy={busy}
       containerClassName="@container"
-      className={`table-fixed ${TABLE_MIN_WIDTH}`}
+      className={`table-fixed ${layout.minWidth}`}
     >
       <DataTableHeader>
         <DataTableRow>
-          {COLUMNS.map((column) => (
-            <DataTableHead key={column} className={`bg-surface-subtle ${COLUMN_WIDTHS[column]}`}>
-              {t(`table.columns.${column}`)}
+          {layout.columns.map(({ key, head, className }) => (
+            <DataTableHead key={key} className={`bg-surface-subtle ${className}`}>
+              {t(head)}
             </DataTableHead>
           ))}
         </DataTableRow>
@@ -59,11 +66,6 @@ export interface AnnotationRowProps {
   item: AnnotationItemData;
   /** What the address says; the link into the workspace carries its view. */
   address: TaskAddress;
-}
-
-/** True while the person is selecting text: a click then does not leave the page. */
-function isSelectingText(): boolean {
-  return (window.getSelection()?.toString() ?? "") !== "";
 }
 
 /**
