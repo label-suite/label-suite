@@ -12,7 +12,7 @@
 ## 1. 設定欄位與字
 
 - [x] 1.1 U01、U23：`TN/label-config/settings/field-frame.tsx` 抽出 `RequiredStar`，`dimension-cards.tsx` 用它，「新增維度」改成同寬、靠左。先寫失敗的測試，放 `TN/label-config/settings/config-field.test.tsx`、`editors.test.tsx`：「評分的欄位標出必填」（可存取名稱仍是「維度名稱」）、「新增維度和卡片同寬」的類別。驗證：以上與 `TN/label-config/step-two-card.test.tsx`；「前端檢查」 [@frontend-developer]
-- [ ] 1.2 U02、U08、U09：`taxonomy-tree-field.tsx` 的說明、`instruction-field.tsx` 的提示文字、`frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json`（新增 `labelConfig.tree.help`，改英文的 `taskName.placeholder`）。先寫失敗的測試，放 `config-field.test.tsx`（「標籤選項的說明」兩種語言、平台給了 `hint` 時用平台的、「說明欄清空後的提示」）與 `TN/task-new-steps.test.tsx`（「英文的任務名稱例子」）。驗證：以上、`src/lib/i18n`；「前端檢查」（等 1.1） [@frontend-developer]
+- [x] 1.2 U02、U08、U09：`taxonomy-tree-field.tsx` 的說明、`instruction-field.tsx` 的提示文字、`frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json`（新增 `labelConfig.tree.help`，改英文的 `taskName.placeholder`）。先寫失敗的測試，放 `config-field.test.tsx`（「標籤選項的說明」兩種語言、平台給了 `hint` 時用平台的、「說明欄清空後的提示」）與 `TN/task-new-steps.test.tsx`（「英文的任務名稱例子」）。驗證：以上、`src/lib/i18n`；「前端檢查」（等 1.1） [@frontend-developer]
 
 ## 2. 樣子
 

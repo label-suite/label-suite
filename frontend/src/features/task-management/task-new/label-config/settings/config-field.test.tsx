@@ -90,6 +90,60 @@ describe("ConfigField", () => {
   });
 
   it.each([
+    ["zh-TW", "說明：標籤選項", "所有層級皆可選 — 父、子標籤可分別勾選，系統會保留其分類位置。"],
+    [
+      "en",
+      "Help: 標籤選項",
+      "Every level is selectable — parent and child labels are checked independently, and their category position is retained.",
+    ],
+  ] as const)(
+    "標籤選項的說明 (%s): a 「?」 says that every level can be chosen",
+    async (language, name, words) => {
+      await changeInterfaceLanguage(language);
+      renderSettings({ keys: ["multi_label"] });
+
+      await userEvent.setup().hover(screen.getByRole("button", { name }));
+
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(words);
+    },
+  );
+
+  it("標籤選項的說明: the platform's own hint comes first", async () => {
+    const options = {
+      ...OPTIONS_ZH,
+      categories: OPTIONS_ZH.categories.map((category) => ({
+        ...category,
+        outputTypes: category.outputTypes.map((type) => ({
+          ...type,
+          settings: {
+            ...type.settings,
+            fields: type.settings.fields.map((field) =>
+              field.kind === "label_tree" ? { ...field, hint: "平台的說明" } : field,
+            ),
+          },
+        })),
+      })),
+    };
+    renderSettings({ keys: ["multi_label"], options });
+
+    await userEvent.setup().hover(screen.getByRole("button", { name: "說明：標籤選項" }));
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("平台的說明");
+  });
+
+  it("說明欄清空後的提示: an emptied instruction names itself, and is still required", async () => {
+    const user = userEvent.setup();
+    renderSettings({ keys: ["free_text"] });
+
+    for (const name of ["輸入區說明", "作答區說明"]) {
+      const box = screen.getByRole("textbox", { name });
+      await user.clear(box);
+      expect(box).toHaveAttribute("placeholder", name);
+      expect(box).toBeRequired();
+    }
+  });
+
+  it.each([
     "sequence_tagging",
     "entity_recognition",
     "relation_identification",
