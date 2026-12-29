@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { OPTIONS_ZH } from "../../task-new-fixtures.test-helper";
 import { renderSettings } from "../label-config.test-helper";
@@ -116,6 +117,30 @@ describe("ConfigField", () => {
     expect(screen.queryByRole("button", { name: "移除維度" })).toBeNull();
     expect(screen.queryByRole("button", { name: /新增維度/ })).toBeNull();
   });
+
+  it.each([
+    ["zh-TW", ["維度名稱", "最小值", "最大值", "間距"]],
+    ["en", ["Dimension name", "Min value", "Max value", "Step"]],
+  ] as const)(
+    "評分的欄位標出必填 (%s): a red star that a screen reader does not say",
+    async (language, names) => {
+      await changeInterfaceLanguage(language);
+      renderSettings({ keys: ["single_dimension", "multi_dimension"] });
+
+      for (const card of screen.getAllByTestId("regression-dimension-settings-card")) {
+        for (const name of names) {
+          const label = within(card).getByText(name, { exact: true, selector: "label" });
+          const star = within(label).getByText("*");
+          expect(star).toHaveAttribute("aria-hidden", "true");
+          expect(star).toHaveClass("text-error");
+          expect(within(card).getByLabelText(name, { exact: false })).toBeRequired();
+          expect(
+            within(card).getByRole(name === names[0] ? "textbox" : "spinbutton", { name }),
+          ).toBeInTheDocument();
+        }
+      }
+    },
+  );
 
   it("[03-02-S119] gives a multi dimension removable cards and an add button, without a heading", () => {
     renderSettings({ keys: ["multi_dimension"] });
