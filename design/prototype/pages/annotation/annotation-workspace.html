@@ -398,10 +398,7 @@
     .btn-outline { background: var(--color-white); color: var(--color-ink); border-color: var(--color-border); }
     .btn-outline[aria-pressed="true"] { background: var(--color-primary); color: var(--color-white); border-color: var(--color-primary); }
 
-    /* ── Annotator finalized lock (issue singyichen/label-suite#1247, FR-101 / AC-2.27) ──
-       Generic over every engine-rendered control: chips carry inline
-       cursor/background, hence !important. Selected answer keeps its hue
-       but is desaturated and stays more prominent than unselected ones. */
+    /* ── 鎖定提示（規格 04-02 §作答被鎖住的兩種情況）。作答本身照原來的顏色，見 annotation-workspace.readonly.js。 ── */
     .ws-finalized-notice {
       display: flex; align-items: flex-start; gap: 10px;
       border-color: var(--color-info-border);
@@ -421,9 +418,6 @@
     #annotationPreview select:disabled,
     #annotationPreview textarea:disabled {
       opacity: 0.45; cursor: not-allowed !important; transform: none !important;
-    }
-    #annotationPreview button:disabled[aria-pressed="true"] {
-      opacity: 0.8; filter: saturate(0.5);
     }
 
     /* ── Reviewer mode: row-level direct correction (FR-024L/FR-024L-1) ── */
@@ -1562,7 +1556,7 @@
 <script src="annotation-workspace.data.js"></script>
 <script src="own-annotation.js"></script>
 <script src="annotation-workspace.demo.js"></script>
-<script src="annotation-workspace.answering.js"></script><script src="annotation-workspace.spans.js"></script>
+<script src="annotation-workspace.readonly.js"></script><script src="annotation-workspace.answering.js"></script><script src="annotation-workspace.spans.js"></script>
 <script src="annotation-workspace.config.js"></script>
 <!-- Mirrors the already-rendered, already role-aware breadcrumb (singyichen/label-suite#934) into
      the sr-only <h1> above, so the heading always names the current task/
