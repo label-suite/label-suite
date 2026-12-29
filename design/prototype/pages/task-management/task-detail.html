@@ -5763,7 +5763,7 @@ function interpolate(template, payload) {
   /* 原型專用（#1304），不帶參數時什麼都不做：
      `sim_bypass_off=1` 以前存下來的設定把每一種的「允許無法判定」關掉；`sim_prefill` 改第二筆的預填欄位，
      `missing` 是沒有值、`empty` 是空的清單；`sim_no_arbiter=1` 沒有指定仲裁者，爭議由負責人裁定；`sim_arbiter=account_disabled`、`account_deleted`
-     唯一的仲裁者平台帳號已停用或刪除（#1513）；`sim_leader_units=1` 兩個單位等負責人裁定，每一種寫法都看得到。 */
+     唯一的仲裁者平台帳號已停用或刪除（#1513）；`sim_people=1` 兩位審核員各和一位標記員同名、`deleted` 他們的帳號已刪除；`sim_leader_units=1` 兩個單位等負責人裁定，每一種寫法都看得到。 */
   function applyDemoSettings(profile) {
     var params = new URLSearchParams(window.location.search);
     if (params.get('sim_bypass_off') === '1') {
@@ -5771,6 +5771,11 @@ function interpolate(template, payload) {
     }
     var account = { account_disabled: 'disabled', account_deleted: 'deleted' }[params.get('sim_arbiter')];
     if (account) TASK_MEMBERS.forEach(function(member) { if ((profile.arbiterIds || []).indexOf(member.id) !== -1) member.accountStatus = account; });
+    var peopleDemo = params.get('sim_people');
+    var namesakes = { reviewer_wang: '113450022', reviewer_li: 'kioleemg12' };
+    TASK_MEMBERS.filter(function(member) { return peopleDemo && namesakes[member.id]; }).forEach(function(member) {
+      if (peopleDemo === 'deleted') member.accountStatus = 'deleted'; else member.name = ANNOTATOR_NAMES[namesakes[member.id]];
+    });
     if (params.get('sim_leader_units') === '1') window.LabelSuiteWorkspaceDemo.seedLeaderUnits(Object.assign({}, profile, { id: params.get('task_id') }));
     if (params.get('sim_no_arbiter') === '1' || params.get('sim_leader_units') === '1') profile.arbiterIds = []; LabelSuiteTaskDataset.applyDemo(profile); /* sim_no_dataset、sim_missing_answers */ applySingleAnnotatorDemo(params);
     var second = TASK_DATA.datasetRecords[1];
@@ -11063,6 +11068,8 @@ function interpolate(template, payload) {
   function getReviewerName(id) {
     var move = (TASK_DATA.reviewerMoves || []).filter(function(item) { return item.id === id; })[0] || {};
     var member = TASK_MEMBERS.filter(function(item) { return item.id === id; })[0];
+    /* 帳號已刪除的另有寫法，和成員清單相同（規格 04-02 §審核員視角的左欄 第 17 條）。 */
+    if (member && member.accountStatus === 'deleted') return getMemberDisplayName(member);
     return (member && member.name) || REVIEWER_NAMES[id] || move.name || id;
   }
 
@@ -12111,10 +12118,10 @@ function interpolate(template, payload) {
       tr.appendChild(td(item.sampleId, 'fep-sample-id'));
       /* 三個人都寫姓名（§最終例外池 第 5、11 條，Q134）。 */
       tr.appendChild(td(annotatorNameIn(item), 'fep-annotator'));
-      tr.appendChild(td(item.reviewerIds.map(getReviewerName).join(', ') || '-', 'fep-reviewer'));
+      tr.appendChild(td(item.reviewerIds.map(function(id) { return reviewerNameIn(item, id); }).join(', ') || '-', 'fep-reviewer'));
       tr.appendChild(td(getOutputTypeDisplayLabel(item.outputType), 'fep-output-type'));
       tr.appendChild(td(
-        (item.source === 'leader' ? leaderSourceLabel(item.leaderReason) : item.arbiterId ? getReviewerName(item.arbiterId) : '-') + ' · ' + (ownPending ? ownLabel('hidden') : item.reason || t('fepReasonFallback')),
+        (item.source === 'leader' ? leaderSourceLabel(item.leaderReason) : item.arbiterId ? reviewerNameIn(item, item.arbiterId) : '-') + ' · ' + (ownPending ? ownLabel('hidden') : window.LabelSuiteAnnotationWorkspaceData.reasonText(item.reason) || t('fepReasonFallback')),
         'fep-arbiter'
       ));
       tr.appendChild(td(formatSentAt(item.fellAt) || '-', 'fep-fell-at'));
@@ -12136,15 +12143,21 @@ function interpolate(template, payload) {
     });
   }
 
-  /* 標記員的姓名；同一筆還有同名的標記員時加短碼，帳號已刪除的另有寫法（規格 04-02 §審核員視角的左欄 第 17 條）。 */
+  /* 這一筆的標記員、審核員與裁定的人，寫在一起時不同的人同名就都加短碼；帳號已刪除的另有寫法
+     （規格 04-02 §審核員視角的左欄 第 17 條）。 */
   function annotatorNameIn(item) {
     var member = getAnnotatorMember(item.annotatorId);
     if (member && member.accountStatus === 'deleted') return getMemberDisplayName(member);
-    var name = getAnnotatorName(item.annotatorId);
-    var hasNamesake = window.LabelSuiteAnnotationWorkspaceData.getReviewUnitRows(
-      item.taskId, item.runType, item.sampleId, TASK_DATA.outputs.map(function(output) { return output.type; })
-    ).some(function(row) { return row.annotator !== item.annotatorId && getAnnotatorName(row.annotator) === name; });
-    return hasNamesake ? name + ' #' + window.LabelSuiteWorkspaceDemo.accountCode(item.annotatorId) : name;
+    return withCode(item, item.annotatorId, getAnnotatorName(item.annotatorId));
+  }
+  function reviewerNameIn(item, id) { return withCode(item, id, getReviewerName(id)); }
+  function withCode(item, id, name) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var hasNamesake = data.getReviewUnitRows(item.taskId, item.runType, item.sampleId, TASK_DATA.outputs.map(function(output) { return output.type; }))
+      .map(function(row) { return { id: row.annotator, name: getAnnotatorName(row.annotator) }; })
+      .concat(item.reviewerIds.concat(item.arbiterId || []).map(function(other) { return { id: other, name: getReviewerName(other) }; }))
+      .some(function(other) { return other.name === name && !data.isSamePerson(item.taskId, other.id, id); });
+    return hasNamesake ? name + ' #' + window.LabelSuiteWorkspaceDemo.accountCode(id) : name;
   }
 
   /* 還沒按「確認裁定」的選擇與理由，一個審核單位一份，只在這一頁的記憶體（第 16 條，Q137）：{ choices, reasons, name }。 */
@@ -12263,7 +12276,7 @@ function interpolate(template, payload) {
       var people = document.createElement('div');
       people.className = 'field-hint';
       people.setAttribute('data-leader-adjudication-people', '');
-      people.textContent = interpolate(t('leaderAdjudicationPeopleTpl'), { annotator: annotatorNameIn(item), reviewer: getReviewerName(ownerId) });
+      people.textContent = interpolate(t('leaderAdjudicationPeopleTpl'), { annotator: annotatorNameIn(item), reviewer: reviewerNameIn(item, ownerId) });
       row.appendChild(people);
 
       var answers = document.createElement('dl');
@@ -12288,7 +12301,7 @@ function interpolate(template, payload) {
         why.className = 'field-hint leader-adjudication-why';
         why.setAttribute('data-leader-adjudication-reviewer-reason', '');
         why.textContent = interpolate(t('leaderAdjudicationReviewerReasonTpl'), {
-          reason: ownPending ? ownLabel('hidden') : (review.reasons || {})[item.outKey] || t('fepReasonFallback')
+          reason: ownPending ? ownLabel('hidden') : wsData.reasonText((review.reasons || {})[item.outKey]) || t('fepReasonFallback')
         });
         row.appendChild(why);
       }

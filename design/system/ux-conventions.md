@@ -102,7 +102,7 @@
 
 瀏覽器層：`role-settings.html:1859`–`:1863`、`task-new.html:1711`。**`task-detail` 沒有 `beforeunload`**——它只擋頁內切換（`task-detail.html` 全檔 `beforeunload` 0 次）。
 
-**b3 核對**：`annotation/annotation-workspace` 兩層都有，但頁內那一層**不是確認視窗**。瀏覽器層是 `beforeunload`（`design/prototype/pages/annotation/annotation-workspace.config.js:2634`–`:2638`）；頁內則是中欄任何 `input`／`change`／`click`（導覽列除外，換筆與收合說明不算作答，#1286）都把旗標設起來（`markUnsaved`，`:2614`；三個 capture 監聽，`:2630`–`:2632`），同時把自動儲存狀態改成「尚未儲存」（`renderAutosaveStatus`，`:2621`）——用狀態列說出來，而不是擋住切換。`:2535` 那段註解說的就是這兩者分工。
+**b3 核對**：`annotation/annotation-workspace` 兩層都有，但頁內那一層**不是確認視窗**。瀏覽器層是 `beforeunload`（`design/prototype/pages/annotation/annotation-workspace.config.js:2645`–`:2649`）；頁內則是中欄任何 `input`／`change`／`click`（導覽列除外，換筆與收合說明不算作答，#1286）都把旗標設起來（`markUnsaved`，`:2625`；三個 capture 監聽，`:2641`–`:2643`），同時把自動儲存狀態改成「尚未儲存」（`renderAutosaveStatus`，`:2632`）——用狀態列說出來，而不是擋住切換。`:2546` 那段註解說的就是這兩者分工。
 
 ## UXC-09：首次使用的「空」與篩不到的「空」是兩種
 
@@ -136,10 +136,10 @@
 
 遵守它的元件：
 
-- [Input](components/input.md)：`annotation/annotation-workspace` 勾了「無法判定」之後出現的理由輸入框（`.input-textarea`，`design/prototype/pages/annotation/annotation-workspace.config.js:916`–`:976`），勾的當下錯誤訊息 `ws-bypass-reason-error` 是隱藏的（`:931`，註解 `:950`–`:951` 引 `UXC-04`）；按提交才逐一判斷哪幾個輸出類型缺理由，各自打開錯誤、框改成錯誤色（`:3923`–`:3936`）
-- [Toast](components/toast.md)：同一次提交只發**一則** warning 通知，把缺理由的輸出類型名稱用「、」串起來（`annotation-workspace.config.js:3940`–`:3951`）
+- [Input](components/input.md)：`annotation/annotation-workspace` 勾了「無法判定」之後出現的理由輸入框（`.input-textarea`，`design/prototype/pages/annotation/annotation-workspace.config.js:916`–`:976`），勾的當下錯誤訊息 `ws-bypass-reason-error` 是隱藏的（`:931`，註解 `:950`–`:951` 引 `UXC-04`）；按提交才逐一判斷哪幾個輸出類型缺理由，各自打開錯誤、框改成錯誤色（`:3965`–`:3978`）
+- [Toast](components/toast.md)：同一次提交只發**一則** warning 通知，把缺理由的輸出類型名稱用「、」串起來（`annotation-workspace.config.js:3982`–`:3993`）
 
-依據的規格：[`04-annotation/02-annotation-workspace.mdx` §作答完整性與提交阻擋](../../docs/specs/04-annotation/02-annotation-workspace.mdx) 第 5 條。同一段第 2 條要「提示對應的那個區塊」：#423 起未完成的區塊框線換 `--color-error`、區塊內一行錯誤文字以 `aria-describedby` 綁定，焦點捲到第一個未完成區塊（`markPanelError`，`annotation-workspace.config.js:3724`；`firstIncompletePanel`，`:3916`）；作答時引擎重繪區塊，錯誤隨之清掉，合本約定 → [`design-gaps.md`](design-gaps.md) G-47。
+依據的規格：[`04-annotation/02-annotation-workspace.mdx` §作答完整性與提交阻擋](../../docs/specs/04-annotation/02-annotation-workspace.mdx) 第 5 條。同一段第 2 條要「提示對應的那個區塊」：#423 起未完成的區塊框線換 `--color-error`、區塊內一行錯誤文字以 `aria-describedby` 綁定，焦點捲到第一個未完成區塊（`markPanelError`，`annotation-workspace.config.js:3766`；`firstIncompletePanel`，`:3958`）；作答時引擎重繪區塊，錯誤隨之清掉，合本約定 → [`design-gaps.md`](design-gaps.md) G-47。
 
 ## UXC-05：輸入就清掉上一次的錯誤
 

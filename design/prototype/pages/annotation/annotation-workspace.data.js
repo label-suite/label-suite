@@ -741,6 +741,10 @@
     return events.filter(function (event) {
       if (preReveal) return event.role === 'annotator' && isOwn(event);
       return event.role !== 'annotator' || isOwn(event);
+    }).map(function (event) {
+      /* 別人的事件標記員只看得到事件列：誰、什麼時候、做了什麼。答案、理由、摘要與裁的是哪一項都是答案內容，
+         在這裡就拿掉（規格 04-02 §歷程的分層遮蔽 第 1、2、7 條，#1513）。 */
+      return isOwn(event) ? event : { action: event.action, role: event.role, actorId: event.actorId, at: event.at, is_masked: true };
     });
   }
 
@@ -907,7 +911,7 @@
    * undefined/null extras, so an event with no result to show (an
    * arbitration `reject`/`兩者皆非` outcome) ends up with no
    * `result_snapshot` key at all, same as before this parameter existed. */
-  function appendSampleTimelineEvent(taskId, runType, sampleId, action, role, reason, historySummary, identity, timing, resultSnapshot) {
+  function appendSampleTimelineEvent(taskId, runType, sampleId, action, role, reason, historySummary, identity, timing, resultSnapshot, itemId) {
     if (reason == null) return false;
     /* FR-101 (issue singyichen/label-suite#908): same guard as markSampleSubmitted -- see its
        comment for the trigger's reasoning. submitArbitration()'s reviewer-
@@ -921,7 +925,7 @@
       bucket[sampleId] = entry;
     }
     appendHistoryEvent(entry, action, role, historySummary, actorIdFor(role, identity), Object.assign(
-      { reason: reason, result_snapshot: resultSnapshot || null },
+      { reason: reason, result_snapshot: resultSnapshot || null, item_id: itemId || null },
       timingFields(timing)
     ));
     writeSubmissionBucket(key, bucket);
@@ -2716,6 +2720,13 @@
     return ids;
   }
 
+  /* 兩個代碼是不是同一個人：同一個帳號，或審核員自己的那一個標記員代碼。同名要不要加短碼看這個。 */
+  function isSamePerson(taskId, idA, idB) {
+    var accountOf = global.LabelSuiteReviewOwners.accountOf;
+    var ids = reviewerAnnotatorIds(taskId);
+    return accountOf(idA) === accountOf(idB) || ids[accountOf(idA)] === idB || ids[accountOf(idB)] === idA;
+  }
+
   /* 誰可以裁定這個審核單位：清單、工作區、「快速審核」、指派與負責人裁定都問這裡，規則只寫在 shared/review-owners.js。
      任務詳情知道平台帳號能不能用，自己給 `activeArbiterIds`。 */
   function getUnitRulers(taskId, runType, sampleId, annotatorId, activeArbiterIds) {
@@ -2982,6 +2993,11 @@
     return result.leftOut.map(function (relation) {
       return LEFT_OUT_TEXTS[lang].after.replace('{relation}', function () { return relationShortText(relation); });
     });
+  }
+
+  /* 理由裡的 [[段落標題]] 是引用說明的一段。標記清單的試標回饋做成按得開的連結；其他地方寫標題，不留方括號。 */
+  function reasonText(reason) {
+    return String(reason || '').replace(/\[\[([^\]\r\n]+)\]\]/g, function (_match, title) { return title.trim(); });
   }
 
   /* 選定的各項合起來要符合作答規則（規格 04-02 §仲裁版面 第 19 條）：範圍不得重疊（序列標註一律，實體辨識看任務允不允許），
@@ -3482,7 +3498,7 @@
       appendSampleTimelineEvent(
         taskId, runType, sampleId, 'adjudicated', 'reviewer',
         decision.reason, '', identity,
-        undefined, arbitrationFinalizedSnapshot(taskId, runType, sampleId, identity, decision.choice)
+        undefined, arbitrationFinalizedSnapshot(taskId, runType, sampleId, identity, decision.choice), decision.itemId
       );
     });
   }
@@ -4489,8 +4505,10 @@
     answerToken: answerToken,
     isArbiterCandidate: isArbiterCandidate,
     getUnitRulers: getUnitRulers,
+    isSamePerson: isSamePerson,
     isAnnotatingArbiter: isAnnotatingArbiter,
     settleUnit: settleUnit,
+    reasonText: reasonText,
     getUnitResult: getUnitResult,
     describeLeavingRelations: describeLeavingRelations,
     listLeftRelations: listLeftRelations,

@@ -147,9 +147,10 @@
   function annotatedFirstSample(profile, entityCount, tripleCount) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var types = (outputConfig(profile, 'entity_recognition').entities || []).map(function (entity) { return entity.name; });
-    if (!types.length || !outputConfig(profile, 'relation_identification').relation_types) return null;
+    if (!outputConfig(profile, 'relation_identification').relation_types) return null;
     var record = profile.datasetRecords[0];
     var sampleId = data.getRecordId(record, 0);
+    /* 只有關係識別的任務（T008）沒有 types，實體是資料裡既有的。 */
     var lists = Object.keys(record).map(function (col) { return record[col]; }).filter(isPositionedList);
     function halfOpen(slot) { return { text: slot.text, start: slot.start, end: slot.start + slot.text.length }; }
     function named(slot) { return slot.text + ' (' + slot.start + ',' + slot.end + ')'; }
@@ -649,7 +650,7 @@
     relations_leave: function (profile, context) { seedRelationUnit(profile, context, false); },
     relations_follow: function (profile, context) { seedRelationUnit(profile, context, true); },
 
-    /* 關係識別落入例外池：四個實體，兩個沒有爭議，一個仲裁採 B 拿掉了，一個兩者皆非還沒處置（04-02-S478 的 (3)）。 */
+    /* 關係識別落入例外池；T008 沒有實體辨識，只有關係那一項：四個實體，兩個沒有爭議，一個仲裁採 B 拿掉了，一個兩者皆非還沒處置（04-02-S478 的 (3)）。 */
     exception_relation: function (profile, context) {
       var sample = annotatedFirstSample(profile, 4, 2);
       if (!sample) return null;
@@ -659,7 +660,9 @@
           decisions: { entity_recognition: 'modify', relation_identification: 'bypass' },
           reasons: { entity_recognition: '後兩個不是實體。', relation_identification: '' },
         });
-      voteOnUnit(profile, context, unit, function (item, i) { return i === 0 ? { choice: 'adopt_b' } : { choice: 'reject', reason: '' }; });
+      voteOnUnit(profile, context, unit, function (item, i) {
+        return i === 0 && item.outKey === 'entity_recognition' ? { choice: 'adopt_b' } : { choice: 'reject', reason: '' };
+      });
       return unit;
     },
 
