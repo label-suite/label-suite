@@ -27,6 +27,7 @@ __all__ = [
     "ItemSlot",
     "ReviewViewerRepository",
     "ReviewerMembership",
+    "listed_slots",
     "own_open_slots",
     "of_submission",
 ]
@@ -82,8 +83,8 @@ class ItemAnnotator:
 def of_submission[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
     """Return a column of the submitted record of a slot; ``NULL`` when nobody submitted it.
 
-    It is looked up for each slot instead of joined, see ``_slots``. Who only has to know whether
-    there is one asks for the ID, so that the statement does not read whose it is.
+    It is looked up for each slot instead of joined, see ``listed_slots``. Who only has to know
+    whether there is one asks for the ID, so that the statement does not read whose it is.
     """
     slot = TaskAnnotationAssignment
     return (
@@ -100,7 +101,7 @@ def of_submission[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
     )
 
 
-def _slots() -> Select[uuid.UUID, uuid.UUID, int]:
+def listed_slots() -> Select[uuid.UUID, uuid.UUID, int]:
     """Select the slots that were not excluded, with the place of their item.
 
     The place is looked up for each slot instead of joined: while its statistics do not know the
@@ -115,6 +116,7 @@ def _slots() -> Select[uuid.UUID, uuid.UUID, int]:
         )
         .correlate(slot)
         .scalar_subquery()
+        .label("place")
     )
     return (
         select(slot.id, slot.dataset_item_id, place)
@@ -210,7 +212,7 @@ class ReviewViewerRepository:
         """
         slot = TaskAnnotationAssignment
         query = (
-            _slots()
+            listed_slots()
             .where(slot.task_run_id == run_id, slot.dataset_item_id == item_id)
             .order_by(slot.slot_no)
         )
@@ -227,7 +229,7 @@ class ReviewViewerRepository:
         """
         # Found by its own key alone: with the run in the condition, PostgreSQL may take an index
         # that begins with the run and go through all of its slots.
-        found = _slots().add_columns(TaskAnnotationAssignment.task_run_id)
+        found = listed_slots().add_columns(TaskAnnotationAssignment.task_run_id)
         row = (
             await self._session.execute(found.where(TaskAnnotationAssignment.id == slot_id))
         ).one_or_none()

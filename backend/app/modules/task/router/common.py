@@ -10,7 +10,7 @@ reader of the two creations that can be sent again.
 
 import asyncio
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -48,6 +48,7 @@ __all__ = [
     "Limit",
     "Offset",
     "ReviewGrant",
+    "ReviewerRolePath",
     "RunTypeQuery",
     "TaskId",
     "TimeZoneQuery",
@@ -93,6 +94,11 @@ REVIEW_GRANT = require_acting_permission(
     visible=TASK_PUBLISHED,
 )
 """What a reviewer does with the review units of a task. Every other acting role is not found."""
+ReviewerRolePath = Annotated[
+    Literal["reviewer"], Path(alias="actingRole", description="The caller's task role to act in.")
+]
+"""The role in the path of whatever only a reviewer of the task asks for."""
+
 ReviewGrant = Annotated[AccessGrant, Depends(REVIEW_GRANT)]
 RunTypeQuery = Annotated[RunType, Query(alias="runType", description="The annotation stage.")]
 Limit = Annotated[int, Query(ge=1, le=MAX_ANNOTATION_PAGE, description="Page size.")]

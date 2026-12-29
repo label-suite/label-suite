@@ -20,6 +20,8 @@ from app.core.authz import AccessGrant
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.modules.task.item_summary import RunItem
+from app.modules.task.output_settings import OutputSettingsCatalog
+from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import (
     AnnotationTaskRepository,
     AnnotationTaskRow,
@@ -28,6 +30,7 @@ from app.modules.task.repository import (
 from app.modules.task.repository.reviewer_share import ReviewerShareRepository
 from app.modules.task.repository.search_texts import SearchTextRepository
 from app.modules.task.schemas.review_list import (
+    ReviewListContentData,
     ReviewListItemData,
     ReviewListUnitData,
     ReviewUnitPageData,
@@ -38,9 +41,11 @@ from app.modules.task.service.annotation_tasks import find_granted_task, frozen_
 from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import annotator_names
-from app.modules.task.service.review_list_answers import ReviewAnswerReader
+from app.modules.task.service.review_list_answers import ItemAnswers, ReviewAnswerReader
 from app.modules.task.service.review_viewer import ReviewViewer, ReviewViewerReader
+from app.modules.task.service.workspace_parts import get_output_settings_catalog
 from app.modules.task.work_states import ReviewUnitState, RunType
+from app.modules.task.workspace_settings import WorkspaceCatalog
 
 __all__ = ["ReviewListService", "ReviewQuery", "get_review_list_service"]
 
@@ -58,19 +63,32 @@ class ReviewQuery:
     search: Search | None = None
 
 
+def _content(unit_id: uuid.UUID, answers: ItemAnswers | None) -> ReviewListContentData | None:
+    """Return what a row says of the answers; nothing at all when they may not be shown."""
+    if answers is None:
+        return None
+    return ReviewListContentData(
+        answers_deferred=False,
+        results=answers.results[unit_id],
+        statistics=answers.statistics,
+        total_time=None,
+    )
+
+
 class ReviewListService:
     """Answers for one granted reviewer; reads only.
 
     Args:
         db: The request's session; only read.
+        catalog: The platform's output types and what each one declares.
     """
 
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, *, catalog: WorkspaceCatalog) -> None:
         self._db = db
         self._tasks = AnnotationTaskRepository(db)
         self._viewers = ReviewViewerReader(db)
         self._shares = ReviewerShareRepository(db)
-        self._answers = ReviewAnswerReader(db)
+        self._answers = ReviewAnswerReader(db, catalog=catalog)
         self._texts = ItemTextReader(db)
         self._prepared = SearchTextRepository(db)
 
@@ -129,6 +147,7 @@ class ReviewListService:
         locale: str,
     ) -> Sequence[ReviewListUnitData]:
         """Return the rows of a page."""
+        config = frozen_settings(row)
         items = {
             each.dataset_item_id: RunItem(each.dataset_item_id, each.list_position)
             for each in units
@@ -141,12 +160,18 @@ class ReviewListService:
         submitted_at = {slot.slot_id: slot.submitted_at for slot in slots}
         unit_ids = [each.assignment_id for each in units]
         texts = await self._texts.list_summaries(
-            frozen_settings(row),
+            config,
             [*items.values()],
             locale,
             named=await shows_ids(self._prepared, row.config_version_id, unit_ids),
         )
         branches = await self._viewers.branches(viewer, units)
+        # Answers come last, and never those of an item he still has to annotate himself: they are
+        # not even read, so that nothing, not the time either, tells of them (D3).
+        owed = await self._viewers.own_open_items(run_id, viewer.user_id, items)
+        answers = await self._answers.page(
+            config, [slot for slot in slots if slot.item_id not in owed], unit_ids
+        )
         rows = list[ReviewListUnitData]()
         for each in units:
             named = names[each.dataset_item_id, each.annotator_membership_id]
@@ -165,7 +190,7 @@ class ReviewListService:
                     submitted_at=submitted_at[each.assignment_id],
                     last_action=None,
                     last_activity_at=None,
-                    review=None,
+                    review=_content(each.assignment_id, answers.get(each.dataset_item_id)),
                 )
             )
         return rows
@@ -181,6 +206,8 @@ class ReviewListService:
 
 def get_review_list_service(
     db: Annotated[AsyncSession, Depends(get_db)],
+    types: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
+    settings: Annotated[OutputSettingsCatalog, Depends(get_output_settings_catalog)],
 ) -> ReviewListService:
     """FastAPI dependency: a ``ReviewListService`` over the request's session."""
-    return ReviewListService(db)
+    return ReviewListService(db, catalog=WorkspaceCatalog(types, settings))

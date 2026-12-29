@@ -19,6 +19,7 @@ from app.modules.task.router.common import (
     VARY_HEADER,
     Limit,
     Offset,
+    ReviewerRolePath,
     ReviewGrant,
     RunTypeQuery,
     TaskId,
@@ -28,7 +29,6 @@ from app.modules.task.router.common import (
     no_store,
     search_of,
 )
-from app.modules.task.router.review_workspace import ActingRolePath
 from app.modules.task.schemas.review_list import ReviewListItemData, ReviewUnitPageData
 from app.modules.task.search_rules import SEARCH_MAX_LENGTH
 from app.modules.task.service import ReviewListService, ReviewQuery, get_review_list_service
@@ -55,7 +55,7 @@ async def list_review_units(
     request: Request,
     response: Response,
     _task_id: TaskId,
-    _acting_role: ActingRolePath,
+    _acting_role: ReviewerRolePath,
     grant: ReviewGrant,
     service: Units,
     run_type: RunTypeQuery,
@@ -103,7 +103,7 @@ async def get_review_item(
     request: Request,
     response: Response,
     _task_id: TaskId,
-    _acting_role: ActingRolePath,
+    _acting_role: ReviewerRolePath,
     item_id: Annotated[str, Path(alias="datasetItemId", description="The item's ID.")],
     grant: ReviewGrant,
     service: Units,

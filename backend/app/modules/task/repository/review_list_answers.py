@@ -7,11 +7,12 @@ takes longer in a larger run.
 """
 
 import uuid
-from collections.abc import Collection
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Collection, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
+from itertools import batched
 
-from sqlalchemy import select
+from sqlalchemy import Text, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
@@ -20,9 +21,13 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskMembership,
 )
-from app.modules.task.repository.review_viewers import of_submission
+from app.modules.task.repository.review_viewers import listed_slots, of_submission
 
-__all__ = ["ReviewListAnswerRepository", "SubmittedSlot"]
+__all__ = ["ReviewListAnswerRepository", "StoredAnswer", "SubmittedSlot"]
+
+_SLOTS_PER_STATEMENT = 1_000
+_ANSWERS_AT_ONCE = 4
+"""How many answers are held as text at a time; one takes up to 5 MiB."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +47,17 @@ class SubmittedSlot:
     membership_id: uuid.UUID
     user_id: uuid.UUID
     submitted_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class StoredAnswer:
+    """The submitted answer of a slot, as the JSON text it is stored as.
+
+    Decoded it takes many times as much memory, so whoever reads it does that one at a time.
+    """
+
+    slot_id: uuid.UUID
+    text: str = field(repr=False)
 
 
 class ReviewListAnswerRepository:
@@ -92,3 +108,49 @@ class ReviewListAnswerRepository:
             for slot_id, item_id, membership_id, user_id, submitted_at in rows
             if submitted_at is not None
         ]
+
+    async def submitted_answers(
+        self, slot_ids: Collection[uuid.UUID]
+    ) -> AsyncIterator[Sequence[StoredAnswer]]:
+        """Yield the submitted answers of some slots, a few at a time and in the order of the list.
+
+        They are sent as they are asked for, so whoever stops early has not read the rest.
+
+        Args:
+            slot_ids: The slots. One that nobody submitted or that was excluded is left out.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        for some in batched(slot_ids, _SLOTS_PER_STATEMENT):
+            # Put in order before any answer is looked up: sorting them would hold them all. The
+            # limit says nothing more, but it keeps both databases from turning that around.
+            listed = (
+                listed_slots()
+                .add_columns(slot.task_run_id.label("run_id"))
+                .where(slot.id.in_(some))
+                .order_by("place", slot.slot_no)
+                .limit(len(some))
+                .subquery("listed")
+            )
+            answer = (
+                select(cast(AnnotationRecord.answer_payload, Text))
+                .where(
+                    AnnotationRecord.run_id == listed.c.run_id,
+                    AnnotationRecord.assignment_id == listed.c.id,
+                    AnnotationRecord.status == "submitted",
+                    # As in ``review_units``: SQLite needs it to use the index.
+                    AnnotationRecord.status != "abandoned",
+                )
+                .correlate(listed)
+                .scalar_subquery()
+            )
+            found = await self._session.stream(
+                select(listed.c.id, answer).execution_options(yield_per=_ANSWERS_AT_ONCE)
+            )
+            try:
+                async for rows in found.partitions():
+                    yield [StoredAnswer(slot_id, text) for slot_id, text in rows if text]
+            finally:
+                await found.close()

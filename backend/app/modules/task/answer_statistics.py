@@ -208,6 +208,9 @@ class OutputTally:
         Args:
             value: The stored value; ``None`` when the output type was not answered.
             bypassed: Whether the annotator could not tell. That is counted and nothing else.
+
+        Raises:
+            LookupError: It has a label the settings do not have.
         """
         if bypassed:
             self._bypassed += 1
@@ -216,10 +219,16 @@ class OutputTally:
         self._answers += 1
 
     def _add_labels(self, value: Mapping[str, Any]) -> None:
-        self._labels.update(tuple(path) for path in value["paths"])
+        self._count_labels(tuple(path) for path in value["paths"])
 
     def _add_spans(self, value: Mapping[str, Any]) -> None:
-        self._labels.update((span["label"],) for span in value["spans"])
+        self._count_labels((span["label"],) for span in value["spans"])
+
+    def _count_labels(self, paths: Iterable[tuple[str, ...]]) -> None:
+        for path in paths:
+            # Fails here, while it is known whose answer it is.
+            self._names.place(path)
+            self._labels[path] += 1
 
     def _add_scores(self, value: Mapping[str, Any]) -> None:
         for score in value["scores"]:
@@ -260,9 +269,6 @@ class OutputTally:
         Args:
             most_relations: Only this many kinds of relations, the first ones; all of the share
                 without it.
-
-        Raises:
-            LookupError: An answer has a label the settings do not have.
         """
         labels = sorted(
             self._labels.items(), key=lambda each: (-each[1], self._names.place(each[0]))

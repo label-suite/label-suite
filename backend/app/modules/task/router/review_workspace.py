@@ -8,7 +8,7 @@ text, so that a malformed one is the same not found as one that does not exist. 
 is read within its limit only after the grant. A file is an exception to the envelope.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from starlette.responses import StreamingResponse
@@ -24,6 +24,7 @@ from app.modules.task.router.common import (
     VARY_HEADER,
     Limit,
     Offset,
+    ReviewerRolePath,
     ReviewGrant,
     RunTypeQuery,
     TaskId,
@@ -70,9 +71,6 @@ REQUEST_MODELS: tuple[type[RequestModel], ...] = (ReviewDraftRequest,)
 Workspace = Annotated[ReviewWorkspaceService, Depends(get_review_workspace_service)]
 Drafts = Annotated[ReviewDraftService, Depends(get_review_draft_service)]
 Guideline = Annotated[ReviewGuidelineService, Depends(get_review_guideline_service)]
-ActingRolePath = Annotated[
-    Literal["reviewer"], Path(alias="actingRole", description="The caller's task role to act in.")
-]
 UnitId = Annotated[str, Path(alias="unitId", description="The review unit's ID.")]
 
 _TASK = "/tasks/{taskId}/acting-roles/{actingRole}"
@@ -89,7 +87,7 @@ async def get_review_workspace(
     request: Request,
     response: Response,
     _task_id: TaskId,
-    _acting_role: ActingRolePath,
+    _acting_role: ReviewerRolePath,
     grant: ReviewGrant,
     service: Workspace,
     run_type: RunTypeQuery,
@@ -124,7 +122,7 @@ async def list_review_workspace_units(
     request: Request,
     response: Response,
     _task_id: TaskId,
-    _acting_role: ActingRolePath,
+    _acting_role: ReviewerRolePath,
     grant: ReviewGrant,
     service: Workspace,
     run_type: RunTypeQuery,
@@ -150,7 +148,7 @@ async def get_review_workspace_unit(
     request: Request,
     response: Response,
     _task_id: TaskId,
-    _acting_role: ActingRolePath,
+    _acting_role: ReviewerRolePath,
     unit_id: UnitId,
     grant: ReviewGrant,
     service: Workspace,
@@ -178,7 +176,7 @@ async def update_review_draft(
     request: Request,
     response: Response,
     _task_id: TaskId,
-    _acting_role: ActingRolePath,
+    _acting_role: ReviewerRolePath,
     unit_id: UnitId,
     grant: ReviewGrant,
     service: Drafts,
@@ -219,7 +217,7 @@ async def update_review_draft(
 async def get_review_guideline_file(
     request: Request,
     _task_id: TaskId,
-    _acting_role: ActingRolePath,
+    _acting_role: ReviewerRolePath,
     group: Annotated[
         str,
         Path(

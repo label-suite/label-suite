@@ -6,14 +6,17 @@ from typing import Any
 
 import httpx
 from sqlalchemy import delete, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import TaskReviewerRosterMember
-from tests.support.annotation_list import acting_path, ok_data
+from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from tests.support.annotation_list import acting_path, ok_data, set_config
 from tests.support.browser import Browser
+from tests.support.frozen_settings import default_fragments
 from tests.support.history import add_person, add_slot_on, submit_slot
-from tests.support.review_floor import Floor
+from tests.support.review_floor import Floor, add_floor
 from tests.support.review_units import give_unit
-from tests.support.review_workspace import Reviewer
+from tests.support.review_workspace import Reviewer, as_reviewer
 
 __all__ = [
     "ITEM",
@@ -25,6 +28,10 @@ __all__ = [
     "leave_the_roster",
     "listed",
     "make_arbiter",
+    "own_floor",
+    "spans",
+    "stored",
+    "triples",
     "units_of",
     "whole_list",
 ]
@@ -125,3 +132,58 @@ async def make_arbiter(floor: Floor, member: uuid.UUID) -> None:
     )
     assert changed.scalars().all() == [member]
     await floor.db.commit()
+
+
+def stored(
+    kind: str, value: object = None, *, bypassed: bool = False, reason: str = ""
+) -> dict[str, Any]:
+    """Return an answer to one output type as it is stored."""
+    return {"kind": kind, "value": value, "bypassed": bypassed, "bypass_reason": reason}
+
+
+def spans(*parts: tuple[str, str]) -> dict[str, Any]:
+    """Return the value of some marked words, each with its type."""
+    return {"spans": [{"text": text, "label": label} for text, label in parts]}
+
+
+def triples(*parts: tuple[str, ...]) -> dict[str, Any]:
+    """Return the value of some relations: subject, relation, object and a type if there is one."""
+    found = []
+    for subject, relation, object_, *kind in parts:
+        words = {"subject": subject, "relation": relation, "object": object_}
+        made: dict[str, Any] = {name: {"text": text} for name, text in words.items()}
+        found.append(made | ({"type": kind[0]} if kind else {}))
+    return {"triples": found}
+
+
+async def own_floor(
+    client: httpx.AsyncClient,
+    db: AsyncSession,
+    *outputs: str,
+    slots: int = 1,
+    settings: Mapping[str, Mapping[str, Any]] | None = None,
+    **how: Any,
+) -> Reviewer:
+    """Return a reviewer of a run whose items are answered with ``another``.
+
+    Args:
+        client: The test client.
+        db: The test session; committed.
+        *outputs: The output types of the task.
+        slots: How many items; ``floor.slots`` has an open slot of each, which stays open.
+        settings: What is not as the platform offers it, by output type; one that is unknown to
+            the shipped catalog needs all of them.
+        **how: More for ``add_floor``.
+    """
+    how = dict[str, Any](reviewers=2, kind="dry_run") | how
+    floor = await add_floor(client, db, slots=slots, **how)
+    changed = settings or {}
+    configs = {
+        key: {
+            **(default_fragments(key)[key] if OUTPUT_TYPE_CATALOG.is_known(key) else {}),
+            **changed.get(key, {}),
+        }
+        for key in outputs
+    }
+    await set_config(db, floor.ready.id, outputs=[*outputs], output_configs=configs)
+    return await as_reviewer(client, floor, floor.reviewers[0])

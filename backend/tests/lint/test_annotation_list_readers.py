@@ -80,25 +80,34 @@ BOTH_GROUPS = frozenset({"TaskSectionRepository", "find_guideline"})
 REVIEW = frozenset(
     {
         "answer_diff.py",
+        "answer_excerpt.py",
+        "answer_names.py",
+        "answer_statistics.py",
+        "answer_tones.py",
         "decision_payload.py",
         "name_search.py",
         "repository/review_drafts.py",
         "repository/review_guidelines.py",
+        "repository/review_list_answers.py",
         "repository/review_viewers.py",
         "repository/reviewer_share.py",
         "review_branch.py",
         "review_entities.py",
+        "router/review_list.py",
         "router/review_workspace.py",
+        "schemas/review_list.py",
         "schemas/review_workspace.py",
         "service/review_drafts.py",
         "service/review_guideline.py",
+        "service/review_list.py",
+        "service/review_list_answers.py",
         "service/review_unit_reader.py",
         "service/review_viewer.py",
         "service/review_workspace.py",
         "service/reviewed_answer.py",
     }
 )
-"""A reviewer's side of the workspace, which has files of its own so that nothing here uses it."""
+"""A reviewer's side of both pages, which has files of its own so that nothing here uses it."""
 
 
 def _columns_of_reviewers(tree: ast.Module) -> set[str]:
