@@ -105,16 +105,15 @@ test("自己也要標的那一筆照列: it is counted and listed like the other
   });
   const own = await readOwnItems(page, { taskId: task.id });
   expect(own.length).toBeGreaterThan(0);
-  const answers: string[] = [];
-  page.on("response", async (response) => {
-    if (response.url().includes("/unsubmitted-items")) answers.push(await response.text());
-  });
+  const answered = page.waitForResponse((response) =>
+    response.url().includes("/unsubmitted-items"),
+  );
   await openReviewCard(page, task.id);
   await expect(unsentNote(page)).toContainText("其中 3 筆尚未送出");
   await expect(unsentEntries(page)).toHaveCount(3);
   // The platform does not say that one of them is his to annotate.
-  const [answer] = answers;
-  const { data } = JSON.parse(answer ?? "") as { data: { items: object[] } };
+  const { data } = (await (await answered).json()) as { data: { items: object[] } };
+  expect(data.items).toHaveLength(3);
   for (const item of data.items) {
     expect(Object.keys(item).sort()).toEqual(["datasetItemId", "sampleId"]);
   }
