@@ -7,8 +7,17 @@ from contextlib import contextmanager
 from typing import Any
 
 from sqlalchemy import Connection, Engine, event, text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
-__all__ = ["LARGE", "Asked", "asked_of", "rows_visited", "whole_tables"]
+__all__ = [
+    "LARGE",
+    "Asked",
+    "asked_of",
+    "read_whole",
+    "rows_visited",
+    "visits_of",
+    "whole_tables",
+]
 
 LARGE = frozenset(
     {
@@ -118,3 +127,26 @@ def _visited(plan: dict[str, Any]) -> float:
         looked = plan["Actual Rows"] + plan.get("Rows Removed by Filter", 0)
         here = (looked + plan.get("Rows Removed by Index Recheck", 0)) * plan["Actual Loops"]
     return here + sum(_visited(each) for each in plan.get("Plans", ()))
+
+
+async def visits_of(engine: AsyncEngine, asked: list[Asked]) -> list[float]:
+    """Return how many rows each ``SELECT`` looks at; SQLite does not count them."""
+    if engine.dialect.name == "sqlite":
+        return []
+    async with engine.connect() as conn:
+        return [
+            await conn.run_sync(rows_visited, each) for each in asked if each[0].startswith("SEL")
+        ]
+
+
+async def read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
+    """Return the tables a statement reads from end to end, as the database plans by itself."""
+
+    def whole(conn: Any, each: Asked) -> set[str]:
+        return whole_tables(conn, each, choosing_freely=True)
+
+    found: set[str] = set()
+    async with engine.connect() as conn:
+        for each in asked:
+            found |= await conn.run_sync(whole, each)
+    return found
