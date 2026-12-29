@@ -43,3 +43,22 @@ export function lockLostNotice(
   const refused = t(`lock.${lock}.refused`);
   return { variant: LOCK_TONES[lock], message: t("lock.notStored", { refused }) };
 }
+
+/** The id of the title of the lock's notice with the id `id`. */
+export function lockTitleId(id: string): string {
+  return `${id}-title`;
+}
+
+/** The id of the text of the lock's notice with the id `id`. */
+export function lockTextId(id: string): string {
+  return `${id}-text`;
+}
+
+/**
+ * The ids of the title and of the text of a notice. The two are named and not
+ * the notice, which has a name of its own: by some rules that name is all that
+ * a description made of it says.
+ */
+export function lockReasonIds(id: string): string {
+  return `${lockTitleId(id)} ${lockTextId(id)}`;
+}
