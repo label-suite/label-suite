@@ -2980,9 +2980,9 @@
     },
     {
       "id": "04-01-S158",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1479 builds the reviewer's task summary and quick review."
+      "status": "partial",
+      "issue": 736,
+      "note": "The reviewer-list-summary change (#1479) verifies which unit is next, for the list and the dashboard alike (test_review_quick_entry.py); pressing Quick Review on the dashboard goes to #736."
     },
     {
       "id": "04-01-S160",
@@ -4031,6 +4031,12 @@
       "status": "moved",
       "issue": 1258,
       "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
+    },
+    {
+      "id": "04-01-S144",
+      "status": "partial",
+      "issue": 736,
+      "note": "The reviewer-list-summary change (#1479) verifies that the reader meant for the dashboard gives several tasks the numbers their lists show (test_review_summary.py); comparing the two pages goes to #736."
     }
   ]
 }
