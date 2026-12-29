@@ -377,7 +377,10 @@ const newViews = [
   ]),
   create("back-to-startup", (side) => [...toGuidelines(side), { click: button("上一步") }]),
   create("cancel-untouched", () => [{ click: button("取消") }], { path: LIST, parts: ["result"] }),
-  create("leave-asked", (side) => [{ fill: [NAME_FIELD[side], "示範任務"] }, ...leave]),
+  create("leave-asked", (side) => [{ fill: [NAME_FIELD[side], "示範任務"] }, ...leave], {
+    // The safe button of a dialog looks the same in both of them.
+    elements: [{ name: "dialog cancel", ...same(`[role$=dialog] >> ${button("繼續編輯")}`) }],
+  }),
   create("leave-stayed", (side) => [
     { fill: [NAME_FIELD[side], "示範任務"] },
     ...leave,

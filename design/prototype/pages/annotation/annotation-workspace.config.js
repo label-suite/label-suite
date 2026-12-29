@@ -98,6 +98,7 @@
       reviewBypassLabel: window.LabelSuiteSharedSidebar.BYPASS_WORDING.zh.decision,
       wsReviewSubmitSuccess: '審核已送出',
       reviewNoAnswer: '（無）',
+      reviewNoItem: '不標這一項',
       reviewOriginalAnswerBypass: window.LabelSuiteSharedSidebar.BYPASS_WORDING.zh.answer,
       reviewNote: '通過：該項直接定稿，正式標記中即成為最終答案。修正：你的修正不會立即生效，該項進入爭議池待仲裁。無法裁決：同樣進入爭議池，仲裁者採用審核員側即定案為無法判定。試標與正式標記皆不會將樣本送回給標記員重做。',
       reviewNoteDryRunExtra: '試標的定稿只彙總一致性與被修改率，不產生最終答案。',
@@ -115,6 +116,7 @@
       toastReviewAnswerChanged: '標記員改過答案，有 {n} 項決策要重新做。',
       reviewCloseTitle: '放棄還沒存下來的審核內容？',
       reviewCloseDesc: '還沒存下來的有 {n} 個審核單位：{list}。關閉後這些內容就沒了。',
+      exceptionCloseDesc: '還沒存下來的有 {n} 項例外：{list}。關閉後這些內容就沒了。',
       reviewCloseMore: ' 等',
       reviewCloseCancel: '取消',
       reviewCloseDiscard: '放棄變更',
@@ -132,6 +134,13 @@
       arbitrationSubmitLabel: '送出仲裁',
       toastArbitrationIncomplete: '請完成所有爭議項目的裁定',
       wsArbitrationSubmitSuccess: '仲裁已送出',
+      arbitrationRuledNote: '這個單位已經裁定，還有 {n} 項等專案負責人處置。',
+      arbitrationAwaitingLeader: '兩者皆非，等專案負責人處置',
+      arbitrationTakenByOther: '這個單位已經有人裁定，這次沒有送出。',
+      arbitrationReviewChanged: '審核員剛才改了審核，這次沒有送出。請重新載入，看過新的審核再裁定。',
+      rulingConflict: '這幾項合起來不符合作答規則：{reason}。請改選其中一項。',
+      rulingConflictOverlap: '選的範圍互相重疊',
+      rulingConflictTooMany: '選的標籤超過最多可選數量（{n}）',
       arbitrationChoiceA: 'A · 標記員：{value}',
       arbitrationChoiceB: 'B · 審核員：{value}',
       arbitrationChoiceReject: '兩者皆非',
@@ -162,6 +171,7 @@
       reviewNotAssignedNote: '這個審核單位未指派給你，可檢視內容但無法送出審核決策。',
       reviewOffRosterTitle: '無法送出審核決策',
       reviewNotAssignedTitle: '無法送出審核決策',
+      reviewAnnotatedNote: '你標記過這個單位，不能仲裁。',
       reviewEmptyUnitTitle: '暫無可審核內容',
       reviewFinalizedTitle: '審核已定稿',
       reviewFinalizedNote: '此審核單位已定稿，結果為唯讀。',
@@ -184,6 +194,10 @@
       traceException: '例外收尾（{action}）',
       finalizedBasisArbitrationAnnotator: '仲裁採用標記員答案',
       finalizedBasisArbitrationReviewer: '仲裁採用審核員答案',
+      finalizedBasisLeaderAnnotator: '負責人裁定採用標記員答案（{why}）',
+      finalizedBasisLeaderReviewer: '負責人裁定採用審核員答案（{why}）',
+      leaderWhyNoArbiter: '無指定仲裁者',
+      leaderWhyAllInvolved: '仲裁者都標記過或審過這個單位',
       finalizedBasisExceptionAnnotator: '例外池採用標記員答案',
       finalizedBasisExceptionReviewer: '例外池採用審核員答案',
       finalizedBasisExceptionCustom: '例外池採用自訂答案',
@@ -198,14 +212,15 @@
       exceptionPoolConfirmLabel: '確認處置',
       exceptionPoolOriginTpl: '仲裁者：{arbiter} · 兩者皆非理由：{reason}',
       exceptionPoolOriginLeaderTpl: '負責人裁定（無指定仲裁者） · 兩者皆非理由：{reason}',
-      exceptionPoolOriginAllReviewedTpl: '負責人裁定（仲裁者都審過這個單位） · 兩者皆非理由：{reason}',
+      exceptionPoolOriginAllReviewedTpl: '負責人裁定（仲裁者都標記過或審過這個單位） · 兩者皆非理由：{reason}',
       leaderAdjudicationSourceLabel: '負責人裁定（無指定仲裁者）',
-      leaderAdjudicationAllReviewedLabel: '負責人裁定（仲裁者都審過這個單位）',
+      leaderAdjudicationAllReviewedLabel: '負責人裁定（仲裁者都標記過或審過這個單位）',
       customAnswerScope: '這個答案會取代「{output}」的整份答案。',
       customAnswerScopeOthers: '這個答案會取代「{output}」的整份答案，並一併收尾同一個審核單位的另外 {n} 項：{list}',
       customAnswerScopeSettled: '已經定案的 {m} 項也會被取代：{list}',
       customAnswerBlocked: '這個單位的「{output}」已經有項目排除於資料集，不能再用自訂答案取代整份答案。',
       exceptionPoolChanged: '這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。',
+      exceptionEntitiesChanged: '用到的實體在你開啟之後有變動，這次沒有存入。清單已經更新，請看過再確認一次。',
       reasonNotProvided: '未填寫理由',
     exceptionPoolNoSelectionLabel: '尚未選擇最終處置',
       exceptionPoolSummaryTpl: '已選擇：{action}',
@@ -215,6 +230,7 @@
       wsExceptionPoolResolveSuccess: '已完成處置',
       wsHistoryRoleProjectLeader: '專案負責人',
       unitStateDisputedNote: '未定稿，待仲裁',
+      unitStateRuledNote: '未定稿，待專案負責人處置',
       trackAria: '審核單位狀態',
       trackMarker: '目前：',
       trackBranchSame: '審核通過',
@@ -332,6 +348,7 @@
       reviewBypassLabel: window.LabelSuiteSharedSidebar.BYPASS_WORDING.en.decision,
       wsReviewSubmitSuccess: 'Review submitted',
       reviewNoAnswer: '(none)',
+      reviewNoItem: "Don't mark this item",
       reviewOriginalAnswerBypass: window.LabelSuiteSharedSidebar.BYPASS_WORDING.en.answer,
       reviewNote: 'Approve: the item is finalized as it stands, and in an official run that value becomes the final answer. Modify: your correction does not take effect immediately; the item enters the dispute pool for arbitration. Cannot adjudicate: the item also enters the dispute pool, and an arbiter adopting the reviewer side settles it as undecidable. Neither a dry run nor an official run sends the sample back to the annotator to redo it.',
       reviewNoteDryRunExtra: ' A dry-run finalization produces no final answer; it only aggregates agreement and the modification rate.',
@@ -349,6 +366,7 @@
       toastReviewAnswerChanged: 'The annotator has changed this answer. Decisions to redo: {n}',
       reviewCloseTitle: 'Discard unsaved review changes?',
       reviewCloseDesc: 'Review units with unsaved changes: {n} ({list}). These changes will be lost if you close this tab.',
+      exceptionCloseDesc: 'Exceptions with unsaved changes: {n} ({list}). These changes will be lost if you close this tab.',
       reviewCloseMore: ' and more',
       reviewCloseCancel: 'Cancel',
       reviewCloseDiscard: 'Discard changes',
@@ -366,10 +384,17 @@
       arbitrationSubmitLabel: 'Submit arbitration',
       toastArbitrationIncomplete: 'Please decide every dispute item first',
       wsArbitrationSubmitSuccess: 'Arbitration submitted',
+      arbitrationRuledNote: 'This unit has been ruled on. Items awaiting the project leader: {n}.',
+      arbitrationAwaitingLeader: 'Neither, awaiting the project leader',
+      arbitrationTakenByOther: 'Someone has already ruled on this unit, so your ruling was not submitted.',
+      arbitrationReviewChanged: 'The reviewer has just changed this review, so your ruling was not submitted. Reload and read it before you decide.',
+      rulingConflict: "These choices don't work together: {reason}. Change one of them.",
+      rulingConflictOverlap: 'the selected ranges overlap',
+      rulingConflictTooMany: 'more than {n} labels are selected',
       arbitrationChoiceA: 'A · Annotator: {value}',
       arbitrationChoiceB: 'B · Reviewer: {value}',
       arbitrationChoiceReject: 'Neither (reject both)',
-      arbitrationReviewerReason: 'Reviewer’s reason: {reason}',
+      arbitrationReviewerReason: "Reviewer's reason: {reason}",
       reviewFrozenByVote: 'This unit already has an arbitration vote, so you can no longer change your review.',
       historyActionOverridden: 'Overridden',
       historyActionGoldConfirmed: 'Gold confirmed',
@@ -396,6 +421,7 @@
       reviewNotAssignedNote: 'This review unit is not assigned to you. You can view its content, but you cannot submit a review decision.',
       reviewOffRosterTitle: 'Cannot submit review',
       reviewNotAssignedTitle: 'Cannot submit review',
+      reviewAnnotatedNote: 'You annotated this unit, so you cannot arbitrate it.',
       reviewEmptyUnitTitle: 'Nothing to review yet',
       reviewFinalizedTitle: 'Review finalized',
       reviewFinalizedNote: 'This review unit is finalized; results are read-only.',
@@ -418,6 +444,10 @@
       traceException: 'Exception settled ({action})',
       finalizedBasisArbitrationAnnotator: 'Arbitration adopted the annotator answer',
       finalizedBasisArbitrationReviewer: 'Arbitration adopted the reviewer answer',
+      finalizedBasisLeaderAnnotator: 'Leader adjudication adopted the annotator answer ({why})',
+      finalizedBasisLeaderReviewer: 'Leader adjudication adopted the reviewer answer ({why})',
+      leaderWhyNoArbiter: 'no arbiter designated',
+      leaderWhyAllInvolved: 'every arbiter annotated or reviewed this unit',
       finalizedBasisExceptionAnnotator: 'Exception pool adopted the annotator answer',
       finalizedBasisExceptionReviewer: 'Exception pool adopted the reviewer answer',
       finalizedBasisExceptionCustom: 'Exception pool adopted a custom answer',
@@ -432,14 +462,15 @@
       exceptionPoolConfirmLabel: 'Confirm disposition',
       exceptionPoolOriginTpl: 'Arbiter: {arbiter} · Rejected because: {reason}',
       exceptionPoolOriginLeaderTpl: 'Leader adjudication (no arbiter designated) · Rejected because: {reason}',
-      exceptionPoolOriginAllReviewedTpl: 'Leader adjudication (every arbiter reviewed this unit) · Rejected because: {reason}',
+      exceptionPoolOriginAllReviewedTpl: 'Leader adjudication (every arbiter annotated or reviewed this unit) · Rejected because: {reason}',
       leaderAdjudicationSourceLabel: 'Leader adjudication (no arbiter designated)',
-      leaderAdjudicationAllReviewedLabel: 'Leader adjudication (every arbiter reviewed this unit)',
+      leaderAdjudicationAllReviewedLabel: 'Leader adjudication (every arbiter annotated or reviewed this unit)',
       customAnswerScope: 'This answer replaces the whole {output} answer.',
       customAnswerScopeOthers: 'This answer replaces the whole {output} answer and also settles {n} other items of this review unit: {list}',
       customAnswerScopeSettled: '{m} items already settled will also be replaced: {list}',
       customAnswerBlocked: 'An item of this {output} answer is already excluded from the dataset, so a custom answer cannot replace the whole answer.',
       exceptionPoolChanged: 'Something in this review unit changed after you opened it, so nothing was saved. Reload and decide again.',
+      exceptionEntitiesChanged: 'The entities used here changed after you opened this, so nothing was saved. The list is up to date now; check it and confirm again.',
       reasonNotProvided: 'No reason given',
     exceptionPoolNoSelectionLabel: 'No final disposition selected yet',
       exceptionPoolSummaryTpl: 'Selected: {action}',
@@ -449,6 +480,7 @@
       wsExceptionPoolResolveSuccess: 'Disposition recorded',
       wsHistoryRoleProjectLeader: 'Project leader',
       unitStateDisputedNote: 'not finalized, awaiting arbitration',
+      unitStateRuledNote: 'not finalized, awaiting the project leader',
       trackAria: 'Review unit status',
       trackMarker: 'Now:',
       trackBranchSame: 'Review approved',
@@ -877,7 +909,8 @@
       return;
     }
     /* 審核員在修正區勾「無法判定」是在改答案，要說明就寫在決策的理由欄（規格 04-02 Q93，04-02-S211）。 */
-    if (currentRole === 'reviewer') return;
+    /* 專案負責人的自訂答案勾「無法判定」也不必另外寫理由（§最終例外池 第 12 條）。 */
+    if (currentRole !== 'annotator') return;
     var group = document.createElement('div');
     group.className = 'ws-bypass-reason-group';
 
@@ -1325,7 +1358,16 @@
      reason -- captured the same way as originalRenderOutputPreview above,
      and for the same reason (top-level script global closure). */
   var originalRenderAbsaUnifiedPreview = renderAbsaUnifiedPreview;
+  /* 例外處置的關係識別自訂答案：給目前已經定案的實體，只能看，所以照只有關係識別的任務那樣畫（§最終例外池 第 12 條，
+     Q125、Q126），沒有實體的清單、類型按鈕與「無法判定」。 */
+  var isEntityReadOnly = false;
   function patchedRenderAbsaUnifiedPreview(container) {
+    if (!isEntityReadOnly) return drawAbsaUnifiedPreview(container);
+    var types = state.selectedOutputTypes;
+    state.selectedOutputTypes = ['relation_identification'];
+    try { drawAbsaUnifiedPreview(container); } finally { state.selectedOutputTypes = types; }
+  }
+  function drawAbsaUnifiedPreview(container) {
     /* 連帶期間關係識別自己的勾選不另外記：它跟著實體辨識一起成立、一起取消。 */
     if (isBypassLinked()) {
       delete state.previewBypass.relation_identification;
@@ -1783,14 +1825,25 @@
     return String(sampleId) + '::' + (annotatorId || currentAnnotatorId());
   }
 
-  /* 審核員看到的人只有姓名（規格 04-02 §審核員視角的左欄 第 17 條，Q89）；其他角色照舊。
+  /* 審核員與專案負責人看到的人只有姓名（規格 04-02 §審核員視角的左欄 第 17 條，Q89；§例外處置畫面的外殼 第 9 條）；標記員照舊。
      回傳 { name, code }：帳號已刪除、或同一筆還有同名的標記員時才有短碼。 */
-  function personParts(id, sampleId) {
-    if (currentRole !== 'reviewer') return { name: String(id), code: '' };
+  function personParts(id, sampleId, otherIds) {
+    if (currentRole === 'annotator') return { name: String(id), code: '' };
     var siblingIds = sampleId == null ? [] : window.LabelSuiteAnnotationWorkspaceData.getReviewUnitRows(
       currentProfile.id, currentRunType, String(sampleId), state.selectedOutputTypes
     ).map(function (row) { return row.annotator; });
-    return window.LabelSuiteWorkspaceDemo.personParts(currentProfile, id, siblingIds, t('deletedAnnotator'));
+    return window.LabelSuiteWorkspaceDemo.personParts(currentProfile, id, siblingIds.concat(otherIds || []), t('deletedAnnotator'));
+  }
+  /* 標記員、審核員與裁定的人寫在一起的地方（例外處置、衝突歷程、操作紀錄）：不同角色的人同名時，兩邊都加短碼。 */
+  function partyLabel(id) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var others = data.getReviewUnitRows(currentProfile.id, currentRunType, currentSampleId, state.selectedOutputTypes)
+      .reduce(function (ids, row) {
+        return ids.concat(data.readReviewerSubmissions(currentProfile.id, currentRunType, currentSampleId, { annotatorId: row.annotator })
+          .map(function (submission) { return submission.reviewerId; }));
+      }, data.taskArbiterRoster(currentProfile.id)).filter(function (other) { return !data.isSamePerson(currentProfile.id, other, id); });
+    var parts = personParts(id, currentSampleId, others);
+    return parts.code ? parts.name + ' ' + parts.code : parts.name;
   }
   function annotatorLabel(id, sampleId) {
     var parts = personParts(id, sampleId);
@@ -2048,7 +2101,7 @@
          workload shape this role has none of. */
       current.textContent = t('crumbExceptionUnitTpl')
         .replace('{sample}', currentSampleId)
-        .replace('{annotator}', currentAnnotatorId());
+        .replace('{annotator}', annotatorLabel(currentAnnotatorId(), currentSampleId));
     } else {
       var records = currentProfile.datasetRecords || [];
       var idx = 0;
@@ -2594,19 +2647,25 @@
     event.preventDefault();
     event.returnValue = '';
   });
-  /* 審核卡的決策會存成草稿，只有修正內容與沒存下來的決策會不見（規格 04-02 §決策草稿 第 10 條）；
-     仲裁與「修改我的審核」照舊。 */
+  /* 審核卡的決策會存成草稿，會不見的只有修正內容、沒存下來的決策、還沒送出的裁定（規格 04-02 §決策草稿 第 10 條、
+     §仲裁版面 第 20 條）與還沒確認的例外處置（§例外處置畫面的外殼 第 8 條）；「修改我的審核」照舊。 */
   function losesUnsavedWork() {
     if (reviewWorkDiscarded) return false;
+    if (currentRole === 'project_leader') return unsavedExceptions().length > 0;
     if (currentRole !== 'reviewer') return hasUnsavedChanges;
-    return unsavedReviewUnits().length > 0 || (hasUnsavedChanges && reviewUnitBlockReason(currentReviewUnitStatus()) !== null);
+    return unsavedReviewUnits().length > 0 || (hasUnsavedChanges && reviewSubmittedEditMode);
   }
   var reviewWorkDiscarded = false;
   window.LabelSuiteSharedSidebar.registerWorkspaceCloseGuard(function (proceed, beforeAsk) {
-    var units = currentRole === 'reviewer' ? unsavedReviewUnits() : [];
-    if (!units.length) return true;
+    var isLeader = currentRole === 'project_leader';
+    var names = isLeader ? unsavedExceptions().map(function (item) {
+      return item.sampleId + ' · ' + annotatorLabel(item.annotatorId, item.sampleId) + ' · ' + outputLabel(item.outputType);
+    }) : currentRole === 'reviewer' ? unsavedReviewUnits().map(function (unit) {
+      return unit.recordId + ' · ' + annotatorLabel(unit.annotatorId, unit.recordId);
+    }) : [];
+    if (!names.length) return true;
     beforeAsk();
-    openReviewCloseDialog(units, function () {
+    openReviewCloseDialog(names, isLeader ? 'exceptionCloseDesc' : 'reviewCloseDesc', function () {
       reviewWorkDiscarded = true; /* 已經問過了，離開時瀏覽器不再問一次 */
       discardReviewEdits();
       clearUnsaved();
@@ -2618,7 +2677,7 @@
      bar so a background tab's last-known unsaved state survives after this
      page itself is gone (see sidebar.js's registerWorkspaceUnsavedPredicate). */
   window.LabelSuiteSharedSidebar.registerWorkspaceUnsavedPredicate(function () {
-    return currentRole === 'reviewer' ? losesUnsavedWork() || hasUnsentDecisions() : hasUnsavedChanges;
+    return currentRole === 'reviewer' ? losesUnsavedWork() || hasUnsentDecisions() : losesUnsavedWork();
   });
   /* 存好的決策草稿關了不會不見，但還沒送出，所以頁籤仍然不會被自動淘汰（規格 04-02 §決策草稿 第 10 條）。
      看存著的草稿，不看有沒有點過畫面。 */
@@ -2647,19 +2706,20 @@
      plain map from event to block. Only plain-value output types diff here;
      the position-type comparator is registry-driven and lands with FR-087's
      position half. */
+  /* 審核的事件一種輸出類型一筆，只比那一種；其他事件比整份。每一種都和它自己前一次的答案比。 */
   function buildHistoryAnswerBlocks(events) {
-    var blocks = [];
-    var previous = null;
-    events.forEach(function (event, idx) {
-      var snapshot = event.result_snapshot;
-      if (!snapshot) {
-        blocks[idx] = null;
-        return;
-      }
-      blocks[idx] = previous ? buildHistoryDiff(previous, snapshot) : buildHistorySnapshot(snapshot);
-      previous = snapshot;
+    var last = {};
+    var hasFirst = false;
+    return events.map(function (event) {
+      var after = event.result_snapshot;
+      if (!after) return null;
+      var keys = event.outKey ? [event.outKey] : historyOutputKeys(after).concat(Object.keys(last))
+        .filter(function (key, i, all) { return all.indexOf(key) === i; });
+      var block = hasFirst ? buildHistoryDiff(keys, last, after) : buildHistorySnapshot(after);
+      (hasFirst ? keys : historyOutputKeys(after)).forEach(function (key) { last[key] = after; });
+      hasFirst = true;
+      return block;
     });
-    return blocks;
   }
 
   function historyOutputKeys() {
@@ -2682,7 +2742,7 @@
     var lines = historyOutputKeys(snapshot)
       .map(function (outKey) {
         var described = describeOutputAnswer(outKey, snapshot);
-        return described ? outKey + ': ' + described : '';
+        return described ? historyLabel(outKey) + described : '';
       })
       .filter(Boolean);
     if (!lines.length) return null;
@@ -2723,10 +2783,10 @@
     return changes.map(function (change) {
       var item = change.item;
       if (outKey === 'relation_identification') {
-        return diffItem(change.kind, outKey + ': ' + (change.from ? tripleWithType(change.from, ' → ') + ' ➔ ' : '')
+        return diffItem(change.kind, historyLabel(outKey) + (change.from ? tripleWithType(change.from, ' → ') + ' ➔ ' : '')
           + tripleWithType(item, ' → '));
       }
-      return diffItem(change.kind, outKey + ': ' + (item.type || item.label) + ' '
+      return diffItem(change.kind, historyLabel(outKey) + (item.type || item.label) + ' '
         + (item.text || window.LabelSuiteWorkspaceSpans.spanText(item)) + ' '
         + (change.from ? placeText(change.from) + ' → ' : '') + placeText(item));
     });
@@ -2757,9 +2817,10 @@
     return tripleText(triple, separator) + (triple.relType ? ' · ' + triple.relType : '');
   }
 
-  function buildHistoryDiff(before, after) {
+  function buildHistoryDiff(outKeys, last, after) {
     var items = [];
-    historyOutputKeys(before, after).forEach(function (outKey) {
+    outKeys.forEach(function (outKey) {
+      var before = last[outKey];
       var from = describeOutputAnswer(outKey, before);
       var to = describeOutputAnswer(outKey, after);
       /* FR-098 §6: when both snapshots answer but one of them records no place
@@ -2776,7 +2837,7 @@
         return;
       }
       if (from === to) return;
-      items.push(diffItem(null, outKey + ': ' + (from || t('reviewNoAnswer')) + ' → ' + (to || t('reviewNoAnswer'))));
+      items.push(diffItem(null, historyLabel(outKey) + (from || t('reviewNoAnswer')) + ' → ' + (to || t('reviewNoAnswer'))));
     });
     if (!items.length) return null;
     var block = document.createElement('div');
@@ -2794,21 +2855,36 @@
      reviewer submit can emit multiple per-outKey events that share the same
      legacy summary. The arbitration writer also used an implementation-only
      marker as its summary; it is not user-facing history content. */
-  function historySummaryForDisplay(event, structuredReasons) {
+  function reasonText(reason) { return window.LabelSuiteAnnotationWorkspaceData.reasonText(reason); }
+
+  /* 操作紀錄寫輸出類型的名稱，不寫鍵名。 */
+  function historyLabel(outKey) { return outputLabel(outKey) + (state.lang === 'en' ? ': ' : '：'); }
+
+  /* 事件裁的是哪一項；操作紀錄可能有好幾位標記員的單位，要從那一位的爭議項裡找。 */
+  function historyItemLabel(itemId, annotatorId) {
+    var outKey = itemId.split('::')[0];
+    return disputeItemLabel(window.LabelSuiteAnnotationWorkspaceData.getDisputeItems(
+      currentProfile.id, currentRunType, currentSampleId, { annotatorId: annotatorId }, state.selectedOutputTypes
+    ).filter(function (item) { return disputeItemId(item) === itemId; })[0]
+      || { outKey: outKey, key: itemId === outKey ? outKey : itemId.slice(outKey.length + 2) });
+  }
+
+  function historySummaryForDisplay(event, structuredReasons, annotatorId) {
     var summary = event.summary || '';
+    if (event.is_masked) return '';
     if (event.action === 'adjudicated') {
       if (summary.indexOf('arbitration finalized:') === 0) return '';
+      /* 每一筆裁定先寫是哪一項，和定稿卡的寫法相同；舊事件沒有記就不寫。 */
+      var ruledId = event.item_id || (summary.indexOf('leader adjudication: ') === 0 ? summary.slice('leader adjudication: '.length) : '');
+      var lines = ruledId ? [historyItemLabel(ruledId, annotatorId)] : [];
       /* 兩者皆非沒有定案值，所以沒有結果快照，只寫這一句（Q44）。 */
       var neither = event.result_snapshot ? '' : t('wsHistoryNeither');
-      if (summary.indexOf('leader adjudication:') !== 0) return neither;
-      var source = t(everyArbiterReviewed() ? 'leaderAdjudicationAllReviewedLabel' : 'leaderAdjudicationSourceLabel');
-      return neither ? source + '\n' + neither : source;
+      if (summary.indexOf('leader adjudication:') !== 0) return lines.concat(neither || []).join('\n');
+      var source = t(leaderReason(event) === 'all_involved' ? 'leaderAdjudicationAllReviewedLabel' : 'leaderAdjudicationSourceLabel');
+      return lines.concat(source, neither || []).join('\n');
     }
     if (summary.indexOf('exception pool resolved: ') === 0) {
-      var itemId = summary.slice('exception pool resolved: '.length);
-      var outKey = itemId.split('::')[0];
-      return disputeItemLabel(currentDisputeItems().filter(function (item) { return disputeItemId(item) === itemId; })[0]
-        || { outKey: outKey, key: itemId === outKey ? outKey : itemId.slice(outKey.length + 2) });
+      return historyItemLabel(summary.slice('exception pool resolved: '.length), annotatorId);
     }
     structuredReasons.forEach(function (reason) {
       summary = summary.split(' — ' + reason).join('');
@@ -2821,7 +2897,11 @@
        unchanged. */
     summary = summary.split('\n').map(function (line) {
       var match = /^(.+) · (.+): (approve|modify|bypass)$/.exec(line);
-      if (!match) return line;
+      if (!match) {
+        /* 「鍵名: 作答摘要」那一行：存著的格式不變，顯示時換成名稱。 */
+        var described = /^([a-z_]+): ([\s\S]*)$/.exec(line);
+        return described && window.OUTPUT_TYPE_REGISTRY[described[1]] ? historyLabel(described[1]) + described[2] : line;
+      }
       var outKey = match[1];
       var actorId = match[2];
       var decision = match[3];
@@ -2829,7 +2909,7 @@
       var outLabel = (outReg && outReg[state.lang]) || outKey;
       var decisionLabel = t(REVIEW_DECISION_LABEL_KEYS[decision]);
       var colon = state.lang === 'zh' ? '：' : ': ';
-      return outLabel + ' · ' + annotatorLabel(actorId, currentSampleId) + colon + decisionLabel;
+      return outLabel + ' · ' + partyLabel(actorId) + colon + decisionLabel;
     }).join('\n');
     return summary.trim();
   }
@@ -2866,9 +2946,26 @@
       var events = window.LabelSuiteAnnotationHistory.collapseHistory(data.getSampleHistory(
         currentProfile.id, currentRunType, currentSampleId, Object.assign({}, currentIdentity, { annotatorId: annotatorId }), viewer));
       var blocks = buildHistoryAnswerBlocks(events);
-      events.forEach(function (event, i) { trail.push({ event: event, answer: blocks[i] }); });
+      var entries = events.map(function (event, i) { return { event: event, annotatorId: annotatorId, answer: blocks[i], leftRelations: [] }; });
+      addLeftRelations(entries, annotatorId);
+      trail = trail.concat(entries);
     });
     return trail.sort(function (a, b) { return String(a.event.at).localeCompare(String(b.event.at)); });
+  }
+
+  /* 讓單位定稿的那一筆事件，摘要後面每一筆一起不列入的關係多一列，字和衝突歷程相同（§操作紀錄裡的每一筆事件
+     第 10 條）。那是答案內容，標記員看不到（§歷程的分層遮蔽 第 2 條），他在試標的那一份寫在標記清單的回饋裡。 */
+  function addLeftRelations(entries, annotatorId) {
+    if (currentRole === 'annotator') return;
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var identity = { annotatorId: annotatorId };
+    var types = state.selectedOutputTypes;
+    if (data.getReviewUnitStatus(currentProfile.id, currentRunType, currentSampleId, identity, types) !== data.REVIEW_UNIT_STATUS.FINALIZED) return;
+    var last = entries.filter(function (entry) {
+      return ['adjudicated', 'exception_resolved', 'excluded'].indexOf(entry.event.action) !== -1;
+    }).pop();
+    if (last) last.leftRelations = data.listLeftRelations(
+      data.getUnitResult(currentProfile.id, currentRunType, currentSampleId, identity, types), state.lang);
   }
 
   function renderHistoryPanel() {
@@ -2897,7 +2994,8 @@
     var list = document.createElement('div');
     list.className = 'history-list';
     events.slice().reverse().forEach(function (event, reversedIdx) {
-      var answer = trail[events.length - 1 - reversedIdx].answer;
+      var entry = trail[events.length - 1 - reversedIdx];
+      var answer = entry.answer;
       var card = document.createElement('div');
       card.className = 'history-item';
       var header = document.createElement('div');
@@ -2908,7 +3006,7 @@
          trail read 標記員 / 審核員 with no way to tell two reviewers apart.
          Events written before v3.8.0 carry no actorId, so the role stands alone. */
       var roleLabel = t(historyRoleKey(event));
-      actor.textContent = event.actorId ? roleLabel + ' · ' + annotatorLabel(event.actorId, currentSampleId) : roleLabel;
+      actor.textContent = event.actorId ? roleLabel + ' · ' + partyLabel(event.actorId) : roleLabel;
       var meta = document.createElement('div');
       meta.className = 'history-meta';
       var time = document.createElement('span');
@@ -2929,7 +3027,7 @@
       header.appendChild(actor);
       header.appendChild(meta);
       card.appendChild(header);
-      var visibleSummary = historySummaryForDisplay(event, structuredReasons);
+      var visibleSummary = historySummaryForDisplay(event, structuredReasons, entry.annotatorId);
       /* issue singyichen/label-suite#901: a modified event's structured diff already names the
          output key, decision result and before/after values. Keep summary in
          storage, but render it only as a compatibility fallback when that
@@ -2941,6 +3039,13 @@
         summary.textContent = visibleSummary;
         card.appendChild(summary);
       }
+      entry.leftRelations.forEach(function (text) {
+        var left = document.createElement('div');
+        left.className = 'history-summary';
+        left.setAttribute('data-testid', 'ws-history-left-relation');
+        left.textContent = text;
+        card.appendChild(left);
+      });
       if (answer) card.appendChild(answer);
       /* FR-088 visibility: the annotator must never see a duration. Seeing
          a running score changes how people answer, and this number is meant
@@ -2961,7 +3066,7 @@
       if (event.reason || (event.reason === '' && REASONED_ACTIONS[event.action])) {
         var reason = document.createElement('div');
         reason.className = 'history-reason';
-        reason.textContent = t('wsHistoryReasonLabel') + (event.reason || t('reasonNotProvided'));
+        reason.textContent = t('wsHistoryReasonLabel') + (reasonText(event.reason) || t('reasonNotProvided'));
         card.appendChild(reason);
       }
       list.appendChild(card);
@@ -3328,7 +3433,7 @@
         item.setAttribute(
           'aria-label',
           t('wsExceptionQueueItemAria')
-            .replace('{annotator}', poolItem.annotatorId)
+            .replace('{annotator}', annotatorLabel(poolItem.annotatorId, poolItem.sampleId))
             .replace('{output}', outLabel)
             .replace('{status}', statusLabel)
         );
@@ -3347,8 +3452,8 @@
         unitLine.className = 'sample-unit-line';
         var unitAnnotator = document.createElement('span');
         unitAnnotator.className = 'sample-unit-annotator';
-        unitAnnotator.setAttribute('title', poolItem.annotatorId);
-        unitAnnotator.textContent = poolItem.annotatorId;
+        unitAnnotator.setAttribute('title', annotatorLabel(poolItem.annotatorId, poolItem.sampleId));
+        unitAnnotator.textContent = annotatorLabel(poolItem.annotatorId, poolItem.sampleId);
         unitLine.appendChild(unitAnnotator);
         meta.appendChild(unitLine);
 
@@ -4435,23 +4540,33 @@
   function discardReviewEdits() {
     reviewEdits = {};
     reviewDraftProblems = {};
+    arbitrationEdits = {};
+    exceptionEdits = {};
   }
 
   /* 照左欄的順序。 */
   function unsavedReviewUnits() {
     captureReviewEdit();
-    return buildUnits().filter(function (unit) { return reviewEdits[unitKey(unit.recordId, unit.annotatorId)]; });
+    return buildUnits().filter(function (unit) {
+      var key = unitKey(unit.recordId, unit.annotatorId);
+      return reviewEdits[key] || arbitrationEdits[key];
+    });
   }
 
-  function openReviewCloseDialog(units, onDiscard) {
+  /* 還沒確認的例外處置，照左側清單的順序。 */
+  function unsavedExceptions() {
+    return pendingExceptionQueue().filter(function (item) {
+      return exceptionEdits[exceptionEditKey(item.sampleId, item.annotatorId, item)];
+    });
+  }
+
+  function openReviewCloseDialog(names, descKey, onDiscard) {
     var modal = document.getElementById('wsReviewCloseModal');
     var cancelBtn = document.getElementById('wsReviewCloseCancel');
     var discardBtn = document.getElementById('wsReviewCloseDiscard');
-    var names = units.slice(0, 5).map(function (unit) {
-      return unit.recordId + ' · ' + annotatorLabel(unit.annotatorId, unit.recordId);
-    }).join(state.lang === 'en' ? ', ' : '、') + (units.length > 5 ? t('reviewCloseMore') : '');
+    var list = names.slice(0, 5).join(state.lang === 'en' ? ', ' : '、') + (names.length > 5 ? t('reviewCloseMore') : '');
     setText('wsReviewCloseTitle', t('reviewCloseTitle'));
-    setText('wsReviewCloseDesc', t('reviewCloseDesc').replace('{n}', String(units.length)).replace('{list}', function () { return names; }));
+    setText('wsReviewCloseDesc', t(descKey).replace('{n}', String(names.length)).replace('{list}', function () { return list; }));
     cancelBtn.textContent = t('reviewCloseCancel');
     discardBtn.textContent = t('reviewCloseDiscard');
     function close() {
@@ -5040,6 +5155,45 @@
      undecided output type, a modify with an empty corrected answer) still
      reach handleReviewSubmit() unimpeded, which is what FR-083 needs so the
      toast can name the outKeys. */
+  /* 審核、裁定與處置的理由欄是同一種：多行、最多 500 字，到上限時說一句；試標時標記員之後看得到，欄位下方一直有那一行，
+     正式標記沒有（§修正與無法裁決要附理由 第 8、9 條，Q91、Q118）。 */
+  function limitReason(input, testid, noteId) {
+    input.rows = 2;
+    input.className = 'input-textarea';
+    input.maxLength = 500;
+    var visible = document.createElement('p');
+    visible.className = 'rv-review-reason-hint';
+    visible.id = input.id + '-visible';
+    visible.setAttribute('data-testid', testid + '-visible');
+    if (currentRunType === 'dry_run' && !noteId) visible.textContent = t('reviewReasonVisible');
+    var limit = document.createElement('p');
+    limit.className = 'rv-review-reason-hint';
+    limit.id = input.id + '-limit';
+    limit.setAttribute('role', 'status');
+    limit.setAttribute('data-testid', testid + '-limit');
+    input.setAttribute('aria-describedby', (noteId || visible.id) + ' ' + limit.id);
+    function sync() { limit.textContent = input.value.length >= input.maxLength ? t('reviewReasonLimit') : ''; }
+    input.addEventListener('input', sync);
+    sync();
+    return { visible: visible, limit: limit, sync: sync };
+  }
+
+  /* 裁定與處置的理由欄：沒有標題，提示就是名稱。`noteId` 是整張卡只寫一次的那一行（仲裁版面，Q124），欄位下方就不再寫。 */
+  function buildRulingReasonField(id, testid, placeholder, value, onInput, noteId) {
+    var wrap = document.createElement('div');
+    wrap.className = 'rv-review-reason';
+    var input = document.createElement('textarea');
+    input.id = id;
+    input.setAttribute('data-testid', testid);
+    input.setAttribute('placeholder', placeholder);
+    input.setAttribute('aria-label', placeholder);
+    input.value = value || '';
+    var hints = limitReason(input, testid, noteId);
+    input.addEventListener('input', function () { onInput(input.value); });
+    wrap.append(input, hints.visible, hints.limit);
+    return wrap;
+  }
+
   function buildReviewReasonField(outKey, rowName) {
     var key = decisionKey(outKey, rowName);
     var wrap = document.createElement('div');
@@ -5053,29 +5207,13 @@
 
     var input = document.createElement('textarea');
     input.id = inputId;
-    input.rows = 2;
-    input.className = 'input-textarea';
     input.setAttribute('data-testid', 'ws-review-reason');
     input.setAttribute('data-outkey', outKey);
     input.setAttribute('placeholder', t('reviewReasonPlaceholder'));
-    input.maxLength = 500;
-    /* 欄位下方：試標時標記員之後看得到（Q91），正式標記沒有這一行；到上限時說一句（第 8、9 條）。 */
-    var visible = document.createElement('p');
-    visible.className = 'rv-review-reason-hint';
-    visible.id = inputId + '-visible';
-    visible.setAttribute('data-testid', 'ws-review-reason-visible');
-    if (currentRunType === 'dry_run') visible.textContent = t('reviewReasonVisible');
-    var limit = document.createElement('p');
-    limit.className = 'rv-review-reason-hint';
-    limit.id = inputId + '-limit';
-    limit.setAttribute('role', 'status');
-    limit.setAttribute('data-testid', 'ws-review-reason-limit');
-    input.setAttribute('aria-describedby', visible.id + ' ' + limit.id);
-    function syncLimit() { limit.textContent = input.value.length >= input.maxLength ? t('reviewReasonLimit') : ''; }
+    var hints = limitReason(input, 'ws-review-reason');
     input.addEventListener('input', function () {
       if (leaveEditingWhenVoted()) return;
       reviewRowReasons[key] = input.value;
-      syncLimit();
       persistReviewDraft();
     });
 
@@ -5087,8 +5225,8 @@
       wrap.classList.toggle('hidden', !offersReason);
       if (offersReason && input.parentNode !== wrap) {
         input.value = reviewRowReasons[key] || '';
-        wrap.append(label, input, visible, limit);
-        syncLimit();
+        wrap.append(label, input, hints.visible, hints.limit);
+        hints.sync();
       } else if (!offersReason && input.parentNode === wrap) {
         wrap.replaceChildren();
       }
@@ -5201,9 +5339,12 @@
   /* Returns null when the unit IS interactive. */
   function reviewUnitBlockReason(unitStatus) {
     var workspaceData = window.LabelSuiteAnnotationWorkspaceData;
+    /* 具仲裁資格的人，或裁定過這個單位的人（§審核員視角的六個互斥分支 第 1 條）。 */
     if (
       unitStatus === workspaceData.REVIEW_UNIT_STATUS.DISPUTED &&
-      workspaceData.isArbiterCandidate(currentProfile.id, currentRunType, currentSampleId, currentIdentity)
+      (workspaceData.isArbiterCandidate(currentProfile.id, currentRunType, currentSampleId, currentIdentity) ||
+        workspaceData.isArbitrationSubmitted(
+          currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes))
     ) {
       return REVIEW_UNIT_BLOCK.ARBITRATION;
     }
@@ -5230,7 +5371,7 @@
     }
     if (unitStatus === workspaceData.REVIEW_UNIT_STATUS.FINALIZED) return REVIEW_UNIT_BLOCK.FINALIZED;
     /* issue singyichen/label-suite#824: after arbitration and finalization, never before them.
-       Arbiter eligibility is judged against REVIEWER_ROSTER.can_arbitrate
+       Arbiter eligibility is judged against the task's arbiter_ids
        (isArbiterCandidate, FR-060) -- a different roster from the task's
        reviewer_ids -- so gating earlier would shut the arbitration entry
        for a legitimate arbiter who was never a checked reviewer. And a
@@ -5415,6 +5556,34 @@
      finalize several items at once and one shared sentence would not say
      why any single one went the way it did. */
   var arbitrationReasons = {};
+  /* 還沒送出的裁定，一個單位一份，只在這個頁籤的記憶體（§仲裁版面 第 20 條）：{ choices, reasons, opened }。
+     `opened` 是開啟時的票與審核；裁定要看的東西變了，留著的就不再使用。 */
+  var arbitrationEdits = {};
+  var arbitrationOpened = null;
+  /* 還沒確認的例外處置，一項一份（§例外處置畫面的外殼 第 8 條）：{ action, reason, custom }。 */
+  var exceptionEdits = {};
+
+  function exceptionEditKey(sampleId, annotatorId, item) {
+    return [sampleId, annotatorId, item.outKey, item.key].join('\u0000');
+  }
+
+  function keepArbitrationEdit() {
+    var key = unitKey(currentSampleId);
+    var isEmpty = !Object.keys(arbitrationChoices).length &&
+      !Object.keys(arbitrationReasons).some(function (id) { return arbitrationReasons[id].trim(); });
+    if (isEmpty) delete arbitrationEdits[key];
+    else arbitrationEdits[key] = { choices: arbitrationChoices, reasons: arbitrationReasons, opened: arbitrationOpened };
+  }
+
+  /* 裁定時依據的東西：這個單位的票，與審核員送出的審核。 */
+  function readArbitrationBasis() {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var arbState = data.getArbitrationState(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
+    return {
+      votes: JSON.stringify(Object.keys(arbState).sort().map(function (id) { return [id, arbState[id].votes]; })),
+      review: JSON.stringify(data.readReviewerSubmissions(currentProfile.id, currentRunType, currentSampleId, currentIdentity)),
+    };
+  }
 
   /* label-suite/label-suite#187: no reason-based blocker lives here any more.
      Spec 04-02 §仲裁版面 point 7 makes the 兩者皆非 reason OPTIONAL and point 9
@@ -5432,11 +5601,20 @@
     return Object.keys(value).map(function (name) { return name + '=' + value[name]; }).join('、');
   }
 
+  /* 爭議項某一側的值。逐項的爭議，沒有標它的那一側寫「不標這一項」，不寫「（無）」（Q123）；
+     整個輸出類型一項而標記員自己勾了「無法判定」的，照寫「無法判定」。 */
+  function disputeSideText(item, value) {
+    if (value !== null && value !== undefined) return formatDisputeValue(value);
+    if (item.key !== item.outKey) return t('reviewNoItem');
+    var submission = getAnnotatorSubmission();
+    return t(submission && (submission.previewBypass || {})[item.outKey] ? 'reviewOriginalAnswerBypass' : 'reviewNoAnswer');
+  }
+
   /* B 側的值；審核員選「無法裁決」時寫決策，不寫值。 */
   function reviewerSideText(item, reviewerSubmission) {
     var decisions = (reviewerSubmission && reviewerSubmission.answers.decisions) || {};
     var value = reviewerSubmission ? item.reviewerValues[reviewerSubmission.reviewerId] : undefined;
-    return decisions[item.outKey] === 'bypass' ? t('reviewBypassLabel') : formatDisputeValue(value);
+    return decisions[item.outKey] === 'bypass' ? t('reviewBypassLabel') : disputeSideText(item, value);
   }
 
   function disputeItemId(item) {
@@ -5462,6 +5640,12 @@
     if (value && value.subj != null) return tripleWithType(value, ' / ');
     if (value && value.text != null) return fmtRelSpan(value) + ' / ' + (value.type || value.label);
     return String(item.key).split('::').join(' / ');
+  }
+
+  /* 這個單位目前的結果；`pending` 是還沒送出的選擇（見 getUnitResult()）。 */
+  function currentUnitResult(pending) {
+    return window.LabelSuiteAnnotationWorkspaceData.getUnitResult(
+      currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes, pending);
   }
 
   function currentDisputeItems() {
@@ -5527,10 +5711,11 @@
   /* `reviewerSubmission` is the unit's ONE assigned reviewer (FR-093) --
      there is exactly one B value per item, never a per-reviewer list to
      dedup (design.md D2 point 2: "MUST NOT 出現多個 B"). */
-  function buildArbitrationItemRow(item, reviewerSubmission) {
+  function buildArbitrationItemRow(item, reviewerSubmission, index) {
     var itemId = disputeItemId(item);
     var row = document.createElement('div');
     row.setAttribute('data-testid', 'ws-arbitration-item');
+    row.setAttribute('data-item-id', itemId);
     row.style.cssText = 'padding:10px 0;border-top:1px solid var(--color-border);';
 
     var label = document.createElement('div');
@@ -5538,48 +5723,48 @@
     label.textContent = disputeItemLabel(item);
     row.appendChild(label);
 
-    /* B 是修正值時附上審核員的理由（04-02-S250）。 */
+    /* B 是修正或「無法裁決」時附上審核員的理由；通過但改過答案的沒有那一行（04-02-S250，Q119）。 */
     var answers = (reviewerSubmission && reviewerSubmission.answers) || {};
-    if ((answers.decisions || {})[item.outKey] === 'modify') {
+    if (reviewDecisionOffersReason((answers.decisions || {})[item.outKey] || 'approve')) {
       var why = document.createElement('div');
       why.setAttribute('data-testid', 'ws-arbitration-reviewer-reason');
       why.style.cssText = 'font-size:12px;color:var(--color-text-soft);margin-bottom:6px;white-space:pre-line;';
       why.textContent = t('arbitrationReviewerReason')
-        .replace('{reason}', (answers.reasons || {})[item.outKey] || t('reasonNotProvided'));
+        .replace('{reason}', reasonText((answers.reasons || {})[item.outKey]) || t('reasonNotProvided'));
       row.appendChild(why);
     }
 
     /* Before the choice buttons, not after: the reason is what makes the
        choice legible later, and a field below the control you just pressed
        reads as an afterthought. Optional for all three choices (Q45). */
-    var reasonInput = document.createElement('input');
-    reasonInput.type = 'text';
-    reasonInput.setAttribute('data-testid', 'ws-arbitration-reason');
-    reasonInput.setAttribute('data-item-id', itemId);
-    reasonInput.placeholder = t('arbitrationReasonPlaceholder');
-    reasonInput.setAttribute('aria-label', t('arbitrationReasonPlaceholder'));
-    reasonInput.style.cssText =
-      'width:100%;font:inherit;font-size:13px;padding:5px 8px;margin-bottom:6px;'
-      + 'border:1px solid var(--color-border-control);border-radius:var(--radius-sm);'
-      + 'background:var(--color-surface);color:var(--color-ink);';
-    reasonInput.addEventListener('input', function () {
-      arbitrationReasons[itemId] = reasonInput.value;
-    });
-    row.appendChild(reasonInput);
+    var reasonField = buildRulingReasonField('wsArbitrationReason-' + index, 'ws-arbitration-reason',
+      t('arbitrationReasonPlaceholder'), arbitrationReasons[itemId], function (value) {
+        arbitrationReasons[itemId] = value;
+        keepArbitrationEdit();
+      }, 'wsArbitrationReasonVisible');
+    reasonField.firstChild.setAttribute('data-item-id', itemId);
+    reasonField.style.margin = '0 0 8px';
+    row.appendChild(reasonField);
 
     var group = document.createElement('div');
     group.className = 'rv-choice-group rv-choice-group--wrap';
     var buttons = [];
-    function select(choice, value, btn) {
-      arbitrationChoices[itemId] = { itemId: itemId, choice: choice, value: value };
+    function press(btn) {
       buttons.forEach(function (b) {
         b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
         b.classList.toggle('mini-btn-active-approve', b === btn);
       });
     }
+    function select(choice, value, btn) {
+      arbitrationChoices[itemId] = { itemId: itemId, choice: choice, value: value };
+      keepArbitrationEdit();
+      clearRulingConflicts();
+      press(btn);
+      renderLeavingRelations();
+    }
 
     var aBtn = buildArbitrationChoiceButton(
-      'ws-arbitration-choose-a', t('arbitrationChoiceA').replace('{value}', formatDisputeValue(item.annotatorValue)),
+      'ws-arbitration-choose-a', t('arbitrationChoiceA').replace('{value}', disputeSideText(item, item.annotatorValue)),
       function () { select('adopt_a', item.annotatorValue, aBtn); }
     );
     buttons.push(aBtn);
@@ -5603,17 +5788,97 @@
     );
     buttons.push(rejectBtn);
     group.appendChild(rejectBtn);
+    var kept = arbitrationChoices[itemId];
+    if (kept) press({ adopt_a: aBtn, adopt_b: bBtn, reject: rejectBtn }[kept.choice]);
 
     row.appendChild(group);
     return row;
   }
 
-  function buildArbitrationResolvedRow(item, value, note, testid) {
+  /* 照現在選的算，有關係會因為用到的實體不在而一起不列入時，按下之前先說是哪幾筆（§仲裁版面 第 22 條）。 */
+  function renderLeavingRelations() {
+    var note = document.querySelector('[data-testid="ws-relations-leaving"]');
+    if (!note) return;
+    var text = window.LabelSuiteAnnotationWorkspaceData.describeLeavingRelations(currentUnitResult({ votes: arbitrationChoices }), state.lang);
+    if (note.textContent !== text) note.textContent = text;
+  }
+
+  /* 選的各項合起來不符合作答規則（§仲裁版面 第 19 條）：每一項旁邊都寫同一句。仲裁與例外處置共用。 */
+  function clearRulingConflicts() {
+    document.querySelectorAll('[data-testid="ws-ruling-conflict"]').forEach(function (note) { note.remove(); });
+  }
+  function rulingConflictText(conflict) {
+    return t('rulingConflict').replace('{reason}',
+      t(conflict.reason === 'overlap' ? 'rulingConflictOverlap' : 'rulingConflictTooMany').replace('{n}', String(conflict.max)));
+  }
+  /* 回傳有沒有擋下。`chosen` 是 [{ item, value }]。 */
+  function showRulingConflicts(chosen) {
+    clearRulingConflicts();
+    var conflicts = window.LabelSuiteAnnotationWorkspaceData.findRulingConflicts(
+      currentProfile.id, currentRunType, currentSampleId, currentIdentity, currentProfile.outputs, chosen);
+    var first = null;
+    conflicts.forEach(function (conflict) {
+      document.querySelectorAll('#annotationPreview [data-item-id]').forEach(function (row) {
+        if (row.tagName === 'TEXTAREA' || conflict.itemIds.indexOf(row.getAttribute('data-item-id')) === -1) return;
+        var note = document.createElement('p');
+        note.className = 'rv-ruling-conflict';
+        note.setAttribute('role', 'alert');
+        note.setAttribute('data-testid', 'ws-ruling-conflict');
+        note.textContent = rulingConflictText(conflict);
+        row.querySelector('.rv-choice-group').after(note);
+        first = first || row;
+      });
+    });
+    if (first) (first.querySelector('[aria-pressed="true"]') || first).focus();
+    return conflicts.length > 0;
+  }
+
+  /* 裁定過的一項寫成一行：定案值與依據；兩者皆非而還沒處置的寫等誰（§仲裁版面 第 21 條）。 */
+  function buildRuledRow(item, arbState, exceptionPool) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var stored = arbState[disputeItemId(item)];
+    var record = data.exceptionPoolRecordFor(exceptionPool, item);
     var row = document.createElement('div');
-    row.setAttribute('data-testid', testid);
-    row.style.cssText = 'padding:10px 0;border-top:1px solid var(--color-border);font-size:12px;';
-    row.textContent = disputeItemLabel(item) + '：' + formatDisputeValue(value) + '（' + note + '）';
+    row.className = 'rv-ruled-item';
+    var text;
+    if (record && record.action === 'exclude_from_dataset') {
+      text = t('exceptionActionExcludeFromDataset');
+    } else if (record && data.hasLegitimateFinalizedValue(record)) {
+      text = finalValueText(record.finalized_value, record.is_bypass || item.key === item.outKey) + '（' + t(EXCEPTION_BASIS_I18N_KEYS[record.action]) + '）';
+    } else if (stored && stored.finalized_by) {
+      text = finalValueText(stored.finalized_value, item.key === item.outKey) + '（' + rulingBasis(stored) + '）';
+    } else {
+      text = t('arbitrationAwaitingLeader');
+    }
+    row.setAttribute('data-testid', text === t('arbitrationAwaitingLeader') ? 'ws-arbitration-awaiting' : 'ws-arbitration-finalized');
+    row.textContent = disputeItemLabel(item) + '：' + text;
     return row;
+  }
+  /* 「無法裁決」採 B、或自訂答案勾了「無法判定」，整個輸出類型的定案值是空的，寫「無法判定」；
+     逐項的爭議採了沒有標它的一側，寫「不標這一項」。 */
+  function finalValueText(value, isWholeOutput) {
+    if (value !== null && value !== undefined) return formatDisputeValue(value);
+    return t(isWholeOutput ? 'reviewOriginalAnswerBypass' : 'reviewNoItem');
+  }
+  function rulingBasis(stored) {
+    var vote = (stored.votes || []).filter(function (entry) { return entry.arbiter_id === stored.finalized_by; }).pop() || {};
+    if (vote.source !== 'leader') return t(ARBITRATION_BASIS_I18N_KEYS[vote.choice]);
+    return t(vote.choice === 'adopt_a' ? 'finalizedBasisLeaderAnnotator' : 'finalizedBasisLeaderReviewer')
+      .replace('{why}', t(leaderReason(vote) === 'all_involved' ? 'leaderWhyAllInvolved' : 'leaderWhyNoArbiter'));
+  }
+  /* 為什麼由負責人裁定；票或歷程事件上有寫就照寫的。 */
+  function leaderReason(record) {
+    return record.leader_reason || window.LabelSuiteAnnotationWorkspaceData.getUnitRulers(
+      currentProfile.id, currentRunType, currentSampleId, currentAnnotatorId()).leaderReason;
+  }
+  /* 這個單位逐項的裁定結果；還沒裁定的不寫。 */
+  function appendRuledRows(card) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var arbState = data.getArbitrationState(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
+    var pool = data.getExceptionPool(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
+    currentDisputeItems().forEach(function (item) {
+      if (((arbState[disputeItemId(item)] || {}).votes || []).length) card.appendChild(buildRuledRow(item, arbState, pool));
+    });
   }
 
   /* What source supplied a finalized answer, named on the finalized card. */
@@ -5636,83 +5901,8 @@
     exclude_from_dataset: 'exceptionActionExcludeFromDataset',
   };
 
-  function cloneCompactAnswer(value) {
-    if (Array.isArray(value)) {
-      return value.map(function (item) {
-        return item && typeof item === 'object' ? Object.assign({}, item) : item;
-      });
-    }
-    if (value && typeof value === 'object') return Object.assign({}, value);
-    return value;
-  }
-
-  /* Apply a resolved dispute item to the annotator's compact answer. This
-   * mirrors the data layer's output-type-driven diff shapes instead of
-   * branching on task ids. Set-shaped answers replace the one keyed item;
-   * multi_dim replaces one dimension; scalar answers replace the whole
-   * output. */
-  function applyFinalizedItem(outKey, answer, item, finalizedValue) {
-    /* 「無法裁決」與沒有改動的「修正」是整個輸出類型一項，定案值就是整份答案。 */
-    if (item.key === outKey) return cloneCompactAnswer(finalizedValue);
-    if (outKey === 'multi_dim') {
-      var dims = answer && typeof answer === 'object' ? Object.assign({}, answer) : {};
-      if (finalizedValue === null || finalizedValue === undefined) delete dims[item.key];
-      else dims[item.key] = finalizedValue;
-      return dims;
-    }
-    if (
-      outKey === 'multi_label' || outKey === 'entity_recognition'
-      || outKey === 'relation_identification' || outKey === 'sequence_tagging'
-    ) {
-      var items = (Array.isArray(answer) ? answer : []).filter(function (candidate) {
-        return window.LabelSuiteAnnotationWorkspaceData.itemMergeKey(outKey, candidate) !== item.key;
-      });
-      if (finalizedValue !== null && finalizedValue !== undefined) {
-        items.push(cloneCompactAnswer(finalizedValue));
-      }
-      return items;
-    }
-    return finalizedValue;
-  }
-
-  function finalizedAnswers(submission, disputeItems, arbState, exceptionPool) {
-    var data = window.LabelSuiteAnnotationWorkspaceData;
-    var answers = {};
-    state.selectedOutputTypes.forEach(function (outKey) {
-      var answer = cloneCompactAnswer(data.convertSubmissionAnswer(outKey, submission));
-      /* issue singyichen/label-suite#1151: a bare-outKey record or a custom_answer settles the
-         whole output; an itemId-keyed adopt_* record settles one item. */
-      var wholeRecord = null;
-      data.exceptionPoolEntries(exceptionPool, outKey).forEach(function (entry) {
-        var record = entry.record;
-        if (record.action === 'exclude_from_dataset' || !data.hasLegitimateFinalizedValue(record)) return;
-        if (entry.itemKey === null || record.action === 'custom_answer') wholeRecord = record;
-      });
-      if (wholeRecord) {
-        answers[outKey] = cloneCompactAnswer(wholeRecord.finalized_value);
-        return;
-      }
-      disputeItems.forEach(function (item) {
-        if (item.outKey !== outKey) return;
-        var stored = arbState[item.outKey + '::' + item.key];
-        if (stored && stored.finalized_by && data.hasLegitimateFinalizedValue(stored)) {
-          answer = applyFinalizedItem(outKey, answer, item, stored.finalized_value);
-          return;
-        }
-        var poolRecord = data.exceptionPoolRecordFor(exceptionPool, item);
-        if (!poolRecord) return;
-        if (poolRecord.action === 'exclude_from_dataset') answer = applyFinalizedItem(outKey, answer, item, null);
-        else if (data.hasLegitimateFinalizedValue(poolRecord)) {
-          answer = applyFinalizedItem(outKey, answer, item, poolRecord.finalized_value);
-        }
-      });
-      answers[outKey] = answer;
-    });
-    return answers;
-  }
-
   /* 被排除的項目沒有定案值，最終結果照寫這一項已排除（§定稿結果卡 第 9 條，S372）。 */
-  function buildFinalizedAnswerSection(testId, labelKey, answers, excludedItems) {
+  function buildFinalizedAnswerSection(testId, labelKey, answers, excludedItems, bypassed) {
     var section = document.createElement('div');
     section.className = 'rv-finalized-summary';
     section.setAttribute('data-testid', testId);
@@ -5733,7 +5923,9 @@
     state.selectedOutputTypes.forEach(function (outKey) {
       var excluded = (excludedItems || []).filter(function (item) { return item.outKey === outKey; });
       var described = describeCompactAnswer(outKey, answers[outKey]);
-      if (described || !excluded.length) addLine(outputLabel(outKey) + '：' + (described || t('reviewNoAnswer')));
+      if (described || !excluded.length) {
+        addLine(outputLabel(outKey) + '：' + (described || t((bypassed || {})[outKey] ? 'reviewOriginalAnswerBypass' : 'reviewNoAnswer')));
+      }
       excluded.forEach(function (item) { addLine(disputeItemLabel(item) + '：' + t('exceptionActionExcludeFromDataset')); });
     });
     section.appendChild(values);
@@ -5743,11 +5935,8 @@
   function finalizedBasisLabels(arbState, exceptionPool) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var labels = [];
-    function pushLabel(key) {
-      if (!key) return;
-      var label = t(key);
-      if (labels.indexOf(label) === -1) labels.push(label);
-    }
+    function pushText(label) { if (labels.indexOf(label) === -1) labels.push(label); }
+    function pushLabel(key) { if (key) pushText(t(key)); }
     /* 自訂答案取代整個輸出類型的答案，先前逐項定案的依據就不再算數（Q52）。 */
     var replaced = {};
     state.selectedOutputTypes.forEach(function (outKey) {
@@ -5759,11 +5948,7 @@
       var stored = arbState[itemId];
       if (replaced[itemId.split('::')[0]]) return;
       if (!stored || !stored.finalized_by || !data.hasLegitimateFinalizedValue(stored)) return;
-      var finalVote = null;
-      (stored.votes || []).forEach(function (vote) {
-        if (vote.arbiter_id === stored.finalized_by) finalVote = vote;
-      });
-      pushLabel(finalVote && ARBITRATION_BASIS_I18N_KEYS[finalVote.choice]);
+      pushText(rulingBasis(stored));
     });
     Object.keys(exceptionPool).forEach(function (outKey) {
       var record = exceptionPool[outKey];
@@ -5790,15 +5975,20 @@
      停留或聚焦時展開完整帳號與時間。時間與帳號讀自送出紀錄、仲裁票、收尾紀錄與歷程事件，不另存一份。 */
   function conflictTraceSteps(item, arbState, poolVersions) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
+    /* 沒有標那一項的那一側寫出來（§定稿結果卡 第 4 條）。 */
+    var isWhole = item.key === item.outKey;
+    var colon = state.lang === 'en' ? ': ' : '：';
+    function sideNote(value) { return !isWhole && (value === null || value === undefined) ? colon + t('reviewNoItem') : ''; }
     var steps = [{
-      text: t('traceAnnotator'), role: 'wsHistoryRoleAnnotator', actor: currentAnnotatorId(),
+      text: t('traceAnnotator') + sideNote(item.annotatorValue), role: 'wsHistoryRoleAnnotator', actor: currentAnnotatorId(),
       at: data.getSampleSubmittedAt(currentProfile.id, 'annotator', currentRunType, currentSampleId, currentIdentity),
     }];
     var review = resolveStickyReviewerSubmission(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
     if (review) {
       var decision = (review.answers.decisions || {})[item.outKey];
       steps.push({
-        text: t('traceReviewer').replace('{decision}', t(REVIEW_DECISION_LABEL_KEYS[decision] || 'reviewModifyLabel')),
+        text: t('traceReviewer').replace('{decision}', t(REVIEW_DECISION_LABEL_KEYS[decision] || 'reviewModifyLabel')) +
+          sideNote(item.reviewerValues[review.reviewerId]),
         role: 'wsHistoryRoleReviewer', actor: review.reviewerId,
         at: data.getSampleSubmittedAt(currentProfile.id, 'reviewer', currentRunType, currentSampleId,
           { annotatorId: currentAnnotatorId(), reviewerId: review.reviewerId }),
@@ -5822,7 +6012,7 @@
     return steps;
   }
 
-  function buildConflictTrace(items, arbState, poolVersions) {
+  function buildConflictTrace(items, arbState, poolVersions, leftRelations) {
     var section = document.createElement('div');
     section.className = 'rv-finalized-summary';
     section.setAttribute('data-testid', 'ws-finalized-trace');
@@ -5848,9 +6038,16 @@
       detail.id = 'wsTraceDetail' + i;
       detail.setAttribute('role', 'tooltip');
       detail.textContent = steps.map(function (step) {
-        return t(step.role) + ' · ' + annotatorLabel(step.actor, currentSampleId) + (step.at ? ' · ' + formatHistoryTime(step.at) : '');
+        return t(step.role) + ' · ' + partyLabel(step.actor) + (step.at ? ' · ' + formatHistoryTime(step.at) : '');
       }).join('\n');
       row.appendChild(detail);
+      rows.appendChild(row);
+    });
+    /* 用到的實體不在最終答案裡而一起不列入的關係，不論有沒有衝突，一筆一列（§定稿結果卡 第 6 條）。 */
+    leftRelations.forEach(function (text) {
+      var row = document.createElement('div');
+      row.setAttribute('data-testid', 'ws-finalized-left-relation');
+      row.textContent = text;
       rows.appendChild(row);
     });
     section.appendChild(rows);
@@ -5859,8 +6056,15 @@
 
   function renderArbitrationCard(preview, submission) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
-    arbitrationChoices = {};
-    arbitrationReasons = {};
+    arbitrationOpened = readArbitrationBasis();
+    var kept = arbitrationEdits[unitKey(currentSampleId)];
+    if (kept && JSON.stringify(kept.opened) !== JSON.stringify(arbitrationOpened)) {
+      delete arbitrationEdits[unitKey(currentSampleId)];
+      kept = null;
+    }
+    arbitrationChoices = kept ? kept.choices : {};
+    arbitrationReasons = kept ? kept.reasons : {};
+    var canRule = data.isArbiterCandidate(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
 
     var card = document.createElement('div');
     card.className = 'content-card';
@@ -5875,6 +6079,20 @@
     note.style.cssText = 'font-size:12px;color:var(--color-text-soft);margin:0 0 10px;';
     note.textContent = t('arbitrationNote');
     card.appendChild(note);
+
+    if (currentRunType === 'dry_run') {
+      var visible = document.createElement('p');
+      visible.className = 'rv-review-reason-hint';
+      visible.id = 'wsArbitrationReasonVisible';
+      visible.style.margin = '0 0 10px';
+      visible.setAttribute('data-testid', 'ws-arbitration-reason-visible');
+      visible.textContent = t('reviewReasonVisible');
+      card.appendChild(visible);
+    }
+
+    var ruled = document.createElement('p');
+    ruled.className = 'rv-ruled-note';
+    ruled.setAttribute('data-testid', 'ws-arbitration-ruled-note');
 
     /* Read-only context: the annotator's full answers, so the arbiter sees
        the agreed parts around each disputed value. */
@@ -5903,17 +6121,24 @@
     var items = currentDisputeItems();
     var arbState = data.getArbitrationState(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
     var openItemIds = [];
-    items.forEach(function (item) {
-      var stored = arbState[disputeItemId(item)];
-      if (stored && stored.finalized_by && data.hasLegitimateFinalizedValue(stored)) {
-        card.appendChild(buildArbitrationResolvedRow(
-          item, stored.finalized_value, stored.finalized_by, 'ws-arbitration-finalized'
-        ));
-        return;
+    var awaiting = 0;
+    var exceptionPool = data.getExceptionPool(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
+    items.forEach(function (item, index) {
+      if (((arbState[disputeItemId(item)] || {}).votes || []).length) {
+        var row = buildRuledRow(item, arbState, exceptionPool);
+        if (row.getAttribute('data-testid') === 'ws-arbitration-awaiting') awaiting += 1;
+        card.appendChild(row);
+      } else if (canRule) {
+        openItemIds.push(disputeItemId(item));
+        card.appendChild(buildArbitrationItemRow(item, reviewerSubmission, index));
       }
-      openItemIds.push(disputeItemId(item));
-      card.appendChild(buildArbitrationItemRow(item, reviewerSubmission));
     });
+    /* 全部裁定過就只能看：說明換成還有幾項在等專案負責人（Q120）。 */
+    if (!openItemIds.length) {
+      ruled.textContent = t('arbitrationRuledNote').replace('{n}', String(awaiting));
+      note.replaceWith(ruled);
+      if (visible) visible.remove();
+    }
 
     /* issue singyichen/label-suite#568: the submit lives in the fixed action bar
        (#wsArbitrationSubmitBtn, bound once in init to handleArbitrationSubmit)
@@ -5923,17 +6148,54 @@
     var arbitrationSubmitBtn = document.getElementById('wsArbitrationSubmitBtn');
     if (arbitrationSubmitBtn && openItemIds.length) arbitrationSubmitBtn.classList.remove('hidden');
 
+    var leaving = document.createElement('p');
+    leaving.className = 'rv-relations-leaving';
+    leaving.setAttribute('role', 'status');
+    leaving.setAttribute('data-testid', 'ws-relations-leaving');
+    if (openItemIds.length) card.appendChild(leaving);
+
     preview.appendChild(card);
+    renderLeavingRelations();
+  }
+
+  function refreshAfterRuling() {
+    clearUnsaved();
+    renderSampleList();
+    renderReviewerWorkspace();
+    renderSampleNav();
+    renderHistoryPanel();
   }
 
   function handleArbitrationSubmit() {
     if (refuseSubmitForOwnAnnotation()) return;
     var decisions = arbitrationOpenItemIds.map(function (id) { return arbitrationChoices[id]; });
     if (!decisions.length) return;
+    /* 晚了一步就不寫入（§跨回合、凍結與併發 第 5 條）：別人已經裁定的換成現在的樣子；審核剛改過的留在原地，選的還在，
+       只有改判讓單位定稿時才換成定稿卡。 */
+    var basis = readArbitrationBasis();
+    if (basis.votes !== arbitrationOpened.votes) {
+      delete arbitrationEdits[unitKey(currentSampleId)];
+      refreshAfterRuling();
+      showToast(function () { return t('arbitrationTakenByOther'); }, 'error');
+      return;
+    }
+    if (basis.review !== arbitrationOpened.review) {
+      if (currentReviewUnitStatus() === window.LabelSuiteAnnotationWorkspaceData.REVIEW_UNIT_STATUS.FINALIZED) {
+        delete arbitrationEdits[unitKey(currentSampleId)];
+        refreshAfterRuling();
+      }
+      showToast(function () { return t('arbitrationReviewChanged'); }, 'error');
+      return;
+    }
     if (decisions.some(function (decision) { return !decision; })) {
       showToast(t('toastArbitrationIncomplete'), 'warning');
       return;
     }
+    if (showRulingConflicts(currentDisputeItems().map(function (item) {
+      return { item: item, choice: arbitrationChoices[disputeItemId(item)] };
+    }).filter(function (entry) { return entry.choice && entry.choice.choice !== 'reject'; }).map(function (entry) {
+      return { item: entry.item, value: entry.choice.value };
+    }))) return;
     /* FR-061 point 4 / design.md D2: every decision -- including 兩者皆非 --
        is an ARBITRATION record (a vote plus its reason). submitArbitration()
        itself withholds finalized_value/finalized_by for `reject` (D2:
@@ -5953,6 +6215,7 @@
       })
     );
     clearUnsaved();
+    delete arbitrationEdits[unitKey(currentSampleId)];
     showToast(t('wsArbitrationSubmitSuccess'));
     renderSampleList();
     renderReviewerWorkspace();
@@ -6019,8 +6282,9 @@
      call `resolveFn`; `host` is `expandHost`, the item's fixed D2 block 2
      mount point, cleared and (for `custom_answer`) refilled on every
      selection change. */
-  function expandExceptionPoolAction(item, host, action) {
+  function expandExceptionPoolAction(item, host, action, kept) {
     while (host.firstChild) host.removeChild(host.firstChild);
+    if (!action) isEntityReadOnly = false;
     if (action !== 'custom_answer') return;
     var panel = document.createElement('div');
     panel.setAttribute('data-testid', 'ws-exception-pool-custom-answer');
@@ -6032,9 +6296,20 @@
     /* 評分一開始是還沒評分，不是中點，也不帶資料集的分數。 */
     if (item.outKey === 'single_dim') state.previewState.single_dim._seeded = false;
     if (item.outKey === 'multi_dim') state.previewState.multi_dim = { dims: {}, invalidPrefill: {} };
-    /* 三元組要從實體挑兩端，用標記員送出的那幾個。 */
-    if (item.outKey === 'relation_identification') {
+    /* 三元組要從實體挑兩端：給目前已經定案的，還沒定案的不給（Q126）。 */
+    isEntityReadOnly = item.outKey === 'relation_identification' && state.selectedOutputTypes.indexOf('entity_recognition') >= 0;
+    if (isEntityReadOnly) {
+      state.previewEntities = deepClone(currentUnitResult().settledEntities);
+    } else if (item.outKey === 'relation_identification') {
+      /* 不含實體辨識的任務沒有實體的裁定，用標記員送出的那幾個。 */
       state.previewEntities = deepClone((getAnnotatorSubmission() || {}).previewEntities || []);
+    }
+    /* 之前填到一半的那一份還在（§例外處置畫面的外殼 第 8 條）。 */
+    if (kept) {
+      if (kept.previewState) state.previewState[item.outKey] = deepClone(kept.previewState);
+      if (!isEntityReadOnly) state.previewEntities = deepClone(kept.previewEntities);
+      state.previewTriples = deepClone(kept.previewTriples);
+      if (kept.isBypass) state.previewBypass[item.outKey] = true;
     }
     renderOutputPreview(panelMount, item.outKey);
     host.appendChild(panel);
@@ -6054,15 +6329,18 @@
      and adopt_annotator/adopt_reviewer wrote immediately with `reason: ''`
      -- issue singyichen/label-suite#913). dry_run never offers custom_answer (AC-4.57 -- no free
      re-annotation channel outside official_run). */
-  /* 自訂答案的作答控件共用同一份作答狀態，所以同時只展開一項；開新的就把前一項退回未選取。 */
+  /* 自訂答案的作答控件共用同一份作答狀態，所以同時只展開一項；開新的就把前一項收起來，選的與填的都還在，
+     再按一次「自訂答案」就展開。 */
   var collapseCustomAnswer = null;
 
-  /* 展開的作答控件現在的答案；沒作答、勾了「無法判定」或位置不合法都不算合法答案（§最終例外池 第 12 條）。 */
+  /* 展開的作答控件現在的答案；沒作答或位置不合法都不算合法答案。勾了「無法判定」是合法的答案，值是空的
+     （§最終例外池 第 12 條，Q117）。回傳 null 或 { value }。 */
   function customAnswerValue(outKey) {
-    if (isOutputBypassed(outKey) || !isOutputAnswered(outKey) || outputProblem(outKey)) return null;
-    return window.LabelSuiteAnnotationWorkspaceData.convertSubmissionAnswer(outKey, {
+    if (isOutputBypassed(outKey)) return { value: null };
+    if (!isOutputAnswered(outKey) || outputProblem(outKey)) return null;
+    return { value: window.LabelSuiteAnnotationWorkspaceData.convertSubmissionAnswer(outKey, {
       previewState: state.previewState, previewEntities: state.previewEntities, previewTriples: state.previewTriples,
-    });
+    }) };
   }
 
   /* 同一個單位、同一個輸出類型的爭議項，依目前的處置分成待處置、已定案與已排除。 */
@@ -6091,20 +6369,11 @@
     return JSON.stringify([votes, pool]);
   }
 
-  /* 負責人代為裁定的原因：有仲裁者、但每一位都審過這個單位，或根本沒有啟用中的仲裁者。 */
-  function everyArbiterReviewed() {
-    var data = window.LabelSuiteAnnotationWorkspaceData;
-    var arbiters = data.taskArbiterRoster(currentProfile.id);
-    return arbiters.length > 0 && arbiters.every(function (reviewerId) {
-      return !!data.getSubmission(currentProfile.id, 'reviewer', currentRunType, currentSampleId,
-        { annotatorId: currentAnnotatorId(), reviewerId: reviewerId });
-    });
-  }
-
-  function buildExceptionPoolItemRow(item, runType, resolveFn) {
+  function buildExceptionPoolItemRow(item, runType, resolveFn, index) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var row = document.createElement('div');
     row.setAttribute('data-testid', 'ws-exception-pool-item');
+    row.setAttribute('data-item-id', disputeItemId(item));
     row.style.cssText = 'padding:10px 0;border-top:1px solid var(--color-border);';
 
     var label = document.createElement('div');
@@ -6123,10 +6392,20 @@
 
     var context = document.createElement('div');
     context.style.cssText = 'font-size:12px;color:var(--color-text-soft);margin-bottom:8px;';
+    context.setAttribute('data-testid', 'ws-exception-pool-people');
     context.textContent = t('exceptionPoolContextTpl')
-      .replace('{a}', formatDisputeValue(item.annotatorValue))
-      .replace('{b}', reviewerSideText(item, reviewerSubmission));
+      .replace('{a}', partyLabel(currentAnnotatorId()))
+      .replace('{b}', reviewerSubmission ? partyLabel(reviewerSubmission.reviewerId) : '');
     row.appendChild(context);
+    /* 兩邊的答案，字和仲裁的選項相同。 */
+    [t('arbitrationChoiceA').replace('{value}', function () { return disputeSideText(item, item.annotatorValue); }),
+      arbitrationBChoiceText(item, reviewerSubmission)].forEach(function (text) {
+      var side = document.createElement('div');
+      side.className = 'rv-exception-side';
+      side.setAttribute('data-testid', 'ws-exception-pool-side');
+      side.textContent = text;
+      row.appendChild(side);
+    });
 
     /* FR-095 (issue singyichen/label-suite#907): the reject vote that pushed this item here is the
        only record of WHY arbitration could not close it. Reading it required
@@ -6138,16 +6417,27 @@
       origin.setAttribute('data-testid', 'ws-exception-pool-origin');
       origin.style.cssText = 'font-size:12px;color:var(--color-text-soft);margin-bottom:8px;';
       var originKey = rejectVote.source !== 'leader' ? 'exceptionPoolOriginTpl'
-        : everyArbiterReviewed() ? 'exceptionPoolOriginAllReviewedTpl' : 'exceptionPoolOriginLeaderTpl';
+        : leaderReason(rejectVote) === 'all_involved' ? 'exceptionPoolOriginAllReviewedTpl' : 'exceptionPoolOriginLeaderTpl';
       origin.textContent = t(originKey)
-        .replace('{arbiter}', rejectVote.arbiter_id || '')
-        .replace('{reason}', rejectVote.reason || t('reasonNotProvided'));
+        .replace('{arbiter}', partyLabel(rejectVote.arbiter_id || ''))
+        .replace('{reason}', reasonText(rejectVote.reason) || t('reasonNotProvided'));
       row.appendChild(origin);
     }
 
     var siblings = siblingItems(item);
     var openedVersion = dispositionVersion(item.outKey);
-    var selectedAction = null;
+    /* 還沒確認就換到別項或別筆，選的、自訂答案與理由都還在（§例外處置畫面的外殼 第 8 條）。 */
+    var editKey = exceptionEditKey(currentSampleId, currentAnnotatorId(), item);
+    var edit = Object.assign({ action: null, reason: '', custom: null }, exceptionEdits[editKey]);
+    if (edit.action === 'custom_answer' && siblings.excluded.length) edit.action = null;
+    /* 重畫之後，原本展開的自訂答案照樣展開；要等這一列放進畫面。 */
+    if (edit.isOpen) setTimeout(function () { if (row.isConnected && !isExpanded) actionButtons.custom_answer.click(); }, 0);
+    function keepEdit() {
+      if (edit.action || edit.reason.trim()) exceptionEdits[editKey] = edit;
+      else delete exceptionEdits[editKey];
+    }
+    var selectedAction = edit.action;
+    var isExpanded = false;
     var actionButtons = {};
     var expandHost = document.createElement('div');
 
@@ -6158,21 +6448,50 @@
     function selectedActionValue() {
       if (selectedAction === 'adopt_annotator') return item.annotatorValue;
       if (selectedAction === 'adopt_reviewer') return reviewerValue;
-      if (selectedAction === 'custom_answer') {
-        return customAnswerValue(item.outKey);
-      }
       return undefined;
     }
+    /* 照現在選的，哪幾筆關係會一起不列入（§仲裁版面 第 22 條）。`shownRelations` 是他看到的那一份，
+       和確認時算出來的不同，就是別的視窗動過（Q128）。 */
+    var isAboutRelations = item.outKey === 'entity_recognition' || item.outKey === 'relation_identification';
+    var shownRelations = '';
+    function describeRelations() {
+      var custom = selectedAction === 'custom_answer' ? customAnswer() : null;
+      var pool = {};
+      if (custom || (selectedAction && selectedAction !== 'custom_answer')) {
+        (custom ? [item].concat(siblings.pending, siblings.settled) : [item]).forEach(function (target) {
+          var record = { action: selectedAction, offered_entities: edit.custom && edit.custom.offered };
+          if (selectedAction !== 'exclude_from_dataset') {
+            record.finalized_value = custom ? custom.value : selectedActionValue();
+            if (record.finalized_value === undefined) record.finalized_value = null;
+          }
+          if (custom && custom.value === null) record.is_bypass = true;
+          pool[data.exceptionPoolKeyFor(target)] = record;
+        });
+      }
+      return data.describeLeavingRelations(currentUnitResult({ pool: pool }), state.lang);
+    }
+    /* 自訂答案現在填的；收起來的看留著的那一份。 */
+    function customAnswer() {
+      if (isExpanded) {
+        var answer = customAnswerValue(item.outKey);
+        edit.custom = {
+          /* 給他選過的實體都記著：之後才不在的，用到它的那一筆看得出來。 */
+          offered: isEntityReadOnly ? state.previewEntities.concat((edit.custom && edit.custom.offered) || []) : null,
+          answer: answer, isBypass: isOutputBypassed(item.outKey),
+          previewState: deepClone(state.previewState[item.outKey] || null),
+          previewEntities: deepClone(state.previewEntities || []), previewTriples: deepClone(state.previewTriples || []),
+        };
+        keepEdit();
+      }
+      return edit.custom && edit.custom.answer;
+    }
 
-    var reasonInput = document.createElement('input');
-    reasonInput.type = 'text';
-    reasonInput.setAttribute('data-testid', 'ws-exception-pool-reason');
-    reasonInput.placeholder = t('exceptionPoolReasonPlaceholder');
-    reasonInput.setAttribute('aria-label', t('exceptionPoolReasonPlaceholder'));
-    reasonInput.style.cssText =
-      'width:100%;font:inherit;font-size:13px;padding:5px 8px;margin:8px 0;'
-      + 'border:1px solid var(--color-border-control);border-radius:var(--radius-sm);'
-      + 'background:var(--color-surface);color:var(--color-ink);';
+    var reasonField = buildRulingReasonField('wsExceptionReason-' + index, 'ws-exception-pool-reason',
+      t('exceptionPoolReasonPlaceholder'), edit.reason, function (value) {
+        edit.reason = value;
+        keepEdit();
+      });
+    reasonField.style.margin = '8px 0';
 
     var summary = document.createElement('div');
     summary.setAttribute('data-testid', 'ws-exception-pool-summary');
@@ -6196,14 +6515,16 @@
         return;
       }
       var actionLabel = t(EXCEPTION_ACTION_I18N_KEYS[selectedAction]);
-      var hasValue = selectedAction === 'adopt_annotator' || selectedAction === 'adopt_reviewer'
-        || (selectedAction === 'custom_answer' && selectedActionValue() !== null);
-      var valueText = selectedAction === 'adopt_reviewer'
-        ? reviewerSideText(item, reviewerSubmission) : formatDisputeValue(selectedActionValue());
+      var custom = selectedAction === 'custom_answer' ? customAnswer() : null;
+      var hasValue = selectedAction === 'adopt_annotator' || selectedAction === 'adopt_reviewer' || !!custom;
+      var valueText = selectedAction === 'adopt_reviewer' ? reviewerSideText(item, reviewerSubmission)
+        : custom ? finalValueText(custom.value, true) : disputeSideText(item, selectedActionValue());
       var lines = [hasValue
         ? t('exceptionPoolSummaryWithValueTpl').replace('{action}', actionLabel).replace('{value}', valueText)
         : t('exceptionPoolSummaryTpl').replace('{action}', actionLabel)];
       if (selectedAction === 'custom_answer') lines = lines.concat(customAnswerScopeLines());
+      shownRelations = describeRelations();
+      if (shownRelations && isAboutRelations) lines.push(shownRelations);
       summary.textContent = lines.join('\n');
     }
 
@@ -6265,22 +6586,41 @@
         btn.textContent = t(EXCEPTION_ACTION_I18N_KEYS[action]);
         btn.addEventListener('click', function () {
           if (action === 'custom_answer') {
+            if (isExpanded) return;
             if (collapseCustomAnswer) collapseCustomAnswer();
-            collapseCustomAnswer = function () { choose(null); };
-          } else if (selectedAction === 'custom_answer') {
+            collapseCustomAnswer = collapse;
+          } else if (isExpanded) {
             collapseCustomAnswer = null;
+            collapse();
           }
           choose(action);
         });
         actionButtons[action] = btn;
         actionsWrap.appendChild(btn);
       });
-    function choose(action) {
-      selectedAction = action;
-      Object.keys(actionButtons).forEach(function (other) {
-        actionButtons[other].setAttribute('aria-pressed', other === action ? 'true' : 'false');
+    /* 選的那一個看得出來，樣子和仲裁的選項相同。 */
+    function markSelected() {
+      Object.keys(actionButtons).forEach(function (action) {
+        var isSelected = action === selectedAction;
+        actionButtons[action].setAttribute('aria-pressed', String(isSelected));
+        actionButtons[action].classList.toggle('mini-btn-active-approve', isSelected && action !== 'exclude_from_dataset');
       });
-      expandExceptionPoolAction(item, expandHost, action);
+    }
+    function collapse() {
+      customAnswer();
+      isExpanded = false;
+      edit.isOpen = false;
+      expandExceptionPoolAction(item, expandHost, null);
+    }
+    function choose(action) {
+      clearRulingConflicts();
+      selectedAction = action;
+      edit.action = action;
+      keepEdit();
+      markSelected();
+      expandExceptionPoolAction(item, expandHost, action, edit.custom);
+      isExpanded = action === 'custom_answer';
+      edit.isOpen = isExpanded;
       refreshSummary();
       refreshConfirmDisabled();
     }
@@ -6293,7 +6633,7 @@
       row.appendChild(blocked);
     }
     row.appendChild(expandHost);
-    row.appendChild(reasonInput);
+    row.appendChild(reasonField);
     row.appendChild(summary);
     row.appendChild(confirmBtn);
 
@@ -6306,16 +6646,28 @@
         showToast(function () { return t('exceptionPoolChanged'); }, 'error');
         return;
       }
-      var value = selectedActionValue();
-      if (selectedAction === 'custom_answer' && value === null) {
+      /* 會一起不列入的關係，或給他選的實體，在他看到之後有變動：什麼都不寫，換成現在的樣子再請他確認（第 11 條）。 */
+      var given = isExpanded && isEntityReadOnly
+        && JSON.stringify(state.previewEntities) !== JSON.stringify(currentUnitResult().settledEntities);
+      if (given || describeRelations() !== shownRelations) {
+        renderWorkspace();
+        showToast(function () { return t('exceptionEntitiesChanged'); }, 'error');
+        return;
+      }
+      var custom = selectedAction === 'custom_answer' ? customAnswer() : null;
+      var value = custom ? custom.value : selectedActionValue();
+      if (selectedAction === 'custom_answer' && !custom) {
         /* 沒有合法答案就不寫入，這一項維持待處置（04-02-S259）。 */
         showToast(outputProblem(item.outKey) || t('wsOutputIncomplete'), 'warning');
         return;
       }
+      /* 採用任一方的答案也要和已經定案的項目合得起來；排除不受限制（§最終例外池 第 12 條）。 */
+      if (/^adopt_/.test(selectedAction) && showRulingConflicts([{ item: item, value: value }])) return;
       var targets = selectedAction === 'custom_answer' ? [item].concat(siblings.pending, siblings.settled) : [item];
-      resolveFn(targets, selectedAction, value, reasonInput.value.trim());
+      resolveFn(targets, selectedAction, value, edit.reason.trim(), custom && edit.custom.offered);
     });
 
+    markSelected();
     refreshSummary();
     refreshConfirmDisabled();
     return row;
@@ -6333,6 +6685,7 @@
 
     var queue = exceptionPoolQueue();
     collapseCustomAnswer = null;
+    isEntityReadOnly = false;
     if (!queue.length) return;
 
     var card = document.createElement('div');
@@ -6350,13 +6703,14 @@
     card.appendChild(note);
 
     /* 自訂答案給的是整個輸出類型的答案，所以一次收尾好幾項；每一項各有一筆紀錄與事件，定案值與理由相同。 */
-    function resolve(items, action, value, reason) {
+    function resolve(items, action, value, reason, offered) {
       var data = window.LabelSuiteAnnotationWorkspaceData;
       items.forEach(function (item) {
         data.resolveExceptionPoolItem(
           currentProfile.id, currentRunType, currentSampleId, currentIdentity,
-          data.exceptionPoolKeyFor(item), action, value, reason
+          data.exceptionPoolKeyFor(item), action, value, reason, offered
         );
+        delete exceptionEdits[exceptionEditKey(currentSampleId, currentAnnotatorId(), item)];
       });
       clearUnsaved();
       showToast(t('wsExceptionPoolResolveSuccess'));
@@ -6371,8 +6725,8 @@
       else selectSample(remaining[0].sampleId, remaining[0].annotatorId);
     }
 
-    queue.forEach(function (item) {
-      card.appendChild(buildExceptionPoolItemRow(item, currentRunType, resolve));
+    queue.forEach(function (item, index) {
+      card.appendChild(buildExceptionPoolItemRow(item, currentRunType, resolve, index));
     });
 
     preview.appendChild(card);
@@ -6459,6 +6813,7 @@
       currentProfile.id, currentRunType, currentSampleId, currentIdentity
     );
     var disputeItems = currentDisputeItems();
+    var result = currentUnitResult();
     var lane = data.getReviewUnitLane(
       currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes
     );
@@ -6474,18 +6829,17 @@
     }
     card.appendChild(buildFinalizedAnswerSection(
       'ws-finalized-result', 'finalizedResultLabel',
-      finalizedAnswers(submission, disputeItems, arbState, exceptionPool),
-      disputeItems.filter(function (item) {
-        var record = data.exceptionPoolRecordFor(exceptionPool, item);
-        return !!record && record.action === 'exclude_from_dataset';
-      })
+      result.answers,
+      result.excluded,
+      result.bypassed
     ));
 
     var basis = finalizedBasisLabels(arbState, exceptionPool);
     if (lane === 'differing' && basis.length) card.appendChild(buildFinalizedBasis(basis));
     if (disputeItems.length) {
       card.appendChild(buildConflictTrace(disputeItems, arbState,
-        data.getExceptionPoolVersions(currentProfile.id, currentRunType, currentSampleId, currentIdentity)));
+        data.getExceptionPoolVersions(currentProfile.id, currentRunType, currentSampleId, currentIdentity),
+        data.listLeftRelations(result, state.lang)));
     }
 
     preview.appendChild(card);
@@ -6526,7 +6880,7 @@
          offers a reason -- a blank one shows 未填寫理由 (spec 04-02 §責任鏈
          point 5), it does not make the row disappear. */
       if (reviewDecisionOffersReason(decision)) {
-        reasonsByOutKey[outKey] = reason || t('reasonNotProvided');
+        reasonsByOutKey[outKey] = reasonText(reason) || t('reasonNotProvided');
       }
       line.textContent = text;
       values.appendChild(line);
@@ -6644,8 +6998,11 @@
       frozen.setAttribute('data-testid', 'ws-review-frozen-by-vote');
       frozen.textContent = t('reviewFrozenByVote');
       card.appendChild(frozen);
+      appendRuledRows(card);
     } else if (!readOnly) {
       card.appendChild(buildReviewEditMyDecisionBtn());
+    } else {
+      appendRuledRows(card);
     }
 
     preview.appendChild(card);
@@ -6912,7 +7269,9 @@
     if (terminal) {
       note = t('unitStateFinalizedNote');
     } else if (unitStatus === workspaceData.REVIEW_UNIT_STATUS.DISPUTED) {
-      note = t('unitStateDisputedNote');
+      /* 每一項都裁定過、只等專案負責人處置例外時換一句（§審核單位脈絡橫幅 第 13 條，Q121）。 */
+      note = t(workspaceData.hasOpenDispute(currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes)
+        ? 'unitStateDisputedNote' : 'unitStateRuledNote');
     }
     /* issue singyichen/label-suite#572: the 目前： prefix from issue singyichen/label-suite#525 PR-B is gone -- the
        pill sits between the run-type badge and the quorum chip, so it
@@ -7220,7 +7579,10 @@
     if (blockReason === REVIEW_UNIT_BLOCK.NOT_ASSIGNED) {
       if (reviewSubmitBtn) reviewSubmitBtn.classList.add('hidden');
       if (reviewSubmitConsequenceEl) reviewSubmitConsequenceEl.classList.add('hidden');
-      buildReviewBlockedNote(preview, 'ws-review-not-assigned', 'reviewNotAssignedTitle', 'reviewNotAssignedNote');
+      buildReviewBlockedNote(preview, 'ws-review-not-assigned', 'reviewNotAssignedTitle',
+        /* 不能裁是因為他標記過，不是因為沒有指派（Q122）。 */
+        unitStatus === 'disputed' && window.LabelSuiteAnnotationWorkspaceData.isAnnotatingArbiter(
+          currentProfile.id, currentRunType, currentSampleId, currentIdentity) ? 'reviewAnnotatedNote' : 'reviewNotAssignedNote');
       var notAssignedInputCard = document.createElement('div');
       notAssignedInputCard.className = 'content-card';
       notAssignedInputCard.setAttribute('data-testid', 'ws-input-content');

@@ -99,7 +99,9 @@ describe("TaskNewView", () => {
     );
     renderView();
 
-    expect(screen.getByTestId("task-new-skeleton")).toBeInTheDocument();
+    const skeleton = screen.getByTestId("task-new-skeleton");
+    // The same frame without a shadow as the card that takes its place.
+    expect(skeleton.querySelector("[data-slot=card]")).toHaveClass("shadow-none");
     expect(screen.queryByRole("list", { name: "建立步驟" })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
@@ -130,7 +132,9 @@ describe("TaskNewView", () => {
     server.use(optionsHandler());
     renderView();
 
-    expect(await screen.findByRole("heading", { level: 2, name: "基本資料" })).toBeInTheDocument();
+    const title = await screen.findByRole("heading", { level: 2, name: "基本資料" });
+    // 每一步的卡片都沒有陰影: the five steps share this card.
+    expect(title.closest("[data-slot=card]")).toHaveClass("shadow-none");
     expect(screen.getByRole("button", { name: "下一步" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "上一步" })).toBeNull();
     expect(screen.getByTestId("step-one-banner")).toHaveTextContent("");
@@ -218,7 +222,9 @@ describe("TaskNewView", () => {
     expect(
       within(dialog).getByText("你有尚未儲存的變更，離開將會遺失所有已填寫的內容。"),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "繼續編輯" })).toHaveFocus();
+    const keep = within(dialog).getByRole("button", { name: "繼續編輯" });
+    expect(keep).toHaveFocus();
+    expect(keep).toHaveAttribute("data-variant", "outline");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(cancel).toHaveFocus();

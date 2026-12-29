@@ -52,7 +52,9 @@
 
   /* 兩頁之間的網址都帶著示範參數，指派才不會換頁就不見。 */
   function demoQuery() {
-    return assignedToSelf.length ? '&' + DEMO_PARAM + '=' + encodeURIComponent(assignedToSelf.join(',')) : '';
+    var arbiter = new URLSearchParams(global.location.search).get('sim_arbiter_annotated');
+    return (assignedToSelf.length ? '&' + DEMO_PARAM + '=' + encodeURIComponent(assignedToSelf.join(',')) : '') +
+      (arbiter ? '&sim_arbiter_annotated=' + encodeURIComponent(arbiter) : '');
   }
   /* `sim_own_pending=later`：開著的那一筆，按下送出的時候才剛指派給他自己標（04-02-S388）。 */
   function assignOpenSampleIfLater(sampleId) {
