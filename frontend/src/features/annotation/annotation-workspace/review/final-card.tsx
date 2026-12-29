@@ -26,14 +26,15 @@ export interface FinalCardProps {
  * A settled unit (spec 04-02 §定稿結果卡; annotation-review-submission ui-design
  * §定稿卡): what is left for him to review, and the result as text. What the
  * annotator had answered, and what became of it, stand there only when
- * something was in dispute. On both roads that lead here so far the result is
- * the annotator's answer.
+ * something was in dispute. On the two roads this version knows the result is
+ * the annotator's answer; of a unit settled in another way no result is told.
  */
 export function FinalCard({ review, card, outputTypes, titleRef }: FinalCardProps) {
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const { item, unit } = review;
   const { conflicts, remaining } = card;
+  const isAnnotators = unit.route === "direct" || unit.route === "revised";
   const answer = { outputTypes, item, answers: unit.answer.outputs };
   return (
     <Card
@@ -64,7 +65,9 @@ export function FinalCard({ review, card, outputTypes, titleRef }: FinalCardProp
           {...answer}
         />
       )}
-      <AnswerRows testId="ws-finalized-result" label={t("review.result.final")} {...answer} />
+      {isAnnotators ? (
+        <AnswerRows testId="ws-finalized-result" label={t("review.result.final")} {...answer} />
+      ) : null}
       {conflicts.length === 0 ? null : (
         <ResultRows testId="ws-finalized-trace" label={t("review.result.conflicts")}>
           {conflicts.map((conflict, index) => {

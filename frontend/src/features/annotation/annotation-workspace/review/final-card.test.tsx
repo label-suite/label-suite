@@ -141,6 +141,21 @@ describe("定稿卡", () => {
   });
 });
 
+describe("別的路定稿的", () => {
+  it.each([["CANARY-別的路"], [null]])(
+    "by a road this version does not know (%s): no result is told, for it may not be the annotator's",
+    (route) => {
+      show({ conflicts: [CONFLICT] }, { route: route as ReviewWorkspaceUnitContentData["route"] });
+
+      expect(within(card()).queryByTestId("ws-finalized-result")).toBeNull();
+      expect(card()).not.toHaveTextContent("最終結果");
+      expect(within(card()).getByTestId("ws-finalized-original")).toBeVisible();
+      expect(remaining()).toBeVisible();
+      expect(chains()).toHaveLength(1);
+    },
+  );
+});
+
 describe("剩餘量", () => {
   it("[04-02-S186] 剩餘量大於 0 沒有連結", () => {
     show({ count: 3 });
