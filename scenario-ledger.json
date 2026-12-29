@@ -3995,6 +3995,42 @@
       "status": "partial",
       "issue": 1350,
       "note": "#1319 verifies the scenario with a round that the test ends (annotation-answer-lock.spec.ts, finishRound); #1350 replaces that helper, so the round there is ended by reviews really sent."
+    },
+    {
+      "id": "04-01-S243",
+      "status": "moved",
+      "issue": 1524,
+      "note": "Added by a spec change (#1525); no test yet. #1524 keeps a large answer from holding up the list."
+    },
+    {
+      "id": "04-01-S244",
+      "status": "moved",
+      "issue": 1524,
+      "note": "Added by a spec change (#1525); no test yet. #1524 keeps a large answer from holding up the list."
+    },
+    {
+      "id": "03-03-S514",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
+    },
+    {
+      "id": "03-03-S515",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
+    },
+    {
+      "id": "03-03-S516",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
+    },
+    {
+      "id": "03-03-S517",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
     }
   ]
 }
