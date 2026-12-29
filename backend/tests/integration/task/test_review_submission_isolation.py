@@ -310,7 +310,7 @@ async def _send_all(world: World, names: Mapping[str, str]) -> tuple[dict[str, s
     Returns:
         What he was told, and the items of the units he has settled.
     """
-    asking = Asking(world, names, WHO, times=True)
+    asking = Asking(world, names, WHO)
     settled: set[str] = set()
     units = await units_of_run(world.db)
     for number, (slot, item, _) in enumerate(units):

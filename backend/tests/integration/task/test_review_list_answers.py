@@ -31,7 +31,7 @@ from tests.support.review_list import (
     stored,
     triples,
 )
-from tests.support.review_units import review_unit
+from tests.support.review_sending import really_review
 from tests.support.review_workspace import Reviewer
 from tests.support.task_authz import assert_status
 
@@ -76,7 +76,7 @@ async def test_each_row_has_the_answer_of_its_own_annotator(
     """[04-01-S119] 標記結果是那一列本人的, also once the unit is settled."""
     jia = await own_floor(client, account_db, ONE)
     units = await _answered(jia, [_label("positive")], [_label("negative")], [_label("neutral")])
-    await review_unit(account_db, units[1], jia.member, settled=True)
+    await really_review(jia.floor, units[1], jia.member, settled=True)
 
     assert _lines(await _reviews(jia)) == [[["positive"]], [["negative"]], [["neutral"]]]
 

@@ -23,20 +23,31 @@ from app.modules.task.models import (
 )
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import member_of
+from tests.support.annotation_work import WorkRun
 from tests.support.annotation_world import World
 from tests.support.history import add_slot_on
 from tests.support.leak_scan import said
-from tests.support.review_units import give_unit, review_unit
-from tests.support.review_workspace import call
+from tests.support.publications import ReadyTask
+from tests.support.review_floor import Floor
+from tests.support.review_sending import Sender
+from tests.support.review_units import give_unit
+from tests.support.review_workspace import Reviewer, call
 from tests.support.task_list import user_id_of
 
-__all__ = ["REVIEWER_MAIL", "Asking", "set_up_review", "units_of_run"]
+__all__ = ["REVIEWER_MAIL", "Asking", "set_up_review", "units_of_run", "without_now"]
 
 REVIEWER_MAIL = "reviewer@example.com"
 
 
 _REVISION = re.compile(r'"revision":"(?:[0-9a-f]{64}|[0-9a-f]{32}:\d+)"')
 _TIME = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z")
+_PREPARED = "2026-12-25"
+"""Everything a world is written with was before this day, and what is sent is after it."""
+
+
+def without_now(text: str) -> str:
+    """Leave out the times that come from the clock; the prepared ones are compared."""
+    return _TIME.sub(lambda time: time[0] if time[0] < _PREPARED else "@", text)
 
 
 class Asking:
@@ -46,16 +57,13 @@ class Asking:
         world: The world.
         names: What is random by the name it is told as (``set_up_review``).
         who: The person, one of ``world.people``.
-        times: Whether times are random too, because something is sent on the way.
 
     Attributes:
         told: Everything he was told, by what was asked.
     """
 
-    def __init__(
-        self, world: World, names: Mapping[str, str], who: str = "reviewer", *, times: bool = False
-    ) -> None:
-        self._world, self._names, self._who, self._times = world, names, who, times
+    def __init__(self, world: World, names: Mapping[str, str], who: str = "reviewer") -> None:
+        self._world, self._names, self._who = world, names, who
         self.told: dict[str, str] = {}
 
     def _plain(self, response: httpx.Response) -> str:
@@ -67,7 +75,7 @@ class Asking:
             text = text.replace(value, name)
         text = re.sub(r'"guidelineId":"[0-9a-f-]{36}"', '"guidelineId":"-"', text)
         text = _REVISION.sub('"revision":"-"', text)
-        return _TIME.sub("@", text) if self._times else text
+        return without_now(text)
 
     async def ask(self, operation: str, *, note: str = "", **how: Any) -> httpx.Response:
         """Send an operation and keep the answer; ``how`` is that of ``call``.
@@ -109,6 +117,26 @@ async def units_of_run(db: AsyncSession) -> list[tuple[uuid.UUID, uuid.UUID, int
     return found
 
 
+async def _really_review(
+    world: World, slot: uuid.UUID, member: uuid.UUID, *, settled: bool
+) -> None:
+    """Send the review of a unit of the dry run as the world's reviewer, through the real route."""
+    browser, task_id = world.people["reviewer"], world.task_id
+    floor = Floor(
+        world.db,
+        ReadyTask(task_id, browser, (), (member,)),
+        "dry_run",
+        WorkRun(task_id, task_id, task_id),
+        (),
+        (),
+        (),
+    )
+    who = Sender(Reviewer(floor, browser, member, await user_id_of(world.db, REVIEWER_MAIL)))
+    decided = {"decision": "accept" if settled else "bypass", "reason": "before"}
+    kinds = (await who.who.unit(slot))["answer"]["outputs"]
+    await who.sent(slot, {each["outputType"]: decided for each in kinds})
+
+
 async def set_up_review(world: World) -> dict[str, str]:
     """Give the reviewer units of every kind, by their place, and return what is random by name.
 
@@ -147,7 +175,7 @@ async def set_up_review(world: World) -> dict[str, str]:
         names[str(slot)] = f"<unit {number} at {position}>"
         await give_unit(db, slot, others[0] if number == 1 else member)
         if number in (2, 3):
-            await review_unit(db, slot, member, settled=number == 3)
+            await _really_review(world, slot, member, settled=number == 3)
     # One item he still has to annotate himself.
     own = await add_membership(
         db, task_id=task_id, user_id=await user_id_of(db, REVIEWER_MAIL), task_role="annotator"

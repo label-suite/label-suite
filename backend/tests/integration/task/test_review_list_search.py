@@ -31,7 +31,8 @@ from tests.support.review_list import (
     units_of,
     whole_list,
 )
-from tests.support.review_units import give_unit, review_unit
+from tests.support.review_sending import really_review
+from tests.support.review_units import give_unit
 from tests.support.review_workspace import Reviewer, as_reviewer, rename
 from tests.support.task_authz import assert_status
 
@@ -71,8 +72,8 @@ async def test_names_and_the_notes_of_a_state_are_found_and_answers_are_not(
         stored(SCORE, {"scores": [{"dimension": "score", "value": 4.75}]}),
     ]
     wang, li, chen = await _one_each(jia, WANG, "李雅婷", "陳怡", outputs=answers)
-    await review_unit(db, li, jia.member, settled=True)
-    await review_unit(db, chen, jia.member)
+    await really_review(jia.floor, li, jia.member, settled=True)
+    await really_review(jia.floor, chen, jia.member)
 
     assert await _found(jia, WANG) == await _found(jia, "小明", locale="en") == [wang]
     assert await _found(jia, "已鎖定") == await _found(jia, "locked", locale="en") == [li]
@@ -200,11 +201,11 @@ async def test_a_search_and_a_state_hold_together_on_every_page(
     units = []
     for number, person in enumerate(people):
         unit = await add_slot_on(db, floor.slots[0], person.membership_id)
-        await submit_slot(db, unit)
+        await submit_slot(db, unit, outputs=[stored(LABEL, {"paths": [["positive"]]})])
         await give_unit(db, unit, who.member)
         if number % 2:
             # An arbiter also has the disputes of the others, which are put among his own.
-            await review_unit(db, unit, floor.reviewers[0] if arbiters else who.member)
+            await really_review(jia.floor, unit, floor.reviewers[0] if arbiters else who.member)
         units.append(unit)
     for number in (5, 6, 7):
         await rename(db, people[number].membership_id, "陳怡")

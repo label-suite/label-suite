@@ -89,7 +89,7 @@
 - [ ] 9.2 新增 `e2e/annotation/annotation-review-change.spec.ts`：`[04-02-S244]`、流程抽屜的路線、離冊的人看到的那一張卡、「三種寬度都送得完」（1024 另驗一次）、「只用鍵盤送出」；標記員在另一個瀏覽器看到鎖定。驗證：同 9.1（等 9.1） [@frontend-developer]
 - [ ] 9.3 `e2e/task-management/single-annotator.spec.ts`：試標回合改由他真的送出審核結束，拿掉 `finishRound` 與它的說明；正式標記的部分接著審完，按「標記完成」，**沒有確認視窗**，任務是已完成：`[03-03-S455]`（(3)）。其他用 `finishRound` 準備畫面的檔案不動（A4）。驗證：該檔 `--repeat-each=3`；`git grep -c 'finishRound(' e2e/task-management/single-annotator.spec.ts` 是 0（Q1；等 9.2） [@frontend-developer]
 - [ ] 9.4 校正 `style-map.json` 的前端 selector、網址與步驟，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-review-submission/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文；S470、S471 兩個畫面和 #1491 的原型對一次。驗證：結束碼 0，回報輸出（等 9.3） [@frontend-developer]
-- [ ] 9.5 清單的後端測試換成真的送出（從 #1478 移交，只改 `backend/tests/`）：`IT/test_review_list*.py` 與 `BT/support/review_world.py` 以 `review_unit` 準備的爭議中與已定稿，改用 `BT/support/review_sending.py` 的 `really_review`；量大的、較早的一輪，與要仲裁才定稿的（留給 #1350）照舊用準備的。`IT/test_review_list_activity.py` 先加一則：真的送出前後，那一列的審核狀態、最後動作與累計耗時、篩選與筆數。驗證：這些檔案兩輪，既有的斷言不改；「後端檢查」（等 9.4） [@backend-developer]
+- [x] 9.5 清單的後端測試換成真的送出（從 #1478 移交，只改 `backend/tests/`）：`IT/test_review_list*.py` 與 `BT/support/review_world.py` 以 `review_unit` 準備的爭議中與已定稿，改用 `BT/support/review_sending.py` 的 `really_review`；量大的、較早的一輪，與要仲裁才定稿的（留給 #1350）照舊用準備的。`IT/test_review_list_activity.py` 先加一則：真的送出前後，那一列的審核狀態、最後動作與累計耗時、篩選與筆數。驗證：這些檔案兩輪，既有的斷言不改；「後端檢查」（等 9.4） [@backend-developer]
 
 ## 10. 最後核對
 

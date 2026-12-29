@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import AnnotationRecord
 from tests.support.history import submit_slot
 from tests.support.review_list import ITEM, another, ask, listed, own_floor, stored, units_of
-from tests.support.review_units import review_unit
+from tests.support.review_sending import really_review
 from tests.support.review_workspace import Reviewer
 from tests.support.task_authz import assert_status
 
@@ -38,9 +38,12 @@ def _answer(label: str, score: float, text: str = "CANARY-TEXT") -> list[dict[st
 
 
 async def _scene(
-    client: httpx.AsyncClient, db: AsyncSession
+    client: httpx.AsyncClient, db: AsyncSession, *, reviewed: bool = False
 ) -> tuple[Reviewer, list[uuid.UUID], uuid.UUID, uuid.UUID]:
-    """Return a reviewer who owes the first of two items, its two units, and that of the other."""
+    """Return a reviewer who owes the first of two items, its two units, and that of the other.
+
+    With ``reviewed`` he sent a review of the second unit before he was given the item himself.
+    """
     jia = await own_floor(client, db, LABEL, SCORE, TEXT, slots=2)
     floor, (owed, free) = jia.floor, jia.floor.slots
     units = [
@@ -48,6 +51,8 @@ async def _scene(
         for name in ("王小明", "李雅婷")
     ]
     other, _ = await another(floor, free, "陳怡", jia.member, outputs=_answer("negative", 5))
+    if reviewed:
+        await really_review(floor, units[1], jia.member)
     own = await jia.owes(owed, "saved")
     return jia, units, other, own
 
@@ -56,8 +61,7 @@ async def test_the_rows_stay_without_anything_of_the_answers(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """[04-01-S217] 自己沒送出就先不能審那一筆: he only saved a draft."""
-    jia, units, other, _ = await _scene(client, account_db)
-    await review_unit(account_db, units[1], jia.member)
+    jia, units, other, _ = await _scene(client, account_db, reviewed=True)
 
     response = await ask(jia.browser, jia.floor.ready.id)
 
