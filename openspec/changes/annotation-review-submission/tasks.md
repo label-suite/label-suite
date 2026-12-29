@@ -45,7 +45,7 @@
 ## 3. 後端：規則與鎖
 
 - [x] 3.1 檢查與結果：`TK/review_outcome.py`，比對用 `TK/answer_diff.py` 的 `compare`，改過的答案用 `TK/answer_check.py` 的 `check_answer`，不另寫。先寫失敗的 `BT/unit/task/test_review_outcome.py`：跑完整份案例檔（「兩邊跑同一份案例」平台那一半）、「每一種擋下的原因」、虛構的輸出類型；`BT/unit/task/test_answer_diff.py` 加 `[04-02-S101]`。`BT/lint/test_answering_no_type_names.py` 的 `BACKEND` 加這個檔案。驗證：以上；「後端檢查」（D2；sd §檢查與結果；等 2.1） [@backend-developer]
-- [ ] 3.2 收尾動作不移動更新時間：`TK/repository/member_writes.py` 加 `hold_task`，`TK/service/closing_actions.py` 改用它；`lock_task` 與它的其他呼叫者不改。先寫失敗的 `IT/test_closing_action_task_time.py`：「送出審核不換任務卡的位置」「任務列表的更新時間不跟著審核變」「回合結束時才更新」「仍然一個接一個」，都先以 `BT/support/closing.py` 的 `Closer` 走。驗證：該檔、`IT/test_round_completion.py`、`test_task_cycle_closure.py`、用到 `ClosingActionRunner` 的其他檔案兩輪，斷言不改（`updated_at` 的除外，逐條寫在提交說明）；把寫回的值拿掉時會紅，不提交；「後端檢查」（D5、A1；等 3.1） [@backend-developer]
+- [x] 3.2 收尾動作不移動更新時間：`TK/repository/member_writes.py` 加 `hold_task`，`TK/service/closing_actions.py` 改用它；`lock_task` 與它的其他呼叫者不改。先寫失敗的 `IT/test_closing_action_task_time.py`：「送出審核不換任務卡的位置」「任務列表的更新時間不跟著審核變」「回合結束時才更新」「仍然一個接一個」，都先以 `BT/support/closing.py` 的 `Closer` 走。驗證：該檔、`IT/test_round_completion.py`、`test_task_cycle_closure.py`、用到 `ClosingActionRunner` 的其他檔案兩輪，斷言不改（`updated_at` 的除外，逐條寫在提交說明）；把寫回的值拿掉時會紅，不提交；「後端檢查」（D5、A1；等 3.1） [@backend-developer]
 - [ ] 3.3 哪些單位可處理：`TK/repository/reviewer_share.py` 的 `remaining`、`next_actionable`，一段條件兩個結果。先寫失敗的 `IT/test_review_actionable.py`：`[04-02-S185]`（六種準備，直接問 repository）、試標與正式標記分開。驗證：該檔與 `IT/test_reviewer_share.py`（不改）兩輪；「後端檢查」（sd §送出之後；等 3.2） [@backend-developer]
 
 ## 4. 後端：送出與讀取

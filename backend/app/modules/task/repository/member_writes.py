@@ -3,11 +3,11 @@
 ``lock_task`` is the first write of every member change: one conditional ``UPDATE`` of the
 task's ``updated_at``, which takes the row lock on PostgreSQL and the write lock on SQLite,
 so two changes to one task's members run one after the other and the last-leader rule
-cannot be raced. It is also the moment-of-write check of the caller's authorization: a
-caller disabled or removed in between is refused. ``lock_member`` then locks the one
-membership a change is about, before its time is read. The other writes are
-conditional too and report whether they changed a row. Nothing here commits: the caller
-owns the transaction.
+cannot be raced. ``hold_task`` takes the same lock and moves nothing. ``lock_task`` is also the
+moment-of-write check of the caller's authorization: a caller disabled or removed in between is
+refused. ``lock_member`` then locks the one membership a change is about, before its time is
+read. The other writes are conditional too and report whether they changed a row. Nothing here
+commits: the caller owns the transaction.
 """
 
 import typing
@@ -52,9 +52,8 @@ class TaskMemberWriteRepository:
         Args:
             task_id: The task.
             leader_user_id: The caller, who must be an effective project leader of the
-                task; ``None`` asks only that the task is open: accepting an invitation, archiving
-                as a system administrator, or a closing action, which looks at the caller's
-                own role itself.
+                task; ``None`` asks only that the task is open: accepting an invitation, or
+                archiving as a system administrator.
             now: The new ``updated_at``.
 
         Returns:
@@ -78,6 +77,28 @@ class TaskMemberWriteRepository:
             select(Task.id).where(Task.id == task_id, leads_task(leader_user_id))
         )
         return still_leads is not None
+
+    async def hold_task(self, task_id: uuid.UUID) -> bool:
+        """Lock the open task's row and leave it as it is, its ``updated_at`` too.
+
+        The lock is that of ``lock_task``: one waits for the other. An annotator's task cards
+        stand in the order of ``updated_at``, so an action that nobody may notice, such as sending
+        a review, must not move it. The value is written back on purpose: without it the column's
+        ``onupdate`` would.
+
+        Returns:
+            Whether the task is there and open.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        result = await self._session.execute(
+            update(Task)
+            .where(Task.id == task_id, Task.archived_at.is_(None))
+            .values(updated_at=Task.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        return _changed(result)
 
     async def lock_member(self, task_id: uuid.UUID, membership_id: uuid.UUID) -> None:
         """Lock one membership of the task, before the time of a change to it is read.

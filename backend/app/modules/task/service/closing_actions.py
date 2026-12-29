@@ -6,6 +6,9 @@ lock the task, look again at the caller's role, look for a repeat, compare the r
 caller write, check the round, commit, and only then hand the computation over. Every step is
 a new statement, so on PostgreSQL each sees what was committed while the lock was awaited:
 two people finishing the last two pieces see each other, and the round ends exactly once.
+
+The lock leaves the task's ``updated_at`` alone; only the end of a round moves it. An annotator's
+task cards stand in its order and would tell when somebody sent a review.
 """
 
 import logging
@@ -128,7 +131,7 @@ class ClosingActionRunner:
         replay: Callable[[uuid.UUID], Awaitable[Replayed[T] | None]] | None,
     ) -> tuple[T, CompletedRound | None]:
         now = self._clock()
-        if not await self._locks.lock_task(action.task_id, None, now):
+        if not await self._locks.hold_task(action.task_id):
             raise NotFoundError
         membership_id = await self._membership(action)
         if replay is not None:
