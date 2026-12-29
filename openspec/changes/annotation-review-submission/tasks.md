@@ -11,7 +11,7 @@
 |      | 6      | 關卡，不改功能                                                                                               | 群組 5 之後                 |
 | 前端 | 7      | `frontend/src/`（`api/generated/` 除外）、`frontend-routes.mdx`、`critical-coverage.json` 的前端清單         | 關卡 6.1 通過之後，依序     |
 |      | 8      | 關卡，不改功能                                                                                               | 群組 7 之後                 |
-| 前端 | 9      | `e2e/`、本 change 的 `style-map.json` 與 `ui-design.md` 的數值                                               | 關卡 8.1 通過之後           |
+| 前端 | 9      | `e2e/`、本 change 的 `style-map.json` 與 `ui-design.md` 的數值；9.5 由後端做，只改 `backend/tests/`          | 關卡 8.1 通過之後           |
 |      | 10     | 不改功能，只檢查                                                                                             | 全部完成後                  |
 
 一個 worktree，**同時只有一位**，照編號做。以路徑 `git add`，不用 `git stash`。每個 task 的檢查通過就提交一次。前端發現契約要改時停下來，由後端改完、提交，前端再接。
@@ -76,8 +76,8 @@
 - [ ] 7.1 後果與操作列：`RV/review-check.ts`；`AW/submission/action-row.tsx` 多收可以不給的後果提示與按鈕的字；`annotationWorkspace` 語言檔兩種語言，拿掉 #1228 的 N1、N2。先寫失敗的 `RV/review-check.test.ts`（讀 `backend/tests/contracts/review_outcome_cases.json` 跑全部案例，少一種形狀就失敗）、`RV/submit-consequence.test.tsx`：`[04-02-S190]` 到 `[04-02-S197]`、`[04-02-S199]`；「沒存下來時不說會自動存」（同一個檔案；#1228 在 `APP/annotation-workspace-page.review.test.tsx` 的那一則改掉過渡的句子）；`AW/submission/action-row.test.tsx` 加一則，既有的不改。`critical-coverage.json` 的前端清單加 `review-check.ts`。驗證：以上、`APP/annotation-workspace-page.review.test.tsx`、`src/lib/i18n`、「標記員沒有變」；暫時改掉一邊的規則會紅，不提交；「前端檢查」（D2；等 6.1） [@frontend-developer]
 - [ ] 7.2 送出：`RV/send-review.ts`、`RV/use-review-submit.ts`；`RV/use-decision-draft.ts` 送出時停掉、沒有成立時恢復；耗時用 `AW/submission/use-lead-time.ts`。先寫失敗的 `RV/send-review.test.ts`（ac 的錯誤表逐列、衝突而單位沒變時自動再送一次、送的是快照的記號、內容沒有出現在主控台）與 `APP/annotation-workspace-page.review-submit.test.tsx`：`[04-02-S174]`、`[04-02-S175]`（三種、兩種語言）、`[04-02-S176]`、`[04-02-S430]`（四種、兩種語言）、`[04-02-S32]`、「沒有收到回應時可以再按」、連按只送一次。驗證：以上、`RV/use-decision-draft.test.ts`、`AW/use-sample-shortcuts.test.tsx`、「標記員沒有變」；「前端檢查」（D9；等 7.1） [@frontend-developer]
 - [ ] 7.3 去向：成立之後改快取、換單位、回清單。先寫失敗的測試，放 `APP/annotation-workspace-page.review-submit.test.tsx`：`[04-02-S179]`、`[04-02-S181]`、`[04-02-S182]`（兩種說明）、`[04-02-S183]`、「結果回來時已經換到別的單位」、焦點與朗讀。`APP/annotation-workspace-shortcuts.ts` 審核員多一列「送出審核」，只在有用時列出；先在它的測試檔寫失敗的一則。驗證：以上、`src/app/annotation-list-page*.test.tsx`、`src/features/app-shell`、「標記員沒有變」；「前端檢查」（ui §寫入的結果；等 7.2） [@frontend-developer]
-- [ ] 7.4 定稿卡：`RV/final-card.tsx`、`remaining-units.tsx`、`result-rows.tsx`、`conflict-chain.tsx`，由 `RV/review-unit.tsx` 接上；`RV/review-status-track.tsx`、`review-flow-sheet.tsx` 收 `route`。剩餘 0 的標題與說明讀 `common` 現有的那一份。先寫失敗的 `RV/final-card.test.tsx`：`[04-02-S184]`、`[04-02-S186]`、`[04-02-S187]`（兩種、兩種語言）、`[04-02-S188]`、`[04-02-S189]`、`[04-02-S206]`、`[04-02-S233]`、`[04-02-S234]`、`[04-02-S339]`、`item` 是 `null` 時只寫輸出類型；`RV/review-status-track.test.tsx` 加「兩條走過的路」與不認得的值。驗證：以上、`RV/review-unit.test.tsx`；`node scripts/check-component-reuse.mjs`；「前端檢查」（D6；等 7.3） [@frontend-developer]
-- [ ] 7.5 自己送出的審核與修改：`RV/submitted-review-card.tsx`；`RV/review-card.tsx` 的起始值與決策可以從外面給；`RV/unsaved-reviews.ts` 收改到一半的內容。先寫失敗的 `RV/submitted-review-card.test.tsx`：`[04-02-S243]`、未填寫理由、只有「修正」寫修正值；`RV/review-unit.test.tsx`：`[04-02-S332]`（兩種）；`APP/annotation-workspace-page.review-change.test.tsx`：「帶出的是自己送出的」「取消什麼都不寫」「改到一半關閉頁籤會問」、沒有存草稿的請求、`A`、`B` 有作用。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：以上、`APP/annotation-workspace-page.review-unsaved.test.tsx`（不改）、「標記員沒有變」；`pnpm check:specs`；「前端檢查」（A6、A7；等 7.4） [@frontend-developer]
+- [ ] 7.4 定稿卡：`RV/final-card.tsx`、`remaining-units.tsx`、`result-rows.tsx`、`conflict-chain.tsx`，由 `RV/review-unit.tsx` 接上；`RV/review-status-track.tsx`、`review-flow-sheet.tsx` 收 `route`。剩餘 0 的標題與說明讀 `common` 現有的那一份。先寫失敗的 `RV/final-card.test.tsx`：`[04-02-S184]`、`[04-02-S186]`、`[04-02-S187]`（兩種、兩種語言）、`[04-02-S188]`、`[04-02-S189]`、`[04-02-S206]`、`[04-02-S233]`、`[04-02-S234]`、`[04-02-S339]`、`item` 是 `null` 時只寫輸出類型；`RV/review-status-track.test.tsx` 加「兩條走過的路」與不認得的值；`RV/review-flow-sheet.test.tsx`：`[04-02-S470]`（兩種語言；字照規格，加進 `annotationWorkspace` 語言檔）。驗證：以上、`RV/review-unit.test.tsx`；`node scripts/check-component-reuse.mjs`；「前端檢查」（D6；等 7.3） [@frontend-developer]
+- [ ] 7.5 自己送出的審核與修改：`RV/submitted-review-card.tsx`；`RV/review-card.tsx` 的起始值與決策可以從外面給；`RV/unsaved-reviews.ts` 收改到一半的內容。先寫失敗的 `RV/submitted-review-card.test.tsx`：`[04-02-S243]`、未填寫理由、只有「修正」寫修正值；`RV/review-unit.test.tsx`：`[04-02-S332]`（兩種）、`[04-02-S471]`（兩種、兩種語言；卡在說明下面，取代只有原答案的那一張，內容來自回應的 `review` 與 `answer`，沒有兩顆按鈕）；`APP/annotation-workspace-page.review-change.test.tsx`：「帶出的是自己送出的」「取消什麼都不寫」「改到一半關閉頁籤會問」、沒有存草稿的請求、`A`、`B` 有作用。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：以上、`APP/annotation-workspace-page.review-unsaved.test.tsx`（不改）、「標記員沒有變」；`pnpm check:specs`；「前端檢查」（A6、A7；等 7.4） [@frontend-developer]
 
 ## 8. 關卡：前端審查
 
@@ -85,19 +85,20 @@
 
 ## 9. E2E 與原型對照
 
-- [ ] 9.1 `e2e/shared/annotation-review.ts`（#1228 建）加「選決策並送出審核」「替一個回合送完全部審核」，都走畫面或真的端點。新增 `e2e/annotation/annotation-review-submission.spec.ts`：`[04-02-S178]`、`[04-02-S207]`、`[04-02-S388]`、`[04-02-S409]`（兩種、兩種語言）、`[04-02-S431]`（三種、兩種語言，兩個瀏覽器分頁）、試標最後一個單位送出後任務變成等待 IAA 確認。驗證：以自己的埠、`--repeat-each=3` 通過；`pnpm --filter e2e test:static`（等 8.1） [@frontend-developer]
-- [ ] 9.2 新增 `e2e/annotation/annotation-review-change.spec.ts`：`[04-02-S244]`、流程抽屜的路線、「三種寬度都送得完」（1024 另驗一次）、「只用鍵盤送出」；標記員在另一個瀏覽器看到鎖定。驗證：同 9.1（等 9.1） [@frontend-developer]
+- [ ] 9.1 `e2e/shared/annotation-review.ts`（#1228 建）加「選決策並送出審核」「替一個回合送完全部審核」，都走畫面或真的端點。新增 `e2e/annotation/annotation-review-submission.spec.ts`：`[04-02-S178]`、`[04-02-S207]`、`[04-02-S388]`、`[04-02-S409]`（兩種、兩種語言）、`[04-02-S431]`（三種、兩種語言，兩個瀏覽器分頁）、試標最後一個單位送出後任務變成等待 IAA 確認、「送出後清單的那一列跟著變」（回到清單：審核狀態、動作、最後動作與累計耗時、篩選與筆數）。把 `reviewUnit` 換成真的送出，`annotation-review-list-layout.spec.ts`、`annotation-review-unit.spec.ts`、`annotation-answer-lock.spec.ts` 重跑、斷言不改；沒有人用之後拿掉 `e2e/shared/task_db.py` 的 `review-unit` 指令。驗證：以自己的埠、`--repeat-each=3` 通過；`pnpm --filter e2e test:static`（等 8.1） [@frontend-developer]
+- [ ] 9.2 新增 `e2e/annotation/annotation-review-change.spec.ts`：`[04-02-S244]`、流程抽屜的路線、離冊的人看到的那一張卡、「三種寬度都送得完」（1024 另驗一次）、「只用鍵盤送出」；標記員在另一個瀏覽器看到鎖定。驗證：同 9.1（等 9.1） [@frontend-developer]
 - [ ] 9.3 `e2e/task-management/single-annotator.spec.ts`：試標回合改由他真的送出審核結束，拿掉 `finishRound` 與它的說明；正式標記的部分接著審完，按「標記完成」，**沒有確認視窗**，任務是已完成：`[03-03-S455]`（(3)）。其他用 `finishRound` 準備畫面的檔案不動（A4）。驗證：該檔 `--repeat-each=3`；`git grep -c 'finishRound(' e2e/task-management/single-annotator.spec.ts` 是 0（Q1；等 9.2） [@frontend-developer]
-- [ ] 9.4 校正 `style-map.json` 的前端 selector、網址與步驟，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-review-submission/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文。驗證：結束碼 0，回報輸出（等 9.3） [@frontend-developer]
+- [ ] 9.4 校正 `style-map.json` 的前端 selector、網址與步驟，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-review-submission/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文；S470、S471 兩個畫面和 #1491 的原型對一次。驗證：結束碼 0，回報輸出（等 9.3） [@frontend-developer]
+- [ ] 9.5 清單的後端測試換成真的送出（從 #1478 移交，只改 `backend/tests/`）：`IT/test_review_list*.py` 與 `BT/support/review_world.py` 以 `review_unit` 準備的爭議中與已定稿，改用 `BT/support/review_sending.py` 的 `really_review`；量大的、較早的一輪，與要仲裁才定稿的（留給 #1350）照舊用準備的。`IT/test_review_list_activity.py` 先加一則：真的送出前後，那一列的審核狀態、最後動作與累計耗時、篩選與筆數。驗證：這些檔案兩輪，既有的斷言不改；「後端檢查」（等 9.4） [@backend-developer]
 
 ## 10. 最後核對
 
 - [ ] 10.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,03-03,06-01,06-02`、`pnpm exec openspec validate annotation-review-submission --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外：`04-annotation`、`03-task-management`、`06-admin`）、`design/prototype/`、`design/system/tokens/`。群組 9 的改動交主 session 以 `codex exec` 看過 [@backend-developer]
 - [ ] 10.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
 
-## 52 條的主責測試
+## 54 條的主責測試
 
-46 條加重跑的 6 條（＊）。沒有寫規格編號的是 04-02；△ 是只驗一部分的 4 條，接手見 `clarification.md`。
+48 條加重跑的 6 條（＊）。沒有寫規格編號的是 04-02；△ 是只驗一部分的 4 條，接手見 `clarification.md`。
 
 | 在哪裡驗 | task | 檔案                                                        | 編號                                      | 條數 |
 | :------- | :--- | :---------------------------------------------------------- | :---------------------------------------- | ---: |
@@ -113,8 +114,9 @@
 | 前端     | 7.2  | `APP/annotation-workspace-page.review-submit.test.tsx`      | S32、S174、S175、S176、S430               |    5 |
 | 前端     | 7.3  | 同上                                                        | S179、S181、S182、S183                    |    4 |
 | 前端     | 7.4  | `RV/final-card.test.tsx`                                    | S184、S186–S189、S206＊、S233、S234、S339 |    9 |
-| 前端     | 7.5  | `RV/submitted-review-card.test.tsx`、`review-unit.test.tsx` | S243、S332＊                              |    2 |
+| 前端     | 7.4  | `RV/review-flow-sheet.test.tsx`                             | S470                                      |    1 |
+| 前端     | 7.5  | `RV/submitted-review-card.test.tsx`、`review-unit.test.tsx` | S243、S332＊、S471                        |    3 |
 | E2E      | 9.1  | `e2e/annotation/annotation-review-submission.spec.ts`       | S178、S207、S388、S409、S431              |    5 |
 | E2E      | 9.2  | `e2e/annotation/annotation-review-change.spec.ts`           | S244                                      |    1 |
 | E2E      | 9.3  | `e2e/task-management/single-annotator.spec.ts`              | 03-03-S455＊△                             |    1 |
-| 合計     |      |                                                             |                                           |   52 |
+| 合計     |      |                                                             |                                           |   54 |
