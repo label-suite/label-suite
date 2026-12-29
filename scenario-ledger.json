@@ -2456,12 +2456,6 @@
       "note": "The annotation-submission change (#1317) verifies that the relations take over the bypass and the reason of the entities, stored and in the event (test_annotation_writes.py); reading the reasons in the history tab goes to #1351."
     },
     {
-      "id": "04-02-S329",
-      "status": "moved",
-      "issue": 1319,
-      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started, with prepared reviews."
-    },
-    {
       "id": "04-02-S332",
       "status": "partial",
       "issue": 1229,
@@ -3270,34 +3264,16 @@
       "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #740 clears the name from the notices; the rest of the row is verified."
     },
     {
-      "id": "04-02-S150",
-      "status": "moved",
-      "issue": 1319,
-      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
-    },
-    {
       "id": "04-02-S396",
       "status": "partial",
       "issue": 1351,
       "note": "The annotation-submission change (#1317) verifies the changed answer, its time and the progress (test_annotation_writes.py, annotation-workspace-page.results.test.tsx); the history tab goes to #1351, and that the review unit and its reviewer stay the same is verified here as well (test_annotation_writes.py, #1327)."
     },
     {
-      "id": "04-02-S402",
-      "status": "moved",
-      "issue": 1319,
-      "note": "Added by a spec change (#1321); no test yet. #1319 builds the read-only answer of a round that has ended."
-    },
-    {
       "id": "04-02-S409",
       "status": "moved",
       "issue": 1229,
       "note": "Rewritten by a spec change (#1340); no test yet. #1229 builds submitting a review."
-    },
-    {
-      "id": "04-02-S411",
-      "status": "moved",
-      "issue": 1319,
-      "note": "Added by a spec change (#1321); no test yet. #1319 builds the lock of an answer once its review has started."
     },
     {
       "id": "03-03-S419",
@@ -3340,12 +3316,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Rewritten by a spec change (#1326); no test yet. #1229 builds the card of a finalized unit."
-    },
-    {
-      "id": "04-02-S152",
-      "status": "moved",
-      "issue": 1319,
-      "note": "Rewritten by a spec change (#1326); no test yet. #1319 locks an answer once its review has started."
     },
     {
       "id": "03-03-S421",
@@ -3564,12 +3534,6 @@
       "note": "#1414 verifies (1) to (4) in the browser (next-step-links.spec.ts); (5), the link to the progress tab, waits for #1258, which opens the tab."
     },
     {
-      "id": "04-02-S148",
-      "status": "moved",
-      "issue": 1319,
-      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
-    },
-    {
       "id": "04-02-S175",
       "status": "moved",
       "issue": 1229,
@@ -3598,12 +3562,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Moved from #781 by its split (#1352); no test yet. #1229 builds changing one's own review."
-    },
-    {
-      "id": "04-02-S154",
-      "status": "moved",
-      "issue": 1319,
-      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
     },
     {
       "id": "04-01-S02",

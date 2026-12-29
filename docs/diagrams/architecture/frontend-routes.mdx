@@ -339,7 +339,7 @@ frontend/
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-28 | 審核中與已定稿的鎖定已落地並依實作校正：§路由 的標記工作區列寫上鎖定提示、快捷鍵的說明與開著時才被鎖住；§頁面與功能元件 的 `AnnotationWorkspacePage` 列加 `LockNotice` 與 `answer-lock`（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是審核送出之後作答不能再改，畫面要說明原因 | 不能再改的原因只有回合已經結束與兼任 | [#1319](https://github.com/label-suite/label-suite/issues/1319)、`openspec/changes/annotation-answer-lock/` |
+| 2026-12-28 | 審核中與已定稿的鎖定已落地並依實作校正：§路由 的標記工作區列寫上鎖定提示、快捷鍵的說明與開著時才被鎖住；§頁面與功能元件 的 `AnnotationWorkspacePage` 列加 `LockNotice` 與 `answer-lock`（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是審核送出之後作答不能再改，畫面要說明原因 | 不能再改的原因只有回合已經結束與兼任 | [#1319](https://github.com/label-suite/label-suite/issues/1319)、`openspec/changes/archive/2026-12-29-annotation-answer-lock/` |
 | 2026-12-28 | 標記工作區的審核員那一側已落地並依實作校正：§路由 的標記工作區列寫上審核員看到的三欄、決策草稿與關頁籤；§頁面與功能元件 的 `AnnotationWorkspacePage` 列換上實際的元件、hook 與五個端點（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是畫面已經落地 | 規劃中的描述；審核員打開工作區會被帶回清單 | [#1228](https://github.com/label-suite/label-suite/issues/1228)、`openspec/changes/annotation-review-unit/` |
 | 2026-12-28 | 規劃標記工作區的審核員那一側：§路由 的標記工作區列加審核單位的網址、標題與快捷鍵；§頁面與功能元件 的 `AnnotationWorkspacePage` 列加 `review/`（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是審核員與標記員的讀取和寫入不同，各有自己的 hook，零件共用；規劃，待實作後依程式校正 | 審核員打開工作區會被帶回清單 | [#1228](https://github.com/label-suite/label-suite/issues/1228)、`openspec/changes/annotation-review-unit/` |
 | 2026-12-28 | 任務詳情的成員清單套用共用的排序，已落地並依實作校正：§路由 的任務詳情列寫上可排序的四欄、手機的排序按鈕、網址的 `mm_sort` 與讀取失敗時的焦點；§頁面與功能元件 的 `TaskDetailPage` 列加 `MemberListSorting`；換排序失敗的焦點移到 `lib/use-sort-focus`，使用者管理改用它（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)）；理由是兩張清單什麼時候該移焦點要是同一套判斷 | 成員清單的順序固定；`useSortFocus` 在使用者管理裡 | [#1373](https://github.com/label-suite/label-suite/issues/1373)、`openspec/changes/member-list-sorting/` |
