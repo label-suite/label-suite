@@ -184,12 +184,13 @@ DECIDED: dict[str, dict[str, Any]] = {
 }
 OTHER = {ONE: label("negative"), TWO: MARKS}
 SHOWN = {"accept": "accepted", "modify": "modified", "bypass": "bypassed"}
+CHANGED = "accept, another answer"
 
 
 def _decided(outputs: tuple[str, ...], mix: tuple[str, ...]) -> dict[str, dict[str, Any]]:
-    """Return what a reviewer sends for each output type, another answer with a correction."""
+    """Return what a reviewer sends for each output type, another answer where it is changed."""
     return {
-        key: DECIDED[decision] | (OTHER[key] if decision == "modify" else {})
+        key: DECIDED.get(decision, {}) | (OTHER[key] if decision in ("modify", CHANGED) else {})
         for key, decision in zip(outputs, mix, strict=True)
     }
 
@@ -198,12 +199,13 @@ def _decided(outputs: tuple[str, ...], mix: tuple[str, ...]) -> dict[str, dict[s
 async def test_the_last_action_of_a_mixed_review_is_what_led_to_the_dispute(
     client: httpx.AsyncClient, account_db: AsyncSession, outputs: tuple[str, ...]
 ) -> None:
-    """處理狀況 of a review with several output types, every mix in both orders of the settings.
+    """[04-01-S242] 一次審核有好幾種決策時的最後動作: every mix in both orders of the settings.
 
     One submission writes an event per output type at the same time and the last one written counts
-    (spec 04-01 §處理狀況 第 52 條), so none of a unit in dispute may say that it was accepted.
+    (spec 04-01 §處理狀況 第 52 條), so a unit in dispute says that it was accepted only when every
+    output type was, and the dispute comes from an answer that was changed all the same.
     """
-    mixes = [*product(DECIDED, repeat=2)]
+    mixes = [*product((*DECIDED, CHANGED), repeat=2)]
     # One more slot keeps the round open.
     floor, jia = await desk(client, account_db, outputs=outputs, slots=len(mixes) + 1)
     for unit, mix in zip(floor.slots, mixes, strict=False):
@@ -212,8 +214,8 @@ async def test_the_last_action_of_a_mixed_review_is_what_led_to_the_dispute(
     rows = (await listed(jia.who))["items"]
 
     for row, mix in zip(rows, mixes, strict=False):
-        leading = [each for each in mix if each != "accept"] or ["accept"]
-        state = "finalized" if leading == ["accept"] else "disputed"
+        leading = [each for each in mix if each in ("modify", "bypass")] or ["accept"]
+        state = "finalized" if mix == ("accept", "accept") else "disputed"
         assert (row["state"], row["lastAction"]) == (state, SHOWN[leading[-1]]), mix
     assert (rows[-1]["state"], rows[-1]["lastAction"]) == ("pending", "submitted")
 

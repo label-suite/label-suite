@@ -4131,12 +4131,6 @@
       "note": "Added by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
     },
     {
-      "id": "04-01-S242",
-      "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1519). #1229 builds it and verifies every mix in test_review_list_activity.py, which does not name the scenario yet."
-    },
-    {
       "id": "04-02-S484",
       "status": "moved",
       "issue": 1351,

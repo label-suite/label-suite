@@ -521,7 +521,7 @@ describe("送出之後", () => {
     expect(within(card(0)).queryAllByRole("button", { pressed: true })).toHaveLength(1);
   });
 
-  it("the next one may stand before this one, and need not be in the loaded rows", async () => {
+  it("[04-02-S180] 前進可以往前: the next one stands before this one, and need not be in the loaded rows", async () => {
     backend = reviewBackend(120, 1);
     for (const unit of backend.units)
       if (unit.n !== 2 && unit.n !== 119)

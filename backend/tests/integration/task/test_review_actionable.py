@@ -181,7 +181,7 @@ DISPUTE = {ONE: {**label("negative"), "decision": "modify", "reason": "one"}}
 
 
 async def test_going_on_can_lead_back(client: httpx.AsyncClient, account_db: AsyncSession) -> None:
-    """[04-02-S180] 前進可以往前: from the fifth item to the second, with its annotator."""
+    """前進可以往前: from the fifth item to the second, with its annotator."""
     db = account_db
     floor, jia = await desk(client, db, slots=9, annotators=2)
     for number, slot in enumerate(floor.slots, start=1):

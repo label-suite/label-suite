@@ -318,7 +318,7 @@ test("試標最後一個單位送出後任務等待 IAA 確認: not before, and 
   await expect(nextStep(leader).getByRole("button", { name: "開始正式標記" })).toBeEnabled();
 });
 
-test("[04-01-S242] 送出後清單的那一列跟著變: the state, the button, what was done last, the time, the filter", async ({
+test("送出後清單的那一列跟著變: the state, the button, what was done last, the time, the filter", async ({
   browser,
   page: leader,
 }) => {
