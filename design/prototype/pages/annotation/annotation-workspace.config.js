@@ -2951,9 +2951,8 @@
     return trail.sort(function (a, b) { return String(a.event.at).localeCompare(String(b.event.at)); });
   }
 
-  /* 讓單位定稿的那一次，另起一塊寫出一起不列入的關係，字和衝突歷程相同（§操作紀錄裡的每一筆事件 第 10 條）；它不屬於
-     哪一項的裁定，所以不接在事件裡，也不是另一種動作。那是答案內容，標記員看不到（§歷程的分層遮蔽 第 2 條），
-     他在試標的那一份寫在標記清單的回饋裡。 */
+  /* 讓單位定稿的那一筆事件，摘要後面每一筆一起不列入的關係多一列，字和衝突歷程相同（§操作紀錄裡的每一筆事件
+     第 10 條）。那是答案內容，標記員看不到（§歷程的分層遮蔽 第 2 條），他在試標的那一份寫在標記清單的回饋裡。 */
   function addLeftRelations(entries, annotatorId) {
     if (currentRole === 'annotator') return;
     var data = window.LabelSuiteAnnotationWorkspaceData;
@@ -2995,20 +2994,6 @@
     events.slice().reverse().forEach(function (event, reversedIdx) {
       var entry = trail[events.length - 1 - reversedIdx];
       var answer = entry.answer;
-      var leftRelations = entry.leftRelations;
-      if (leftRelations.length) {
-        var left = document.createElement('div');
-        left.className = 'history-item';
-        left.setAttribute('data-testid', 'ws-history-left-relations');
-        leftRelations.forEach(function (text) {
-          var line = document.createElement('div');
-          line.className = 'history-summary';
-          line.setAttribute('data-testid', 'ws-history-left-relation');
-          line.textContent = text;
-          left.appendChild(line);
-        });
-        list.appendChild(left);
-      }
       var card = document.createElement('div');
       card.className = 'history-item';
       var header = document.createElement('div');
@@ -3052,6 +3037,13 @@
         summary.textContent = visibleSummary;
         card.appendChild(summary);
       }
+      entry.leftRelations.forEach(function (text) {
+        var left = document.createElement('div');
+        left.className = 'history-summary';
+        left.setAttribute('data-testid', 'ws-history-left-relation');
+        left.textContent = text;
+        card.appendChild(left);
+      });
       if (answer) card.appendChild(answer);
       /* FR-088 visibility: the annotator must never see a duration. Seeing
          a running score changes how people answer, and this number is meant
