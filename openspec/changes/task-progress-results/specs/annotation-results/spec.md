@@ -42,7 +42,7 @@
 
 標記值與分布 SHALL 依輸出類型登錄的呈現方式：標籤列名稱與次數，階層標籤寫完整路徑；評分寫各維度的值；範圍寫類型與文字；關係一筆一行；自由文字寫原文、沒有分布。維度與標籤的名稱、個數與順序取自這一輪凍結的設定。勾了「無法判定」的寫「無法判定 (Bypass)」（`Unable to determine (Bypass)`），和標記工作區、標記清單同一種寫法，另外計數，不進平均與標準差。畫面與平台 MUST NOT 依輸出類型的名稱分支。答案不截斷，一律當純文字。
 
-來源：規格 03-03 §標記結果 第 14、15、17、19、29 條；Ready gate G5；Hard Rule 5；Scenario 03-03-S304、S155。
+來源：規格 03-03 §標記結果 第 14、15、17、19、29、44 條、Q140；Ready gate G5；Hard Rule 5；Scenario 03-03-S304、S155。
 
 #### Scenario: 關係型保留原始字串
 
@@ -59,10 +59,15 @@
 - **WHEN** 測試以平台沒有的輸出類型 `probe_output` 依序登錄成五種呈現方式，各提交一份
 - **THEN** 每一種都畫得出標記值與它的分布，不必改讀取、統計或畫面的程式
 
+#### Scenario: 無法判定的作答和其他頁同一個字
+
+- **WHEN** 任務是單一標籤，三位標記員送出：一位標了「正面」，兩位標了無法判定；展開那個樣本，介面語言分中文與英文
+- **THEN** 那兩位的標記值是 `無法判定 (Bypass)`（`Unable to determine (Bypass)`）；標記分布統計是 `無法判定 (Bypass)×2`（`Unable to determine (Bypass)×2`），另有「正面×1」
+
 #### Scenario: 有人選了無法判定
 
 - **WHEN** 三位標記員的評分是 4、6 與「無法判定」
-- **THEN** 平均是 5，分布另外寫「無法判定 (Bypass) ×1」；那一份的標記值是「無法判定 (Bypass)」，沒有著色，回應裡沒有他寫的理由；英文是 `Unable to determine (Bypass) ×1` 與 `Unable to determine (Bypass)`
+- **THEN** 平均是 5，分布另外寫「無法判定 (Bypass)×1」；那一份的標記值是「無法判定 (Bypass)」，沒有著色，回應裡沒有他寫的理由；英文是 `Unable to determine (Bypass)×1` 與 `Unable to determine (Bypass)`
 
 #### Scenario: 答案裡有標記語法
 
