@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authz import AccessGrant
 from app.core.db import get_db, read_snapshot
 from app.modules.task.agreement_targets import effective_targets
+from app.modules.task.item_summary import RunItem
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import (
     AnnotationTaskRepository,
@@ -33,7 +34,12 @@ from app.modules.task.repository import (
     TrialRoundRepository,
     UnitStateCounts,
 )
-from app.modules.task.repository.unsubmitted_items import ItemCounts, UnsubmittedItemRepository
+from app.modules.task.repository.search_texts import SearchTextRepository
+from app.modules.task.repository.unsubmitted_items import (
+    ItemCounts,
+    UnsubmittedItem,
+    UnsubmittedItemRepository,
+)
 from app.modules.task.review_summary_rules import (
     SummaryAgreement,
     coverage_rate,
@@ -45,6 +51,7 @@ from app.modules.task.schemas.review_summary import (
     ReviewQuickEntryData,
     ReviewSummaryAgreementData,
     ReviewSummaryData,
+    UnsubmittedItemData,
     UnsubmittedItemPageData,
 )
 from app.modules.task.service.annotation_tasks import (
@@ -52,6 +59,8 @@ from app.modules.task.service.annotation_tasks import (
     shown_round,
     stage_now,
 )
+from app.modules.task.service.item_search import shows_ids
+from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.review_progress import require_every_unit
 from app.modules.task.work_states import RunType
 
@@ -182,6 +191,8 @@ class ReviewSummaryService:
         self._tasks = AnnotationTaskRepository(db)
         self._summaries = ReviewSummaryReader(db, catalog=catalog)
         self._items = UnsubmittedItemRepository(db)
+        self._prepared = SearchTextRepository(db)
+        self._texts = ItemTextReader(db)
 
     async def summary(self, grant: AccessGrant, run_type: RunType) -> ReviewSummaryData:
         """Return how far the reviews of a stage are, whoever does them.
@@ -222,11 +233,44 @@ class ReviewSummaryService:
     async def unsubmitted(
         self, grant: AccessGrant, run_type: RunType, limit: int, offset: int
     ) -> UnsubmittedItemPageData:
-        """Return one page of the items of a stage nobody has submitted yet."""
+        """Return one page of the items of a stage nobody has submitted yet, in list order.
+
+        They are named as the list names its rows. That a submission lacks its unit is not looked
+        for: the summary has failed then, and nobody shows this without it.
+
+        Args:
+            grant: The grant of a reviewer.
+            run_type: The stage; without a run there are none.
+            limit: The page size, at most 100.
+            offset: How many of them to skip; past the end the page is empty.
+
+        Raises:
+            NotFoundError: The task or the role cannot be seen any more.
+            ValueError: The grant names no task or no acting role.
+            Exception: Whatever a read raises, unchanged.
+        """
+        found: Sequence[UnsubmittedItem] = ()
+        labels: Mapping[uuid.UUID, str] = {}
         async with read_snapshot(self._db):
             row = await find_granted_task(self._tasks, grant)
+            run_id = row.run_id(run_type)
+            total = (await self._item_counts(run_id)).unsubmitted
+            if run_id is not None and offset < total:
+                found = await self._items.page(run_id, limit, offset)
+                named = await shows_ids(
+                    self._prepared, row.config_version_id, [each.slot_id for each in found]
+                )
+                items = [RunItem(each.item_id, each.position) for each in found]
+                labels = await self._texts.labels(items, named=named)
         return UnsubmittedItemPageData(
-            items=[], total=0, limit=limit, offset=offset, run_id=row.run_id(run_type)
+            items=[
+                UnsubmittedItemData(dataset_item_id=each.item_id, sample_id=labels[each.item_id])
+                for each in found
+            ],
+            total=total,
+            limit=limit,
+            offset=offset,
+            run_id=run_id,
         )
 
     async def next_unit(self, grant: AccessGrant, _run_type: RunType) -> ReviewQuickEntryData:
