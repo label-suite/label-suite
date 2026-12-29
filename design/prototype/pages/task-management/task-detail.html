@@ -10930,32 +10930,42 @@ function interpolate(template, payload) {
     return names;
   }, {});
 
-  /* 成員進度表的審核員（#1258 D10，#1499）：只算選中的這一回合，單位是審核單位（一位標記員送出的一筆）。
-     審過的算審核的那個人，還沒審的照規格 04-02 §審核指派 分給可以分派的人。沒有單位時是 0；
-     已停用或已移除的人審過才列。審核速度與最後送出時間都還算不出來。 */
-  function getReviewerProgress(submitted, runType) {
+  /* 這一回合每一個審核單位歸誰（規格 04-02 §審核指派）。和成員管理、標記工作區用同一份派法與同一份名單：
+     審過的恆歸審的那個人、不佔輪次（第 3、9 條），試標同一筆的其他單位跟著他（第 10 條）；
+     已停用或已移除的人手上待審的，另外交給還可以分派的人（第 7 條）。沒有人可以分派的不在裡面。 */
+  function getReviewUnitOwners(submitted, runType) {
     var wsData = window.LabelSuiteAnnotationWorkspaceData;
     var activeIds = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
-    var counts = {};
-    function countOf(id) { return counts[id] = counts[id] || { completed: 0, pending: 0 }; }
-    activeIds.forEach(countOf);
-
+    var arbiterIds = wsData.taskArbiterRoster(TASK_DATA.taskId);
     var reviewedBy = {};
+    function keyOf(unit) { return unit.sample_id + '\u0000' + unit.annotator_id; }
+    function deal(units, reviewerIds, sticky) {
+      return wsData.getReviewAssignments(runType, units, wsData.reviewAssignmentRoster(reviewerIds, arbiterIds), sticky);
+    }
     var units = submitted.map(function(item) {
       var unit = { sample_id: item.sample.sampleId, annotator_id: item.annotation.annotator };
       var review = (item.annotation.reviews || [])[0];
-      if (review) reviewedBy[unit.sample_id + '\u0000' + unit.annotator_id] = DEMO_REVIEWER_IDS[review.reviewer] || review.reviewer;
+      if (review) reviewedBy[keyOf(unit)] = DEMO_REVIEWER_IDS[review.reviewer] || review.reviewer;
       return unit;
     });
-    var kept = {}; /* 試標一筆樣本都歸同一位；離開的人留下的待審不再歸他 */
-    Object.keys(reviewedBy).forEach(function(key) {
-      if (activeIds.indexOf(reviewedBy[key]) !== -1) kept[key] = reviewedBy[key];
-      countOf(reviewedBy[key]).completed += 1;
+    var owned = [], left = [];
+    deal(units, TASK_DATA.reviewerIds, reviewedBy).forEach(function(unit) {
+      var reviewer = reviewedBy[keyOf(unit)];
+      if (reviewer) owned.push(Object.assign(unit, { reviewer_id: reviewer, reviewed: true }));
+      else if (activeIds.indexOf(unit.reviewer_id) !== -1) owned.push(unit);
+      else left.push(unit);
     });
-    wsData.getReviewAssignments(
-      runType, units, wsData.reviewAssignmentRoster(activeIds, getEffectiveArbiterIds(TASK_DATA.arbiterIds)), kept
-    ).forEach(function(unit) {
-      if (!reviewedBy[unit.sample_id + '\u0000' + unit.annotator_id]) countOf(unit.reviewer_id).pending += 1;
+    return owned.concat(deal(left, activeIds));
+  }
+
+  /* 成員進度表的審核員（#1258 D10，#1499）：只算選中的這一回合，單位是審核單位（一位標記員送出的一筆）。
+     沒有單位時是 0；已停用或已移除的人審過才列。審核速度與最後送出時間都還算不出來。 */
+  function getReviewerProgress(submitted, runType) {
+    var counts = {};
+    function countOf(id) { return counts[id] = counts[id] || { completed: 0, pending: 0 }; }
+    getEffectiveReviewerIds(TASK_DATA.reviewerIds).forEach(countOf);
+    getReviewUnitOwners(submitted, runType).forEach(function(unit) {
+      countOf(unit.reviewer_id)[unit.reviewed ? 'completed' : 'pending'] += 1;
     });
     return Object.keys(counts).map(function(id) {
       return { name: REVIEWER_NAMES[id] || reviewerDisplayName(id), role: 'reviewer', reviewerId: id,
