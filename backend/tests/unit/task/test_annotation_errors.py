@@ -1,5 +1,6 @@
 """The refusals of a write of an answer (annotation-submission and annotation-answer-lock
-api-contract §錯誤) and of a review (annotation-review-unit api-contract §錯誤)."""
+api-contract §錯誤) and of a review (annotation-review-unit and annotation-review-submission
+api-contract §錯誤)."""
 
 import typing
 
@@ -16,8 +17,11 @@ from app.modules.task.errors import (
     AnnotationRoundClosedError,
     AnnotationSubmissionFinalError,
     AnnotationVersionConflictError,
+    ReviewAnswerChangedError,
     ReviewDraftConflictError,
+    ReviewInvalidError,
     ReviewOwnItemPendingError,
+    ReviewSubmissionConflictError,
     ReviewUnitNotReviewableError,
 )
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES, answer_error_details
@@ -111,6 +115,31 @@ CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
         "這個單位在其他分頁已有較新的決策，這次沒有存下來。請重新載入。",
         "This unit has newer decisions from another tab, so nothing was saved this time. "
         "Please reload.",
+    ),
+    (
+        ReviewInvalidError,
+        400,
+        "REVIEW_INVALID",
+        "task.review_invalid",
+        "有輸出類型的決策或答案還沒完成，這次沒有送出。",
+        "Some decisions or answers are not complete, so your review was not submitted.",
+    ),
+    (
+        ReviewAnswerChangedError,
+        409,
+        "REVIEW_ANSWER_CHANGED",
+        "task.review_answer_changed",
+        "標記員剛才改了答案，這次沒有送出。請重新載入，看過新的答案再決定。",
+        "The annotator has just changed this answer, so your review was not submitted. "
+        "Reload and read the new answer before you decide.",
+    ),
+    (
+        ReviewSubmissionConflictError,
+        409,
+        "REVIEW_SUBMISSION_CONFLICT",
+        "task.review_submission_conflict",
+        "這個單位剛才有變動，這次沒有寫入。請重新載入。",
+        "This unit has just changed, so nothing was saved this time. Please reload.",
     ),
 ]
 """Every error with its status, code, message key and message in both languages."""

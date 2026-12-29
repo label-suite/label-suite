@@ -273,6 +273,10 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
         outputs: isReviewable ? outputs : outputs.map((each) => ({ ...each, answerMark: null })),
       },
       entities: isReviewable ? backend.entities : [],
+      reviewRevision: null,
+      review: null,
+      route: null,
+      finalCard: null,
       draft: isReviewable
         ? {
             revision: revisionOf(unit),

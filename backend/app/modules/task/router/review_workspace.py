@@ -1,11 +1,12 @@
 """A reviewer's side of the annotation workspace (spec 04-02; annotation-review-unit).
 
 ``getReviewWorkspace``, ``listReviewWorkspaceUnits``, ``getReviewWorkspaceUnit``,
-``updateReviewDraft`` and ``getReviewGuidelineFile`` go through ``ReviewGrant``, which lets in the
-reviewers of a published task alone and comes before any parameter is validated. No parameter says
-who the reviewer is or which round it is. The unit, the group and the place of a file are taken as
-text, so that a malformed one is the same not found as one that does not exist. The body of a save
-is read within its limit only after the grant. A file is an exception to the envelope.
+``updateReviewDraft``, ``updateReviewSubmission`` and ``getReviewGuidelineFile`` go through
+``ReviewGrant``, which lets in the reviewers of a published task alone and comes before any
+parameter is validated. No parameter says who the reviewer is or which round it is. The unit, the
+group and the place of a file are taken as text, so that a malformed one is the same not found as
+one that does not exist. The body of a write is read within its limit only after the grant. A file
+is an exception to the envelope.
 """
 
 from typing import Annotated
@@ -41,6 +42,11 @@ from app.modules.task.router.guideline_files import (
     file_place,
     guideline_version,
 )
+from app.modules.task.schemas import ANNOTATION_REQUEST_MAX_BYTES
+from app.modules.task.schemas.review_submission import (
+    ReviewSubmissionData,
+    ReviewSubmissionRequest,
+)
 from app.modules.task.schemas.review_workspace import (
     REVIEW_DRAFT_REQUEST_MAX_BYTES,
     ReviewDraftRequest,
@@ -60,16 +66,21 @@ from app.modules.task.service import (
 )
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES
 from app.modules.task.service.review_drafts import DecisionsError
+from app.modules.task.service.review_submission import (
+    ReviewSubmissionService,
+    get_review_submission_service,
+)
 
 __all__ = ["REQUEST_MODELS", "router"]
 
 router = APIRouter()
 
-REQUEST_MODELS: tuple[type[RequestModel], ...] = (ReviewDraftRequest,)
+REQUEST_MODELS: tuple[type[RequestModel], ...] = (ReviewDraftRequest, ReviewSubmissionRequest)
 """The request models the routes read themselves; registered as OpenAPI components."""
 
 Workspace = Annotated[ReviewWorkspaceService, Depends(get_review_workspace_service)]
 Drafts = Annotated[ReviewDraftService, Depends(get_review_draft_service)]
+Submissions = Annotated[ReviewSubmissionService, Depends(get_review_submission_service)]
 Guideline = Annotated[ReviewGuidelineService, Depends(get_review_guideline_service)]
 UnitId = Annotated[str, Path(alias="unitId", description="The review unit's ID.")]
 
@@ -204,6 +215,42 @@ async def update_review_draft(
                 for place, code in error.problems
             ]
         ) from None
+    no_store(response, by_language=False)
+    return ok(data, request)
+
+
+@router.put(
+    f"{_TASK}/review-workspace-units/{{unitId}}/review-submission",
+    openapi_extra=json_body_schema(ReviewSubmissionRequest),
+    responses={**_PRIVATE, **_refusals(400, 404, 409, 413, 422)},
+)
+async def update_review_submission(
+    request: Request,
+    response: Response,
+    _task_id: TaskId,
+    _acting_role: ReviewerRolePath,
+    unit_id: UnitId,
+    grant: ReviewGrant,
+    service: Submissions,
+    run_type: RunTypeQuery,
+) -> ApiResponse[ReviewSubmissionData]:
+    """Send the caller's whole review of a unit, or change the one sent before.
+
+    When everything is accepted and no answer was changed the unit is settled, otherwise it is in
+    dispute; the platform compares the answers itself. Everything that is missing or does not fit
+    is reported at once. The same review again changes nothing. A review of an answer the
+    annotator has changed since, and one from a window that has not seen the last review, are
+    refused. A unit the caller cannot review now, or whose item the caller still has to annotate,
+    is refused before anything else is told of it. The result names the caller's next unit. A unit
+    that is not in this stage and a task that cannot be seen are both reported as not found.
+    """
+    body = await read_json_body(
+        request,
+        ReviewSubmissionRequest,
+        limit=ANNOTATION_REQUEST_MAX_BYTES,
+        too_large=AnnotationRequestTooLargeError,
+    )
+    data = await service.submit(grant, run_type, unit_id, body)
     no_store(response, by_language=False)
     return ok(data, request)
 

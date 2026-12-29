@@ -42,6 +42,7 @@ from tests.support.agreement import sampling_body
 from tests.support.browser import Browser
 from tests.support.lifecycle import RETRY, closure
 from tests.support.publications import FIRST_ROUND, end_round
+from tests.support.review_workspace import review_body, reviewed
 from tests.support.task_create import form_parts, payload
 from tests.support.task_create_dataset import canary_request, dataset_fields, dataset_parts
 from tests.support.task_settings import guideline_fields, read_detail
@@ -125,6 +126,7 @@ PATHS: Mapping[str, Mapping[str, str]] = {
     "listReviewWorkspaceUnits": _AS_REVIEWER,
     "getReviewWorkspaceUnit": _AS_REVIEWER,
     "updateReviewDraft": _AS_REVIEWER,
+    "updateReviewSubmission": _AS_REVIEWER,
     "getReviewGuidelineFile": _AS_REVIEWER,
     "listReviewUnits": _AS_REVIEWER,
     "getReviewItem": _AS_REVIEWER,
@@ -308,6 +310,12 @@ async def _decisions(_target: Target) -> Request:
     }
 
 
+async def _review(_target: Target) -> Request:
+    """Send a review of an answer nobody submitted, so that nobody's review is written."""
+    sent = reviewed(chosen="modify", reason="CANARY")
+    return {"params": {"runType": "dry_run"}, "json": review_body([sent])}
+
+
 _token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
 _google = _json(code="not-a-code", state="not-a-state")
 
@@ -383,6 +391,7 @@ CALLS: Mapping[str, Build] = {
     "updateAnnotationGuidelineConfirmation": _confirmation,
     # A reviewer's decisions, once somebody has submitted something.
     "updateReviewDraft": _decisions,
+    "updateReviewSubmission": _review,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),

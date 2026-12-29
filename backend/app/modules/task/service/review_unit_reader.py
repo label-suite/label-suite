@@ -199,6 +199,10 @@ class ReviewUnitReader:
             ),
             entities=self._entities(read, fields, outputs) if read.linking else [],
             draft=_draft_data(read.draft, marks) if is_open else None,
+            review_revision=None,
+            review=None,
+            route=None,
+            final_card=None,
         )
 
     def _entities(
