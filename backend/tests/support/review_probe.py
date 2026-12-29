@@ -44,28 +44,26 @@ FIRST_LOCK = "UPDATE task SET"
 """What the statement that locks the task begins with; nothing waits before it."""
 
 
-async def _pending(db: AsyncSession) -> Any:
+async def _pending(db: AsyncSession) -> tuple[Any, Any]:
     """Return a pending unit of somebody who is signed in, with its answer.
 
-    It is the last one in the list, because the measuring script goes on from the first.
+    It is the last one in the list, because the measuring script goes on from the first. The two
+    are looked up one after the other: PostgreSQL plans them badly together without statistics.
     """
     unit, record, listed = AnnotationReviewUnit, AnnotationRecord, TaskRunItem
-    return (
+    found = (
         await db.execute(
             select(
                 unit.assignment_id,
                 unit.task_id,
+                unit.run_id,
                 TaskRun.run_type,
                 TaskMembership.user_id,
                 AccountSession.id.label("session_id"),
-                record.id.label("record_id"),
-                record.version,
-                record.answer_payload,
             )
             .join(TaskRun, TaskRun.id == unit.run_id)
             .join(TaskMembership, TaskMembership.id == unit.reviewer_membership_id)
             .join(AccountSession, AccountSession.user_id == TaskMembership.user_id)
-            .join(record, record.assignment_id == unit.assignment_id)
             .join(
                 listed,
                 (listed.task_run_id == unit.run_id)
@@ -76,12 +74,20 @@ async def _pending(db: AsyncSession) -> Any:
             .limit(1)
         )
     ).one()
+    answer = await db.execute(
+        select(record.id, record.version, record.answer_payload).where(
+            record.run_id == found.run_id,
+            record.assignment_id == found.assignment_id,
+            record.status != "abandoned",
+        )
+    )
+    return found, answer.one()
 
 
-def _review(found: Any) -> ReviewSubmissionRequest:
+def _review(found: Any, answer: Any) -> ReviewSubmissionRequest:
     """Return the review that accepts every answer of the unit."""
     body = {
-        "answerRevision": review_revision(found.assignment_id, found.record_id, found.version),
+        "answerRevision": review_revision(found.assignment_id, answer.id, answer.version),
         "reviewRevision": "0",
         "startedAt": (utc_now() - timedelta(minutes=1)).isoformat(),
         "leadTimeMs": 1_000,
@@ -94,7 +100,7 @@ def _review(found: Any) -> ReviewSubmissionRequest:
                 "bypassed": each["bypassed"],
                 "bypassReason": each["bypass_reason"],
             }
-            for each in found.answer_payload["outputs"]
+            for each in answer.answer_payload["outputs"]
         ],
     }
     return ReviewSubmissionRequest.model_validate_json(json.dumps(body))
@@ -104,7 +110,7 @@ async def review_once(engine: AsyncEngine) -> dict[str, float]:
     """Settle one pending unit of the database and return the seconds its task was locked."""
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     async with sessions() as db:
-        found = await _pending(db)
+        found, answer = await _pending(db)
     grant = AccessGrant(
         principal=Principal(user_id=found.user_id, session_id=found.session_id, role="user"),
         key=PermissionKey.ANNOTATION_REVIEW,
@@ -131,7 +137,9 @@ async def review_once(engine: AsyncEngine) -> dict[str, float]:
         runner = ClosingActionRunner(db, Celery("review-probe"))
         catalog = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG)
         service = ReviewSubmissionService(db, runner, catalog=catalog)
-        sent = await service.submit(grant, found.run_type, str(found.assignment_id), _review(found))
+        sent = await service.submit(
+            grant, found.run_type, str(found.assignment_id), _review(found, answer)
+        )
     assert sent.state == "finalized"
     return {"locks held": times["released"] - times["locked"]}
 
