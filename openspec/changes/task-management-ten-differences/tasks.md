@@ -16,7 +16,7 @@
 
 ## 2. 樣子
 
-- [ ] 2.1 U14、U19、U20、U22：`TN/label-config/config-tools/config-format-buttons.tsx`、`TN/basic-info-card.tsx`、`TN/task-new-skeleton.tsx`、`TN/field-preview/field-preview-table.tsx`、`TN/leave-confirm-dialog.tsx`，共用的 `Card` 與 `Button` 不改。先寫失敗的測試，放 `config-format-buttons.test.tsx`（可切換與停用兩種）、`TN/field-preview/field-preview.test.tsx`、`TN/task-new-view.test.tsx`（卡片與骨架沒有陰影、「繼續編輯」的變體是 `outline`）。驗證：以上；「前端檢查」（D1；等 1.2） [@frontend-developer]
+- [x] 2.1 U14、U19、U20、U22：`TN/label-config/config-tools/config-format-buttons.tsx`、`TN/basic-info-card.tsx`、`TN/task-new-skeleton.tsx`、`TN/field-preview/field-preview-table.tsx`、`TN/leave-confirm-dialog.tsx`，共用的 `Card` 與 `Button` 不改。先寫失敗的測試，放 `config-format-buttons.test.tsx`（可切換與停用兩種）、`TN/field-preview/field-preview.test.tsx`、`TN/task-new-view.test.tsx`（卡片與骨架沒有陰影、「繼續編輯」的變體是 `outline`）。驗證：以上；「前端檢查」（D1；等 1.2） [@frontend-developer]
 
 ## 3. 對不到設定的標記
 
