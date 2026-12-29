@@ -10,12 +10,13 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationAssignment
 from tests.support.annotation_list import ok_data
 from tests.support.browser import Browser
-from tests.support.query_plans import Asked, asked_of, read_whole, visits_of
+from tests.support.query_plans import Asked, asked_of, read_whole, run_walked_per_row, visits_of
 from tests.support.review_list import ITEM, ZONE, ask
 from tests.support.review_run_volume import LargeReview, add_large_review, clear_large_review
 from tests.support.task_list import sign_in, user_id_of
@@ -74,7 +75,8 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
     """A run counts as almost empty until PostgreSQL has looked again, which can take long.
 
     It then takes any index that begins with the run to be as good as the whole key, and a join to
-    be as good as looking one row up. Neither may be left to it. SQLite counts no rows.
+    be as good as looking one row up. Neither may be left to it. SQLite does not count rows, so
+    there its plans may not go through the run again for a unit.
     """
     engine: AsyncEngine = app.state.engine
     how = {"items": UNKNOWN, "reviewers": 10, "per_item": per_item, "disputed": disputed}
@@ -92,8 +94,46 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
     told = await uses["first page"](who, run)
     assert told["unitCount"] == UNKNOWN * per_item // 10 + (disputed * 9 // 10)
     for name, use in uses.items():
-        visits = await visits_of(engine, await _asked(engine, who, run, use))
-        assert max(visits, default=0) <= PASSES * UNKNOWN * per_item, (name, sorted(visits)[-3:])
+        asked = await _asked(engine, who, run, use)
+        if engine.dialect.name == "sqlite":
+            assert await _walked(engine, asked) == set(), name
+            continue
+        visits = await visits_of(engine, asked)
+        assert 0 < max(visits) <= PASSES * UNKNOWN * per_item, (name, sorted(visits)[-3:])
+
+
+async def _walked(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
+    """Return the tables of whose run SQLite would read everything for each row."""
+    found: set[str] = set()
+    async with engine.connect() as conn:
+        for each in asked:
+            found |= await conn.run_sync(run_walked_per_row, each)
+    return found
+
+
+async def test_the_plans_of_sqlite_show_a_run_that_is_read_for_each_unit(
+    migrated_engine: AsyncEngine,
+) -> None:
+    """The check above is worth something: a lookup and a join by the run alone are both found."""
+    engine = migrated_engine
+    if engine.dialect.name != "sqlite":
+        pytest.skip("PostgreSQL counts the rows themselves")
+    unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+    all_slots = select(func.count()).where(slot.task_run_id == unit.run_id).correlate(unit)
+    whole_key = all_slots.where(slot.dataset_item_id == unit.dataset_item_id)
+    joined = select(unit.assignment_id, slot.id).join(slot, slot.task_run_id == unit.run_id)
+    with asked_of(engine.sync_engine) as asked:
+        async with AsyncSession(engine) as db:
+            await db.execute(select(all_slots.scalar_subquery()).select_from(unit))
+            await db.execute(joined)
+            await db.execute(select(whole_key.scalar_subquery()).select_from(unit))
+
+    looked_up, in_a_join, by_the_whole_key = [await _walked(engine, [each]) for each in asked]
+
+    assert looked_up == {"task_annotation_assignment"}
+    # Which of the two is read again is up to the planner.
+    assert in_a_join
+    assert by_the_whole_key == set()
 
 
 async def test_the_statements_are_as_many_in_a_run_of_two_hundred_thousand(

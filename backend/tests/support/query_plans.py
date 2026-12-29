@@ -15,6 +15,8 @@ __all__ = [
     "asked_of",
     "read_whole",
     "rows_visited",
+    "run_walked_per_row",
+    "text_sent",
     "visits_of",
     "whole_tables",
 ]
@@ -150,3 +152,49 @@ async def read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
         for each in asked:
             found |= await conn.run_sync(whole, each)
     return found
+
+
+_BY_THE_RUN = re.compile(r"\((?:task_)?run_id=\?\)$")
+
+
+def run_walked_per_row(conn: Connection, asked: Asked) -> set[str]:
+    """Return the large tables of which SQLite would go through a whole run for each row.
+
+    It is a search by the run alone that is done again and again: in a correlated subquery, or in
+    a join behind another table. The plan calls that a ``SEARCH``, so ``whole_tables`` does not see
+    it, and SQLite does not count the rows.
+    """
+    statement, values = asked
+    named = {alias: table for table, alias in _NAMED.findall(statement)}
+    try:
+        rows = conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", values).all()
+    finally:
+        conn.rollback()
+    parents = {row[0]: (row[1], str(row[-1])) for row in rows}
+
+    def is_repeated(step: int) -> bool:
+        while step in parents:
+            step, detail = parents[step]
+            if detail.startswith("CORRELATED"):
+                return True
+        return False
+
+    found, begun = set[str](), set[int]()
+    for step, parent, _, detail in rows:
+        words = str(detail).split()
+        if words[0] not in ("SCAN", "SEARCH"):
+            continue
+        is_inner = parent in begun
+        begun.add(parent)
+        by_the_run = _BY_THE_RUN.search(str(detail)) is not None
+        if by_the_run and (is_inner or is_repeated(step)):
+            found.add(named.get(words[1], words[1]))
+    return found & LARGE
+
+
+async def text_sent(engine: AsyncEngine, asked: list[Asked]) -> int:
+    """Return how many bytes of text the database sends for these statements, by asking again."""
+    async with engine.connect() as conn:
+        rows = [(await conn.exec_driver_sql(*each)).all() for each in asked]
+    texts = (value for some in rows for row in some for value in row if isinstance(value, str))
+    return sum(len(value.encode()) for value in texts)

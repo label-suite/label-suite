@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from tests.support.annotation_list import ok_data
 from tests.support.leak_scan import sent_statements
+from tests.support.query_plans import asked_of, text_sent
 from tests.support.review_list import ITEM, another, ask, listed, own_floor, stored, triples
 from tests.support.review_reader_memory import large_answer
 from tests.support.review_workspace import Reviewer
@@ -61,11 +62,11 @@ async def test_what_does_not_fit_is_marked_and_has_no_part_of_its_statistics(
 
     assert [row["datasetItemId"] for row in rows] == [str(e) for e in (first, large, large, last)]
     contents = [row["review"] for row in rows]
-    # Reading stops where the page is full, so what comes after it waits as well.
-    assert [content["answersDeferred"] for content in contents] == [False, True, True, True]
-    for row in rows[1:]:
+    # What came along with the statement before the page was full is told all the same.
+    assert [content["answersDeferred"] for content in contents] == [False, True, True, False]
+    for row in rows[1:3]:
         assert (row["review"]["results"], row["review"]["statistics"]) == (None, None)
-        assert row["annotator"]["name"] in {"乙", "丁", "戊"}
+        assert row["annotator"]["name"] in {"乙", "丁"}
         assert (row["state"], row["action"]) == ("pending", "edit")
     assert contents[0]["results"][0]["lines"] == [["positive"]]
 
@@ -173,6 +174,35 @@ async def test_a_page_asks_for_no_answer_once_it_is_full(
     reads = [each for each in sent if "answer_payload" in each]
     # One for the short ones, which tells that the others are long, and the two that fill 8 MiB.
     assert ["CASE" in each for each in reads] == [True, False, False]
+
+
+async def test_what_the_database_sends_stays_within_the_limit_and_one_answer(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """Long and short answers in turn, not all of them ASCII; the bytes are counted, not the rows.
+
+    The short ones behind a long one come with the statement before it, so they have to count
+    before it is read, although they are told after it.
+    """
+    jia = await own_floor(client, account_db, TEXT, slots=2)
+    short = "字" * 5_000 + "x" * 30_000
+    nearly_full = [int(4.9 * MIB), int(3 * MIB), *[0] * 14]
+    for slot, sizes in zip(jia.floor.slots, (nearly_full, [5 * MIB, *[0] * 15]), strict=True):
+        for number, size in enumerate(sizes):
+            text = "x" * size or (short if slot == jia.floor.slots[1] else "short")
+            outputs = [stored(TEXT, {"text": text})]
+            await another(jia.floor, slot, f"p{number}", jia.member, outputs=outputs)
+        account_db.expunge_all()
+    engine: AsyncEngine = app.state.engine
+
+    with asked_of(engine.sync_engine) as asked:
+        rows = (await listed(jia, limit=100))["items"]
+
+    reads = [each for each in asked if "answer_payload" in each[0]]
+    sent = await text_sent(engine, reads)
+    assert 8 * MIB <= sent <= 13 * MIB + 1024
+    # The first item was read to its end and the second was not.
+    assert [row["review"]["answersDeferred"] for row in rows] == [False] * 16 + [True] * 16
 
 
 async def test_the_names_of_a_page_need_no_second_read(
