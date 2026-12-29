@@ -15,7 +15,7 @@
 
 **Non-Goals:**
 
-- 儀表板與挑任務的卡片（#736）；仲裁（#1350）；新的索引、migration、共用元件、token
+- 儀表板與挑任務卡片上的摘要（#736；本單只拿掉那張卡上空的進度條）；仲裁（#1350）；新的索引、migration、共用元件、token
 
 ## Decisions
 
@@ -40,7 +40,7 @@ sd S3、§單位的個數。`state_counts` 的說明本來就這樣寫，現在�
 
 ### D4 全部定稿了才問有沒有送齊
 
-sd S4、§徽章「已完成」；規格 Q62。判斷用 `slot_counts`，和試標完成、結案同一句。
+sd S4、§徽章「已完成」；規格 Q62。判斷用 `slot_counts`，和試標完成、結案同一句。它的查法由 #1229 改好（`70f6bb1b0`），本單只用。
 
 - **代價**：任務剛做完的那一次讀取比較慢，量測含這一種
 
@@ -68,19 +68,32 @@ sd S6、§IAA；`clarification.md` Q3。平台回 `value`、`passed`、`unavaila
 
 ui §快速審核。畫面載入時的結果可能已經被別人處理掉。推導到打開之間又變了，由工作區照自己的規則說明。
 
-### D10 契約、後端、前端、E2E 依序
+### D10 卡片只有一份 DOM，寬窄用格線排
+
+ui §卡片裡的順序。`TaskSummaryLayout` 多一格 `note`，排在動作之後；並排時以格線放回左半。
+
+- **放棄**：CSS 的 `order`，看到的順序和 Tab 不同；依寬度掛載不同的 DOM，改變視窗寬度時會丟掉焦點
+- **代價**：並排時 Tab 先到「快速審核」，再到左半的入口
+
+### D11 通知走標記工作區的那一條路
+
+ui §讀取失敗的通知。用 `workspaceNotify(showToast)`，位置 `top-center` 只在那裡決定。
+
+- **放棄**：替共用的 toast 加右上角。多一個只有這裡用的位置
+
+### D12 契約、後端、前端、E2E 依序
 
 同一個 worktree 只有一位開發者；兩次 Codex 審查是關卡。
 
 ## 和其他單的重疊
 
-| 單                   | 重疊的檔案                                                                                                                                                                                           | 怎麼排                                                                             |
-| :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
-| #1229 送出審核       | `service/review_submission.py`、`repository/reviewer_share.py`（只用）、`src/app/annotation-list-page*.test.tsx`、`frontend/src/features/annotation/annotation-workspace/review/` 的定稿卡（只比字） | **它整張先合併**，沒有就不開工                                                     |
-| #1258 標記進度與結果 | `repository/review_units.py`、`repository/run_progress.py`、`run_progress.py` 的呼叫端；下方的登記檔                                                                                                 | 誰先都可以，**不能同時做**。它在 `slot_counts` 加 `excluded`；後做的留著對方的改動 |
-| #1350 爭議與仲裁     | `repository/reviewer_share.py`、`service/review_progress.py`；S159                                                                                                                                   | 在本單之後；重跑 `IT/test_review_quick_entry.py`                                   |
-| #1259 負責人裁定     | 排除已送出的名額                                                                                                                                                                                     | 在本單之後；個數已經會扣                                                           |
-| #736 儀表板區塊      | `ReviewSummaryReader`、`lib/review-summary.ts`、`lib/annotation-address.ts`                                                                                                                          | 在本單之後；另做一次讀多個任務的端點與量測、挑任務的審核員卡片（Q1）               |
+| 單                   | 重疊的檔案                                                                                                                                                                                           | 怎麼排                                                                                          |
+| :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- |
+| #1229 送出審核       | `service/review_submission.py`、`repository/reviewer_share.py`（只用）、`src/app/annotation-list-page*.test.tsx`、`frontend/src/features/annotation/annotation-workspace/review/` 的定稿卡（只比字） | **它整張先合併**，沒有就不開工                                                                  |
+| #1258 標記進度與結果 | `repository/review_units.py`；下方的登記檔。`slot_counts` 本單只用                                                                                                                                   | 誰先都可以，**不能同時做**。後做的留著對方的改動；它在 `slot_counts` 加的 `excluded` 不影響本單 |
+| #1350 爭議與仲裁     | `repository/reviewer_share.py`、`service/review_progress.py`；S159                                                                                                                                   | 在本單之後；重跑 `IT/test_review_quick_entry.py`                                                |
+| #1259 負責人裁定     | 排除已送出的名額                                                                                                                                                                                     | 在本單之後；個數已經會扣                                                                        |
+| #736 儀表板區塊      | `ReviewSummaryReader`、`lib/review-summary.ts`、`lib/annotation-address.ts`                                                                                                                          | 在本單之後；另做一次讀多個任務的端點與量測、挑任務的審核員卡片的摘要與進度條（Q1、W4）          |
 
 共用的登記檔：`critical-coverage.json`、`scenario-ledger.json`、`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json`、`frontend/src/api/generated/`、`BT/support/leak_calls.py`、`leak_scene.py`、`volume_cases.py`、`annotation_volume.py`、`scripts/measure-annotation-reads.mjs`、各層的 `__init__.py`、三份常駐文件、`CHANGELOG.md`。後合併的重新產生契約，清單兩邊都留。
 
@@ -91,7 +104,6 @@ ui §快速審核。畫面載入時的結果可能已經被別人處理掉。推
 - **維護者看過畫面之後改答案** → `clarification.md` 每一題都寫了改哪裡；第一個 task 核對
 - **SQLite 在全部送出時數 600,000 個名額接近上限** → 後端做完就先量，超過停下回報，不存計數
 - **#1229 合併前還會改** → 第一個 task 逐項核對用到的函式與 schema
-- **拿掉 `slot_counts` 的 `task_id` 影響完成的判斷** → 斷言不改，另加別的任務的執行得到「沒有」的一則
 - **`state_counts` 少算讓回合提早結束** → 只扣被排除的名額；「有送出卻沒有單位時不當成沒有」照舊會失敗
 
 ## Migration Plan
