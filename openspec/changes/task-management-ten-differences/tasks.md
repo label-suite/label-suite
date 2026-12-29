@@ -20,7 +20,7 @@
 
 ## 3. 對不到設定的標記
 
-- [ ] 3.1 U18：`AC/entity-palette.ts` 加 `UNLISTED_COLOR`，`AC/answer-settings.ts` 的 `colorFor` 找不到時用它；`paintColor(null)` 不變。先寫失敗的 `AC/unlisted-color.test.ts`：讀 `design/system/tokens/tokens.css`，照混合的比例算出淺色與深色在 `--surface-subtle`、`--card` 上的 20% 底，與清單標籤，六個都至少 4.5:1；不是調色盤的任何一色。改 `TN/label-config/preview/preview-source.test.ts` 裡「找不到時是框線色」那一條；在 `entity-recognition-preview.test.tsx` 加「類型不在設定裡」「後來加了那個類型」。驗證：以上、`src/components/answer-controls`、`src/features/annotation/annotation-workspace`（既有的斷言不改）；「前端檢查」（D2；等 2.1） [@frontend-developer]
+- [x] 3.1 U18：`AC/entity-palette.ts` 加 `UNLISTED_COLOR`，`AC/answer-settings.ts` 的 `colorFor` 找不到時用它；`paintColor(null)` 不變。先寫失敗的 `AC/unlisted-color.test.ts`：讀 `design/system/tokens/tokens.css`，照混合的比例算出淺色與深色在 `--surface-subtle`、`--card` 上的 20% 底，與清單標籤，六個都至少 4.5:1；不是調色盤的任何一色。改 `TN/label-config/preview/preview-source.test.ts` 裡「找不到時是框線色」那一條；在 `entity-recognition-preview.test.tsx` 加「類型不在設定裡」「後來加了那個類型」。驗證：以上、`src/components/answer-controls`、`src/features/annotation/annotation-workspace`（既有的斷言不改）；「前端檢查」（D2；等 2.1） [@frontend-developer]
 
 ## 4. E2E、比對與文件
 
