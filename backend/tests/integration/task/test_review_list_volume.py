@@ -4,7 +4,8 @@ Covers "統計還不認得的執行不會每一個單位走一遍" of the spec r
 measured by hand with ``scripts/measure-annotation-reads.mjs``; here is what makes them possible.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -13,7 +14,10 @@ from fastapi import FastAPI
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.config import DatabaseSettings
+from app.core.db import create_engine
 from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationAssignment
+from tests.conftest import migrate_to_head
 from tests.support.annotation_list import ok_data
 from tests.support.browser import Browser
 from tests.support.query_plans import Asked, asked_of, read_whole, run_walked_per_row, visits_of
@@ -79,7 +83,12 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
     there its plans may not go through the run again for a unit.
     """
     engine: AsyncEngine = app.state.engine
-    how = {"items": UNKNOWN, "reviewers": 10, "per_item": per_item, "disputed": disputed}
+    how: dict[str, Any] = {
+        "items": UNKNOWN,
+        "reviewers": 10,
+        "per_item": per_item,
+        "disputed": disputed,
+    }
     how["trial"] = per_item > 1
     await sign_in(client, account_db, "before@example.com")
     who = await sign_in(client, account_db, "after@example.com")
@@ -111,24 +120,30 @@ async def _walked(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
     return found
 
 
+@pytest.fixture
+async def sqlite(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
+    """An empty SQLite database of its own, whichever one the round is for."""
+    engine = create_engine(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "plans.db"))
+    await migrate_to_head(engine)
+    yield engine
+    await engine.dispose()
+
+
 async def test_the_plans_of_sqlite_show_a_run_that_is_read_for_each_unit(
-    migrated_engine: AsyncEngine,
+    sqlite: AsyncEngine,
 ) -> None:
     """The check above is worth something: a lookup and a join by the run alone are both found."""
-    engine = migrated_engine
-    if engine.dialect.name != "sqlite":
-        pytest.skip("PostgreSQL counts the rows themselves")
     unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
     all_slots = select(func.count()).where(slot.task_run_id == unit.run_id).correlate(unit)
     whole_key = all_slots.where(slot.dataset_item_id == unit.dataset_item_id)
     joined = select(unit.assignment_id, slot.id).join(slot, slot.task_run_id == unit.run_id)
-    with asked_of(engine.sync_engine) as asked:
-        async with AsyncSession(engine) as db:
+    with asked_of(sqlite.sync_engine) as asked:
+        async with AsyncSession(sqlite) as db:
             await db.execute(select(all_slots.scalar_subquery()).select_from(unit))
             await db.execute(joined)
             await db.execute(select(whole_key.scalar_subquery()).select_from(unit))
 
-    looked_up, in_a_join, by_the_whole_key = [await _walked(engine, [each]) for each in asked]
+    looked_up, in_a_join, by_the_whole_key = [await _walked(sqlite, [each]) for each in asked]
 
     assert looked_up == {"task_annotation_assignment"}
     # Which of the two is read again is up to the planner.
