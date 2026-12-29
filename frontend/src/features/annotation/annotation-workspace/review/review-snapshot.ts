@@ -19,6 +19,7 @@ import { sentAnswer } from "../submission/sent-answer";
 import type { StoredOutput } from "../submission/stored-answer";
 import { leadClock, type LeadClock, type ReadAt } from "../submission/use-lead-time";
 import { formOf, isSameAnswer } from "./answer-diff";
+import { NO_RULINGS, hasRulings, type Rulings } from "./arbitration/unsaved-rulings";
 import type { SentReviewOutput } from "./review-check";
 import {
   NO_DECISION,
@@ -92,6 +93,8 @@ export interface KeptReview extends ReviewStart {
    * sent. Null while he does not.
    */
   changing: readonly SentReviewOutput[] | null;
+  /** What he has chosen of the items in dispute, for who can rule on them. */
+  rulings: Rulings;
 }
 
 /** What is to be told once a unit is open. */
@@ -138,6 +141,11 @@ export function canDecide({ unit, changing }: KeptReview): boolean {
   return unit.branch === "reviewable" || changing !== null;
 }
 
+/** Whether he can rule on what is in dispute in it. */
+export function canRule({ unit }: KeptReview): boolean {
+  return unit.branch === "arbitration" && unit.arbitration !== null;
+}
+
 /**
  * The review as it is on the screen: every output type with its answer, also
  * one nobody changed, and a reason only where its field can be seen.
@@ -180,6 +188,7 @@ export function isWaiting(review: KeptReview): boolean {
 /** Whether closing the tab would lose something. */
 export function isLosable(review: KeptReview): boolean {
   if (review.changing !== null) return !sameValue(sentOutputs(review), review.changing);
+  if (canRule(review)) return hasRulings(review.rulings);
   return hasCorrection(review) || isUnsaved(review);
 }
 
@@ -226,6 +235,7 @@ export function begin(start: ReviewStart): OpenedReview {
     refused: null,
     trouble: null,
     changing: null,
+    rulings: NO_RULINGS,
   };
   return {
     review: { ...review, saved: bodyOf(review) },
@@ -245,6 +255,7 @@ export function begin(start: ReviewStart): OpenedReview {
 export function changingOwn(review: KeptReview): KeptReview {
   const { unit, outputTypes, item, changing, readAt } = review;
   if (unit.branch !== "own_dispute" || unit.review === null || changing !== null) return review;
+  if (unit.ruling !== null) return review;
   const { outputs } = unit.review;
   const decisions = Object.fromEntries(
     outputs.map(({ outputType, decision, reason }) => [outputType, { decision, reason }]),
@@ -311,14 +322,26 @@ function merge(kept: KeptReview, start: ReviewStart): OpenedReview {
  * by now, the platform says so when this one is sent.
  */
 function isChangedOwn(kept: KeptReview, { unit, settings }: ReviewStart): boolean {
-  if (kept.changing === null || unit.branch !== "own_dispute") return false;
+  // Once somebody has ruled on it nothing of his review can be changed.
+  if (unit.branch !== "own_dispute" || unit.ruling !== null) return false;
+  if (kept.changing === null) return false;
   return kept.settings === settings && isLosable(kept);
+}
+
+/**
+ * Whether he has chosen something of what is in dispute now. It stays whole,
+ * with the items he saw; once the reviewer has changed his review they are
+ * others, and he begins anew.
+ */
+function isBeingRuled(kept: KeptReview, { unit, settings }: ReviewStart): boolean {
+  if (!canRule(kept) || !hasRulings(kept.rulings) || unit.branch !== "arbitration") return false;
+  return kept.settings === settings && kept.unit.reviewRevision === unit.reviewRevision;
 }
 
 /** What a unit is opened with, by what is kept of it and what was read for this opening. */
 export function opening(kept: KeptReview | null, start: ReviewStart): OpenedReview {
   const { branch, draft } = start.unit;
-  if (kept !== null && isChangedOwn(kept, start)) {
+  if (kept !== null && (isChangedOwn(kept, start) || isBeingRuled(kept, start))) {
     const { title, position } = start;
     return { review: { ...kept, title, position }, notes: { outdated: 0, isLost: false } };
   }

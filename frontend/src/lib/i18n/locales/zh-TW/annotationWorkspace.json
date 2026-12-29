@@ -207,7 +207,8 @@
       "pending": "待審",
       "disputed": "爭議中 · 未定稿，待仲裁",
       "finalized": "已定稿 · 已鎖定",
-      "none": "尚無已送出的標記"
+      "none": "尚無已送出的標記",
+      "awaitingLeader": "爭議中 · 未定稿，待專案負責人處置"
     },
     "round": "試標 R{{round}}",
     "flow": {
@@ -287,7 +288,8 @@
     "blocked": {
       "title": "無法送出審核決策",
       "off_roster": "你已不在本任務的審核員名冊中，可檢視自己審核過的內容與歷程，但無法再送出審核決策。",
-      "not_assigned": "這個審核單位未指派給你，可檢視內容但無法送出審核決策。"
+      "not_assigned": "這個審核單位未指派給你，可檢視內容但無法送出審核決策。",
+      "annotated": "你標記過這個單位，不能仲裁。"
     },
     "empty": {
       "title": "暫無可審核內容",
@@ -308,13 +310,25 @@
       "named": "{{name}}：",
       "original": "標記員原答案：",
       "final": "最終結果：",
-      "conflicts": "衝突歷程："
+      "conflicts": "衝突歷程：",
+      "basis": "定稿依據：",
+      "basisSeparator": "；"
     },
     "chain": {
       "annotator": "標記 A",
       "reviewer": "審核 B（{{decision}}）",
       "then": "之後",
-      "colon": "："
+      "colon": "：",
+      "arbiter": "仲裁 {{choice}}",
+      "exception": "例外收尾（{{action}}）",
+      "left": "{{relation}}：用到的實體不在最終答案裡，一起不列入",
+      "action": {
+        "annotator": "採用標記員答案",
+        "reviewer": "採用審核員答案",
+        "custom": "自訂答案",
+        "excluded": "排除於資料集"
+      },
+      "arbiterRole": "仲裁者"
     },
     "own": {
       "title": "你已送出此單位的審核決策",
@@ -325,7 +339,19 @@
       "value": "修正值：",
       "reason": "理由（選填）：",
       "change": "修改我的審核",
-      "cancel": "取消，維持原決策"
+      "cancel": "取消，維持原決策",
+      "frozen": "這個單位已有仲裁票，無法再修改你的審核。"
+    },
+    "arbitration": {
+      "title": "爭議仲裁",
+      "note": "此審核單位已進入爭議池。請逐項裁定採用 A（標記員）、B（審核員）或兩者皆非；仲裁不重新標記，僅逐爭議項選定定稿值。",
+      "agreed": "標記內容（唯讀）",
+      "submit": "送出仲裁",
+      "submitted": "仲裁已送出",
+      "incomplete": "請完成所有爭議項目的裁定",
+      "alreadyRuled": "這個單位已經有人裁定，這次沒有送出。",
+      "reviewChanged": "審核員剛才改了審核，這次沒有送出。請重新載入，看過新的審核再裁定。",
+      "ruled": "這個單位已經裁定，還有 {{n}} 項等專案負責人處置。"
     }
   }
 }

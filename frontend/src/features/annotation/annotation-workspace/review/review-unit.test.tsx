@@ -203,7 +203,7 @@ describe("六個分支", () => {
     },
   );
 
-  it("[04-02-S236] 六個分支恰一個成立: one for arbitration shows neither a review nor a final card", () => {
+  it("六個分支恰一個成立: one for arbitration shows neither a review nor a final card", () => {
     show("arbitration");
 
     expectOnlyToBeRead();

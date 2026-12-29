@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { StoredPart, StoredRelation } from "../answering/answer-values";
-import { cutter, segmentOf } from "../answering/dialogue-values";
 import { nodesFor, rulesOf } from "../answering/output-rules";
+import { useMarkWords } from "./use-mark-words";
 
 /** The part of an answer that is written. */
 export type ShownAnswer = Pick<ReviewedOutputData, "value" | "bypassed" | "bypassReason">;
@@ -58,22 +58,6 @@ function useScoreWords(output: OutputType, item: AnswerItem) {
     return scores
       .map(({ dimension, value }) => t("review.original.score", { name: dimension, value }))
       .join(t("review.original.separator"));
-  };
-}
-
-/** Writes a mark: its words from the text it is in, and where that is, as far as it is known. */
-function useMarkWords(item: AnswerItem) {
-  const { texts, places, placeNames } = item;
-  const cut = useMemo(() => cutter({ texts, places }), [texts, places]);
-  return (mark: StoredPart): { words: string; place: string } => {
-    const { text, start, end } = mark;
-    const segment = segmentOf(mark, places);
-    const name = segment === null ? "" : (placeNames[segment] ?? "");
-    if (start === undefined || end === undefined) return { words: text, place: name };
-    return {
-      words: cut({ segment, start, end }) || text,
-      place: [name, `(${String(start)}, ${String(end)})`].filter((part) => part !== "").join(" "),
-    };
   };
 }
 
@@ -322,4 +306,18 @@ export function AnswerEntry({ output, item, value }: AnswerEntryProps) {
   if ("spans" in value) return value.spans.map(spanWords).join();
   if ("triples" in value) return value.triples.map(relationWords).join();
   return "scores" in value ? value.scores.map(({ dimension }) => dimension).join() : null;
+}
+
+/** The whole value in a line of text, where it stands inside a button or a sentence. */
+export function AnswerWords({ output, item, value }: AnswerEntryProps) {
+  const { t } = useTranslation("annotationWorkspace");
+  const scoreWords = useScoreWords(output, item);
+  const spanWords = useSpanWords(item);
+  const relationWords = useRelationWords(item);
+  if (Object.values(value).every((held: string | readonly unknown[]) => held.length === 0))
+    return t("review.original.none");
+  if ("paths" in value) return <LabelNames output={output} paths={value.paths} />;
+  if ("scores" in value) return scoreWords(value.scores);
+  if ("spans" in value) return value.spans.map(spanWords).join(t("review.original.separator"));
+  return "triples" in value ? value.triples.map(relationWords).join("\n") : value.text;
 }

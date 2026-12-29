@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
+
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import { AnswerLine, type ShownAnswer } from "./answer-text";
 
@@ -10,6 +12,8 @@ export interface ResultRowsProps {
   label: string;
   /** Names the part for the tests and the comparison with the prototype. */
   testId?: string;
+  /** Its title stands above what is in it, as strong as the text. */
+  stacked?: boolean;
   /** What is in it, one below the other. */
   children: ReactNode;
 }
@@ -20,13 +24,25 @@ export interface ResultRowsProps {
  * ui-design §定稿卡). The card of a settled unit and that of his own review are
  * both made of these.
  */
-export function ResultRows({ label, testId, children }: ResultRowsProps) {
+export function ResultRows({ label, testId, stacked = false, children }: ResultRowsProps) {
   return (
     <div
       data-testid={testId}
-      className="grid grid-cols-[112px_minmax(0,1fr)] gap-(--space-sm) pt-(--space-sm) text-(length:--text-label) leading-(--leading-body-zh)"
+      className={cn(
+        "text-(length:--text-label) leading-(--leading-body-zh)",
+        stacked
+          ? "min-w-0 pb-2.5"
+          : "grid grid-cols-[112px_minmax(0,1fr)] gap-(--space-sm) pt-(--space-sm)",
+      )}
     >
-      <h4 data-testid="ws-result-label" className="font-bold text-muted-foreground">
+      <h4
+        data-testid="ws-result-label"
+        className={
+          stacked
+            ? "mb-(--space-xs) font-semibold text-foreground"
+            : "font-bold text-muted-foreground"
+        }
+      >
         {label}
       </h4>
       <div className="flex min-w-0 flex-col gap-0.5 text-foreground">{children}</div>

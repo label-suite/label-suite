@@ -16,10 +16,11 @@ import { QuestionSkeleton } from "../question-skeleton";
 import { WorkspaceLoadError } from "../workspace-load-error";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { AnswerText } from "./answer-text";
+import { ArbitrationCard } from "./arbitration/arbitration-card";
 import { FinalCard } from "./final-card";
 import { ReviewCards } from "./review-cards";
 import type { UnitState } from "./review-model";
-import { canDecide, type KeptReview } from "./review-snapshot";
+import { canDecide, canRule, type KeptReview } from "./review-snapshot";
 import { SubmittedReviewCard } from "./submitted-review-card";
 import { UnitContext } from "./unit-context";
 import { changeOwnReview, keepOwnReview } from "./unsaved-reviews";
@@ -194,7 +195,9 @@ interface ResultProps extends FaceProps {
 
 /** What stands in the place of the cards: the result, the review he sent, or the answers alone. */
 function Result(props: ResultProps) {
-  const { reviewKey: key, review, outputTypes, resultRef, changeRef } = props;
+  const { reviewKey: key, review, outputTypes, runType, resultRef, changeRef } = props;
+  if (canRule(review))
+    return <ArbitrationCard {...{ review, outputTypes, runType }} reviewKey={key} />;
   const { branch, finalCard, review: own } = review.unit;
   if (finalCard !== null)
     return <FinalCard {...{ review, outputTypes }} card={finalCard} titleRef={resultRef} />;
