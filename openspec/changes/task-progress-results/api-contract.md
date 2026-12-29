@@ -75,7 +75,7 @@
 
 ### 放不下的作答
 
-一個回應裡的作答內容最多 8 MiB。**一般的任務整頁都放得下，只有一個請求**，下面的欄位都是 `false`。放不下時**不截斷、不省略**，而是標出來，由前端再讀一次：
+一個回應裡的作答內容最多 8 MiB，看的人自己的草稿也算。由上往下讀，所以放不下的一定是後面的。**一般的任務整頁都放得下，只有一個請求**，下面的欄位都是 `false`。放不下時**不截斷、不省略**，而是標出來，由前端再讀一次：
 
 | 標記                           | 在哪裡                    | 意思                                                                   | 再讀                                                             |
 | :----------------------------- | :------------------------ | :--------------------------------------------------------------------- | :--------------------------------------------------------------- |
@@ -126,11 +126,13 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 - 常駐文件：`docs/diagrams/architecture/error-codes.mdx`、`docs/diagrams/architecture/endpoint-authorization.mdx`
 
-| 文件                         | 節                                  | 異動 | 摘要                                               |
-| :--------------------------- | :---------------------------------- | :--- | :------------------------------------------------- |
-| `error-codes.mdx`            | §task 的重新指派與排除（規劃中）    | 新增 | 四個碼、兩種語言的訊息、規則代碼，以及會回的既有碼 |
-| `endpoint-authorization.mdx` | §標記進度與標記結果的端點（規劃中） | 新增 | 八個端點的角色、矩陣格與遮蔽                       |
-| 兩份                         | §決策紀錄                           | 新增 | 各一列，標為規劃                                   |
+現在都和 `main` 相同；`tasks.md` 群組 1 照本文寫成規劃，實作後依程式校正。
+
+| 文件                         | 節                                  | 異動 | 摘要                                                                                                                                                                                                                                                                                                             |
+| :--------------------------- | :---------------------------------- | :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `error-codes.mdx`            | §task 的重新指派與排除（規劃中）    | 新增 | [§新錯誤碼的訊息](#新錯誤碼的訊息) 的四個碼，訊息鍵是 `task.` 加小寫的碼（去掉開頭的 `TASK_`）；兩個寫入會回的既有碼：`AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`、`TASK_SETTINGS_REQUEST_TOO_LARGE`。四個碼都什麼都沒寫入，不帶名額、樣本、姓名、送來的原因或例外內容 |
+| `endpoint-authorization.mdx` | §標記進度與標記結果的端點（規劃中） | 新增 | 八個端點，欄位照那份文件的表頭：角色照 §授權順序，遮蔽照 §誰收到什麼 與每個端點的「欄位遮蔽」；都是 `Cache-Control: private, no-store`                                                                                                                                                                           |
+| 兩份                         | §決策紀錄                           | 新增 | 各一列                                                                                                                                                                                                                                                                                                           |
 
 ## getTaskAnnotationProgress
 
@@ -199,7 +201,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `riskLevel`        | `"normal"` \| `"watch"` \| `"high"`       | 是       | #785 之前一律 `null`，畫面寫 `—`                                                 |
 
 - 標記員各列的 `submittedCount` 相加等於摘要的 `submittedCount`；`pendingCount` 相加再加 `unassignedCount`，等於 `assignmentCount` 減 `submittedCount`。
-- 審核員的三個數是審核單位，和標記員的單位不同，不相加。各列的 `assignmentCount` 相加，再加沒有人接手的單位，等於摘要的 `submittedCount`。#1229 之前 `submittedCount` 都是 0。
+- 審核員的三個數是審核單位，和標記員的單位不同，不相加。各列的 `assignmentCount` 相加，再加沒有人接手的單位，等於摘要的 `submittedCount`。
 - `speed`：有值的標記員在前、有值的審核員在後，各自照方向；再來是沒有值的。#771 之前依 `speed` 排就是同分的順序
 - **同分**（#1370 的規則：看得到的每一欄，方向固定，沒有值在後）：`taskRole`（標記員、審核員）→ `submittedCount` 多到少 → `pendingCount` 少到多 → `averageSpeed` 高到低 → `lastSubmittedAt` 新到舊 → `name` → `status`（`active`、`disabled`、`removed`）→ 姓名原字，已刪除的用 `deletedCode` → `membershipId`（隨機）。其他欄由前兩個數字算出，不另外比。加入時間不在這張表上，不用
 
@@ -431,7 +433,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `sampleId`        | string                                       | 否       | 同上一個端點                                                                                                            |
 | `summary`         | string                                       | 是       | 文本摘要；只取用途是輸入或背景的欄位，取不到是 `null`。**最多 1,000 個字元（Unicode 碼位），超過時截斷並在後面加「…」** |
 | `submittedAt`     | string（date-time，UTC）                     | 否       | 第一次送出的時間                                                                                                        |
-| `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"` | 否       | 由 #1327 的單位狀態來；#1229 之前真的資料都是 `pending`                                                                 |
+| `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"` | 否       | 由審核單位的狀態來；全部通過是 `finalized`，有修正或無法裁決是 `disputed`（#1229）                                      |
 | `answersWithheld` | boolean                                      | 否       | 這一筆樣本的作答先不顯示，見 §先不顯示的作答                                                                            |
 | `answersDeferred` | boolean                                      | 否       | 這一份放不下，見 §放不下的作答；`answersWithheld` 是 `true` 時一律 `false`                                              |
 | `answers`         | `TaskOutputAnswerData[]`                     | 是       | `answersWithheld` 或 `answersDeferred` 是 `true` 時是 `null`。不截斷                                                    |
