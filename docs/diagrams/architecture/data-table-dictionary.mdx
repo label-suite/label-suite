@@ -1228,7 +1228,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後改動 | `timestamptz` | NOT NULL | — | — |
 
-**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:742`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1192`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:743`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1203`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **沒有 `status` 欄，這是刻意的。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。
 
@@ -1565,7 +1565,7 @@ import PluginView from '@/components/PluginView.astro';
 | `task_id` `run_id` `assignment_id` | 三欄審核單位鍵 | `uuid` ×3 | NOT NULL | **複合 FK** 同上 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**仲裁狀態以審核單位定址，不得寫進審核員自己的紀錄** |
 | `output_key` | 爭議的輸出類型 | `varchar(120)` | NOT NULL | **唯一 `(run_id, assignment_id, output_key, item_key)`** | **每項至多一張不可變票** |
 | `item_key` | 推導的子項鍵 | `text` | NOT NULL | 見上 | 子項粒度。**編碼方式待定**，見下 |
-| `arbiter_membership_id` | 仲裁者 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`** | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)：仲裁資格是**名冊勾選且在該單位沒有自己的審核提交**（**應用層**） |
+| `arbiter_membership_id` | 仲裁者 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`** | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)：仲裁資格是**名冊勾選且在該單位沒有自己的審核提交、也不是它的標記員**（**應用層**） |
 | `review_revision_id` | 投票所見的修訂版本 | `uuid` | NOT NULL | **FK → `annotation_review_submission_revision.id`，RESTRICT** | 避免後續改判把來源改掉 |
 | `choice` | 裁定 | `varchar(16)` | NOT NULL | CHECK 限三值 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：採 A、採 B、兩者皆非 |
 | `reason` | 裁定理由 | `text` | **NOT NULL，允許空字串** | — | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：選填；空白時顯示 `未填寫理由`。[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) Q45（v14.0.0 BREAKING）：「兩者皆非」時**仍是選填** |
@@ -1683,7 +1683,7 @@ import PluginView from '@/components/PluginView.astro';
 | 改答案的事件必須有快照 | **DB** | CHECK |
 | 審核單位的資料筆就是名額的那一筆 | **應用層** | `annotation_review_unit.dataset_item_id` 由成立單位的那一句 SQL 從名額抄過來，只有一處寫，由測試守；要資料庫擋得替名額多一個唯一索引，發布 20 萬筆時每一列都要多寫 |
 | **決策完整性**（每個釘住的輸出恰一次） | **應用層** | DB 不知道那次釘住的設定有幾個輸出 |
-| **仲裁資格**（名冊勾選且在該單位沒有自己的審核提交） | **應用層** | 跨表條件 |
+| **仲裁資格**（名冊勾選且在該單位沒有自己的審核提交、也不是它的標記員） | **應用層** | 跨表條件 |
 | **自訂答案只適用正式標記** | **應用層** | `run_type` 在另一張表 |
 | **排除之後不得再收尾**，同一單位同一輸出類型也不得再用自訂答案 | **應用層** | 要讀別列最新的處置 |
 | **收尾紀錄只能追加** | **應用層**（可加觸發器） | DB 擋不住 UPDATE 與 DELETE |
@@ -1766,7 +1766,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **約束名稱**：`uq_task_export_run_export_id_position`、`fk_task_export_run_task_export`、`fk_task_export_run_task_run`、`ck_task_export_run_position_positive`。
 
-**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1202`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1213`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **這張表是反推出來的六項之一**（[盤點總帳§二](./data-field-inventory.mdx#二九條流程的反推)）：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的畫面只顯示一個匯出時間，但「請求被接受」與「實際讀取結果」是兩個時刻，而一次匯出可以納入多次執行——所以要有這張表記順序。
 
