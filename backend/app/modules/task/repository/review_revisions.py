@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, select, update
+from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.closing import LockedRun
@@ -110,7 +110,9 @@ class ReviewRevisionRepository:
             update(unit)
             .where(
                 unit.assignment_id == assignment_id,
-                unit.run_id == run.run_id,
+                # Through a function, which no index serves: PostgreSQL might otherwise go through
+                # everything that waits for the reviewer instead of taking the unit's own key.
+                func.coalesce(unit.run_id, unit.run_id) == run.run_id,
                 unit.reviewer_membership_id == run.membership_id,
                 unit.review_version == values.after,
                 unit.settled_at.is_(None),
