@@ -1,0 +1,63 @@
+{
+  "views": [
+    {
+      "name": "說明列 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T001&role=reviewer&run_type=official_run&sim_not_submitted=1"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=list-task-picker] >> role=link[name=/審核員/]"
+          }
+        ],
+        "path": "/annotation/annotation-list"
+      },
+      "elements": [
+        {
+          "name": "摘要",
+          "prototype": "#taskInfoDetail",
+          "frontend": "[data-testid=list-review-summary]"
+        },
+        {
+          "name": "尚未送出的那一句",
+          "prototype": "#taskInfoNotSubmittedNote",
+          "frontend": "[data-testid=list-not-submitted-note]"
+        },
+        {
+          "name": "尚未送出的入口",
+          "prototype": "[data-testid=list-not-submitted-entry] >> nth=0",
+          "frontend": "[data-testid=list-not-submitted-entry] >> nth=0"
+        },
+        {
+          "name": "顯示更多",
+          "prototype": "[data-testid=list-not-submitted-more]",
+          "frontend": "[data-testid=list-not-submitted-more]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "任務狀態徽章",
+          "prototype": "#taskInfoStatus",
+          "frontend": "[data-testid=list-task-status]"
+        }
+      ]
+    }
+  ]
+}
