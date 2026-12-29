@@ -1,5 +1,5 @@
 /** The answer under review written out (spec review-decisions 「原答案看得到理由」; ui-design §原答案怎麼寫成文字). */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ItemFieldData, ReviewedOutputData } from "@/api/generated/label-suite.schemas";
@@ -178,6 +178,23 @@ describe("無法判定的理由", () => {
 
     expect(shown()).toHaveTextContent(/^標記員原答案：\s*無法判定 \(Bypass\)$/);
     expect(reason()).toBeNull();
+  });
+
+  it("很長的理由在框裡捲: it can be scrolled with the keyboard and has a name, a short one is no stop", () => {
+    const bypassed = (bypassReason: string) =>
+      reviewed(SINGLE, null, { bypassed: true, bypassReason });
+    show(SINGLE, bypassed("短"));
+    expect(reason()).not.toHaveAttribute("tabindex");
+    cleanup();
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(366);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(160);
+    show(SINGLE, bypassed("長".repeat(500)));
+
+    const box = screen.getByRole("region", { name: "標記員原答案：" });
+    expect(box).toBe(reason());
+    expect(box).toHaveAttribute("tabindex", "0");
+    expect(box).toHaveClass("max-h-40", "overflow-y-auto", "whitespace-pre-wrap");
+    expect(box.textContent).toHaveLength(500);
   });
 });
 

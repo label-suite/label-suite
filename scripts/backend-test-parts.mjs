@@ -34,7 +34,7 @@ const HEAVY = 3;
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Every file below a directory, as sorted relative paths with forward slashes. */
-function filesBelow(directory) {
+export function filesBelow(directory) {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(directory, join(entry.parentPath, entry.name)).split(sep).join("/"))

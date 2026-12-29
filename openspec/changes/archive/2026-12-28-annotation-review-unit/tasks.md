@@ -104,12 +104,12 @@
 ## 10. 原型對照與第二次審查
 
 - [x] 10.1 校正 `style-map.json` 的前端 selector 與打開畫面的步驟（#776 之前清單是空的，以網址直接開），啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-review-unit/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，1440 與 390、淺色與深色、中文與英文。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
-- [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 8.1；主 session 以 `codex exec` 審查群組 9、10 與第一次之後的差異，特別看：換單位與改派時殘留什麼、草稿的再試、關頁籤問不問、標記員的畫面有沒有變、理由欄的說明有沒有和它同時出現。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
+- [x] 10.2 **第二次審查。** 本機檢查與 CI 同 8.1；主 session 以 `codex exec` 審查群組 9、10 與第一次之後的差異，特別看：換單位與改派時殘留什麼、草稿的再試、關頁籤問不問、標記員的畫面有沒有變、理由欄的說明有沒有和它同時出現。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
 
 ## 11. 最後核對
 
-- [ ] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比，只差本單改的字。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,07-01,03-02`、`pnpm exec openspec validate annotation-review-unit --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外）、`design/prototype/`、`design/system/tokens/` [@backend-developer]
-- [ ] 11.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+- [ ] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比，只差本單改的字。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,07-01,03-02`、`pnpm exec openspec validate annotation-review-unit --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外）、`design/prototype/`、`design/system/tokens/`（留著：由主 session 在合併前以 pull request 的 CI 確認） [@backend-developer]
+- [ ] 11.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（留著：由主 session 在合併前以 pull request 的 CI 確認） [@backend-developer]
 
 ## 75 條的主責測試
 

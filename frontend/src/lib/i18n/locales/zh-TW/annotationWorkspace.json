@@ -187,7 +187,7 @@
     "sampleOnly": "審核單位 {{sample}}",
     "progress": "我已送出審核 {{done}} / {{total}} 個審核單位",
     "nameWithCode": "{{name}} #{{code}}",
-    "deleted": "已刪除的使用者 #{{code}}",
+    "deleted": "已刪除的使用者",
     "group": {
       "count": "{{n}} 位標記員",
       "countOne": "{{n}} 位標記員",

@@ -12,7 +12,7 @@
 // root. An entry ending in "/" (or "/**") is a directory and stands for every file
 // under it that the report contains. For each item and each tier the branches of the
 // listed files are added up (backend: coverage.py's summary.num_branches and
-// covered_branches, already combined from both database runs; frontend: Vitest's
+// covered_branches, already combined from the PostgreSQL and Redis runs; frontend: Vitest's
 // branches.total and branches.covered) and the percentage must be at least the
 // list's threshold. A tier with no branch at all counts as 100.0.
 //

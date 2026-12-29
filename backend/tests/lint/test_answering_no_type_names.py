@@ -60,6 +60,7 @@ BACKEND = (
     "backend/app/modules/task/decision_payload.py",
     "backend/app/modules/task/review_branch.py",
     "backend/app/modules/task/review_entities.py",
+    "backend/app/modules/task/name_search.py",
     "backend/app/modules/task/repository/review_drafts.py",
     "backend/app/modules/task/repository/review_guidelines.py",
     "backend/app/modules/task/repository/review_viewers.py",

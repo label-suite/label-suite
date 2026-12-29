@@ -187,7 +187,7 @@
     "sampleOnly": "Review unit {{sample}}",
     "progress": "My review submissions {{done}} / {{total}} review units",
     "nameWithCode": "{{name}} #{{code}}",
-    "deleted": "Deleted user #{{code}}",
+    "deleted": "Deleted user",
     "group": {
       "count": "{{n}} annotators",
       "countOne": "{{n}} annotator",

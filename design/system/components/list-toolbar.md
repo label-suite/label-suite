@@ -15,7 +15,7 @@
 
 規則在規格 [`03-01` §篩選按鈕](../../../docs/specs/03-task-management/01-task-list.mdx)。順序是篩選按鈕、「清除篩選」、搜尋框、主要按鈕；桌面高 36px，手機 44px，手機的搜尋框排在最前面、佔滿一行。
 
-前端的篩選按鈕、面板與手機的排序按鈕在 `frontend/src/components/list-controls/`；整列用 `ListToolbar` 的 `layout="filters"`，只有排序按鈕的一列用 `layout="sort-only"`，「清除篩選」是 `ListToolbarClear`。還沒有列表套用。
+前端的篩選按鈕、面板與手機的排序按鈕在 `frontend/src/components/list-controls/`；整列用 `ListToolbar` 的 `layout="filters"`，只有排序按鈕的一列用 `layout="sort-only"`，「清除篩選」是 `ListToolbarClear`。任務列表（#1371）與使用者管理（#1372）用整列，任務詳情的成員清單（#1373）用只有排序的一列。
 
 | 部分 | 說明 | 依據 |
 | :--- | :--- | :--- |
@@ -110,7 +110,7 @@
 | `task-management/task-detail#tab-member-management`、`#tab-annotation-progress` | 只有手機的排序按鈕：`.list-tools--sort-only`（`member-management.html:60`、`annotation-progress.html:72`），沒有篩選 |
 | `task-management/task-detail#tab-annotation-results`、`#tab-work-log` | 篩選按鈕：`.list-tools`（`annotation-results.html:6`、`work-log.html:5`）；標記員是多選，日期區間是月曆；沒有「清除篩選」與搜尋框，規格沒有寫 |
 | `admin/report-management`（還沒有畫面檔） | 篩選按鈕：狀態、類別、模組、影響程度四顆，`.clear-filters` 與搜尋框（`.list-tools`，`report-management.html:249`）；查詢條件都寫進網址（`syncUrl`，`report-management.html:471`） |
-| `annotation/annotation-list`（`#state-default`、`#state-filtered-empty`） | `.toolbar role="search"`（`annotation-list.html:637`）：`.filter-select`、`.search-input`、`.clear-btn`；篩選狀態放網址（`?q=`、`?status=`，UXC-11，`:1413`） |
+| `annotation/annotation-list`（`#state-default`、`#state-filtered-empty`） | `.toolbar role="search"`（`annotation-list.html:643`）：`.filter-select`、`.search-input`、`.clear-btn`；篩選狀態放網址（`?q=`、`?status=`，UXC-11，`:1431`） |
 | `dataset/dataset-analysis-list`（`#state-default`、`#state-filtered-empty`） | 篩選按鈕：`.list-tools role="search"`（`dataset-analysis-list.html:283`），輸出類型與 IAA 狀態兩顆、手機的排序按鈕、`.clear-filters`（`:287`）與搜尋框；`list-page.css` 只剩搜尋框、表格、分頁與「重試」的 `.clear-btn`；篩選與排序寫進網址（`syncUrl`，`dataset-analysis-list.js:74`） |
 
 b2 已補上（見上表）。b3 已補上（見上表）。b4 已補上（見上表）。表格與分頁的部分見 [Data Table](data-table.md) 與 [Pagination](pagination.md)。

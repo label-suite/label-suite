@@ -18,12 +18,20 @@ from typing import Any
 
 from app.modules.task.answer_check import AnsweredItem
 from app.modules.task.answer_diff import Mark
+from app.modules.task.name_search import NameSearch
 from app.modules.task.value_text import is_number, readable
 
 __all__ = ["Named", "declared_names", "relation_ends", "selectable_entities", "shown_ends"]
 
-_HEAD = 3
-"""How many characters of a name are looked up first."""
+_KNOWN = 16
+"""How many free places of a name in one text the first walk remembers. Names that are placed later
+on can take them all, so each further walk remembers twice as many, up to ``_MOST``: to use those
+up again, the names that take them have to be twice as long."""
+_MOST = 256
+
+_WALK = 500
+"""After how much looking through a text again, in times its length, one more walk for all names
+is the cheaper way: looking for one name in a text is that much faster than a walk."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,46 +166,21 @@ def declared_names(value: object, item: AnsweredItem, turns: Mapping[str, int]) 
     return names
 
 
-type _Places = Mapping[str, Sequence[tuple[int, int]]]
-"""Where names begin: the index of the text and the character."""
-
-
-def _first_places(texts: Sequence[str], names: Iterable[str], *, is_dialogue: bool) -> _Places:
-    """Return where each name begins: first in each text, or the first two in a whole dialogue.
-
-    All names are looked for in one walk: one walk for each takes many seconds in a long text.
-    """
-    heads: dict[str, dict[int, set[str]]] = {}
-    for name in names:
-        heads.setdefault(name[:_HEAD], {}).setdefault(len(name), set()).add(name)
-    if not heads:
-        return {}
-    sizes = {len(head) for head in heads}
-    found: dict[str, list[tuple[int, int]]] = {}
-    for index, text in enumerate(texts):
-        for start in range(len(text)):
-            for size in sizes:
-                for length, alike in heads.get(text[start : start + size], {}).items():
-                    name = text[start : start + length]
-                    if name not in alike:
-                        continue
-                    known = found.setdefault(name, [])
-                    if not known or (len(known) < 2 if is_dialogue else known[-1][0] != index):
-                        known.append((index, start))
-    return found
-
-
 class _Entities:
     """The list as it grows; every text remembers its names and the characters that are taken."""
 
-    def __init__(self, item: AnsweredItem) -> None:
+    def __init__(self, item: AnsweredItem, names: NameSearch) -> None:
         self._item = item
+        self._names = names
         self._texts = _markable(item)
         self._taken = [bytearray(len(text)) for text in self._texts]
         self._named: list[set[str]] = [set() for _ in self._texts]
         self._places: set[tuple[int, int, int]] = set()
         self._unplaced: set[tuple[str, int | None]] = set()
         self._words: set[str] = set()
+        self._free: list[Mapping[str, Sequence[tuple[int, int]]] | None] = [None] * len(self._texts)
+        self._looked = [0] * len(self._texts)
+        self._known = [_KNOWN] * len(self._texts)
         self.found: list[Mark] = []
 
     def _add(self, mark: Mark) -> None:
@@ -233,16 +216,43 @@ class _Entities:
     def _is_free(self, index: int, start: int, length: int) -> bool:
         return self._taken[index].find(1, start, start + length) < 0
 
-    def place_in_each(self, named: Named, firsts: Sequence[tuple[int, int]]) -> None:
+    def _first_free(self, name: str, index: int) -> int:
+        """Return the first place of a name in a text that nobody has taken, or -1.
+
+        A walk finds the first ones of all names at once. A name that has lost all of these is
+        looked for behind them, until that has cost as much as another walk.
+        """
+        free = self._free[index]
+        if free is None:
+            text, taken = self._texts[index], self._taken[index]
+            free = self._free[index] = self._names.places([text], self._known[index], [taken])
+        starts = [at for _, at in free.get(name, ())]
+        start = next((at for at in starts if self._is_free(index, at, len(name))), -1)
+        if start >= 0 or len(starts) < self._known[index]:
+            return start
+        return self._free_after(name, index, starts[-1] + 1)
+
+    def _free_after(self, name: str, index: int, begin: int) -> int:
+        """Return the first free place of a name from ``begin`` on, or -1."""
+        text, taken = self._texts[index], self._taken[index]
+        start = text.find(name, begin)
+        while start >= 0 and (last := taken.rfind(1, start, start + len(name))) >= 0:
+            # Every place that holds this character is taken too, and so on to the end of it.
+            free = taken.find(0, last)
+            start = text.find(name, free) if free >= 0 else -1
+        self._looked[index] += (start if start >= 0 else len(text)) - begin
+        if self._looked[index] > _WALK * len(text):
+            self._free[index], self._looked[index] = None, 0
+            self._known[index] = min(2 * self._known[index], _MOST)
+        return start
+
+    def place_in_each(self, named: Named) -> None:
         """Place the name in each text that has it but no entity of these words."""
-        for index, text in enumerate(self._texts):
-            if named.text in self._named[index]:
-                continue
-            start = next((at for place, at in firsts if place == index), -1)
-            while start >= 0 and not self._is_free(index, start, len(named.text)):
-                start = text.find(named.text, start + 1)
-            if start >= 0:
-                self._place(named, index, start)
+        for index in range(len(self._texts)):
+            if named.text not in self._named[index]:
+                start = self._first_free(named.text, index)
+                if start >= 0:
+                    self._place(named, index, start)
 
     def place_once(self, named: Named, firsts: Sequence[tuple[int, int]], turn: int | None) -> None:
         """Place the name where it is, when that is one place in all turns and in ``turn``."""
@@ -268,25 +278,25 @@ def selectable_entities(
         First those with a place, in the order they came, then the names that were looked for.
         One that is nowhere has its words and no place.
     """
-    entities = _Entities(item)
-    unplaced: list[Mark] = []
-    for mark in (*shown, *submitted):
-        if "start" in mark:
-            entities.add_placed(mark)
-        else:
-            unplaced.append(mark)
+    placed = [mark for mark in (*shown, *submitted) if "start" in mark]
+    unplaced = [mark for mark in (*shown, *submitted) if "start" not in mark]
     names: list[tuple[Mark | None, Named]] = [
         *((mark, Named(mark["text"], mark.get("label"))) for mark in unplaced),
         *((None, named) for named in declared),
     ]
-    is_dialogue = item.places == "utterance"
-    wanted = {named.text for _, named in names}
-    places = _first_places(_markable(item), wanted, is_dialogue=is_dialogue)
+    is_dialogue, texts = item.places == "utterance", _markable(item)
+    longest = max(map(len, texts), default=0)
+    search = NameSearch({named.text for _, named in names if len(named.text) <= longest})
+    entities = _Entities(item, search)
+    for mark in placed:
+        entities.add_placed(mark)
+    # Two places are enough to know that a name is not there exactly once.
+    places = search.places(texts, 2) if is_dialogue else {}
     for own, named in names:
-        firsts = places.get(named.text, ())
         if is_dialogue:
-            entities.place_once(named, firsts, None if own is None else own.get("utterance"))
+            turn = None if own is None else own.get("utterance")
+            entities.place_once(named, places.get(named.text, ()), turn)
         else:
-            entities.place_in_each(named, firsts)
+            entities.place_in_each(named)
         entities.keep(named.mark() if own is None else own)
     return tuple(entities.found)

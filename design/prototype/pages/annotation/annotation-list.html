@@ -178,10 +178,13 @@
     /* 自己還沒送出標記的那幾列（規格 04-01 §自己還沒送出標記的那幾筆 第 90 條）：按鈕停用但停得到，原因寫在下方；
        「送出後顯示」不著色。 */
     .mini-btn[aria-disabled="true"],
-    .mini-btn[aria-disabled="true"]:hover { opacity: 0.45; cursor: not-allowed; }
+    .mini-btn[aria-disabled="true"]:hover {
+      background: var(--color-slate-50); border-color: var(--color-border); color: var(--color-ink-muted);
+      opacity: 1; cursor: not-allowed;
+    }
     #sampleRows tr[data-own-pending="true"] { cursor: default; }
     .own-pending-text { display: block; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); white-space: normal; }
-    .mini-btn + .own-pending-text { width: 140px; margin-top: 4px; }
+    .mini-btn + .own-pending-text { width: 112px; margin-top: 4px; text-wrap: balance; }
     .badge {
       display: inline-flex;
       align-items: center;
@@ -357,30 +360,33 @@
       white-space: pre-line;
       line-height: 1.6;
     }
-    .reviewer-stats-cell {
-      min-width: 160px;
-      width: 160px;
-    }
-    /* Reviewer queue has 9 columns (the annotator list has 5): tighter cell
-       padding and a floor on 文本摘要 let it fit .task-table-wrap at 1440px
-       instead of squeezing the summary or pushing 操作 out of view (singyichen/label-suite#1444). */
-    .task-table:has(.reviewer-stats-cell) th,
-    .task-table:has(.reviewer-stats-cell) td { padding-left: 8px; padding-right: 8px; }
-    .task-table:has(.reviewer-stats-cell) td.text-snippet { min-width: 160px; }
-    /* English copy is longer (record ids, "Finalized . locked"): let the ID, review status and answer cells wrap
-       inside a capped width so the table fits with margin in zh and en. */
-    .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(1),
-    .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(3),
-    .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(6) {
-      white-space: normal;
-    }
-    /* Only record ids are unbroken tokens; status and answer text break at spaces. */
-    .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(1) { overflow-wrap: anywhere; }
-    /* A label chip breaks inside a word only when that word alone is wider than the cell. */
-    .task-table:has(.reviewer-stats-cell) td:nth-child(6) .annotator-result-tag { max-width: 100%; overflow-wrap: break-word; }
-    .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(1) { min-width: 100px; max-width: 120px; }
-    .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(3) { min-width: 96px; max-width: 110px; }
-    .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(6) { min-width: 100px; max-width: 140px; }
+    /* 審核員的九欄是固定寬，合計 1150px，1440 時剛好放得下；其餘的寬度都給文本摘要，更窄時在表格框內左右捲
+       （#1478、#1491）。姓名、狀態與標籤在格子裡換行。 */
+    .task-table.is-reviewer { table-layout: fixed; min-width: 1150px; }
+    .task-table.is-reviewer :is(th, td) { padding-left: 8px; padding-right: 8px; white-space: normal; }
+    .task-table.is-reviewer th:nth-child(1) { width: 100px; } /* ID */
+    .task-table.is-reviewer th:nth-child(2) { width: 104px; } /* 標記員 */
+    .task-table.is-reviewer th:nth-child(3) { width: 112px; } /* 審核狀態 */
+    .task-table.is-reviewer th:nth-child(4) { width: 138px; } /* 完成時間 */
+    .task-table.is-reviewer th:nth-child(6) { width: 128px; } /* 標記結果 */
+    .task-table.is-reviewer th:nth-child(7) { width: 148px; } /* 標記分布統計 */
+    .task-table.is-reviewer th:nth-child(8) { width: 132px; } /* 處理狀況 */
+    .task-table.is-reviewer th:nth-child(9) { width: 128px; } /* 操作 */
+    .task-table.is-reviewer td:is(:nth-child(1), :nth-child(2), :nth-child(7)) { overflow-wrap: anywhere; }
+    .task-table.is-reviewer td:nth-child(4) { white-space: nowrap; }
+    .task-table.is-reviewer .annotator-result-tag { max-width: 100%; overflow-wrap: break-word; }
+    .task-table.is-reviewer .list-summary { min-width: 0; }
+    /* 手機看不到整列，各格靠上才對得起來。 */
+    @media (max-width: 767px) { .task-table.is-reviewer td { vertical-align: top; } }
+    /* 狀態只在「·」之後換行；詞與關係、統計的一個標籤是一段，放不下才在段內斷開。 */
+    .keep-together { white-space: nowrap; }
+    .wrap-piece { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+    .annotator-result-tag.is-list { padding: 3px 8px; text-align: left; }
+    .result-line, .result-stats-line { display: block; }
+    .result-line + .result-line { margin-top: 6px; }
+    /* 答案很大的那幾筆，標記結果與統計先是骨架。 */
+    .skel-result { height: 64px; }
+    .skel-stat { height: 15px; margin: 2px 0; }
     .reviewer-actions { display: flex; gap: 6px; flex-shrink: 0; }
     /* FR-091 processing summary: three stacked lines rather than one run-on
        string, so a reader can find the same field at the same height on
@@ -792,6 +798,7 @@
       reviewUnitDisputed: '爭議中',
       arbitrateBtnLabel: '仲裁',
       reviewUnitFinalized: '已定稿',
+      reviewMoreLabels: '還有其他標籤',
       reviewFreeTextStats: '自由文本任務——請並列比對各標記員結果',
       reviewBypassPill: window.LabelSuiteSharedSidebar.BYPASS_WORDING.zh.answer,
       reviewNoAnswer: '（無）',
@@ -881,6 +888,7 @@
       reviewUnitDisputed: 'Disputed',
       arbitrateBtnLabel: 'Arbitrate',
       reviewUnitFinalized: 'Finalized',
+      reviewMoreLabels: 'More labels not shown',
       reviewFreeTextStats: 'Free-text task — compare annotator answers side by side',
       reviewBypassPill: window.LabelSuiteSharedSidebar.BYPASS_WORDING.en.answer,
       reviewNoAnswer: '(none)',
@@ -1276,6 +1284,14 @@
         ]
       };
     }
+    /* 第 1 筆有 60 種標籤，統計只列次數最多的 10 種；用在多標籤的任務。 */
+    if (context.demo.manyLabels && records.length) {
+      var firstId = window.LabelSuiteAnnotationWorkspaceData.getRecordId(records[0], 0);
+      (window.LabelSuiteAnnotationWorkspaceData.REVIEWER_MOCK_ROWS[context.taskId][firstId] || []).forEach(function (row, i) {
+        row.answers.multi_label = Array.from({ length: 60 }, function (_, n) { return '情緒標籤' + (n + 1); })
+          .filter(function (_, n) { return (n + i) % 4 !== 0; });
+      });
+    }
     /* 目前的回合已結束，回饋才會開放；理由在 renderDryRunFeedback() 清空。 */
     if (context.demo.feedbackNoReason) {
       window.LabelSuiteTaskListData.tasks.forEach(function (task) {
@@ -1396,6 +1412,8 @@
         people: params.get('sim_people') === '1',
         notSubmitted: params.get('sim_not_submitted') === '1',
         tagColors: params.get('sim_tag_colors') === '1',
+        deferred: params.get('sim_deferred') === '1',
+        manyLabels: params.get('sim_many_labels') === '1',
         leadTimeUnknown: params.get('sim_lead_time') === 'unknown'
       }
     };
@@ -1522,6 +1540,11 @@
     return totalPages;
   }
 
+  /* 這一列寫的標記員：姓名，有短碼時接在後面；搜尋比對的就是這一串。 */
+  function annotatorText(item) {
+    return (item.annotatorName || '') + (item.annotatorCode ? ' ' + item.annotatorCode : '');
+  }
+
   function filterRows(rows) {
     return rows.filter(function (item) {
       if (FILTER_STATE.status && item.status !== FILTER_STATE.status) return false;
@@ -1531,7 +1554,7 @@
       return (
         item.searchId.toLowerCase().indexOf(query) !== -1 ||
         item.statusLabel.toLowerCase().indexOf(query) !== -1 ||
-        (item.annotatorName || '').toLowerCase().indexOf(query) !== -1 ||
+        annotatorText(item).toLowerCase().indexOf(query) !== -1 ||
         item.completedAt.toLowerCase().indexOf(query) !== -1 ||
         item.summarySearchText.toLowerCase().indexOf(query) !== -1 ||
         item.searchText.toLowerCase().indexOf(query) !== -1
@@ -1642,6 +1665,7 @@
 
   function renderTableHeader(role) {
     var theadRow = document.querySelector('#taskTable thead tr');
+    document.getElementById('taskTable').classList.toggle('is-reviewer', role === 'reviewer');
     if (!theadRow) return;
     while (theadRow.firstChild) theadRow.removeChild(theadRow.firstChild);
     if (role === 'reviewer') {
@@ -1653,7 +1677,7 @@
       theadRow.appendChild(makeTh(t('thCompletedAt')));
       theadRow.appendChild(makeTh(t('thTextSummary')));
       theadRow.appendChild(makeTh(t('thAnswer')));
-      theadRow.appendChild(makeTh(t('thLabelStats'), '280px'));
+      theadRow.appendChild(makeTh(t('thLabelStats')));
       theadRow.appendChild(makeTh(t('thProcessingSummary')));
       theadRow.appendChild(makeTh(t('thActions')));
     } else {
@@ -1688,17 +1712,6 @@
         bypass: !!(row.bypass && row.bypass[outKey])
       };
     });
-  }
-
-  function buildReviewStatsText(profile, mockRows) {
-    var multi = profile.outputTypes.length > 1;
-    return profile.outputTypes.map(function (outKey) {
-      var stats = window.LabelSuiteAnnotationWorkspaceData.computeReviewStats(
-        outKey, buildOutKeyRows(outKey, mockRows), CURRENT_LANG);
-      if (stats === null) stats = t('reviewFreeTextStats');
-      if (stats === '') stats = t('reviewNoAnswer');
-      return multi ? getOutputTypeLabel(outKey) + '：' + stats : stats;
-    }).join('\n');
   }
 
   function formatCompactAnswer(outKey, answer) {
@@ -1739,6 +1752,7 @@
      every review status: a finalized unit still shows what the annotator
      answered, not the finalized value (規格 04-01 §審核員視圖的清單 第 8 條).
      Read-only: the reviewer edits them in the workspace, never on the list. */
+  var RESULT_LINE_TYPES = ['sequence_tagging', 'entity_recognition', 'relation_identification'];
   function buildAnswerCell(profile, item) {
     var wrap = document.createElement('div');
     wrap.className = 'annotator-answer';
@@ -1750,8 +1764,98 @@
       tagSpan.setAttribute('data-output-key', outKey);
       var bypassed = !!(item.mockRow.bypass && item.mockRow.bypass[outKey]);
       var answer = item.mockRow.answers ? item.mockRow.answers[outKey] : undefined;
-      tagSpan.textContent = bypassed ? t('reviewBypassPill') : formatCompactAnswer(outKey, answer);
+      if (!bypassed && RESULT_LINE_TYPES.indexOf(outKey) !== -1 && Array.isArray(answer) && answer.length) {
+        fillResultLines(tagSpan, answer);
+      } else {
+        tagSpan.textContent = bypassed ? t('reviewBypassPill') : formatCompactAnswer(outKey, answer);
+      }
       wrap.appendChild(tagSpan);
+    });
+    return wrap;
+  }
+
+  /* 「已定稿 · 已鎖定」放不下一行時，只在「·」之後換行。 */
+  function fillStatusBadge(badge, label) {
+    if (label.indexOf(' · ') === -1) { badge.textContent = label; return; }
+    var text = document.createElement('span');
+    label.split(' · ').forEach(function (part, i, parts) {
+      text.appendChild(buildPiece(part + (i < parts.length - 1 ? ' ·' : ''), 'keep-together'));
+      if (i < parts.length - 1) text.appendChild(document.createTextNode(' '));
+    });
+    badge.appendChild(text);
+  }
+
+  function buildPiece(text, className) {
+    var piece = document.createElement('span');
+    piece.className = className;
+    piece.textContent = text;
+    return piece;
+  }
+
+  /* 詞與關係一行一個：`文字(類型)`、`主體→客體(關係)`，每一段放不下才換行。整個標籤最多 40 個字元，不數換行。 */
+  function fillResultLines(tag, answer) {
+    var left = 40;
+    tag.classList.add('is-list');
+    answer.forEach(function (item, i) {
+      if (left <= 0) return;
+      var line = document.createElement('span');
+      line.className = 'result-line';
+      var pieces = item.subj !== undefined
+        ? [item.subj + '→', item.obj, '(' + item.rel + ')']
+        : [item.text, '(' + (item.label || item.type) + ')'];
+      pieces.forEach(function (text, at) {
+        if (left <= 0) return;
+        /* 切在一段中間由 firstCharacters() 接「…」；剛好用完而後面還有的，在這裡接。 */
+        var rest = i < answer.length - 1 || at < pieces.length - 1;
+        var length = Array.from(text).length;
+        line.appendChild(buildPiece(
+          firstCharacters(text, left) + (length === left && rest ? '…' : ''), 'wrap-piece'));
+        left -= length;
+      });
+      tag.appendChild(line);
+    });
+  }
+
+  /* 有標籤的輸出類型列次數最多的 10 個，還有就接「…」，一個名稱最多 40 個字元；評分與自由文字照原本的句子。 */
+  var STATS_LABEL_LIMIT = 10;
+  function fillReviewStats(el, profile, mockRows) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    profile.outputTypes.forEach(function (outKey) {
+      var line = document.createElement('span');
+      line.className = 'result-stats-line';
+      if (profile.outputTypes.length > 1) line.appendChild(buildPiece(getOutputTypeLabel(outKey) + '：', 'wrap-piece'));
+      var rows = buildOutKeyRows(outKey, mockRows);
+      var labels = data.countReviewLabels(outKey, rows);
+      if (labels && labels.length) {
+        labels.slice(0, STATS_LABEL_LIMIT).forEach(function (item, i, shown) {
+          var name = Array.from(firstCharacters(item.name, 40));
+          var dot = i < shown.length - 1 || labels.length > shown.length ? ' ·' : '';
+          var piece = buildPiece(name.slice(0, -2).join(''), 'wrap-piece');
+          piece.appendChild(buildPiece(name.slice(-2).join('') + '×' + item.count + dot, 'keep-together'));
+          line.appendChild(piece);
+          if (dot) line.appendChild(document.createTextNode(' '));
+        });
+        if (labels.length > STATS_LABEL_LIMIT) {
+          line.appendChild(buildPiece('…', '')).setAttribute('aria-hidden', 'true');
+          line.appendChild(buildPiece(t('reviewMoreLabels'), 'sr-only'));
+        }
+      } else {
+        var stats = data.computeReviewStats(outKey, rows, CURRENT_LANG);
+        line.appendChild(document.createTextNode(stats === null ? t('reviewFreeTextStats') : stats || t('reviewNoAnswer')));
+      }
+      el.appendChild(line);
+    });
+  }
+
+  /* 答案很大的樣本先畫清單，標記結果與統計隨後補上；那兩格先是骨架。 */
+  function buildDeferredCell(isResult) {
+    var wrap = document.createElement('div');
+    wrap.setAttribute('data-testid', isResult ? 'list-review-answer-skeleton' : 'list-review-stats-skeleton');
+    (isResult ? ['100%'] : ['100%', '100%', '60%']).forEach(function (width) {
+      var bar = document.createElement('span');
+      bar.className = 'skeleton ' + (isResult ? 'skel-result' : 'skel-stat');
+      bar.style.width = width;
+      wrap.appendChild(bar);
     });
     return wrap;
   }
@@ -1788,11 +1892,11 @@
       var annotatorSpan = document.createElement('span');
       annotatorSpan.className = 'annotator-username';
       annotatorSpan.setAttribute('data-testid', 'list-review-annotator');
-      annotatorSpan.textContent = item.annotatorName + (item.annotatorCode ? ' ' + item.annotatorCode : '');
+      annotatorSpan.textContent = annotatorText(item);
 
       var statusSpan = document.createElement('span');
       statusSpan.className = 'status-badge ' + reviewUnitBadgeClass(item.status);
-      statusSpan.textContent = item.statusLabel;
+      fillStatusBadge(statusSpan, item.statusLabel);
 
       var actionsDiv = document.createElement('div');
       actionsDiv.className = 'reviewer-actions';
@@ -1813,7 +1917,7 @@
       statsEl.className = 'reviewer-stats';
       statsEl.setAttribute('data-testid', 'list-review-stats');
       if (item.ownPending) statsEl = buildOwnPendingText('hidden');
-      else statsEl.textContent = buildReviewStatsText(profile, item.mockRows);
+      else fillReviewStats(statsEl, profile, item.mockRows);
 
       var textTd = buildTextCell(item.text);
 
@@ -1828,12 +1932,15 @@
       tr.appendChild(makeTd(statusSpan));
       tr.appendChild(makeTd(item.completedAt));
       tr.appendChild(textTd);
-      tr.appendChild(makeTd(item.ownPending ? buildOwnPendingText('hidden') : buildAnswerCell(profile, item)));
-      tr.appendChild(makeTd(statsEl, 'reviewer-stats-cell'));
+      /* PROTOTYPE-ONLY（sim_deferred=1）：這一頁的第一筆樣本停在還沒補上的樣子。 */
+      var deferred = context.demo.deferred && !item.ownPending && item.recordId === pagedRows[0].recordId;
+      tr.appendChild(makeTd(item.ownPending ? buildOwnPendingText('hidden')
+        : deferred ? buildDeferredCell(true) : buildAnswerCell(profile, item)));
+      tr.appendChild(makeTd(deferred ? buildDeferredCell(false) : statsEl, 'reviewer-stats-cell'));
       tr.appendChild(makeTd(buildSummaryCell(
         context, item.recordId,
         { annotatorId: item.annotator, reviewerId: context.identity.reviewerId },
-        item.ownPending || (item.arbiterEntry && !item.mine))));
+        item.ownPending || item.mine === false)));
       tr.appendChild(makeTd(actionsDiv));
 
       tbodyEl.appendChild(tr);
@@ -2012,7 +2119,8 @@
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
-  /* `hideLeadTime`：可仲裁而不歸他的列，和自己還沒送出標記的列，沒有累計耗時那一行，也不寫「未知」（規格 04-01 第 59 條）。 */
+  /* `hideLeadTime`：不歸他的列（可仲裁的、他裁定過的）和自己還沒送出標記的列，沒有累計耗時那一行，也不寫「未知」
+     （規格 04-01 第 59 條，#1477、#1491）。 */
   function buildSummaryCell(context, recordId, identity, hideLeadTime) {
     var summary = buildSampleSummary(context, recordId, identity);
     var wrap = document.createElement('div');

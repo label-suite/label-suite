@@ -7,12 +7,15 @@ column the settings declare. The routes are in ``test_review_entities_sources.py
 """
 
 import copy
-import time
-from collections.abc import Sequence
-from typing import Any
+import sys
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from types import CodeType
+from typing import Any, ClassVar
 
 import pytest
 
+from app.modules.task import name_search, review_entities
 from app.modules.task.answer_check import AnsweredItem, Places
 from app.modules.task.review_entities import (
     Named,
@@ -269,15 +272,135 @@ def test_half_a_surrogate_pair_is_replaced_before_it_is_looked_for() -> None:
     assert declared_names(["\ud800x"], ONE, {}) == [Named("�x")]
 
 
-def test_a_whole_record_of_entities_is_found_at_once() -> None:
-    """One record is 1 MiB at most: half of it the text, half of it the names."""
-    text = "".join(f"{number:06}" for number in range(60_000))
-    names = [Named(f"{number:06}") for number in range(0, 60_000)]
-    names += [Named(f"n{number:05}") for number in range(20_000)]
+@pytest.mark.parametrize("taken", [15, 16, 17, 40])
+def test_a_name_is_found_behind_many_places_that_are_taken(taken: int) -> None:
+    """However many of its places others have, the first free one is its own."""
+    text = "台積電" * taken + "台積"
+    shown = [_mark("台積電", 3 * number) for number in range(taken)]
 
-    began = time.perf_counter()
-    found = _all(_item(text), declared=names)
+    found = _all(_item(text), shown=shown, declared=[Named("台積")])
 
-    assert len(found) == len(names)
-    # Looking through the text once for every name took over ten seconds.
-    assert time.perf_counter() - began < 3
+    assert found[taken:] == [_mark("台積", 3 * taken)]
+
+
+def test_a_name_whose_places_are_all_taken_has_none() -> None:
+    shown = [_mark("台積電", 3 * number) for number in range(40)]
+
+    assert _all(_item("台積電" * 40), shown=shown, declared=[Named("台積")])[40:] == [_mark("台積")]
+
+
+@pytest.mark.parametrize("name", ["門", "出門"])
+def test_a_short_name_at_the_end_of_a_turn_is_there_once(name: str) -> None:
+    talk = _item("今天出門", "好", places="utterance")
+
+    assert _all(talk, declared=[Named(name)]) == [_mark(name, 4 - len(name), utterance=1)]
+
+
+class _Watched(str):
+    """A text that counts the characters a search inside it goes through."""
+
+    __slots__ = ()
+    looked_at: ClassVar[int] = 0
+
+    def find(self, sub: str, start: Any = 0, end: Any = None, /) -> int:
+        at = super().find(sub, start, end)
+        _Watched.looked_at += (at if at >= 0 else len(self)) - (start or 0)
+        return at
+
+
+@contextmanager
+def _counted_lines() -> Iterator[list[int]]:
+    """Count the lines the search runs; its own monitoring leaves that of the coverage alone."""
+    lines, watch, tool = [0], sys.monitoring, 4
+    files = {review_entities.__file__, name_search.__file__}
+
+    def ran(code: CodeType, _line: int) -> Any:
+        if code.co_filename not in files:
+            return watch.DISABLE
+        lines[0] += 1
+        return None
+
+    watch.use_tool_id(tool, "search")
+    watch.register_callback(tool, watch.events.LINE, ran)
+    watch.set_events(tool, watch.events.LINE)
+    try:
+        yield lines
+    finally:
+        watch.set_events(tool, 0)
+        watch.register_callback(tool, watch.events.LINE, None)
+        watch.free_tool_id(tool)
+
+
+def _numbers(size: int) -> tuple[str, list[str]]:
+    """Names that are all different; others take some first places, and one in five is nowhere."""
+    names = [f"{number:06}" for number in range(size * 4)]
+    return "".join(names), names + [f"n{number:05}" for number in range(size)]
+
+
+def _beginnings(size: int) -> tuple[str, list[str]]:
+    """Names that begin alike and grow one by one, in a text that has them everywhere."""
+    base = "".join(chr(0x4E00 + number * number % 97) for number in range(size))
+    return base * 40, [base[:length] for length in range(1, size + 1)]
+
+
+def _endings(size: int) -> tuple[str, list[str]]:
+    text, names = _beginnings(size)
+    return text[::-1], [name[::-1] for name in names]
+
+
+def _one_letter(size: int) -> tuple[str, list[str]]:
+    """Every name ends at nearly every character."""
+    return "a" * (40 * size), ["a" * length for length in range(1, size + 1)]
+
+
+@pytest.mark.parametrize("places", ["text", "utterance"])
+@pytest.mark.parametrize("make", [_numbers, _beginnings, _endings, _one_letter])
+def test_the_work_grows_with_what_is_written_and_no_faster(
+    make: Callable[[int], tuple[str, list[str]]], places: Places
+) -> None:
+    """A record of 1 MiB can have every one of these. Not the time is measured, which says more of
+    the machine, but the lines that run and the characters a search goes through."""
+    costs = []
+    for size in (40, 160):
+        text, names = make(size)
+        _Watched.looked_at = 0
+        with _counted_lines() as lines:
+            _all(_item(_Watched(text), places=places), declared=[Named(name) for name in names])
+        costs.append((lines[0] + _Watched.looked_at) / (len(text) + sum(map(len, names))))
+
+    small, large = costs
+    assert small > 1
+    assert large <= 1.5 * small
+
+
+def _covered(size: int) -> tuple[str, list[str]]:
+    """One name covers the beginning, in which are all the others."""
+    head = "".join(chr(0x4E00 + number) for number in range(size)) * 20
+    return head, [head, *(head[at : at + long] for at in range(size) for long in (1, 2, 3))]
+
+
+def _one_each(size: int) -> tuple[str, list[str]]:
+    """Every second name covers all the places of the next one."""
+    letters = [chr(0x4E00 + number) for number in range(size * 4)]
+    names = [name for letter in letters for name in (letter * 17, letter)]
+    return "".join(names[::2]), names
+
+
+@pytest.mark.parametrize("make", [_covered, _one_each])
+def test_names_that_lose_every_place_they_have_do_not_each_search_the_rest(
+    make: Callable[[int], tuple[str, list[str]]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The characters count for as much here as the lines, so that one search shows."""
+    monkeypatch.setattr(review_entities, "_WALK", 4)
+    costs = []
+    for size in (40, 160):
+        head, names = make(size)
+        text = head + "。" * (4 * len(head))
+        _Watched.looked_at = 0
+        with _counted_lines() as lines:
+            found = _all(_item(_Watched(text)), declared=[Named(name) for name in names])
+        assert not any(mark.get("start", 0) > len(head) for mark in found)
+        assert "start" not in found[1]
+        costs.append((lines[0] + _Watched.looked_at) / len(text))
+
+    assert costs[1] <= 1.5 * costs[0]
