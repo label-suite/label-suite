@@ -4,7 +4,7 @@
 
 ### Requirement: 補讀一筆很大的樣本在期限內回答
 
-`getReviewItem` 從收到請求起 SHALL 在 25 秒內回答，排隊算在內。一個行程同一時間仍 SHALL 只算一筆；5 秒內輪不到，或到期還沒算完時 SHALL 回 `503 TASK_ANNOTATION_ANSWERS_BUSY`，MUST NOT 帶任何一部分的答案或統計，也 MUST NOT 說那一筆存不存在、他有沒有單位。等待的人 MUST NOT 占著資料庫的連線。
+`getReviewItem` 從收到請求起 SHALL 在 25 秒內回答，排隊與授權花的時間算在內；讀取或計算的任何一步卡住時也一樣。一個行程同一時間仍 SHALL 只算一筆，已經回答而還沒停下的那一筆也算；5 秒內輪不到，或到期還沒算完時 SHALL 回 `503 TASK_ANNOTATION_ANSWERS_BUSY`，MUST NOT 帶任何一部分的答案或統計，也 MUST NOT 說那一筆存不存在、他有沒有單位。等待的人 MUST NOT 占著資料庫的連線。
 
 來源：規格 04-01 §審核員的處理狀況與逐列統計 第 69 條、Q68；[維護者裁定 2026-12-29](https://github.com/label-suite/label-suite/issues/1524) 第 1 點；`clarification.md` A1。
 
@@ -14,10 +14,20 @@
 - **THEN** 第二、三位在期限內得到 `503 TASK_ANNOTATION_ANSWERS_BUSY`，沒有等超過 25 秒；第一位的算完之後再送，內容和直接算的相同
 - **AND** 排隊時沒有占用任何一條資料庫連線，清單的讀取照常；SQLite 與 PostgreSQL 相同
 
-#### Scenario: 到期還沒算完
+#### Scenario: 任何一步卡住都在期限內回答
 
-- **WHEN** 輪到之後，一筆算到總時間的期限還沒有完成
-- **THEN** 回 `503 TASK_ANNOTATION_ANSWERS_BUSY`，位置馬上讓給下一位，沒有一部分的統計
+- **WHEN** 分別讓等位置、讀資料的第一句、讀一份作答、解析、計數與讀關係名稱停住不動，審核員各補讀一次
+- **THEN** 每一種都在 25 秒內得到 `503 TASK_ANNOTATION_ANSWERS_BUSY`，沒有一部分的統計；SQLite 與 PostgreSQL 相同
+
+#### Scenario: 到期之後沒有第二筆同時在算
+
+- **WHEN** 一筆到期、已經回答忙碌，而它的那一步還沒停；另一位審核員補讀別筆；之後那一步停下
+- **THEN** 停下之前另一位得到忙碌，沒有開始讀他的作答；停下之後位置恰好空出一個，再送就讀得到
+
+#### Scenario: 請求被中斷時位置仍只還一次
+
+- **WHEN** 正在解析或等資料庫回答時，那一次讀取被強制取消
+- **THEN** 沒有第二筆同時在算，位置恰好還一次，下一個補讀與清單都正常；SQLite 與 PostgreSQL 相同
 
 #### Scenario: 忙碌時不說那一筆的事
 
@@ -26,9 +36,9 @@
 
 ### Requirement: 讀的人離開就讓出位置
 
-讀的人已經離開（換頁、關掉頁面或逾時）時，還在排隊的 SHALL 不讀任何作答，正在算的 SHALL 在下一批作答之前停下並讓出位置。之後的讀取 MUST NOT 受影響。
+讀的人已經離開（換頁、關掉頁面或逾時）時，還在排隊的 SHALL 不讀任何作答，正在算的 SHALL 不再要下一份作答，做完手上那一步就讓出位置。還在的人 MUST NOT 因此被中斷。之後的讀取 MUST NOT 受影響。
 
-來源：[維護者裁定 2026-12-29](https://github.com/label-suite/label-suite/issues/1524) 第 1 點；issue #1524 工作項目第 2 項；`clarification.md` A6。
+來源：[維護者裁定 2026-12-29](https://github.com/label-suite/label-suite/issues/1524) 第 1 點；issue #1524 工作項目第 2 項；`clarification.md` A6、P2 到 P4。
 
 #### Scenario: 排隊時離開
 
@@ -37,8 +47,8 @@
 
 #### Scenario: 算到一半離開
 
-- **WHEN** 一筆有好幾份 5 MiB 的作答，讀到第一份之後審核員離開
-- **THEN** 後面的作答沒有讀，位置讓出來；接著的補讀與清單都正常；SQLite 與 PostgreSQL 相同
+- **WHEN** 一筆有好幾份 5 MiB 的作答，分兩次：解析第一份時離開；回頭讀關係名稱時離開
+- **THEN** 離開之後沒有再送出任何一句讀作答的查詢，位置讓出來；接著的補讀與清單都正常；SQLite 與 PostgreSQL 相同
 
 ### Requirement: 忙碌與沒讀到只影響那一筆樣本
 

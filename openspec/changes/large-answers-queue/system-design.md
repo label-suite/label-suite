@@ -4,14 +4,15 @@
 
 ## 分層與類別
 
-| 層      | 檔案                                                        | 異動 | 做什麼                                                                                                         |
-| :------ | :---------------------------------------------------------- | :--- | :------------------------------------------------------------------------------------------------------------- |
-| Service | `TK/service/item_places.py`                                 | 新增 | `ItemPlaces`、`ItemPlace`、`ReaderLeftError`；不認得哪一頁，#1258 直接用                                       |
-| Service | `TK/service/review_list.py`                                 | 修改 | `item` 經 `ItemPlaces.take`；`MAX_CONCURRENT_ITEMS` 搬到 `item_places.py`                                      |
-| Service | `TK/service/review_list_answers.py`                         | 修改 | `ReviewAnswerReader.item` 收一個可省略的 `checkpoint`，每一批之間叫一次；`page` 不收                           |
-| Router  | `TK/router/review_list.py`、`TK/router/common.py`           | 修改 | 給 `still_wanted`；人走了回 `499`。常數由 `router/exports.py` 的 `_CLIENT_LEFT` 搬到 `common.py`，兩邊共用     |
-| 錯誤    | `TK/errors.py`、`backend/app/i18n/{zh-TW,en}/messages.json` | 修改 | `TaskAnnotationAnswersBusyError`                                                                               |
-| 組裝    | `backend/app/main.py`                                       | 修改 | `app.state.review_item_limiter`（`CapacityLimiter`）換成 `app.state.item_places`（`ItemPlaces`），每個行程一個 |
+| 層      | 檔案                                                        | 異動 | 做什麼                                                                                                           |
+| :------ | :---------------------------------------------------------- | :--- | :--------------------------------------------------------------------------------------------------------------- |
+| Service | `TK/service/item_places.py`                                 | 新增 | `ItemPlaces`、`ItemPlace`、`ReaderLeftError`；不認得哪一頁，#1258 直接用                                         |
+| Service | `TK/service/review_item.py`                                 | 新增 | `ReviewItemReader`：由 `ReviewListService.item` 搬出「在快照裡讀一筆」的那一段，條件與順序不變                   |
+| Service | `TK/service/review_list.py`                                 | 修改 | `item` 只剩：看識別碼、放掉自己的連線、把工作交給 `ItemPlaces.run`；`MAX_CONCURRENT_ITEMS` 搬到 `item_places.py` |
+| Service | `TK/service/review_list_answers.py`                         | 修改 | `ReviewAnswerReader.item` 收一個可省略的 `check`，要下一份作答之前叫一次，兩輪都是；`page` 不收                  |
+| Router  | `TK/router/review_list.py`、`TK/router/common.py`           | 修改 | 給 `still_wanted`；人走了回 `499`。常數由 `router/exports.py` 的 `_CLIENT_LEFT` 搬到 `common.py`，兩邊共用       |
+| 錯誤    | `TK/errors.py`、`backend/app/i18n/{zh-TW,en}/messages.json` | 修改 | `TaskAnnotationAnswersBusyError`                                                                                 |
+| 組裝    | `backend/app/main.py`                                       | 修改 | `app.state.review_item_limiter`（`CapacityLimiter`）換成 `app.state.item_places`（`ItemPlaces`），每個行程一個   |
 
 ```mermaid
 classDiagram
@@ -20,39 +21,53 @@ classDiagram
   }
   class ReviewListService {
     <<service>>
-    +item(grant AccessGrant, run_type RunType, item_id str, still_wanted StillWanted) ReviewListItemData
+    +item(grant, run_type, item_id, started, still_wanted) ReviewListItemData
   }
   class ItemPlaces {
     <<service，每個行程一個>>
-    +wait_seconds float
-    +total_seconds float
-    +take(still_wanted StillWanted) AsyncContextManager~ItemPlace~
+    +run(work, started, still_wanted) T
+    +close() None
   }
   class ItemPlace {
-    <<service，一次讀取一個>>
-    +checkpoint() None
+    <<service，一個工作一個>>
+    +check() None
+  }
+  class ReviewItemReader {
+    <<service，用工作自己的連線>>
+    +read(grant, run_type, item_id, place ItemPlace) ReviewListItemData
   }
   class ReviewAnswerReader {
     <<service>>
-    +item(run_id, config, slots, shown, checkpoint) ItemAnswers
+    +item(run_id, config, slots, shown, check) ItemAnswers
   }
   get_review_item --> ReviewListService
   ReviewListService --> ItemPlaces
   ItemPlaces --> ItemPlace
-  ReviewListService --> ReviewAnswerReader
+  ReviewListService --> ReviewItemReader
+  ReviewItemReader --> ReviewAnswerReader
 ```
 
 ### `ItemPlaces`
 
-- `take` 是 async context manager。進去時記下時間，以 `anyio.move_on_after(wait_seconds)` 等 `CapacityLimiter`；等不到丟 `TaskAnnotationAnswersBusyError`。等到之後先叫一次 `checkpoint`。離開時（正常、例外、取消）一定還位置
-- `ItemPlace.checkpoint` 依序問兩件事：`still_wanted()` 是否，是就丟 `ReaderLeftError`；從進到 `take` 起過了 `total_seconds`，就丟 `TaskAnnotationAnswersBusyError`
-- 預設 5 秒與 25 秒，由建構子收，測試用短的時間。時間用 `anyio.current_time`，不受系統時鐘調整影響
-- **在哪裡叫**：拿到位置之後、每一批作答（1 MiB，或一份長的）解析之前、全部數完要查關係名稱之前。一批算到一半不打斷，所以最多晚一批的時間；瀏覽器等 30 秒，留了 5 秒
-- **不用取消的方式打斷**：取消正在跑的資料庫句子會讓連線不能再用，執行緒裡的解析也取消不了
-- **等的人不占連線**：和現在相同，`item` 在 `take` 之前 `rollback`，拿到位置才開快照。`ReaderLeftError` 與忙碌都離開快照，連線照常還回去
+**請求和計算分成兩個 asyncio 工作。** 執行緒裡的解析取消不了，取消正在跑的資料庫句子又會讓收尾也要等，所以不讓請求等它們收尾：請求只看時間與人還在不在，到期就先回答；計算的那一個自己走到下一個檢查點停下，**名額由它拿著，到它真的結束才還**。
+
+- `run(work, started, still_wanted)`：
+  - 開一個工作：最多等 5 秒拿名額（`CapacityLimiter`，先到先得），拿到才叫 `work(place)`；等不到就是忙碌
+  - 請求這一側每 0.5 秒看一次：工作做完了，回它的結果或例外；`still_wanted()` 是 `False`（人走了），叫工作停下、丟 `ReaderLeftError`；從 `started` 起滿 25 秒，叫工作停下、丟 `TaskAnnotationAnswersBusyError`。到期的那一次等待只等剩下的時間，不會多等 0.5 秒
+  - 請求自己被取消時，同樣叫工作停下，取消照常往上
+- `ItemPlace.check()`：被叫停了就丟內部的例外，工作離開快照、還名額。沒有 I/O
+- **在哪裡看**：拿到名額之後；要下一份作答**之前**（一句最多一份長的，或 16 份短的），第一輪與回頭讀關係名稱的那一輪都是；數完、要查名稱之前。人走了之後不會再送出讀作答的句子
+- **逾期後會怎樣**：還在算的那一步算完之前，名額還占著，別人等 5 秒得到忙碌；所以不會有兩筆同時在算。那一步卡多久名額就占多久，這是刻意的：放行第二筆會多用一份記憶體
+- **工作用自己的連線**：拿到名額之後才由 `app.state.sessionmaker` 開，結束時自己關。請求的連線在 `run` 之前 `rollback` 放掉，不會在工作還在用的時候被關掉。所以等的人不占連線
+- 請求已經回答之後，工作若自己出錯，只記一行錯誤的類別，不寫內容。`ItemPlaces` 留著進行中的工作的參考；關機時 `close()` 叫它們停下、等它們結束，再關資料庫引擎
+- 預設 5、25、0.5 秒，由建構子收，測試用短的。時間用事件迴圈的時鐘
 - `ReaderLeftError` 不是 `AppError`：沒有人收得到回應。router 接住它，回沒有內容的 `499`，不寫錯誤紀錄
 
-`still_wanted` 由 router 給，內容是 `not await request.is_disconnected()`，和匯出下載同一種。
+`still_wanted` 由 router 給，內容是 `not await request.is_disconnected()`，和匯出下載同一種：**還在是 `True`，走了是 `False`**。
+
+**25 秒從哪裡算**：`started` 由 `get_review_item` 的第一個相依項目（`TK/router/common.py` 的 `RequestStart`，兩頁共用）記下，排在登入與授權之前，所以那兩段花的時間也算在內；進到 `run` 時已經過期就直接回忙碌。
+
+**沒有蓋到的一段**：登入與授權自己卡住時（例如資料庫連不上），25 秒不會打斷它。要打斷得改每個端點共用的授權，不值得為這一筆做；那時還沒拿名額，不影響別人，畫面 30 秒後只有那一筆是「這一筆還沒有讀到」。
 
 ## 關鍵情境
 
@@ -64,34 +79,38 @@ sequenceDiagram
   participant Router as get_review_item
   participant Service as ReviewListService
   participant Places as ItemPlaces
+  participant Work as 計算的工作
   participant DB
   Client->>Router: GET …/review-items/{datasetItemId}
-  Router->>Service: item(grant, run_type, item_id, still_wanted)
-  Service->>DB: rollback（放掉連線）
-  Service->>Places: take(still_wanted)
+  Router->>Service: item(grant, run_type, item_id, started, still_wanted)
+  Service->>DB: rollback（放掉請求的連線）
+  Service->>Places: run(work, started, still_wanted)
+  Places->>Work: 開始，等名額
   alt 5 秒內輪不到
+    Work-->>Places: 忙碌
     Places-->>Client: 503 TASK_ANNOTATION_ANSWERS_BUSY
-  else 輪到了，人已經走了
-    Places-->>Router: ReaderLeftError，還位置
+  else 做完了
+    Work->>DB: 自己的連線，read_snapshot，check() 之後才要下一份
+    Work-->>Places: 結果，還名額
+    Places-->>Client: 200
+  else 滿 25 秒
+    Places->>Work: 停下
+    Places-->>Client: 503 TASK_ANNOTATION_ANSWERS_BUSY
+    Note over Work,DB: 這一步算完才停、才還名額
+  else 人走了
+    Places->>Work: 停下
+    Places-->>Router: ReaderLeftError
     Router-->>Client: 499，沒有內容
-  else 輪到了
-    Service->>DB: read_snapshot，逐批讀
-    loop 每一批之間
-      Service->>Places: checkpoint()
-    end
-    Service-->>Client: 200
   end
 ```
-
-「離開的人讓出位置」走同一張圖：`checkpoint` 發現人走了，後面和第二個分支相同。
 
 ## 常駐文件異動
 
 - 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`
 
-| 節                                               | 異動 | 摘要                                                                                                   |
-| :----------------------------------------------- | :--- | :----------------------------------------------------------------------------------------------------- |
-| 審核員清單「作答只有一個出口」那一條與它的檔案表 | 修改 | 一次只算一筆的位置在 `service/item_places.py`、`app.state.item_places`；等待與總時間的期限、讀的人離開 |
+| 節                                               | 異動 | 摘要                                                                                                                     |
+| :----------------------------------------------- | :--- | :----------------------------------------------------------------------------------------------------------------------- |
+| 審核員清單「作答只有一個出口」那一條與它的檔案表 | 修改 | 一次只算一筆的位置在 `service/item_places.py`、`app.state.item_places`；等待與總時間的期限、讀的人離開、計算是另一個工作 |
 
 由實作的 task 改，規劃時不先改。
 
@@ -103,12 +122,12 @@ sequenceDiagram
 
 `app/core/` 無異動。`ItemPlaces` 在任務模組內，下一個呼叫者是 #1258 的 `getTaskAnnotationResult`：
 
-| 項目           | `ItemPlaces.take`                                                                                                                            |
-| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
-| 例外歸哪一類   | `TaskAnnotationAnswersBusyError` 是使用者等一下就好的拒絕（`503`）；`ReaderLeftError` 沒有人收，router 要接；`still_wanted` 自己丟的原樣往上 |
-| 同步或 async   | async；等待時不占執行緒與連線，前提是呼叫端先 `rollback`                                                                                     |
-| 失敗後誰負責   | 平台不重試；畫面再送一次。位置由 context manager 還                                                                                          |
-| 生命週期與邊界 | `ItemPlaces` 每個行程一個，放 `app.state`；`ItemPlace` 只在 `async with` 裡有效                                                              |
+| 項目           | `ItemPlaces.run`                                                                                                                                       |
+| :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 例外歸哪一類   | `TaskAnnotationAnswersBusyError` 是使用者等一下就好的拒絕（`503`）；`ReaderLeftError` 沒有人收，router 要接；`work` 與 `still_wanted` 自己丟的原樣往上 |
+| 同步或 async   | async；`work` 在另一個工作裡跑，要自己開連線，並在每一段之前叫 `place.check()`                                                                         |
+| 失敗後誰負責   | 平台不重試；畫面再送一次。名額由工作還                                                                                                                 |
+| 生命週期與邊界 | `ItemPlaces` 每個行程一個，放 `app.state`，關機時 `close()`；`ItemPlace` 只在 `work` 裡有效                                                            |
 
 ## 權限檢查點
 
@@ -116,11 +135,12 @@ sequenceDiagram
 
 ## 測試
 
-兩種資料庫都跑：位置本身不碰資料庫，但「等的人不占連線」與「停下來之後連線還能用」兩種資料庫不同。
+標「兩種」的在 SQLite 與 PostgreSQL 都跑，因為停在一句資料庫查詢裡的收尾兩邊不同。
 
-| 測試       | 層          | 驗什麼                                                                                                               |
-| :--------- | :---------- | :------------------------------------------------------------------------------------------------------------------- |
-| 三個同時讀 | integration | 第一個被擋在算的途中；第二、三個在期限內得到 `503`；放開之後再送都是 `200`、內容正確                                 |
-| 讀的人離開 | integration | 排隊時離開：輪到時一句作答都沒有讀。算到一半離開：下一批之前停、位置還了、下一個人馬上輪到；之後同一個連線池照常能讀 |
-| 總時間到了 | integration | 過了期限的 `checkpoint` 得到 `503`，位置還了                                                                         |
-| 位置本身   | unit        | 先到先得、例外與取消都還位置、`still_wanted` 丟例外也還                                                              |
+| 測試             | 層                  | 驗什麼                                                                                                                                                                                               |
+| :--------------- | :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 三個同時讀       | integration，兩種   | 第一個被擋在算的途中；第二、三個得到 `503`；放開之後再送都是 `200`、內容正確；等的時候沒有多占連線                                                                                                   |
+| 每一段各卡住一次 | integration，兩種   | 刻意卡住：等名額、快照裡的第一句、讀一份作答的句子、執行緒裡的解析、數關係、第二輪讀名稱。每一種請求都在期限內得到 `503`；卡住時再來一個得到忙碌、沒有開始算；放開之後名額恰好還一次，下一個是 `200` |
+| 真的取消         | integration，兩種   | 工作拿著名額，分別停在執行緒與一句資料庫查詢時：(1) 取消請求的那一個；(2) 直接取消計算的那一個。兩種都沒有第二筆同時在算、名額恰好還一次、下一個請求與清單正常                                       |
+| 人還在與人走了   | unit 與 integration | `still_wanted` 是 `True` 時照常做完；是 `False` 時 `499`；在第一輪與第二輪各離開一次，數讀作答的句子：離開之後一句都沒有再送                                                                         |
+| 名額本身         | unit                | 先到先得、`work` 丟例外、`still_wanted` 丟例外、`close()` 等到工作結束                                                                                                                               |

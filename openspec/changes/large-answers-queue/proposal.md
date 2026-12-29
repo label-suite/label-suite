@@ -7,7 +7,7 @@
 ## What Changes
 
 - **期限**：補讀一筆從收到請求起 25 秒內一定回答，其中最多排隊 5 秒；輪不到回 `503 TASK_ANNOTATION_ANSWERS_BUSY`
-- **離開就讓位**：讀的人換頁、關掉或逾時，還沒開始的不讀，已經開始的在下一批之前停下
+- **離開就讓位**：讀的人換頁、關掉或逾時，還沒開始的不讀，已經開始的在要下一份作答之前停下，算到一半的那一步做完才讓出位置，所以不會有兩筆同時在算
 - **只影響那一筆**：忙碌時那一筆寫明並自動再試，6 次都不行或讀取失敗才給「重試」；其他列照常，不再換掉整張清單
 - **同一筆有好幾列**：那一句與「重試」只在第一列；沒讀到時統計是「—」
 - **兩頁共用**：後端的位置與期限、前端的再試與兩種字，都做成 #1258 直接用得到的檔案
@@ -26,7 +26,7 @@
 
 ## Impact
 
-- **後端**：`backend/app/modules/task/` 的 `service/item_places.py`（新）、`service/review_list.py`、`service/review_list_answers.py`、`router/review_list.py`、`router/common.py`、`router/exports.py`（只搬一個常數）、`errors.py`；`backend/app/main.py`；`backend/app/i18n/`
+- **後端**：`backend/app/modules/task/` 的 `service/item_places.py`、`service/review_item.py`（新）、`service/review_list.py`、`service/review_list_answers.py`、`router/review_list.py`、`router/common.py`、`router/exports.py`（只搬一個常數）、`errors.py`；`backend/app/main.py`；`backend/app/i18n/`
 - **前端共用層**：`frontend/src/lib/busy-retry.ts`、`frontend/src/components/large-answer/`、`frontend/src/lib/i18n/locales/{zh-TW,en}/common.json`。因此不和其他產品程式單平行做
 - **前端功能**：`frontend/src/features/annotation/annotation-list/review/`
 - **契約檔**：`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json`、`frontend/src/api/generated/`
@@ -35,12 +35,12 @@
 
 ### 依賴與合併
 
-- 在 #1479 之後；兩張都改 `openapi.json`、`review-row.tsx` 一帶與量測腳本
-- 擋住 #1258。它要用的名稱：`ItemPlaces.take`、`ItemPlace.checkpoint`、`ReaderLeftError`、`CLIENT_LEFT`、`TaskAnnotationAnswersBusyError`、`app.state.item_places`、`readWhenFree`、`LARGE_ANSWER_TIMEOUT_MS`、`BusyNote`、`UnreadNote`
+- 在 #1479 與 #1525（規格 04-01、03-03 補上規則與字）之後；兩張都改 `openapi.json`、`review-row.tsx` 一帶與量測腳本
+- 擋住 #1258。它要用的名稱：`ItemPlaces.run`、`ItemPlace.check`、`ReaderLeftError`、`CLIENT_LEFT`、`RequestStart`、`TaskAnnotationAnswersBusyError`、`app.state.item_places`、`readWhenFree`、`LARGE_ANSWER_TIMEOUT_MS`、`BusyNote`、`UnreadNote`
 
 ## 驗收範圍
 
-規格 04-01 的 S238（既有，#1478 已結清，本單不能弄壞）。新的行為在規格頁還沒有列，見 `clarification.md` Q1；補上之後是 S238 加新的兩列，共 3 列。
+規格 04-01 的 S238（既有，#1478 已結清，本單不能弄壞）。新的行為由 #1525 在規格頁補兩列（`clarification.md` Q1），共 3 列；編號在開工時填上。
 
 ## 需求來源
 
