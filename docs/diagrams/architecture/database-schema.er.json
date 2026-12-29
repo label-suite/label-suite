@@ -2636,10 +2636,10 @@
      "name": "ruled_by_membership_id",
      "type": "uuid",
      "required": "nullable",
-     "note": "誰裁定的；複合 FK → task_membership(task_id, id)"
+     "note": "誰裁定的；複合 FK → task_membership(task_id, id)；部分索引 (run_id, ruled_by_membership_id) WHERE ruled_by_membership_id IS NOT NULL"
     }
    ],
-   "description": "**已落地**：Alembic revision `e5a8c1d74f20`、Alembic revision `c4a7e19d5b83`（`ruled_at`、`ruled_by_membership_id`）\n\n一位標記員對一筆資料的作答，第一次送出時成立一列：歸哪一位審核員、送出過幾次審核、有沒有定稿都在這裡。狀態是推導值：`review_version = 0` 是待審；送出過審核而 `settled_at` 是空的是爭議中；`settled_at` 有值是已定稿。\n\n結構由別頁的規則決定，沒有自己的條文（[盤點總帳 D11](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。"
+   "description": "**已落地**：Alembic revision `e5a8c1d74f20`、Alembic revision `c4a7e19d5b83`（`ruled_at`、`ruled_by_membership_id` 與它的部分索引）\n\n一位標記員對一筆資料的作答，第一次送出時成立一列：歸哪一位審核員、送出過幾次審核、有沒有定稿都在這裡。狀態是推導值：`review_version = 0` 是待審；送出過審核而 `settled_at` 是空的是爭議中；`settled_at` 有值是已定稿。\n\n結構由別頁的規則決定，沒有自己的條文（[盤點總帳 D11](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。"
   },
   {
    "name": "annotation_review_submission_revision",

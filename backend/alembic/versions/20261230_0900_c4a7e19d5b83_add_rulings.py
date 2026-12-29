@@ -4,7 +4,9 @@ Lets a unit in dispute be ruled on (annotation-arbitration D2, D6, D7; data-tabl
 
 - ``annotation_arbitration_vote``: one row per unit and disputed item, append-only.
 - ``annotation_final_answer``: the answer of a unit that a ruling settled, append-only.
-- ``annotation_review_unit``: when and by whom the unit was ruled on, both or neither.
+- ``annotation_review_unit``: when and by whom the unit was ruled on, both or neither. A partial
+  index finds the units somebody ruled on, which every reviewer's list asks for; without it each
+  list goes through the whole run.
 - ``annotation_review_submission_revision``: a trigger refuses a new review of a unit that was
   ruled on. An older version of the program knows no ruling and would let the reviewer change his
   review; it adds the review before it changes the unit, so its whole transaction is undone.
@@ -64,6 +66,7 @@ UNIT_CHECKS = {
 }
 UNIT_KEY = "fk_annotation_review_unit_ruled_by_membership"
 UNIT_COLUMNS = ("ruled_at", "ruled_by_membership_id")
+UNIT_INDEX = "ix_annotation_review_unit_run_ruled_by"
 
 UNIT_CONSTRAINTS = "".join(
     f", \n\tCONSTRAINT {name} CHECK ({condition})" for name, condition in UNIT_CHECKS.items()
@@ -363,6 +366,17 @@ def _add_unit_constraints() -> None:
     )
 
 
+def _create_unit_index() -> None:
+    ruled = sa.text("ruled_by_membership_id IS NOT NULL")
+    op.create_index(
+        UNIT_INDEX,
+        UNIT,
+        ["run_id", "ruled_by_membership_id"],
+        postgresql_where=ruled,
+        sqlite_where=ruled,
+    )
+
+
 def _definitions() -> Mapping[str, str]:
     """Return the text of every table, index and trigger of a SQLite database by its name."""
     rows = op.get_bind().exec_driver_sql(
@@ -553,7 +567,8 @@ def _stop_when_something_was_ruled() -> None:
 def _new_names() -> set[str]:
     """Return what this revision adds to a SQLite database, besides the columns."""
     triggers = {f"{t}_reject_{e}" for t in SQLITE_KEYS for e in ("replace", "update", "delete")}
-    return {VOTE, FINAL, "ix_annotation_arbitration_vote_run_choice", REJECT_RULED} | triggers
+    indexes = {"ix_annotation_arbitration_vote_run_choice", UNIT_INDEX}
+    return {VOTE, FINAL, REJECT_RULED} | indexes | triggers
 
 
 def upgrade() -> None:
@@ -572,6 +587,7 @@ def upgrade() -> None:
         _add_unit_constraints()
         for statement in POSTGRES_REJECT_RULED:
             op.execute(statement)
+    _create_unit_index()
     _change_snapshot_check(NEW_SNAPSHOT, NEW_SNAPSHOT_COMMENT, OLD_SNAPSHOT_COMMENT)
     if on_sqlite:
         _prove(before | _new_names())
@@ -586,6 +602,7 @@ def downgrade() -> None:
     op.execute(f"DROP TRIGGER {REJECT_RULED}" + ("" if on_sqlite else f" ON {REVIEW}"))
     for name in (FINAL, VOTE):
         op.drop_table(name)
+    op.drop_index(UNIT_INDEX, table_name=UNIT)
     if on_sqlite:
         _drop_unit_constraints_on_sqlite()
     else:

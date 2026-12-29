@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, Integer, Uuid
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, Integer, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UtcDateTime
@@ -58,6 +58,14 @@ class AnnotationReviewUnit(Base):
             "reviewer_membership_id",
             "review_version",
             "dataset_item_id",
+        ),
+        # The units somebody ruled on; few are, and every reviewer's list asks for them.
+        Index(
+            "ix_annotation_review_unit_run_ruled_by",
+            "run_id",
+            "ruled_by_membership_id",
+            postgresql_where=text("ruled_by_membership_id IS NOT NULL"),
+            sqlite_where=text("ruled_by_membership_id IS NOT NULL"),
         ),
         CheckConstraint("review_version >= 0", name="review_version_nonnegative"),
         CheckConstraint(

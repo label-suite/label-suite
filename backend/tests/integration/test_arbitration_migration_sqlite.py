@@ -30,7 +30,14 @@ from tests.integration.test_arbitration_migration import (
 
 pytestmark = pytest.mark.integration
 
-TOUCHED = (UNIT, HISTORY, "annotation_arbitration_vote", "annotation_final_answer")
+TOUCHED = (
+    UNIT,
+    HISTORY,
+    "annotation_arbitration_vote",
+    "annotation_final_answer",
+    "ix_annotation_review_unit_run_ruled_by",
+    "ix_annotation_arbitration_vote_run_choice",
+)
 
 
 def _open(path: Path) -> AsyncEngine:

@@ -1489,7 +1489,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_review_unit` — 審核單位
 
-**已落地**：Alembic revision `e5a8c1d74f20`、Alembic revision `c4a7e19d5b83`（`ruled_at`、`ruled_by_membership_id`）
+**已落地**：Alembic revision `e5a8c1d74f20`、Alembic revision `c4a7e19d5b83`（`ruled_at`、`ruled_by_membership_id` 與它的部分索引）
 
 一位標記員對一筆資料的作答，第一次送出時成立一列：歸哪一位審核員、送出過幾次審核、有沒有定稿都在這裡。**有這一列就是單位成立**；草稿、作廢的紀錄、被排除的名額都沒有。
 
@@ -1508,6 +1508,8 @@ import PluginView from '@/components/PluginView.astro';
 | `ruled_by_membership_id` | 誰裁定的 | `uuid` | **可空** | **複合 FK → `task_membership(task_id, id)`** | 和 `ruled_at` 一起寫一次 |
 
 索引 `ix_annotation_review_unit_run_reviewer_version_item`：`(run_id, reviewer_membership_id, review_version, dataset_item_id)`：數每個人手上有幾個單位、幾筆資料，只讀索引。
+
+部分索引 `ix_annotation_review_unit_run_ruled_by`：`(run_id, ruled_by_membership_id) WHERE ruled_by_membership_id IS NOT NULL`：找某個人裁定過的單位。每一位審核員的清單都會問，沒有它就要走完整次執行。
 
 | | |
 | :--- | :--- |
@@ -1920,7 +1922,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-30 | 仲裁的兩張表、單位的兩欄與歷程放寬的檢查已落地並依實作校正：Alembic revision `c4a7e19d5b83`（接在 `9c1e5b7a3d42` 之後），欄位與限制和規劃相同；Lite 層的歷程表重建，單位改的是資料表的定義文字，因為草稿與修訂以 RESTRICT 指著它，不能重建；有任何票、最後的答案、裁定過的單位或沒有快照的仲裁定案時拒絕降版；已落地 45 → 47 張 | 同日規劃列的「規劃」 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
+| 2026-12-30 | 仲裁的兩張表、單位的兩欄與歷程放寬的檢查已落地並依實作校正：Alembic revision `c4a7e19d5b83`（接在 `9c1e5b7a3d42` 之後），欄位與限制和規劃相同，單位另加一個部分索引 `(run_id, ruled_by_membership_id)`，審核員的清單才不必走完整次執行；Lite 層的歷程表重建，單位改的是資料表的定義文字，因為草稿與修訂以 RESTRICT 指著它，不能重建；有任何票、最後的答案、裁定過的單位或沒有快照的仲裁定案時拒絕降版；已落地 45 → 47 張 | 同日規劃列的「規劃」 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-30 | 仲裁（規劃，待以 Alembic 落地後校正）：仲裁票存選擇不存定案值，唯一鍵用子項鍵的雜湊，`item_key` 的編碼定為 `answer_diff` 的那一個字串；新增 `annotation_final_answer`，定稿時算一次並存下；單位加裁定的時間與人；裁定過的單位由觸發器拒絕新的修訂；歷程的快照檢查放寬 `adjudicated`；例外池的收尾改由 [#1517](https://github.com/label-suite/label-suite/issues/1517) 落地，欄位不動；ER 同步 | 票另存定案值、來源摘要與批次，編碼待定；表 51 → 52、欄 440 → 442、本專案新增欄位 32 → 36、單欄 FK 56 → 58；落在 DB 的限制 40 → 43 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-29 | `annotation_review_submission_revision.dispute_count` 已落地並依實作校正：Alembic revision `9c1e5b7a3d42`（接在 `b7e2c94d1a60` 之後）只加這一欄，預設 0；兩種資料庫都是原生的加一欄，不重建表，只能追加的觸發器不變；存著任何一份審核時拒絕降版，理由是再升版時個數會靜靜變成 0 | 同一欄規劃列的「規劃」 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-28 | 送出審核（規劃，待以 Alembic 落地後校正）：審核的修訂加 `dispute_count`，並定出 `decision_payload` 的結構；有任何修訂時拒絕降版；ER 同步 | 爭議池只能逐筆重算；欄 439 → 440、本專案新增欄位 31 → 32，單欄 FK 與限制條數不變 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
