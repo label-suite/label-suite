@@ -7,6 +7,8 @@
  */
 import type { Page } from "@playwright/test";
 
+import type { ReviewUnitPageData } from "../../frontend/src/api/generated/label-suite.schemas.ts";
+
 import type { TestAccount } from "../shared/accounts.ts";
 import { OUTPUTS, questions } from "../shared/annotation-answering.ts";
 import { DESKTOP, pageBar, signedInPerson } from "../shared/annotation-list-page.ts";
@@ -45,6 +47,8 @@ import { setSampling } from "../shared/trial-rounds.ts";
 test.describe.configure({ timeout: 60_000 });
 
 const LABELS = [OUTPUTS.singleLabel] as const;
+/** Longer than the three lines a closed row shows. */
+const SUMMARY = "很長的摘要，超過三行才截斷。".repeat(20);
 /** A free text without the usual limit of 20 characters. */
 const LONG_TEXT = { ...OUTPUTS.freeText.config, max_length: null };
 
@@ -88,16 +92,21 @@ test("[04-01-S204] 審核員清單也能展開全文: the row opens where it sta
     name: "展開全文",
     outputs: LABELS,
     items: 1,
-    records: questions(2, () => ({ message: "很長的摘要，超過三行才截斷。".repeat(20) })),
+    records: questions(2, () => ({ message: SUMMARY })),
   });
   await openReviewList(page, task.id);
   const address = page.url();
   const row = reviewRows(page).first();
   const before = (await row.boundingBox())!.height;
+  const text = cellOf(row, "summary").getByText(SUMMARY, { exact: true });
+  const cutOff = () => text.evaluate((element) => element.scrollHeight - element.clientHeight);
+  expect(await cutOff(), "it is cut before").toBeGreaterThanOrEqual(2);
 
   await row.getByRole("button", { name: /^展開全文/ }).click();
 
   await expect(row.getByRole("button", { name: /^收合/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(text).toHaveText(SUMMARY);
+  expect(await cutOff(), "nothing is cut any more").toBeLessThan(2);
   expect((await row.boundingBox())!.height).toBeGreaterThan(before);
   expect(page.url()).toBe(address);
   await expect(reviewRows(page)).toHaveCount(2);
@@ -163,6 +172,11 @@ function received(page: Page): () => Promise<string[]> {
   };
 }
 
+/** The rows of one answer of the list. */
+function unitsOf(text: string): ReviewUnitPageData["items"] {
+  return (JSON.parse(text) as { data: ReviewUnitPageData }).data.items;
+}
+
 test("[04-01-S217] 自己沒送出就先不能審那一筆: the rows are there without the answers, and with them once he has submitted", async ({
   browser,
   page: leader,
@@ -216,7 +230,11 @@ test("[04-01-S217] 自己沒送出就先不能審那一筆: the rows are there w
     });
   }
   const seen = await texts();
-  expect(seen.some((text) => text.includes('"unitCount"'))).toBe(true);
+  // The answers themselves are marked, but the statistics hold none of the marks: the row says that
+  // there is nothing of either.
+  const lists = seen.filter((text) => text.includes('"unitCount"')).map(unitsOf);
+  expect(lists.length).toBeGreaterThan(0);
+  for (const units of lists) expect(units.map(({ review }) => review)).toEqual([null]);
   expect(seen.filter((text) => text.includes("CANARY"))).toEqual([]);
 
   await submitAnswer(page, context, own!.datasetItemId, answer);
@@ -282,7 +300,7 @@ test("[04-01-S238] 答案很大的那幾筆先顯示載入中: the row is there 
     await expect(cellOf(row, "distribution")).toContainText("neutral×3");
   }
   await expect(page.locator("tbody [data-slot=skeleton]")).toHaveCount(0);
-  // The three rows are of one item, which is read once.
-  expect(new Set(asked).size).toBe(1);
+  // The three rows are of one item, which is asked for once.
+  expect(asked).toHaveLength(1);
   await page.unrouteAll({ behavior: "wait" });
 });

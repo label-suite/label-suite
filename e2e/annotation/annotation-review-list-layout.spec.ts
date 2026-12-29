@@ -57,6 +57,18 @@ test.afterEach(async () => {
   person = answers = null;
 });
 
+/** How a disputed and a finalized state are broken: after the dot, and nowhere else. */
+const STATE_LINES = {
+  "zh-TW": [
+    ["爭議中 ·", "未定稿"],
+    ["已定稿 ·", "已鎖定"],
+  ],
+  en: [
+    ["Disputed ·", "not finalized"],
+    ["Finalized ·", "locked"],
+  ],
+} as const;
+
 /** Changes the page of units that the list receives; the answers of an item stay on the way. */
 async function changeList(
   page: Page,
@@ -227,7 +239,11 @@ test("九欄在桌面放得下: names, states, two dimensions, a deferred item a
     await expectTable(page, width);
     expect(await overflowing(page)).toEqual([]);
     await expectButtons(page);
-    await expectLines(page.getByTestId("list-review-state"), 2);
+    const states = page.getByTestId("list-review-state");
+    await expectLines(states, 2);
+    for (const [index, lines] of STATE_LINES[language].entries()) {
+      expect(await linesOf(states.nth(index))).toEqual(lines);
+    }
     await expectLines(page.getByTestId("list-own-pending-reason"), 3);
     await expectLines(page.getByTestId("list-summary-last-action"), 2);
     await expectCountsBesideNames(page);
