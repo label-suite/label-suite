@@ -1004,6 +1004,8 @@
     .schema-toggle-card.is-fixed .toggle-slider { cursor: not-allowed; }
     .schema-toggle-card.is-fixed .toggle-switch { opacity: 0.45; }
     .leader-adjudication-choices { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+    .leader-adjudication-hint { margin: 2px 0 8px; }
+    .leader-adjudication-hint:empty { display: none; }
     .md-id-cell { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
     .member-table .md-text-cell { font-size: 13px; min-width: 200px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .md-chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -2447,7 +2449,7 @@
       labelArbiterIdsControl: '仲裁者',
       reviewerSelectLabel: '審核員',
       arbiterSelectLabel: '仲裁者',
-      arbiterSelectHint: '被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。',
+      arbiterSelectHint: '被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己標記過或審過的那一單位。可留空，留空時由專案負責人裁定爭議。',
       reviewNoReviewersText: '這個任務還沒有啟用中的審核員。先到「成員管理」加入審核員，再回來勾選。',
       reviewGoToMembersBtn: '前往成員管理',
       arbiterNeedsReviewersText: '先勾選審核員，才能從中指定仲裁者。',
@@ -2778,6 +2780,13 @@
          欄頭那一半見 `thFepArbiter` 的註解。 */
       fepReasonFallback: '未填寫理由',
       leaderAdjudicationSourceLabel: '負責人裁定（無指定仲裁者）',
+      leaderAdjudicationAllInvolvedLabel: '負責人裁定（仲裁者都標記過或審過這個單位）',
+      leaderAdjudicationInvolvedSubtitle: '沒有仲裁者可以裁定的爭議項目，由專案負責人裁定；裁定理由選填。',
+      leaderAdjudicationReasonVisible: '這一回合結束後，標記員看得到你的姓名和這段理由。請不要寫出其他標記員的答案。',
+      leaderAdjudicationReasonLimit: '已達字數上限 500 字',
+      rulingConflict: '這幾項合起來不符合作答規則：{reason}。請改選其中一項。',
+      rulingConflictOverlap: '選的範圍互相重疊',
+      rulingConflictTooMany: '選的標籤超過最多可選數量（{n}）',
       leaderAdjudicationTitleTpl: '負責人裁定 · {count} 項待裁定',
       leaderAdjudicationSubtitle: '本任務未指定仲裁者，爭議項目由專案負責人裁定；裁定理由選填。',
       leaderAdjudicationAnnotatorAnswer: '標記員答案',
@@ -3201,7 +3210,7 @@
       labelArbiterIdsControl: 'Arbiters',
       reviewerSelectLabel: 'Reviewers',
       arbiterSelectLabel: 'Arbiters',
-      arbiterSelectHint: 'Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they reviewed. Leave empty to have the project leader rule on disputes.',
+      arbiterSelectHint: 'Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they annotated or reviewed. Leave empty to have the project leader rule on disputes.',
       reviewNoReviewersText: 'This task has no active reviewers yet. Add reviewers in Member Management, then come back to select them.',
       reviewGoToMembersBtn: 'Go to Member Management',
       arbiterNeedsReviewersText: 'Select reviewers first; arbiters are chosen from them.',
@@ -3519,6 +3528,13 @@
       /* Same literal as 04-02's reasonNotProvided; why, at the zh entry. */
       fepReasonFallback: 'No reason given',
       leaderAdjudicationSourceLabel: 'Leader adjudication (no arbiter designated)',
+      leaderAdjudicationAllInvolvedLabel: 'Leader adjudication (every arbiter annotated or reviewed this unit)',
+      leaderAdjudicationInvolvedSubtitle: 'The project leader rules on disputed items that no arbiter can rule on; a reason is optional.',
+      leaderAdjudicationReasonVisible: "After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers.",
+      leaderAdjudicationReasonLimit: 'You have reached the 500-character limit',
+      rulingConflict: "These choices don't work together: {reason}. Change one of them.",
+      rulingConflictOverlap: 'the selected ranges overlap',
+      rulingConflictTooMany: 'more than {n} labels are selected',
       leaderAdjudicationTitleTpl: 'Leader adjudication · {count} awaiting a ruling',
       leaderAdjudicationSubtitle: 'No arbiter is designated for this task, so the project leader rules on disputed items; a reason is optional.',
       leaderAdjudicationAnnotatorAnswer: 'Annotator answer',
@@ -4902,6 +4918,7 @@
             outputKey: outKey,
             arbiter: vote.arbiter_id,
             source: vote.source || '',
+            leaderReason: vote.leader_reason || '',
             pick: vote.choice === 'adopt_a' ? 'A' : (vote.choice === 'adopt_b' ? 'B' : 'reject'),
             decidedAt: vote.voted_at || ''
           });
@@ -5710,12 +5727,15 @@ function interpolate(template, payload) {
 
   /* 原型專用（#1304），不帶參數時什麼都不做：
      `sim_bypass_off=1` 以前存下來的設定把每一種的「允許無法判定」關掉；`sim_prefill` 改第二筆的預填欄位，
-     `missing` 是沒有值、`empty` 是空的清單；`sim_no_arbiter=1` 沒有指定仲裁者，爭議由負責人裁定。 */
+     `missing` 是沒有值、`empty` 是空的清單；`sim_no_arbiter=1` 沒有指定仲裁者，爭議由負責人裁定；`sim_arbiter=account_disabled`、`account_deleted`
+     唯一的仲裁者平台帳號已停用或刪除（#1513）。 */
   function applyDemoSettings(profile) {
     var params = new URLSearchParams(window.location.search);
     if (params.get('sim_bypass_off') === '1') {
       TASK_DATA.outputs.forEach(function(output) { output.config = Object.assign({}, output.config, { allow_bypass: false }); });
     }
+    var account = { account_disabled: 'disabled', account_deleted: 'deleted' }[params.get('sim_arbiter')];
+    if (account) TASK_MEMBERS.forEach(function(member) { if ((profile.arbiterIds || []).indexOf(member.id) !== -1) member.accountStatus = account; });
     if (params.get('sim_no_arbiter') === '1') profile.arbiterIds = []; LabelSuiteTaskDataset.applyDemo(profile); /* sim_no_dataset、sim_missing_answers */ applySingleAnnotatorDemo(params);
     var second = TASK_DATA.datasetRecords[1];
     var prefill = params.get('sim_prefill');
@@ -8273,6 +8293,30 @@ function interpolate(template, payload) {
     return (ids || []).filter(function(id) { return activeIds.indexOf(id) >= 0; });
   }
 
+  /* 可以仲裁的人另外扣掉平台帳號已停用或刪除的（§負責人裁定 第 1 條，Q131）。 */
+  function getAbleArbiterIds() {
+    return getAbleReviewerIds(getEffectiveArbiterIds(TASK_DATA.arbiterIds));
+  }
+
+  /* 審核員同時也是標記員時，他的標記員代碼：同一個 Email 就是同一個帳號。標記清單與標記工作區也讀這一份，
+     標記過那個單位的仲裁者不能裁它（規格 04-01 §每列的動作 第 27 條）。 */
+  function getReviewerAnnotatorIds() {
+    return TASK_MEMBERS.reduce(function(ids, member) {
+      if (member.taskRole !== 'reviewer') return ids;
+      var annotator = TASK_MEMBERS.filter(function(other) {
+        return other.taskRole === 'annotator' && other.email.toLowerCase() === member.email.toLowerCase();
+      })[0];
+      if (annotator) ids[window.LabelSuiteReviewOwners.accountOf(member.id)] = getMemberAnnotatorId(annotator);
+      return ids;
+    }, {});
+  }
+
+  /* 負責人裁定的來源有兩種寫法（§負責人裁定 第 9 條）。 */
+  function leaderSourceLabel(reason, lang) {
+    var key = reason === 'all_involved' ? 'leaderAdjudicationAllInvolvedLabel' : 'leaderAdjudicationSourceLabel';
+    return lang ? I18N[lang][key] : t(key);
+  }
+
   /* Stored reviewer ids can go stale the same way arbiter ids can
      (member removed/disabled via member management); filter against the
      current active-reviewer set the same way getEffectiveArbiterIds does. */
@@ -8518,7 +8562,7 @@ function interpolate(template, payload) {
     /* Sync the profile's arbiterIds only on change; a profile without arbiterIds means no arbiter (singyichen/label-suite#1146).
        persistTaskEdits() applies the profile half in memory too, which is
        where the old direct savedProfile.arbiterIds write now happens. */
-    var reviewProfilePatch = { reviewerIds: TASK_DATA.reviewerIds };
+    var reviewProfilePatch = { reviewerIds: TASK_DATA.reviewerIds, reviewerAnnotatorIds: getReviewerAnnotatorIds() };
     if (arbitersChanged) reviewProfilePatch.arbiterIds = TASK_DATA.arbiterIds;
     persistTaskEdits({
       taskData: { reviewerIds: TASK_DATA.reviewerIds, arbiterIds: TASK_DATA.arbiterIds },
@@ -10949,7 +10993,7 @@ function interpolate(template, payload) {
   /* 名單與異動一起存：任務資料給這一頁，另一半給標記清單與標記工作區。 */
   function persistReviewerLists() {
     var lists = { reviewerIds: TASK_DATA.reviewerIds, arbiterIds: TASK_DATA.arbiterIds, reviewerMoves: TASK_DATA.reviewerMoves || [] };
-    persistTaskEdits({ taskData: lists, profile: lists });
+    persistTaskEdits({ taskData: lists, profile: Object.assign({ reviewerAnnotatorIds: getReviewerAnnotatorIds() }, lists) });
   }
 
   /* 一個回合裡已經送出的每一個審核單位與它現在歸誰，`owner` 是空字串的還沒有人接手。 */
@@ -12030,7 +12074,7 @@ function interpolate(template, payload) {
       tr.appendChild(td(item.reviewerIds.join(', ') || '-', 'fep-reviewer'));
       tr.appendChild(td(item.outputType, 'fep-output-type'));
       tr.appendChild(td(
-        (item.source === 'leader' ? t('leaderAdjudicationSourceLabel') : (item.arbiterId || '-')) + ' · ' + (ownPending ? ownLabel('hidden') : item.reason || t('fepReasonFallback')),
+        (item.source === 'leader' ? leaderSourceLabel(item.leaderReason) : (item.arbiterId || '-')) + ' · ' + (ownPending ? ownLabel('hidden') : item.reason || t('fepReasonFallback')),
         'fep-arbiter'
       ));
       tr.appendChild(td(formatSentAt(item.fellAt) || '-', 'fep-fell-at'));
@@ -12094,27 +12138,25 @@ function interpolate(template, payload) {
     return list;
   }
 
-  /* FR-023: leader adjudication entry point. Shown only to the project leader
-     and only while the task has no EFFECTIVE arbiter -- taskArbiterRoster()
-     ids filtered through getEffectiveArbiterIds(), because the workspace data
-     layer cannot see member status (a disabled/removed arbiter loses authority
-     immediately, 014 FR-010t); the same filtered set is passed into
-     submitLeaderAdjudication() below, so the two gates cannot disagree --
-     dropping that argument makes the submit fall back to the literal roster
-     and start refusing again. One row per awaiting-arbitration item. */
+  /* 負責人裁定（§負責人裁定 第 1、2 條）：沒有仲裁者可以裁的那幾個單位，一項一列。誰可以裁由 getUnitRulers() 說，
+     這裡給它啟用中、平台帳號也能用的仲裁者；送出時給同一份，兩邊的答案才會相同。 */
   function renderLeaderAdjudicationSection() {
     var section = document.getElementById('leaderAdjudicationSection');
     var list = document.getElementById('leaderAdjudicationList');
     if (!section || !list) return;
     var wsData = window.LabelSuiteAnnotationWorkspaceData;
-    var active = state.taskRole === 'project_leader' && !!wsData && !!wsData.submitLeaderAdjudication &&
-      getEffectiveArbiterIds(wsData.taskArbiterRoster(TASK_DATA.taskId)).length === 0;
+    var arbiterIds = getAbleArbiterIds();
+    function leaderReasonOf(item) {
+      return wsData.getUnitRulers(item.taskId, item.runType, item.sampleId, item.annotatorId, arbiterIds).leaderReason;
+    }
+    var items = state.taskRole === 'project_leader' && wsData
+      ? getRunReviewPools().awaitingArbitration.filter(function(item) { return item && leaderReasonOf(item); }) : [];
+    var active = state.taskRole === 'project_leader' && (items.length > 0 || !arbiterIds.length);
     section.classList.toggle('hidden', !active);
     if (!active) return;
 
-    var items = getRunReviewPools().awaitingArbitration.filter(Boolean);
     setText('leaderAdjudicationTitle', interpolate(t('leaderAdjudicationTitleTpl'), { count: formatCount(items.length) }));
-    setText('leaderAdjudicationSubtitle', t('leaderAdjudicationSubtitle'));
+    setText('leaderAdjudicationSubtitle', t(arbiterIds.length ? 'leaderAdjudicationInvolvedSubtitle' : 'leaderAdjudicationSubtitle'));
     /* Full-page re-renders (e.g. the post-skeleton one) must not wipe a
        half-filled row: rebuild only when the listed items or language change. */
     var signature = state.lang + '|' + items.map(function(item) {
@@ -12123,6 +12165,8 @@ function interpolate(template, payload) {
     if (list.getAttribute('data-signature') === signature) return;
     list.setAttribute('data-signature', signature);
     while (list.firstChild) list.removeChild(list.firstChild);
+    /* 每一項選了什麼；同一個單位的合起來看（第 3 條）。 */
+    var chosen = {};
 
     items.forEach(function(item, index) {
       var ownPending = isOwnPending(item.sampleId, item.runType);
@@ -12134,6 +12178,11 @@ function interpolate(template, payload) {
       var heading = document.createElement('div');
       heading.textContent = item.sampleId + ' · ' + item.annotatorId + ' · ' + item.outputType;
       row.appendChild(heading);
+      var source = document.createElement('div');
+      source.className = 'field-hint';
+      source.setAttribute('data-leader-adjudication-source', '');
+      source.textContent = leaderSourceLabel(leaderReasonOf(item));
+      row.appendChild(source);
       row.appendChild(buildLeaderAdjudicationAnswers(wsData, item, ownPending));
 
       var choice = '';
@@ -12159,6 +12208,8 @@ function interpolate(template, payload) {
           btn.disabled = ownPending;
           btn.addEventListener('click', function() {
             choice = pair[0];
+            chosen[index] = choice;
+            list.querySelectorAll('[data-ruling-conflict]').forEach(function(note) { note.remove(); });
             buttons.forEach(function(b) {
               b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
               b.classList.toggle('mini-btn-primary', b === btn);
@@ -12176,10 +12227,24 @@ function interpolate(template, payload) {
       reason.style.cssText = 'display:block;margin:6px 0;';
       reason.placeholder = t('leaderAdjudicationReasonPlaceholder');
       reason.setAttribute('aria-label', t('leaderAdjudicationReasonPlaceholder'));
-      /* No input listener: syncConfirm() no longer reads the reason, so
-         listening here would be a no-op. 第 8 條 keeps the field itself. */
+      /* 最多 500 字，到上限時說一句；試標時標記員之後看得到，正式標記沒有那一行（第 8 條）。 */
+      reason.maxLength = 500;
+      reason.id = 'leaderAdjudicationReason' + index;
       reason.disabled = ownPending;
       row.appendChild(reason);
+      var visible = document.createElement('p');
+      visible.className = 'field-hint leader-adjudication-hint';
+      visible.id = reason.id + 'Visible';
+      visible.textContent = item.runType === 'dry_run' ? t('leaderAdjudicationReasonVisible') : '';
+      var limit = document.createElement('p');
+      limit.className = 'field-hint leader-adjudication-hint';
+      limit.id = reason.id + 'Limit';
+      limit.setAttribute('role', 'status');
+      reason.setAttribute('aria-describedby', visible.id + ' ' + limit.id);
+      reason.addEventListener('input', function() {
+        limit.textContent = reason.value.length >= reason.maxLength ? t('leaderAdjudicationReasonLimit') : '';
+      });
+      if (!ownPending) row.append(visible, limit);
       if (ownPending) {
         row.appendChild(buildOwnPendingAction(t('leaderAdjudicationConfirm'), 'adjudicationOwnPending' + index));
         list.appendChild(row);
@@ -12192,6 +12257,7 @@ function interpolate(template, payload) {
       confirm.textContent = t('leaderAdjudicationConfirm');
       confirm.disabled = true;
       confirm.addEventListener('click', function() {
+        if (choice !== 'reject' && showLeaderRulingConflicts(list, items, chosen, item)) return;
         /* Q46: hand the data layer the same effective-arbiter set this section
            gates itself on, so the two cannot disagree. Before this, the screen
            asked "is any arbiter active" while the data layer asked "is the
@@ -12202,7 +12268,7 @@ function interpolate(template, payload) {
           itemId: item.outKey + '::' + item.key,
           choice: choice,
           reason: reason.value.trim()
-        }], getEffectiveArbiterIds(wsData.taskArbiterRoster(item.taskId)));
+        }], getAbleArbiterIds());
         if (!result || result.ok === false) return;
         /* The results tab reads a snapshot built at load; refresh it so the
            ruling shows up in history and in the export without a reload. */
@@ -12216,6 +12282,38 @@ function interpolate(template, payload) {
       row.appendChild(confirm);
       list.appendChild(row);
     });
+  }
+
+  /* 同一個單位選好的各項合起來不符合作答規則就擋下，每一項旁邊寫同一句（第 3 條，03-03-S511）。
+     回傳這一項有沒有被擋下。 */
+  function showLeaderRulingConflicts(list, items, chosen, confirmed) {
+    var wsData = window.LabelSuiteAnnotationWorkspaceData;
+    var identity = { annotatorId: confirmed.annotatorId };
+    var ownerId = wsData.getStickyReviewerId(confirmed.taskId, confirmed.runType, confirmed.sampleId, identity);
+    var disputes = wsData.getDisputeItems(confirmed.taskId, confirmed.runType, confirmed.sampleId, identity, [confirmed.outKey]);
+    var entries = items.reduce(function(found, item, index) {
+      var isSameUnit = item.sampleId === confirmed.sampleId && item.annotatorId === confirmed.annotatorId;
+      var dispute = disputes.filter(function(entry) { return item.outKey === entry.outKey && item.key === entry.key; })[0];
+      if (!isSameUnit || !dispute || !chosen[index] || chosen[index] === 'reject') return found;
+      return found.concat({ index: index, item: dispute, value: chosen[index] === 'adopt_a' ? dispute.annotatorValue : dispute.reviewerValues[ownerId] });
+    }, []);
+    var isBlocked = false;
+    list.querySelectorAll('[data-ruling-conflict]').forEach(function(note) { note.remove(); });
+    wsData.findRulingConflicts(confirmed.taskId, confirmed.runType, confirmed.sampleId, identity, TASK_DATA.outputs, entries).forEach(function(conflict) {
+      entries.forEach(function(entry) {
+        if (conflict.itemIds.indexOf(entry.item.outKey + '::' + entry.item.key) === -1) return;
+        if (items[entry.index] === confirmed) isBlocked = true;
+        var note = document.createElement('p');
+        note.className = 'field-error-msg show';
+        note.setAttribute('role', 'alert');
+        note.setAttribute('data-ruling-conflict', '');
+        note.textContent = interpolate(t('rulingConflict'), {
+          reason: interpolate(t(conflict.reason === 'overlap' ? 'rulingConflictOverlap' : 'rulingConflictTooMany'), { n: conflict.max })
+        });
+        list.children[entry.index].querySelector('.leader-adjudication-choices').after(note);
+      });
+    });
+    return isBlocked;
   }
 
   function renderAnnotationProgress() {
@@ -13308,7 +13406,7 @@ function interpolate(template, payload) {
     getAnnotationArbitrations(annotation).forEach(function(arbitration) {
       var arbitrationLine = buildArHistoryLine(
         'ar-history-arbitration',
-        arbitration.source === 'leader' ? t('leaderAdjudicationSourceLabel') : t('arHistoryArbiterRole'),
+        arbitration.source === 'leader' ? leaderSourceLabel(arbitration.leaderReason) : t('arHistoryArbiterRole'),
         reviewerDisplayName(arbitration.arbiter),
         arbitration.pick === 'A'
           ? t('arHistoryPickA')
@@ -13668,6 +13766,13 @@ function interpolate(template, payload) {
     return sample.annotations.filter(function(annotation) { return Boolean(annotation.submittedAt); });
   }
 
+  /* 匯出也寫得出是哪一種負責人裁定（§負責人裁定 第 9 條，03-03-S387）；字面和畫面相同。 */
+  function getExportLeaderSource(annotation, lang) {
+    var labels = getAnnotationArbitrations(annotation).filter(function(arbitration) { return arbitration.source === 'leader'; })
+      .map(function(arbitration) { return leaderSourceLabel(arbitration.leaderReason, lang); });
+    return labels.filter(function(label, i) { return labels.indexOf(label) === i; }).join(lang === 'en' ? '; ' : '；');
+  }
+
   function isLeaderAdjudicated(annotation) {
     return getAnnotationArbitrations(annotation).some(function(arbitration) { return arbitration.source === 'leader'; });
   }
@@ -13759,7 +13864,7 @@ function interpolate(template, payload) {
             result: buildOutputExportFields(sample, annotation.value, conditions, seqOptions, run)
           };
           /* FR-023(3): a leader-adjudicated item is distinguishable from an arbiter's. */
-          if (isLeaderAdjudicated(annotation)) record.finalization_source = 'leader_adjudication';
+          if (isLeaderAdjudicated(annotation)) record.finalization_source = getExportLeaderSource(annotation, conditions.lang);
           return record;
         }),
         reviews: flattenAnswers(submitted.map(function(annotation) {
@@ -13805,7 +13910,7 @@ function interpolate(template, payload) {
             return formatReviewResult(review, sample, conditions.lang);
           }).join(' | ') || null
         }, buildOutputExportFields(sample, annotation.value, conditions, seqOptions, run));
-        if (isLeaderAdjudicated(annotation)) row.finalization_source = 'leader_adjudication';
+        if (isLeaderAdjudicated(annotation)) row.finalization_source = getExportLeaderSource(annotation, conditions.lang);
         return row;
       });
     }));

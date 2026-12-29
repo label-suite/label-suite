@@ -2512,14 +2512,14 @@
    * 「修正值或『無法判定』」). The ONE exception is `custom_answer`
    * (issue singyichen/label-suite#914): its `null` instead means the project leader confirmed
    * without picking any answer from the reused config-driven control (D4
-   * requires a real value from that outKey's legal answer space, so there
-   * is no legitimate bypass-passthrough path into a custom_answer record
-   * the way there is for adopt_reviewer/adopt_b). Only `record.action ===
+   * requires a real value from that outKey's legal answer space). Choosing
+   * 「無法判定」 there is a real answer (spec 04-02 Q117), so that record says
+   * so itself with `is_bypass`. Only `record.action ===
    * 'custom_answer'` carries that distinguishing field -- arbitration items
    * have none, so this check is inert for them. */
   function hasLegitimateFinalizedValue(record) {
     if (!record || !Object.prototype.hasOwnProperty.call(record, 'finalized_value')) return false;
-    if (record.action === 'custom_answer' && record.finalized_value === null) return false;
+    if (record.action === 'custom_answer' && record.finalized_value === null) return record.is_bypass === true;
     return true;
   }
 
@@ -2697,17 +2697,35 @@
     return global.LabelSuiteReviewOwners.stillIn(ids, moves);
   }
 
-  /* issue singyichen/label-suite#868 / singyichen/label-suite#1146 (FR-060): arbiter eligibility belongs only to the
-     task's own `arbiter_ids`. A missing field or a task with no profile means
-     no arbiter (the global demo roster is never consulted), and an explicitly
-     empty array is the PL choosing no arbiter. Ids no longer in
-     REVIEWER_ROSTER (stale / removed members) are dropped. */
-  // ponytail: workspace cannot see member status (TASK_MEMBERS lives only in task-detail.html memory), so the disabled-member authority check is left to the backend (015 AC-7.2); task-detail filters through getEffectiveArbiterIds
+  /* 啟用中的仲裁者：勾選的人，扣掉停用與移除的。沒有這個欄位或是空的清單，就是沒有仲裁者（singyichen/label-suite#868）。 */
   function taskArbiterRoster(taskId) {
     var profile = findTaskDetailProfile(taskId);
     if (!profile || !Array.isArray(profile.arbiterIds)) return [];
-    var known = REVIEWER_ROSTER.map(function (reviewer) { return reviewer.id; });
-    return profile.arbiterIds.filter(function (id) { return known.indexOf(id) >= 0; });
+    var known = REVIEWER_ROSTER.map(function (reviewer) { return reviewer.id; }).concat(profile.reviewerIds || []);
+    return global.LabelSuiteReviewOwners.stillIn(
+      profile.arbiterIds.filter(function (id) { return known.indexOf(id) >= 0; }), profile.reviewerMoves);
+  }
+
+  /* 審核員同時也是標記員時，他的標記員代碼；任務詳情存審核設定與名冊時一起存。
+     PROTOTYPE-ONLY（sim_arbiter_annotated）：示範任務沒有這種人，由網址給標記員代碼，仲裁者就是他。 */
+  function reviewerAnnotatorIds(taskId) {
+    var profile = findTaskDetailProfile(taskId) || {};
+    var demo = new URLSearchParams(global.location.search).get('sim_arbiter_annotated');
+    var ids = Object.assign({}, profile.reviewerAnnotatorIds);
+    if (demo) (profile.arbiterIds || []).forEach(function (id) { ids[id] = demo; });
+    return ids;
+  }
+
+  /* 誰可以裁定這個審核單位：清單、工作區、「快速審核」、指派與負責人裁定都問這裡，規則只寫在 shared/review-owners.js。
+     任務詳情知道平台帳號能不能用，自己給 `activeArbiterIds`。 */
+  function getUnitRulers(taskId, runType, sampleId, annotatorId, activeArbiterIds) {
+    return global.LabelSuiteReviewOwners.whoRules({
+      activeArbiterIds: activeArbiterIds || taskArbiterRoster(taskId),
+      annotatorId: annotatorId,
+      annotatorIdOf: reviewerAnnotatorIds(taskId),
+      reviewedBy: readReviewerSubmissions(taskId, runType, sampleId, { annotatorId: annotatorId })
+        .map(function (submission) { return submission.reviewerId; }),
+    });
   }
 
   /* issue singyichen/label-suite#824 (FR-093 本版修訂 4): the read-only gate's membership test.
@@ -2778,13 +2796,67 @@
    * id (agreeing reviewers stay out -- their consent is what the majority
    * convergence in P3c counts). Arbitration votes and the finalized value
    * are the only stored state, and they arrive in P3c. */
-  /* Arbiter candidacy (FR-060): a reviewer may claim a dispute only when the
-   * roster flags them can_arbitrate AND they did not participate in the review
-   * that produced it. Whether the unit IS disputed stays the caller's concern
-   * -- every consumer already derives the unit status for its own display. */
+  /* 仲裁資格（規格 04-01 第 27 條）；單位是不是爭議中、還有沒有可以裁的項目由呼叫的人看。 */
   function isArbiterCandidate(taskId, runType, sampleId, identity) {
-    if (taskArbiterRoster(taskId).indexOf(identity.reviewerId) === -1) return false;
-    return !getSubmission(taskId, 'reviewer', runType, sampleId, identity);
+    return getUnitRulers(taskId, runType, sampleId, identity.annotatorId).arbiterIds.indexOf(identity.reviewerId) !== -1;
+  }
+
+  /* 還有沒有沒裁定過的爭議項。裁為兩者皆非的在等專案負責人處置，已經沒有東西可以裁（規格 04-01 第 26、78 條）。 */
+  function hasOpenDispute(taskId, runType, sampleId, identity, outKeys) {
+    var arbState = getArbitrationState(taskId, runType, sampleId, identity);
+    var pool = getExceptionPool(taskId, runType, sampleId, identity);
+    return getDisputeItems(taskId, runType, sampleId, identity, outKeys).some(function (item) {
+      var stored = arbState[item.outKey + '::' + item.key];
+      return !latestRejectVote(stored) && !itemResolved(stored, exceptionPoolRecordFor(pool, item));
+    });
+  }
+
+  /* 選定的各項合起來要符合作答規則（規格 04-02 §仲裁版面 第 19 條）：範圍不得重疊（序列標註一律，實體辨識看任務允不允許），
+     標籤不得超過最多可選數量。`chosen` 是這次選的 [{ item, value }]，已經定案的項目一起看；只查各項之間，
+     「無法裁決」是整個輸出類型一項，不查。回傳 [{ reason: 'overlap' | 'too_many', max, itemIds }]，itemIds 是這次選的那幾項。 */
+  function findRulingConflicts(taskId, runType, sampleId, identity, outputs, chosen) {
+    var arbState = getArbitrationState(taskId, runType, sampleId, identity);
+    var pool = getExceptionPool(taskId, runType, sampleId, identity);
+    var submission = getSubmission(taskId, 'annotator', runType, sampleId, identity);
+    var idOf = function (item) { return item.outKey + '::' + item.key; };
+    var chosenIds = chosen.map(function (entry) { return idOf(entry.item); });
+    var conflicts = [];
+    (outputs || []).forEach(function (output) {
+      var outKey = output.type, config = output.config || {};
+      var isSpan = outKey === 'sequence_tagging' || (outKey === 'entity_recognition' && config.allow_overlapping !== true);
+      var max = outKey === 'multi_label' ? Number(config.max_selections) || 0 : 0;
+      if (!isSpan && !max) return;
+      var items = getDisputeItems(taskId, runType, sampleId, identity, [outKey]);
+      if (items.some(function (item) { return item.key === outKey; })) return;
+      var kept = chosen.filter(function (entry) { return entry.item.outKey === outKey; }).map(function (entry) {
+        return { id: idOf(entry.item), value: entry.value };
+      });
+      items.forEach(function (item) {
+        if (chosenIds.indexOf(idOf(item)) !== -1) return;
+        var record = exceptionPoolRecordFor(pool, item) || arbState[idOf(item)];
+        if (record && record.action !== 'exclude_from_dataset' && record.finalized_value != null) kept.push({ id: '', value: record.finalized_value });
+      });
+      kept = kept.filter(function (entry) { return entry.value != null; });
+      var named = {};
+      if (max) {
+        var disputed = items.map(function (item) { return item.key; });
+        var agreed = (convertSubmissionAnswer(outKey, submission) || []).filter(function (label) {
+          return disputed.indexOf(itemMergeKey(outKey, label)) === -1;
+        }).length;
+        if (agreed + kept.length > max) kept.forEach(function (entry) { named[entry.id] = true; });
+      } else {
+        kept.forEach(function (a, i) {
+          kept.slice(i + 1).forEach(function (b) {
+            if (a.value.start == null || b.value.start == null || (a.value.segment || 0) !== (b.value.segment || 0) ||
+              (a.value.utt_id || '') !== (b.value.utt_id || '')) return;
+            if (a.value.start < b.value.end && b.value.start < a.value.end) named[a.id] = named[b.id] = true;
+          });
+        });
+      }
+      var itemIds = Object.keys(named).filter(Boolean);
+      if (itemIds.length) conflicts.push({ reason: max ? 'too_many' : 'overlap', max: max, itemIds: itemIds });
+    });
+    return conflicts;
   }
 
   function getDisputeItems(taskId, runType, sampleId, identity, outKeys) {
@@ -3098,6 +3170,7 @@
       resolved_at: new Date().toISOString(),
     };
     if (action !== 'exclude_from_dataset') record.finalized_value = value;
+    if (action === 'custom_answer' && value === null) record.is_bypass = true;
     versions[key] = (versions[key] || []).concat(record);
     try {
       global.localStorage.setItem(
@@ -3201,6 +3274,7 @@
        consumer already reads it as `reason || ''` or through a fallback. */
     vote.reason = decision.reason || '';
     if (source) vote.source = source;
+    if (decision.leaderReason) vote.leader_reason = decision.leaderReason;
     var existingIndex = -1;
     item.votes.forEach(function (v, i) {
       if (v.arbiter_id === arbiterId) existingIndex = i;
@@ -3238,35 +3312,14 @@
     });
   }
 
-  /* FR-023 (issue singyichen/label-suite#1120): project leader adjudicates open disputes when the
-     task has no ACTIVE arbiter -- Q46 of 規格 03-03 overrode `FR-023`'s literal
-     "roster is empty", because one designated arbiter who has been disabled
-     leaves a non-empty roster and nobody who can rule.
-     `activeArbiterIds` is the caller's active-arbiter set; omit it and the
-     literal roster is used instead, which is the stricter test.
-     **The caller owns clause 2** ("不得藉這一條繞過仲裁者"): this module cannot
-     see member status, so passing an empty array for a task that still has an
-     active arbiter will open the channel and write a real ruling. Intersecting
-     with the roster here would not catch that, and would turn an
-     over-blocking caller into an opening one, so the check stays with the
-     caller and, in production, with the backend (see the note at
-     submitArbitration about 015 AC-7.2).
-     Guarded otherwise: refuses and writes nothing unless every decision is
-     valid. decisions = [{annotatorId, itemId, choice, reason}]; the A/B value
-     is derived here, never taken from the caller. */
+  /* 負責人裁定（規格 03-03 §負責人裁定，singyichen/label-suite#1120）：只有這個單位沒有仲裁者可以裁時才寫入。
+     `activeArbiterIds` 是任務詳情給的啟用中仲裁者（平台帳號停用的不算）；不給就看名冊。每一個決定都成立才寫，
+     A／B 的值在這裡推導，不收呼叫的人給的。decisions = [{ annotatorId, itemId, choice, reason }]。 */
   function submitLeaderAdjudication(taskId, runType, sampleId, decisions, activeArbiterIds) {
-    /* Q46 of 規格 03-03 (label-suite/label-suite#170, maintainer 2026-11-08):
-       the test is whether any arbiter is still ACTIVE, not whether the roster
-       is literally empty. `FR-023`'s own wording is the latter, but it is
-       overridden, because one designated arbiter who has been disabled leaves
-       a non-empty roster and nobody who can rule -- exactly what that clause
-       exists to prevent. This module cannot see member status, so the caller
-       passes the active ids; with none passed it falls back to the literal
-       roster, which is what every caller got before. */
-    var blockingArbiters = Array.isArray(activeArbiterIds)
-      ? activeArbiterIds
-      : taskArbiterRoster(taskId);
-    if (blockingArbiters.length) return { ok: false, error: 'arbiter_roster_not_empty' };
+    var rulerIsArbiter = (Array.isArray(decisions) ? decisions : []).some(function (decision) {
+      return !!decision && getUnitRulers(taskId, runType, sampleId, decision.annotatorId, activeArbiterIds).arbiterIds.length > 0;
+    });
+    if (rulerIsArbiter) return { ok: false, error: 'arbiter_roster_not_empty' };
     var listEntry = findTaskListEntry(taskId);
     var outKeys = (listEntry && listEntry.outputTypes) || [];
     var planned = [];
@@ -3290,7 +3343,9 @@
         latestRejectVote(stored)) return false;
       var sub = ownerReviewerSubmission(taskId, runType, sampleId, identity);
       var value = decision.choice === 'adopt_a' ? item.annotatorValue : (sub ? item.reviewerValues[sub.reviewerId] : undefined);
-      planned.push({ identity: identity, decision: { itemId: decision.itemId, choice: decision.choice, reason: decision.reason, value: value } });
+      planned.push({ identity: identity, decision: { itemId: decision.itemId, choice: decision.choice, reason: decision.reason, value: value,
+        /* 由負責人裁定的原因跟著票存，之後名冊變了，那一筆的來源也不變。 */
+        leaderReason: getUnitRulers(taskId, runType, sampleId, decision.annotatorId, activeArbiterIds).leaderReason } });
       return true;
     });
     if (!valid) return { ok: false, error: 'adjudication_refused' };
@@ -3308,7 +3363,7 @@
         entry, 'adjudicated', 'project_leader', 'leader adjudication: ' + step.decision.itemId,
         /* Q45 第 8 條, as above: `|| ''` rather than `|| null`, because
            appendHistoryEvent drops only null/undefined extras. */
-        DEFAULT_PROJECT_LEADER_ID, { reason: step.decision.reason || '', result_snapshot: snapshot }
+        DEFAULT_PROJECT_LEADER_ID, { reason: step.decision.reason || '', result_snapshot: snapshot, leader_reason: step.decision.leaderReason }
       );
       writeSubmissionBucket(bucketKey, bucket);
     });
@@ -3318,9 +3373,9 @@
   /* issue singyichen/label-suite#722: an arbiter's workspace progress counter must count
    * arbitration submissions too -- submitArbitration() is a write path
    * isSampleSubmitted() (keyed off markSampleSubmitted's own status field)
-   * never sees. A unit counts as arbitrated once every one of its CURRENT
-   * dispute items carries a vote from this identity, mirroring
-   * isSampleSubmitted()'s per-unit completeness check. Deliberately checks
+   * never sees. A unit counts as arbitrated once one of its dispute items
+   * carries a vote from this identity: a pass is written whole, and the items
+   * the project leader ruled on before it stay his. Deliberately checks
    * for a vote, not `finalized_by`: a `reject` vote (D2's sentinel) is a
    * real, complete submission that still leaves finalized_by unset. */
   function isArbitrationSubmitted(taskId, runType, sampleId, identity, outKeys) {
@@ -3328,7 +3383,7 @@
     if (!items.length) return false;
     var arbState = getArbitrationState(taskId, runType, sampleId, identity);
     var arbiterId = (identity && identity.reviewerId) || DEFAULT_REVIEWER_ID;
-    return items.every(function (item) {
+    return items.some(function (item) {
       var stored = arbState[item.outKey + '::' + item.key];
       return !!stored && (stored.votes || []).some(function (vote) { return vote.arbiter_id === arbiterId; });
     });
@@ -3463,6 +3518,7 @@
             reviewerIds: reviewerIds,
             arbiterId: rejectVote ? rejectVote.arbiter_id : '',
             source: rejectVote ? (rejectVote.source || '') : '',
+            leaderReason: rejectVote ? (rejectVote.leader_reason || '') : '',
             reason: rejectVote ? (rejectVote.reason || '') : '',
             fellAt: rejectVote ? rejectVote.voted_at : '',
           };
@@ -3612,9 +3668,9 @@
    *                    the list row renders it, so the CTA can never
    *                    contradict the 待審 count shown next to it.
    *   2  disputed   -- only when FR-060 lets THIS reviewer arbitrate it:
-   *                    can_arbitrate plus no submission of their own on the
-   *                    unit. A reviewer who produced the dispute must never
-   *                    be routed to decide it.
+   *                    an active arbiter who neither annotated nor reviewed
+   *                    it, and only while an item is still to be ruled on
+   *                    (spec 04-01 item 78, Q69).
    *
    * Any other status (finalized) ranks 0 -- there is nothing left to do.
    *
@@ -3635,7 +3691,8 @@
       return assignedKeys[unit.sampleId + '\u0000' + unit.annotatorId] === true ? 1 : 0;
     }
     if (unit.status === REVIEW_UNIT_STATUS.DISPUTED) {
-      return isArbiterCandidate(taskId, runType, unit.sampleId, identity) ? 2 : 0;
+      return isArbiterCandidate(taskId, runType, unit.sampleId, identity) &&
+        hasOpenDispute(taskId, runType, unit.sampleId, identity, (findTaskListEntry(taskId) || {}).outputTypes) ? 2 : 0;
     }
     return 0;
   }
@@ -4256,6 +4313,9 @@
     placeKey: placeKey,
     answerToken: answerToken,
     isArbiterCandidate: isArbiterCandidate,
+    getUnitRulers: getUnitRulers,
+    hasOpenDispute: hasOpenDispute,
+    findRulingConflicts: findRulingConflicts,
     readReviewerSubmissions: readReviewerSubmissions,
     getReworkReasons: getReworkReasons,
     getDryRunFeedback: getDryRunFeedback,

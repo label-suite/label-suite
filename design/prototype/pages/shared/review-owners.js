@@ -1,5 +1,6 @@
 /* review-owners.js
- * 一個回合裡，每一個審核單位歸哪一位審核員（規格 04-02 §審核指派；#1499、#1508）。
+ * 一個回合裡，每一個審核單位歸哪一位審核員（規格 04-02 §審核指派；#1499、#1508），以及爭議中的單位誰可以裁定
+ * （規格 04-01 §每列的動作：編輯或仲裁 第 27 條、03-03 §負責人裁定 第 1、2 條；#1513）。
  *
  * 成員管理、成員進度表、標記清單、標記工作區與儀表板的「快速審核」都用這一份。平台會存下每一次指派，原型沒有，
  * 所以照時間把發生過的事重演一遍：標記員第一次送出、審核員第一次送出審核、審核員離開或回來。
@@ -142,5 +143,19 @@
     return ownerOf;
   }
 
-  window.LabelSuiteReviewOwners = { trace: trace, stillIn: stillIn, movesOf: movesOf };
+  /* 同一個帳號：移除之後重新加入的人在原型裡是 `<代碼>_2`、`<代碼>_3`。 */
+  function accountOf(id) { return String(id).replace(/_([2-9]|[1-9]\d+)$/, ''); }
+
+  /* 誰可以裁定一個爭議中的單位。啟用中的仲裁者，扣掉標記過它的與審過它的（都看帳號）；一個都不剩時是專案負責人。
+     `annotatorIdOf` 是仲裁者同時也是標記員時，他的標記員代碼。`leaderReason` 是空字串、`no_arbiter`（沒有啟用中的
+     仲裁者）或 `all_involved`（啟用中的都標記過或審過）。 */
+  function whoRules(input) {
+    var able = input.activeArbiterIds.filter(function (id) {
+      return (input.annotatorIdOf || {})[accountOf(id)] !== input.annotatorId &&
+        !input.reviewedBy.some(function (other) { return accountOf(other) === accountOf(id); });
+    });
+    return { arbiterIds: able, leaderReason: able.length ? '' : input.activeArbiterIds.length ? 'all_involved' : 'no_arbiter' };
+  }
+
+  window.LabelSuiteReviewOwners = { accountOf: accountOf, whoRules: whoRules, trace: trace, stillIn: stillIn, movesOf: movesOf };
 })();
