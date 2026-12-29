@@ -17,6 +17,7 @@ __all__ = [
     "read_whole",
     "rows_visited",
     "run_walked_per_row",
+    "tables_scanned",
     "text_sent",
     "visits_of",
     "whole_tables",
@@ -153,7 +154,12 @@ def whole_tables(conn: Connection, asked: Asked, *, choosing_freely: bool = Fals
     finally:
         conn.rollback()
     plan = json.loads(found) if isinstance(found, str) else found
-    return set(_scanned(plan[0]["Plan"])) & LARGE
+    return tables_scanned(plan[0]["Plan"]) & LARGE
+
+
+def tables_scanned(plan: dict[str, Any]) -> set[str]:
+    """Return the tables a plan of PostgreSQL reads without looking for rows by an index."""
+    return set(_scanned(plan))
 
 
 def _is_bitmap_narrowed(step: dict[str, Any]) -> bool:
@@ -164,8 +170,10 @@ def _is_bitmap_narrowed(step: dict[str, Any]) -> bool:
 
 
 def _scanned(plan: dict[str, Any]) -> Iterator[str]:
-    # A bitmap of an index is made by the steps below the one that names the table.
-    below = plan.get("Plans", ()) if plan["Node Type"] == "Bitmap Heap Scan" else ()
+    # A bitmap of an index is made by the step below the one that names the table. A query that is
+    # asked for each row stands there as well, and says nothing of how the rows are found.
+    steps = plan.get("Plans", ()) if plan["Node Type"] == "Bitmap Heap Scan" else ()
+    below = [step for step in steps if step["Parent Relationship"] == "Outer"]
     is_narrowed = "Index Cond" in plan or (bool(below) and all(map(_is_bitmap_narrowed, below)))
     if "Relation Name" in plan and "Scan" in plan["Node Type"] and not is_narrowed:
         yield plan["Relation Name"]
