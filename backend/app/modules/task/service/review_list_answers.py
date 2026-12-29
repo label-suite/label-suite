@@ -10,8 +10,9 @@ reason of a bypass never leaves this file.
 import json
 import logging
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
@@ -43,6 +44,9 @@ from app.modules.task.workspace_settings import (
 )
 
 __all__ = ["ItemAnswers", "ReviewAnswerReader", "StoredAnswerError", "SubmittedSlot"]
+
+PAGE_BYTES = 8 << 20
+"""How much of the answers is read for one page; the answers of an item more are read alone."""
 
 MOST_COUNTS = 10
 """How many labels, types or relations of an output type are listed."""
@@ -228,38 +232,83 @@ class ReviewAnswerReader:
 
     async def page(
         self, config: StoredSettings, slots: Sequence[SubmittedSlot], shown: Collection[uuid.UUID]
-    ) -> Mapping[uuid.UUID, ItemAnswers]:
-        """Return what the list says of the answers to each item.
+    ) -> Mapping[uuid.UUID, ItemAnswers | None]:
+        """Return what the list says of the answers to each item, as far as they fit on a page.
+
+        Reading stops once ``PAGE_BYTES`` were read, so that no page takes long or much memory.
 
         Args:
             config: The settings frozen for the run's cycle.
-            slots: Every submitted slot of the items, and only of items the caller may see the
-                answers of.
+            slots: Every submitted slot of the items, in the order of the page, and only of items
+                the caller may see the answers of.
             shown: The units whose own answers are shown.
+
+        Returns:
+            The answers by item; ``None`` for one whose answers were not all read. Statistics of a
+            part of them would look like the truth, so there are none.
 
         Raises:
             StoredAnswerError: An answer is broken; the log names its slot.
             Exception: Whatever a read raises, unchanged.
         """
+        return await self._read(config, slots, shown, PAGE_BYTES)
+
+    async def item(
+        self, config: StoredSettings, slots: Sequence[SubmittedSlot], shown: Collection[uuid.UUID]
+    ) -> ItemAnswers:
+        """Return the same of one item, however large its answers are.
+
+        Args:
+            config: As in ``page``.
+            slots: Every submitted slot of the one item; at least one.
+            shown: As in ``page``.
+
+        Raises:
+            LookupError: There is no slot, or an answer is gone; the message names neither.
+            StoredAnswerError: As in ``page``.
+            Exception: Whatever a read raises, unchanged.
+        """
+        [answers] = (await self._read(config, slots, shown, None)).values() or [None]
+        if answers is None:
+            raise LookupError("a submitted answer is not there")
+        return answers
+
+    async def _read(
+        self,
+        config: StoredSettings,
+        slots: Sequence[SubmittedSlot],
+        shown: Collection[uuid.UUID],
+        most_bytes: int | None,
+    ) -> dict[uuid.UUID, ItemAnswers | None]:
+        """Read the answers one after the other until ``most_bytes`` of them were read."""
         forms = _forms(config, self._catalog)
         items = {slot.slot_id: slot.item_id for slot in slots}
         tallies = {item_id: _ItemTally(forms) for item_id in items.values()}
+        left, read = Counter(items.values()), 0
 
         def add(answers: Sequence[StoredAnswer]) -> None:
+            nonlocal read
             for answer in answers:
+                if most_bytes is not None and read >= most_bytes:
+                    return
                 slot_id = answer.slot_id
                 try:
-                    tallies[items[slot_id]].add(
-                        slot_id, _outputs_in(answer), is_shown=slot_id in shown
-                    )
+                    read += len(answer.text.encode())
+                    outputs = _outputs_in(answer)
+                    tallies[items[slot_id]].add(slot_id, outputs, is_shown=slot_id in shown)
                 except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError):
                     # What was wrong may name something of the answer, so nothing of it is told.
                     _log.error("storedAnswer=broken assignment=%s", slot_id)
                     raise StoredAnswerError from None
+                left[items[slot_id]] -= 1
 
-        async for answers in self._answers.submitted_answers(items):
-            await to_thread.run_sync(partial(add, answers))
-        return await self._told(forms, tallies)
+        async with aclosing(self._answers.submitted_answers(items)) as stored:
+            async for answers in stored:
+                await to_thread.run_sync(partial(add, answers))
+                if most_bytes is not None and read >= most_bytes:
+                    break
+        whole = {item_id: tally for item_id, tally in tallies.items() if not left[item_id]}
+        return dict.fromkeys(tallies) | await self._told(forms, whole)
 
     async def _told(
         self, forms: Mapping[str, AnsweredForm], tallies: Mapping[uuid.UUID, _ItemTally]

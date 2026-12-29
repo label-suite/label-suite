@@ -201,6 +201,14 @@ class ReviewerShareRepository:
         row = (await self._session.execute(share.limit(1))).one_or_none()
         return None if row is None else ReviewUnitRow(*row).assignment_id
 
+    async def of_item(
+        self, viewer: ReviewViewer, task_id: uuid.UUID, run_id: uuid.UUID, item_id: uuid.UUID
+    ) -> list[ReviewUnitRow]:
+        """Return the reviewer's units of one item, by slot."""
+        units = review_units(task_id, run_id).where(AnnotationReviewUnit.dataset_item_id == item_id)
+        rows = await self._session.execute(within_share(viewer, units))
+        return [ReviewUnitRow(*row) for row in rows]
+
     async def count(
         self, viewer: ReviewViewer, run_id: uuid.UUID, state: ReviewUnitState | None
     ) -> int:

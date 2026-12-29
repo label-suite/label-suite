@@ -149,6 +149,7 @@ from app.modules.task.service.review_guideline import (
     get_review_guideline_service,
 )
 from app.modules.task.service.review_list import (
+    MAX_CONCURRENT_ITEMS,
     ReviewListService,
     ReviewQuery,
     get_review_list_service,
@@ -188,6 +189,7 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "MAX_CONCURRENT_ITEMS",
     "MAX_CONCURRENT_VERIFICATIONS",
     "ExportCleanupOutcome",
     "ExportCleanupPolicy",

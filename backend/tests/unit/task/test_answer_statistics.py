@@ -14,12 +14,9 @@ import pytest
 from app.modules.task.answer_formats import Presentation
 from app.modules.task.answer_names import LabelNames
 from app.modules.task.answer_statistics import (
-    MOST_RELATIONS,
     OutputStatistics,
     OutputTally,
     RelationsBy,
-    RelationShare,
-    most_frequent,
     relation_name,
 )
 
@@ -203,44 +200,36 @@ def test_counting_by_name_adds_up_the_kinds_of_each_name() -> None:
     assert {name(each.answer, each.entry): each.count for each in named.relations} == added
 
 
-def _in_shares(
-    answers: list[dict[str, Any]], by: RelationsBy, most: int, asked: int | None
-) -> tuple[list[tuple[int, int, int]], int, int]:
-    """Count in as many readings as it takes; return the relations, the kinds and the readings."""
-    waiting, results, readings = [RelationShare()], [], 0
-    while waiting:
-        tally = OutputTally("relations", relations_by=by, share=waiting.pop(), most_relations=most)
-        for answer in answers:
-            tally.add(answer, bypassed=False)
-        waiting += tally.shares()
-        results.append(tally.result(most_relations=asked))
-        readings += 1
-    found = most_frequent((each for result in results for each in result.relations), asked)
-    kinds = sum(result.relation_kinds for result in results)
-    return [(each.answer, each.entry, each.count) for each in found], kinds, readings
-
-
 @pytest.mark.parametrize("by", ["relation", "name"])
 @pytest.mark.parametrize("asked", [None, 10])
 @pytest.mark.parametrize("seed", range(5))
-def test_too_many_kinds_are_counted_in_shares_with_the_same_result(
+def test_many_relations_are_counted_in_shares_with_the_same_result(
     by: RelationsBy, asked: int | None, seed: int
 ) -> None:
     answers = _made_up(seed)
+    entries = [
+        (n, place) for n, answer in enumerate(answers) for place in range(len(answer["triples"]))
+    ]
 
-    at_once, kinds, once = _in_shares(answers, by, MOST_RELATIONS, asked)
-    in_shares, kinds_too, readings = _in_shares(answers, by, 5, asked)
+    def key(place: tuple[int, int]) -> tuple[str, ...]:
+        relation = answers[place[0]]["triples"][place[1]]
+        parts = (relation["subject"]["text"], relation["object"]["text"])
+        return (relation_name(relation), *(parts if by == "relation" else ()))
 
-    assert once == 1
-    assert readings > 4
-    assert (in_shares, kinds_too) == (at_once, kinds)
+    times = Counter(map(key, entries))
+    first = {key(place): place for place in reversed(entries)}
+    expected = [
+        (*first[kind], times[kind]) for kind in sorted(times, key=lambda k: (-times[k], first[k]))
+    ]
 
+    for at_once in (1_000_000, 7):
+        tally = OutputTally("relations", relations_by=by, relations_at_once=at_once)
+        for answer in answers:
+            tally.add(answer, bypassed=False)
+        found = tally.result(most_relations=asked)
 
-def test_no_more_kinds_than_allowed_are_kept() -> None:
-    tally = OutputTally("relations", most_relations=8)
-    tally.add({"triples": [_relation(f"{n}", "r", "o") for n in range(500)]}, bypassed=False)
-
-    assert tally.result().relation_kinds <= 8
+        assert [(e.answer, e.entry, e.count) for e in found.relations] == expected[:asked]
+        assert found.relation_kinds == len(times)
 
 
 # --- 名單以外的輸出類型 -----------------------------------------------------------------

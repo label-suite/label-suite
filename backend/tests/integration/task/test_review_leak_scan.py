@@ -107,6 +107,7 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
             "updateReviewDraft": 409,
             "getReviewGuidelineFile": 200,
             "listReviewUnits": 200,
+            "getReviewItem": 409,
         }
         unit = told["getReviewWorkspaceUnit"]
         assert (unit["branch"], unit["unitId"]) == ("reviewable", str(target.unit))

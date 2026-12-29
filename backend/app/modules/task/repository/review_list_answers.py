@@ -7,7 +7,7 @@ takes longer in a larger run.
 """
 
 import uuid
-from collections.abc import AsyncIterator, Collection, Sequence
+from collections.abc import AsyncGenerator, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from itertools import batched
@@ -111,7 +111,7 @@ class ReviewListAnswerRepository:
 
     async def submitted_answers(
         self, slot_ids: Collection[uuid.UUID]
-    ) -> AsyncIterator[Sequence[StoredAnswer]]:
+    ) -> AsyncGenerator[Sequence[StoredAnswer]]:
         """Yield the submitted answers of some slots, a few at a time and in the order of the list.
 
         They are sent as they are asked for, so whoever stops early has not read the rest.

@@ -346,6 +346,7 @@ REVIEWS = (
     "updateReviewDraft",
     "getReviewGuidelineFile",
     "listReviewUnits",
+    "getReviewItem",
 )
 """What a reviewer reads and does, in the order it is asked for here."""
 
@@ -400,7 +401,10 @@ async def review(scan: Scan, target: Target) -> dict[str, Any]:
     version = told["getReviewWorkspace"]["guidelineId"]
     opened = {"params": {"runType": "dry_run", "guidelineId": version}}
     await ask("getReviewGuidelineFile", opened)
-    await ask("listReviewUnits", await CALLS["listReviewUnits"](target))
+    for name in ("listReviewUnits", "getReviewItem"):
+        await ask(name, await CALLS[name](target))
+    [row] = told["listReviewUnits"]["items"]
+    assert told["getReviewItem"]["statistics"] == row["review"]["statistics"]
     assert told.pop("getReviewGuidelineFile").encode() == PDF
     assert len(told["getReviewWorkspaceUnit"]["draft"]["decisions"]) == 1
     return told

@@ -19,9 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import AnnotationRecord
 from tests.support.history import submit_slot
-from tests.support.review_list import another, ask, listed, own_floor, stored, units_of
+from tests.support.review_list import ITEM, another, ask, listed, own_floor, stored, units_of
 from tests.support.review_units import review_unit
 from tests.support.review_workspace import Reviewer
+from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
 
@@ -175,3 +176,28 @@ async def test_once_he_submitted_everything_is_there(
         {"name": "positive", "count": 1},
         {"name": "neutral", "count": 1},
     ]
+
+
+async def test_the_item_on_its_own_is_refused_whether_he_has_a_unit_of_it_or_not(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """那一筆的補讀一樣被擋: word for word, and no answer is read for it."""
+    jia = await own_floor(client, account_db, LABEL, SCORE, TEXT, slots=3)
+    floor, (mine, theirs, untouched) = jia.floor, jia.floor.slots
+    await another(floor, mine, "王小明", jia.member, outputs=_answer("positive", 1))
+    await another(floor, theirs, "李雅婷", floor.reviewers[1], outputs=_answer("negative", 5))
+    for slot, status in ((mine, "saved"), (theirs, None), (untouched, None)):
+        await jia.owes(slot, status)
+
+    told = []
+    with _sent(app.state.engine.sync_engine) as sent:
+        for slot in floor.slots:
+            item = await floor.item_of(slot)
+            response = await ask(jia.browser, floor.ready.id, ITEM, item=item)
+            body = assert_status(response, 409, "REVIEW_OWN_ITEM_PENDING")
+            text = f"{sorted(response.headers.items())}{response.text}"
+            told.append(text.replace(body["traceId"], "-").replace(body["timestamp"], "-"))
+
+    assert told[0] == told[1] == told[2]
+    assert not [word for word in ("CANARY", "王小明", "positive") if word in told[0]]
+    assert not [each for each in sent if "answer_payload" in each]

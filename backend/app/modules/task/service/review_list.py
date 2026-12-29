@@ -14,12 +14,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends
+from anyio import CapacityLimiter
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authz import AccessGrant
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
+from app.modules.task.errors import ReviewOwnItemPendingError
 from app.modules.task.history_types import TimedUnitActivity, UnitActivity
 from app.modules.task.item_summary import RunItem
 from app.modules.task.output_settings import OutputSettingsCatalog
@@ -29,11 +31,13 @@ from app.modules.task.repository import (
     AnnotationTaskRow,
     ReviewUnitRow,
 )
+from app.modules.task.repository.review_viewers import ReviewViewerRepository
 from app.modules.task.repository.reviewer_share import ReviewerShareRepository
 from app.modules.task.repository.search_texts import SearchTextRepository
 from app.modules.task.schemas.review_list import (
     ReviewListContentData,
     ReviewListItemData,
+    ReviewListItemUnitData,
     ReviewListUnitData,
     ReviewTotalTimeData,
     ReviewUnitPageData,
@@ -52,7 +56,15 @@ from app.modules.task.service.workspace_parts import get_output_settings_catalog
 from app.modules.task.work_states import ReviewUnitState, RunType
 from app.modules.task.workspace_settings import WorkspaceCatalog
 
-__all__ = ["ReviewListService", "ReviewQuery", "get_review_list_service"]
+__all__ = [
+    "MAX_CONCURRENT_ITEMS",
+    "ReviewListService",
+    "ReviewQuery",
+    "get_review_list_service",
+]
+
+MAX_CONCURRENT_ITEMS = 1
+"""How many items with large answers one process reads at once; each takes much memory."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,14 +91,12 @@ def _total_time(done: UnitActivity | None) -> ReviewTotalTimeData | None:
 
 def _content(
     unit_id: uuid.UUID, answers: ItemAnswers | None, done: UnitActivity | None
-) -> ReviewListContentData | None:
-    """Return what a row says of the answers; nothing at all when they may not be shown."""
-    if answers is None:
-        return None
+) -> ReviewListContentData:
+    """Return what a row says of the answers; without them that they have to be asked for."""
     return ReviewListContentData(
-        answers_deferred=False,
-        results=answers.results[unit_id],
-        statistics=answers.statistics,
+        answers_deferred=answers is None,
+        results=None if answers is None else answers.results[unit_id],
+        statistics=None if answers is None else answers.statistics,
         total_time=_total_time(done),
     )
 
@@ -97,12 +107,17 @@ class ReviewListService:
     Args:
         db: The request's session; only read.
         catalog: The platform's output types and what each one declares.
+        places: The places of the items read on their own, one limiter for the process.
     """
 
-    def __init__(self, db: AsyncSession, *, catalog: WorkspaceCatalog) -> None:
+    def __init__(
+        self, db: AsyncSession, *, catalog: WorkspaceCatalog, places: CapacityLimiter
+    ) -> None:
         self._db = db
         self._tasks = AnnotationTaskRepository(db)
         self._viewers = ReviewViewerReader(db)
+        self._places = places
+        self._items = ReviewViewerRepository(db)
         self._shares = ReviewerShareRepository(db)
         self._answers = ReviewAnswerReader(db, catalog=catalog)
         self._history = HistoryReader(db)
@@ -236,24 +251,71 @@ class ReviewListService:
                     submitted_at=submitted_at[each.assignment_id],
                     last_action=None if done is None else done.last_action,
                     last_activity_at=None if done is None else done.last_at,
-                    review=_content(each.assignment_id, answers.get(each.dataset_item_id), done),
+                    review=None
+                    if each.dataset_item_id in owed
+                    else _content(each.assignment_id, answers.get(each.dataset_item_id), done),
                 )
             )
         return rows
 
     async def item(self, grant: AccessGrant, run_type: RunType, item_id: str) -> ReviewListItemData:
-        """Return the answers of one item.
+        """Return the answers of one item, however large they are.
+
+        That the caller still has to annotate it himself is said before anybody looks for a unit,
+        so that the refusal does not tell whether he has one.
+
+        Args:
+            grant: The grant of a reviewer.
+            run_type: The stage the item is looked for in.
+            item_id: The item asked for, as it came.
 
         Raises:
-            NotFoundError: The caller has no unit of such an item.
+            NotFoundError: The task or the role cannot be seen any more, or the caller has no unit
+                of such an item in the stage; they are never told apart.
+            ReviewOwnItemPendingError: He still has to annotate the item himself.
+            StoredAnswerError: An answer is broken; a server fault.
+            ValueError: The grant names no task or no acting role.
+            Exception: Whatever a read raises, unchanged.
         """
-        raise NotFoundError
+        try:
+            wanted = uuid.UUID(item_id)
+        except ValueError:
+            raise NotFoundError from None
+        # Whoever waits holds no connection; nothing was written, so there is nothing to lose.
+        await self._db.rollback()
+        async with self._places, read_snapshot(self._db):
+            row = await find_granted_task(self._tasks, grant)
+            run_id, user_id = row.run_id(run_type), grant.principal.user_id
+            if run_id is None or await self._items.first_slot(run_id, wanted) is None:
+                raise NotFoundError
+            if await self._viewers.own_open_items(run_id, user_id, [wanted]):
+                raise ReviewOwnItemPendingError
+            viewer = await self._viewers.viewer(row.task_id, user_id, row.membership_id)
+            found = await self._shares.of_item(viewer, row.task_id, run_id, wanted)
+            if not found:
+                raise NotFoundError
+            units = [unit.assignment_id for unit in found]
+            slots = await self._answers.slots(run_id, [wanted])
+            answers = await self._answers.item(frozen_settings(row), slots, units)
+        return ReviewListItemData(
+            dataset_item_id=wanted,
+            statistics=answers.statistics,
+            units=[
+                ReviewListItemUnitData(unit_id=unit, results=answers.results[unit])
+                for unit in units
+            ],
+        )
 
 
 def get_review_list_service(
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     types: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
     settings: Annotated[OutputSettingsCatalog, Depends(get_output_settings_catalog)],
 ) -> ReviewListService:
     """FastAPI dependency: a ``ReviewListService`` over the request's session."""
-    return ReviewListService(db, catalog=WorkspaceCatalog(types, settings))
+    return ReviewListService(
+        db,
+        catalog=WorkspaceCatalog(types, settings),
+        places=request.app.state.review_item_limiter,
+    )

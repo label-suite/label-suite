@@ -6,58 +6,48 @@ so their numbers agree; how a number, a name or a sentence is written is up to e
 who may see it. The answers have passed ``check_answer_payload``.
 
 An ``OutputTally`` takes one answer after the other and keeps none of them. The kinds of relations
-are the only thing without a limit in the settings. They are counted by a digest of 16 bytes, and
-when there are too many the tally goes on with a share of them: what it still counts it has counted
-from the first answer on. The caller then reads the answers once more for each other share
-(``shares``). So what it takes to count does not grow with the answers.
+are the only thing without a limit in the settings, so of a relation no more than a digest of 10
+bytes is kept, packed one behind the other: the 1.4 million relations of 20 answers of 5 MiB take
+14 MB, where a dictionary of their kinds would take 230 MB. They are counted at the end, when no
+answer is in memory any more, and when there are many in equal shares, one after the other.
 """
 
 import heapq
 import math
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from hashlib import blake2b
+from struct import iter_unpack
 from typing import Any, Literal
 
 from app.modules.task.answer_formats import Presentation
 from app.modules.task.answer_names import LabelNames
 
 __all__ = [
-    "MOST_RELATIONS",
     "DimensionStatistics",
     "LabelCount",
     "OutputStatistics",
     "OutputTally",
     "RelationCount",
-    "RelationShare",
     "RelationsBy",
-    "most_frequent",
     "relation_name",
 ]
 
 type RelationsBy = Literal["relation", "name"]
 """Whether two relations are the same one when all three parts are, or already by their name."""
 
-MOST_RELATIONS = 500_000
-"""How many kinds of relations are counted at the same time."""
+RELATIONS_AT_ONCE = 200_000
+"""How many relations are counted at the same time."""
+
+_DIGEST_BYTES = 10
+"""So few that they are cheap to keep, and enough that two kinds never have the same in practice:
+of 1.4 million kinds, two do in one of a million million items."""
 
 _ENTRY = 40
 """Bits that hold a place within an answer; the number of the answer and the count are above."""
 _ANSWER = 24
 _ONE = 1 << (_ENTRY + _ANSWER)
-
-
-@dataclass(frozen=True, slots=True)
-class RelationShare:
-    """One of ``of`` equal shares of all kinds of relations; ``of`` is a power of two."""
-
-    number: int = 0
-    of: int = 1
-
-    def has(self, digest: bytes) -> bool:
-        """Whether a kind of relation belongs to this share."""
-        return int.from_bytes(digest[:4]) % self.of == self.number
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,9 +102,9 @@ class OutputStatistics:
         bypassed: How many could not tell; they are in none of the others.
         labels: The labels or types, the most frequent first, then as the settings list them.
         dimensions: The dimensions somebody scored, in the settings' order.
-        relations: The kinds of relations of the tally's share, the most frequent first, then as
+        relations: The kinds of relations, the most frequent first, then as
             they first came; at most as many as were asked for.
-        relation_kinds: How many kinds that share has.
+        relation_kinds: How many kinds there are.
     """
 
     bypassed: int
@@ -141,8 +131,8 @@ _KEYS: Mapping[RelationsBy, Callable[[Mapping[str, Any]], tuple[str, ...]]] = {
 
 
 def _digest(parts: Sequence[str]) -> bytes:
-    """Return 16 bytes that tell the parts apart, also where one ends and the next begins."""
-    summed = blake2b(digest_size=16)
+    """Return bytes that tell the parts apart, also where one ends and the next begins."""
+    summed = blake2b(digest_size=_DIGEST_BYTES)
     for part in parts:
         written = part.encode()
         summed.update(len(written).to_bytes(8))
@@ -150,16 +140,9 @@ def _digest(parts: Sequence[str]) -> bytes:
     return summed.digest()
 
 
-def most_frequent(relations: Iterable[RelationCount], most: int | None) -> list[RelationCount]:
-    """Return the kinds given most often, then those that came first; ``None`` returns them all.
-
-    It also puts the results of several shares together: a kind is in one of them only.
-    """
-
-    def order(each: RelationCount) -> tuple[int, int, int]:
-        return -each.count, each.answer, each.entry
-
-    return sorted(relations, key=order) if most is None else heapq.nsmallest(most, relations, order)
+def _order(each: tuple[bytes, int]) -> tuple[int, int]:
+    """Put the kinds given most often first, then those that came first."""
+    return -(each[1] // _ONE), each[1] % _ONE
 
 
 class OutputTally:
@@ -170,8 +153,7 @@ class OutputTally:
         names: The labels of its settings.
         dimensions: The names of its dimensions, in the settings' order.
         relations_by: What makes two relations the same one.
-        share: Which kinds of relations to count.
-        most_relations: How many kinds to count at the same time; tests pass a small one.
+        relations_at_once: How many relations to count at the same time; tests pass a small one.
     """
 
     def __init__(
@@ -181,19 +163,17 @@ class OutputTally:
         names: LabelNames | None = None,
         dimensions: Sequence[str] = (),
         relations_by: RelationsBy = "relation",
-        share: RelationShare | None = None,
-        most_relations: int = MOST_RELATIONS,
+        relations_at_once: int = RELATIONS_AT_ONCE,
     ) -> None:
         self._names = names or LabelNames()
         self._dimensions = tuple(dimensions)
         self._key = _KEYS[relations_by]
-        self._share = self._first_share = share or RelationShare()
-        self._most = most_relations
+        self._at_once = relations_at_once
         self._answers = self._bypassed = 0
         self._labels: Counter[tuple[str, ...]] = Counter()
         self._scores: dict[str, list[float]] = {}
-        # A count with the first place below it: one number for each kind of relation.
-        self._relations: dict[bytes, int] = {}
+        # The number of each answer with relations, and their digests one behind the other.
+        self._relations: list[tuple[int, bytes]] = []
         self._add: Callable[[Mapping[str, Any]], None] = {
             "labels": self._add_labels,
             "scores": self._add_scores,
@@ -235,41 +215,41 @@ class OutputTally:
             self._scores.setdefault(score["dimension"], []).append(score["value"])
 
     def _add_relations(self, value: Mapping[str, Any]) -> None:
-        counted = self._relations
-        for entry, relation in enumerate(value["triples"]):
-            digest = _digest(self._key(relation))
-            known = counted.get(digest)
-            if known is not None:
-                counted[digest] = known + _ONE
-            elif self._share.has(digest):
-                counted[digest] = _ONE | self._answers << _ENTRY | entry
-                if len(counted) > self._most:
-                    self._go_on_with_half()
+        digests = b"".join([_digest(self._key(each)) for each in value["triples"]])
+        self._relations.append((self._answers, digests))
 
-    def _go_on_with_half(self) -> None:
-        """Leave every second kind to another reading; of the others nothing was missed."""
-        self._share = RelationShare(self._share.number, 2 * self._share.of)
-        for digest in [each for each in self._relations if not self._share.has(each)]:
-            del self._relations[digest]
+    def _kinds(self) -> Iterator[dict[bytes, int]]:
+        """Yield the kinds of one share after the other: a count with the first place below it."""
+        kept = sum(len(digests) for _, digests in self._relations) // _DIGEST_BYTES
+        shares = max(1, math.ceil(kept / self._at_once))
+        for share in range(shares):
+            counted: dict[bytes, int] = {}
+            for answer, digests in self._relations:
+                for entry, (digest,) in enumerate(iter_unpack(f"{_DIGEST_BYTES}s", digests)):
+                    if int.from_bytes(digest[:3]) % shares == share:
+                        known = counted.get(digest, answer << _ENTRY | entry)
+                        counted[digest] = known + _ONE
+            yield counted
 
-    def shares(self) -> tuple[RelationShare, ...]:
-        """Return the shares this tally has left out of its own; mostly none.
-
-        Each needs a tally of its own and all answers once more, and may leave out others again.
-        """
-        first, left = self._first_share, self._share
-        return tuple(
-            RelationShare(number, left.of)
-            for number in range(first.number + first.of, left.of, first.of)
-        )
+    def _first_relations(self, most: int | None) -> tuple[list[RelationCount], int]:
+        """Return the kinds given most often, then those that came first, and how many there are."""
+        found: list[tuple[bytes, int]] = []
+        kinds = 0
+        for counted in self._kinds():
+            kinds += len(counted)
+            some = (
+                counted.items() if most is None else heapq.nsmallest(most, counted.items(), _order)
+            )
+            found += some
+        return [_relation(each) for each in sorted(found, key=_order)[:most]], kinds
 
     def result(self, *, most_relations: int | None = None) -> OutputStatistics:
         """Return the statistics of what was added.
 
         Args:
-            most_relations: Only this many kinds of relations, the first ones; all of the share
-                without it.
+            most_relations: Only this many kinds of relations, the first ones; all without it.
         """
+        relations, kinds = self._first_relations(most_relations)
         labels = sorted(
             self._labels.items(), key=lambda each: (-each[1], self._names.place(each[0]))
         )
@@ -281,8 +261,8 @@ class OutputTally:
                 for name in self._dimensions
                 if name in self._scores
             ),
-            relations=tuple(most_frequent(map(_relation, self._relations.items()), most_relations)),
-            relation_kinds=len(self._relations),
+            relations=tuple(relations),
+            relation_kinds=kinds,
         )
 
 

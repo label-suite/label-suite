@@ -67,7 +67,11 @@ from app.modules.task.router import (
     OPENAPI_COMPONENT_MODELS,
 )
 from app.modules.task.router import router as task_router
-from app.modules.task.service import MAX_CONCURRENT_VERIFICATIONS, TaskRoleReader
+from app.modules.task.service import (
+    MAX_CONCURRENT_ITEMS,
+    MAX_CONCURRENT_VERIFICATIONS,
+    TaskRoleReader,
+)
 
 __all__ = ["API_V1_ERROR_RESPONSES", "OPENAPI_TAGS", "create_api_router", "create_app"]
 
@@ -275,8 +279,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ``DatasetImportService`` in ``app.state.dataset_import_service``, one per process so
         that it can limit how many imports read files at once, and the limiter of the scans
         of imported content in ``app.state.dataset_scan_limiter``. Puts the places of the
-        export files verified at once in ``app.state.export_verification_limiter``, one
-        limiter per process. Puts the task module's
+        export files verified at once in ``app.state.export_verification_limiter``, and that
+        of the item with large answers a reviewer's list reads on its own in
+        ``app.state.review_item_limiter``, one limiter each per process. Puts the task module's
         ``TaskRoleReader`` in ``app.state.task_membership_reader`` for step 2 of
         task-scoped authorization.
 
@@ -329,6 +334,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # core.authz only defines the protocol; the admin module owns the matrix.
     app.state.permission_matrix_provider = AdminPermissionMatrixProvider()
     app.state.export_verification_limiter = CapacityLimiter(MAX_CONCURRENT_VERIFICATIONS)
+    app.state.review_item_limiter = CapacityLimiter(MAX_CONCURRENT_ITEMS)
     # core.authz only defines the protocol; the task module owns the memberships.
     app.state.task_membership_reader = TaskRoleReader()
     _attach_mail(app, resolved)

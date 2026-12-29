@@ -15,9 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.models import Task
 from tests.factories.tasks import add_task
-from tests.support.annotation_list import ok_data, set_task
+from tests.support.annotation_list import exclude_slot, ok_data, set_task
 from tests.support.browser import Browser
-from tests.support.review_list import ITEM, OPERATIONS, UNITS, ZONE, ask
+from tests.support.review_list import ITEM, OPERATIONS, UNITS, ZONE, another, ask, own_floor
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
 from tests.support.trial_rounds import add_trial_round
@@ -149,3 +149,30 @@ async def test_an_item_of_any_form_that_is_not_there_is_not_found(
     caller = await sign_in(client, account_db, "r@example.com", Role(task.id, "reviewer"))
 
     _refusal(await ask(caller, task.id, ITEM, item=item), 404, "NOT_FOUND")
+
+
+async def test_only_an_item_he_has_a_unit_of_is_there(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """補讀別人的樣本找不到: whatever is wrong with it, it is the same not found."""
+    jia = await own_floor(client, account_db, "single_label", slots=5)
+    floor, task_id = jia.floor, jia.floor.ready.id
+    mine, theirs, nobodys, untouched, gone = floor.slots
+    await another(floor, mine, "a", jia.member)
+    await another(floor, theirs, "b", floor.reviewers[1])
+    await another(floor, nobodys, "c", None)
+    excluded, _ = await another(floor, gone, "d", jia.member)
+    await exclude_slot(account_db, excluded)
+    items = [await floor.item_of(slot) for slot in (theirs, nobodys, untouched, gone)]
+
+    found = await ask(jia.browser, task_id, ITEM, item=await floor.item_of(mine))
+    refused = [
+        _refusal(await ask(jia.browser, task_id, ITEM, item=item), 404, "NOT_FOUND")
+        for item in (*items, uuid.uuid4(), "CANARY-no-item")
+    ]
+    elsewhere = await ask(
+        jia.browser, task_id, ITEM, item=await floor.item_of(mine), runType="official_run"
+    )
+
+    assert found.status_code == 200
+    assert _all_alike([*refused, _refusal(elsewhere, 404, "NOT_FOUND")])
