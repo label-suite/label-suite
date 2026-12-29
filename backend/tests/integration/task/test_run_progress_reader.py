@@ -104,6 +104,19 @@ async def test_a_run_that_cannot_be_counted_is_unknown(
     assert await reader.read(task.id, task.work.run_id) is None
 
 
+async def test_the_run_of_another_task_is_none_of_this_one(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The run is there and has work: it is still nothing this task could be told of."""
+    task = await add_running_task(client, account_db, held=1)
+    other = await add_running_task(client, account_db, held=2)
+    await submit(account_db, other, 0)
+    reader = RunProgressReader(account_db)
+
+    assert await reader.read(task.id, other.work.run_id) is None
+    assert await reader.read(other.id, other.work.run_id) is not None
+
+
 async def test_the_slots_are_one_statement_read_before_the_reviews(
     client: httpx.AsyncClient, account_db: AsyncSession, migrated_engine: AsyncEngine
 ) -> None:

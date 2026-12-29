@@ -111,6 +111,26 @@ condition it does not match (spec 04-02 §決策草稿 第 1、2 條: a reviewer
 Which file may read it is held by ``tests/lint/test_review_draft_access.py``; that nobody else
 learns of it is shown by ``test_review_draft_blind.py``."""
 
+_SENT = "annotation_review_submission_revision"
+_OWN_REVIEW = re.compile(
+    r"^SELECT :s\.version, :s\.decision_payload FROM :s"
+    r" JOIN annotation_review_unit ON annotation_review_unit\.assignment_id = :s\.assignment_id"
+    r" JOIN task_membership"
+    r" ON task_membership\.id = annotation_review_unit\.reviewer_membership_id"
+    r" WHERE :s\.assignment_id = :v AND task_membership\.user_id = :v"
+    r" ORDER BY :s\.version DESC LIMIT :v(?: OFFSET :v)?$".replace(":s", _SENT).replace(
+        ":v", _BOUND
+    )
+)
+"""The last review of one unit when the caller sent it, whole: without his account in the
+condition it does not match (spec review-submission 「別人看不出審核的內容」)."""
+_SENDS_REVIEW = re.compile(
+    r"^INSERT INTO :s \([\w, ]+\) VALUES \(:v(?:, :v)*\)$".replace(":s", _SENT).replace(
+        ":v", _BOUND
+    )
+)
+"""What adds a review; no value comes back, so nothing may follow."""
+
 _REPLACING = tuple(
     re.compile(rf"^{statement.replace(':v', _BOUND)}$")
     for statement in (
@@ -150,8 +170,9 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
     "createTaskPublication": (_PUBLIC_LIST,),
-    "getReviewWorkspaceUnit": (_OWN_DRAFT,),
+    "getReviewWorkspaceUnit": (_OWN_DRAFT, _OWN_REVIEW),
     "updateReviewDraft": (_OWN_DRAFT, *_SAVES_DRAFT),
+    "updateReviewSubmission": (_OWN_REVIEW, _SENDS_REVIEW),
     # The whole statements first: the others take a part out, after which they match no more.
     "updateTaskDataset": (*_REPLACING, _PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE),
 }
@@ -160,7 +181,8 @@ or use while editing a draft and, only for ``getTaskDataset``, the name and size
 (spec 05-03-S68, #1200). A change of the files needs the sizes for the limit of them all, and
 a publication has to know whether the items' ``id`` is public in every file, because it prepares
 how the annotation list names them and what it is searched by (#1338). A reviewer reads and saves
-his own unsent decisions (#1228); none of his operations may select anything of a dataset."""
+his own unsent decisions (#1228), and sends them and gets back what he sent (#1229); none
+of his operations may select anything of a dataset."""
 
 _NAMES_RECORDS = frozenset({"updateTaskBasicInfo", "updateTaskDataset"})
 _DECLARED = re.compile(r"payload\.dataset\.files\.\d+(?=\.|$)")

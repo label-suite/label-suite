@@ -35,6 +35,7 @@ import {
   useUnitPageReads,
   useUnitRead,
   type ReviewFrameAnswer,
+  type ReviewReads,
   type UnitPageRead,
   type WantedUnit,
 } from "./review-reads";
@@ -49,7 +50,9 @@ import {
 import { closureOf, foldReviewScreen, foldUnit, foldUnits } from "./review-screen";
 import { getReview, isOpenReview, reviewKey, subscribeUnsavedReviews } from "./unsaved-reviews";
 import { useDecisionDraft } from "./use-decision-draft";
-import { useReviewEvents, type ReviewReads } from "./use-review-events";
+import { useReviewEvents } from "./use-review-events";
+import { useReviewPorts, type LedTo } from "./use-review-ports";
+import { useReviewSubmit, type BlockedReview, type NextUnit } from "./use-review-submit";
 import { useReviewStage, type ChangeReviewStage, type ReviewStage } from "./use-review-stage";
 
 /** Everything the page and its view draw from. */
@@ -62,6 +65,10 @@ export interface ReviewWorkspaceModel {
   outcomes: DraftOutcomes;
   /** Saves a reason that is being written at once: he left its field. */
   flush: () => void;
+  /** Sends the review of the open unit, or tells what keeps it and gives that to the caller. */
+  submit: (onBlocked: (blocked: BlockedReview) => void) => void;
+  /** The unit his last review led to, or left him with, for the focus; null before one. */
+  ledTo: LedTo | null;
 }
 
 /** Stands in for a scope when the address names nothing to read. */
@@ -147,6 +154,11 @@ function movesOf(
   };
 }
 
+const isUnit =
+  ({ unitId }: NextUnit) =>
+  (row: { unitId: string }) =>
+    row.unitId === unitId;
+
 /** Whether what is kept of a unit is of this opening and of these settings. */
 function useIsOpen(key: string, settings: string): boolean {
   return useSyncExternalStore(
@@ -205,7 +217,15 @@ function usePlace(
     change(() => ({ moved: to, failedUnit: null }));
     replaceUnit(datasetItemId, annotatorId);
   };
-  return { place, at, go };
+  /** To a unit that is in none of the loaded rows: only the frame says what it is called. */
+  const leadTo = ({ datasetItemId, annotatorId }: NextUnit) => {
+    at.current = null;
+    latest.current = { datasetItemId, annotatorId };
+    stage.may.unit = true;
+    change(() => ({ moved: null, failedUnit: null }));
+    replaceUnit(datasetItemId, annotatorId);
+  };
+  return { place, at, go, leadTo };
 }
 
 /** What names the snapshot of the unit he is at, and whether it is open. */
@@ -234,7 +254,7 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
   const [stage, change] = useReviewStage(named === null ? NO_SCOPE : scopeOf(named));
   const base = useReads(stage);
   const { task, scope, wanted, isNamed, options, frame, pages } = base;
-  const { place, at, go } = usePlace(base, stage, change);
+  const { place, at, go, leadTo } = usePlace(base, stage, change);
   const unitId = place?.unitId ?? null;
   const unit = useUnitRead(options, unitId);
   const reads: ReviewReads = { frame, unit, pages };
@@ -254,6 +274,17 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
   });
 
   const { flush } = useDecisionDraft({ scope, tabId: page.tabId, key: snapshot.key, outcomes });
+  const lead = (next: NextUnit) => {
+    const row = queue.kind === "rows" ? queue.rows.find(isUnit(next)) : undefined;
+    if (row === undefined) leadTo(next);
+    else go(placeOfRow(row));
+  };
+  const { ports, ledTo } = useReviewPorts({ tabId: page.tabId, outcomes, lead });
+  const submit = useReviewSubmit({
+    ...{ scope, page, key: snapshot.key, isOpen: snapshot.isOpen },
+    outputTypes: (answer?.frame ?? NOTHING_SET).outputTypes,
+    ports,
+  });
 
   const recheck = useRecheck(scope, options.language, frame.refetch);
 
@@ -282,5 +313,5 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
     isSettled,
     shown,
   });
-  return { task, screen, outcomes, flush };
+  return { task, screen, outcomes, flush, submit, ledTo };
 }

@@ -1,7 +1,6 @@
 """What becomes of the reviews when the reviewers change (spec review-assignment; design D2).
 
-Members change through the real routes. The reviews that were sent, and the drafts, are prepared
-until they can be written (#1228, #1229).
+Members change and reviews are sent through the real routes; the drafts are prepared.
 """
 
 import uuid
@@ -22,7 +21,8 @@ from tests.support.failing_writes import failing_commit, writes_of
 from tests.support.history import add_slot_on
 from tests.support.invitations import ACCEPTED, accept
 from tests.support.review_floor import Floor, add_floor
-from tests.support.review_units import add_review_draft, give_unit, review_unit
+from tests.support.review_sending import really_review
+from tests.support.review_units import add_review_draft, give_unit
 from tests.support.task_authz import assert_status
 from tests.support.task_list import sign_in
 from tests.support.task_members import add_invitation, overview
@@ -100,7 +100,7 @@ async def test_a_unit_that_was_reviewed_stays_and_the_rest_of_the_item_goes_toge
         item.append(await add_slot_on(db, first, annotator.member))
         await add_record(db, floor.work, item[-1], annotator.member, "submitted")
         await give_unit(db, item[-1], floor.reviewers[JIA])
-    await review_unit(db, item[1], floor.reviewers[JIA])
+    await really_review(floor, item[1], floor.reviewers[JIA])
 
     await _leave(floor, "disabled", floor.reviewers[JIA])
 
@@ -111,10 +111,10 @@ async def test_a_unit_that_was_reviewed_stays_and_the_rest_of_the_item_goes_toge
 async def test_removing_a_reviewer_keeps_what_was_reviewed(
     client: httpx.AsyncClient, account_db: AsyncSession, others: int
 ) -> None:
-    """The board of 03-03-S326, prepared: pending ones go, completed ones stay (#1229 does it)."""
+    """The board of 03-03-S326: pending ones go, completed ones stay."""
     floor = await add_floor(client, account_db, reviewers=1 + others, pending=[JIA] * 5, slots=0)
     for slot in floor.prepared[3:]:
-        await review_unit(account_db, slot, floor.reviewers[JIA], settled=True)
+        await really_review(floor, slot, floor.reviewers[JIA], settled=True)
 
     await _leave(floor, "removed", floor.reviewers[JIA])
 
@@ -177,7 +177,7 @@ async def test_the_units_of_an_earlier_round_never_move(
         client, db, kind="dry_run", reviewers=1, pending=[JIA, JIA, None], slots=0
     )
     old = floor.prepared
-    await review_unit(db, old[0], floor.reviewers[JIA], settled=True)
+    await really_review(floor, old[0], floor.reviewers[JIA], settled=True)
     await _next_round(floor)
     before = await floor.units()
 

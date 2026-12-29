@@ -1,12 +1,12 @@
 """Closing actions for tests: a run with work in it, and what every closing action must hold to.
 
-No review, arbitration or exclusion has an endpoint yet, so ``add_running_task`` writes a task
-in the middle of a run, ``submit`` and ``exclude`` write what the annotators and #1258 will, and
-``FixedReviews`` gives the review numbers. ``Closer`` does a closing action through the real
-``ClosingActionRunner``, with excluding a slot as its write.
+No arbitration or exclusion has an endpoint yet, and these tests are not about reviews. So
+``add_running_task`` writes a task in the middle of a run, ``submit`` and ``exclude`` write what the
+annotators and #1258 will, and ``FixedReviews`` gives the review numbers. ``Closer`` does a closing
+action through the real ``ClosingActionRunner``, with excluding a slot as its write.
 
 For the changes that add closing actions: whatever answers ``REVIEW_PROGRESS`` has to pass
-``assert_review_counts_hold`` (#1229, #781). Every closing action, sent through its real
+``assert_review_counts_hold``. Every closing action, sent through its real
 endpoint, has to pass ``assert_two_last_actions_complete_once``, and one that answers a repeat
 with its first result ``assert_last_action_replays`` as well.
 

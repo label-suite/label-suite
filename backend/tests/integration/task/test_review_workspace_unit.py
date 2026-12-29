@@ -46,7 +46,10 @@ pytestmark = pytest.mark.integration
 
 HASH = re.compile("[0-9a-f]{64}")
 BYPASSED = output("multi_label", bypassed=True, reason="看不懂")
-CONTENT = {"unitId", "datasetItemId", "state", "branch", "fields", "answer", "entities", "draft"}
+CONTENT = {
+    *("unitId", "datasetItemId", "state", "branch", "fields", "answer", "entities", "draft"),
+    *("reviewRevision", "review", "route", "finalCard"),
+}
 
 
 async def _floor(client: httpx.AsyncClient, db: AsyncSession, **how: Any) -> tuple[Floor, Reviewer]:
@@ -127,13 +130,16 @@ async def test_what_each_branch_gets(client: httpx.AsyncClient, account_db: Asyn
     }
     told = {name: await people[name].unit(slot) for name in ("not_assigned", "off_roster")}
     await review_unit(db, slot, jia.member)
-    told |= {"arbitration": await people["arbitration"].unit(slot)}
-    told |= {"own_dispute": await jia.unit(slot)}
+    told |= {
+        "arbitration": await people["arbitration"].unit(slot),
+        "own_dispute": await jia.unit(slot),
+    }
     await db.execute(AnnotationReviewDraft.__table__.delete())
     await db.commit()
     told |= {"finalized": await _settled(db, jia, slot)}
 
     assert reviewable["draft"] is not None
+    _of_the_review(reviewable, told)
     assert reviewable["answer"]["outputs"][0]["answerMark"]
     for branch, seen in told.items():
         assert seen["branch"] == branch
@@ -149,6 +155,19 @@ async def test_what_each_branch_gets(client: httpx.AsyncClient, account_db: Asyn
         "disputed",
         "finalized",
     ]
+
+
+def _of_the_review(reviewable: dict[str, Any], told: dict[str, dict[str, Any]]) -> None:
+    """Assert which branches have the four fields of a review that was sent."""
+    assert reviewable["reviewRevision"] == "0"
+    assert [reviewable[name] for name in ("review", "route", "finalCard")] == [None] * 3
+
+    def having(name: str) -> set[str]:
+        return {branch for branch, seen in told.items() if seen[name] is not None}
+
+    assert having("review") == having("reviewRevision") == {"own_dispute"}
+    assert having("finalCard") == having("route") == {"finalized"}
+    assert told["own_dispute"]["reviewRevision"] == "1"
 
 
 async def _settled(db: AsyncSession, jia: Reviewer, slot: uuid.UUID) -> dict[str, Any]:

@@ -6,11 +6,19 @@ applies them to every request. Each exception here has its counter-example (#120
 """
 
 import re
+import uuid
 from itertools import count
 
 import pytest
+from sqlalchemy import Select, insert, select
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.engine import Dialect
 
+from app.modules.task.models import AnnotationReviewUnit, TaskMembership
+from app.modules.task.models.review_revisions import AnnotationReviewRevision
+from tests.support.leak_calls import operations
 from tests.support.leak_scan import forbidden_statement
+from tests.support.leak_scene import DOCUMENT
 
 BATCH = "dataset_import_batch"
 MANIFEST = f"{BATCH}.classification_manifest"
@@ -158,6 +166,9 @@ REVIEWS = (
     "getReviewGuidelineFile",
     "listReviewUnits",
     "getReviewItem",
+    "getReviewSummary",
+    "listUnsubmittedItems",
+    "getNextReviewUnit",
 )
 """What a reviewer does with review units."""
 DRAFT = "annotation_review_draft"
@@ -188,3 +199,62 @@ def test_only_reading_a_unit_and_saving_may_select_the_callers_own_draft(operati
 @pytest.mark.parametrize("operation", ["", "getAnnotationWorkspaceItem", "getTaskOverview"])
 def test_nobody_else_may_select_a_draft(operation: str) -> None:
     assert forbidden_statement(_select(f"{DRAFT}.decision_payload", DRAFT), operation)
+
+
+# --- What somebody has sent (#1229) -------------------------------------------------------
+
+SENT, UNIT, MEMBER = AnnotationReviewRevision, AnnotationReviewUnit, TaskMembership
+DIALECTS = [postgresql.asyncpg.dialect(), sqlite.dialect()]
+TWO = ("getReviewWorkspaceUnit", "updateReviewSubmission")
+ELSE = sorted({each.id for each in operations(DOCUMENT)} - set(TWO))
+
+
+def _said(statement: object, dialect: Dialect) -> str:
+    return " ".join(str(statement.compile(dialect=dialect)).split())  # type: ignore[attr-defined]
+
+
+def _own() -> Select[tuple[int, dict[str, object]]]:
+    """Return the statement that reads somebody's own last review."""
+    return (
+        select(SENT.version, SENT.decision_payload)
+        .join(UNIT, UNIT.assignment_id == SENT.assignment_id)
+        .join(MEMBER, MEMBER.id == UNIT.reviewer_membership_id)
+        .where(SENT.assignment_id == uuid.uuid4(), MEMBER.user_id == uuid.uuid4())
+        .order_by(SENT.version.desc())
+        .limit(1)
+    )
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+@pytest.mark.parametrize("operation", TWO)
+def test_the_two_may_read_the_callers_own_last_review_and_nothing_less(
+    operation: str, dialect: Dialect
+) -> None:
+    """Without the account in the condition, or with one more column or table, it is refused."""
+    own = _said(_own(), dialect)
+    wider = _said(select(SENT.version, SENT.decision_payload), dialect)
+
+    assert not forbidden_statement(own, operation)
+    assert forbidden_statement(wider, operation)
+    assert forbidden_statement(re.sub(r" AND task_membership\.user_id = \S+", "", own), operation)
+    assert forbidden_statement(own.replace("task_membership.user_id =", "1 ="), operation)
+    assert forbidden_statement(own + " UNION " + wider, operation)
+    assert forbidden_statement(own.replace("SELECT ", "SELECT 1, "), operation)
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+@pytest.mark.parametrize("operation", ELSE)
+def test_nobody_else_may_read_one(operation: str, dialect: Dialect) -> None:
+    """The left column, the frame, saving a draft and every other operation of the contract."""
+    assert forbidden_statement(_said(_own(), dialect), operation)
+    assert forbidden_statement(_said(insert(SENT), dialect), operation)
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+def test_only_sending_may_write_one_and_gets_nothing_back(dialect: Dialect) -> None:
+    written = _said(insert(SENT), dialect)
+
+    assert not forbidden_statement(written, "updateReviewSubmission")
+    assert forbidden_statement(written, "getReviewWorkspaceUnit")
+    back = f"{written} RETURNING annotation_review_submission_revision.decision_payload"
+    assert forbidden_statement(back, "updateReviewSubmission")

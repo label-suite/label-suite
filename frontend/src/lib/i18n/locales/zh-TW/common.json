@@ -30,6 +30,17 @@
     "label": "輸出類型：{{names}}",
     "separator": "、"
   },
+  "reviewSummary": {
+    "coverage": "任務覆蓋 {{n}} / {{total}} 個審核單位",
+    "pending": "待審 {{n}} 個",
+    "disputed": "爭議中 {{n}} 個",
+    "agreement": "IAA {{value}}",
+    "agreementPassed": "IAA {{n}}/{{total}} 達標",
+    "agreementUnavailable": "IAA 無法計算",
+    "progressName": "{{task}} 的審核覆蓋",
+    "nextUnitFailed": "找不到下一個審核單位，請再試一次。",
+    "moreItemsFailed": "沒有讀到更多樣本，請再試一次。"
+  },
   "noActionableReview": {
     "title": "這個任務沒有待你處理的審核",
     "description": "你在這個任務的審核工作都完成了。有新的標記送出或你取得仲裁資格時，這裡會再出現。",

@@ -208,6 +208,10 @@ EXPECTED_OPERATION_TAGS = {
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-draft",
     ): ["task"],
     (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-submission",
+    ): ["task"],
+    (
         "GET",
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}",
     ): ["task"],
@@ -215,6 +219,9 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-items/{datasetItemId}"): [
         "task"
     ],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-summary"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/unsubmitted-items"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/next-review-unit"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-export-files/{exportId}"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],

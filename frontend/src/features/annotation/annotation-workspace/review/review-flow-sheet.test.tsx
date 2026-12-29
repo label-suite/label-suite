@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { ReviewFlowSheet } from "./review-flow-sheet";
+import type { ReviewRoute } from "./review-route";
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -52,7 +53,7 @@ describe("ReviewFlowSheet", () => {
     ["pending", null, "此單位目前待審，尚未決定後續路線。"],
     ["disputed", null, null],
     ["finalized", null, null],
-    ["finalized", "approved", "此單位經由「審核通過」直接定稿。"],
+    ["finalized", "direct", "此單位經由「審核通過」直接定稿。"],
     ["finalized", "arbitration", "此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。"],
     ["finalized", "exception", "此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。"],
     ["disputed", "arbitration", "此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。"],
@@ -64,6 +65,31 @@ describe("ReviewFlowSheet", () => {
     const said = screen.queryByTestId("ws-flow-route");
     if (words === null) expect(said).toBeNull();
     else expect(said).toHaveTextContent(words);
+  });
+
+  it.each([
+    ["zh-TW", "此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。"],
+    [
+      "en",
+      "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.",
+    ],
+  ] as const)("[04-02-S470] 改判後定稿有自己的路線說明 (%s)", async (language, words) => {
+    await changeInterfaceLanguage(language);
+    render(<ReviewFlowSheet state="finalized" route="revised" side="right" />);
+    await userEvent.click(screen.getByTestId("ws-flow-trigger"));
+    await screen.findByRole("dialog");
+
+    expect(screen.getByTestId("ws-flow-route").textContent).toBe(words);
+  });
+
+  it("a road it does not know has no sentence", async () => {
+    render(
+      <ReviewFlowSheet state="finalized" route={"CANARY-別的路" as ReviewRoute} side="right" />,
+    );
+    await userEvent.click(opener());
+    await sheet();
+
+    expect(screen.queryByTestId("ws-flow-route")).toBeNull();
   });
 
   it("speaks English, too", async () => {

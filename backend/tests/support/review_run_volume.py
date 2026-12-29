@@ -17,10 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.account.models import User
 from app.modules.task.models import (
+    AnnotationHistoryEvent,
     AnnotationRecord,
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskMembership,
     TaskReviewerRosterMember,
@@ -86,6 +88,8 @@ class _Unit:
     reviewer: uuid.UUID
     reviewed_at: datetime | None
     settled_at: datetime | None
+    submitted: bool
+    excluded: bool
 
 
 async def _people(
@@ -128,6 +132,8 @@ async def add_large_review(
     trial: bool = False,
     left: int = 0,
     large: int = 0,
+    open_items: int = 0,
+    excluded: int = 0,
 ) -> LargeReview:
     """Write and commit a run of ``items`` submitted items that ``reviewers`` share in turn.
 
@@ -143,6 +149,8 @@ async def add_large_review(
         left: How many more annotators there were, who submitted nothing and are removed.
         large: How many items, from the first, have answers of 5 MiB each; the unit to open is one
             of the first then, and the task asks for relations.
+        open_items: How many items, from the last, nobody has submitted.
+        excluded: How many items, from the first, had all of their slots excluded in the end.
     """
     first = await add_user(db, email=f"{uuid.uuid4().hex}@example.com", name="Annotator 0")
     task = await add_large_task(db, first.id, items=items)
@@ -174,12 +182,16 @@ async def add_large_review(
             annotators[place % len(annotators)],
             team[place % len(team)],
             *_reviewed(place, settled, disputed),
+            submitted=place < (items - open_items) * per_item,
+            excluded=place < excluded * per_item,
         )
         for place in range(items * per_item)
     ]
     await _write(db, task.task_id, run.run_id, run.cycle_id, units, large * per_item)
+    await _exclude(db, user_id, units)
     theirs = [each for each in units if each.reviewed_at and not each.settled_at]
-    mine = [each for each in units if each.reviewer == team[-1] and not each.reviewed_at]
+    # When nothing of it can be reviewed, any one of them stands for the unit to open.
+    mine = [each for each in units if each.reviewer == team[-1] and not each.reviewed_at] or units
     last = [each for each in theirs if each.reviewer != team[-1]][-1] if disputed else mine[-1]
     last = mine[0] if large else last
     run_type: RunType = "dry_run" if trial else "official_run"
@@ -280,6 +292,8 @@ async def _write(
 
     def reviews() -> Iterator[dict[str, Any]]:
         for each in units:
+            if not each.submitted:
+                continue
             yield own | {
                 "assignment_id": each.slot,
                 "dataset_item_id": each.item,
@@ -292,7 +306,7 @@ async def _write(
     for model, rows in (
         (TaskRunItem, listed()),
         (TaskAnnotationAssignment, slots()),
-        (AnnotationRecord, (_record(each, own, SENT) for each in units[large:])),
+        (AnnotationRecord, (_record(each, own, SENT) for each in units[large:] if each.submitted)),
         (AnnotationReviewUnit, reviews()),
     ):
         await write_rows(db, model, rows)
@@ -304,14 +318,35 @@ async def _write(
         await db.commit()
 
 
+async def _exclude(db: AsyncSession, user_id: uuid.UUID, units: list[_Unit]) -> None:
+    """Exclude the slots that are to be excluded, and commit."""
+    rows = (
+        {
+            "id": uuid.uuid4(),
+            "assignment_id": each.slot,
+            "excluded_by_user_id": user_id,
+            "excluded_at": WHEN,
+            "reason": "made up",
+        }
+        for each in units
+        if each.excluded
+    )
+    await write_rows(db, TaskAnnotationExclusion, rows)
+    await db.commit()
+
+
 async def clear_large_review(db: AsyncSession, engine: AsyncEngine, run_id: uuid.UUID) -> None:
     """Take the large run's rows away, so that emptying the database does not take minutes.
 
     For each slot that is deleted PostgreSQL looks for its records, and without this it would pass
-    all those that were deleted a moment ago.
+    all those that were deleted a moment ago. The few units a review was sent of stay, because a
+    history is never deleted.
     """
+    event = AnnotationHistoryEvent
+    reviewed = select(event.assignment_id).where(event.run_id == run_id)
     for model in (AnnotationReviewDraft, AnnotationReviewUnit, AnnotationRecord):
-        await db.execute(delete(model).where(model.run_id == run_id))
+        rows = delete(model).where(model.run_id == run_id, model.assignment_id.not_in(reviewed))
+        await db.execute(rows.execution_options(synchronize_session=False))
     await db.commit()
     if engine.dialect.name == "postgresql":
         async with engine.connect() as conn:

@@ -56,7 +56,7 @@ export function LeaveConfirmDialog({ open, onKeepEditing, onLeave }: LeaveConfir
           <DialogDescription>{t("leave.description")}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button ref={keepRef} type="button" variant="secondary" onClick={onKeepEditing}>
+          <Button ref={keepRef} type="button" variant="outline" onClick={onKeepEditing}>
             {t("leave.keep")}
           </Button>
           <Button type="button" variant="destructive" onClick={onLeave}>

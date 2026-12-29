@@ -21,6 +21,7 @@ import {
   type FieldEditorProps,
   type MessageAt,
 } from "./field-a11y";
+import { RequiredStar } from "./field-frame";
 
 const PARTS = ["min", "max", "step"] as const;
 const PLAIN: TaskDimensionKeys = { name: "name", min: "min", max: "max", step: "step" };
@@ -47,6 +48,25 @@ interface DimensionCardProps {
   onRemove?: () => void;
   /** What is wrong with each part. */
   messageAt: MessageAt;
+}
+
+/** Props of {@link PartLabel}. */
+interface PartLabelProps {
+  /** The control's id. */
+  htmlFor: string;
+  /** Which of the four parts it is. */
+  part: "name" | (typeof PARTS)[number];
+}
+
+/** The label of one part, with a star: all four are required. */
+function PartLabel({ htmlFor, part }: PartLabelProps) {
+  const { t } = useTranslation("taskNew");
+  return (
+    <Label htmlFor={htmlFor} className="gap-0.5 text-(length:--text-label)">
+      {t(`labelConfig.dimension.${part}`)}
+      <RequiredStar />
+    </Label>
+  );
 }
 
 /** Props of {@link PartError}. */
@@ -107,9 +127,7 @@ function DimensionCard({
         </Button>
       )}
       <div className="flex min-w-0 flex-col gap-(--space-xs) pr-(--space-xl)">
-        <Label htmlFor={`${id}-name`} className="text-(length:--text-label)">
-          {t("labelConfig.dimension.name")}
-        </Label>
+        <PartLabel htmlFor={`${id}-name`} part="name" />
         <Input
           id={`${id}-name`}
           value={typeof name === "string" ? name : ""}
@@ -125,9 +143,7 @@ function DimensionCard({
       <div className="grid grid-cols-1 items-start gap-(--space-sm) md:grid-cols-3">
         {PARTS.map((part) => (
           <div key={part} className="flex min-w-0 flex-col gap-(--space-xs)">
-            <Label htmlFor={`${id}-${part}`} className="text-(length:--text-label)">
-              {t(`labelConfig.dimension.${part}`)}
-            </Label>
+            <PartLabel htmlFor={`${id}-${part}`} part={part} />
             <Input
               id={`${id}-${part}`}
               type="number"
@@ -226,7 +242,7 @@ export function DimensionListEditor({
         variant="neutral-outline"
         size="xs"
         data-testid="regression-dimension-add-btn"
-        className="self-start border-dashed"
+        className="w-full justify-start border-dashed"
         onClick={() => {
           onChange(field.key, [...items, { ...NEW_DIMENSION }]);
         }}

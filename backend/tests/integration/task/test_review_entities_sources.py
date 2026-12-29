@@ -20,6 +20,7 @@ from tests.support.annotation_list import set_config
 from tests.support.annotation_writes import output
 from tests.support.dialogue import THREAD
 from tests.support.review_floor import add_floor
+from tests.support.review_sending import Sender
 from tests.support.review_workspace import UNIT, Reviewer, as_reviewer
 from tests.support.trial_rounds import add_trial_round
 
@@ -113,6 +114,24 @@ async def test_the_three_places_give_one_list(
     if not is_used:
         assert "names" not in response.text
         assert "aspect" not in response.text
+
+
+async def test_whoever_changes_his_review_can_choose_from_them_again(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一種畫面拿得到的: they are there in his own dispute, and gone once settled."""
+    roles = {"text": "input", "links": "output"}
+    jia, slot = await _unit(client, account_db, RECORD, roles)
+    before = (await jia.unit(slot))["entities"]
+    rae = Sender(jia)
+
+    await rae.sent(slot, {RELATIONS: {"decision": "bypass"}})
+    disputed = await jia.unit(slot)
+    await rae.sent(slot)
+
+    assert before == THREE
+    assert (disputed["branch"], disputed["entities"]) == ("own_dispute", before)
+    assert (await jia.unit(slot))["entities"] == []
 
 
 async def test_nothing_is_declared(client: httpx.AsyncClient, account_db: AsyncSession) -> None:

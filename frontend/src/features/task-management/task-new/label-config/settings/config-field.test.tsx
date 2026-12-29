@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { OPTIONS_ZH } from "../../task-new-fixtures.test-helper";
 import { renderSettings } from "../label-config.test-helper";
@@ -89,6 +90,60 @@ describe("ConfigField", () => {
   });
 
   it.each([
+    ["zh-TW", "說明：標籤選項", "所有層級皆可選 — 父、子標籤可分別勾選，系統會保留其分類位置。"],
+    [
+      "en",
+      "Help: 標籤選項",
+      "Every level is selectable — parent and child labels are checked independently, and their category position is retained.",
+    ],
+  ] as const)(
+    "標籤選項的說明 (%s): a 「?」 says that every level can be chosen",
+    async (language, name, words) => {
+      await changeInterfaceLanguage(language);
+      renderSettings({ keys: ["multi_label"] });
+
+      await userEvent.setup().hover(screen.getByRole("button", { name }));
+
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(words);
+    },
+  );
+
+  it("標籤選項的說明: the platform's own hint comes first", async () => {
+    const options = {
+      ...OPTIONS_ZH,
+      categories: OPTIONS_ZH.categories.map((category) => ({
+        ...category,
+        outputTypes: category.outputTypes.map((type) => ({
+          ...type,
+          settings: {
+            ...type.settings,
+            fields: type.settings.fields.map((field) =>
+              field.kind === "label_tree" ? { ...field, hint: "平台的說明" } : field,
+            ),
+          },
+        })),
+      })),
+    };
+    renderSettings({ keys: ["multi_label"], options });
+
+    await userEvent.setup().hover(screen.getByRole("button", { name: "說明：標籤選項" }));
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("平台的說明");
+  });
+
+  it("說明欄清空後的提示: an emptied instruction names itself, and is still required", async () => {
+    const user = userEvent.setup();
+    renderSettings({ keys: ["free_text"] });
+
+    for (const name of ["輸入區說明", "作答區說明"]) {
+      const box = screen.getByRole("textbox", { name });
+      await user.clear(box);
+      expect(box).toHaveAttribute("placeholder", name);
+      expect(box).toBeRequired();
+    }
+  });
+
+  it.each([
     "sequence_tagging",
     "entity_recognition",
     "relation_identification",
@@ -116,6 +171,30 @@ describe("ConfigField", () => {
     expect(screen.queryByRole("button", { name: "移除維度" })).toBeNull();
     expect(screen.queryByRole("button", { name: /新增維度/ })).toBeNull();
   });
+
+  it.each([
+    ["zh-TW", ["維度名稱", "最小值", "最大值", "間距"]],
+    ["en", ["Dimension name", "Min value", "Max value", "Step"]],
+  ] as const)(
+    "評分的欄位標出必填 (%s): a red star that a screen reader does not say",
+    async (language, names) => {
+      await changeInterfaceLanguage(language);
+      renderSettings({ keys: ["single_dimension", "multi_dimension"] });
+
+      for (const card of screen.getAllByTestId("regression-dimension-settings-card")) {
+        for (const name of names) {
+          const label = within(card).getByText(name, { exact: true, selector: "label" });
+          const star = within(label).getByText("*");
+          expect(star).toHaveAttribute("aria-hidden", "true");
+          expect(star).toHaveClass("text-error");
+          expect(within(card).getByLabelText(name, { exact: false })).toBeRequired();
+          expect(
+            within(card).getByRole(name === names[0] ? "textbox" : "spinbutton", { name }),
+          ).toBeInTheDocument();
+        }
+      }
+    },
+  );
 
   it("[03-02-S119] gives a multi dimension removable cards and an add button, without a heading", () => {
     renderSettings({ keys: ["multi_dimension"] });

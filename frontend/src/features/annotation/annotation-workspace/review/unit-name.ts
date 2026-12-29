@@ -9,7 +9,7 @@ import type { UnitTitle } from "./review-snapshot";
 
 /** What an annotator is called without a code; a deleted account has no name of its own. */
 export function baseName(
-  { name }: ReviewAnnotatorData,
+  { name }: Pick<ReviewAnnotatorData, "name">,
   t: TFunction<"annotationWorkspace">,
 ): string {
   return name ?? t("review.deleted");
@@ -17,7 +17,7 @@ export function baseName(
 
 /** {@link baseName} with the code that tells two of one name, or two deleted accounts, apart. */
 export function annotatorName(
-  annotator: ReviewAnnotatorData,
+  annotator: Pick<ReviewAnnotatorData, "name" | "code">,
   t: TFunction<"annotationWorkspace">,
 ): string {
   const name = baseName(annotator, t);

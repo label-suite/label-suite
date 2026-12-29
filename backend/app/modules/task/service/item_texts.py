@@ -112,6 +112,11 @@ class StoredPrefillError(Exception):
         super().__init__("a stored value is not what was counted on import")
 
 
+def _spelled_label(values: Mapping[str, object]) -> set[str]:
+    """Return the ``id`` when it is a number, which a label writes as the file does."""
+    return {ID_COLUMN} if isinstance(values.get(ID_COLUMN), float) else set()
+
+
 def _by_place(piece: Any, places: Mapping[str, int]) -> Any:
     """Return a marked piece with the place of its turn for the number the dataset wrote.
 
@@ -201,8 +206,7 @@ class ItemTextReader:
             return {item.item_id: ListText(*[sample_label(item, None)] * 2) for item in items}
 
         def spelled(values: Mapping[str, object]) -> set[str]:
-            label = {ID_COLUMN} if isinstance(values.get(ID_COLUMN), float) else set[str]()
-            return label | numbers_shown(config, values, allow_id=True)
+            return _spelled_label(values) | numbers_shown(config, values, allow_id=True)
 
         listed = {item.item_id: item for item in items}
         found: dict[uuid.UUID, ListText] = {}
@@ -297,10 +301,24 @@ class ItemTextReader:
         Raises:
             Exception: Whatever the read raises, unchanged.
         """
+        return (await self.labels([item], named=named))[item.item_id]
+
+    async def labels(self, items: Sequence[RunItem], *, named: bool) -> Mapping[uuid.UUID, str]:
+        """Return what each of some items is called, at most 100, as ``label`` does for one.
+
+        Raises:
+            Exception: Whatever the read raises, unchanged.
+        """
         if not named:
-            return sample_label(item, None)
-        found = await dataset_service.public_values(self._db, [item.item_id], [ID_COLUMN])
-        return sample_label(item, found[item.item_id])
+            return {item.item_id: sample_label(item, None) for item in items}
+        listed = {item.item_id: item for item in items}
+        found: dict[uuid.UUID, str] = {}
+        for some in batched(listed, _ITEMS_AT_ONCE):
+            async for item_id, values in dataset_service.iter_public_values(
+                self._db, some, [ID_COLUMN], spelled=_spelled_label
+            ):
+                found[item_id] = sample_label(listed[item_id], values)
+        return found
 
     async def unit_headers(
         self, config: StoredSettings, items: Sequence[RunItem], locale: str, *, named: bool
@@ -331,8 +349,7 @@ class ItemTextReader:
             return {item_id: header(item_id, {}) for item_id in listed}
 
         def spelled(values: Mapping[str, object]) -> set[str]:
-            label = {ID_COLUMN} if isinstance(values.get(ID_COLUMN), float) else set[str]()
-            return label | numbers_shown(config, values, allow_id=False)
+            return _spelled_label(values) | numbers_shown(config, values, allow_id=False)
 
         found: dict[uuid.UUID, UnitHeader] = {}
         for some in batched(listed, _ITEMS_AT_ONCE):

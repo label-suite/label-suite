@@ -16,8 +16,11 @@ __all__ = [
     "AnnotationRoundClosedError",
     "AnnotationSubmissionFinalError",
     "AnnotationVersionConflictError",
+    "ReviewAnswerChangedError",
     "ReviewDraftConflictError",
+    "ReviewInvalidError",
     "ReviewOwnItemPendingError",
+    "ReviewSubmissionConflictError",
     "ReviewUnitNotReviewableError",
     "TaskClosureInvalidError",
     "TaskCreateAccountMismatchError",
@@ -413,6 +416,38 @@ class ReviewUnitNotReviewableError(AppError):
     status_code = 409
     code = "REVIEW_UNIT_NOT_REVIEWABLE"
     message_key = "task.review_unit_not_reviewable"
+
+
+class ReviewInvalidError(AppError):
+    """``400``: a decision is missing, or an answer cannot be sent with the one that was made.
+
+    ``errors`` names the place and the code of everything that is wrong and nothing that anyone
+    wrote.
+    """
+
+    status_code = 400
+    code = "REVIEW_INVALID"
+    message_key = "task.review_invalid"
+
+
+class ReviewAnswerChangedError(AppError):
+    """``409``: the annotator submitted again since the reviewer read the answer."""
+
+    status_code = 409
+    code = "REVIEW_ANSWER_CHANGED"
+    message_key = "task.review_answer_changed"
+
+
+class ReviewSubmissionConflictError(AppError):
+    """``409``: another review of the unit was sent since the caller read it, by himself.
+
+    It is also told when the run is over by now or the database gave up on a concurrent write.
+    What was sent is not told.
+    """
+
+    status_code = 409
+    code = "REVIEW_SUBMISSION_CONFLICT"
+    message_key = "task.review_submission_conflict"
 
 
 class ReviewDraftConflictError(AppError):

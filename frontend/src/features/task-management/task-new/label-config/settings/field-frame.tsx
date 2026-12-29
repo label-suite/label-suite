@@ -33,6 +33,15 @@ export interface FieldFrameProps {
 
 const LABEL_CLASSES = "text-(length:--text-label) font-medium text-foreground";
 
+/** The red star behind a required field's label; `aria-required` says it to a screen reader. */
+export function RequiredStar() {
+  return (
+    <span aria-hidden="true" className="text-error">
+      *
+    </span>
+  );
+}
+
 /**
  * One settings field (ui-design §設定面板, §元件與 design token「欄位標籤、必填星號、提示」):
  * the label with a required star (and, for the instructions, a 「?」 help
@@ -52,11 +61,7 @@ export function FieldFrame({
   children,
 }: FieldFrameProps) {
   const { t } = useTranslation("taskNew");
-  const star = required ? (
-    <span aria-hidden="true" className="text-error">
-      *
-    </span>
-  ) : null;
+  const star = required ? <RequiredStar /> : null;
 
   return (
     <div className="flex flex-col gap-(--space-xs)">

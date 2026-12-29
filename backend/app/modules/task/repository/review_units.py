@@ -2,7 +2,8 @@
 
 The one place that says what state a unit is in and the one list of a run's units. ``unit_state``
 is an SQL expression any statement about slots can select, filter or group by, and ``review_units``
-the only order units are listed in; the totals count with the same expression. None of it holds a
+the only order units are listed in; the totals count with the same expression. ``not_excluded`` is
+the only condition for a unit that still counts. None of it holds a
 decision, a reason or a correction, or says that there is a draft.
 
 Who gets a unit is written by ``review_hand_out``. Nothing here commits: the caller owns the
@@ -14,7 +15,18 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
-from sqlalchemy import ColumnElement, CursorResult, Select, case, func, select, update
+from sqlalchemy import (
+    ColumnElement,
+    CursorResult,
+    Join,
+    Select,
+    Subquery,
+    case,
+    func,
+    join,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -24,6 +36,7 @@ from app.modules.task.models import (
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskMembership,
     TaskRun,
     TaskRunItem,
@@ -40,7 +53,10 @@ __all__ = [
     "ReviewUnitRow",
     "ReviewUnitState",
     "UnitStateCounts",
+    "beside_exclusions",
+    "has_no_exclusion",
     "in_state",
+    "not_excluded",
     "review_units",
     "unit_state",
 ]
@@ -78,11 +94,16 @@ class ReviewUnitRow:
 
 @dataclass(frozen=True, slots=True)
 class UnitStateCounts:
-    """How many units of a run are in each state."""
+    """How many units of a run are in each state; excluded ones are in none."""
 
     pending: int
     disputed: int
     finalized: int
+
+    @property
+    def total(self) -> int:
+        """How many units there are."""
+        return self.pending + self.disputed + self.finalized
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +178,46 @@ def _state(unit: type[AnnotationReviewUnit]) -> ColumnElement[ReviewUnitState]:
 def in_state(state: ReviewUnitState) -> ColumnElement[bool]:
     """Return the condition that a unit is in one state, for a statement about units."""
     return _state(AnnotationReviewUnit) == state
+
+
+def has_no_exclusion(slot_id: ColumnElement[uuid.UUID]) -> ColumnElement[bool]:
+    """Return the condition that a slot was not excluded, looked up for each row it is asked for.
+
+    It asks the index for the first exclusion at or after the slot and compares the two, which is
+    one row whatever the table holds. Asked for equality or as ``NOT EXISTS``, PostgreSQL may read
+    all exclusions again for every row, because it takes the rows for few or the table is small.
+    Whoever counts a whole run goes by ``beside_exclusions`` instead.
+
+    Args:
+        slot_id: The slot's id in the enclosing query.
+    """
+    excluded = TaskAnnotationExclusion.assignment_id
+    first = select(excluded).where(excluded >= slot_id).order_by(excluded).limit(1)
+    found = first.correlate_except(TaskAnnotationExclusion).scalar_subquery()
+    return found.is_distinct_from(slot_id)
+
+
+def not_excluded() -> ColumnElement[bool]:
+    """Return the condition that a unit was not excluded, for a statement about some units."""
+    return has_no_exclusion(AnnotationReviewUnit.assignment_id.expression)
+
+
+def beside_exclusions(rows: Subquery, slot_id: ColumnElement[uuid.UUID]) -> Join:
+    """Return the slots or units of a run with their exclusions, for a statement that counts them.
+
+    It is a full join on purpose. PostgreSQL does one by hash or by merging and never as a loop, so
+    it goes through both sides once, whatever it takes their sizes for. That includes the
+    exclusions of other tasks, which have nothing to tell a run by. They come with nothing on this
+    side and do not count: whoever uses it counts ``slot_id``, and says nothing of it in a
+    ``WHERE``, which would make another join of it.
+
+    Args:
+        rows: The slots or units.
+        slot_id: The slot's id among their columns.
+    """
+    return join(
+        rows, TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot_id, full=True
+    )
 
 
 def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewUnitState]:
@@ -267,23 +328,40 @@ class ReviewUnitRepository:
         )
         return set(found)
 
-    async def state_counts(self, run_id: uuid.UUID) -> UnitStateCounts:
-        """Return how many units of the run are in each state, with one statement.
+    async def state_counts(
+        self, run_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, UnitStateCounts]:
+        """Return how many units of each run are in each state, with one statement.
+
+        Every run asked for is in the result; excluded units are not counted.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         unit = AnnotationReviewUnit
-        state = _state(unit).label("state")
+        if not run_ids:
+            return {}
+        of_runs = select(unit).where(unit.run_id.in_(run_ids)).subquery("units")
+        each = aliased(unit, of_runs)
+        state = _state(each).label("state")
+        left = case((TaskAnnotationExclusion.id.is_(None), each.assignment_id))
         rows = await self._session.execute(
-            select(state, func.count()).where(unit.run_id == run_id).group_by(state)
+            select(each.run_id, state, func.count(left))
+            .select_from(beside_exclusions(of_runs, each.assignment_id.expression))
+            .group_by(each.run_id, state)
         )
-        found: dict[str, int] = {name: count for name, count in rows.tuples()}
-        return UnitStateCounts(
-            pending=found.get("pending", 0),
-            disputed=found.get("disputed", 0),
-            finalized=found.get("finalized", 0),
-        )
+        found: dict[uuid.UUID, dict[str, int]] = {run_id: {} for run_id in run_ids}
+        for run_id, name, count in rows:
+            if run_id is not None:
+                found[run_id][name] = count
+        return {
+            run_id: UnitStateCounts(
+                pending=counts.get("pending", 0),
+                disputed=counts.get("disputed", 0),
+                finalized=counts.get("finalized", 0),
+            )
+            for run_id, counts in found.items()
+        }
 
     async def loads(
         self, task_id: uuid.UUID, membership_ids: Collection[uuid.UUID]
@@ -334,7 +412,8 @@ class ReviewUnitRepository:
 
         It is ``FOR UPDATE``, as the annotator's own lock of it and that of the history: a weaker
         one would have to be raised later, with the unit held already. SQLite ignores it, so there
-        the caller has to have written before.
+        the caller has to have written before. The task is compared through a function, which no
+        index serves: with old statistics PostgreSQL would go through every slot of the task.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
@@ -342,7 +421,7 @@ class ReviewUnitRepository:
         slot = TaskAnnotationAssignment
         found = await self._session.scalar(
             select(slot.id)
-            .where(slot.id == assignment_id, slot.task_id == task_id)
+            .where(slot.id == assignment_id, func.coalesce(slot.task_id, slot.task_id) == task_id)
             .with_for_update()
         )
         return found is not None

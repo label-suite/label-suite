@@ -7,9 +7,7 @@
 import type { TFunction } from "i18next";
 
 import type { AnnotationWorkStatsData } from "@/api/generated/label-suite.schemas";
-
-/** The separator between the parts of a summary. */
-export const SUMMARY_SEPARATOR = " · ";
+import { SUMMARY_SEPARATOR } from "@/lib/review-summary";
 
 /** One decimal place, as the rate and the speed are written. */
 function oneDecimal(value: number): string {
@@ -44,37 +42,35 @@ export interface CountSource {
   cycleNo: number | null;
   /** The latest dry-run round of that cycle; null for the official run. */
   roundNo: number | null;
-  /** How many items the annotator has; null for a reviewer. */
+  /** How many items there are; null when it is not known. */
   itemCount: number | null;
 }
 
 /**
  * The count part: 「第 1 輪 · 試標回合 R2 · 本回合清單 10 筆」 in a dry run, 「共
- * 80 筆資料」 in the official run, and nothing when the count is not known
- * (a reviewer before #1479 has no count, and it is never written as 0).
+ * 80 筆資料」 in the official run, and nothing when the count is not known: it is
+ * never written as 0.
  *
- * @param task The task's stage, cycle, round and count.
+ * @param task The stage, the cycle, the round and the count.
  * @param t The annotation list's translation function.
+ * @param write How a count is written.
  */
-export function countText(task: CountSource, t: TFunction<"annotationList">): string | null {
+export function countText(
+  task: CountSource,
+  t: TFunction<"annotationList">,
+  write: (count: number) => string = String,
+): string | null {
   const { itemCount } = task;
-  if (itemCount === null) {
-    // A reviewer's dry run still says which cycle and round it is.
-    if (task.runType === "dry_run" && task.cycleNo !== null && task.roundNo !== null) {
-      return t("summary.trialPlace", { cycle: task.cycleNo, round: task.roundNo });
-    }
-    return null;
-  }
+  if (itemCount === null) return null;
+  const n = write(itemCount);
   if (task.runType === "dry_run") {
     return t(itemCount === 1 ? "summary.trialOne" : "summary.trial", {
       cycle: task.cycleNo ?? 1,
       round: task.roundNo ?? 1,
-      count: itemCount,
+      n,
     });
   }
-  return itemCount === 1
-    ? t("summary.officialOne", { count: itemCount })
-    : t("summary.official", { count: itemCount });
+  return itemCount === 1 ? t("summary.officialOne", { n }) : t("summary.official", { n });
 }
 
 /** Joins the parts that exist with 「 · 」; nothing when none exists. */

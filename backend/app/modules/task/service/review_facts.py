@@ -143,3 +143,16 @@ class RecordedStandings:
             viewer.membership_id, viewer.user_id, assignment_ids
         )
         return {assignment_id: ReviewStanding(reviews=True) for assignment_id in own}
+
+    async def is_settled(
+        self, db: AsyncSession, viewer: HistoryViewer, assignment_id: uuid.UUID
+    ) -> bool:
+        """Return whether a unit of the viewer's task is settled; only a reviewer is told.
+
+        Raises:
+            Exception: Whatever the read raises, unchanged.
+        """
+        if viewer.role != "reviewer":
+            return False
+        unit = await find_unit(db, viewer.task_id, assignment_id)
+        return unit is not None and unit.state == "finalized"

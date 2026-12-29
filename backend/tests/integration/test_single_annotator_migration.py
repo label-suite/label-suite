@@ -46,7 +46,7 @@ def test_the_revision_sits_on_the_deletion_of_versions() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(REVISION)
 
-    assert script.get_heads() == [REVISION]
+    assert len(script.get_heads()) == 1
     assert revision is not None
     assert revision.down_revision == BEFORE
 

@@ -13,6 +13,11 @@ A reviewer has the units
 No unit is in two parts, so they are put together with ``UNION ALL``. Each is a statement of its
 own that names the run and the reviewers, which are the first columns of the index: put into one
 condition with ``OR``, a database would go through the whole run. What is excluded is in none.
+
+What he can still review is less: ``_waiting`` and ``_owed`` are the only place that says it, and
+how much is left and where to go on are two results of it, so one is none exactly when the other
+is 0. A dispute he could arbitrate does not count yet; #1350 adds it there.
+
 None of this reads an answer or a review.
 """
 
@@ -23,13 +28,15 @@ from dataclasses import dataclass
 from sqlalchemy import (
     ColumnElement,
     CompoundSelect,
+    ScalarSelect,
     Select,
     and_,
     case,
-    exists,
+    false,
     func,
     or_,
     select,
+    true,
     union_all,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,7 +44,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import (
     AnnotationReviewUnit,
     TaskAnnotationAssignment,
-    TaskAnnotationExclusion,
     TaskMembership,
 )
 from app.modules.task.repository.review_units import (
@@ -46,12 +52,13 @@ from app.modules.task.repository.review_units import (
     ReviewUnitRow,
     ReviewUnitState,
     in_state,
+    not_excluded,
     review_units,
 )
 from app.modules.task.repository.review_viewers import own_open_slots
 from app.modules.task.review_branch import ReviewViewer
 
-__all__ = ["ReviewerShareRepository", "ShareCounts", "share_of", "within_share"]
+__all__ = ["Remaining", "ReviewerShareRepository", "ShareCounts", "share_of", "within_share"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +67,51 @@ class ShareCounts:
 
     units: int
     submitted: int
+
+
+@dataclass(frozen=True, slots=True)
+class Remaining:
+    """What a reviewer can still review in a run.
+
+    Attributes:
+        count: How many units.
+        has_blocked: Whether there are others he has to annotate himself first.
+    """
+
+    count: int
+    has_blocked: bool
+
+
+def _owed(viewer: ReviewViewer, run_id: uuid.UUID) -> ScalarSelect[int]:
+    """Return how many slots of the unit's item the reviewer still has to annotate himself.
+
+    Counted for each unit. ``NOT EXISTS`` says the same, but PostgreSQL makes a join of it, and one
+    that goes through the whole run per unit while its statistics do not know the run.
+    """
+    unit = AnnotationReviewUnit
+    return (
+        own_open_slots(run_id, viewer.user_id)
+        .where(TaskAnnotationAssignment.dataset_item_id == unit.dataset_item_id)
+        .with_only_columns(func.count())
+        .correlate(unit)
+        .scalar_subquery()
+    )
+
+
+def _waiting(viewer: ReviewViewer, run_id: uuid.UUID) -> ColumnElement[bool]:
+    """Return the condition that a unit of the run waits for this reviewer.
+
+    It is his present membership's and nobody sent a review of it. Off the roster he can review
+    nothing.
+    """
+    unit = AnnotationReviewUnit
+    return and_(
+        unit.run_id == run_id,
+        unit.reviewer_membership_id == viewer.membership_id,
+        unit.review_version == 0,
+        not_excluded(),
+        true() if viewer.on_roster else false(),
+    )
 
 
 def _parts(viewer: ReviewViewer) -> list[ColumnElement[bool]]:
@@ -80,8 +132,7 @@ def _parts(viewer: ReviewViewer) -> list[ColumnElement[bool]]:
         parts.append(
             and_(unit.reviewer_membership_id.in_(others), reviewed, unit.settled_at.is_(None))
         )
-    is_excluded = exists().where(TaskAnnotationExclusion.assignment_id == unit.assignment_id)
-    return [and_(part, ~is_excluded.correlate(unit)) for part in parts]
+    return [and_(part, not_excluded()) for part in parts]
 
 
 def share_of[*Columns](viewer: ReviewViewer, units: Select[*Columns]) -> CompoundSelect[*Columns]:
@@ -185,21 +236,35 @@ class ReviewerShareRepository:
             The unit, or ``None`` without one.
         """
         unit = AnnotationReviewUnit
-        # Counted for each unit. ``NOT EXISTS`` says the same, but PostgreSQL makes a join of it,
-        # and one that goes through the whole run per unit while its statistics do not know the run.
-        owed = (
-            own_open_slots(run_id, viewer.user_id)
-            .where(TaskAnnotationAssignment.dataset_item_id == unit.dataset_item_id)
-            .with_only_columns(func.count())
-            .correlate(unit)
-            .scalar_subquery()
-        )
-        units = review_units(task_id, run_id).where(owed == 0)
+        units = review_units(task_id, run_id).where(_owed(viewer, run_id) == 0)
         if item_id is not None:
             units = units.where(unit.dataset_item_id == item_id)
         share = within_share(viewer, units)
         row = (await self._session.execute(share.limit(1))).one_or_none()
         return None if row is None else ReviewUnitRow(*row).assignment_id
+
+    async def remaining(self, viewer: ReviewViewer, run_id: uuid.UUID) -> Remaining:
+        """Return how many units of the run the reviewer can still review."""
+        is_blocked = case((_owed(viewer, run_id) > 0, 1), else_=0)
+        counted = select(func.count(), func.coalesce(func.sum(is_blocked), 0))
+        found = await self._session.execute(
+            counted.select_from(AnnotationReviewUnit).where(_waiting(viewer, run_id))
+        )
+        waiting, blocked = found.one()
+        return Remaining(waiting - blocked, has_blocked=blocked > 0)
+
+    async def next_actionable(
+        self, viewer: ReviewViewer, task_id: uuid.UUID, run_id: uuid.UUID
+    ) -> ReviewUnitRow | None:
+        """Return the first unit in list order he can still review, ``None`` without one.
+
+        It is looked for from the start of the list and not from the unit he comes from.
+        """
+        units = review_units(task_id, run_id).where(
+            _waiting(viewer, run_id), _owed(viewer, run_id) == 0
+        )
+        row = (await self._session.execute(units.limit(1))).one_or_none()
+        return None if row is None else ReviewUnitRow(*row)
 
     async def of_item(
         self, viewer: ReviewViewer, task_id: uuid.UUID, run_id: uuid.UUID, item_id: uuid.UUID

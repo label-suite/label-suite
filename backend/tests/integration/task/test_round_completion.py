@@ -2,7 +2,8 @@
 等待 IAA 確認", "任一條件沒滿足就維持試標中", "讀不到的數字不當成零", "整個回合都被排除時照常完成").
 
 The last action goes through the real ``ClosingActionRunner``. The slots, the submissions and
-the exclusions are rows; what the reviews have left is set by the test until #1229 records it.
+the exclusions are rows; what the reviews have left is set by the test. Real reviews are
+in ``test_review_round_end.py``.
 """
 
 import uuid
@@ -90,9 +91,9 @@ async def test_the_last_open_condition_ends_the_round(
     sent: PublishSpy,
     last: str,
 ) -> None:
-    """[03-03-S197] 試標五條都滿足才自動轉: each of the five once as the last one.
+    """試標五條都滿足才自動轉: each of the five once as the last one.
 
-    The reminder to the project leaders is #740; real reviews are #1229 and #781.
+    The reminder to the project leaders is #740; real reviews are in ``test_review_round_end.py``.
     """
     task = await add_running_task(audit_client, audit_db, held=2, unassigned=1)
     await submit(audit_db, task, 0)
@@ -132,7 +133,7 @@ async def test_the_computation_is_only_sent_once_the_round_has_ended_for_everyon
     celery_app: LabelSuiteCelery,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """[03-03-S197] (the order): the message leaves after the commit, never before."""
+    """The order: the message leaves after the commit, never before."""
     task = await add_running_task(audit_client, audit_db, unassigned=1)
     leader = await Closer.of(migrated_engine, celery_app, task)
     seen: list[bool] = []
@@ -201,7 +202,7 @@ async def test_work_nobody_holds_keeps_the_round_open(
     celery_app: LabelSuiteCelery,
     sent: PublishSpy,
 ) -> None:
-    """[03-03-S329] 未指派的試標作業擋住自動轉換. That every review is done is set: #1229."""
+    """未指派的試標作業擋住自動轉換. That every review is done is set here."""
     task = await add_running_task(audit_client, audit_db, held=3)
     for slot in (0, 1):
         await submit(audit_db, task, slot)

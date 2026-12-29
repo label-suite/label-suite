@@ -41,8 +41,9 @@ class HistoryLevel(IntEnum):
     """Also the time the work took."""
 
 
-type HistoryUse = Literal["timeline", "activity"]
-"""What the events are for: the record of a slot, or the last action in a list."""
+type HistoryUse = Literal["timeline", "activity", "settled"]
+"""What the events are for: the record of a slot, the last action in a list, or the chain of
+decisions on the card of a settled unit."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +88,7 @@ class UnitFacts:
         standing: The viewer's review standing on this slot.
         item_arbitrates: Whether he may arbitrate any slot of the same item in the run.
         item_rules: Whether any slot of the same item in the run is his to rule on.
+        settled: Whether the unit of the slot is settled. Only ``settled`` asks for it.
     """
 
     assignee_membership_id: uuid.UUID | None
@@ -97,6 +99,7 @@ class UnitFacts:
     standing: ReviewStanding = field(default_factory=ReviewStanding)
     item_arbitrates: bool = False
     item_rules: bool = False
+    settled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,8 +126,11 @@ def level_for(
         event: The event on it.
         use: What the result is for. In a list an annotator only counts his own actions, and a
             reviewer who still has to submit his own annotation of the item sees that something
-            happened and no more; in the record of a slot such a reviewer sees nothing.
+            happened and no more; in the record of a slot such a reviewer sees nothing. The card
+            of a settled unit is for whoever acts as a reviewer and owes no annotation of it.
     """
+    if use == "settled":
+        return _for_the_card(viewer, unit, event)
     if viewer.role == "annotator":
         return _for_annotator(viewer, unit, event, use)
     if viewer.role == "reviewer":
@@ -174,6 +180,13 @@ def _for_reviewer(unit: UnitFacts, event: EventFacts) -> HistoryLevel:
     if unit.item_arbitrates and event.actor_task_role == "annotator":
         return HistoryLevel.TIMED
     return HistoryLevel.ROW
+
+
+def _for_the_card(viewer: HistoryViewer, unit: UnitFacts, event: EventFacts) -> HistoryLevel:
+    may_open = viewer.role == "reviewer" and unit.own_work_settled
+    if may_open and unit.submitted and unit.settled and event.action != "draft_saved":
+        return HistoryLevel.CONTENT
+    return HistoryLevel.HIDDEN
 
 
 def _for_project_leader(unit: UnitFacts, event: EventFacts) -> HistoryLevel:

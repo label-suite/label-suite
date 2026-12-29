@@ -26,6 +26,23 @@ const ANSWERS = [
   reviewed(FREE_TEXT, { text: "CANARY-原來的回答" }),
 ];
 
+/** The review he had sent of it. */
+const SENT = [
+  {
+    outputType: SINGLE.key,
+    decision: "modify" as const,
+    reason: "CANARY-反諷",
+    value: { paths: [["positive"]] },
+    bypassed: false,
+    bypassReason: "",
+  },
+  ...ANSWERS.slice(1).map(({ outputType, value, bypassed, bypassReason }) => ({
+    ...{ outputType, value, bypassed, bypassReason },
+    decision: "accept" as const,
+    reason: "",
+  })),
+];
+
 beforeEach(() => {
   pruneUnsavedReviews([]);
 });
@@ -193,7 +210,7 @@ describe("六個分支", () => {
     expect(document.body).not.toHaveTextContent(/無法送出審核決策|最終結果|送出仲裁/);
   });
 
-  it("[04-02-S206] 已定稿改渲染唯讀卡: nothing in it can be answered", () => {
+  it("nothing of a finalized unit can be answered", () => {
     show("finalized");
 
     expectOnlyToBeRead();
@@ -212,14 +229,60 @@ describe("六個分支", () => {
       "這個審核單位未指派給你，可檢視內容但無法送出審核決策。",
     ],
   ] as const)("[04-02-S332] 已離冊的當事審核員不能改判: %s", (_what, branch, told) => {
-    show(branch, { state: "disputed" });
+    show(branch, { state: "disputed", review: { outputs: SENT } });
 
     expectOnlyToBeRead();
     expect(screen.getByRole("heading", { name: "無法送出審核決策" })).toBeVisible();
     expect(screen.getByText(told)).toBeVisible();
     expect(document.body).not.toHaveTextContent(/修改我的審核|兩者皆非/);
     expect(screen.getByTestId("ws-question-card")).toBeVisible();
+    expect(screen.getByTestId("ws-review-submitted-card")).toHaveTextContent("CANARY-反諷");
+  });
+
+  it("who never reviewed the unit sees the annotator's answers alone", () => {
+    show("not_assigned", { state: "disputed" });
+
     expect(original()).toHaveLength(3);
+    expect(screen.queryByTestId("ws-review-submitted-card")).toBeNull();
+  });
+
+  describe.each([
+    ["(1) no longer on the roster", "off_roster"],
+    ["(2) back on it, but the unit is not his", "not_assigned"],
+  ] as const)("[04-02-S471] 不再歸他的人看得到自己送出的審核: %s", (_what, branch) => {
+    it.each([
+      [
+        "zh-TW",
+        "你已送出此單位的審核決策",
+        "單一標籤：修正（修正值：positive）",
+        /修改我的審核|取消/,
+      ],
+      [
+        "en",
+        "You already submitted a decision on this unit",
+        /: Modify \(Corrected value: positive\)/,
+        /Edit my decision|Cancel,/,
+      ],
+    ] as const)("%s", async (language, title, decision, buttons) => {
+      await changeInterfaceLanguage(language);
+      show(branch, { state: "disputed", review: { outputs: SENT } });
+      const card = screen.getByRole("region", { name: title });
+
+      // Under what is said about it and the question, in the place of the answers alone.
+      const why = screen.getByTestId("ws-cannot-review");
+      expect(why.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.queryByTestId("ws-readonly-answers")).toBeNull();
+      expect(within(card).getByTestId("ws-review-submitted-original")).toHaveTextContent(
+        "negative",
+      );
+      const [made] = within(
+        within(card).getByTestId("ws-review-submitted-decision"),
+      ).getAllByTestId("ws-result-value");
+      expect(made).toHaveTextContent(decision);
+      expect(card).toHaveTextContent("CANARY-反諷");
+      expect(within(card).queryAllByRole("button")).toEqual([]);
+      expect(document.body).not.toHaveTextContent(buttons);
+    });
   });
 
   it("a unit nobody submitted is empty: no question, and nothing about a draft", () => {

@@ -14,7 +14,8 @@ import {
 } from "@/components/ui/sheet";
 
 import { BANNER_BUTTON } from "../dimensions";
-import { ReviewStatusTrack, type ReviewRoute, type UnitState } from "./review-status-track";
+import { knownRoute, type ReviewRoute } from "./review-route";
+import { ReviewStatusTrack, type UnitState } from "./review-status-track";
 
 /** Props of {@link ReviewFlowSheet}. */
 export interface ReviewFlowSheetProps {
@@ -41,7 +42,7 @@ function routeKey(state: UnitState, route: ReviewRoute | null) {
  */
 export function ReviewFlowSheet({ state, route, side }: ReviewFlowSheetProps) {
   const { t } = useTranslation("annotationWorkspace");
-  const key = routeKey(state, route);
+  const key = routeKey(state, knownRoute(route));
   const showCurrent = useCallback((way: HTMLElement | null) => {
     way?.querySelector("[aria-current=step]")?.scrollIntoView({
       block: "nearest",

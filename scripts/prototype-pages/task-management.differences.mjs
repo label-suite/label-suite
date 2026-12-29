@@ -9,6 +9,8 @@
 
 const issue = (number, comment) =>
   `https://github.com/label-suite/label-suite/issues/${number}#issuecomment-${comment}`;
+// The ruling of 2026-12-29 on the differences this comparison found.
+const ISSUE_1515 = "https://github.com/label-suite/label-suite/issues/1515";
 const SPEC_NEW = "docs/specs/03-task-management/02-task-new.mdx";
 const NEW = /^new-/;
 const BASICS = /^new-(basics|leave)-/;
@@ -345,37 +347,11 @@ export const known = [
       ],
     ],
   },
-];
-
-export const open = [
-  {
-    id: "U18",
-    what: "Marks brought in from the data get no colour when their type is not in the settings",
-    spec: `${SPEC_NEW}#從資料集帶入預設值 says nothing; 04-02 leaves such a mark out`,
-    views: RELATIONS,
-    match: ["BODY", "SYMP", "DISE"].map((type) => mine(`button "${type}"`)),
-  },
-  {
-    id: "U01",
-    what: "The fields of a dimension are not marked as required",
-    spec: `${SPEC_NEW}#每一種輸出類型的設定欄位: all four are required`,
-    views: /^new-config-(single|multi)-dim$/,
-    in: "words",
-    match: ["維度名稱", "最小值", "最大值", "間距"].flatMap((name) => [
-      mine(`${name} *`),
-      theirs(name),
-    ]),
-  },
-  {
-    id: "U02",
-    what: "No 「?」 beside 標籤選項 of a multi-label task",
-    spec: "not in the spec",
-    match: [mine('button "說明：標籤選項"')],
-  },
+  // The maintainer accepted these as they are on 2026-12-29.
   {
     id: "U03",
     what: "The primary small button and the current page are a darker indigo",
-    spec: "not in the spec; design/system/components/button.md calls it 近似 without a ruling",
+    ruling: ISSUE_1515,
     in: "style",
     match: [
       pattern(
@@ -390,7 +366,7 @@ export const open = [
   {
     id: "U04",
     what: "Buttons are written at weight 500, not 600",
-    spec: "not in the spec; W1 of archive/2026-12-23-trial-rounds waits for the same answer",
+    ruling: ISSUE_1515,
     in: "style",
     match: [
       pattern(
@@ -401,7 +377,7 @@ export const open = [
   {
     id: "U05",
     what: "The current page number is thinner and has no side padding",
-    spec: "not in the spec",
+    ruling: ISSUE_1515,
     in: "style",
     match: [
       "current page number font-weight: 500 -> 400",
@@ -411,7 +387,7 @@ export const open = [
   {
     id: "U06",
     what: "The panel and the preview say 單維度 and 多維度, not 單維度回歸 and 多維度回歸",
-    spec: `${SPEC_NEW}#每一種輸出類型的設定欄位: 單維度, 多維度`,
+    ruling: ISSUE_1515,
     views: /^new-config-(single|multi)-dim$/,
     match: ["單維度", "多維度"].flatMap((name) => [
       ...[mine(`${name}回歸`), theirs(name)],
@@ -421,33 +397,13 @@ export const open = [
   {
     id: "U07",
     what: "The hint of 選取吸附 is always on the page",
-    spec: "the spec gives the rule, not that the page says it",
+    ruling: ISSUE_1515,
     match: [theirs("只影響拖曳圈選的落點，不影響儲存的字元 offset；切換不會使既有標記失效。")],
-  },
-  {
-    id: "U08",
-    what: "The two instructions of a free text have no placeholder",
-    spec: "not in the spec",
-    match: [
-      ["輸入區說明", "請閱讀以下內容"],
-      ["作答區說明", "請輸入回答"],
-    ].map(
-      ([name, value]) =>
-        `differs: textbox "${name}" (value ${value}, placeholder ${name}) -> textbox "${name}" (value ${value})`,
-    ),
-  },
-  {
-    id: "U09",
-    what: "The English example of a task name ends in labeling, not classification",
-    spec: "the spec gives the Chinese example only",
-    match: [
-      'differs: textbox "Task name" (value , placeholder Example: News headline sentiment classification) -> textbox "Task name" (value , placeholder Example: News headline sentiment labeling)',
-    ],
   },
   {
     id: "U10",
     what: "The focus moves to the title of the step after 下一步 and 上一步",
-    spec: "not in the spec",
+    ruling: ISSUE_1515,
     in: "result",
     match: [
       'focus: button "下一步" -> heading "標記設定檔"',
@@ -459,7 +415,7 @@ export const open = [
   {
     id: "U11",
     what: "The focus goes back to 刪除 or on to 新增任務 after a delete",
-    spec: "not in the spec",
+    ruling: ISSUE_1515,
     in: "result",
     views: /^list-delete/,
     match: ['focus: none -> button "刪除"', 'focus: none -> link "新增任務"'],
@@ -467,7 +423,7 @@ export const open = [
   {
     id: "U12",
     what: "What a screen reader hears: names of fields, switches and chosen buttons",
-    spec: "not in the spec",
+    ruling: ISSUE_1515,
     in: "control",
     views: /^new-(config|startup|guidelines|back)/,
     match: [
@@ -509,14 +465,14 @@ export const open = [
   {
     id: "U12-tags",
     what: "The same for the remove buttons of the relation types, all named 移除 in the prototype",
-    spec: "not in the spec",
+    ruling: ISSUE_1515,
     views: RELATIONS,
     match: [mine('button "移除"')],
   },
   {
     id: "U13",
     what: "A chosen path is read with › between its parts, not /",
-    spec: "not in the spec",
+    ruling: ISSUE_1515,
     match: [
       ["emotion", "negative", "sad"],
       ["care_context", "clinical", "urgent"],
@@ -526,16 +482,9 @@ export const open = [
     ]),
   },
   {
-    id: "U14",
-    what: "The buttons YAML and JSON are ink, not indigo",
-    spec: "not in the spec",
-    in: "style",
-    match: [pattern("(chosen|other) format button color: rgb\\(79 70 229\\) -> rgb\\(30 27 75\\)")],
-  },
-  {
     id: "U15",
     what: "The size of the text, the inner distance and the corners of fields, selects and chips",
-    spec: "not in the spec; 13px has a token, so the rule of the nearest step does not cover it",
+    ruling: ISSUE_1515,
     in: "style",
     match: [
       pattern("(chip|chosen chip|option name|code) font-size: 13px -> 14px"),
@@ -552,7 +501,7 @@ export const open = [
   {
     id: "U16",
     what: "The notice of a failure is pale red with red text, not solid red with white text",
-    spec: "not in the spec",
+    ruling: ISSUE_1515,
     in: "style",
     match: [
       "error notice background-color: rgb(185 28 28) -> rgb(254 242 242)",
@@ -564,7 +513,7 @@ export const open = [
   {
     id: "U17",
     what: "清除所有篩選 of the empty result is indigo with a pale indigo frame, not grey",
-    spec: "not in the spec",
+    ruling: ISSUE_1515,
     in: "style",
     match: [
       "clear all filters border-color: rgb(226 232 240) -> rgb(199 210 254)",
@@ -574,9 +523,16 @@ export const open = [
     ],
   },
   {
+    id: "U18",
+    what: "A type of the data that is not in the settings is not added to them",
+    ruling: ISSUE_1515,
+    views: RELATIONS,
+    match: ["BODY", "SYMP", "DISE"].map((type) => mine(`button "${type}"`)),
+  },
+  {
     id: "U27",
     what: "The settings text of a label tree writes the empty keys too",
-    spec: `${SPEC_NEW}#設定檔工具範本上傳與設定內容: nothing may be lost on the way; not which keys are written`,
+    ruling: ISSUE_1515,
     views: /^new-config-multi-label-hierarchical$/,
     in: "text",
     match: [
@@ -588,7 +544,7 @@ export const open = [
   {
     id: "U28",
     what: "Prefilled triples are listed; the prototype brings none in",
-    spec: `${SPEC_NEW}#從資料集帶入預設值 (1, 10): the real triples, from the column their shape fits`,
+    ruling: ISSUE_1515,
     views: RELATIONS,
     match: [
       mine("（尚無三元組，請從上方新增）"),
@@ -598,3 +554,5 @@ export const open = [
     ],
   },
 ];
+
+export const open = [];

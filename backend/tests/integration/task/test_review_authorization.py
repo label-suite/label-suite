@@ -28,6 +28,7 @@ from tests.support.review_workspace import (
     DRAFT,
     FILE,
     OPERATIONS,
+    SUBMISSION,
     UNIT,
     UNITS,
     call,
@@ -222,6 +223,7 @@ async def test_a_wrong_shape_comes_after_the_task(
     [
         (UNIT, {"unit": "CANARY-no-unit"}),
         (DRAFT, {"unit": "CANARY-no-unit"}),
+        (SUBMISSION, {"unit": "CANARY-no-unit"}),
         (FILE, {"group": "owner"}),
         (FILE, {"index": "CANARY"}),
         (FILE, {"index": "-1"}),

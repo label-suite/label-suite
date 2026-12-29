@@ -51,8 +51,10 @@ import type {
   GetAnnotationWorkspaceParams,
   GetCurrentProfileAvatarParams,
   GetCurrentProfileHeaders,
+  GetNextReviewUnitParams,
   GetReviewGuidelineFileParams,
   GetReviewItemParams,
+  GetReviewSummaryParams,
   GetReviewWorkspaceParams,
   GetReviewWorkspaceUnitParams,
   GetTaskMemberOverviewParams,
@@ -74,6 +76,7 @@ import type {
   ListReviewWorkspaceUnitsParams,
   ListRoleMatrixChangesParams,
   ListTasksParams,
+  ListUnsubmittedItemsParams,
   ListUsersParams,
   LoginOptionsDataResponse,
   LoginRequest,
@@ -100,6 +103,10 @@ import type {
   ReviewDraftRequest,
   ReviewDraftSavedDataResponse,
   ReviewListItemDataResponse,
+  ReviewQuickEntryDataResponse,
+  ReviewSubmissionDataResponse,
+  ReviewSubmissionRequest,
+  ReviewSummaryDataResponse,
   ReviewUnitPageDataResponse,
   ReviewWorkspaceDataResponse,
   ReviewWorkspaceUnitContentDataResponse,
@@ -144,12 +151,14 @@ import type {
   TaskRoleSummaryDataResponse,
   TaskSamplingUpdate,
   TaskSettingsDetailDataResponse,
+  UnsubmittedItemPageDataResponse,
   UpdateAnnotationDraftParams,
   UpdateAnnotationSubmissionParams,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
   UpdateReviewDraftParams,
+  UpdateReviewSubmissionParams,
   UpdateTaskDatasetBody,
   UpdateTaskDatasetHeaders,
   UpdateTaskGuidelineBody,
@@ -5145,6 +5154,147 @@ export const useUpdateAnnotationSubmission = <TError = ErrorType<ErrorResponse>,
     }
 
 /**
+ * Return the first review unit of one annotation stage the caller can review now.
+ *
+ * It is the first in the stage's list order, whatever the list is filtered by or searched for.
+ * Units of an item the caller still has to submit an annotation of himself are passed over, and
+ * only whether there are any is said. Having nothing to review is not an error: `next` is null.
+ * @summary Get Next Review Unit
+ */
+export const getNextReviewUnit = (
+    taskId: string,
+    actingRole: 'reviewer',
+    params: GetNextReviewUnitParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewQuickEntryDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/next-review-unit`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetNextReviewUnitQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    params?: GetNextReviewUnitParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/next-review-unit`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetNextReviewUnitQueryOptions = <TData = Awaited<ReturnType<typeof getNextReviewUnit>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    params: GetNextReviewUnitParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextReviewUnit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNextReviewUnitQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNextReviewUnit>>> = ({ signal }) => getNextReviewUnit(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNextReviewUnit>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNextReviewUnitQueryResult = NonNullable<Awaited<ReturnType<typeof getNextReviewUnit>>>
+export type GetNextReviewUnitQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the first review unit of one annotation stage the caller can review now.
+ *
+ * It is the first in the stage's list order, whatever the list is filtered by or searched for.
+ * Units of an item the caller still has to submit an annotation of himself are passed over, and
+ * only whether there are any is said. Having nothing to review is not an error: `next` is null.
+ * @summary Get Next Review Unit
+ */
+export function useGetNextReviewUnit<TData = Awaited<ReturnType<typeof getNextReviewUnit>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetNextReviewUnitParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextReviewUnit>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNextReviewUnit>>,
+          TError,
+          Awaited<ReturnType<typeof getNextReviewUnit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first review unit of one annotation stage the caller can review now.
+ *
+ * It is the first in the stage's list order, whatever the list is filtered by or searched for.
+ * Units of an item the caller still has to submit an annotation of himself are passed over, and
+ * only whether there are any is said. Having nothing to review is not an error: `next` is null.
+ * @summary Get Next Review Unit
+ */
+export function useGetNextReviewUnit<TData = Awaited<ReturnType<typeof getNextReviewUnit>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetNextReviewUnitParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextReviewUnit>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNextReviewUnit>>,
+          TError,
+          Awaited<ReturnType<typeof getNextReviewUnit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first review unit of one annotation stage the caller can review now.
+ *
+ * It is the first in the stage's list order, whatever the list is filtered by or searched for.
+ * Units of an item the caller still has to submit an annotation of himself are passed over, and
+ * only whether there are any is said. Having nothing to review is not an error: `next` is null.
+ * @summary Get Next Review Unit
+ */
+export function useGetNextReviewUnit<TData = Awaited<ReturnType<typeof getNextReviewUnit>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetNextReviewUnitParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextReviewUnit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first review unit of one annotation stage the caller can review now.
+ *
+ * It is the first in the stage's list order, whatever the list is filtered by or searched for.
+ * Units of an item the caller still has to submit an annotation of himself are passed over, and
+ * only whether there are any is said. Having nothing to review is not an error: `next` is null.
+ * @summary Get Next Review Unit
+ */
+export function useGetNextReviewUnit<TData = Awaited<ReturnType<typeof getNextReviewUnit>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetNextReviewUnitParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextReviewUnit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNextReviewUnitQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * Return one file of the instructions for annotators or for reviewers, as it was uploaded.
  *
  * The files are those of the version the stage's run was published with, and the version sent
@@ -5446,6 +5596,152 @@ export function useGetReviewItem<TData = Awaited<ReturnType<typeof getReviewItem
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetReviewItemQueryOptions(taskId,actingRole,datasetItemId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return how far the reviews of one annotation stage of the task are.
+ *
+ * The numbers are those of the whole stage and not of the caller, counted when they are asked
+ * for. They come with the cycle, the round and the run they belong to. A stage that has no run in
+ * the current cycle has none: every number is 0. A task that cannot be seen is reported as not
+ * found.
+ * @summary Get Review Summary
+ */
+export const getReviewSummary = (
+    taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewSummaryParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewSummaryDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-summary`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetReviewSummaryQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    params?: GetReviewSummaryParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-summary`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReviewSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getReviewSummary>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewSummaryQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewSummary>>> = ({ signal }) => getReviewSummary(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewSummary>>>
+export type GetReviewSummaryQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return how far the reviews of one annotation stage of the task are.
+ *
+ * The numbers are those of the whole stage and not of the caller, counted when they are asked
+ * for. They come with the cycle, the round and the run they belong to. A stage that has no run in
+ * the current cycle has none: every number is 0. A task that cannot be seen is reported as not
+ * found.
+ * @summary Get Review Summary
+ */
+export function useGetReviewSummary<TData = Awaited<ReturnType<typeof getReviewSummary>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return how far the reviews of one annotation stage of the task are.
+ *
+ * The numbers are those of the whole stage and not of the caller, counted when they are asked
+ * for. They come with the cycle, the round and the run they belong to. A stage that has no run in
+ * the current cycle has none: every number is 0. A task that cannot be seen is reported as not
+ * found.
+ * @summary Get Review Summary
+ */
+export function useGetReviewSummary<TData = Awaited<ReturnType<typeof getReviewSummary>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return how far the reviews of one annotation stage of the task are.
+ *
+ * The numbers are those of the whole stage and not of the caller, counted when they are asked
+ * for. They come with the cycle, the round and the run they belong to. A stage that has no run in
+ * the current cycle has none: every number is 0. A task that cannot be seen is reported as not
+ * found.
+ * @summary Get Review Summary
+ */
+export function useGetReviewSummary<TData = Awaited<ReturnType<typeof getReviewSummary>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return how far the reviews of one annotation stage of the task are.
+ *
+ * The numbers are those of the whole stage and not of the caller, counted when they are asked
+ * for. They come with the cycle, the round and the run they belong to. A stage that has no run in
+ * the current cycle has none: every number is 0. A task that cannot be seen is reported as not
+ * found.
+ * @summary Get Review Summary
+ */
+export function useGetReviewSummary<TData = Awaited<ReturnType<typeof getReviewSummary>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: GetReviewSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewSummaryQueryOptions(taskId,actingRole,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -6148,6 +6444,233 @@ export const useUpdateReviewDraft = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getUpdateReviewDraftMutationOptions(options), queryClient);
     }
+
+/**
+ * Send the caller's whole review of a unit, or change the one sent before.
+ *
+ * When everything is accepted and no answer was changed the unit is settled, otherwise it is in
+ * dispute; the platform compares the answers itself. Everything that is missing or does not fit
+ * is reported at once. The same review again changes nothing. A review of an answer the
+ * annotator has changed since, and one from a window that has not seen the last review, are
+ * refused. A unit the caller cannot review now, or whose item the caller still has to annotate,
+ * is refused before anything else is told of it. The result names the caller's next unit. A unit
+ * that is not in this stage and a task that cannot be seen are both reported as not found.
+ * @summary Update Review Submission
+ */
+export const updateReviewSubmission = (
+    taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    reviewSubmissionRequest: BodyType<ReviewSubmissionRequest>,
+    params: UpdateReviewSubmissionParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewSubmissionDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units/${unitId}/review-submission`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewSubmissionRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateReviewSubmissionMutationKey = () => ['updateReviewSubmission'] as const;
+
+export const getUpdateReviewSubmissionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewSubmission>>, TError,UpdateReviewSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateReviewSubmission>>, TError,UpdateReviewSubmissionMutationVariables, TContext> => {
+
+const mutationKey = getUpdateReviewSubmissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateReviewSubmission>>, UpdateReviewSubmissionMutationVariables> = (props) => {
+          const {taskId,actingRole,unitId,data,params} = props ?? {};
+
+          return  updateReviewSubmission(taskId,actingRole,unitId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateReviewSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof updateReviewSubmission>>>
+    export type UpdateReviewSubmissionMutationBody = BodyType<ReviewSubmissionRequest>
+    export type UpdateReviewSubmissionMutationError = ErrorType<ErrorResponse>
+    export type UpdateReviewSubmissionMutationVariables = {taskId: string;actingRole: 'reviewer';unitId: string;data: BodyType<ReviewSubmissionRequest>;params: UpdateReviewSubmissionParams}
+
+    /**
+ * Send the caller's whole review of a unit, or change the one sent before.
+ *
+ * When everything is accepted and no answer was changed the unit is settled, otherwise it is in
+ * dispute; the platform compares the answers itself. Everything that is missing or does not fit
+ * is reported at once. The same review again changes nothing. A review of an answer the
+ * annotator has changed since, and one from a window that has not seen the last review, are
+ * refused. A unit the caller cannot review now, or whose item the caller still has to annotate,
+ * is refused before anything else is told of it. The result names the caller's next unit. A unit
+ * that is not in this stage and a task that cannot be seen are both reported as not found.
+ * @summary Update Review Submission
+ */
+export const useUpdateReviewSubmission = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewSubmission>>, TError,UpdateReviewSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateReviewSubmission>>,
+        TError,
+        UpdateReviewSubmissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateReviewSubmissionMutationOptions(options), queryClient);
+    }
+
+/**
+ * List the items of one annotation stage nobody has submitted yet, in the stage's list order.
+ *
+ * They have no review unit, so the caller's list does not have them. An item that was excluded as
+ * a whole is not among them. Nothing is said of who has yet to submit one.
+ * @summary List Unsubmitted Items
+ */
+export const listUnsubmittedItems = (
+    taskId: string,
+    actingRole: 'reviewer',
+    params: ListUnsubmittedItemsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<UnsubmittedItemPageDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/unsubmitted-items`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListUnsubmittedItemsQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    params?: ListUnsubmittedItemsParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/unsubmitted-items`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListUnsubmittedItemsQueryOptions = <TData = Awaited<ReturnType<typeof listUnsubmittedItems>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    params: ListUnsubmittedItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUnsubmittedItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListUnsubmittedItemsQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUnsubmittedItems>>> = ({ signal }) => listUnsubmittedItems(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUnsubmittedItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListUnsubmittedItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listUnsubmittedItems>>>
+export type ListUnsubmittedItemsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the items of one annotation stage nobody has submitted yet, in the stage's list order.
+ *
+ * They have no review unit, so the caller's list does not have them. An item that was excluded as
+ * a whole is not among them. Nothing is said of who has yet to submit one.
+ * @summary List Unsubmitted Items
+ */
+export function useListUnsubmittedItems<TData = Awaited<ReturnType<typeof listUnsubmittedItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListUnsubmittedItemsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUnsubmittedItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUnsubmittedItems>>,
+          TError,
+          Awaited<ReturnType<typeof listUnsubmittedItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the items of one annotation stage nobody has submitted yet, in the stage's list order.
+ *
+ * They have no review unit, so the caller's list does not have them. An item that was excluded as
+ * a whole is not among them. Nothing is said of who has yet to submit one.
+ * @summary List Unsubmitted Items
+ */
+export function useListUnsubmittedItems<TData = Awaited<ReturnType<typeof listUnsubmittedItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListUnsubmittedItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUnsubmittedItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUnsubmittedItems>>,
+          TError,
+          Awaited<ReturnType<typeof listUnsubmittedItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the items of one annotation stage nobody has submitted yet, in the stage's list order.
+ *
+ * They have no review unit, so the caller's list does not have them. An item that was excluded as
+ * a whole is not among them. Nothing is said of who has yet to submit one.
+ * @summary List Unsubmitted Items
+ */
+export function useListUnsubmittedItems<TData = Awaited<ReturnType<typeof listUnsubmittedItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListUnsubmittedItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUnsubmittedItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the items of one annotation stage nobody has submitted yet, in the stage's list order.
+ *
+ * They have no review unit, so the caller's list does not have them. An item that was excluded as
+ * a whole is not among them. Nothing is said of who has yet to submit one.
+ * @summary List Unsubmitted Items
+ */
+export function useListUnsubmittedItems<TData = Awaited<ReturnType<typeof listUnsubmittedItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListUnsubmittedItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUnsubmittedItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListUnsubmittedItemsQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Save a draft task's basic info: its name, choices, column roles and thread columns.

@@ -177,7 +177,12 @@ class ReviewListService:
                 if units:
                     rows = await self._rows(row, run_id, viewer, units, locale)
         return ReviewUnitPageData(
-            items=[*rows], total=total, limit=limit, offset=offset, unit_count=unit_count
+            items=[*rows],
+            total=total,
+            limit=limit,
+            offset=offset,
+            unit_count=unit_count,
+            run_id=run_id,
         )
 
     async def _page(

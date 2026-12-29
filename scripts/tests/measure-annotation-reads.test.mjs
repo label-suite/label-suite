@@ -19,12 +19,16 @@ import {
   MARKS,
   MEMORY_LIMIT,
   NEXT_ITEM_LIMIT,
+  SEND_LIMIT,
   STATES,
   UNIT_LIMIT,
+  countedOf,
   judge,
   roundsOf,
   settingsOf,
+  summaryOf,
   marksOf,
+  notes,
   ofRounds,
   report,
   triplesOf,
@@ -60,6 +64,7 @@ function problems(tier, change) {
           turns: read.turns,
           marks: read.marks,
           branch: read.branch,
+          summary: read.summary,
           memory: read.memory,
           bytes: read.least ?? 1,
         })),
@@ -463,6 +468,83 @@ describe("the review of a unit", () => {
   });
 });
 
+describe("sending a review", () => {
+  const OFFICIAL = "send-review";
+  const TRIAL = "send-review-trial";
+  const index = (name, part) => CASES[name]("worked").findIndex((each) => each.name === part);
+  const slow = (name, part, seconds) => (measured) =>
+    (measured[name][index(name, part)].seconds = seconds);
+
+  test("the official run and opening what is settled have two seconds on both tiers", () => {
+    assert.equal(SEND_LIMIT, 2);
+    for (const [name, part] of [
+      [OFFICIAL, "send"],
+      [OFFICIAL, "unit, settled"],
+      [TRIAL, "unit, settled"],
+    ]) {
+      const found = [`${name} (worked), ${part}: 2.01 s, limit 2 s`];
+      assert.deepEqual(problems("lite", slow(name, part, 2.01)), found);
+    }
+  });
+
+  test("a dry run, which looks whether the round is over, has the limit of a read", () => {
+    assert.deepEqual(problems("lite", slow(TRIAL, "send", 9.9)), []);
+    assert.deepEqual(problems("lite", slow(TRIAL, "send", 10.1)), [
+      `${TRIAL} (worked), send: 10.10 s, limit 10 s`,
+    ]);
+  });
+
+  test("how long the locks are held is noted and has no limit, but may not be missing", () => {
+    for (const name of [OFFICIAL, TRIAL]) {
+      const held = CASES[name]("worked").filter((each) => each.name.startsWith("locks held"));
+      assert.equal(held.length, 3);
+      assert.deepEqual(problems("lite", slow(name, held[0].name, 60)), []);
+      assert.deepEqual(
+        problems("lite", (measured) => measured[name].splice(index(name, held[0].name), 1)),
+        [`${name} (worked), ${held[0].name}: not measured`],
+      );
+    }
+  });
+
+  test("each is done three times, the longest counts, and what is opened has to be settled", () => {
+    for (const name of [OFFICIAL, TRIAL])
+      for (const each of CASES[name]("worked").filter(({ url }) => url))
+        assert.deepEqual([each.times, each.worst], [3, true]);
+    const other = (measured) =>
+      (measured[OFFICIAL][index(OFFICIAL, "unit, settled")].branch = "reviewable");
+    assert.deepEqual(problems("lite", other), [
+      `${OFFICIAL} (worked), unit, settled: branch reviewable, expected finalized`,
+    ]);
+  });
+
+  test("whoever else counts the run is measured: the overview and completing the task", () => {
+    const names = (name) => CASES[name]("worked").map((each) => each.name);
+    assert.ok(names(TRIAL).includes("task overview"));
+    assert.ok(names(OFFICIAL).includes("task overview"));
+    assert.ok(names(OFFICIAL).includes("completing, refused"));
+    assert.ok(!names(TRIAL).includes("completing, refused"));
+    assert.deepEqual(problems("lite", slow(OFFICIAL, "completing, refused", 10.1)), [
+      `${OFFICIAL} (worked), completing, refused: 10.10 s, limit 10 s`,
+    ]);
+  });
+
+  test("only the refusal that counts the run is a measurement of completing", () => {
+    assert.equal(countedOf(400, { code: "TASK_CLOSURE_INVALID" }), 200);
+    assert.equal(countedOf(400, { code: "VALIDATION_FAILED" }), 400);
+    assert.equal(countedOf(409, { code: "TASK_LIFECYCLE_CONFLICT" }), 409);
+    assert.equal(countedOf(504, null), 504);
+  });
+
+  test("there are 200,000 items, and ten reviewers have 20,000 units each", () => {
+    const amount = "tasks=1, items=200_000, per_item=1, reviewers=10, leads=True";
+    assert.match(AMOUNTS, new RegExp(`"send-review": Case\\(\\s*${amount}\\s*\\)`));
+    assert.match(
+      AMOUNTS,
+      new RegExp(`"send-review-trial": Case\\(\\s*${amount}, trial=True\\s*\\)`),
+    );
+  });
+});
+
 describe("a reviewer's annotation list", () => {
   const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
   const urls = (name) => CASES[name]("worked").map(({ url }) => url(["T", "U", "I", "A"]));
@@ -634,6 +716,155 @@ describe("the cases of the workspace", () => {
       assert.ok(urls.some((url) => url.includes(`annotation-workspace-items/${item}?`)));
     for (const offset of [3, 53])
       assert.ok(urls.some((url) => url.endsWith(`limit=50&offset=${offset}`)));
+  });
+});
+
+describe("what a reviewer is told of a whole task", () => {
+  const names = Object.keys(CASES).filter((name) => name.startsWith("summary-"));
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+
+  test("three moments of both stages, and the exclusions of this run and of another task", () => {
+    assert.deepEqual(names, [
+      "summary-new",
+      "summary-late",
+      "summary-done",
+      "summary-trial-new",
+      "summary-trial-late",
+      "summary-trial-done",
+      "summary-excluded",
+      "summary-elsewhere",
+      "summary-trial-few",
+    ]);
+    for (const amount of [
+      "per_item=1, reviewers=10, open_items=200_000",
+      "per_item=1, reviewers=10, open_items=20)",
+      "per_item=1, reviewers=10, settled=200_000",
+      "per_item=3, reviewers=10, open_items=200_000",
+      "per_item=3, reviewers=10, open_items=20)",
+      "per_item=3, reviewers=10, settled=600_000",
+      "open_items=20, excluded=100_000",
+      "open_items=20, elsewhere=600_000",
+      "open_items=20, elsewhere=300",
+    ])
+      assert.ok(AMOUNTS.includes(amount), amount);
+  });
+
+  test("each read has the limit of its tier, three times, and the longest counts", () => {
+    for (const name of names)
+      for (const read of ["summary", "entries, first page", "entries, last page", "next unit"]) {
+        const slow = (measured) => (measured[name][at(name, read)].seconds = 10.01);
+
+        assert.deepEqual(problems("lite", slow), [
+          `${name} (worked), ${read}: 10.01 s, limit 10 s`,
+        ]);
+        const { times, worst } = CASES[name]("worked")[at(name, read)];
+        assert.deepEqual([times, worst], [3, true]);
+      }
+    const first = CASES["summary-late"]("worked")[0];
+    assert.deepEqual([first.name, first.fresh], ["summary of a new process", true]);
+  });
+
+  const LATER = [
+    "summary-late",
+    "summary-done",
+    "summary-trial-late",
+    "summary-trial-done",
+    "summary-trial-few",
+  ];
+  const slowNew =
+    (name, change = { seconds: 7.27 }) =>
+    (measured) =>
+      Object.assign(measured[name][at(name, "summary")], change);
+
+  test("without statistics only a run that was just published is held to the limit", () => {
+    for (const name of names) {
+      const held = [`${name} (new), summary: 7.27 s, limit 5 s`];
+
+      assert.deepEqual(problems("production", slowNew(name)), LATER.includes(name) ? [] : held);
+      // With statistics every one of them is, and SQLite has no such state at all.
+      const index = CASES[name]("new").length + at(name, "summary");
+      assert.deepEqual(
+        problems("production", (measured) => (measured[name][index].seconds = 5.01)),
+        [`${name} (worked), summary: 5.01 s, limit 5 s`],
+      );
+    }
+  });
+
+  test("what is not held to it is still measured, has to be right and is told", () => {
+    const [name] = LATER;
+    const what = `${name} (new), summary`;
+
+    assert.deepEqual(problems("production", slowNew(name, { seconds: NaN })), [
+      `${what}: not measured`,
+    ]);
+    assert.deepEqual(problems("production", slowNew(name, { summary: "1/1/1/false" })), [
+      `${what}: 1/1/1/false, expected 199980/199980/20/false`,
+    ]);
+    const slow = [
+      { state: "new", name: "summary", seconds: 7.27 },
+      { state: "new", name: "next unit", seconds: 4.99 },
+      { state: "worked", name: "summary", seconds: 1 },
+    ];
+    const told = "7.27 s without statistics, over the 5 s that hold with them; a known limit";
+    assert.deepEqual(notes("production", { [name]: slow }, [name]), [`${what}: ${told}`]);
+    assert.deepEqual(notes("lite", { [name]: slow }, [name]), []);
+  });
+
+  test("the numbers have to be those of the case", () => {
+    const expected = (name) => CASES[name]("worked")[at(name, "summary")].summary;
+
+    assert.deepEqual(names.map(expected), [
+      "0/0/200000/false",
+      "199980/199980/20/false",
+      "200000/0/0/true",
+      "0/0/200000/false",
+      "599940/599940/20/false",
+      "600000/0/0/true",
+      "99980/99980/20/false",
+      "199980/199980/20/false",
+      "599940/599940/20/false",
+    ]);
+    assert.deepEqual(
+      problems("lite", (measured) => {
+        measured["summary-done"][at("summary-done", "summary")].summary = "200000/0/0/false";
+      }),
+      ["summary-done (worked), summary: 200000/0/0/false, expected 200000/0/0/true"],
+    );
+    assert.deepEqual(
+      problems("lite", (measured) => (measured["summary-excluded"].at(4).total = 19_998)),
+      ["summary-excluded (worked), next unit: 19998 rows, expected 9998"],
+    );
+  });
+
+  test("the summary is told by its own numbers and nothing else by them", () => {
+    const data = { unitCount: 4, pendingCount: 1, unsubmittedItemCount: 96, isCompleted: false };
+
+    assert.equal(summaryOf({ ...data, coverageRate: 75 }), "4/1/96/false");
+    assert.equal(summaryOf({ total: 4, unitCount: 4 }), undefined);
+  });
+
+  test("the three counts are noted alone, from one run of the probe", () => {
+    for (const name of names) {
+      const alone = CASES[name]("worked").filter(({ probe }) => probe);
+
+      assert.deepEqual(
+        alone.map(({ probe, script, limit }) => [probe, script, limit]),
+        [
+          ["slot counts", "summary_probe.py", Infinity],
+          ["unit counts", undefined, Infinity],
+          ["item counts", undefined, Infinity],
+        ],
+      );
+    }
+  });
+
+  test("both ends of the entries are read, and the stage is the one of the case", () => {
+    const urls = CASES["summary-trial-new"]("new").map(({ url }) => url?.(["T"]));
+
+    assert.ok(urls[1].endsWith("/acting-roles/reviewer/review-summary?runType=dry_run"));
+    assert.ok(urls[2].endsWith("/unsubmitted-items?runType=dry_run&limit=100&offset=0"));
+    assert.ok(urls[3].endsWith("/unsubmitted-items?runType=dry_run&limit=100&offset=199900"));
+    assert.ok(urls[4].endsWith("/next-review-unit?runType=dry_run"));
   });
 });
 

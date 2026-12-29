@@ -25,7 +25,7 @@ import {
   readUnits,
   reviewCards,
   reviewTask,
-  reviewUnit,
+  sendReview,
   storeGuides,
   unitCrumb,
   unitAddress,
@@ -314,8 +314,15 @@ test("[04-02-S386] 自己沒送出就開不了審核單位: the list says why, w
   const units = [...(await readUnits(his, task.id)), ...(await readUnits(colleague, task.id))];
   expect(units).toHaveLength(3);
   giveUnit(task.id, unitAt(units, 1).unitId, both!);
-  reviewUnit(task.id, unitAt(units, 2).unitId, team.reviewer, "disputed");
-  reviewUnit(task.id, unitAt(units, 3).unitId, team.reviewer, "finalized");
+  // The other two are his colleague's to review, whoever had them before.
+  for (const [n, state] of [
+    [2, "disputed"],
+    [3, "finalized"],
+  ] as const) {
+    const { unitId } = unitAt(units, n);
+    giveUnit(task.id, unitId, team.reviewer);
+    await sendReview(colleague, task.id, unitId, state);
+  }
 
   const received: string[] = [];
   const reading: Promise<void>[] = [];

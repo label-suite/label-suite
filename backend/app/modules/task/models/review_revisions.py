@@ -4,7 +4,15 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Integer, UniqueConstraint, Uuid
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UtcDateTime
@@ -53,6 +61,11 @@ class AnnotationReviewRevision(Base):
     decision_payload: Mapped[dict[str, Any]] = mapped_column(
         JSON(none_as_null=True),
         comment="Decisions, corrections and reasons of every output, as sent.",
+    )
+    dispute_count: Mapped[int] = mapped_column(
+        Integer,
+        server_default=text("0"),
+        comment="How many items this review left in dispute; 0 when it settled the unit.",
     )
     submitted_at: Mapped[datetime] = mapped_column(
         UtcDateTime, comment="When this review was sent (UTC)."

@@ -250,9 +250,9 @@
 
 ### Requirement: 快捷鍵等於按那顆按鈕
 
-`Alt` 加左右方向鍵 SHALL 等於按「上一筆」「下一筆」，`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` SHALL 等於按「儲存草稿」與「送出標記」，焦點在輸入框裡也有效；按鈕停用時沒有作用；那一筆已定稿或審核中時，`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` SHALL 另外以一則通知說明，內容與狀態 MUST NOT 改變，連按也只有一則。用滑鼠按停用的按鈕沒有反應。審核員沒有這兩顆按鈕，按了 MUST NOT 寫入任何東西。`Alt` 加左右方向鍵、`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` 的瀏覽器預設動作 MUST 先攔下，再判斷有沒有對應的按鈕。按住不放只算一次；輸入法選字途中不觸發；對話框或選單開著時只攔下、不動作。
+`Alt` 加左右方向鍵 SHALL 等於按「上一筆」「下一筆」，`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` SHALL 等於按「儲存草稿」與「送出標記」，焦點在輸入框裡也有效；按鈕停用時沒有作用；那一筆已定稿或審核中時，`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` SHALL 另外以一則通知說明，內容與狀態 MUST NOT 改變，連按也只有一則。用滑鼠按停用的按鈕沒有反應。審核員沒有這兩顆按鈕：`Ctrl/Cmd + S` MUST NOT 寫入任何東西；`Ctrl/Cmd + Enter` SHALL 等於按「送出審核」，沒有那顆按鈕時 MUST NOT 寫入任何東西（見 `review-result`）。`Alt` 加左右方向鍵、`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` 的瀏覽器預設動作 MUST 先攔下，再判斷有沒有對應的按鈕。按住不放只算一次；輸入法選字途中不觸發；對話框或選單開著時只攔下、不動作。
 
-來源：規格 04-02 §鍵盤快捷鍵 第 1–5 條；§作答被鎖住的兩種情況 第 8 條；04-02-S29、S30、S31、S33、S149；`ui-design.md` W8。
+來源：規格 04-02 §鍵盤快捷鍵 第 1–5 條；§作答被鎖住的兩種情況 第 8 條；04-02-S29、S30、S31、S32、S33、S149；`ui-design.md` W8。
 
 #### Scenario: 四個快捷鍵真的有效
 

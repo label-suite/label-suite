@@ -97,6 +97,32 @@
     };
   }
 
+  /* 關係因為用到的實體不在最終答案裡而一起不列入，或跟著實體辨識變成「無法判定」（第 3 條，Q71）；
+     照的是和工作區同一份結果。只列他自己標的關係。 */
+  function applyLeftRelations(outputs, unit) {
+    var relation = outputs.filter(function (output) { return output.outKey === 'relation_identification'; })[0];
+    var entity = outputs.filter(function (output) { return output.outKey === 'entity_recognition'; })[0];
+    if (!relation || !entity) return outputs;
+    var result = data.settleUnit({
+      outKeys: outputs.map(function (output) { return output.outKey; }),
+      annotator: unit.annotator, reviewer: unit.reviewer.answers, arbitration: unit.arbitration, pool: unit.pool,
+      items: outputs.reduce(function (all, output) {
+        return all.concat(disputeItems(output.outKey, unit, output.myAnswer).map(function (key) { return { outKey: output.outKey, key: key }; }));
+      }, []),
+    });
+    if (result.followsEntities) {
+      Object.assign(relation, { undecidable: true, modified: true, followsEntities: true, deciders: entity.deciders, reasons: entity.reasons });
+      return outputs;
+    }
+    var mine = relation.myAnswer.map(function (triple) { return data.itemMergeKey('relation_identification', triple); });
+    relation.finalizedAnswer = result.answers.relation_identification;
+    relation.leftOut = result.leftOut.filter(function (triple) {
+      return mine.indexOf(data.itemMergeKey('relation_identification', triple)) !== -1;
+    });
+    if (relation.leftOut.length) relation.modified = true;
+    return outputs;
+  }
+
   function storedUnits(taskId, identity) {
     return data.getDryRunFeedback(taskId, 'dry_run', identity).map(function (row) {
       var reviews = data.readReviewerSubmissions(taskId, 'dry_run', row.sampleId, identity);
@@ -129,6 +155,7 @@
     (demoUnits || storedUnits(profile.id, identity)).forEach(function (unit) {
       var outputs = profile.outputTypes.map(function (outKey) { return describeOutput(outKey, unit); });
       if (outputs.indexOf(null) >= 0) return;
+      applyLeftRelations(outputs, unit);
       var key = unit.cycle + ':' + unit.round;
       var group = rounds[key] = rounds[key] || { cycle: unit.cycle, round: unit.round, modified: 0, rows: [] };
       var ids = trialRounds.filter(function (entry) {
@@ -227,6 +254,31 @@
     ];
   }
 
+  /* 關係跟著實體離開（04-01-S172 的 (2)），與跟著變成「無法判定」。 */
+  function relationUnits(ids) {
+    var entities = [
+      { text: '左心耳', type: 'BODY', start: 1, end: 4 }, { text: '心房', type: 'BODY', start: 7, end: 9 }, { text: '淤滯', type: 'DISE', start: 42, end: 44 },
+    ];
+    function relation(verb, object) {
+      return { subj: '左心耳 (1,4)', rel: verb, obj: object.text + ' (' + object.start + ',' + object.end + ')', relType: null,
+        subjStart: 1, subjEnd: 4, objStart: object.start, objEnd: object.end };
+    }
+    var triples = [relation('位於', entities[1]), relation('產生', entities[2])];
+    var key = data.itemMergeKey('entity_recognition', entities[1]);
+    function unit(sampleId, reviewed, decision, arbitration) {
+      return {
+        sampleId: sampleId, cycle: 1, round: 1, pool: {}, arbitration: arbitration,
+        annotator: { previewState: {}, previewEntities: entities, previewTriples: triples },
+        reviewer: { reviewerId: 'reviewer_li', answers: { previewState: {}, previewEntities: reviewed, previewTriples: triples,
+          decisions: { entity_recognition: decision, relation_identification: 'approve' }, reasons: {} } },
+      };
+    }
+    return [
+      unit(ids[0], [entities[0], entities[2]], 'modify', ruled('entity_recognition', key, 'reviewer_chen', 'adopt_b', null, '')),
+      unit(ids[1], entities, 'bypass', ruled('entity_recognition', 'entity_recognition', 'reviewer_chen', 'adopt_b', null, '看不出範圍。')),
+    ];
+  }
+
   function manyUnits(ids) {
     return ids.map(function (id, i) {
       return i % 9 === 4
@@ -240,13 +292,18 @@
   function applyDemo(taskId, runType) {
     var detail = global.LabelSuiteTaskDetailData.profiles[taskId];
     var entry = global.LabelSuiteTaskListData.tasks.filter(function (task) { return task.id === taskId; })[0];
-    if (!detail || !entry || ['people', 'many', 'retake', 'retake_done', 'rejoined'].indexOf(demo) < 0) return;
+    if (!detail || !entry || ['people', 'many', 'retake', 'retake_done', 'rejoined', 'relation'].indexOf(demo) < 0) return;
     var ids = detail.datasetRecords.map(data.getRecordId);
     if (ids.length < 5) return;
     var official = runType === 'official_run';
     entry.outputTypes = ['single_label'];
     entry.status = official ? 'official_run_in_progress' : 'waiting_iaa_confirmation';
     if (demo === 'rejoined') { demoUnits = []; return; }
+    if (demo === 'relation') {
+      entry.outputTypes = ['entity_recognition', 'relation_identification'];
+      demoUnits = relationUnits(ids);
+      return;
+    }
     if (demo === 'people') {
       entry.outputTypes = ['single_label', 'free_text', 'entity_recognition'];
       demoUnits = peopleUnits(ids);
