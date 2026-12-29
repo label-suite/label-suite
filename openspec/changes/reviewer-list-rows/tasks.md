@@ -76,7 +76,7 @@
 
 ## 8. E2E 與畫面
 
-- [ ] 8.1 新增 `e2e/annotation/annotation-review-list.spec.ts`，資料由 `e2e/shared/task_db.py`、`annotation-work.ts` 準備：`[04-01-S131]`、`[04-01-S199]`、`[04-01-S204]`、`[04-01-S217]`（兩種、兩種語言，之後他送出自己的標記，那一列就照常）、`[04-01-S238]`（還沒讀完時看那一列，讀完之後換上）、從工作區回來仍在同一個篩選與頁次、比對清單與工作區左欄的列。驗證：以自己的埠、`--repeat-each=3`；`pnpm --filter e2e test:static`（等 7.1） [@frontend-developer]
+- [x] 8.1 新增 `e2e/annotation/annotation-review-list.spec.ts`，資料由 `e2e/shared/task_db.py`、`annotation-work.ts` 準備：`[04-01-S131]`、`[04-01-S199]`、`[04-01-S204]`、`[04-01-S217]`（兩種、兩種語言，之後他送出自己的標記，那一列就照常）、`[04-01-S238]`（還沒讀完時看那一列，讀完之後換上）、從工作區回來仍在同一個篩選與頁次、比對清單與工作區左欄的列。驗證：以自己的埠、`--repeat-each=3`；`pnpm --filter e2e test:static`（等 7.1） [@frontend-developer]
 - [ ] 8.2 新增 `e2e/annotation/annotation-review-list-layout.spec.ts`：「九欄在桌面放得下」1440、1024、768、375，中文與英文，淺色與深色，含同名、已刪除、長的姓名、兩種維度的統計、三種狀態、實體與關係、補讀中與停用的列；量每一欄的寬度照 ui §九欄，狀態與原因沒有一行只剩一個字，很長的關係名稱也不讓「×N」自成一行，英文較長的動作徽章最多兩行，補讀中的列高和一般的列相差不到 16px。驗證：同 8.1（等 8.1） [@frontend-developer]
 - [ ] 8.3 校正 `style-map.json` 的前端網址、步驟與 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/reviewer-list-rows/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；其餘照 ui §版面與控制項對照 逐條看。驗證：結束碼 0，回報輸出（等 8.2） [@frontend-developer]
 
