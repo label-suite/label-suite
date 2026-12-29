@@ -168,7 +168,7 @@ body（`ReviewArbitrationRequest`），最多 5 MiB：
 | `items[].value`                 | `DisputeSideData`                 | 是       | 定案值；`pending`、`excluded` 是 `null`                                                  |
 | `items[].by`                    | `"arbiter"` \| `"exception_pool"` | 否       | 依據；#1259 加 `project_leader`                                                          |
 
-沒有裁定的理由與裁定的人；人在定稿後的責任鏈裡。
+沒有裁定的理由與裁定的人；人在定稿後的責任鏈裡。`items[].value.relationUses` 在這裡一律是空的：已經沒有東西要預覽。
 
 `finalCard` 多：
 
