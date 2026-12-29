@@ -39,7 +39,7 @@ change `annotation-arbitration`（issue #1350）的畫面設計：仲裁版面�
 | 別人先裁定、審核剛改過       | `T010`，`run_type=official_run&reviewer_id=reviewer_chen`，`sim_state` 是 `ruled_meanwhile`、`finalized_meanwhile`、`review_changed` 或 `review_approved`            | 每一項選好，按「送出仲裁」                                            |
 | 定稿卡的定稿依據與不列入的列 | 和第一列相同                                                                                                                                                         | 兩項都選 B，按「送出仲裁」                                            |
 
-原型沒有畫 N1（別的審核員看逐項的結果）：`reviewer_id=reviewer_lin&sim_state=ruled_waiting` 只有說明與標記員原答案。逐項的樣子照「只能看的卡」。
+原型沒有畫 N1（別的審核員看逐項的結果）：`reviewer_id=reviewer_lin&sim_state=ruled_waiting` 只有說明與標記員原答案。逐項用同一個 `RuledRows`。
 
 ## 頁面與路由
 
@@ -72,13 +72,13 @@ ReviewUnit                       改 RV/review-unit.tsx
 ├─ ReviewStatusTrack             review-status-track.md：沿用 RV/review-status-track.tsx；仲裁、例外兩條路已經畫好
 ├─ ArbitrationCard               card.md：沿用 UI/card.tsx；新建，放 RV/arbitration/arbitration-card.tsx
 │  ├─ ReasonAudienceNote         設計系統無；新建，放 RL/reason-audience-note.tsx（試標那一行，一張卡一次）
-│  ├─ ResultRows                 沿用 RV/result-rows.tsx 的 `AnswerRows`（標記員答案的摘要）
+│  ├─ AnswerRows                 改 RV/result-rows.tsx：加一個上下排的樣子（標記員答案的摘要）
 │  ├─ RulingItem × n             設計系統無；新建，放 RL/ruling-item.tsx
 │  │  ├─ 三個選項                button.md：沿用 UI/button.tsx（原型 `.mini-btn` → `neutral-outline`、`xs`；選中 `.mini-btn-active-approve` → `success-soft`）
 │  │  └─ 理由                    input.md：沿用 UI/textarea.tsx；新建，放 RL/ruling-reason.tsx（500 字的提示同審核理由）
 │  └─ LeavingRelations           設計系統無；新建，放 RL/leaving-relations.tsx（哪些關係會一起不列入）
 ├─ RuledCard                     card.md：沿用 UI/card.tsx；新建，放 RV/arbitration/ruled-card.tsx（只能看）
-│  └─ RuledRows                  沿用 RV/result-rows.tsx；新建，放 RL/ruled-rows.tsx（逐項的結果）
+│  └─ RuledRows                  設計系統無；新建，放 RL/ruled-rows.tsx（逐項的結果；三種看的人都用這一個）
 ├─ SubmittedReviewCard           改 RV/submitted-review-card.tsx：有票時換成說明，下面放 RuledRows
 ├─ FinalCard                     改 RV/final-card.tsx：最終結果改讀平台的，加「定稿依據」
 │  └─ ConflictChain × n          改 RV/conflict-chain.tsx：仲裁、例外的段；一起不列入的關係各一列
@@ -97,6 +97,11 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 ```
 
 `RL/` 放 `components/`：同樣的裁定列 #1259 在任務詳情也要用，兩個 feature（F5）。答案的文字由呼叫的人傳進去，`RL/` 不讀工作區的東西。
+
+兩處照維護者看過的原型，不用現有的小標在左的樣子（主 session 2026-12-30 依維護者的授權裁定，維護者可覆核）：
+
+- **標記內容（唯讀）**：小標自己一行，答案在下面。`ResultRows` 加一個可省略的 `stacked`，由 `AnswerRows` 傳下去，只換排法與小標的字重、字色（600、`--color-ink`）；內容仍是同一份，定稿卡與自己送出的卡不變
+- **`RuledRows`**：一項一塊，上方 1px `--color-border`，內距 10px 0，`--text-label`。只能看的卡、原審核員的卡與別的審核員（N1）都用它
 
 | 不是元件的檔案                                                                        | 做什麼                                                                                                                     |
 | :------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------- |
@@ -218,7 +223,7 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 
 - 對照檔：`style-map.json`，12 個畫面（6 種狀態，1470 與 390 各一）
 - 前端以網址直接開，每一種狀態一個單位，網址裡的代號執行前換成自己造的那一筆：`OPEN_*` 是正式標記、爭議中、兩個實體爭議，審核員各刪掉一個而且寫了理由，第一項選 B 會讓一筆關係不列入；`TRIAL_*` 是試標的爭議中；`CLASH_*` 是兩個爭議項、第一項選 A 而第二項選 B 就重疊；`RULED_*` 有一項已定案、有一項等專案負責人，以仲裁者登入；`OWN_*` 同樣的單位，以送出審核的人登入；`SETTLED_*` 是仲裁後定稿、有關係不列入
-- 前端還沒有的元素先定名稱，沿用原型的 `data-testid`：`ws-arbitration-card`、`ws-arbitration-item`、`ws-arbitration-reviewer-reason`、`ws-arbitration-reason`、`ws-arbitration-choose-a`、`-b`、`-reject`、`ws-arbitration-reason-visible`、`ws-ruling-conflict`、`ws-relations-leaving`、`ws-arbitration-submit`、`ws-arbitration-ruled-note`、`ws-arbitration-finalized`、`ws-arbitration-awaiting`、`ws-review-frozen-by-vote`、`ws-finalized-basis`、`ws-finalized-left-relation`。原型沒有名稱的四個由這裡新定：`ws-arbitration-note`、`ws-arbitration-agreed-title`、`ws-arbitration-agreed-line`、`ws-arbitration-item-name`
+- 前端還沒有的元素先定名稱，沿用原型的 `data-testid`：`ws-arbitration-card`、`ws-arbitration-item`、`ws-arbitration-reviewer-reason`、`ws-arbitration-reason`、`ws-arbitration-choose-a`、`-b`、`-reject`、`ws-arbitration-reason-visible`、`ws-ruling-conflict`、`ws-relations-leaving`、`ws-arbitration-submit`、`ws-arbitration-ruled-note`、`ws-arbitration-finalized`、`ws-arbitration-awaiting`、`ws-review-frozen-by-vote`、`ws-finalized-basis`、`ws-finalized-left-relation`。原型沒有名稱的三個由這裡新定：`ws-arbitration-note`、`ws-arbitration-agreed`（裡面的小標與內容是既有的 `ws-result-label`、`ws-result-value`）、`ws-arbitration-item-name`
 
 ### 已核可例外
 
@@ -266,9 +271,4 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 
 ## 待決問題
 
-量原型時看到、還沒有依據的差異，不當成例外；`style-map.json` 先照原型的值比：
-
-1. **標記內容的摘要**：[§元件樹](#元件樹)寫沿用 `AnswerRows`，原型不是那個樣子。`AnswerRows` 是小標在左 112px、700、`--color-ink-muted`，內容在右；原型是小標自己一行、600、`--color-ink`，內容在下面。照原型，還是用全站那一種
-2. **逐項的結果**：同一節寫 `RuledRows` 沿用 `RV/result-rows.tsx`，但它放在 `RL/`（`frontend/src/components/`），不能匯入 feature 的檔案；樣子也不同，原型一項一塊、上方有分隔線、內距 10px 0。建議自己寫一個，照原型
-
-N4 到 N6 由 #1517 給維護者看。
+沒有。N4 到 N6 由 #1517 給維護者看。

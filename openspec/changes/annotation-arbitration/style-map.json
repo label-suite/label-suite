@@ -49,12 +49,12 @@
         {
           "name": "標記內容的標題",
           "prototype": "[data-testid=ws-arbitration-card] >> div:text-is(\"標記內容（唯讀）\")",
-          "frontend": "[data-testid=ws-arbitration-agreed-title]"
+          "frontend": "[data-testid=ws-arbitration-agreed] >> [data-testid=ws-result-label]"
         },
         {
           "name": "標記內容的一行",
           "prototype": "[data-testid=ws-arbitration-card] >> div:text-is(\"標記內容（唯讀）\") + div",
-          "frontend": "[data-testid=ws-arbitration-agreed-line] >> nth=0"
+          "frontend": "[data-testid=ws-arbitration-agreed] >> [data-testid=ws-result-value] >> nth=0"
         },
         {
           "name": "一個爭議項",
@@ -382,12 +382,12 @@
         {
           "name": "標記內容的標題（手機）",
           "prototype": "[data-testid=ws-arbitration-card] >> div:text-is(\"標記內容（唯讀）\")",
-          "frontend": "[data-testid=ws-arbitration-agreed-title]"
+          "frontend": "[data-testid=ws-arbitration-agreed] >> [data-testid=ws-result-label]"
         },
         {
           "name": "標記內容的一行（手機）",
           "prototype": "[data-testid=ws-arbitration-card] >> div:text-is(\"標記內容（唯讀）\") + div",
-          "frontend": "[data-testid=ws-arbitration-agreed-line] >> nth=0"
+          "frontend": "[data-testid=ws-arbitration-agreed] >> [data-testid=ws-result-value] >> nth=0"
         },
         {
           "name": "一個爭議項（手機）",
