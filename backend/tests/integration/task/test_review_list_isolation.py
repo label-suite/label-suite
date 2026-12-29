@@ -23,9 +23,10 @@ from tests.support.annotation_world import World, annotation_world, by_split, wo
 from tests.support.browser import Browser
 from tests.support.leak_scan import found_in, marked_file, reviewers_of, said, secrets_of
 from tests.support.review_list import ITEM, UNITS, ZONE, another, ask, own_floor, stored
-from tests.support.review_units import add_review_draft, review_unit
+from tests.support.review_sending import really_review
+from tests.support.review_units import add_review_draft
 from tests.support.review_workspace import Reviewer, rename
-from tests.support.review_world import set_up_review, units_of_run
+from tests.support.review_world import set_up_review, units_of_run, without_now
 from tests.support.task_list import set_task_cell, sign_in
 
 pytestmark = pytest.mark.integration
@@ -64,7 +65,7 @@ async def _told(world: World, names: Mapping[str, str]) -> Told:
             text = text.replace(value, "-")
         for value, name in names.items():
             text = text.replace(value, name)
-        told[f"{operation} {how}"] = text
+        told[f"{operation} {how}"] = without_now(text)
 
     for how in _questions(TYPED + NOT_THERE):
         await keep(UNITS, **how)
@@ -191,7 +192,7 @@ async def _marked(client: httpx.AsyncClient, db: AsyncSession) -> tuple[Reviewer
     await jia.owes(owed, "saved")
     await add_review_draft(db, mine, jia.member, mark="CANARY-OWN-REASON")
     await add_review_draft(db, theirs, other, mark="CANARY-REASON")
-    await review_unit(db, settled, jia.member, settled=True)
+    await really_review(jia.floor, settled, jia.member, settled=True)
     lonely, _ = await another(
         floor, third, "CANARY-ELSEWHERE", other, outputs=_answer("neutral", "x")
     )
@@ -273,7 +274,7 @@ async def test_an_annotator_gets_nothing_of_a_reviewers_list(
     await floor.write(slot, action="draft")
     outputs = _answer("negative", "somebody's answer")
     others, _ = await another(floor, slot, "李雅婷", jia.member, outputs=outputs)
-    await review_unit(db, others, jia.member, settled=True)
+    await really_review(jia.floor, others, jia.member, settled=True)
     item = await floor.item_of(slot)
 
     refused = [

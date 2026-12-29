@@ -4,8 +4,10 @@ The tests of the volumes pass when no statement goes over their bound, so a stat
 out passes as well: the search of a reviewer's list begins with ``WITH`` and once was.
 """
 
+import uuid
+
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import Integer, func, insert, literal, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationAssignment
@@ -57,6 +59,27 @@ async def test_a_kind_of_statement_nobody_thought_of_fails(migrated_engine: Asyn
         with pytest.raises(AssertionError, match="nobody looks at: VALUES"):
             with asked_of(migrated_engine.sync_engine):
                 await conn.exec_driver_sql("VALUES (1)")
+
+
+async def test_rows_that_are_selected_and_added_are_looked_for(
+    account_db: AsyncSession, migrated_engine: AsyncEngine
+) -> None:
+    """What is collected is the selection: asked again, it adds nothing."""
+    slot, unit = TaskAnnotationAssignment, AnnotationReviewUnit
+    columns = ["assignment_id", "task_id", "run_id", "dataset_item_id", "review_version"]
+    own = select(
+        slot.id, slot.task_id, slot.task_run_id, slot.dataset_item_id, literal(0, Integer())
+    ).where(slot.id == uuid.uuid4())
+
+    with asked_of(migrated_engine.sync_engine) as asked:
+        added = insert(unit).from_select(columns, own).returning(unit.assignment_id)
+        assert (await account_db.scalars(added)).all() == []
+
+    [(statement, values)] = asked
+    assert statement.startswith("SELECT")
+    assert "RETURNING" not in statement
+    async with migrated_engine.connect() as conn:
+        assert (await conn.exec_driver_sql(statement, values)).all() == []
 
 
 async def test_what_reads_and_what_changes_rows_is_collected(

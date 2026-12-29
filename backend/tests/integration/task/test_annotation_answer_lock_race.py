@@ -4,12 +4,12 @@ Covers "和送出審核同時發生時只有一種結果" of the spec annotation
 
 Every pair is two real connections on both databases, in both orders: the first one is stopped with
 its locks taken and its writes sent, and the second one is seen to wait before the first goes on.
-Nothing sleeps, and whatever takes too long is a deadlock. The review is that of
-``tests/support/review_units.py``, which locks through ``lock_for_review``; #1229 puts the real one
-in its place.
+Nothing sleeps, and whatever takes too long is a deadlock. Both go through their real routes. The
+reviewer's side of the same pair is in ``test_review_submission_race.py``.
 """
 
 import uuid
+from collections.abc import Coroutine
 from typing import Any
 
 import httpx
@@ -24,8 +24,10 @@ from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import ACTIONS, Action, label
 from tests.support.history import add_person, add_slot_on
 from tests.support.overlap import in_order, overlapping
-from tests.support.review_floor import Annotator, Floor, add_floor
-from tests.support.review_units import give_unit, seen_answer, send_review
+from tests.support.review_floor import Annotator, Floor, add_floor, put_on_roster
+from tests.support.review_sending import Sender, sender
+from tests.support.review_units import give_unit, seen_answer
+from tests.support.review_workspace import Reviewer, review_body
 from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
@@ -40,6 +42,9 @@ REVIEW_BEGINS = "UPDATE task SET"
 waits with it, because it is a write."""
 
 
+DISPUTE = {"single_label": {"decision": "bypass"}}
+
+
 @pytest.fixture
 def engine(app: FastAPI, client: httpx.AsyncClient) -> AsyncEngine:
     """Return the engine the app serves its requests with, once ``client`` has started it."""
@@ -47,12 +52,20 @@ def engine(app: FastAPI, client: httpx.AsyncClient) -> AsyncEngine:
     return found
 
 
-async def _submitted(floor: Floor) -> tuple[uuid.UUID, str]:
-    """Submit the first slot, for the first reviewer; return it and what he sees of it."""
+async def _submitted(
+    client: httpx.AsyncClient, floor: Floor, *, settled: bool = False
+) -> tuple[uuid.UUID, str, Coroutine[Any, Any, httpx.Response]]:
+    """Submit the first slot, for the first reviewer.
+
+    Returns:
+        The slot, the mark of the answer he saw, and the request that sends his review of it.
+    """
     slot = floor.slots[0]
     await floor.submit(0)
-    await give_unit(floor.db, slot, floor.reviewers[0])
-    return slot, await seen_answer(floor.db, slot)
+    jia = await sender(client, floor, floor.reviewers[0])
+    await give_unit(floor.db, slot, jia.who.member)
+    body = await jia.body(slot, {} if settled else DISPUTE)
+    return slot, await seen_answer(floor.db, slot), jia.send_body(slot, body)
 
 
 async def _reviews(db: AsyncSession, slot: uuid.UUID) -> tuple[int, bool, int]:
@@ -84,19 +97,19 @@ async def test_a_review_that_is_first_locks_the_answer_it_saw(
     settled: bool,
     action: Action,
 ) -> None:
-    """Scenario: 審核先完成."""
-    floor = await add_floor(client, account_db, kind=kind)
-    slot, seen = await _submitted(floor)
+    """Scenario: 審核先完成. Another item is left, so that the round does not end with it."""
+    floor = await add_floor(client, account_db, kind=kind, slots=2)
+    slot, seen, send = await _submitted(client, floor, settled=settled)
 
     sent, refused = await overlapping(
         engine,
-        send_review(engine, slot, floor.reviewers[0], seen, settled=settled),
+        send,
         await floor.sending(slot, label("neutral"), action=action),
         stop_before=REVIEWED,
         then_at=ANNOTATOR_BEGINS,
     )
 
-    assert sent
+    ok_data(sent)
     is_final = settled and kind == "official_run"
     assert_status(refused, 409, "ANNOTATION_FINALIZED" if is_final else "ANNOTATION_IN_REVIEW")
     assert (await floor.answer(slot))["outputs"] == [label()]
@@ -109,31 +122,30 @@ async def test_an_answer_that_is_first_is_not_reviewed_unseen(
 ) -> None:
     """Scenario: 標記員先完成."""
     floor = await add_floor(client, account_db)
-    slot, seen = await _submitted(floor)
+    slot, _, send = await _submitted(client, floor)
 
     changed, sent = await overlapping(
         engine,
         await floor.sending(slot, label("neutral")),
-        send_review(engine, slot, floor.reviewers[0], seen),
+        send,
         stop_before=ANSWERED,
         then_at=REVIEW_BEGINS,
     )
 
     assert changed.status_code == 200, changed.text
-    assert not sent
+    assert_status(sent, 409, "REVIEW_ANSWER_CHANGED")
     answer = await floor.answer(slot)
     assert (answer["outputs"], answer["lock"]) == ([label("neutral")], None)
     assert await _reviews(account_db, slot) == (0, False, 0)
 
 
-async def _his_own(floor: Floor) -> tuple[uuid.UUID, str, uuid.UUID]:
-    """Return a submitted slot whose annotator reviews it as well, with that membership."""
-    slot = floor.slots[0]
-    await floor.submit(0)
-    user_id = await floor.user_of(floor.annotators[0].member)
+async def _his_own(floor: Floor) -> Sender:
+    """Make the annotator of the first slot a reviewer of the task as well."""
+    who = floor.annotators[0]
+    user_id = await floor.user_of(who.member)
     own = await add_person(floor.db, floor.ready.id, "reviewer", user_id=user_id)
-    await give_unit(floor.db, slot, own.membership_id)
-    return slot, await seen_answer(floor.db, slot), own.membership_id
+    await put_on_roster(floor, own.membership_id)
+    return Sender(Reviewer(floor, who.browser, own.membership_id, user_id))
 
 
 async def test_who_reviews_his_own_answer_does_not_wait_for_himself(
@@ -141,17 +153,20 @@ async def test_who_reviews_his_own_answer_does_not_wait_for_himself(
 ) -> None:
     """Scenario: 自己審自己標的那一筆, the review first."""
     floor = await add_floor(client, account_db)
-    slot, seen, own = await _his_own(floor)
+    slot = floor.slots[0]
+    await floor.submit(0)
+    own = await _his_own(floor)
+    await give_unit(account_db, slot, own.who.member)
 
     sent, refused = await overlapping(
         engine,
-        send_review(engine, slot, own, seen),
+        own.send_body(slot, await own.body(slot, DISPUTE)),
         await floor.sending(slot, label("neutral")),
         stop_before=REVIEWED,
         then_at=ANNOTATOR_BEGINS,
     )
 
-    assert sent
+    ok_data(sent)
     assert_status(refused, 409, "ANNOTATION_IN_REVIEW")
     assert await _reviews(account_db, slot) == (1, False, 1)
     assert (await floor.answer(slot))["outputs"] == [label()]
@@ -163,23 +178,25 @@ async def test_who_changes_the_answer_he_reviews_does_not_wait_for_himself(
     """Scenario: 自己審自己標的那一筆, the answer first.
 
     An active reviewer may not change what he submitted, so the write that is first is the first
-    submission. There is no unit yet when he looks, and nothing of the other window stands.
+    submission. Until it stands the item is still his to annotate, which the other window is told
+    without waiting; on SQLite it comes afterwards, with a mark no answer has.
     """
     floor = await add_floor(client, account_db)
     [slot] = floor.slots
-    user_id = await floor.user_of(floor.annotators[0].member)
-    own = await add_person(account_db, floor.ready.id, "reviewer", user_id=user_id)
+    own = await _his_own(floor)
 
-    submitted, sent = await overlapping(
+    submitted, sent = await in_order(
         engine,
         await floor.sending(slot, label()),
-        send_review(engine, slot, own.membership_id, "0" * 64),
+        own.send_body(slot, review_body()),
         stop_before=ANSWERED,
-        then_at=REVIEW_BEGINS,
+        waits=False,
     )
 
     ok_data(submitted)
-    assert not sent
+    assert sent.status_code == 409, sent.text
+    if engine.dialect.name != "sqlite":
+        assert_status(sent, 409, "REVIEW_OWN_ITEM_PENDING")
     assert await _reviews(account_db, slot) == (0, False, 0)
 
 
@@ -192,7 +209,7 @@ async def test_nobody_else_waits_for_a_review(
     time; there they come after it.
     """
     floor = await add_floor(client, account_db, slots=3, annotators=2)
-    slot, seen = await _submitted(floor)
+    slot, _, send = await _submitted(client, floor)
     same_item = await _slot_of(floor, slot, floor.annotators[1])
     own_item = floor.slots[2]
     assert floor.holders[own_item] == floor.holders[slot]
@@ -202,13 +219,13 @@ async def test_nobody_else_waits_for_a_review(
 
     sent, answers = await in_order(
         engine,
-        send_review(engine, slot, floor.reviewers[0], seen),
+        send,
         others(),
         stop_before=REVIEWED,
         waits=False,
     )
 
-    assert sent
+    ok_data(sent)
     assert [each.status_code for each in answers] == [200, 200]
 
 

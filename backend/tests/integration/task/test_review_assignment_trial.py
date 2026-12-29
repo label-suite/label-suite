@@ -3,10 +3,8 @@
 Spec review-assignment "試標同一筆交給同一位審核員".
 
 One reviewer sees what all annotators made of an item, so work is counted and handed out by the
-item. The reviews somebody already sent are prepared (#1229).
+item.
 """
-
-from datetime import timedelta
 
 import httpx
 import pytest
@@ -15,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.support.annotation_list import ok_data
 from tests.support.history import add_slot_on
 from tests.support.review_floor import Floor, add_floor
-from tests.support.review_units import REVIEWED_AT, give_unit, review_unit
+from tests.support.review_sending import really_review
+from tests.support.review_units import give_unit
 
 pytestmark = pytest.mark.integration
 
@@ -40,7 +39,7 @@ async def test_one_item_of_a_trial_goes_to_one_reviewer(
     await _share(floor)
     await floor.submit(0)
     assert await floor.given(floor.slots[0]) == [YI]
-    await review_unit(account_db, floor.prepared[0], floor.reviewers[JIA], settled=True)
+    await really_review(floor, floor.prepared[0], floor.reviewers[JIA], settled=True)
 
     await floor.submit(1)
 
@@ -68,8 +67,7 @@ async def test_an_item_stays_with_its_reviewer_as_long_as_it_can(
     for number, who in enumerate((YI, JIA)):
         ok_data(await floor.write(floor.slots[number]))
         if who in sent:
-            hours = REVIEWED_AT + timedelta(hours=number)
-            await review_unit(account_db, floor.slots[number], members[who], settled=True, at=hours)
+            await really_review(floor, floor.slots[number], members[who], settled=True)
         else:
             await give_unit(account_db, floor.slots[number], members[who])
     for who in gone:

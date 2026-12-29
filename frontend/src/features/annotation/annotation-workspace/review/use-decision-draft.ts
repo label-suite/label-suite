@@ -23,6 +23,8 @@ import {
   draftFailed,
   draftRefused,
   draftSaved,
+  getReview,
+  isSendingReview,
 } from "./unsaved-reviews";
 
 /** What a save that was not taken says. */
@@ -117,9 +119,11 @@ export function useDecisionDraft({ scope, tabId, key, outcomes }: DecisionDraftO
         draftSaved(of, sent, revision);
         return;
       }
+      // Once the review went out, its own answer says what becomes of the unit.
+      const isMoot = isSendingReview(of) || getReview(of)?.sent !== sent;
       settle(of, sent, refusal);
       const now = page.current;
-      if (now === null) return;
+      if (now === null || (isMoot && (refusal === "taken" || refusal === "gone"))) return;
       if (refusal === "owed") now.outcomes.owed();
       else if (refusal === "denied") now.outcomes.denied();
       else if (refusal === "taken") now.outcomes.taken(of);

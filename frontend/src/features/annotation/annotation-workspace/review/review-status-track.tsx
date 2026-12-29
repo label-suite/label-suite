@@ -3,14 +3,10 @@ import { useTranslation } from "react-i18next";
 import type { ReviewWorkspaceUnitContentDataState } from "@/api/generated/label-suite.schemas";
 import { cn } from "@/lib/utils";
 
+import { knownRoute, type ReviewRoute } from "./review-route";
+
 /** How far a unit is. */
 export type UnitState = ReviewWorkspaceUnitContentDataState;
-
-/**
- * Which way a unit went: approved, or through a dispute that arbitration or the
- * exception pool ends.
- */
-export type ReviewRoute = "approved" | "arbitration" | "exception";
 
 /** Props of {@link ReviewStatusTrack}. */
 export interface ReviewStatusTrackProps {
@@ -133,10 +129,13 @@ function TrackFork({ lines, className }: TrackForkProps) {
  * line of steps. What is walked is told by words and thickness besides the
  * colour. A branch is read after the node its road begins at.
  */
-export function ReviewStatusTrack({ state, route }: ReviewStatusTrackProps) {
+export function ReviewStatusTrack({ state, route: said }: ReviewStatusTrackProps) {
   const { t } = useTranslation("annotationWorkspace");
-  const isApproved = route === "approved";
+  const route = knownRoute(said);
+  const isApproved = route === "direct";
   const isDisputed = route !== null && !isApproved;
+  // Its line was walked, but nobody arbitrated.
+  const isArbitrated = isDisputed && route !== "revised";
   const isOver = state === "finalized";
   const lookOf = (node: UnitState, isPast: boolean): NodeLook => {
     if (node === state) return "current";
@@ -177,7 +176,7 @@ export function ReviewStatusTrack({ state, route }: ReviewStatusTrackProps) {
         />
         <TrackRail isWalked={isDisputed && isOver} className="col-start-5 row-start-2" />
         <TrackBranch
-          isWalked={isDisputed && isOver}
+          isWalked={isArbitrated && isOver}
           className="col-start-5 row-start-2 justify-self-center"
         >
           {t("review.track.arbitrated")}

@@ -24,6 +24,7 @@ from app.modules.task.models import (
     Task,
     TaskAnnotationAssignment,
     TaskMembership,
+    TaskReviewerRosterMember,
 )
 from app.modules.task.work_states import RunType
 from tests.support.annotation_list import member_of, ok_data
@@ -43,7 +44,7 @@ from tests.support.task_members import (
 )
 from tests.support.trial_rounds import add_official_run, add_trial_round
 
-__all__ = ["Annotator", "Floor", "add_floor", "pile_up"]
+__all__ = ["Annotator", "Floor", "add_floor", "pile_up", "put_on_roster"]
 
 
 @dataclass(frozen=True)
@@ -289,6 +290,15 @@ async def add_floor(
         prepared,
         dict(zip(run.slots, held, strict=True)),
     )
+
+
+async def put_on_roster(floor: Floor, member: uuid.UUID) -> None:
+    """Put a reviewer who does not arbitrate at the end of the task's roster, and commit."""
+    row = TaskReviewerRosterMember(
+        task_id=floor.ready.id, reviewer_membership_id=member, can_arbitrate=False, sort_order=99
+    )
+    floor.db.add(row)
+    await floor.db.commit()
 
 
 async def pile_up(floor: Floor, count: int) -> None:

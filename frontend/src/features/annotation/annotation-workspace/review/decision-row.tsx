@@ -29,6 +29,10 @@ export interface DecisionRowProps {
   isNamed: boolean;
   /** The annotator will see the reason once the round is over, which is said under the field. */
   isDryRun: boolean;
+  /** The output type's key, by which the page finds its decisions. */
+  outputKey: string;
+  /** It can only be read: the review is on its way. */
+  readOnly?: boolean;
   /** What is decided. */
   made: OutputDecision;
   /** One of the three was pressed. */
@@ -51,6 +55,8 @@ interface DecisionButtonProps {
   decision: Decision;
   /** It is what is decided. */
   isChosen: boolean;
+  /** It cannot be pressed now. */
+  isOff: boolean;
   /** Pressed. */
   onPress: () => void;
 }
@@ -61,7 +67,7 @@ interface DecisionButtonProps {
  * higher: together they are never smaller than the labels of a small answer
  * (spec 04-02 §三向決策).
  */
-function DecisionButton({ decision, isChosen, onPress }: DecisionButtonProps) {
+function DecisionButton({ decision, isChosen, isOff, onPress }: DecisionButtonProps) {
   const { t } = useTranslation("common");
   const { icon: Icon, chosen, testId } = LOOKS[decision];
   return (
@@ -70,6 +76,7 @@ function DecisionButton({ decision, isChosen, onPress }: DecisionButtonProps) {
       variant={isChosen ? chosen : "neutral-outline"}
       data-testid={testId}
       aria-pressed={isChosen}
+      aria-disabled={isOff}
       onClick={onPress}
       className={cn(
         "h-auto min-h-11 min-w-0 flex-1 basis-0 px-3 whitespace-normal has-[>svg]:px-3 @max-[420px]/decision:min-h-18 @max-[420px]/decision:min-w-min @max-[420px]/decision:flex-auto @max-[420px]/decision:flex-col @max-[420px]/decision:gap-1 @max-[270px]/decision:px-1.5 @max-[270px]/decision:has-[>svg]:px-1.5",
@@ -83,7 +90,7 @@ function DecisionButton({ decision, isChosen, onPress }: DecisionButtonProps) {
 }
 
 /** Props of {@link Reason}. */
-type ReasonProps = Pick<DecisionRowProps, "isDryRun" | "onReason" | "onReasonDone"> & {
+type ReasonProps = Pick<DecisionRowProps, "isDryRun" | "readOnly" | "onReason" | "onReasonDone"> & {
   /** What is written. */
   value: string;
 };
@@ -93,7 +100,7 @@ type ReasonProps = Pick<DecisionRowProps, "isDryRun" | "onReason" | "onReasonDon
  * moment the field is there. At the limit nothing more goes in, and that is
  * said, too.
  */
-function Reason({ value, isDryRun, onReason, onReasonDone }: ReasonProps) {
+function Reason({ value, isDryRun, readOnly, onReason, onReasonDone }: ReasonProps) {
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const limited = useLimitedText(value, onReason, REASON_MAX_LENGTH);
@@ -112,6 +119,7 @@ function Reason({ value, isDryRun, onReason, onReasonDone }: ReasonProps) {
         className="min-h-0"
         placeholder={t("review.reason.placeholder")}
         aria-describedby={isDryRun ? `${id}-visible` : undefined}
+        readOnly={readOnly}
         value={limited.shown}
         {...limited.handlers}
         onBlur={onReasonDone}
@@ -136,7 +144,7 @@ function Reason({ value, isDryRun, onReason, onReasonDone }: ReasonProps) {
  * the reason, for the two that take one. A second press takes a decision back.
  */
 export function DecisionRow(props: DecisionRowProps) {
-  const { name, isNamed, made, onDecide, ...reason } = props;
+  const { name, isNamed, outputKey, made, onDecide, ...reason } = props;
   const { t } = useTranslation("annotationWorkspace");
   return (
     <div className="@container/decision min-w-0">
@@ -152,6 +160,8 @@ export function DecisionRow(props: DecisionRowProps) {
       <div
         role="group"
         aria-label={t("review.decision.group", { name })}
+        data-review-part="decision"
+        data-outputs={outputKey}
         className="flex items-stretch gap-1.5"
       >
         {DECISIONS.map((decision) => (
@@ -159,6 +169,7 @@ export function DecisionRow(props: DecisionRowProps) {
             key={decision}
             decision={decision}
             isChosen={made.decision === decision}
+            isOff={props.readOnly === true}
             onPress={() => {
               onDecide(decision);
             }}

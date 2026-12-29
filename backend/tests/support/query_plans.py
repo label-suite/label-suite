@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 __all__ = [
     "LARGE",
     "Asked",
+    "asked_around_commit",
     "asked_of",
     "read_whole",
     "rows_visited",
@@ -45,8 +46,10 @@ _LOOKS_FOR_NONE = frozenset(
 )
 
 
-def _is_looking_for_rows(statement: str) -> bool:
-    """Whether a statement has a plan to look at; adding the rows it spells out has none.
+def _looking_for_rows(statement: str) -> str | None:
+    """Return the part of a statement that looks for rows; adding rows it spells out has none.
+
+    Of rows that are selected and added it is the selection, which can be asked again.
 
     Raises:
         AssertionError: It is of a kind nobody has thought of here. It must not vanish: a test
@@ -54,34 +57,65 @@ def _is_looking_for_rows(statement: str) -> bool:
     """
     words = statement.split()
     if words[0] in _LOOKS_FOR_ROWS:
-        return True
-    adds_rows = words[0] == "INSERT" and "SELECT" not in words
-    if adds_rows or words[0] in _LOOKS_FOR_NONE:
-        return False
+        return statement
+    if words[0] == "INSERT" and "SELECT" in words:
+        return statement[statement.index("SELECT") :].split("RETURNING")[0]
+    if words[0] == "INSERT" or words[0] in _LOOKS_FOR_NONE:
+        return None
     raise AssertionError(f"a kind of statement whose plan nobody looks at: {statement[:80]}")
 
 
 @contextmanager
 def asked_of(engine: Engine) -> Iterator[list[Asked]]:
-    """Collect every statement that looks for rows, to read or to change them, with its values.
+    """Collect whatever looks for rows, to read, change or copy them, with its values.
 
     Raises:
         AssertionError: At the end, when one was of an unknown kind.
     """
-    sent: list[Asked] = []
+    unknown: list[AssertionError] = []
     seen: list[Asked] = []
 
     def record(_conn: Any, _cursor: Any, statement: str, values: Any, *_: Any) -> None:
-        sent.append((statement, values))
-        if statement.split()[0] in _LOOKS_FOR_ROWS:
-            seen.append((statement, values))
+        try:
+            looking = _looking_for_rows(statement)
+        except AssertionError as error:
+            unknown.append(error)
+            return
+        if looking is not None:
+            seen.append((looking, values))
 
     event.listen(engine, "before_cursor_execute", record)
     try:
         yield seen
     finally:
         event.remove(engine, "before_cursor_execute", record)
-    assert seen == [each for each in sent if _is_looking_for_rows(each[0])]
+    if unknown:
+        raise unknown[0]
+
+
+@contextmanager
+def asked_around_commit(engine: Engine) -> Iterator[tuple[list[Asked], list[Asked]]]:
+    """Collect as ``asked_of`` does, in two lists that are filled at the end.
+
+    The first has what was asked up to the first commit that keeps a change, while its locks were
+    held, and the second whatever came after it.
+    """
+    before, after = list[Asked](), list[Asked]()
+    commits: list[int] = []
+    with asked_of(engine) as asked:
+
+        def commit(_conn: Any) -> None:
+            commits.append(len(asked))
+
+        event.listen(engine, "commit", commit)
+        try:
+            yield before, after
+        finally:
+            event.remove(engine, "commit", commit)
+    changes = [number for number, each in enumerate(asked) if each[0].startswith("UPDATE")]
+    [cut, *_] = [count for count in commits if changes and count > changes[0]]
+    before += asked[:cut]
+    after += asked[cut:]
 
 
 _NAMED = re.compile(rf"\b({'|'.join(sorted(LARGE))}) AS \"?(\w+)")
@@ -213,15 +247,16 @@ async def read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
     return found
 
 
-_BY_THE_RUN = re.compile(r"\((?:task_)?run_id=\?\)$")
+_BY_THE_RUN = re.compile(r"\((?:(?:task_)?run_id|task_id)=\?\)(?: LEFT-JOIN)?$")
+"""A search that is narrowed to a run or, which is as much, to a task and to nothing else."""
 
 
 def run_walked_per_row(conn: Connection, asked: Asked) -> set[str]:
     """Return the large tables of which SQLite would go through a whole run for each row.
 
-    It is a search by the run alone that is done again and again: in a correlated subquery, or in
-    a join behind another table. The plan calls that a ``SEARCH``, so ``whole_tables`` does not see
-    it, and SQLite does not count the rows.
+    It is a search by the run or the task alone that is done again and again: in a correlated
+    subquery, or in a join behind another table. The plan calls that a ``SEARCH``, so
+    ``whole_tables`` does not see it, and SQLite does not count the rows.
     """
     statement, values = asked
     named = {alias: table for table, alias in _NAMED.findall(statement)}

@@ -6,7 +6,7 @@
  * go of the other. A unit is read for each opening and is never drawn from the
  * cache: what is drawn is the snapshot in `unsaved-reviews.ts`.
  */
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import type { ApiResponse } from "@/api/mutator";
 import {
@@ -21,9 +21,16 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 
 import { guardedRead } from "../../guarded-read";
-import { frameKey, otherLanguageKey, queuePageKey, unitKey } from "../annotation-workspace-cache";
+import {
+  frameKey,
+  otherLanguageKey,
+  queuePageKey,
+  unitKey,
+  type WorkspaceScope,
+} from "../annotation-workspace-cache";
 import { READ_ON_MOUNT, keepingStandIn, type ReadOptions } from "../workspace-reads";
 import { PAGE_SIZE } from "../workspace-rules";
+import type { ReadAt } from "../submission/use-lead-time";
 import type { Read } from "../workspace-screen";
 
 /** The only role these reads take; the hook asks for nothing in another one. */
@@ -50,8 +57,22 @@ export interface ReviewFrameAnswer {
 export type ReviewFrameRead = Read<ReviewFrameAnswer>;
 /** One page's read. */
 export type UnitPageRead = Read<{ data: ReviewWorkspaceUnitDataPage }>;
+/** One unit as it was read, and when. */
+export interface UnitReading {
+  unit: ReviewWorkspaceUnitContentData;
+  /** The platform's time in the answer, from which the time he looks at it is counted. */
+  readAt: ReadAt;
+}
+
 /** A unit's read. */
-export type UnitRead = Read<ReviewWorkspaceUnitContentData>;
+export type UnitRead = Read<UnitReading>;
+
+/** The three reads. */
+export interface ReviewReads {
+  frame: ReviewFrameRead;
+  unit: UnitRead;
+  pages: readonly UnitPageRead[];
+}
 
 let answers = 0;
 
@@ -124,24 +145,32 @@ export function useUnitPageReads(
   });
 }
 
+/** Reads one unit. */
+export async function readUnit(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  unitId: string,
+  signal: AbortSignal,
+): Promise<UnitReading> {
+  const { data, meta } = await guardedRead(client, signal, (guarded) =>
+    getReviewWorkspaceUnit(
+      scope.taskId,
+      ROLE,
+      unitId,
+      { runType: scope.runType },
+      undefined,
+      guarded,
+    ),
+  );
+  return { unit: data, readAt: { timestamp: meta.timestamp, receivedAt: performance.now() } };
+}
+
 /** The unit of the address; nothing is read while it has none. */
 export function useUnitRead({ scope, enabled }: ReadOptions, unitId: string | null): UnitRead {
   const client = useQueryClient();
-  return useQuery<ReviewWorkspaceUnitContentData>({
+  return useQuery<UnitReading>({
     queryKey: unitKey(scope, unitId ?? ""),
-    queryFn: async ({ signal }) => {
-      const { data } = await guardedRead(client, signal, (guarded) =>
-        getReviewWorkspaceUnit(
-          scope.taskId,
-          ROLE,
-          unitId ?? "",
-          { runType: scope.runType },
-          undefined,
-          guarded,
-        ),
-      );
-      return data;
-    },
+    queryFn: ({ signal }) => readUnit(client, scope, unitId ?? "", signal),
     enabled: enabled && unitId !== null,
     ...READ_ON_MOUNT,
   });

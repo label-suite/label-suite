@@ -4000,10 +4000,10 @@ sequenceDiagram
 
 試標做完時系統自動把任務轉成「等待 IAA 確認」，專案負責人退回草稿、重試計算與標記完成。兩個端點：`createTaskCycleClosure`（`POST /tasks/{taskId}/task-cycle-closures`，以 `kind` 區分退回草稿與標記完成）與 `createTaskIaaRetry`（`POST /tasks/{taskId}/task-iaa-retries`）；進行中的條件清單、每一輪怎麼結束與每回合的 IAA 由 `getTaskOverview` 回。審核、仲裁、例外收尾與排除還沒有端點，所以目前只有測試會呼叫收尾動作的入口。
 
-- **收尾動作的入口**：審核送出、仲裁、例外收尾、排除與負責人裁定，都把自己的寫入交給 `ClosingActionRunner.run(action, write, replay=None)`，不自己上鎖、不自己檢查。`run` 擁有交易，順序固定：鎖住任務 → 確認動手的角色仍有效 → 有給 `replay` 時查這個動作是不是已經成立過，是就 rollback 並回原結果 → 確認 `run_id` 是正在進行的那一次執行 → 呼叫 `write` → 檢查完成條件 → commit → 送出計算。先鎖再寫、寫完才檢查，兩個人同時做完最後兩筆時才看得到對方的結果。`write` 自己結束交易時丟 `RunStateError`；並行衝突改丟動作自己的 `stale`；其他例外 rollback 後原樣往上。
+- **收尾動作的入口**：審核送出、仲裁、例外收尾、排除與負責人裁定，都把自己的寫入交給 `ClosingActionRunner.run(action, write, replay=None)`，不自己上鎖、不自己檢查。`run` 擁有交易，順序固定：鎖住任務（`hold_task`，不移動它的更新時間） → 確認動手的角色仍有效 → 有給 `replay` 時查這個動作是不是已經成立過，是就 rollback 並回原結果 → 確認 `run_id` 是正在進行的那一次執行 → 呼叫 `write` → 檢查完成條件 → commit → 送出計算。先鎖再寫、寫完才檢查，兩個人同時做完最後兩筆時才看得到對方的結果。`write` 自己結束交易時丟 `RunStateError`；並行衝突改丟動作自己的 `stale`；其他例外 rollback 後原樣往上。
 - **順序由什麼守住**：經過 `run` 的動作排不錯，完成檢查也不公開；寫收尾結果的 repository 方法第一個參數是 `LockedRun`，`tests/lint` 規定只有 `run` 所在的檔案能建立它。新的寫入整個繞過 `run` 時型別與靜態檢查看不到，只有共用的並行測試（`tests/support/closing.py`，每一種收尾動作必跑）與審查擋得住。
 - **自動轉換**：五條都滿足時，回合的完成時間、狀態、一筆操作者是系統的紀錄與一份計算工作，和收尾動作在同一個交易成立。計算工作的觸發成員是動手的那一列成員資格。送出在 commit 之後，那之後的失敗只記一行 log（任務、回合與例外型別），不影響已經成立的收尾動作；送不出去照 [§試標 IAA 計算](#試標-iaa-計算) 記為算失敗；行程在送出之前中斷時由每日收尾記為算失敗，再由專案負責人重試。
-- **五種數字只有一處**：`RunProgressReader.read` 讀未指派、未送出、待審核、爭議中與例外，概覽、完成檢查與標記完成共用；範圍是一次執行。名額以一句 SQL 數完，依「已排除、已提交、未指派、未送出」的順序分類。沒有正在進行的執行或一個名額都沒有時回 `None`，不當成 0：概覽與標記完成把那幾條算成沒滿足，自動轉換則丟 `RunStateError`、連同收尾動作一起 rollback。
+- **五種數字只有一處**：`RunProgressReader.read` 讀未指派、未送出、待審核、爭議中與例外，概覽、完成檢查與標記完成共用；範圍是一次執行。名額以一句 SQL 數完，依「已排除、已提交、未指派、未送出」的順序分類。紀錄由名額自己去查，不另外比對任務：完成檢查拿著任務的鎖，還沒有統計資料的資料庫否則會替每一個名額走完整個任務。沒有正在進行的執行或一個名額都沒有時回 `None`，不當成 0：概覽與標記完成把那幾條算成沒滿足，自動轉換則丟 `RunStateError`、連同收尾動作一起 rollback。
 - **還沒有審核資料**：這一次執行還沒有任何一筆送出、又不是全部被排除時（`review_data_exists`），概覽把「審核全部定稿」與「爭議都已仲裁」給成沒滿足、沒有個數，因為 0 會被讀成做完了。只改顯示：自動轉換與標記完成照樣數 0，這時一定還有沒送出的作業，結論不會不同。
 - **審核的接點**：待審核、爭議中與例外由模組層常數 `REVIEW_PROGRESS` 提供，它是 `RecordedReviews`，由審核單位數（[§審核的指派與單位狀態](#審核的指派與單位狀態)）；沒有人接手的也是待審核。單位比已提交的少時丟錯，不當成沒有待審的，否則回合會提早結束。例外是 0，由仲裁的功能補上。審核的個數一定在名額之後讀，中間有人提交時才不會提早轉換。
 - **提交不鎖任務**：標記員提交照 [§已知限制](#已知限制) 的順序鎖成員列與名額。還沒 commit 的提交算「還沒送出」，所以完成檢查不會因此提早轉換；提交之後也不必檢查。
@@ -4090,7 +4090,7 @@ sequenceDiagram
   participant DB as 資料庫
   participant Q as 佇列 scoring
   C->>R: run(action, write, replay)
-  R->>DB: 鎖住任務；讀成員資格
+  R->>DB: 鎖住任務，不移動更新時間；讀成員資格
   opt replay 查到已經成立
     R-->>C: 原結果（rollback，不寫、不檢查、不送出）
   end
@@ -4783,12 +4783,12 @@ classDiagram
 
 ### 標記歷程
 
-`annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有自己的端點：存草稿與送出已在自己的交易裡呼叫寫入函式，審核、仲裁與例外收尾由各自的功能照同樣的方式接上。經讀取出口取得資料的是兩種標記清單的最後動作，與審核員那一種的累計耗時。
+`annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有自己的端點：存草稿、送出與送出審核已在自己的交易裡呼叫寫入函式，仲裁與例外收尾由各自的功能照同樣的方式接上。經讀取出口取得資料的是兩種標記清單的最後動作，審核員那一種的累計耗時，與已定稿單位的定稿卡。
 
 - **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；五種形狀的例子在 `backend/tests/contracts/answer_value_cases.json`。只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對輸出類型、順序與評分的維度。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，同內容重送時不呼叫；審核員送出之前改過再送，多寫一筆「已送出」。耗時不合理時由呼叫端改記成未知，不擋作答。
-- **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event, *, use)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、他自己有沒有還沒送出的同一筆標記、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。名額「已送出」看的是作答紀錄，所以送出之後才被排除的名額，歷程照樣看得到。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；操作紀錄與清單的規則不變。清單（`use="activity"`）和操作紀錄只有兩處不同：標記員只算自己的動作；審核員自己還沒送出同一筆的標記時，歷程是空的，清單仍有動作與時間、沒有累計。
+- **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event, *, use)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、他自己有沒有還沒送出的同一筆標記、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。名額「已送出」看的是作答紀錄，所以送出之後才被排除的名額，歷程照樣看得到。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；操作紀錄與清單的規則不變。清單（`use="activity"`）和操作紀錄只有兩處不同：標記員只算自己的動作；審核員自己還沒送出同一筆的標記時，歷程是空的，清單仍有動作與時間、沒有累計。定稿卡（`use="settled"`）只在單位已定稿時看得到內容，沒有累計耗時。
 - **讀取**：`service/history_reader.py` 的 `HistoryReader`。`viewer(...)` 自己查有效的成員資格，查不到回 `None`；`timeline(viewer, assignment_id)` 讀一筆資料在同一次執行裡的事件；`activity(viewer, assignment_ids)` 一次讀一頁至多 100 個名額的最後動作、最後活動時間與累計耗時（累計只給這個單位自己的審核員），並把同一筆資料的其他名額算進判斷，用的事實和 `timeline` 一樣。先只讀不含內容的欄位、判完級別，才讀看得到內容的那幾筆的快照與理由，所以看不到的內容不離開資料庫。回傳型別分三層，看不到的欄位在型別上就不存在，不以空值代替；看得到內容的才另有來源識別與只在那一次回應有效、以帳號為準的操作者序號，端點不輸出這兩項。
-- **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，它是 `service/review_facts.py` 的 `RecordedStandings`：單位歸檢視者，或他的帳號送出過它的審核，一次查完全部名額。仲裁、裁定與例外還沒有來源，一律當成不成立；那些功能只改這個實作，`HistoryReader` 與判斷規則不動。
+- **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，它是 `service/review_facts.py` 的 `RecordedStandings`：`is_settled` 回答單位定稿了沒有，單位歸檢視者，或他的帳號送出過它的審核，一次查完全部名額。仲裁、裁定與例外還沒有來源，一律當成不成立；那些功能只改這個實作，`HistoryReader` 與判斷規則不動。
 - **揭露**：`round_reveal.py` 的 `is_round_revealed(run_type, completed_at)`。試標回合的 `completed_at` 有值就是已揭露；04-01 的試標歷史回饋與歷程共用這一個函式。
 - **只有一個出口**：`tests/lint/test_history_access.py` 掃描 `app/`，`AnnotationHistoryEvent` 只准出現在它自己的 model 檔與 `repository/history.py`，docstring 以外的字串 `annotation_history_event` 只准在 model；`HistoryRepository` 只准 `history_writer.py`、`history_reader.py`、`history_session_references.py` import，而且各自只准用列在檢查裡的那幾個方法；`HistoryViewer` 只准 `history_reader.py` 建立，`app/` 不得給 `HistoryReader` 傳 `standings=`。
 - **登入紀錄的引用**：`service/history_session_references.py` 的 `HistorySessionReferences.referenced(db, session_ids)` 用 worker 的同步 Session，只回被引用的登入紀錄識別碼。`app/worker.py` 的 `SESSION_REFERENCE_SOURCES` 以字串登記它，`account` 的每日工作載入；兩個模組不互相 import，不加 `ignore_imports`。
@@ -4819,6 +4819,7 @@ classDiagram
     +viewer(task_id UUID, user_id UUID, acting_role TaskRole) HistoryViewer | None
     +timeline(viewer HistoryViewer, assignment_id UUID) tuple~HistoryRow~
     +activity(viewer HistoryViewer, assignment_ids Collection~UUID~) Mapping~UUID, UnitActivity~
+    +settled_chain(viewer HistoryViewer, assignment_id UUID) tuple~HistoryContentRow~
   }
   class ReviewStandingSource {
     <<Protocol>>
@@ -5079,7 +5080,7 @@ sequenceDiagram
   end
 ```
 
-**送出審核的接點**：`lock_for_review` 先以 `FOR UPDATE` 鎖名額、再鎖單位。產品裡還沒有人呼叫它；送出審核要在鎖住任務與自己的成員資格之後呼叫，之後才以另一句讀受審的答案，比對審核員看到的那一版。和標記員用同一個順序，所以兩邊同時動時只有先完成的成立。拿到單位之後不再鎖執行、任務或成員資格，也不呼叫 `ReviewAssignment`，才不會和分派互相等。
+**送出審核的接點**：`lock_for_review` 先以 `FOR UPDATE` 鎖名額、再鎖單位。呼叫它的只有送出審核（[§04-02 送出審核與定稿](#04-02-送出審核與定稿)），在鎖住任務與自己的成員資格之後，接著才以另一句讀受審的答案，比對審核員看到的那一版。和標記員用同一個順序，所以兩邊同時動時只有先完成的成立。拿到單位之後不再鎖執行、任務或成員資格，也不呼叫 `ReviewAssignment`，才不會和分派互相等。
 
 每一個寫入的人拿列鎖的順序（數字是先後）：
 
@@ -5087,7 +5088,7 @@ sequenceDiagram
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 標記員存草稿、改過再送 | — | 1 自己的，2 自己的其他角色 | 3 | — | — | — |
 | 標記員第一次送出 | — | 1、2 | 3 | 4 | 5 新增自己的，再分派 | — |
-| 審核員送出審核（還沒有） | 1 | 2 自己的 | 3 | 不拿 | 4 | 5 |
+| 審核員送出審核 | 1 | 2 自己的 | 3 | 不拿 | 4 | 5 |
 | 審核員存決策草稿 | — | — | — | — | 1，第一句 | 2 |
 | 背景與每日的分派 | — | — | — | 1 | 2 只有沒有人接手的 | — |
 | 停用、移除標記員 | 1 | 2 那一位 | 3 他的全部，依 `id` | — | — | — |
@@ -5096,6 +5097,87 @@ sequenceDiagram
 | 發布、退回草稿、結束回合、封存 | 1 | — | 只新增 | 只新增 | — | — |
 
 每一個人都由左往右拿，等的一定排在自己手上的後面，所以不會繞成一圈。停用審核員的第 5、6 步看起來倒過來，但第 5 步的草稿都屬於第 4 步已經鎖住的單位，要動它們的人會先停在單位上。
+
+### 04-02 送出審核與定稿
+
+審核員送出整份審核，單位因此定稿或進入爭議；爭議中而還沒有仲裁票時，同一個人可以再送一次。
+
+- **一條路**：第一次送出與修改自己的審核都是 `ReviewSubmissionService.submit`，在 `ClosingActionRunner.run` 裡成立；試標的最後一件事會一起結束回合。
+- **拒絕先於任何鎖**：只有單位歸他、在名冊上、自己沒有同一筆還沒送出的、看的是最新那一版答案的人寫得進去；全部先以只讀決定，鎖住之後同一組函式再問一次。內容和最近一次相同就是重送，不寫。
+- **結果由平台算**：純函式 `review_outcome` 一次算出擋下的原因、每一種有沒有改過、定稿或爭議、爭議項的個數；案例在 `backend/tests/contracts/review_outcome_cases.json`，兩端都可以拿去跑。全部通過而且沒有改過才定稿。選「無法裁決」的不檢查答案。每一個原因的位置與代碼由 `service/review_problems.py` 排成 `errors`，它和標記員那一側的 `service/problems.py` 分開，標記員的讀取才碰不到審核。
+- **上鎖的順序**：任務 → 自己的成員資格 → 名額與單位（`lock_for_review`）→ 修訂與草稿。拿到單位之後不再鎖執行，也不分派。
+- **任務的更新時間**：收尾動作鎖任務時寫回原值（`hold_task`），只有狀態改變才更新；理由是標記員的任務卡照它排，移動了就說出有人什麼時候送出審核。成員異動照舊更新。
+- **寫入**：審核的修訂（只能新增）、單位的次數與時間、決策草稿失效、每一種輸出類型一筆歷程、最後活動。歷程先寫「通過」，再寫「修正」與「無法裁決」：時間相同時最後寫入的是最後動作，爭議中的單位才不會顯示成通過。不碰標記紀錄，也不動成員資格的 `updated_at`。
+- **可處理**只有 `ReviewerShareRepository` 的一段條件：歸他、待審、自己沒有同一筆還沒送出的。下一個單位與剩餘量都出自它，在 commit 之後才查。不在名冊上時剩餘量是 0。
+- **定稿卡的責任鏈**經 `HistoryReader.settled_chain`，只給已定稿的單位，它自己再問一次定稿了沒有；純函式 `conflict_chain` 排成每一項一列，不另存。理由與別人改過的值不離開 `SentReviewReader`。
+- **審完的接點**：commit 之後，這個階段裡他沒有待審、也沒有被自己擋住的單位時，呼叫模組層的 `after_all_reviewed`，只帶任務、執行與審核員。它現在什麼都不做；出錯只記 log，同一件事可能說不只一次。
+- **讀送出過的審核內容只有兩處**：送出時比對重送，與 `service/sent_review.py`。`tests/lint/test_review_readers.py` 與 `test_annotation_list_readers.py` 擋其他檔案，洩漏掃描只替 `updateReviewSubmission` 與 `getReviewWorkspaceUnit` 放行帶著本人帳號的那一句。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/review_workspace.py` | `updateReviewSubmission`；輸出類型缺、重複或不是任務的是 `422` |
+| Service | `service/review_submission.py`、`service/sent_review.py`、`service/review_problems.py`、`service/review_events.py` | 送出；自己送出的審核與定稿卡；沒做完的位置與代碼；commit 之後的接點 |
+| 純函式 | `review_outcome.py`、`conflict_chain.py` | 見上 |
+| Repository | `repository/review_revisions.py`、`repository/reviewer_share.py`、`repository/member_writes.py` | 修訂與單位的推進；可處理的單位；鎖任務 |
+
+```mermaid
+classDiagram
+  direction LR
+  class ReviewSubmissionService {
+    <<service>>
+  }
+  class ClosingActionRunner {
+    <<service>>
+  }
+  class SentReviewReader {
+    <<service>>
+  }
+  class HistoryReader {
+    <<service>>
+  }
+  class review_outcome {
+    <<純函式>>
+  }
+  class conflict_chain {
+    <<純函式>>
+  }
+  class ReviewRevisionRepository {
+    <<repository>>
+  }
+  class ReviewerShareRepository {
+    <<repository>>
+  }
+  ReviewSubmissionService --> ClosingActionRunner
+  ReviewSubmissionService ..> review_outcome
+  ReviewSubmissionService --> ReviewRevisionRepository
+  ReviewSubmissionService --> ReviewerShareRepository
+  SentReviewReader --> ReviewRevisionRepository
+  SentReviewReader --> ReviewerShareRepository
+  SentReviewReader --> HistoryReader
+  SentReviewReader ..> conflict_chain
+```
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as ReviewSubmissionService
+  participant R as ClosingActionRunner
+  participant DB
+  C->>S: 決策、答案與兩個記號
+  S->>DB: 只讀：每一種拒絕
+  alt 不能送出
+    S-->>C: 拒絕，沒有拿任何鎖
+  end
+  S->>R: run
+  R->>DB: 鎖住任務；重送就回現在的結果
+  R->>DB: 成員資格、名額、單位；再問一次
+  R->>DB: 修訂、單位、草稿、歷程
+  opt 試標的最後一件事
+    R->>DB: 結束回合
+  end
+  R->>DB: COMMIT
+  S-->>C: 狀態與下一個可處理的單位
+```
 
 ### 試標 IAA 計算
 
@@ -6776,7 +6858,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
 | 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskLeaderCondition`（`TASK_LEADER_ONLY` 掛在發布與推進任務的三個寫入端點）與 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask`、概覽、發布、推進任務的兩個、設定分頁的十個端點與成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
-| 待仲裁與最終例外的數字 | `REVIEW_PROGRESS` 的例外與 `TASK_WORKLOAD` 的待仲裁、例外是 0（[§審核的指派與單位狀態](#審核的指派與單位狀態)）：送出審核、仲裁與例外的資料還沒有寫入者，審核單位的 `review_version` 與 `settled_at` 也還沒有人寫 | 送出審核與仲裁的 change 寫這兩欄，並在同一處補上數字 |
+| 待仲裁與最終例外的數字 | `REVIEW_PROGRESS` 的例外與 `TASK_WORKLOAD` 的待仲裁、例外是 0（[§審核的指派與單位狀態](#審核的指派與單位狀態)）：仲裁與例外的資料還沒有寫入者 | 仲裁的 change 在同一處補上數字 |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 設定密碼信寄出後寫入失敗 | 新增帳號與重發設定密碼信先當場寄、後寫資料庫；寄出之後寫入失敗（同時有人新增同一個 Email、資料庫故障）時，收件人拿到一條不存在的連結，打開只看到「連結無法使用」，回應是 `409` 或 `500` | 接受：寄不出就不建立帳號是規格要求，交易開著時寄信違反 [B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |
@@ -6797,7 +6879,9 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-29 | 送出審核與定稿已落地並依實作校正：一條路、先拒絕才上鎖與上鎖的順序和規劃相同；補上選「無法裁決」時不檢查答案、沒做完的代碼另成一個檔案，理由是標記員的讀取不能碰到審核（[§04-02 送出審核與定稿](#04-02-送出審核與定稿)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；審核單位的次數與定稿時間沒有人寫 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-29 | 審核員的清單已落地並依實作校正：分層與先扣掉自己還沒送出的順序和規劃相同；作答不用資料庫的串流而改成短的一起讀、長的單獨讀，理由是驅動程式的轉接層一次向游標要 50 列，一頁的上限因此沒有作用；關係的摘要改成 10 位元組、讀完才數，理由是放在字典裡 20 份比 2 份多約 230 MB（[§04-01 審核員的清單](#04-01-審核員的清單)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；還沒有頁面經歷程的讀取出口取得資料 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
+| 2026-12-28 | 送出審核與定稿（規劃，待實作後依程式校正）：送出與改判同一條路，經收尾動作成立；拒絕先於任何鎖；結果由平台比對；收尾動作不移動任務的更新時間，理由是標記員的任務卡照它排（[§04-02 送出審核與定稿](#04-02-送出審核與定稿)） | 審核沒有寫入；`ClosingActionRunner` 每次都更新任務的時間 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-28 | 審核員的清單（規劃，待實作後依程式校正）：自己的兩個端點；先扣掉自己還沒送出的那幾筆才讀作答；標記分布統計是任務模組共用的純函式，理由是兩頁的數字要相同（[§04-01 審核員的清單](#04-01-審核員的清單)） | 審核員的清單是空的一頁 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-28 | 審核開始後的作答鎖定已落地並依實作校正：先後、什麼時候問與送出審核的接點和規劃相同；每一個原因的錯誤放在 `answer_lock.py`；鎖順序寫成一張表，理由是分散在各節的說明看不出會不會繞成一圈（[§審核開始後的作答鎖定](#審核開始後的作答鎖定)、[§已知限制](#已知限制)） | 規劃列的「規劃中」 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
 | 2026-12-28 | 審核開始後的作答鎖定的規劃修訂：先後改由 `first_lock` 排，只收是非，讀取的靜態檢查才不必放寬；多 `lock_for_review` 給送出審核用（[§審核開始後的作答鎖定](#審核開始後的作答鎖定)） | 2026-12-23 的規劃列裡的 `answer_lock` 函式 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |

@@ -116,12 +116,17 @@ def _rowcount(result: object) -> int:
 
 
 def _submitted() -> ColumnElement[bool]:
-    """The slot of the enclosing statement has a submitted record."""
+    """The slot of the enclosing statement has a submitted record.
+
+    The task is not compared and that the record is not abandoned is, although it follows: without
+    statistics a database would search the whole task for every slot
+    (``slot_states.join_slot_state``).
+    """
     return exists().where(
-        AnnotationRecord.task_id == TaskAnnotationAssignment.task_id,
         AnnotationRecord.run_id == TaskAnnotationAssignment.task_run_id,
         AnnotationRecord.assignment_id == TaskAnnotationAssignment.id,
         AnnotationRecord.status == constant("submitted"),
+        AnnotationRecord.status != constant("abandoned"),
     )
 
 

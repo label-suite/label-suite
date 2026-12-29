@@ -72,6 +72,10 @@ export function unitData(
     },
     entities: [],
     draft: { revision: "none", outdatedCount: 0, decisions: [] },
+    reviewRevision: null,
+    review: null,
+    route: null,
+    finalCard: null,
     ...more,
   };
 }

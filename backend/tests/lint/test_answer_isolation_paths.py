@@ -53,7 +53,12 @@ FACTS = frozenset({"public_column_facts", "version_column_facts", "ColumnFactsRe
 """The facts of whole columns, and what reads them. They hold no value, but whether a column is
 filled everywhere is told to nobody (#778). Only a file's own use counts: ``add_files`` and
 ``seal`` touch them on the way, and following every caller of such names would list the program."""
-DOORS = ("/modules/task/service/history_reader.py",)
+DOORS = (
+    "/modules/task/service/history_reader.py",
+    "/modules/task/service/sent_review.py",
+    "/modules/task/service/review_unit_reader.py",
+    "/modules/task/service/review_workspace.py",
+)
 """Services that hand content on to others, so whoever calls them reads content as well.
 
 A service that reads through one of them is one too (``not_a_door``).

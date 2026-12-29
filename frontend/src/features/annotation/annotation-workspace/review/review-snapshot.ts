@@ -17,8 +17,16 @@ import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { OutputAnswer } from "../answering/use-item-answer";
 import { sentAnswer } from "../submission/sent-answer";
 import type { StoredOutput } from "../submission/stored-answer";
+import { leadClock, type LeadClock, type ReadAt } from "../submission/use-lead-time";
 import { formOf, isSameAnswer } from "./answer-diff";
-import { afterEdit, decisionsToSave, type Decisions } from "./review-decisions";
+import type { SentReviewOutput } from "./review-check";
+import {
+  NO_DECISION,
+  afterEdit,
+  decisionsToSave,
+  takesReason,
+  type Decisions,
+} from "./review-decisions";
 import { mergedCorrection, startOfCorrection } from "./reviewed-answer";
 
 /** What a unit is called. */
@@ -33,6 +41,8 @@ export interface UnitTitle {
 export interface ReviewStart {
   /** The unit as it was read. */
   unit: ReviewWorkspaceUnitContentData;
+  /** When it was read; now, when that is left out. */
+  readAt?: ReadAt;
   /** What the task's settings hold, as one string. */
   settings: string;
   /** The task's output types, in order. */
@@ -59,6 +69,8 @@ export type DraftTrouble = "failed" | "refused" | "newer";
 
 /** Everything of one unit; no part of it is ever replaced alone by what is read. */
 export interface KeptReview extends ReviewStart {
+  /** How long he has looked at it; it goes on as long as what he holds of it does. */
+  clock: LeadClock;
   /** What the correction's controls hold. */
   outputs: readonly OutputAnswer[];
   /** The same as it is sent. */
@@ -75,6 +87,11 @@ export interface KeptReview extends ReviewStart {
   /** The decisions the platform did not take. */
   refused: readonly ReviewDecisionRequest[] | null;
   trouble: DraftTrouble | null;
+  /**
+   * He changes the review he sent: what it was when he began, as it would be
+   * sent. Null while he does not.
+   */
+  changing: readonly SentReviewOutput[] | null;
 }
 
 /** What is to be told once a unit is open. */
@@ -92,6 +109,10 @@ export interface OpenedReview {
 }
 
 const NO_REVISION = "";
+const justNow = (): ReadAt => ({
+  timestamp: new Date().toISOString(),
+  receivedAt: performance.now(),
+});
 const bodies = new WeakMap<KeptReview, readonly ReviewDecisionRequest[]>();
 
 /** The decisions as the next save would send them. */
@@ -112,8 +133,28 @@ export function bodyOf(review: KeptReview): readonly ReviewDecisionRequest[] {
   return body;
 }
 
-/** Whether some decision is not known to be saved as it is now. */
+/** Whether he can decide on it: a unit that is his to review, or his own review that he changes. */
+export function canDecide({ unit, changing }: KeptReview): boolean {
+  return unit.branch === "reviewable" || changing !== null;
+}
+
+/**
+ * The review as it is on the screen: every output type with its answer, also
+ * one nobody changed, and a reason only where its field can be seen.
+ */
+export function sentOutputs({
+  content,
+  decisions,
+}: Pick<KeptReview, "content" | "decisions">): SentReviewOutput[] {
+  return content.map((answer) => {
+    const { decision, reason } = decisions[answer.outputType] ?? NO_DECISION;
+    return { ...answer, decision, reason: takesReason(decision) ? reason : "" };
+  });
+}
+
+/** Whether some decision is not known to be saved as it is now; a review that was sent has no draft. */
 export function isUnsaved(review: KeptReview): boolean {
+  if (review.changing !== null) return false;
   // Another window's decisions are what is saved, whatever this one goes back to.
   return review.trouble === "newer" || hasChanged(review);
 }
@@ -129,8 +170,8 @@ function hasCorrection(review: KeptReview): boolean {
 
 /** Whether a save would do something: one nobody answered comes first, then what has changed since. */
 export function isWaiting(review: KeptReview): boolean {
-  const { sent, trouble, saved, refused } = review;
-  if (trouble === "newer") return false;
+  const { sent, trouble, saved, refused, changing } = review;
+  if (trouble === "newer" || changing !== null) return false;
   if (sent !== null) return true;
   const body = bodyOf(review);
   return !sameValue(body, saved) && !sameValue(body, refused);
@@ -138,6 +179,7 @@ export function isWaiting(review: KeptReview): boolean {
 
 /** Whether closing the tab would lose something. */
 export function isLosable(review: KeptReview): boolean {
+  if (review.changing !== null) return !sameValue(sentOutputs(review), review.changing);
   return hasCorrection(review) || isUnsaved(review);
 }
 
@@ -175,6 +217,7 @@ export function begin(start: ReviewStart): OpenedReview {
   );
   const review: KeptReview = {
     ...start,
+    clock: leadClock(start.readAt ?? justNow()),
     ...corrected(start, startOfCorrection(outputTypes, item, unit.answer.outputs)),
     decisions,
     revision: draft?.revision ?? NO_REVISION,
@@ -182,6 +225,7 @@ export function begin(start: ReviewStart): OpenedReview {
     sent: null,
     refused: null,
     trouble: null,
+    changing: null,
   };
   return {
     review: { ...review, saved: bodyOf(review) },
@@ -189,6 +233,29 @@ export function begin(start: ReviewStart): OpenedReview {
       outdated: draft?.outdatedCount ?? 0,
       isLost: restored.length < (draft?.decisions.length ?? 0),
     },
+  };
+}
+
+/**
+ * Begins to change the review he sent: with his own answers, decisions and
+ * reasons. The answer under review stays the annotator's.
+ *
+ * @returns The same review when there is none to change.
+ */
+export function changingOwn(review: KeptReview): KeptReview {
+  const { unit, outputTypes, item, changing, readAt } = review;
+  if (unit.branch !== "own_dispute" || unit.review === null || changing !== null) return review;
+  const { outputs } = unit.review;
+  const decisions = Object.fromEntries(
+    outputs.map(({ outputType, decision, reason }) => [outputType, { decision, reason }]),
+  );
+  const answers = corrected(review, startOfCorrection(outputTypes, item, outputs));
+  return {
+    ...review,
+    ...answers,
+    decisions,
+    clock: leadClock(readAt ?? justNow()),
+    changing: sentOutputs({ content: answers.content, decisions }),
   };
 }
 
@@ -227,6 +294,7 @@ function merge(kept: KeptReview, start: ReviewStart): OpenedReview {
   const known = isSettled && sent !== null ? sent.decisions : kept.saved;
   const review: KeptReview = {
     ...fresh,
+    clock: kept.clock,
     ...corrected(start, outputs),
     decisions,
     saved: known.filter(({ outputType }) => hasLeft(outputType)),
@@ -237,9 +305,23 @@ function merge(kept: KeptReview, start: ReviewStart): OpenedReview {
   return { review, notes: { outdated: outdated.length, isLost: false } };
 }
 
+/**
+ * Whether he had changed his own review of the unit and it still is his to
+ * change. It stays whole, with its own marks: were there a newer review of his
+ * by now, the platform says so when this one is sent.
+ */
+function isChangedOwn(kept: KeptReview, { unit, settings }: ReviewStart): boolean {
+  if (kept.changing === null || unit.branch !== "own_dispute") return false;
+  return kept.settings === settings && isLosable(kept);
+}
+
 /** What a unit is opened with, by what is kept of it and what was read for this opening. */
 export function opening(kept: KeptReview | null, start: ReviewStart): OpenedReview {
   const { branch, draft } = start.unit;
+  if (kept !== null && isChangedOwn(kept, start)) {
+    const { title, position } = start;
+    return { review: { ...kept, title, position }, notes: { outdated: 0, isLost: false } };
+  }
   const isHis = kept?.unit.branch === "reviewable" && branch === "reviewable" && draft !== null;
   if (!isHis || kept.settings !== start.settings) return begin(start);
   if (draft.revision === kept.revision || hasArrived(kept, start.unit)) return merge(kept, start);

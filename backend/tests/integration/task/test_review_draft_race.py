@@ -6,7 +6,7 @@ Covers "兩個視窗不互相覆寫" of the spec review-draft, and "拒絕不必
 Every pair is two real connections on both databases; SQLite keeps its file on the disk. One of the
 two is stopped at a statement, with its locks taken, and nothing sleeps: the other one has either
 come to the lock or to its end before the first goes on. What takes longer than ``WAIT_SECONDS``
-is a deadlock.
+is a deadlock. A draft and the review of the same unit are in ``test_review_submission_race.py``.
 """
 
 import asyncio
@@ -21,10 +21,8 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.core.clock import utc_now
 from app.modules.task.models import AnnotationReviewUnit
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
-from app.modules.task.repository import ReviewDraftRepository
 from app.modules.task.service.review_facts import lock_unit
 from tests.support.annotation_writes import label
 from tests.support.overlap import Arrival, overlapping
@@ -185,51 +183,6 @@ async def test_a_unit_that_goes_to_somebody_else_meanwhile_takes_no_draft(
 
     assert_status(await saving, 409, "REVIEW_UNIT_NOT_REVIEWABLE")
     assert await _drafts(account_db) == []
-
-
-# --- 送出審核（#1229 的替身） -----------------------------------------------------------
-
-
-async def _send(other: AsyncSession, floor: Floor) -> None:
-    """Leave what sending a review will, for whoever holds the unit."""
-    now = utc_now()
-    await other.execute(update(AnnotationReviewUnit).values(review_version=1, reviewed_at=now))
-    drafts = ReviewDraftRepository(other)
-    await drafts.invalidate(floor.reviewers[JIA], [floor.slots[0]], now)
-
-
-async def test_a_first_draft_that_waits_for_the_review_is_refused(
-    client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine
-) -> None:
-    floor, jia = await _floor(client, account_db)
-
-    async with _holding(engine, floor) as other:
-        saving = await _waiting_save(engine, jia, floor.slots[0])
-        await _send(other, floor)
-
-    assert_status(await saving, 409, "REVIEW_UNIT_NOT_REVIEWABLE")
-    assert await _drafts(account_db) == []
-
-
-async def test_a_review_that_waits_for_the_first_draft_ends_it(
-    client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine
-) -> None:
-    floor, jia = await _floor(client, account_db)
-
-    async def send() -> None:
-        async with _holding(engine, floor) as other:
-            await _send(other, floor)
-
-    saved, _ = await overlapping(
-        engine,
-        jia.save(floor.slots[0], _says("sent"), revision="none"),
-        send(),
-        stop_before=FIRST,
-        then_at=LOCK,
-    )
-
-    assert saved.status_code == 200, saved.text
-    assert await _drafts(account_db) == [("sent", False)]
 
 
 # --- 標記員送出 -------------------------------------------------------------------------

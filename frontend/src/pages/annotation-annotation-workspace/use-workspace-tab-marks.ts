@@ -23,15 +23,13 @@ import {
 import { listHrefFromWorkspace, listHrefWithNotice } from "@/lib/annotation-address";
 import { ANNOTATION_LIST_PATH } from "@/lib/route-paths";
 
-/** The task's list; it says why when a reviewer has to annotate the item himself first. */
+/** The task's list; it says why a reviewer has nothing to do here. */
 function listOf(
   screen: ReviewWorkspaceModel["screen"] | { kind: string },
   search: URLSearchParams,
 ) {
-  const isOwed = "isOwed" in screen && screen.isOwed;
-  return isOwed
-    ? listHrefWithNotice(search, "own_annotation_first")
-    : listHrefFromWorkspace(search);
+  const notice = "notice" in screen ? screen.notice : null;
+  return notice === null ? listHrefFromWorkspace(search) : listHrefWithNotice(search, notice);
 }
 
 /**

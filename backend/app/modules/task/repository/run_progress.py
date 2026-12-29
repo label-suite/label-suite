@@ -63,6 +63,12 @@ class RunProgressRepository:
         submitted, unassigned, not submitted. A slot has at most one exclusion and at most one
         submitted record, so it is one row.
 
+        The record is looked up by the slot. A database without statistics of the run would
+        otherwise go through all records of the task or of the run for every slot: therefore the
+        task is not compared, and the run of the slot is taken through a function, or PostgreSQL
+        would replace it by ``run_id`` and leave the slot out of the look-up. That the record is
+        not abandoned follows, and is said because the index of a slot's record asks for it.
+
         Args:
             task_id: The task.
             run_id: A run of the task.
@@ -88,10 +94,10 @@ class RunProgressRepository:
             .outerjoin(
                 AnnotationRecord,
                 and_(
-                    AnnotationRecord.task_id == slot.task_id,
-                    AnnotationRecord.run_id == slot.task_run_id,
+                    AnnotationRecord.run_id == func.coalesce(slot.task_run_id, slot.task_run_id),
                     AnnotationRecord.assignment_id == slot.id,
                     AnnotationRecord.status == constant("submitted"),
+                    AnnotationRecord.status != constant("abandoned"),
                 ),
             )
             .where(slot.task_id == task_id, slot.task_run_id == run_id)
