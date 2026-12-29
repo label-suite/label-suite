@@ -661,6 +661,67 @@ describe("送出之後", () => {
     expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
   });
 
+  describe("he leaves the workspace and is back before the answer", () => {
+    /** Presses 「送出審核」, holds the answer back, goes away and comes back; the unit was read again. */
+    async function leaveAndReturn(): Promise<() => void> {
+      const release = backend.hold(({ part }) => part === "review");
+      await submit();
+      await act(() => currentRouter().navigate(DASHBOARD_PATH));
+      await waitFor(() => {
+        expect(screen.queryByTestId("ws-root")).toBeNull();
+      });
+      await userEvent.click(await screen.findByRole("tab", { name: /審核 CANARY-任務甲/ }));
+      await screen.findByTestId("ws-unit-list");
+      await settled();
+      return release;
+    }
+
+    it.each([
+      ["通過", "ws-review-finalized-card"],
+      ["無法裁決", "ws-review-submitted-card"],
+    ])("the page that is there now shows what came of it: %s", async (decision, card) => {
+      await open(1, 1);
+      await press(decision);
+      await settled();
+      const release = await leaveAndReturn();
+      release();
+      await screen.findByText("審核單位 s-1 · 標記員1：審核已送出");
+
+      expect(await screen.findByTestId(card)).toBeVisible();
+      expect(screen.queryByTestId("ws-unit-skeleton")).toBeNull();
+      expect(screen.queryByTestId("ws-review-card")).toBeNull();
+      expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
+      await settled();
+      expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
+    });
+
+    it("another window had sent another one, which that page has read already", async () => {
+      await open(1, 1);
+      await press("無法裁決");
+      await settled();
+      backend.reviewElsewhere(1, [{ decision: "accept" }]);
+      const release = await leaveAndReturn();
+      release();
+      await screen.findByText(/這個單位已經在其他分頁送出審核/);
+      await settled();
+
+      expect(screen.getByTestId("ws-review-finalized-card")).toBeVisible();
+    });
+
+    it("the unit is not his any more", async () => {
+      await open(1, 1);
+      await press("通過");
+      await settled();
+      Object.assign(backend.unit(1), { branch: "not_assigned" });
+      const release = await leaveAndReturn();
+      release();
+      await settled();
+
+      expect(screen.getByTestId("ws-cannot-review")).toBeVisible();
+      expect(screen.queryByTestId("ws-review-card")).toBeNull();
+    });
+  });
+
   it("a review of a unit he has left that did not arrive stays with that unit", async () => {
     await open(1, 1);
     await press("無法裁決");

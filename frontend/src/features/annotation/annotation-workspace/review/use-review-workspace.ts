@@ -279,7 +279,7 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
     if (row === undefined) leadTo(next);
     else go(placeOfRow(row));
   };
-  const { ports, ledTo } = useReviewPorts({ scope, tabId: page.tabId, reads, outcomes, lead });
+  const { ports, ledTo } = useReviewPorts({ tabId: page.tabId, outcomes, lead });
   const submit = useReviewSubmit({
     ...{ scope, page, key: snapshot.key, isOpen: snapshot.isOpen },
     outputTypes: (answer?.frame ?? NOTHING_SET).outputTypes,

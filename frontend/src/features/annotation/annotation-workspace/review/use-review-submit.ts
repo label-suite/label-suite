@@ -5,7 +5,7 @@
  * he may have gone on to another unit, or to another tab, before the answer
  * comes, and then the result changes its own unit only.
  */
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,9 +20,8 @@ import type { WorkspacePage } from "../submission/use-answer-writes";
 import { useLeadTime } from "../submission/use-lead-time";
 import type { WorkspaceNotice } from "../workspace-notice";
 import { blockOf, reviewOutcome, type ReviewBlock, type ReviewProblem } from "./review-check";
-import { showReviewed } from "./review-cache";
+import { rereadWorkspace, settleUnit, showReviewed } from "./review-cache";
 import type { DraftOutcomes } from "./review-model";
-import type { UnitReading } from "./review-reads";
 import { canDecide, sentOutputs, type KeptReview } from "./review-snapshot";
 import { sendReview, type ReviewResult } from "./send-review";
 import { unitName } from "./unit-name";
@@ -40,20 +39,12 @@ export type NextUnit = NonNullable<ReviewSubmissionData["actionable"]["next"]>;
 
 /** What a result may do with the workspace. */
 export interface ReviewPorts extends Pick<DraftOutcomes, "owed" | "denied" | "gone" | "taken"> {
-  /**
-   * A review of the unit stands: reads what is there now, and never draws what
-   * was there before.
-   *
-   * @param unitId The unit.
-   * @param reading The unit as it is now, when that was read already.
-   */
-  replace: (unitId: string, reading: UnitReading | null) => void;
+  /** He stays with the unit, and the focus goes to what became of it. */
+  stay: (unitId: string) => void;
   /** Goes on to the unit the platform gives next. */
   goOn: (next: NextUnit) => void;
   /** Nothing is left for him to review: goes to the list, which says why. */
   finish: (unitId: string, hasBlocked: boolean) => void;
-  /** Reads the frame and the left column again. */
-  reread: () => void;
 }
 
 /** What {@link useReviewSubmit} needs. */
@@ -116,7 +107,7 @@ function followStanding(
   unitId: string,
   ports: ReviewPorts,
 ): void {
-  if (state === "finalized") ports.replace(unitId, null);
+  if (state === "finalized") ports.stay(unitId);
   else if (next === null) ports.finish(unitId, hasBlocked);
   else ports.goOn(next);
 }
@@ -128,7 +119,7 @@ function follow(result: ReviewResult, of: string, review: KeptReview, ports: Rev
       followStanding(result, review.unit.unitId, ports);
       return;
     case "elsewhere":
-      ports.replace(review.unit.unitId, result.reading);
+      ports.stay(review.unit.unitId);
       return;
     case "taken":
       ports.taken(of);
@@ -148,9 +139,34 @@ function follow(result: ReviewResult, of: string, review: KeptReview, ports: Rev
 function followElsewhere(result: ReviewResult, of: string, ports: ReviewPorts): void {
   if (result.kind === "denied") ports.denied();
   else if (result.kind === "taken" || result.kind === "gone") ports.taken(of);
-  else if (result.kind === "stands" || result.kind === "elsewhere" || result.kind === "owed")
-    ports.reread();
 }
+
+/**
+ * Takes a result into what is kept and what was read of the unit, before
+ * anything is told: the page that sent it may be gone, and another one may show
+ * the unit by now.
+ */
+async function settle(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  key: string,
+  { unitId, branch }: KeptReview["unit"],
+  result: ReviewResult,
+): Promise<void> {
+  if (result.kind === "stands" || result.kind === "elsewhere") {
+    if (result.kind === "stands") {
+      const isFirst = branch === "reviewable";
+      await showReviewed(client, scope, { unitId, state: result.state, isFirst });
+    }
+    settleUnit(client, scope, unitId, result.kind === "elsewhere" ? result.reading : null);
+    // It is let go of last: until now it was on its way, so nothing of it could be changed.
+    discardReview(key);
+  }
+  endReview(key);
+}
+
+/** The results after which what was read of the workspace is out of date. */
+const MOVES_ON: readonly ReviewResult["kind"][] = ["stands", "elsewhere", "owed"];
 
 /**
  * Sends the review of the unit on the page.
@@ -202,15 +218,8 @@ export function useReviewSubmit(
       if (tellBlocked(problems, drawn, true)) return;
       const sent = beginReview(key);
       if (sent === null) return;
-      void sendReview(client, scope, sent).then((result) => {
-        // What stands is not to be changed any more, not even for a moment.
-        if (result.kind === "stands" || result.kind === "elsewhere") discardReview(key);
-        endReview(key);
-        if (result.kind === "stands") {
-          const { unitId, branch } = sent.unit;
-          const isFirst = branch === "reviewable";
-          showReviewed(client, scope, { unitId, state: result.state, isFirst });
-        }
+      void sendReview(client, scope, sent).then(async (result) => {
+        await settle(client, scope, key, sent.unit, result);
         const { page, ports, t: words, scope: now } = latest.current;
         // The page may be gone, or show another task by now.
         const isOfPage =
@@ -224,6 +233,10 @@ export function useReviewSubmit(
         if (notice !== null) page.notify(isHere ? notice : named(notice, sent, words));
         if (isHere) follow(result, key, sent, ports);
         else if (isOfPage) followElsewhere(result, key, ports);
+        // Another page may be there instead: its own reads tell it what a refusal is about.
+        const isRefused = !isOfPage && ["owed", "denied", "taken", "gone"].includes(result.kind);
+        if (isRefused) rereadWorkspace(client, scope, sent.unit.unitId);
+        else if (MOVES_ON.includes(result.kind)) rereadWorkspace(client, scope);
       });
     },
     [client, scope, key],

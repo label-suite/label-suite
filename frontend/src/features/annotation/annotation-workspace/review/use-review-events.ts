@@ -154,7 +154,7 @@ function useOpeningNotice(notify: NotifyWorkspace) {
 
 /** Opens the unit once it was read for this opening; a later reading only says its branch. */
 function useUnitEvents(events: ReviewEvents) {
-  const { reads, place, key, settings, closed } = events;
+  const { reads, place, key, settings, isOpen, closed } = events;
   const client = useQueryClient();
   const { taskId, role, runType } = events.scope;
   const { unit, frame } = reads;
@@ -182,7 +182,9 @@ function useUnitEvents(events: ReviewEvents) {
       leaveReview(key);
       latest.current.open(reading);
     }
-  }, [data, key, settings]);
+    // Also when what was kept is let go of while the page has a reading already: a review it
+    // did not send itself stands now.
+  }, [data, key, settings, isOpen]);
 
   const unitId = place?.unitId ?? null;
   const left = useRef<{ key: string; unitId: string } | null>(null);
@@ -196,7 +198,6 @@ function useUnitEvents(events: ReviewEvents) {
   }, [key, unitId, client, taskId, role, runType]);
 
   const position = place?.position ?? null;
-  const { isOpen } = events;
   useEffect(() => {
     if (isOpen) placeReview(key, position);
   }, [isOpen, key, position]);
