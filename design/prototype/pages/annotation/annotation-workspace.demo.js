@@ -165,6 +165,21 @@
       });
   }
 
+  function submitOpenAnswer(profile, context, sampleId, answer) {
+    window.LabelSuiteAnnotationWorkspaceData.markSampleSubmitted(
+      profile.id, 'annotator', context.runType, sampleId, answer, '', context.identity);
+    pause();
+  }
+
+  /* 審核員送出開著的這一筆：正式標記全部通過就定稿，試標是審核中。 */
+  function reviewOpenAnswer(profile, context, sampleId, answer) {
+    var decisions = {};
+    profile.outputs.forEach(function (output) { decisions[output.type] = 'approve'; });
+    window.LabelSuiteAnnotationWorkspaceData.markSampleSubmitted(
+      profile.id, 'reviewer', context.runType, sampleId, Object.assign({}, answer, { decisions: decisions }), '',
+      { annotatorId: context.identity.annotatorId, reviewerId: 'reviewer_li' });
+  }
+
   function submitReviewedUnit(profile, context, sampleId, reviewerId, answer, review) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var annotator = { annotatorId: context.identity.annotatorId };
@@ -414,6 +429,33 @@
       data.markSampleSubmitted(profile.id, 'annotator', context.runType, data.getRecordId(profile.datasetRecords[0], 0), {
         previewState: { single_label: { selected: first.name || first } },
       }, '', context.identity);
+    },
+
+    /* 開著的這一筆已經送出，而這一回合已經結束。 */
+    round_closed: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        profile.roundClosed = true;
+        return true;
+      };
+    },
+
+    /* 開著的這一筆已經送出，審核員也送出審核了：打開就是鎖住的樣子，任何一種任務都可以看。 */
+    locked: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        reviewOpenAnswer(profile, context, sampleId, answer);
+        return true;
+      };
+    },
+
+    /* 同上，但是打開之後審核員才送出：改一下再按「送出標記」，或切到別的頁籤再回來，才知道被鎖住。 */
+    locked_while_open: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        window.setTimeout(function () { reviewOpenAnswer(profile, context, sampleId, answer); }, 0);
+        return true;
+      };
     },
 
     /* 開著這一筆的時候，另一個分頁又存了一次。 */

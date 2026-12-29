@@ -19,6 +19,7 @@
 //         "name": "answer chip",
 //         "prototype": ".chip >> nth=0", "frontend": "[data-testid=chip] >> nth=0",
 //         "dataColors": ["border-color", "color"],           optional: comes with the task
+//         "size": true,                                      optional: compares the drawn box
 //         "exceptions": [{ "id": "E-1", "properties": {      optional: approved values
 //           "border-radius": "8px",
 //           "background-color": { "light": "rgb(254 242 242)", "dark": "rgb(42 20 20)" } } }]
@@ -48,6 +49,9 @@
 // nothing else: other requests are refused and listed. --prototype-only measures
 // the prototype alone and prints the values ui-design.md records. The prototype
 // is served from this checkout.
+//
+// A size follows the content nearly everywhere, so it is compared, as "size:
+// 16px 16px" (width, height), only where "size" asks for it: on an icon, say.
 //
 // Font lists are compared whole, with one allowance: the prototype's list may be
 // a shorter start of the frontend's when both end in the same generic kind. The
@@ -104,6 +108,9 @@ export const PROPERTIES = [
   "color",
 ];
 
+// Compared besides PROPERTIES on an element with "size": true.
+const SIZE = "size";
+
 const RADII = CORNERS.map((c) => `border-${c}-radius`);
 const PADDINGS = SIDES.map((s) => `padding-${s}`);
 const WIDTHS = SIDES.map((s) => `border-${s}-width`);
@@ -154,9 +161,11 @@ function properties(value, known, at) {
 }
 
 // The approved value of each property as { light, dark }, the way it is printed.
-function parseException(entry, at, dataColors) {
+function parseException(entry, at, dataColors, size) {
   onlyKeys(entry, ["id", "properties"], at);
-  onlyKeys(entry.properties, PROPERTIES, `${at}.properties`);
+  if (!size && entry.properties?.[SIZE] !== undefined)
+    throw new Error(`${at}.properties: only an element with "size: true" has a size to approve`);
+  onlyKeys(entry.properties, [...PROPERTIES, SIZE], `${at}.properties`);
   const stated = Object.entries(entry.properties);
   if (stated.length === 0) throw new Error(`${at}.properties must approve at least one value`);
   const approved = stated.map(([property, value]) => {
@@ -259,7 +268,10 @@ export function parseMapping(source) {
       frontend: parseFrontendSide(view.frontend, `${at}.frontend`),
       elements: list(view.elements, `${at}.elements`, { atLeast: 1 }).map((element, e) => {
         const where = `${at}.elements[${e}]`;
-        onlyKeys(element, ["name", "prototype", "frontend", "dataColors", "exceptions"], where);
+        const known = ["name", "prototype", "frontend", "dataColors", "size", "exceptions"];
+        onlyKeys(element, known, where);
+        const { size = false } = element;
+        if (typeof size !== "boolean") throw new Error(`${where}.size must be true or false`);
         return {
           name: text(element.name, `${where}.name`),
           prototype: text(element.prototype, `${where}.prototype`),
@@ -268,8 +280,9 @@ export function parseMapping(source) {
             element.dataColors === undefined
               ? []
               : properties(element.dataColors, COLOR_PROPERTIES, `${where}.dataColors`),
+          size,
           exceptions: list(element.exceptions ?? [], `${where}.exceptions`).map((entry, x) =>
-            parseException(entry, `${where}.exceptions[${x}]`, element.dataColors ?? []),
+            parseException(entry, `${where}.exceptions[${x}]`, element.dataColors ?? [], size),
           ),
         };
       }),
@@ -398,8 +411,11 @@ function showColor([r, g, b, alpha]) {
 
 const hasBorder = (raw, i) => parseFloat(raw.styles[WIDTHS[i]]) > 0;
 
-// The printable value of every property of one measured element.
-export function describeStyles(raw) {
+const boxSize = ({ box }) => box.map((n) => `${Number(n.toFixed(2))}px`);
+
+// The printable value of every property of one measured element, and with `size`
+// the box it is drawn in.
+export function describeStyles(raw, { size = false } = {}) {
   const { styles, colors } = raw;
   const sides = (value) => shorthand(SIDES.map((_, i) => (hasBorder(raw, i) ? value(i) : "none")));
   return {
@@ -413,16 +429,17 @@ export function describeStyles(raw) {
     padding: shorthand(PADDINGS.map((p) => styles[p])),
     "background-color": showColor(colors["background-color"]),
     color: showColor(colors.color),
+    ...(size ? { [SIZE]: boxSize(raw).join(" ") } : {}),
   };
 }
 
 // The differing properties of two measured elements, prototype first. The style
 // and colour of a side only one of them draws are left to border-width.
-export function compareStyles(prototype, frontend) {
+export function compareStyles(prototype, frontend, { size = false } = {}) {
   const [a, b] = [prototype, frontend];
   const lengths = (names) => names.every((p) => sameLength(a.styles[p], b.styles[p]));
   const drawn = [0, 1, 2, 3].filter((i) => hasBorder(a, i) && hasBorder(b, i));
-  const [from, to] = [describeStyles(a), describeStyles(b)];
+  const [from, to] = [a, b].map((raw) => describeStyles(raw, { size }));
   const others = corners(b);
   const same = {
     "border-radius": corners(a).every((corner, i) => sameCorner(corner, others[i])),
@@ -435,12 +452,15 @@ export function compareStyles(prototype, frontend) {
     padding: lengths(PADDINGS),
     "background-color": sameColor(a.colors["background-color"], b.colors["background-color"]),
     color: sameColor(a.colors.color, b.colors.color),
+    [SIZE]: boxSize(a).every((side, i) => sameLength(side, boxSize(b)[i])),
   };
-  return PROPERTIES.filter((p) => !same[p]).map((property) => ({
-    property,
-    prototype: from[property],
-    frontend: to[property],
-  }));
+  return [...PROPERTIES, ...(size ? [SIZE] : [])]
+    .filter((p) => !same[p])
+    .map((property) => ({
+      property,
+      prototype: from[property],
+      frontend: to[property],
+    }));
 }
 
 // The declared data colours of one element that are no data: painted in both
@@ -547,8 +567,9 @@ export function formatValues(measured) {
     const at = place({ view, element });
     const base = light.get(at);
     if (theme === "light") light.set(at, values);
-    const changed = PROPERTIES.filter((p) => !base || base[p] !== values[p]);
-    const names = changed.length === 0 ? PROPERTIES : changed;
+    const all = Object.keys(values);
+    const changed = all.filter((p) => !base || base[p] !== values[p]);
+    const names = changed.length === 0 ? all : changed;
     return { at, theme, line: names.map((p) => `${p} ${values[p]}`).join("; ") };
   });
   return foldThemes(entries, ": ").join("\n");
@@ -860,10 +881,10 @@ export async function compareMapping({ views }, options) {
       view.elements.forEach((element, i) => {
         const at = { view: view.name, element: element.name, theme };
         const [from, to] = [a?.elements[i], b?.elements[i]];
-        if (from) measured.push({ ...at, values: describeStyles(from) });
+        if (from) measured.push({ ...at, values: describeStyles(from, element) });
         if (from && to) {
           const { dataColors, exceptions } = element;
-          results.push({ ...at, dataColors, exceptions, diffs: compareStyles(from, to) });
+          results.push({ ...at, dataColors, exceptions, diffs: compareStyles(from, to, element) });
         }
       });
       if (b) frontends.push(b);

@@ -41,6 +41,11 @@ export type QuestionState =
       itemNames: readonly string[];
       /** Its own read has answered; false for one read ahead or kept from before. */
       confirmed: boolean;
+      /**
+       * It is submitted and was not read since he came to it: a review may have
+       * locked it meanwhile, so it can be looked at and not changed.
+       */
+      isHeld: boolean;
     };
 
 /** Which end of the left column. */

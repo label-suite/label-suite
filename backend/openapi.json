@@ -273,11 +273,21 @@
       },
       "AnnotationAnswerData": {
         "additionalProperties": false,
-        "description": "The annotator's own answer to an item.\n\nAttributes:\n    revision: What to send with the next write; there is one before the first answer too.\n    status: What the annotator has done with the item.\n    saved_at: When the answer was last written; ``None`` before the first time.\n    outputs: The answer as stored, in the settings' order; ``None`` before the first time.\n    changeable_after_submission: Whether the annotator can change it once it is submitted.\n        Only the annotator's own roles in the task decide.",
+        "description": "The annotator's own answer to an item.\n\nAttributes:\n    revision: What to send with the next write; there is one before the first answer too.\n    status: What the annotator has done with the item.\n    saved_at: When the answer was last written; ``None`` before the first time.\n    outputs: The answer as stored, in the settings' order; ``None`` before the first time.\n    changeable_after_submission: Whether the annotator can change it once it is submitted.\n        Only the annotator's own roles in the task decide.\n    lock: Why the answer cannot be changed now, whoever its author is; ``None`` when it can.\n        It is worked out for every read.",
         "properties": {
           "changeableAfterSubmission": {
             "title": "Changeableaftersubmission",
             "type": "boolean"
+          },
+          "lock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationAnswerLock"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "outputs": {
             "anyOf": [
@@ -324,10 +334,19 @@
           "status",
           "savedAt",
           "outputs",
-          "changeableAfterSubmission"
+          "changeableAfterSubmission",
+          "lock"
         ],
         "title": "AnnotationAnswerData",
         "type": "object"
+      },
+      "AnnotationAnswerLock": {
+        "enum": [
+          "finalized",
+          "round_closed",
+          "in_review"
+        ],
+        "type": "string"
       },
       "AnnotationItemData": {
         "additionalProperties": false,
@@ -17826,7 +17845,7 @@
     },
     "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-draft": {
       "put": {
-        "description": "Save the caller's whole answer to one of their own items as a draft.\n\nIt takes the place of what was saved before and need not be complete, but everything in it\nhas to fit the task's settings and the item. The same content again changes nothing and\nreturns what is stored. An answer that was submitted cannot be saved as a draft any more. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found.",
+        "description": "Save the caller's whole answer to one of their own items as a draft.\n\nIt takes the place of what was saved before and need not be complete, but everything in it\nhas to fit the task's settings and the item. The same content again changes nothing and\nreturns what is stored. An answer that was submitted cannot be saved as a draft any more. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found. A different answer to an item whose review was sent is refused with\n``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with\n``ANNOTATION_FINALIZED``.",
         "operationId": "updateAnnotationDraft",
         "parameters": [
           {
@@ -18018,7 +18037,7 @@
     },
     "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-submission": {
       "put": {
-        "description": "Submit the caller's whole answer to one of their own items.\n\nEvery output type needs an answer, or \"unable to determine\" with a reason; everything that\nis missing or does not fit is reported at once. The same content again changes nothing. A\nsubmitted answer can be changed and submitted again, except by somebody who also reviews or\nleads the task. The result names the caller's next item that is not submitted yet. An item\nthat is not the caller's own in this stage and a task that cannot be seen are both reported\nas not found.",
+        "description": "Submit the caller's whole answer to one of their own items.\n\nEvery output type needs an answer, or \"unable to determine\" with a reason; everything that\nis missing or does not fit is reported at once. The same content again changes nothing. A\nsubmitted answer can be changed and submitted again, except by somebody who also reviews or\nleads the task. The result names the caller's next item that is not submitted yet. An item\nthat is not the caller's own in this stage and a task that cannot be seen are both reported\nas not found. A different answer to an item whose review was sent is refused with\n``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with\n``ANNOTATION_FINALIZED``.",
         "operationId": "updateAnnotationSubmission",
         "parameters": [
           {

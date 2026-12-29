@@ -141,6 +141,7 @@ _SEAM_KEYWORDS = frozenset({"gate", "lock", "pause", "hasher"}) | WRITE_REPOSITO
 
 SEAM_EXEMPTIONS: dict[tuple[str, str], str] = {
     ("AccountChangeData", "changes"): "a response schema's field, not a service's repository",
+    ("AnnotationAnswerData", "lock"): "a response schema's field, not a lock",
     ("ReauthLimitService", "hasher"): "the re-authentication limit verifies with its own hasher",
 }
 """Calls whose keyword is not a seam: ``(callee name, keyword)`` with the reason."""

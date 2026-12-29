@@ -328,6 +328,24 @@ class ReviewUnitRepository:
         )
         return count or 0
 
+    async def lock_slot(self, task_id: uuid.UUID, assignment_id: uuid.UUID) -> bool:
+        """Lock the slot of a unit; return whether the task has it.
+
+        It is ``FOR UPDATE``, as the annotator's own lock of it and that of the history: a weaker
+        one would have to be raised later, with the unit held already. SQLite ignores it, so there
+        the caller has to have written before.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        found = await self._session.scalar(
+            select(slot.id)
+            .where(slot.id == assignment_id, slot.task_id == task_id)
+            .with_for_update()
+        )
+        return found is not None
+
     async def lock(self, task_id: uuid.UUID, assignment_id: uuid.UUID) -> bool:
         """Lock one unit of the task by writing back what is there; return whether it exists.
 

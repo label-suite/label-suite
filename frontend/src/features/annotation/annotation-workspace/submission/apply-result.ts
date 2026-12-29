@@ -10,6 +10,7 @@ import type { TFunction } from "i18next";
 import { dropAnnotationListReads } from "../../annotation-list/annotation-list-cache";
 import { NEVER_GIVEN_UP } from "../../guarded-read";
 import {
+  newestReading,
   putItem,
   startItemOver,
   type ItemReading,
@@ -17,6 +18,7 @@ import {
 } from "../annotation-workspace-cache";
 import type { NotifyWorkspace, WorkspaceNotice } from "../workspace-notice";
 import { readItem } from "../workspace-reads";
+import { lockLostNotice } from "./answer-lock";
 import type { WriteResult } from "./send-answer";
 import { discardAnswer } from "./unsaved-answers";
 
@@ -85,6 +87,8 @@ function noticeOf(
       return { variant: "warning", message: t("notice.notStored") };
     case "alreadySubmitted":
       return { variant: "warning", message: t("notice.alreadySubmitted") };
+    case "locked":
+      return lockLostNotice(result.lock, t);
     // The line above the buttons says it while the item is on the page.
     case "closed":
       return here ? null : { variant: "warning", message: t("notice.closed") };
@@ -137,20 +141,23 @@ async function leaveTaken(result: WriteResult, written: WrittenItem): Promise<vo
 }
 
 /**
- * The item is submitted already. That is known at once; what else the platform
- * has of it is read again, and nothing depends on whether that goes well.
+ * The item is submitted already. That and why it cannot be changed are known at
+ * once; what else the platform has of it is read again, and nothing depends on
+ * whether that goes well.
+ *
+ * @param known What the refusal says of the answer; when that is nothing, what he holds stays.
  */
-async function readSubmitted(isFinal: boolean, written: WrittenItem): Promise<void> {
-  const { client, scope, key, reading } = written;
+async function readSubmitted(
+  known: Partial<Pick<ItemReading["data"]["answer"], "changeableAfterSubmission" | "lock">> | null,
+  written: WrittenItem,
+): Promise<void> {
+  const { client, scope, key } = written;
+  // Looking for an earlier write may have read the item since he pressed.
+  const reading = newestReading(client, scope, written.reading);
   const { data } = reading;
-  const { changeableAfterSubmission } = data.answer;
-  const answer = {
-    ...data.answer,
-    status: "submitted" as const,
-    changeableAfterSubmission: !isFinal && changeableAfterSubmission,
-  };
+  const answer = { ...data.answer, status: "submitted" as const, ...known };
   await putItem(client, scope, { ...reading, data: { ...data, answer } }, () => {
-    if (isFinal) discardAnswer(key);
+    if (known !== null) discardAnswer(key);
   });
   try {
     await putItem(client, scope, await readItem(client, scope, data.datasetItemId, NEVER_GIVEN_UP));
@@ -175,9 +182,16 @@ export async function applyResult(result: WriteResult, written: WrittenItem): Pr
       await leaveTaken(result, written);
       return;
     case "final":
+      tell(result, isHere(), written);
+      await readSubmitted({ changeableAfterSubmission: false }, written);
+      return;
+    case "locked":
+      tell(result, isHere(), written);
+      await readSubmitted({ lock: result.lock }, written);
+      return;
     case "alreadySubmitted":
       tell(result, isHere(), written);
-      await readSubmitted(result.kind === "final", written);
+      await readSubmitted(null, written);
       return;
     case "closed":
       close();

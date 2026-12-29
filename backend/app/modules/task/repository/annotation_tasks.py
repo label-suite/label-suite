@@ -26,9 +26,16 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.repository.memberships import active_membership
+from app.modules.task.statuses import TaskStatus
 from app.modules.task.work_states import RunType
 
 __all__ = ["AnnotationTaskPage", "AnnotationTaskRepository", "AnnotationTaskRow"]
+
+_IN_PROGRESS: Mapping[RunType, TaskStatus] = {
+    "dry_run": "dry_run_in_progress",
+    "official_run": "official_run_in_progress",
+}
+"""The task's status while a stage is in progress."""
 
 
 @dataclass(frozen=True)
@@ -69,6 +76,14 @@ class AnnotationTaskRow:
     def run_id(self, run_type: RunType) -> uuid.UUID | None:
         """Return the run a stage shows, or ``None`` when it has none in the current cycle."""
         return self.dry_run_id if run_type == "dry_run" else self.official_run_id
+
+    def is_running(self, run_type: RunType) -> bool:
+        """Return whether the run a stage shows is in progress.
+
+        It says the same as ``running_run``, which the annotators' reads must not import because
+        it comes with the totals of the whole task (``test_run_in_progress.py``).
+        """
+        return self.status == _IN_PROGRESS[run_type] and self.run_id(run_type) is not None
 
 
 @dataclass(frozen=True)

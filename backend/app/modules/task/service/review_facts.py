@@ -1,8 +1,8 @@
 """What the rest of the review work asks about a unit (annotation-review-assignment api-contract).
 
-Every function takes the caller's session and never commits; ``lock_unit`` writes the same value
-back, the others only read. None of them returns a
-decision, a reason or a correction, or says that there is a draft.
+Every function takes the caller's session and never commits; ``lock_unit`` and ``lock_for_review``
+write the same value back, the others only read. None of them returns a decision, a reason or a
+correction, or says that there is a draft.
 """
 
 import uuid
@@ -18,6 +18,7 @@ __all__ = [
     "RecordedStandings",
     "ReviewLock",
     "find_unit",
+    "lock_for_review",
     "lock_unit",
     "review_lock",
     "reviewed_by",
@@ -69,6 +70,32 @@ async def lock_unit(
     if not await units.lock(task_id, assignment_id):
         return None
     return await units.find(task_id, assignment_id)
+
+
+async def lock_for_review(
+    db: AsyncSession, task_id: uuid.UUID, assignment_id: uuid.UUID
+) -> ReviewUnitRow | None:
+    """Lock a unit for sending a review of it, ``None`` when there is nothing to review.
+
+    The only way to lock for a review (annotation-answer-lock D3); #1229 is the first to call it.
+    It takes the slot and then the unit. The annotator locks the slot before he asks whether a
+    review was sent, so of the two only the one who is first stands.
+
+    - Call it after the task and the reviewer's own membership are locked (``lock_task``,
+      ``lock_member``). ``lock_task`` is a write, which is what makes others wait on SQLite.
+    - Read the answer under review only afterwards, in a statement of its own, and compare it with
+      the version the reviewer saw (``review_revision``): the annotator may have changed it while
+      this waited.
+    - From here on lock neither the run, the task nor a membership, and do not call
+      ``ReviewAssignment``: handing out holds the run while it waits for units.
+    - ``lock_unit`` alone is for saving decisions, which does not decide what may be changed.
+
+    Raises:
+        Exception: Whatever the database raises, unchanged.
+    """
+    if not await ReviewUnitRepository(db).lock_slot(task_id, assignment_id):
+        return None
+    return await lock_unit(db, task_id, assignment_id)
 
 
 async def reviewed_by(

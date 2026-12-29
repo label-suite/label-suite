@@ -107,7 +107,7 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 - **「送出」＋受詞，不用「提交」。**維護者裁定（2026-11-18）：標記員「送出標記」、審核員「送出審核」（`annotation-workspace.config.js:95` 已是這個寫法）、仲裁「送出仲裁」（`:132`）；狀態詞「已提交」改「已送出」，「提交時間」改「送出時間」。現況與這條不符的行數列在 [§與 prototype 的落差](#與-prototype-的落差)。規格書（`docs/specs/`）把這個動作寫成「提交」時是業務用詞；畫面文案仍一律寫「送出」，實作照本條，不照規格書的字面。
 - **帳號流程用「動詞＋受詞」說出結果，不寫「確定」這種空動詞。**登入、建立帳號、寄送重設連結、更新密碼、重新寄送驗證信、前往登入（`register.html:582`、`forgot-password.html:441`、`reset-password.html:612`、`profile.html:1245`）。英文對應：Sign In、Create Account、Send Reset Link、Update Password（Title Case，無句點）。
 - **表單通用鈕是「儲存」與「取消」**（`user-management.html:674`–`:683`、`task-new.html:640`–`:641`）。標記員另有「儲存草稿」（`annotation-workspace.config.js:22`）。
-- **送出鈕旁說明後果。**審核送出旁會寫「送出後進入爭議池，待仲裁定案」或「送出後即定稿，成為最終答案」（`annotation-workspace.config.js:106`–`:107`，顯示在 `#wsReviewSubmitConsequence`，`annotation-workspace.html:1490`）。
+- **送出鈕旁說明後果。**審核送出旁會寫「送出後進入爭議池，待仲裁定案」或「送出後即定稿，成為最終答案」（`annotation-workspace.config.js:106`–`:107`，顯示在 `#wsReviewSubmitConsequence`，`annotation-workspace.html:1484`）。
 - **載入中的按鈕文字**：進行式加刪節號，「建立中…」（`components-showcase.html:1047`）；登入頁的送出鈕改以 spinner 取代文字並帶 `aria-label="載入中"`（UXC-06）。
 - **破壞性動作要先確認，確認句型**：「確定要停用 …」（`user-management.html:802`）、未儲存離開：「你有尚未儲存的變更，離開將會遺失所有已填寫的內容。」（`task-new.html:647`）。UXC-10、UXC-03 在 b2／b3 才寫完。
 - **返回類連結**：「返回登入」「返回個人設定」「前往登入」（`register.html:533`、`profile.html:1256`、`reset-password.html:563`）；**不帶箭頭字元**（見鐵律 12）；現況的 `← 返回登入` 列在落差表。
@@ -212,7 +212,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 目前 prototype 與規格裡**有證據、而且是這個產品才有**的做法：
 
 1. **標記作業區的進度與存檔語言。**進度寫成「{done} / {total} 已提交」，存檔狀態用「尚未儲存」「尚未儲存的變更」「上次儲存於 {time}」三種字串，離開有未儲存變更要擋（`annotation-workspace.config.js:37`、`:39`–`:41`；UXC-03）。
-2. **實體標記以「每個實體類型一個顏色」直接畫在原文上。**原文中的標記是行內 highlight，顏色隨實體類型，以 inline style 帶入；旁邊配同色的類型小徽章（`annotation-workspace.html:684`–`:694` 的 `.rv-source-mark`、`.rv-source-badge`）。這些色是**資料色**，不是語意色（Color Dot 的 8 色盤同理，[`components/color-dot.md`](components/color-dot.md)、G-02）。
+2. **實體標記以「每個實體類型一個顏色」直接畫在原文上。**原文中的標記是行內 highlight，顏色隨實體類型，以 inline style 帶入；旁邊配同色的類型小徽章（`annotation-workspace.html:678`–`:688` 的 `.rv-source-mark`、`.rv-source-badge`）。這些色是**資料色**，不是語意色（Color Dot 的 8 色盤同理，[`components/color-dot.md`](components/color-dot.md)、G-02）。
 3. **審核單位的雙軌狀態**：待審 → 已定稿（答案未修改）與待審 → 爭議中 → 已定稿（答案有修改），畫成分岔軌道而不是線性步驟條；明確不可改用 Step Indicator（`components-showcase.html:1250`）。
 4. **後果寫在按鈕旁**：送出前就讓審核員知道會進爭議池還是定稿（見 §按鈕用語）。
 5. **角色與任務型別用 badge 辨識**：角色 badge 是 `--radius-full` 藥丸、任務型別是各自一組色（[`components/badge.md`](components/badge.md)）。

@@ -459,6 +459,26 @@ test("refused requests are listed once per origin and do not fail the run", () =
   assert.equal(exitCode(outcome), 0);
 });
 
+test("the size is compared where the mapping asks for it, as the box the browser draws", () => {
+  const [small, large] = [raw({ box: [16, 16] }), raw({ box: [18, 18] })];
+  assert.deepEqual(compareStyles(small, large), []);
+  assert.deepEqual(compareStyles(small, large, { size: true }), [
+    { property: "size", prototype: "16px 16px", frontend: "18px 18px" },
+  ]);
+  assert.deepEqual(compareStyles(small, raw({ box: [16.02, 16] }), { size: true }), []);
+  assert.equal("size" in describeStyles(small), false);
+  assert.equal(describeStyles(small, { size: true }).size, "16px 16px");
+});
+
+test("size is a switch, and only an element that has it takes an approved size", () => {
+  const exceptions = [{ id: "E-1", properties: { size: "16px 16px" } }];
+  const [view] = parseMapping(mapping({ size: true, exceptions })).views;
+  assert.equal(view.elements[0].size, true);
+  assert.equal(parseMapping(mapping()).views[0].elements[0].size, false);
+  assert.throws(() => parseMapping(mapping({ size: "16px" })), /size must be true or false/);
+  assert.throws(() => parseMapping(mapping({ exceptions })), /size: true/);
+});
+
 test("formatValues prints one row per element, and a second one where dark differs", () => {
   const light = Object.fromEntries(PROPERTIES.map((p) => [p, "1px"]));
   const text = formatValues([

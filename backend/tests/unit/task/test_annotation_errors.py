@@ -1,5 +1,5 @@
-"""The refusals of a write of an answer (annotation-submission api-contract §錯誤) and of a review
-(annotation-review-unit api-contract §錯誤)."""
+"""The refusals of a write of an answer (annotation-submission and annotation-answer-lock
+api-contract §錯誤) and of a review (annotation-review-unit api-contract §錯誤)."""
 
 import typing
 
@@ -9,6 +9,8 @@ from app.core.errors import AppError
 from app.modules.task.answer_check import AnswerError, AnswerErrorCode
 from app.modules.task.errors import (
     AnnotationAlreadySubmittedError,
+    AnnotationFinalizedError,
+    AnnotationInReviewError,
     AnnotationInvalidError,
     AnnotationRequestTooLargeError,
     AnnotationRoundClosedError,
@@ -44,6 +46,22 @@ CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
         "annotation.round_closed",
         "這一回合已經結束，不能再修改或送出。",
         "This round has ended. You can no longer change or submit.",
+    ),
+    (
+        AnnotationFinalizedError,
+        409,
+        "ANNOTATION_FINALIZED",
+        "annotation.finalized",
+        "此標記結果已定稿，無法再修改或送出。",
+        "This annotation is finalized and can no longer be edited or submitted.",
+    ),
+    (
+        AnnotationInReviewError,
+        409,
+        "ANNOTATION_IN_REVIEW",
+        "annotation.in_review",
+        "此標記已進入審核，無法再修改或送出。",
+        "This annotation is under review and can no longer be edited or submitted.",
     ),
     (
         AnnotationSubmissionFinalError,

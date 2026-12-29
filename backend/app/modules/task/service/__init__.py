@@ -140,6 +140,7 @@ from app.modules.task.service.review_drafts import ReviewDraftService, get_revie
 from app.modules.task.service.review_facts import (
     ReviewLock,
     find_unit,
+    lock_for_review,
     lock_unit,
     review_lock,
     reviewed_by,
@@ -215,6 +216,7 @@ __all__ = [
     "ReviewerWorkRelease",
     "after_reviews_assigned",
     "find_unit",
+    "lock_for_review",
     "lock_unit",
     "review_lock",
     "reviewed_by",

@@ -251,6 +251,16 @@ export interface ItemReading extends Pick<
   receivedAt: number;
 }
 
+/** What was read of an item last; `reading` itself when the item is not kept any more. */
+export function newestReading(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  reading: ItemReading,
+): ItemReading {
+  const key = itemKey(scope, reading.data.datasetItemId);
+  return client.getQueryData<ItemReading>(key) ?? reading;
+}
+
 /** What a write changed, for the reads that show it. */
 export interface Written {
   /** The item with the answer that is stored now. */

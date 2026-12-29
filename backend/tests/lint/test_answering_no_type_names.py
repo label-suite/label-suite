@@ -29,6 +29,7 @@ BACKEND = (
     "backend/app/modules/task/answer_lock_rules.py",
     "backend/app/modules/task/answer_names.py",
     "backend/app/modules/task/answer_revision.py",
+    "backend/app/modules/task/answer_lock_rules.py",
     "backend/app/modules/task/answer_settings.py",
     "backend/app/modules/task/answer_statistics.py",
     "backend/app/modules/task/answer_tones.py",

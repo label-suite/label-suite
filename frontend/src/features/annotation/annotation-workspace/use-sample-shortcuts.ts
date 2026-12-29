@@ -5,10 +5,10 @@
  *
  * The browser's own action is always stopped first: going back a page or its
  * save window would take the reader away from the item. Whether the button may
- * be pressed is the button's business. The shell's own keys (tab-shortcuts)
+ * be pressed is the button's business; who registers the keys may say why not. The shell's own keys (tab-shortcuts)
  * leave typing alone; these work in a field too, as the spec asks.
  */
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 /** What a key press asks for. */
 export type SampleShortcut = "previous" | "next" | "save" | "submit";
@@ -48,10 +48,14 @@ function readShortcut(event: KeyboardEvent): SampleShortcut | null {
  * after a read has failed.
  *
  * @param buttons The button each key presses; one that is not on the page does nothing.
+ * @param onOff Told of a key whose button is on the page and off; nothing is said without it.
  */
 export function useSampleShortcuts(
   buttons: Readonly<Record<SampleShortcut, RefObject<HTMLButtonElement | null>>>,
+  onOff?: (shortcut: SampleShortcut) => void,
 ): void {
+  const latest = useRef(onOff);
+  latest.current = onOff;
   const { previous, next, save, submit } = buttons;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -62,7 +66,9 @@ export function useSampleShortcuts(
       // Held down it would read item after item: one press is one item.
       if (event.repeat) return;
       if (document.querySelector(OVERLAY) !== null) return;
-      ({ previous, next, save, submit })[shortcut].current?.click();
+      const button = { previous, next, save, submit }[shortcut].current;
+      if (button?.getAttribute("aria-disabled") === "true") latest.current?.(shortcut);
+      else button?.click();
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => {

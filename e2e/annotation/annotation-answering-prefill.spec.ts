@@ -294,6 +294,7 @@ test.describe("[04-02-S385] 少一筆就整欄不預填", () => {
       // Her own answer, of which there is none yet: it says nothing of the column either.
       expect(answer).toEqual({
         changeableAfterSubmission: true,
+        lock: null,
         outputs: null,
         revision: expect.any(String),
         savedAt: null,
