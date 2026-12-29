@@ -10,6 +10,8 @@ import type { TFunction } from "i18next";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { ReviewSubmissionData } from "@/api/generated/label-suite.schemas";
+
 import type { WorkspaceScope } from "../annotation-workspace-cache";
 import type { OutputType } from "../answering/answer-blocks";
 import { faultsOf, noticeOfFaults } from "../submission/answer-faults";
@@ -18,6 +20,7 @@ import type { WorkspacePage } from "../submission/use-answer-writes";
 import { useLeadTime } from "../submission/use-lead-time";
 import type { WorkspaceNotice } from "../workspace-notice";
 import { blockOf, reviewOutcome, type ReviewBlock, type ReviewProblem } from "./review-check";
+import { showReviewed } from "./review-cache";
 import type { DraftOutcomes } from "./review-model";
 import type { UnitReading } from "./review-reads";
 import type { KeptReview } from "./review-snapshot";
@@ -32,6 +35,9 @@ export interface BlockedReview extends Pick<ReviewBlock, "reason"> {
   keys: readonly string[];
 }
 
+/** The unit the platform gives next. */
+export type NextUnit = NonNullable<ReviewSubmissionData["actionable"]["next"]>;
+
 /** What a result may do with the workspace. */
 export interface ReviewPorts extends Pick<DraftOutcomes, "owed" | "denied" | "gone" | "taken"> {
   /**
@@ -42,6 +48,12 @@ export interface ReviewPorts extends Pick<DraftOutcomes, "owed" | "denied" | "go
    * @param reading The unit as it is now, when that was read already.
    */
   replace: (unitId: string, reading: UnitReading | null) => void;
+  /** Goes on to the unit the platform gives next. */
+  goOn: (next: NextUnit) => void;
+  /** Nothing is left for him to review: goes to the list, which says why. */
+  finish: (unitId: string, hasBlocked: boolean) => void;
+  /** Reads the frame and the left column again. */
+  reread: () => void;
 }
 
 /** What {@link useReviewSubmit} needs. */
@@ -98,11 +110,22 @@ function noticeOf(result: ReviewResult, t: T): WorkspaceNotice | null {
   }
 }
 
+/** Where he goes once his review stands: he stays with a unit it settled. */
+function followStanding(
+  { state, actionable: { next, hasBlocked } }: Extract<ReviewResult, { kind: "stands" }>,
+  unitId: string,
+  ports: ReviewPorts,
+): void {
+  if (state === "finalized") ports.replace(unitId, null);
+  else if (next === null) ports.finish(unitId, hasBlocked);
+  else ports.goOn(next);
+}
+
 /** Does what a result asks of the workspace; what is told was told already. */
 function follow(result: ReviewResult, of: string, review: KeptReview, ports: ReviewPorts): void {
   switch (result.kind) {
     case "stands":
-      ports.replace(review.unit.unitId, null);
+      followStanding(result, review.unit.unitId, ports);
       return;
     case "elsewhere":
       ports.replace(review.unit.unitId, result.reading);
@@ -119,6 +142,14 @@ function follow(result: ReviewResult, of: string, review: KeptReview, ports: Rev
     case "denied":
       ports.denied();
   }
+}
+
+/** The same for a unit he has left: it never takes him away from where he is. */
+function followElsewhere(result: ReviewResult, of: string, ports: ReviewPorts): void {
+  if (result.kind === "denied") ports.denied();
+  else if (result.kind === "taken" || result.kind === "gone") ports.taken(of);
+  else if (result.kind === "stands" || result.kind === "elsewhere" || result.kind === "owed")
+    ports.reread();
 }
 
 /**
@@ -148,35 +179,51 @@ export function useReviewSubmit(
 
   return useCallback(
     (onBlocked) => {
-      const tellBlocked = (problems: readonly ReviewProblem[], of: KeptReview): boolean => {
+      /** Tells what keeps the review; of a unit he has left, with its name and nothing more. */
+      const tellBlocked = (
+        problems: readonly ReviewProblem[],
+        of: KeptReview,
+        isHere: boolean,
+      ): boolean => {
         const { outputTypes, page, t: words } = latest.current;
         const block = blockOf(problems);
         if (block === null) return false;
-        page.notify(blockedNotice(block, problems, of, outputTypes, words));
+        const notice = blockedNotice(block, problems, of, outputTypes, words);
+        page.notify(isHere ? notice : named(notice, of, words));
         const keys = block.places.flatMap((place) => outputTypes[place]?.key ?? []);
-        onBlocked({ reason: block.reason, keys });
+        if (isHere) onBlocked({ reason: block.reason, keys });
         return true;
       };
-      const now = getReview(key);
-      if (now === null) return;
-      const { unit, outputTypes, item } = now;
-      const { problems } = reviewOutcome(sentOutputs(now), unit.answer.outputs, outputTypes, item);
-      if (tellBlocked(problems, now)) return;
+      const drawn = getReview(key);
+      if (drawn === null) return;
+      const { unit, outputTypes, item } = drawn;
+      const outputs = sentOutputs(drawn);
+      const { problems } = reviewOutcome(outputs, unit.answer.outputs, outputTypes, item);
+      if (tellBlocked(problems, drawn, true)) return;
       const sent = beginReview(key);
       if (sent === null) return;
       void sendReview(client, scope, sent).then((result) => {
         // What stands is not to be changed any more, not even for a moment.
         if (result.kind === "stands" || result.kind === "elsewhere") discardReview(key);
         endReview(key);
-        const { page, ports, t: words } = latest.current;
-        const isHere = mounted.current && latest.current.key === key;
-        if (result.kind === "invalid" && isHere) {
-          tellBlocked(result.problems, sent);
+        if (result.kind === "stands") {
+          const { unitId, branch } = sent.unit;
+          const isFirst = branch === "reviewable";
+          showReviewed(client, scope, { unitId, state: result.state, isFirst });
+        }
+        const { page, ports, t: words, scope: now } = latest.current;
+        // The page may be gone, or show another task by now.
+        const isOfPage =
+          mounted.current && now.taskId === scope.taskId && now.runType === scope.runType;
+        const isHere = isOfPage && latest.current.key === key;
+        if (result.kind === "invalid") {
+          tellBlocked(result.problems, sent, isHere);
           return;
         }
         const notice = noticeOf(result, words);
         if (notice !== null) page.notify(isHere ? notice : named(notice, sent, words));
-        if (mounted.current) follow(result, key, sent, ports);
+        if (isHere) follow(result, key, sent, ports);
+        else if (isOfPage) followElsewhere(result, key, ports);
       });
     },
     [client, scope, key],

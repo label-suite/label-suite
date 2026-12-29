@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SheetSide } from "@/components/ui/sheet";
@@ -67,6 +67,22 @@ function attentionOf(screen: ReviewScreen): AttentionScreen {
     question: isThere ? { kind: "ready", confirmed: true } : unit,
     queue,
   };
+}
+
+/** Takes the focus to the unit his review led to, or left him with, once it is there. */
+function useArrivalOf(
+  screen: ReviewScreen,
+  ledTo: ReviewWorkspaceModel["ledTo"],
+  ask: (target: RetryTarget) => void,
+): void {
+  const isThere = screen.kind === "open" && ledTo !== null && screen.unitId === ledTo.unitId;
+  // Once: when he comes back to the unit himself, the focus stays where he pressed.
+  const done = useRef<typeof ledTo>(null);
+  useEffect(() => {
+    if (!isThere || done.current === ledTo) return;
+    done.current = ledTo;
+    ask("question");
+  }, [isThere, ledTo, ask]);
 }
 
 /** Says what a key decided for all output types: no button has the focus then. */
@@ -249,7 +265,7 @@ function ReviewColumns(props: ReviewColumnsProps) {
 export function ReviewWorkspaceView(props: ReviewWorkspaceViewProps) {
   const { model, leaving, sheetSide, notify } = props;
   const { t } = useTranslation(["annotationWorkspace", "common"]);
-  const screen: ReviewScreen = leaving ? { kind: "leave", isOwed: false } : model.screen;
+  const screen: ReviewScreen = leaving ? { kind: "leave", notice: null } : model.screen;
   const root = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -264,6 +280,7 @@ export function ReviewWorkspaceView(props: ReviewWorkspaceViewProps) {
   const attention = attentionOf(screen);
   const words = useArrival(attention, place);
   const ask = useWorkspaceFocus(attention, { root, title, question });
+  useArrivalOf(screen, model.ledTo, ask);
   const wasOpen = useWasOpen(screen.kind);
   const unit = screen.kind === "open" ? screen.unit : null;
   const decided = useDecisionWords(unit?.kind === "ready" ? unit.key : null);

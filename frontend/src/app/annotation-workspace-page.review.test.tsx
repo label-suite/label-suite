@@ -638,6 +638,7 @@ describe("決策快捷鍵", () => {
     expect(rowsOf("工作區")).toEqual([
       ["上一筆", "Alt+←"],
       ["下一筆", "Alt+→"],
+      ["送出審核", "Ctrl/Cmd+Enter"],
     ]);
   });
 });

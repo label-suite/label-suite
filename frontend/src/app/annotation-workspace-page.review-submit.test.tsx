@@ -22,15 +22,26 @@ import {
   SINGLE,
 } from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
 import {
+  TASK_ID,
+  annotatorIdOf,
+  itemIdOf,
   reviewBackend,
   reviewUrl,
+  unitIdOf,
   type ReviewBackend,
 } from "@/features/annotation/annotation-workspace/review/review-fixtures.test-helper";
 import { pruneUnsavedReviews } from "@/features/annotation/annotation-workspace/review/unsaved-reviews";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
-import { openAt } from "./annotation-list-page.test-helper";
+import {
+  DASHBOARD_PATH,
+  LIST_PATH,
+  currentQuery,
+  currentRouter,
+  currentUrl,
+  openAt,
+} from "./annotation-list-page.test-helper";
 
 type Language = "zh-TW" | "en";
 const LANGUAGES: readonly Language[] = ["zh-TW", "en"];
@@ -399,5 +410,291 @@ describe("送出", () => {
 
     expect(await screen.findByTestId("ws-cannot-review")).toBeVisible();
     expect(notices()).toBe("");
+  });
+});
+
+const units = () => within(screen.getByTestId("ws-unit-list"));
+const progress = () => screen.getByTestId("ws-content-scroll").textContent;
+/** Decides on the one output type and sends it. */
+async function review(name: string): Promise<void> {
+  await press(name);
+  await settled();
+  await submit();
+  await screen.findByText(/審核已送出/);
+}
+/** The title that has the focus. */
+function focusedTitle(): HTMLElement {
+  const { activeElement: element } = document;
+  if (!(element instanceof HTMLElement) || !element.matches("h1, h2, h3"))
+    throw new Error("no title has the focus");
+  return element;
+}
+/** Only this unit is left for him to review. */
+function onlyUnit(n: number): void {
+  for (const unit of backend.units)
+    if (unit.n !== n) Object.assign(unit, { state: "finalized", branch: "finalized" });
+}
+
+describe("送出之後", () => {
+  it("[04-02-S179] 前進時帶上受審標記員: in the same page, the address and the focus go along", async () => {
+    await open(1, 1);
+    const length = window.history.length;
+    await review("無法裁決");
+    await waitFor(() => {
+      expect(crumb()).toBe("審核單位 s-1 · 標記員2");
+    });
+    await screen.findByTestId("ws-review-card");
+    await settled();
+
+    expect(currentQuery().get("annotator_id")).toBe(annotatorIdOf(2));
+    expect(currentQuery().get("sample_id")).toBe(itemIdOf(1));
+    // Nothing of what he sent goes into the address, and going back does not lead to it.
+    expect(window.history.length).toBe(length);
+    expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
+    expect(units().getAllByText("爭議中")).toHaveLength(1);
+    expect(screen.getByTestId("ws-content-scroll")).toContainElement(focusedTitle());
+    expect(screen.getByTestId("ws-status")).toHaveTextContent("審核單位 s-1 · 標記員2");
+    // The new unit holds nothing of the one before.
+    expect(within(card(0)).queryAllByRole("button", { pressed: true })).toHaveLength(1);
+  });
+
+  it("the next one may stand before this one, and need not be in the loaded rows", async () => {
+    backend = reviewBackend(120, 1);
+    for (const unit of backend.units)
+      if (unit.n !== 2 && unit.n !== 119)
+        Object.assign(unit, { state: "finalized", branch: "finalized" });
+    server.use(...backend.handlers);
+    await open(119);
+    await review("無法裁決");
+    await waitFor(() => {
+      expect(crumb()).toBe("審核單位 s-2 · 標記員1");
+    });
+
+    expect(await screen.findByTestId("ws-review-card")).toBeVisible();
+    expect(currentQuery().get("sample_id")).toBe(itemIdOf(2));
+  });
+
+  it("[04-02-S181] 定稿的送出停在原地: the row, the progress, and nothing to decide any more", async () => {
+    await open();
+    const url = currentUrl();
+    const release = backend.hold(({ part }) => part === "queue" || part === "frame");
+    await review("通過");
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: SUBMIT })).toBeNull();
+    });
+    await settled();
+
+    // Shown at once, before anything of the frame or the column was read again.
+    expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
+    expect(units().getAllByText("已定稿")).toHaveLength(1);
+    expect(currentUrl()).toBe(url);
+    expect(crumb()).toBe("審核單位 s-1 · 標記員1");
+    expect(screen.queryByTestId("ws-review-card")).toBeNull();
+    release();
+    await settled();
+    expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
+  });
+
+  it("成立之後重讀失敗: the load error with 「重試」, never the cards again", async () => {
+    await open();
+    await press("通過");
+    await settled();
+    backend.trouble.set("unit", "broken");
+    await submit();
+    await screen.findByText("審核已送出");
+    expect(await screen.findByText("這一筆載入失敗")).toBeVisible();
+    expect(screen.queryByTestId("ws-review-card")).toBeNull();
+    backend.trouble.clear();
+    await userEvent.click(
+      within(screen.getByTestId("ws-question-card")).getByRole("button", { name: "重試" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText("這一筆載入失敗")).toBeNull();
+    });
+
+    expect(screen.queryByTestId("ws-review-card")).toBeNull();
+  });
+
+  it("[04-02-S182] 沒有可處理單位時導回清單: with the filter and who he is, without the item", async () => {
+    onlyUnit(1);
+    openAt(`${reviewUrl(1)}&status=pending`);
+    await screen.findByTestId("ws-review-card");
+    await settled();
+    await review("無法裁決");
+    await waitFor(() => {
+      expect(currentUrl()).toContain(LIST_PATH);
+    });
+
+    const query = currentQuery();
+    expect(query.get("sample_id")).toBeNull();
+    expect(query.get("status")).toBe("pending");
+    expect(query.get("role")).toBe("reviewer");
+    expect(query.get("task_id")).toBe(TASK_ID);
+    expect((await screen.findAllByText("這個任務沒有待你處理的審核"))[0]).toBeVisible();
+  });
+
+  it("[04-02-S182] 沒有可處理單位時導回清單: only his own item is left", async () => {
+    onlyUnit(1);
+    Object.assign(backend.unit(3), { state: "pending", branch: "reviewable" });
+    backend.owed = new Set([2]);
+    await open(1, 1);
+    await review("無法裁決");
+    await waitFor(() => {
+      expect(currentUrl()).toContain(LIST_PATH);
+    });
+
+    expect((await screen.findAllByText("先送出自己的標記，才能審核這一筆"))[0]).toBeVisible();
+    expect(screen.queryByText("這個任務沒有待你處理的審核")).toBeNull();
+  });
+
+  it("[04-02-S183] 不回退到唯讀單位: none of them is even read", async () => {
+    onlyUnit(1);
+    await open(1, 1);
+    await review("無法裁決");
+    await waitFor(() => {
+      expect(currentUrl()).toContain(LIST_PATH);
+    });
+    await settled();
+
+    expect(backend.asked.filter(({ part, id }) => part === "unit" && id !== unitIdOf(1))).toEqual(
+      [],
+    );
+  });
+
+  it("結果回來時已經換到別的單位: he stays where he is, and only the other one changes", async () => {
+    await open(1, 1);
+    await press("無法裁決");
+    await settled();
+    const release = backend.hold(({ part }) => part === "review");
+    await submit();
+    await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+    await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+    await waitFor(() => {
+      expect(crumb()).toBe("審核單位 s-2 · 標記員1");
+    });
+    await screen.findByTestId("ws-review-card");
+    await settled();
+    await press("修正");
+    release();
+    expect(await screen.findByText("審核單位 s-1 · 標記員1：審核已送出")).toBeVisible();
+    await settled();
+
+    expect(crumb()).toBe("審核單位 s-2 · 標記員1");
+    expect(currentQuery().get("annotator_id")).toBe(annotatorIdOf(1));
+    expect(within(card(0)).getByRole("button", { name: "修正" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(units().getAllByText("爭議中")).toHaveLength(1);
+    expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
+    // He goes back to it: what was sent is not there to be decided again.
+    await userEvent.click(screen.getByRole("button", { name: "上一筆" }));
+    await userEvent.click(screen.getByRole("button", { name: "上一筆" }));
+    await waitFor(() => {
+      expect(crumb()).toBe("審核單位 s-1 · 標記員1");
+    });
+    await settled();
+    expect(screen.queryByTestId("ws-review-card")).toBeNull();
+  });
+
+  it("he comes back to the unit a review led to: the focus stays where he pressed", async () => {
+    await open(1, 1);
+    await review("無法裁決");
+    await waitFor(() => {
+      expect(crumb()).toBe("審核單位 s-1 · 標記員2");
+    });
+    await screen.findByTestId("ws-review-card");
+    await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+    await screen.findByTestId("ws-review-card");
+    const back = screen.getByRole("button", { name: "上一筆" });
+    await userEvent.click(back);
+    await waitFor(() => {
+      expect(crumb()).toBe("審核單位 s-1 · 標記員2");
+    });
+    await screen.findByTestId("ws-review-card");
+    await settled();
+
+    expect(back).toHaveFocus();
+  });
+
+  it("結果回來時人在另一個頁籤: nothing of it can be decided when he comes back", async () => {
+    await open(1, 1);
+    await press("無法裁決");
+    await settled();
+    const release = backend.hold(({ part }) => part === "review");
+    await submit();
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+    release();
+    expect(await screen.findByText("審核單位 s-1 · 標記員1：審核已送出")).toBeVisible();
+    expect(currentUrl()).toContain(DASHBOARD_PATH);
+    await userEvent.click(await screen.findByRole("tab", { name: /審核 CANARY-任務甲/ }));
+    await screen.findByTestId("ws-unit-list");
+    await settled();
+
+    expect(crumb()).toBe("審核單位 s-1 · 標記員1");
+    expect(screen.queryByTestId("ws-review-card")).toBeNull();
+    expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
+  });
+
+  it("a review of a unit he has left that did not arrive stays with that unit", async () => {
+    await open(1, 1);
+    await press("無法裁決");
+    await settled();
+    const release = backend.hold(({ part }) => part === "review");
+    backend.trouble.set("review", "offline");
+    await submit();
+    await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+    await waitFor(() => {
+      expect(crumb()).toBe("審核單位 s-1 · 標記員2");
+    });
+    release();
+    expect(await screen.findByText(/^審核單位 s-1 · 標記員1：沒有收到回應/)).toBeVisible();
+    await screen.findByTestId("ws-review-card");
+    await userEvent.click(screen.getByRole("button", { name: "上一筆" }));
+    await waitFor(() => {
+      expect(crumb()).toBe("審核單位 s-1 · 標記員1");
+    });
+
+    expect(
+      within(await screen.findByTestId("ws-review-card")).getByRole("button", { name: "無法裁決" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("another language while it is on its way: the notice and the unit are in the new one", async () => {
+    await open();
+    await press("通過");
+    await settled();
+    const release = backend.hold(({ part }) => part === "review");
+    await submit();
+    await act(() => changeInterfaceLanguage("en"));
+    release();
+
+    expect(await screen.findByText("Review submitted")).toBeVisible();
+    await settled();
+    expect(progress()).toContain("1 / 6");
+    expect(screen.queryByTestId("ws-review-card")).toBeNull();
+  });
+
+  it("nothing of the review is kept in the browser's storage, before or after", async () => {
+    const stored = () =>
+      JSON.stringify(
+        [window.localStorage, window.sessionStorage].map((each) => Object.entries(each)),
+      );
+    await open();
+    await press("無法裁決");
+    await userEvent.type(
+      within(card(0)).getByRole("textbox", { name: "理由（選填）" }),
+      "CANARY-理由",
+    );
+    expect(stored()).not.toContain("CANARY-理由");
+    await submit();
+    await screen.findByText("審核已送出");
+    await settled();
+
+    expect(stored()).not.toContain("CANARY-理由");
+    expect(currentUrl()).not.toContain("CANARY");
   });
 });

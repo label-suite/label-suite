@@ -9,7 +9,7 @@ import type {
   ReviewGuidelineGroupData,
   ReviewWorkspaceUnitData,
 } from "@/api/generated/label-suite.schemas";
-import type { AnnotationRunType } from "@/lib/annotation-address";
+import type { AnnotationRunType, ListNotice } from "@/lib/annotation-address";
 
 import type { OpenGuidelines, PartFailed, QueueEdge } from "../workspace-model";
 import type { UnitTitle } from "./review-snapshot";
@@ -92,8 +92,8 @@ export type ReviewScreen =
   | {
       /** It cannot be opened with this address: the page goes to the list. */
       kind: "leave";
-      /** Because he has to annotate the item himself first, which the list says. */
-      isOwed: boolean;
+      /** What the list says about it; null for nothing. */
+      notice: ListNotice | null;
     }
   | { kind: "loading" }
   | {
@@ -117,4 +117,10 @@ export interface DraftOutcomes {
   gone: () => void;
   /** The unit is not his to review now: what he held of it goes, and it is read again. */
   taken: (key: string) => void;
+}
+
+/** The same for a review that was sent. */
+export interface ReviewOutcomes extends DraftOutcomes {
+  /** Nothing is left for him to review. */
+  finished: () => void;
 }

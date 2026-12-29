@@ -22,7 +22,7 @@ import type { QueueEdge } from "../workspace-model";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { pageOf } from "../workspace-rules";
 import { isFinal, wasRefused } from "../workspace-screen";
-import type { DraftOutcomes } from "./review-model";
+import type { ReviewOutcomes } from "./review-model";
 import type { ReviewFrameAnswer, ReviewReads, UnitReading, WantedUnit } from "./review-reads";
 import { addressOf, isSameUnit, type UnitPlace, type UnitStanding } from "./review-rules";
 import type { OpeningNotes } from "./review-snapshot";
@@ -37,7 +37,6 @@ import {
   refreshReview,
 } from "./unsaved-reviews";
 import type { ChangeReviewStage, ReviewClosure, ReviewStage } from "./use-review-stage";
-import type { ReviewPorts } from "./use-review-submit";
 import { useQueueEvents } from "./use-unit-queue-events";
 
 /** What happened, and what to do it with. */
@@ -237,13 +236,9 @@ function useRefusedUnit(events: ReviewEvents): void {
 /**
  * Runs every event of the workspace.
  *
- * @returns What a refused save does with it, the same object while nothing
- *   changes, and what a review that stands does.
+ * @returns What a refused save does with it, the same object while nothing changes.
  */
-export function useReviewEvents(events: ReviewEvents): {
-  outcomes: DraftOutcomes;
-  replace: ReviewPorts["replace"];
-} {
+export function useReviewEvents(events: ReviewEvents): ReviewOutcomes {
   const close = useClosing(events);
   useFrameEvents(events);
   const opening = useUnitEvents(events);
@@ -253,26 +248,16 @@ export function useReviewEvents(events: ReviewEvents): {
   const client = useQueryClient();
   const latest = useRef(events);
   latest.current = events;
-  const replace = useCallback<ReviewPorts["replace"]>(
-    (unitId, reading) => {
-      const { reads, scope } = latest.current;
-      const queryKey = unitKey(scope, unitId);
-      // Until it was read again nothing is drawn of it: what was read before can be changed.
-      if (reading === null) void client.resetQueries({ queryKey, exact: true });
-      else if (client.getQueryState(queryKey) !== undefined)
-        client.setQueryData<UnitReading>(queryKey, reading);
-      void reads.frame.refetch();
-      for (const page of reads.pages) void page.refetch();
-    },
-    [client],
-  );
-  const outcomes = useMemo<DraftOutcomes>(
+  return useMemo<ReviewOutcomes>(
     () => ({
       owed: () => {
         close("owed");
       },
       denied: () => {
         close("denied");
+      },
+      finished: () => {
+        close("finished");
       },
       gone: () => void latest.current.reads.unit.refetch(),
       taken: (key) => {
@@ -301,5 +286,4 @@ export function useReviewEvents(events: ReviewEvents): {
     }),
     [close, opening, client],
   );
-  return { outcomes, replace };
 }
