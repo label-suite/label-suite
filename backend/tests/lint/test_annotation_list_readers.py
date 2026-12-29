@@ -137,6 +137,10 @@ REVIEW = frozenset(
 
 FACTS = "service/review_facts.py"
 """What the rest of the program may ask about a review."""
+BEHIND_THE_FACTS = frozenset(
+    {"repository/arbitration_rules.py", "repository/review_viewers.py", "review_branch.py"}
+)
+"""Who arbitrates, which the history asks for a viewer who acts as a reviewer."""
 MAY_ASK: Mapping[str, frozenset[str]] = {
     "service/answer_lock.py": frozenset({"review_lock"}),
     "service/history_reader.py": frozenset({"RecordedStandings"}),
@@ -207,7 +211,8 @@ def problems(path: str, source: str) -> list[str]:
 
 
 def _reached(files: Mapping[str, str]) -> set[str]:
-    return reachable(files, ENTRIES, {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR})
+    doors = {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR, FACTS: BEHIND_THE_FACTS}
+    return reachable(files, ENTRIES, doors)
 
 
 def all_problems(files: Mapping[str, str]) -> list[str]:
@@ -268,6 +273,15 @@ def test_what_a_reviewer_sent_is_found_two_files_away() -> None:
     )
 
     assert "repository/review_revisions.py: the review" in all_problems(files)
+
+
+@pytest.mark.parametrize("behind", sorted(BEHIND_THE_FACTS))
+def test_who_arbitrates_is_asked_through_the_facts_alone(behind: str) -> None:
+    """The door is one file wide: any other file of the pages that opens these is found."""
+    files, module = program(), behind.removesuffix(".py").replace("/", ".")
+    files["service/annotation_items.py"] += f"\nimport app.modules.task.{module}\n"
+
+    assert f"{behind}: the review" in all_problems(files)
 
 
 def test_nothing_else_asks_whether_an_answer_was_reviewed() -> None:

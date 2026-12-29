@@ -81,18 +81,7 @@ class ReviewViewerReader:
         Raises:
             Exception: Whatever the read raises, unchanged.
         """
-        found = await self._viewers.memberships(task_id, user_id)
-        present = [each for each in found if each.id == membership_id]
-        return ReviewViewer(
-            user_id=user_id,
-            membership_id=membership_id,
-            membership_ids=frozenset(each.id for each in found if each.task_role == "reviewer"),
-            annotator_membership_ids=frozenset(
-                each.id for each in found if each.task_role == "annotator"
-            ),
-            on_roster=any(each.on_roster for each in present),
-            can_arbitrate=any(each.can_arbitrate for each in present),
-        )
+        return await self._viewers.viewer(task_id, user_id, membership_id)
 
     async def own_open_items(
         self, run_id: uuid.UUID, user_id: uuid.UUID, item_ids: Collection[uuid.UUID]

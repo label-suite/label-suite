@@ -28,6 +28,7 @@ __all__ = [
     "can_rule",
     "dispute_standings",
     "had_part",
+    "history_standings",
     "not_a_party",
     "ruled_by",
     "ruling_facts",
@@ -130,6 +131,34 @@ async def had_part(session: AsyncSession, viewer: ReviewViewer, assignment_id: u
         )
     )
     return bool(found)
+
+
+async def history_standings(
+    session: AsyncSession, viewer: ReviewViewer, assignment_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, tuple[bool, bool]]:
+    """Return what the history has to know of an arbiter and some units, with one statement.
+
+    Args:
+        session: The caller's async session; it only reads.
+        viewer: The reviewer.
+        assignment_ids: The slots, at most those of the items on a page.
+
+    Returns:
+        For each unit whether he reads it as an arbiter while it is in dispute, and whether he
+        ruled on it and it is settled. While it is not, only the first lets him read it.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    unit = AnnotationReviewUnit
+    rows = await session.execute(
+        select(
+            unit.assignment_id,
+            can_read_dispute(viewer),
+            and_(in_state("finalized"), ruled_by(viewer)),
+        ).where(unit.assignment_id.in_(assignment_ids))
+    )
+    return {unit_id: (bool(reads), bool(ruled)) for unit_id, reads, ruled in rows}
 
 
 async def dispute_standings(

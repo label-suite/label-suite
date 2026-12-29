@@ -22,6 +22,7 @@ from app.modules.task.models import (
     TaskReviewerRosterMember,
     TaskRunItem,
 )
+from app.modules.task.review_branch import ReviewViewer
 
 __all__ = [
     "ItemAnnotator",
@@ -188,6 +189,32 @@ class ReviewViewerRepository:
                 )
             )
         return found
+
+    async def viewer(
+        self, task_id: uuid.UUID, user_id: uuid.UUID, membership_id: uuid.UUID
+    ) -> ReviewViewer:
+        """Return the reviewer.
+
+        Args:
+            task_id: The task.
+            user_id: The account.
+            membership_id: His active membership as a reviewer of the task.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        found = await self.memberships(task_id, user_id)
+        present = [each for each in found if each.id == membership_id]
+        return ReviewViewer(
+            user_id=user_id,
+            membership_id=membership_id,
+            membership_ids=frozenset(each.id for each in found if each.task_role == "reviewer"),
+            annotator_membership_ids=frozenset(
+                each.id for each in found if each.task_role == "annotator"
+            ),
+            on_roster=any(each.on_roster for each in present),
+            can_arbitrate=any(each.can_arbitrate for each in present),
+        )
 
     async def own_open_items(
         self, run_id: uuid.UUID, user_id: uuid.UUID, item_ids: Collection[uuid.UUID]

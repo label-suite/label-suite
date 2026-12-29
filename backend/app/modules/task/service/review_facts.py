@@ -13,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.history_visibility import HistoryViewer, ReviewStanding
 from app.modules.task.repository import ReviewUnitRepository, ReviewUnitRow
+from app.modules.task.repository.arbitration_rules import history_standings
+from app.modules.task.repository.review_viewers import ReviewViewerRepository
 
 __all__ = [
     "RecordedStandings",
@@ -108,16 +110,17 @@ async def review_lock(db: AsyncSession, assignment_id: uuid.UUID) -> ReviewLock:
 
 
 class RecordedStandings:
-    """Who reviews what, for the annotation history; a ``ReviewStandingSource``.
+    """Who reviews and arbitrates what, for the annotation history; a ``ReviewStandingSource``.
 
-    Only ``reviews`` is ever told: the unit is the viewer's, or his account reviewed it. Nobody
-    can arbitrate or rule yet (#1350, #1259), so these stay ``False``.
+    ``reviews``: the unit is the viewer's, or his account reviewed it. ``arbitrates`` and
+    ``arbitrated`` are those of ``arbitration_rules``. Nobody handles exceptions yet (#1259), so
+    ``rules`` stays ``False``.
     """
 
     async def standings(
         self, db: AsyncSession, viewer: HistoryViewer, assignment_ids: Collection[uuid.UUID]
     ) -> Mapping[uuid.UUID, ReviewStanding]:
-        """Return a standing for each slot a viewer acting as a reviewer reviews, in one read.
+        """Return the standing of a viewer acting as a reviewer on each unit, in three reads.
 
         Raises:
             Exception: Whatever the read raises, unchanged.
@@ -127,7 +130,14 @@ class RecordedStandings:
         own = await ReviewUnitRepository(db).reviewed_or_held(
             viewer.membership_id, viewer.user_id, assignment_ids
         )
-        return {assignment_id: ReviewStanding(reviews=True) for assignment_id in own}
+        reviewer = await ReviewViewerRepository(db).viewer(
+            viewer.task_id, viewer.user_id, viewer.membership_id
+        )
+        as_arbiter = await history_standings(db, reviewer, assignment_ids)
+        return {
+            assignment_id: ReviewStanding(assignment_id in own, arbitrates, arbitrated)
+            for assignment_id, (arbitrates, arbitrated) in as_arbiter.items()
+        }
 
     async def is_settled(
         self, db: AsyncSession, viewer: HistoryViewer, assignment_id: uuid.UUID

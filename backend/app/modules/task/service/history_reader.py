@@ -4,10 +4,10 @@
 and returns only what the level allows. It first reads the events without their content and
 then the content of those the viewer may see it of, so the rest never leaves the database.
 
-The facts of the review side come from ``REVIEW_STANDINGS``, which knows whose review a slot is.
-Arbitration and exceptions are not recorded yet, so of those it knows nothing and project leaders
-get the least there is. Whoever adds them does it there; no caller passes facts of its own
-(``tests/lint/test_history_access.py``).
+The facts of the review side come from ``REVIEW_STANDINGS``, which knows whose review a slot is
+and who arbitrates or arbitrated it. Exceptions are not handled yet, so of those it knows nothing
+and project leaders get the least there is. Whoever adds them does it there; no caller passes facts
+of its own (``tests/lint/test_history_access.py``).
 
 The annotation list is going to use this module, so it must not import what the list may not
 reach: the run progress, the work of a whole run or the dataset module
