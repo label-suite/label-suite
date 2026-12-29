@@ -71,6 +71,7 @@ BACKEND = (
     "backend/app/modules/task/service/sent_review.py",
     "backend/app/modules/task/conflict_chain.py",
     "backend/app/modules/task/name_search.py",
+    "backend/app/modules/task/repository/arbitration_rules.py",
     "backend/app/modules/task/repository/review_drafts.py",
     "backend/app/modules/task/repository/review_guidelines.py",
     "backend/app/modules/task/repository/review_viewers.py",

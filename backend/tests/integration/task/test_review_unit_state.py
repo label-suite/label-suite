@@ -21,9 +21,10 @@ from app.modules.task.repository import (
     review_units,
     unit_state,
 )
+from app.modules.task.repository.arbitration_rules import dispute_standings
 from app.modules.task.repository.reviewer_share import ReviewerShareRepository
 from app.modules.task.service import REVIEW_PROGRESS
-from app.modules.task.service.review_facts import ReviewLock, find_unit, review_lock, reviewed_by
+from app.modules.task.service.review_facts import ReviewLock, find_unit, review_lock
 from app.modules.task.service.review_viewer import ReviewViewerReader
 from tests.factories.tasks import add_membership
 from tests.support.annotation_work import add_record
@@ -233,10 +234,12 @@ async def test_who_joined_again_still_counts_as_having_reviewed(
 
     unit = await find_unit(db, task.id, task.slots[4])
 
-    assert await reviewed_by(db, task.slots) == {
-        task.slots[4]: user_id,
-        task.slots[5]: user_id,
-    }
+    viewer = await ReviewViewerReader(db).viewer(task.id, user_id, again.id)
+    standings = await dispute_standings(db, viewer, task.slots)
+    assert [slot for slot in task.slots if slot in standings and standings[slot].reviewed] == [
+        task.slots[4],
+        task.slots[5],
+    ]
     assert unit is not None
     assert unit.reviewer_membership_id == reviewer != again.id
     assert await find_unit(db, task.id, task.slots[0]) is None

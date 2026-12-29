@@ -292,22 +292,6 @@ class ReviewUnitRepository:
         ).one_or_none()
         return (False, False) if row is None else (bool(row[0]), bool(row[1]))
 
-    async def reviewed_by(
-        self, assignment_ids: Collection[uuid.UUID]
-    ) -> dict[uuid.UUID, uuid.UUID]:
-        """Return the account that sent a review of each unit; the others are left out.
-
-        Raises:
-            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
-        """
-        unit = AnnotationReviewUnit
-        rows = await self._session.execute(
-            select(unit.assignment_id, TaskMembership.user_id)
-            .join(TaskMembership, TaskMembership.id == unit.reviewer_membership_id)
-            .where(unit.assignment_id.in_(assignment_ids), unit.review_version > 0)
-        )
-        return {assignment_id: user_id for assignment_id, user_id in rows.tuples()}
-
     async def reviewed_or_held(
         self, membership_id: uuid.UUID, user_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
     ) -> set[uuid.UUID]:

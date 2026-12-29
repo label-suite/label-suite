@@ -1,0 +1,157 @@
+"""Who may rule on a unit is said in one place (annotation-arbitration D1; spec review-arbitration
+"只有不是當事人的仲裁者裁得了").
+
+The left column, the list with its actions and what opens are asked about the same units, for every
+combination of what the rule rests on: the roster, who reviewed the unit, who annotated it, who
+ruled on it, and whether the reviewer still has to annotate the item himself.
+"""
+
+import uuid
+from dataclasses import dataclass
+from itertools import product
+
+import httpx
+import pytest
+from sqlalchemy import delete, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.task.models import TaskReviewerRosterMember
+from tests.support.arbitration import annotated_by, leave_ruled
+from tests.support.history import add_person
+from tests.support.review_floor import Floor, add_floor
+from tests.support.review_list import whole_list
+from tests.support.review_units import review_unit
+from tests.support.review_workspace import UNIT, Reviewer, as_reviewer
+
+pytestmark = pytest.mark.integration
+
+HIM, OTHER = "he", "somebody else"
+
+
+@dataclass(frozen=True)
+class Dispute:
+    """How the reviewer is involved in one disputed unit.
+
+    Attributes:
+        reviewed: Whether his account sent the review of it.
+        annotated: Whether his account annotated it.
+        ruled: Who ruled on it.
+        settled: Whether that settled it.
+        owes: Whether he still has to annotate the item himself.
+    """
+
+    reviewed: bool
+    annotated: bool
+    ruled: str | None
+    settled: bool
+    owes: bool
+
+
+DISPUTES = [
+    Dispute(reviewed, annotated, ruled, settled, owes)
+    for reviewed, annotated, (ruled, settled), owes in product(
+        (False, True),
+        (False, True),
+        ((None, False), (HIM, False), (HIM, True), (OTHER, False), (OTHER, True)),
+        (False, True),
+    )
+    # Nobody has the same item twice.
+    if not (annotated and owes)
+]
+
+
+async def _disputes(client: httpx.AsyncClient, db: AsyncSession) -> tuple[Floor, Reviewer]:
+    """Return a run with one unit for each of ``DISPUTES``, and the reviewer they are about."""
+    floor = await add_floor(
+        client, db, reviewers=1, arbiters=2, pending=[0] * len(DISPUTES), slots=0, kind="dry_run"
+    )
+    other, he, arbiter = floor.reviewers
+    who = await as_reviewer(client, floor, he)
+    as_annotator = await add_person(db, floor.ready.id, "annotator", user_id=who.user_id)
+    for slot, dispute in zip(floor.prepared, DISPUTES, strict=True):
+        await review_unit(db, slot, he if dispute.reviewed else other)
+        if dispute.annotated:
+            await annotated_by(db, slot, as_annotator.membership_id)
+        if dispute.ruled is not None:
+            by = he if dispute.ruled == HIM else arbiter
+            await leave_ruled(db, slot, by, settled=dispute.settled)
+        if dispute.owes:
+            await who.owes(slot)
+    return floor, who
+
+
+def _expected(dispute: Dispute, *, on_roster: bool, arbiter: bool) -> tuple[bool, str]:
+    """Return whether he has the unit and what opens, as the pages 04-01 and 04-02 have it."""
+    qualified = on_roster and arbiter and not dispute.reviewed and not dispute.annotated
+    ruled_by_him = dispute.ruled == HIM
+    listed = dispute.reviewed or ruled_by_him or (qualified and not dispute.settled)
+    if dispute.settled:
+        return listed, "finalized"
+    if qualified and dispute.ruled is None:
+        return listed, "arbitration"
+    if dispute.ruled is not None and (qualified or ruled_by_him):
+        return listed, "ruled"
+    if not on_roster:
+        return listed, "off_roster"
+    if dispute.reviewed:
+        return listed, "own_dispute"
+    return listed, "annotated" if arbiter and dispute.annotated else "not_assigned"
+
+
+async def _on_roster(floor: Floor, member: uuid.UUID, *, on_roster: bool, arbiter: bool) -> None:
+    entry = TaskReviewerRosterMember
+    mine = entry.reviewer_membership_id == member
+    if on_roster:
+        await floor.db.execute(update(entry).where(mine).values(can_arbitrate=arbiter))
+    else:
+        await floor.db.execute(delete(entry).where(mine))
+    await floor.db.commit()
+
+
+async def test_every_place_says_the_same_of_who_may_rule(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一處說的資格都相同: the left column, the list and what opens."""
+    floor, who = await _disputes(client, account_db)
+
+    for on_roster, arbiter in ((True, True), (True, False), (False, False)):
+        await _on_roster(floor, who.member, on_roster=on_roster, arbiter=arbiter)
+        rows = {row["unitId"]: row["action"] for row in await whole_list(who)}
+        column = (await who.column(limit=100))["items"]
+
+        assert [row["unitId"] for row in column] == list(rows)
+        for slot, dispute in zip(floor.prepared, DISPUTES, strict=True):
+            listed, branch = _expected(dispute, on_roster=on_roster, arbiter=arbiter)
+            unit, told = str(slot), await who.ask(UNIT, unit=slot)
+            assert (unit in rows) is listed, dispute
+            if listed:
+                assert (rows[unit] == "arbitrate") is (branch == "arbitration"), dispute
+            if dispute.owes:
+                assert told.json()["code"] == "REVIEW_OWN_ITEM_PENDING", dispute
+            else:
+                assert told.json()["data"]["branch"] == branch, dispute
+
+
+async def test_the_account_decides_and_not_the_membership(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 標記員不能仲裁自己標的單位, the platform's half: also when he annotated it under a
+    membership he has no more."""
+    db = account_db
+    floor = await add_floor(
+        client, db, reviewers=1, arbiters=1, pending=[0, 0], slots=0, kind="dry_run"
+    )
+    other, arbiter = floor.reviewers
+    annotated, free = floor.prepared
+    user = await floor.user_of(arbiter)
+    former = (await add_person(db, floor.ready.id, "annotator", user_id=user)).membership_id
+    await annotated_by(db, annotated, former)
+    for slot in floor.prepared:
+        await review_unit(db, slot, other)
+    assert (await floor.remove(former)).status_code == 204
+    await floor.join(user, "annotator")
+    who = await as_reviewer(client, floor, arbiter)
+
+    assert [row["unitId"] for row in await whole_list(who)] == [str(free)]
+    assert (await who.unit(annotated))["branch"] == "annotated"
+    assert (await who.unit(free))["branch"] == "arbitration"

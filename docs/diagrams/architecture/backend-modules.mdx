@@ -5054,7 +5054,7 @@ classDiagram
 | 純函式 | `review_distribution.py` | `distribute`；`GRANULARITY` 是標記階段對到粒度的唯一一張表；`holders_of`：一筆資料留給誰 |
 | Service | `service/review_assignment.py` | `ReviewAssignment`、`ReviewerWorkRelease`、`after_reviews_assigned`（commit 之後的接點） |
 | Service | `service/ready_roster.py` | `ready_reviewers`、`ready_roster`、`assignable`：誰現在能接審核工作 |
-| Service | `service/review_progress.py`、`service/review_facts.py` | `RecordedReviews`；給清單、審核、鎖定與裁定用的 `find_unit`、`lock_unit`、`reviewed_by`、`review_lock`，與歷程用的 `RecordedStandings` |
+| Service | `service/review_progress.py`、`service/review_facts.py` | `RecordedReviews`；給清單、審核、鎖定與裁定用的 `find_unit`、`lock_unit`、`review_lock`，與歷程用的 `RecordedStandings` |
 | Service | `service/review_hand_out.py`、`service/review_backlog.py` | 分派唯一的一段；背景工作與它的交出 |
 | Task | `tasks.py` | `assign_waiting_reviews(task_id, run_id)`、每日的 `assign_all_waiting_reviews()`，都走 `default` |
 | Repository | `repository/review_units.py`、`repository/review_hand_out.py`、`repository/review_drafts.py`、`repository/rosters.py` | 單位的狀態與列舉；分派的句子；草稿失效；名冊的 `append` |

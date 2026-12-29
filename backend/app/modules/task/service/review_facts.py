@@ -21,7 +21,6 @@ __all__ = [
     "lock_for_review",
     "lock_unit",
     "review_lock",
-    "reviewed_by",
 ]
 
 
@@ -96,20 +95,6 @@ async def lock_for_review(
     if not await ReviewUnitRepository(db).lock_slot(task_id, assignment_id):
         return None
     return await lock_unit(db, task_id, assignment_id)
-
-
-async def reviewed_by(
-    db: AsyncSession, assignment_ids: Collection[uuid.UUID]
-) -> Mapping[uuid.UUID, uuid.UUID]:
-    """Return the account that sent a review of each unit; the others are left out.
-
-    The account and not the membership: somebody who was removed and joined again still counts as
-    having reviewed it. Only for deciding what somebody may do; it must not go into a response.
-
-    Raises:
-        Exception: Whatever the read raises, unchanged.
-    """
-    return await ReviewUnitRepository(db).reviewed_by(assignment_ids)
 
 
 async def review_lock(db: AsyncSession, assignment_id: uuid.UUID) -> ReviewLock:

@@ -36,15 +36,17 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class ReviewerMembership:
-    """One membership as a reviewer that an account has or had in a task.
+    """One membership as a reviewer or an annotator that an account has or had in a task.
 
     Attributes:
         id: The membership.
+        task_role: Which of the two it is.
         on_roster: Whether it is on the roster and active.
         can_arbitrate: Whether it is there as an arbiter.
     """
 
     id: uuid.UUID
+    task_role: str
     on_roster: bool
     can_arbitrate: bool
 
@@ -158,14 +160,14 @@ class ReviewViewerRepository:
         self._session = session
 
     async def memberships(self, task_id: uuid.UUID, user_id: uuid.UUID) -> list[ReviewerMembership]:
-        """Return every membership as a reviewer the account has or had, the removed ones too.
+        """Return every membership the account has or had in the two roles, the removed ones too.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         member, roster = TaskMembership, TaskReviewerRosterMember
         rows = await self._session.execute(
-            select(member.id, member.membership_status, roster.can_arbitrate)
+            select(member.id, member.task_role, member.membership_status, roster.can_arbitrate)
             .outerjoin(
                 roster,
                 and_(roster.task_id == member.task_id, roster.reviewer_membership_id == member.id),
@@ -173,15 +175,17 @@ class ReviewViewerRepository:
             .where(
                 member.task_id == task_id,
                 member.user_id == user_id,
-                member.task_role == "reviewer",
+                member.task_role.in_(("reviewer", "annotator")),
             )
         )
         found = []
-        for membership_id, status, arbitrates in rows:
+        for membership_id, task_role, status, arbitrates in rows:
             # Without a row on the roster the flag is NULL.
             on_roster = status == "active" and arbitrates is not None
             found.append(
-                ReviewerMembership(membership_id, on_roster, on_roster and bool(arbitrates))
+                ReviewerMembership(
+                    membership_id, task_role, on_roster, on_roster and bool(arbitrates)
+                )
             )
         return found
 

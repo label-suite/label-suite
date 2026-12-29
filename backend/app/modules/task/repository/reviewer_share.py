@@ -7,8 +7,10 @@ A reviewer has the units
 
 1. assigned to him now,
 2. his account sent a review of, also under a membership that was removed,
-3. in dispute that he can arbitrate,
-4. his account ruled on. No table holds a ruling yet: #1350 adds the part when it adds the table.
+3. in dispute, when he is an arbiter who is no party to it, ruled on or not,
+4. his account ruled on, also under a membership that was removed.
+
+Who may rule and who did is said by ``arbitration_rules`` alone.
 
 No unit is in two parts, so they are put together with ``UNION ALL``. Each is a statement of its
 own that names the run and the reviewers, which are the first columns of the index: put into one
@@ -34,6 +36,7 @@ from sqlalchemy import (
     case,
     false,
     func,
+    not_,
     or_,
     select,
     true,
@@ -46,6 +49,7 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskMembership,
 )
+from app.modules.task.repository.arbitration_rules import can_read_dispute, ruled_by
 from app.modules.task.repository.review_units import (
     LIST_POSITION,
     SLOT_NO,
@@ -123,6 +127,7 @@ def _parts(viewer: ReviewViewer) -> list[ColumnElement[bool]]:
     if former:
         parts.append(and_(unit.reviewer_membership_id.in_(former), reviewed))
     if viewer.can_arbitrate:
+        # Somebody else reviewed it: that says nothing more, but leads into the index.
         own_task = select(member.task_id).where(member.id == viewer.membership_id).scalar_subquery()
         others = select(member.id).where(
             member.task_id == own_task,
@@ -130,8 +135,15 @@ def _parts(viewer: ReviewViewer) -> list[ColumnElement[bool]]:
             member.id.not_in(viewer.membership_ids),
         )
         parts.append(
-            and_(unit.reviewer_membership_id.in_(others), reviewed, unit.settled_at.is_(None))
+            and_(unit.reviewer_membership_id.in_(others), reviewed, can_read_dispute(viewer))
         )
+    parts.append(
+        and_(
+            ruled_by(viewer),
+            unit.reviewer_membership_id.not_in(viewer.membership_ids),
+            not_(can_read_dispute(viewer)),
+        )
+    )
     return [and_(part, not_excluded()) for part in parts]
 
 

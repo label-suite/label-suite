@@ -87,6 +87,7 @@ REVIEW = frozenset(
         "answer_tones.py",
         "decision_payload.py",
         "name_search.py",
+        "repository/arbitration_rules.py",
         "repository/review_drafts.py",
         "repository/review_guidelines.py",
         "repository/review_list_answers.py",
@@ -99,13 +100,16 @@ REVIEW = frozenset(
         "review_entities.py",
         "review_outcome.py",
         "review_summary_rules.py",
+        "router/arbitration.py",
         "router/review_list.py",
         "router/review_summary.py",
         "router/review_workspace.py",
+        "schemas/arbitration.py",
         "schemas/review_list.py",
         "schemas/review_submission.py",
         "schemas/review_summary.py",
         "schemas/review_workspace.py",
+        "service/arbitration.py",
         "service/review_actionable.py",
         "service/review_drafts.py",
         "service/review_events.py",
@@ -227,7 +231,7 @@ def test_the_lock_of_an_answer_is_reached_and_asks_for_two_facts() -> None:
     files = program()
 
     assert _reached(files) >= {"service/answer_lock.py", FACTS}
-    assert _facts(files) >= {"find_unit", "lock_unit", "review_lock", "reviewed_by"}
+    assert _facts(files) >= {"find_unit", "lock_unit", "review_lock"}
     assert "review_lock" in files["service/answer_lock.py"]
 
 
@@ -242,7 +246,7 @@ def test_the_lock_of_an_answer_is_reached_and_asks_for_two_facts() -> None:
 )
 def test_the_lock_of_an_answer_gets_two_facts_and_no_more(path: str, line: str) -> None:
     """Scenario: 標記員的讀取只問得到兩個是非: any other function of the same file."""
-    names = ("find_unit", "lock_unit", "reviewed_by", "RecordedStandings")
+    names = ("find_unit", "lock_unit", "lock_for_review", "RecordedStandings")
     files = program()
     files[path] += "".join(f"\n{line.format(name=name)}\n" for name in names)
 
