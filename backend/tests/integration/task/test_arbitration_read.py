@@ -250,6 +250,27 @@ async def test_what_each_branch_gets_after_a_ruling(
         assert told["fields"] == before["fields"]
 
 
+async def test_everybody_sees_what_became_of_a_settled_unit(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 仲裁定案對所有人可見, in the card; not what was not taken, nor any reason."""
+    where = await court(client, account_db, outputs=(ONE, TWO), reviewers=2)
+    [unit] = where.floor.slots
+    await where.jia.sent(unit, {ONE: CHANGED, TWO: UNDECIDED})
+    await where.settle(unit, ruled(ONE, choice=A, reason="CANARY-why"), ruled(TWO, choice=B))
+    stranger = await as_reviewer(client, where.floor, where.floor.reviewers[1])
+
+    told = await stranger.unit(unit)
+
+    assert (told["branch"], told["route"], told["ruling"]) == ("finalized", "arbitration", None)
+    assert told["finalCard"]["results"] == [
+        label() | {"excluded": []},
+        output(TWO, bypassed=True) | {"excluded": []},
+    ]
+    for word in ("CANARY", "negative"):
+        assert word not in str(told)
+
+
 async def test_everybody_sees_what_became_of_it(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:

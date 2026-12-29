@@ -8,7 +8,7 @@ Nothing commits: the caller owns the transaction.
 
 import hashlib
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
@@ -47,12 +47,14 @@ class VoteRow:
     """The ruling on one item as it was sent.
 
     Attributes:
+        id: The vote, which the history names.
         output_key: The item's output type.
         item_key: Which item of it.
         choice: Whose side was taken.
         reason: Why. Only whoever sent it is compared with it; it goes into no response.
     """
 
+    id: uuid.UUID
     output_key: str
     item_key: str = field(repr=False)
     choice: ArbitrationChoice
@@ -168,11 +170,30 @@ class RulingRepository:
         """
         vote = AnnotationArbitrationVote
         rows = await self._session.execute(
-            select(vote.output_key, vote.item_key, vote.choice, vote.reason)
+            select(vote.id, vote.output_key, vote.item_key, vote.choice, vote.reason)
             .where(vote.assignment_id == assignment_id)
             .order_by(vote.item_no)
         )
         return [
-            VoteRow(key, item, cast(ArbitrationChoice, choice), reason)
-            for key, item, choice, reason in rows
+            VoteRow(vote_id, key, item, cast(ArbitrationChoice, choice), reason)
+            for vote_id, key, item, choice, reason in rows
         ]
+
+    async def final_answers(
+        self, assignment_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, Mapping[str, Any]]:
+        """Return the final answer of each unit that a ruling settled; the others are left out.
+
+        Theirs is the answer of the last review. It is in the form of
+        ``final_answer.FinalAnswer.payload``.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        final = AnnotationFinalAnswer
+        rows = await self._session.execute(
+            select(final.assignment_id, final.payload).where(
+                final.assignment_id.in_(assignment_ids)
+            )
+        )
+        return {assignment_id: payload for assignment_id, payload in rows}

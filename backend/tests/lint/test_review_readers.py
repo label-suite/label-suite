@@ -85,7 +85,7 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     # How somebody ruled, and what a unit ended with.
     "AnnotationArbitrationVote": frozenset({RULINGS}),
     "AnnotationFinalAnswer": frozenset({RULINGS}),
-    "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, DISPUTED}),
+    "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, DISPUTED, SHOWN}),
     # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
     # and of the history.
     "write_record": frozenset(),
