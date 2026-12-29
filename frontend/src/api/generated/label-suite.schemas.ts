@@ -1930,6 +1930,17 @@ export const PrefillShape = {
   text: 'text',
 } as const;
 
+export type Presentation = typeof Presentation[keyof typeof Presentation];
+
+
+export const Presentation = {
+  labels: 'labels',
+  scores: 'scores',
+  spans: 'spans',
+  relations: 'relations',
+  text: 'text',
+} as const;
+
 /**
  * ``data`` of reading or changing the caller's profile.
  *
@@ -2234,6 +2245,236 @@ export interface ReviewGuidelineGroupData {
   files: GuidelineFileData[];
   group: ReviewGuidelineGroupDataGroup;
   text: string;
+}
+
+export type ReviewListResultDataTone = typeof ReviewListResultDataTone[keyof typeof ReviewListResultDataTone] | null;
+
+
+export const ReviewListResultDataTone = {
+  within: 'within',
+  over_one: 'over_one',
+  over_one_and_half: 'over_one_and_half',
+} as const;
+
+/**
+ * One annotator's answer to one output type, as the list writes it.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     lines: One list for each line; its pieces follow each other, and a line breaks between two
+ *         of them first. All together at most 40 characters and then "…". ``None`` without an
+ *         answer, and when it was bypassed.
+ *     bypassed: Whether the annotator could not tell; why is not said.
+ *     tone: How far scores are off the mean; ``None`` for anything else and when bypassed.
+ */
+export interface ReviewListResultData {
+  bypassed: boolean;
+  lines: string[][] | null;
+  outputType: string;
+  tone: ReviewListResultDataTone;
+}
+
+/**
+ * How often a label, a type or a relation was given.
+ *
+ * Attributes:
+ *     name: What it is called, at most 40 characters and then "…".
+ *     count: How often.
+ */
+export interface ReviewListCountData {
+  /** @minimum 1 */
+  count: number;
+  name: string;
+}
+
+/**
+ * The scores of one dimension; none of the numbers is rounded.
+ *
+ * Attributes:
+ *     name: What the dimension is called; ``None`` when there is only one.
+ *     mean: The mean.
+ *     std: The population standard deviation.
+ *     lower: 1.5 standard deviations below the mean.
+ *     upper: 1.5 standard deviations above it.
+ */
+export interface ReviewListDimensionData {
+  lower: number;
+  mean: number;
+  name: string | null;
+  std: number;
+  upper: number;
+}
+
+/**
+ * What everybody who submitted an item answered to one output type.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     presentation: The registered form of its answers, which decides how this is written.
+ *     counts: At most ten, the most frequent first; empty for scores and texts.
+ *     has_more: Whether there are others.
+ *     dimensions: One for each dimension somebody scored, in the settings' order.
+ */
+export interface ReviewListStatisticsData {
+  /** @maxItems 10 */
+  counts: ReviewListCountData[];
+  dimensions: ReviewListDimensionData[];
+  hasMore: boolean;
+  outputType: string;
+  presentation: Presentation;
+}
+
+export type ReviewTotalTimeDataState = typeof ReviewTotalTimeDataState[keyof typeof ReviewTotalTimeDataState];
+
+
+export const ReviewTotalTimeDataState = {
+  measured: 'measured',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * How long everybody worked on a unit.
+ *
+ * Attributes:
+ *     state: Whether all of it was measured; one part nobody can tell makes it unknown.
+ *     lead_time_ms: The time in milliseconds, exactly when it was measured.
+ */
+export interface ReviewTotalTimeData {
+  leadTimeMs: number | null;
+  state: ReviewTotalTimeDataState;
+}
+
+/**
+ * What a row says of the answers.
+ *
+ * Attributes:
+ *     answers_deferred: Whether the item's answers are too large for a page and have to be asked
+ *         for on their own.
+ *     results: The annotator's answer, by output type in the settings' order; ``None`` exactly
+ *         when deferred.
+ *     statistics: The answers of everybody who submitted the item, the same in each of its rows;
+ *         ``None`` exactly when deferred.
+ *     total_time: How long the unit took; ``None`` when this row does not have it.
+ */
+export interface ReviewListContentData {
+  answersDeferred: boolean;
+  results: ReviewListResultData[] | null;
+  statistics: ReviewListStatisticsData[] | null;
+  totalTime: ReviewTotalTimeData | null;
+}
+
+/**
+ * One of the caller's units of an item, with its answer.
+ */
+export interface ReviewListItemUnitData {
+  results: ReviewListResultData[];
+  unitId: string;
+}
+
+/**
+ * The answers of one item that were too large for a page.
+ *
+ * Attributes:
+ *     dataset_item_id: The item.
+ *     statistics: The answers of everybody who submitted it.
+ *     units: The caller's units of it, by slot.
+ */
+export interface ReviewListItemData {
+  datasetItemId: string;
+  statistics: ReviewListStatisticsData[];
+  units: ReviewListItemUnitData[];
+}
+
+export interface ReviewListItemDataResponse {
+  code: string;
+  data: ReviewListItemData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type ReviewListUnitDataAction = typeof ReviewListUnitDataAction[keyof typeof ReviewListUnitDataAction];
+
+
+export const ReviewListUnitDataAction = {
+  edit: 'edit',
+  arbitrate: 'arbitrate',
+} as const;
+
+export type ReviewListUnitDataState = typeof ReviewListUnitDataState[keyof typeof ReviewListUnitDataState];
+
+
+export const ReviewListUnitDataState = {
+  pending: 'pending',
+  disputed: 'disputed',
+  finalized: 'finalized',
+} as const;
+
+/**
+ * One review unit of the caller.
+ *
+ * Attributes:
+ *     unit_id: The unit; identifies the row.
+ *     dataset_item_id: The item; its rows stand together and may go on on the next page.
+ *     sample_id: What the item is shown by.
+ *     summary: What it is about, at most 1,000 characters and then "…".
+ *     annotator: Whose work it is.
+ *     state: How far the unit is.
+ *     action: What the caller can do with it, also while he has to annotate the item first.
+ *     submitted_at: When the annotator submitted it for the first time (UTC).
+ *     last_action: The last thing done with the unit that the caller may know; ``None`` without
+ *         any.
+ *     last_activity_at: When that was (UTC); ``None`` exactly when ``last_action`` is.
+ *     review: What the answers are. ``None`` means one thing: the caller has not submitted his
+ *         own annotation of the item yet.
+ */
+export interface ReviewListUnitData {
+  action: ReviewListUnitDataAction;
+  annotator: ReviewAnnotatorData;
+  datasetItemId: string;
+  lastAction: string | null;
+  lastActivityAt: string | null;
+  review: ReviewListContentData | null;
+  sampleId: string;
+  state: ReviewListUnitDataState;
+  submittedAt: string;
+  summary: string;
+  unitId: string;
+}
+
+/**
+ * A page of the caller's review units.
+ *
+ * Attributes:
+ *     unit_count: How many units the caller has in the stage, whatever is searched for or
+ *         filtered by; the total counts those that match.
+ */
+export interface ReviewUnitPageData {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: ReviewListUnitData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+  /** @minimum 0 */
+  unitCount: number;
+}
+
+export interface ReviewUnitPageDataResponse {
+  code: string;
+  data: ReviewUnitPageData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 /**
@@ -5321,6 +5562,61 @@ export type GetReviewGuidelineFileRunType = typeof GetReviewGuidelineFileRunType
 export const GetReviewGuidelineFileRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
+} as const;
+
+export type GetReviewItemParams = {
+  /** The annotation stage. */
+  runType: GetReviewItemRunType;
+};
+
+export type GetReviewItemRunType = typeof GetReviewItemRunType[keyof typeof GetReviewItemRunType];
+
+
+export const GetReviewItemRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListReviewUnitsParams = {
+  /** The annotation stage. */
+  runType: ListReviewUnitsRunType;
+  /** Keep the units in one state. */
+  state?: ListReviewUnitsState;
+  /** Keep the units with these words in what the list shows of the item, the annotator, the state and the time, or in an input column. Answers and statistics are not looked at. Blanks around them do not count; only blanks are no search. */
+  search?: string | null;
+  /**
+   * The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.
+   * @maxLength 64
+   */
+  timeZone?: string | null;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Rows to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListReviewUnitsRunType = typeof ListReviewUnitsRunType[keyof typeof ListReviewUnitsRunType];
+
+
+export const ListReviewUnitsRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListReviewUnitsState = typeof ListReviewUnitsState[keyof typeof ListReviewUnitsState] | null;
+
+
+export const ListReviewUnitsState = {
+  pending: 'pending',
+  disputed: 'disputed',
+  finalized: 'finalized',
 } as const;
 
 export type GetReviewWorkspaceParams = {
