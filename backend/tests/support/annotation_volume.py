@@ -49,7 +49,6 @@ from tests.support.large_contents import (
     triples_content,
 )
 from tests.support.large_records import WHEN, add_large_records, all_but, write_rows
-from tests.support.large_rulings import Rulings
 from tests.support.public_items import store_public_text
 from tests.support.search_texts import prepare_search_texts
 from tests.support.trial_rounds import add_official_run, add_trial_round
@@ -60,7 +59,6 @@ __all__ = [
     "add_large_run",
     "add_large_task",
     "is_own",
-    "load_review",
 ]
 
 _DIGEST = "0" * 64
@@ -341,56 +339,6 @@ def _contents_of(case: Case) -> Iterable[str]:
     return (triples_content(),) if case.prefilled else ()
 
 
-async def load_review(db: AsyncSession, case: Case, user_id: uuid.UUID) -> list[str]:
-    """Write a case of reviews; return what the script takes of it."""
-    # That module uses this one.
-    from tests.support.review_run_volume import add_large_review
-
-    if case.elsewhere:
-        other = await add_user(db, email="elsewhere@example.com", plain=None)
-        items = case.elsewhere // 3
-        await add_large_review(
-            db,
-            other.id,
-            items=items,
-            reviewers=1,
-            per_item=3,
-            trial=True,
-            open_items=items,
-            excluded=items,
-        )
-    if case.ruled_elsewhere:
-        other, many = (
-            await add_user(db, email="ruled@example.com", plain=None),
-            case.ruled_elsewhere,
-        )
-        all_of_them = Rulings(settled=many)
-        await add_large_review(
-            db, other.id, items=many, reviewers=10, settled=many, rulings=all_of_them
-        )
-    review = await add_large_review(
-        db,
-        user_id,
-        items=case.items,
-        reviewers=case.reviewers,
-        settled=case.settled,
-        disputed=case.disputed,
-        per_item=case.per_item,
-        trial=case.trial or case.per_item > 1,
-        left=case.left,
-        large=case.large_answers,
-        open_items=case.open_items,
-        excluded=case.excluded,
-        rulings=case.rulings,
-    )
-    if case.leads:
-        await add_membership(
-            db, task_id=review.task_id, user_id=user_id, task_role="project_leader"
-        )
-        await db.commit()
-    return [str(each) for each in (*review.last, *review.many)]
-
-
 async def _load(case: Case | None, email: str) -> list[str]:
     """Write a case for the account with ``email``, or the records of what is there already."""
     engine = create_engine(DatabaseSettings())
@@ -405,6 +353,9 @@ async def _load(case: Case | None, email: str) -> list[str]:
             user_id = await db.scalar(select(User.id).where(User.email == email))
             assert user_id is not None
             if case.reviewers:
+                # That module uses this one.
+                from tests.support.review_cases import load_review
+
                 return await load_review(db, case, user_id)
             others = [
                 (await add_user(db, email=f"other-{number}@example.com", plain=None)).id

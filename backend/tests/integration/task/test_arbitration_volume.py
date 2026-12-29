@@ -21,7 +21,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ok_data
-from tests.support.annotation_volume import load_review
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.arbitration_probe import rule_once
 from tests.support.browser import Browser
@@ -35,6 +34,7 @@ from tests.support.query_plans import (
     run_walked_per_row,
     visits_of,
 )
+from tests.support.review_cases import load_review
 from tests.support.review_list import ask as ask_list
 from tests.support.review_run_volume import LargeReview, add_large_review, clear_large_review
 from tests.support.review_summary import NEXT, ask
