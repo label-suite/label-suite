@@ -8,7 +8,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   taskBody,
@@ -281,6 +281,25 @@ describe("送出", () => {
     expect(isStopped).toBe(true);
     expect(backend.asked).toHaveLength(before);
     expect(notices()).toBe("");
+  });
+
+  it("the time he looked at the unit goes along, and a second try begins at the same moment", async () => {
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    backend.losesReviews = true;
+    await open();
+    await press("無法裁決");
+    await settled();
+    await submit();
+    await screen.findByText(/^沒有收到回應/);
+    backend.losesReviews = false;
+    await submit();
+    await screen.findByText("審核已送出");
+    focus.mockRestore();
+
+    const [first, second] = backend.reviews();
+    expect(first?.leadTimeMs).toBeGreaterThan(0);
+    expect(second?.startedAt).toBe(first?.startedAt);
+    expect(second?.leadTimeMs).toBeGreaterThan(first?.leadTimeMs ?? 0);
   });
 
   it("連按只送一次, and until the answer is there the cards can only be read", async () => {
