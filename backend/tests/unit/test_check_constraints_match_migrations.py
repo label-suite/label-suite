@@ -59,6 +59,7 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
+from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
 
 VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
@@ -82,7 +83,23 @@ EXPORT_MIGRATION = VERSIONS_DIR / "20261224_1752_671e782c4693_add_task_export_ta
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
 REMOVAL_MIGRATION = VERSIONS_DIR / ("20261224_1800_f4b7d2c81e63_allow_deleted_dataset_versions.py")
 MINIMUM_MIGRATION = VERSIONS_DIR / "20261228_0900_b7e2c94d1a60_allow_one_annotator.py"
+RULING_MIGRATION = VERSIONS_DIR / "20261230_0900_c4a7e19d5b83_add_rulings.py"
 REWRITTEN = {
+    "ck_annotation_history_event_snapshot_for_answer_changes": (
+        AnnotationHistoryEvent,
+        RULING_MIGRATION,
+        "NEW_SNAPSHOT",
+    ),
+    "ck_annotation_review_unit_ruled_together": (
+        AnnotationReviewUnit,
+        RULING_MIGRATION,
+        "RULED_TOGETHER",
+    ),
+    "ck_annotation_review_unit_ruled_was_reviewed": (
+        AnnotationReviewUnit,
+        RULING_MIGRATION,
+        "RULED_WAS_REVIEWED",
+    ),
     "ck_dataset_version_state_allowed": (DatasetVersion, REMOVAL_MIGRATION, "NEW_STATES"),
     "ck_dataset_version_sealed_fields_together": (DatasetVersion, REMOVAL_MIGRATION, "NEW_FIELDS"),
     "ck_task_min_annotators_minimum": (Task, MINIMUM_MIGRATION, "NEW_MINIMUM"),
@@ -92,7 +109,7 @@ REWRITTEN = {
         "NEW_MINIMUM",
     ),
 }
-"""The CHECKs a later revision writes again: the model, that revision and its constant."""
+"""The CHECKs a later revision writes again or adds: the model, that revision and its constant."""
 REVIEW_MIGRATION = VERSIONS_DIR / "20261224_1500_e5a8c1d74f20_add_review_units.py"
 REVIEW_TABLES = tuple(
     model.__table__
@@ -104,6 +121,7 @@ DATASET_TABLES = tuple(
     for model in (DatasetVersion, DatasetImportBatch, DatasetItem, DatasetItemPrivate)
 )
 """The dataset tables that have a CHECK; every one of them is compared below."""
+RULING_TABLES = (AnnotationArbitrationVote.__table__, AnnotationFinalAnswer.__table__)
 EXPORT_TABLES = (TaskExport.__table__, TaskExportRun.__table__)
 ANNOTATION_WORK_TABLES = tuple(
     model.__table__
@@ -270,6 +288,7 @@ def model_check_text(table: Table, constraint_name: str) -> str:
                     (DATASET_TABLES, DATASET_MIGRATION),
                     (EXPORT_TABLES, EXPORT_MIGRATION),
                     (REVIEW_TABLES, REVIEW_MIGRATION),
+                    (RULING_TABLES, RULING_MIGRATION),
                 )
                 for table in tables
                 for constraint in table.constraints
@@ -327,7 +346,8 @@ def test_the_dataset_tuples_and_types_hold_the_same_values() -> None:
         (ANNOTATION_WORK_TABLES, 27),
         (DATASET_TABLES, 12),
         (EXPORT_TABLES, 13),
-        (REVIEW_TABLES, 7),
+        (REVIEW_TABLES, 9),
+        (RULING_TABLES, 2),
     ],
 )
 def test_every_check_of_the_table_groups_is_compared(

@@ -264,6 +264,8 @@ def test_the_landed_baseline_is_the_known_tables() -> None:
         "annotation_review_unit",
         "annotation_review_draft",
         "annotation_review_submission_revision",
+        "annotation_arbitration_vote",
+        "annotation_final_answer",
         "dataset",
         "dataset_version",
         "dataset_import_batch",

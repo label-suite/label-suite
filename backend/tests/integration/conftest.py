@@ -71,6 +71,7 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
+from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 from tests.conftest import alembic_config, migrate_to_head
 from tests.support.protected_tables import delete_rows, triggers_lifted
 
@@ -90,6 +91,8 @@ TASK_MODELS = (
     TaskExport,
     TaskItemSearchText,
     TaskTrialIaaResult,
+    AnnotationFinalAnswer,
+    AnnotationArbitrationVote,
     AnnotationReviewRevision,
     AnnotationReviewDraft,
     AnnotationReviewUnit,

@@ -110,7 +110,7 @@ async def test_postgresql_refuses_to_change_delete_or_truncate_a_review(
     for sql in (
         f"UPDATE {TABLE} SET answer_version = 2",  # noqa: S608
         f"DELETE FROM {TABLE}",  # noqa: S608
-        f"TRUNCATE {TABLE}",
+        f"TRUNCATE {TABLE} CASCADE",
         "TRUNCATE annotation_review_unit CASCADE",
     ):
         await _refused(work_engine, text(sql), {})

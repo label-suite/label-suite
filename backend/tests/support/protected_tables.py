@@ -17,11 +17,23 @@ from app.modules.task.models import (
     AnnotationReviewUnit,
 )
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
+from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 
 __all__ = ["delete_rows", "empty_history", "triggers_lifted"]
 
-APPEND_ONLY = (AnnotationHistoryEvent, AnnotationReviewRevision)
-REVIEW_MODELS = (AnnotationReviewRevision, AnnotationReviewDraft, AnnotationReviewUnit)
+APPEND_ONLY = (
+    AnnotationHistoryEvent,
+    AnnotationReviewRevision,
+    AnnotationArbitrationVote,
+    AnnotationFinalAnswer,
+)
+REVIEW_MODELS = (
+    AnnotationFinalAnswer,
+    AnnotationArbitrationVote,
+    AnnotationReviewRevision,
+    AnnotationReviewDraft,
+    AnnotationReviewUnit,
+)
 """The tables of the reviews, children first."""
 
 
@@ -77,11 +89,11 @@ async def delete_rows(conn: AsyncConnection, models: Iterable[type[Base]]) -> No
 
 
 async def empty_history(engine: AsyncEngine) -> None:
-    """Delete the reviews and the history events, so any revision can be stepped down.
+    """Delete the rulings, the reviews and the history events, so any revision can be stepped down.
 
     The history revision refuses to step down over an event with an unknown lead time, and the
-    review revision over a unit that was reviewed. A run that was killed may have left one on a
-    shared PostgreSQL database, so a fixture that starts with ``downgrade base`` calls this
+    review revisions over a unit that was reviewed or ruled on. A run that was killed may have left
+    one on a shared PostgreSQL database, so a fixture that starts with ``downgrade base`` calls this
     first. Tables that are not there are left out.
     """
     async with engine.begin() as conn:

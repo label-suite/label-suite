@@ -13,12 +13,15 @@ from typing import Literal
 __all__ = [
     "ANNOTATION_RECORD_STATUSES",
     "ANSWER_CHANGING_ACTIONS",
+    "ARBITRATION_CHOICES",
     "CYCLE_CLOSE_REASONS",
     "HISTORY_ACTIONS",
     "IAA_COMPUTATION_STATUSES",
     "RUN_TYPES",
+    "SNAPSHOT_ACTIONS",
     "SUBMISSION_STATUSES",
     "AnnotationRecordStatus",
+    "ArbitrationChoice",
     "HistoryAction",
     "ReviewUnitState",
     "RunType",
@@ -81,4 +84,16 @@ HISTORY_ACTIONS: tuple[HistoryAction, ...] = (
 """Allowed values of ``annotation_history_event.action``."""
 
 ANSWER_CHANGING_ACTIONS: tuple[HistoryAction, ...] = ("submitted", "modified", "adjudicated")
-"""Actions that change the answer, so their history event must keep ``result_snapshot``."""
+"""Actions that change the answer; ``record_history`` asks for the snapshot of each."""
+
+SNAPSHOT_ACTIONS: tuple[HistoryAction, ...] = ("submitted", "modified")
+"""Actions whose event the database refuses without ``result_snapshot``.
+
+A ruling is not one: it writes many events and keeps one snapshot per output type.
+"""
+
+ArbitrationChoice = Literal["annotator", "reviewer", "neither"]
+"""Whose answer an arbiter took for a disputed item; ``neither`` leaves it to the leader."""
+
+ARBITRATION_CHOICES: tuple[ArbitrationChoice, ...] = ("annotator", "reviewer", "neither")
+"""Allowed values of ``annotation_arbitration_vote.choice``."""

@@ -10,12 +10,15 @@ from typing import get_args
 from app.modules.task.work_states import (
     ANNOTATION_RECORD_STATUSES,
     ANSWER_CHANGING_ACTIONS,
+    ARBITRATION_CHOICES,
     CYCLE_CLOSE_REASONS,
     HISTORY_ACTIONS,
     IAA_COMPUTATION_STATUSES,
     RUN_TYPES,
+    SNAPSHOT_ACTIONS,
     SUBMISSION_STATUSES,
     AnnotationRecordStatus,
+    ArbitrationChoice,
     HistoryAction,
     RunType,
 )
@@ -64,3 +67,15 @@ def test_abandoning_a_draft_is_not_a_history_action() -> None:
 def test_only_submitting_modifying_and_adjudicating_change_the_answer() -> None:
     assert ANSWER_CHANGING_ACTIONS == ("submitted", "modified", "adjudicated")
     assert set(ANSWER_CHANGING_ACTIONS) <= set(HISTORY_ACTIONS)
+
+
+def test_the_database_asks_a_ruling_for_no_snapshot() -> None:
+    """A ruling writes one event per item and keeps one snapshot per output type."""
+    assert set(ANSWER_CHANGING_ACTIONS) - set(SNAPSHOT_ACTIONS) == {"adjudicated"}
+    assert SNAPSHOT_ACTIONS == ("submitted", "modified")
+
+
+def test_the_three_choices_of_an_arbiter() -> None:
+    assert (
+        ARBITRATION_CHOICES == get_args(ArbitrationChoice) == ("annotator", "reviewer", "neither")
+    )
