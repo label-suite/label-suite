@@ -74,9 +74,9 @@
 
 ## 8. E2E 與畫面
 
-- [ ] 8.1 新增 `e2e/annotation/annotation-review-summary.spec.ts`，審核以 `e2e/shared/annotation-review.ts`（#1228、#1229）真的送出：`[04-01-S135]`、`[04-01-S138]`、`[04-01-S145]`、`[04-01-S197]`、`[04-01-S198]`、「自己也要標的那一筆照列」、只用鍵盤按快速審核與顯示更多。`e2e/annotation/annotation-review-list.spec.ts` 裡 S126 到 S128、S176 用到的爭議單位改成真的送出審核再跑一次，斷言不改。驗證：以自己的埠、`--repeat-each=3`；`pnpm --filter e2e test:static`（等 7.1） [@frontend-developer]
-- [ ] 8.2 新增 `e2e/annotation/annotation-review-summary-layout.spec.ts`：1440、1024、768、375，中文與英文，淺色與深色：摘要很長、45 筆入口、很長的樣本 ID、已完成；整頁不左右捲，「顯示更多」自成一列；「窄的畫面上快速審核在說明列之前」三種寬度，以位置與 Tab 各驗一次；通知不蓋住「快速審核」；挑任務的審核員卡片沒有進度條。驗證：同 8.1（等 8.1） [@frontend-developer]
-- [ ] 8.3 校正 `style-map.json` 的前端網址、步驟與 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/reviewer-list-summary/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；其餘照 ui §版面與控制項對照 逐條看。驗證：結束碼 0，回報輸出（等 8.2） [@frontend-developer]
+- [x] 8.1 新增 `e2e/annotation/annotation-review-summary.spec.ts`，審核以 `e2e/shared/annotation-review.ts`（#1228、#1229）真的送出：`[04-01-S135]`、`[04-01-S138]`、`[04-01-S145]`、`[04-01-S197]`、`[04-01-S198]`、「自己也要標的那一筆照列」、只用鍵盤按快速審核與顯示更多。`e2e/annotation/annotation-review-list.spec.ts` 裡 S126 到 S128、S176 用到的爭議單位改成真的送出審核再跑一次，斷言不改。驗證：以自己的埠、`--repeat-each=3`；`pnpm --filter e2e test:static`（等 7.1） [@frontend-developer]
+- [x] 8.2 新增 `e2e/annotation/annotation-review-summary-layout.spec.ts`：1440、1024、768、375，中文與英文，淺色與深色：摘要很長、45 筆入口、很長的樣本 ID、已完成；整頁不左右捲，「顯示更多」自成一列；「窄的畫面上快速審核在說明列之前」三種寬度，以位置與 Tab 各驗一次；通知不蓋住「快速審核」；挑任務的審核員卡片沒有進度條。驗證：同 8.1（等 8.1） [@frontend-developer]
+- [x] 8.3 校正 `style-map.json` 的前端網址、步驟與 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/reviewer-list-summary/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；其餘照 ui §版面與控制項對照 逐條看。驗證：結束碼 0，回報輸出（等 8.2） [@frontend-developer]
 
 ## 9. 收尾
 
