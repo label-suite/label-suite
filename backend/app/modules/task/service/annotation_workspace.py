@@ -254,7 +254,7 @@ class AnnotationWorkspaceService:
             if slot_id is None:
                 raise NotFoundError
             answer = await own_answer(
-                self._db, row.task_id, grant.principal.user_id, share, slot_id
+                self._db, row, grant.principal.user_id, share, slot_id, run_type
             )
             config = frozen_settings(row)
             is_complete = workspace_outputs(config, self._catalog).problem is None

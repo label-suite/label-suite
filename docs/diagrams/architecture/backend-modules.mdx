@@ -4940,6 +4940,61 @@ sequenceDiagram
   end
 ```
 
+### 審核開始後的作答鎖定
+
+標記員的一份作答現在能不能改，只有 `service/answer_lock.py` 的 `AnswerLockReader` 一處回答，儲存草稿、送出與打開一筆都問它。沒有自己的端點與資料表。
+
+- **先後**：純函式 `first_lock`（`answer_lock_rules.py`）只收是非，回第一個成立的：正式標記已定稿、這一回合已經結束、審核員送出過審核、同一個人也負責審核或管理。
+- **審核的事實**只來自 `service/review_facts.py` 的 `review_lock`，兩個是非，不讀決策、理由、修訂或決策草稿。合成一個原因才給出去，試標已定稿也只說審核中；還沒有人送出審核時，有沒有審核員、有沒有指派都看不出來。標記員的讀取只有 `answer_lock.py` 可以問，而且只能問這一個（`tests/lint/test_annotation_list_readers.py`）。
+- **什麼時候問**：寫入時在鎖住名額之後，以另一句 SQL 問；還沒送出過的不問。拒絕時整筆 rollback，沒有歷程事件。打開一筆時在同一個快照裡經 `own_answer` 問，不鎖，只給畫面看。問不到就是伺服器故障，不當成沒有鎖。
+- **回合還在不在進行**：寫入用 `running_run`；讀取不能匯入整個任務的合計，用 `AnnotationTaskRow.is_running`。兩者以每一種任務狀態與每一種週期逐一比對。
+- **重送**：內容和已送出的那一份相同時照成功處理，不管有沒有鎖住。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 純函式 | `answer_lock_rules.py` | `first_lock` 排先後；`final_by_role` 看自己的其他角色 |
+| Service | `service/answer_lock.py` | `reason` 收 `LockTarget`；`LOCK_REFUSALS` 是每一個原因的錯誤 |
+| Service | `service/review_facts.py` | `review_lock` 給兩個是非；`lock_for_review` 是送出審核的接點 |
+| Repository | `repository/review_units.py`、`repository/annotation_tasks.py` | `lock_slot` 鎖名額；`is_running` |
+
+```mermaid
+sequenceDiagram
+  participant S as 儲存草稿或送出
+  participant L as AnswerLockReader
+  participant DB
+  S->>DB: 鎖住名額，讀紀錄
+  S->>L: reason
+  opt 已送出
+    L->>DB: 有沒有人送出過審核、定稿沒有
+  end
+  L-->>S: 一個原因或沒有
+  alt 內容相同而且已經送出
+    S-->>S: 照成功處理，不寫
+  else 有原因
+    S->>DB: ROLLBACK，回 409
+  else 沒有
+    S->>DB: 寫入
+  end
+```
+
+**送出審核的接點**：`lock_for_review` 先以 `FOR UPDATE` 鎖名額、再鎖單位。產品裡還沒有人呼叫它；送出審核要在鎖住任務與自己的成員資格之後呼叫，之後才以另一句讀受審的答案，比對審核員看到的那一版。和標記員用同一個順序，所以兩邊同時動時只有先完成的成立。拿到單位之後不再鎖執行、任務或成員資格，也不呼叫 `ReviewAssignment`，才不會和分派互相等。
+
+每一個寫入的人拿列鎖的順序（數字是先後）：
+
+| 誰寫 | 任務 | 成員資格 | 名額 | 執行 | 單位 | 草稿、修訂 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 標記員存草稿、改過再送 | — | 1 自己的，2 自己的其他角色 | 3 | — | — | — |
+| 標記員第一次送出 | — | 1、2 | 3 | 4 | 5 新增自己的，再分派 | — |
+| 審核員送出審核（還沒有） | 1 | 2 自己的 | 3 | 不拿 | 4 | 5 |
+| 審核員存決策草稿 | — | — | — | — | 1，第一句 | 2 |
+| 背景與每日的分派 | — | — | — | 1 | 2 只有沒有人接手的 | — |
+| 停用、移除標記員 | 1 | 2 那一位 | 3 他的全部，依 `id` | — | — | — |
+| 停用、移除審核員 | 1 | 2 那一位 | — | 3 | 4 他待審的；6 沒有人接手的 | 5 那些單位的草稿 |
+| 加入、啟用審核員，接受邀請 | 1 | 2 | — | 3 | 4 沒有人接手的 | — |
+| 發布、退回草稿、結束回合、封存 | 1 | — | 只新增 | 只新增 | — | — |
+
+每一個人都由左往右拿，等的一定排在自己手上的後面，所以不會繞成一圈。停用審核員的第 5、6 步看起來倒過來，但第 5 步的草稿都屬於第 4 步已經鎖住的單位，要動它們的人會先停在單位上。
+
 ### 試標 IAA 計算
 
 試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；試標自動完成時排入、專案負責人重試時再排，兩者都在 commit 之後派送，見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)。
@@ -5164,7 +5219,7 @@ sequenceDiagram
 - **不鎖任務**：同一個任務的標記員在讀與寫作答時不互相等；只有第一次送出在最後鎖住那一次執行，為了分派審核而一個接一個。別張表的條件（任務有沒有封存、名額有沒有被排除、目前是哪一次執行）一律在拿到鎖之後另一句問，因為 PostgreSQL 等到鎖之後只重讀被鎖的那一列。
 - **重送比內容**：和存著的相同、狀態也已經成立，就回原本的結果，不寫；不看記號，執行已經結束也一樣。內容不同時，修訂記號要相符；記號包含名額、紀錄與版本，名額不同是 `404`。
 - **已送出的可以再送**：審核員送出審核之前，同一份紀錄更新、版本加一、多一筆歷程；第一次送出的時間不變。已送出的不能再存成草稿。
-- **能不能改只有一處回答**：`AnswerLockReader`，先看那一次執行還在不在進行，再看那一筆送出之後他有沒有過啟用中的審核員或專案負責人角色（`final_by_role`）。後者用他自己的成員資格的狀態與 `updated_at` 判斷；停用與移除成員也在鎖住那一列之後才讀時鐘（`lock_member`），先後才比得出來。這兩處用 `FOR NO KEY UPDATE`，不擋住外鍵指向他的新資料。
+- **能不能改只有一處回答**：`AnswerLockReader`，原因與先後見 [§審核開始後的作答鎖定](#審核開始後的作答鎖定)。那一筆送出之後他有沒有過啟用中的審核員或專案負責人角色由 `final_by_role` 判斷，用他自己的成員資格的狀態與 `updated_at` 判斷；停用與移除成員也在鎖住那一列之後才讀時鐘（`lock_member`），先後才比得出來。這兩處用 `FOR NO KEY UPDATE`，不擋住外鍵指向他的新資料。
 - **更新成員資格時不得動到角色的時間**：`task_membership.updated_at` 只記狀態的改變。model 會在每一次 `UPDATE` 自動帶上它，所以只更新最後活動的程式都要像 `touch_membership` 一樣明白寫回原值。
 - **檢查不看輸出類型的名稱**：只看清單登錄的形狀、作答規則、設定欄位與實體來源。整合時實體的無法判定連帶關係，由平台自己補上。形狀與完不完整由 `check_answer_payload` 檢查，和歷程的快照同一個。設定不完整時不收任何作答。外框把同一份登錄以 `answerRules` 給瀏覽器，兩邊跑同一份案例檔 `backend/tests/contracts/answer_check_cases.json`。
 - **耗時不擋作答**：起算時間必帶，早於 1970 年拒絕；耗時不合理時記成未知，起算時間在未來時改成現在。
@@ -5175,9 +5230,9 @@ sequenceDiagram
 | Router | `router/annotation_writes.py` | 兩個 `PUT`；授權之後才讀 body，最多 5 MiB |
 | Service | `service/annotation_writes.py` | 寫入的步驟與交易 |
 | Service | `service/answer_lock.py`、`service/annotation_events.py` | 為什麼不能改；全部送完、commit 之後的接點，出錯只記 log |
-| Service | `service/own_answer.py` | 讀回自己的那一份與送出後能不能改 |
+| Service | `service/own_answer.py` | 讀回自己的那一份、送出後能不能改與現在為什麼不能改 |
 | 純函式 | `answer_check.py`、`answer_settings.py` | 對照設定與題目的檢查與連帶；從登錄的欄位讀出選項、上限與範圍，也給外框的 `answerRules` |
-| 純函式 | `answer_lock_rules.py`、`answer_revision.py`、`work_timing.py` | 另一個角色讓它定下來了嗎；修訂記號；耗時合不合理 |
+| 純函式 | `answer_lock_rules.py`、`answer_revision.py`、`work_timing.py` | 為什麼不能改的先後，與另一個角色讓它定下來了嗎；修訂記號；耗時合不合理 |
 | Repository | `repository/annotation_writes.py` | 最後活動、名額的鎖、鎖到之後的狀態、寫紀錄 |
 | Repository | `repository/annotator_share.py`、`repository/memberships.py` | 下一筆還沒送出的；自己的其他角色 |
 
@@ -5190,7 +5245,7 @@ classDiagram
   }
   class AnswerLockReader {
     <<service>>
-    +reason(target AnswerTarget, running RunningRun | None, record AnnotationRecordRow | None, others Sequence~OtherRole~) AnswerLock | None
+    +reason(db AsyncSession, target LockTarget) AnswerLock | None
   }
   class answer_check {
     <<純函式>>
@@ -5204,10 +5259,11 @@ classDiagram
   class answer_lock_rules {
     <<純函式>>
     +final_by_role(others Sequence~OtherRole~, submitted_at datetime | None) bool
+    +first_lock(facts LockFacts) AnswerLock | None
   }
   class own_answer {
     <<service>>
-    +own_answer(db AsyncSession, task_id UUID, user_id UUID, share ShareKey, slot_id UUID) OwnAnswer
+    +own_answer(db AsyncSession, task AnnotationTaskRow, user_id UUID, share ShareKey, slot_id UUID, run_type RunType) OwnAnswer
     +answer_data(own OwnAnswer) AnnotationAnswerData
   }
   class AnnotationWriteRepository {
@@ -5239,6 +5295,7 @@ classDiagram
   AnswerLockReader ..> answer_lock_rules
   AnnotationWorkspaceService ..> own_answer
   AnnotationWorkspaceService ..> answer_settings
+  own_answer --> AnswerLockReader
   own_answer ..> answer_lock_rules
   own_answer --> TaskMembershipRepository
 ```
@@ -5269,10 +5326,10 @@ sequenceDiagram
   opt 角色、名額、記號的名額或目前的執行不再成立
     S-->>Client: 404，rollback
   end
+  S->>L: 回合、審核與另一個角色，有沒有一個讓它不能改
   alt 內容和已送出的相同
     S-->>Client: 200：原本的結果與下一筆，rollback
   else 不能改，或記號不符
-    S->>L: 執行還在進行嗎；另一個角色讓它定下來了嗎
     S-->>Client: 409，rollback
   else 成立
     S->>Repo: write_record
@@ -6611,7 +6668,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 稽核紀錄裡別的對象帶著這個人的個資 | 帳號刪除只清 `target_type = 'user'`、目標是這個帳號的紀錄；之後有模組在別的對象的紀錄登錄了某個人的個資欄位時，刪除那個人不會清到它 | 第一個登錄這類欄位的 change 要一併規劃刪除時怎麼找到它們 |
 | 本機開發（`pnpm run dev`）與 e2e 沒有 Redis | 登入失敗鎖定、現有密碼嘗試次數與換 Email 次數在那裡永遠放行，每次經過都寫一行 `loginLockout=unavailable`、`reauthLimit=unavailable` 或 `emailChangeLimit=unavailable` 的 `WARNING`；三種計數只由後端整合測試（假 store）與 CI 的 `backend-redis`（真 Redis）驗 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數) |
 | 引用登入狀態的只有標記歷程 | 每日清除經 `SESSION_REFERENCE_SOURCES` 問標記歷程；`task_work_interval` 還沒落地，所以不在來源裡。兩張表的 FK 都是 `RESTRICT`：有表引用卻沒有登記來源時，刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | `task_work_interval` 落地的 change 在 `SESSION_REFERENCE_SOURCES` 加一個來源 |
-| 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。後面再接 `task_run` → 審核單位與決策草稿；拿到 `task_run` 的鎖之後不再等前面任何一層。成員資格與 `task_run` 的列鎖用 `FOR NO KEY UPDATE`，不用 `FOR UPDATE`，否則把單位指給一位正在送出標記的審核員時，外鍵檢查會和他的鎖互相等待。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；存草稿與送出（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)）跳過 `task`，先更新受派者的 `task_membership.last_activity_at`，再依 `id` 鎖他的其他角色，接著 `SELECT … FOR UPDATE` 名額，最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 之後寫標記作業的 change 照做；程式審查核對 |
+| 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。後面再接 `task_run` → 審核單位 → 決策草稿與修訂；拿到 `task_run` 的鎖之後不再等前面任何一層。每一個寫入的人拿哪幾層見 [§審核開始後的作答鎖定](#審核開始後的作答鎖定)；送出審核只經 `lock_for_review`，不碰 `task_run`。成員資格與 `task_run` 的列鎖用 `FOR NO KEY UPDATE`，不用 `FOR UPDATE`，否則把單位指給一位正在送出標記的審核員時，外鍵檢查會和他的鎖互相等待。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；存草稿與送出（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)）跳過 `task`，先更新受派者的 `task_membership.last_activity_at`，再依 `id` 鎖他的其他角色，接著 `SELECT … FOR UPDATE` 名額，最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 之後寫標記作業的 change 照做；程式審查核對 |
 | 每筆人數很多的試標來不及算完，寫入順序只靠約定 | 整個回合的上限是 270 秒，時間隨每筆人數的平方成長：量過的 200,000 筆、每筆 5 人最慢 166 秒；每筆 50 人時多標籤或多維度大約到 1.3 萬筆，每筆 273 人、20 個維度只到 300 多筆。超過時重試三次後算失敗，只能退回草稿減少標記員、標籤或筆數。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 真的有這麼大的回合時，再調時間上限或分段計算；程式審查核對順序 |
 | 極端的對話串沒有記憶體上限 | 1 MiB、約 524,000 則而只有一則有文字的一筆，讀一次題目時後端約用 600 MB；兩個同時讀沒有測過（[§對話串上的作答](#對話串上的作答)） | 由維護者決定要不要限制 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
@@ -6638,6 +6695,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | 審核開始後的作答鎖定已落地並依實作校正：先後、什麼時候問與送出審核的接點和規劃相同；每一個原因的錯誤放在 `answer_lock.py`；鎖順序寫成一張表，理由是分散在各節的說明看不出會不會繞成一圈（[§審核開始後的作答鎖定](#審核開始後的作答鎖定)、[§已知限制](#已知限制)） | 規劃列的「規劃中」 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
+| 2026-12-28 | 審核開始後的作答鎖定的規劃修訂：先後改由 `first_lock` 排，只收是非，讀取的靜態檢查才不必放寬；多 `lock_for_review` 給送出審核用（[§審核開始後的作答鎖定](#審核開始後的作答鎖定)） | 2026-12-23 的規劃列裡的 `answer_lock` 函式 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
 | 2026-12-28 | 開啟與審核一個單位已落地並依實作校正：流程與拒絕的順序和規劃相同；一個單位的內容另成 `review_unit_reader.py`；短碼在 `account` 的 `account_codes.py`，和刪除短碼共用字元；查詢不寫成合併，理由是統計不認得新的執行時 PostgreSQL 會每一個單位走一遍整次執行（[§04-02 開啟與審核一個單位](#04-02-開啟與審核一個單位)） | 同日規劃列的「規劃中」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-28 | 開啟與審核一個單位（規劃，待實作後依程式校正）：審核員有自己的端點與 service；六個分支由平台判斷；決策逐種記答案的指紋；差異比對只有一份；開一個單位的工作不隨執行變大（[§04-02 開啟與審核一個單位](#04-02-開啟與審核一個單位)） | 工作區沒有審核員那一側 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-28 | 成員清單可以依姓名、審核負荷、加入時間或最後活動排：在一個快照裡讀完整張清單，換成回應的樣子之後才排與切頁，理由是順序不能說出受邀的 Email 有沒有帳號；分派的順序不變（[§03-03 成員管理](#03-03-成員管理)） | 資料庫依加入時間、識別碼排序與分頁，另一句數總數，幾句各看各的；`page_members`、`MemberPage` | [#1373](https://github.com/label-suite/label-suite/issues/1373)、規格 03-03 §成員管理 第 32、33 條 |
@@ -6661,6 +6720,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
+| 2026-12-23 | 審核開始後的作答鎖定（規劃，待實作後依程式校正）：能不能改只有一處回答，多已定稿與審核中兩種原因（[§審核開始後的作答鎖定](#審核開始後的作答鎖定)） | 審核員送出審核之後，標記員仍改得了作答 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
 | 2026-12-23 | 換檔後刪掉沒有用過的舊版本（規劃，待實作後依程式校正）：`task` 擁有工作與交易，`dataset` 選版本、刪內容並寫稽核；資料庫的例外以狀態為鑰匙；讀內容的函式共用 `whole_version`，只讀的請求換了就重讀；多兩條 `ignore_imports`（[§dataset](#dataset)、[§03-03 換資料集](#03-03-換資料集)、[§每日排程](#每日排程)） | 換掉的版本一律保留；讀取不看版本的狀態 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
 | 2026-12-23 | 匯出檔的保存與下載（規劃，待實作後依程式校正）：`task` 加一節，先記處理中、再存檔、最後標成可下載；每次下載重新檢查權限、期限、撤銷與完整性；每日工作加 `clean_up_task_exports`；`core` 加 `upload_sweep.py`，`dataset` 清掉沒人用的檔案改成呼叫它；沒有新的跨模組呼叫（[§匯出檔的保存與下載](#匯出檔的保存與下載)、[§`core/` 各模組](#core-各模組)、[§每日排程](#每日排程)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-23 | 審核的指派與單位狀態（規劃，待實作後依程式校正）：第一次送出、審核員離開或可以分派時，在同一個交易裡以同一個分法分派；狀態只有 `unit_state` 一段運算式；鎖順序多兩層，成員資格的列鎖用不擋外鍵檢查的那一種（[§審核的指派與單位狀態](#審核的指派與單位狀態)、[§已知限制](#已知限制)） | 審核的數字固定是 0，停用或移除審核員不交接 | [#1327](https://github.com/label-suite/label-suite/issues/1327) |

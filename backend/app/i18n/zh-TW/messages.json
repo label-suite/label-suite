@@ -80,6 +80,8 @@
   "annotation.invalid": "有作答還沒完成或不符合任務設定，這次沒有存入。",
   "annotation.version_conflict": "這一筆已經在別的視窗更新，這次的內容沒有存入。",
   "annotation.round_closed": "這一回合已經結束，不能再修改或送出。",
+  "annotation.finalized": "此標記結果已定稿，無法再修改或送出。",
+  "annotation.in_review": "此標記已進入審核，無法再修改或送出。",
   "annotation.submission_final": "這一筆已經送出，不能再改。",
   "annotation.already_submitted": "這一筆已經送出，沒有另存草稿。",
   "annotation.request_too_large": "作答內容超過大小上限，這次沒有存入。"

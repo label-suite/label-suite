@@ -250,9 +250,9 @@
 
 ### Requirement: 快捷鍵等於按那顆按鈕
 
-`Alt` 加左右方向鍵 SHALL 等於按「上一筆」「下一筆」，`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` SHALL 等於按「儲存草稿」與「送出標記」，焦點在輸入框裡也有效；按鈕停用時沒有作用。審核員沒有這兩顆按鈕，按了 MUST NOT 寫入任何東西。`Alt` 加左右方向鍵、`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` 的瀏覽器預設動作 MUST 先攔下，再判斷有沒有對應的按鈕。按住不放只算一次；輸入法選字途中不觸發；對話框或選單開著時只攔下、不動作。
+`Alt` 加左右方向鍵 SHALL 等於按「上一筆」「下一筆」，`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` SHALL 等於按「儲存草稿」與「送出標記」，焦點在輸入框裡也有效；按鈕停用時沒有作用；那一筆已定稿或審核中時，`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` SHALL 另外以一則通知說明，內容與狀態 MUST NOT 改變，連按也只有一則。用滑鼠按停用的按鈕沒有反應。審核員沒有這兩顆按鈕，按了 MUST NOT 寫入任何東西。`Alt` 加左右方向鍵、`Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter` 的瀏覽器預設動作 MUST 先攔下，再判斷有沒有對應的按鈕。按住不放只算一次；輸入法選字途中不觸發；對話框或選單開著時只攔下、不動作。
 
-來源：規格 04-02 §鍵盤快捷鍵 第 1–5 條；04-02-S29、S30、S31、S33；`ui-design.md` W8。
+來源：規格 04-02 §鍵盤快捷鍵 第 1–5 條；§作答被鎖住的兩種情況 第 8 條；04-02-S29、S30、S31、S33、S149；`ui-design.md` W8。
 
 #### Scenario: 四個快捷鍵真的有效
 
@@ -273,6 +273,11 @@
 
 - **WHEN** 已送出的一筆按 `Ctrl/Cmd + S`；不能再改的一筆按兩個快捷鍵
 - **THEN** 都沒有寫入，瀏覽器自己的視窗沒有打開
+
+#### Scenario: 快捷鍵不能繞過定稿鎖
+
+- **WHEN** 打開已定稿的一筆，按 `Ctrl/Cmd + S` 與 `Ctrl/Cmd + Enter`，再連按三次；審核中的也做一次；另外用滑鼠按兩顆停用的按鈕
+- **THEN** 沒有送出任何寫入，內容與狀態不變；通知是「此標記結果已定稿，無法再修改或送出」（`This annotation is finalized and can no longer be edited or submitted.`），審核中的是「此標記已進入審核，無法再修改或送出」（`This annotation is under review and can no longer be edited or submitted.`），一次只有一則；用滑鼠按沒有反應
 
 ### Requirement: 開著時失去角色就留在原地顯示找不到
 

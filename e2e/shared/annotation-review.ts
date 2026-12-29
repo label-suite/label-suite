@@ -18,7 +18,12 @@ import type {
 
 import type { TestAccount } from "./accounts.ts";
 import { answeringTask, questions, type AnsweringTask } from "./annotation-answering.ts";
-import { DESKTOP, signedInPerson, type PublishedTask } from "./annotation-list-page.ts";
+import {
+  DESKTOP,
+  signedInPerson,
+  type Context,
+  type PublishedTask,
+} from "./annotation-list-page.ts";
 import { answersTo, submitAnswer } from "./annotation-submission.ts";
 import { readOwnItems, workspaceAddress } from "./annotation-workspace-page.ts";
 import { expect } from "./fixtures/index.ts";
@@ -36,6 +41,8 @@ import { runHelper } from "./tasks.ts";
 export const LANGUAGES = ["zh-TW", "en"] as const;
 /** An interface language. */
 export type Language = (typeof LANGUAGES)[number];
+/** The annotation stage. */
+type RunType = NonNullable<Context["runType"]>;
 /** One of the three decisions. */
 export type Decision = "approve" | "modify" | "bypass";
 
@@ -95,27 +102,38 @@ export async function reviewTask(
 }
 
 /** Reads one of a reviewer's endpoints as `page`'s person. */
-async function read(page: Page, taskId: string, rest: string): Promise<unknown> {
+async function read(
+  page: Page,
+  taskId: string,
+  rest: string,
+  runType: RunType = "dry_run",
+): Promise<unknown> {
   const response = await page
     .context()
     .request.get(
-      `${await apiOrigin(page)}/api/v1/tasks/${taskId}/acting-roles/reviewer/review-workspace-units${rest}runType=dry_run`,
+      `${await apiOrigin(page)}/api/v1/tasks/${taskId}/acting-roles/reviewer/review-workspace-units${rest}runType=${runType}`,
     );
   return dataOf(response);
 }
 
-/** The units of the reviewer signed in on `page`, the first 100. */
-export async function readUnits(page: Page, taskId: string): Promise<ReviewWorkspaceUnitData[]> {
-  return ((await read(page, taskId, "?limit=100&")) as { items: ReviewWorkspaceUnitData[] }).items;
+/** The units of the reviewer signed in on `page` in a stage, the first 100. */
+export async function readUnits(
+  page: Page,
+  taskId: string,
+  runType: RunType = "dry_run",
+): Promise<ReviewWorkspaceUnitData[]> {
+  const found = await read(page, taskId, "?limit=100&", runType);
+  return (found as { items: ReviewWorkspaceUnitData[] }).items;
 }
 
-/** One unit as the platform gives it to the reviewer signed in on `page`, with his draft. */
+/** One unit of a stage as the platform gives it to the reviewer signed in on `page`, with his draft. */
 export async function readUnit(
   page: Page,
   taskId: string,
   unitId: string,
+  runType?: RunType,
 ): Promise<ReviewWorkspaceUnitContentData> {
-  return (await read(page, taskId, `/${unitId}?`)) as ReviewWorkspaceUnitContentData;
+  return (await read(page, taskId, `/${unitId}?`, runType)) as ReviewWorkspaceUnitContentData;
 }
 
 /** What is saved of his decisions on a unit: each output type's key with its decision. */
@@ -123,8 +141,9 @@ export async function savedDecisions(
   page: Page,
   taskId: string,
   unitId: string,
+  runType?: RunType,
 ): Promise<Record<string, string>> {
-  const { draft } = await readUnit(page, taskId, unitId);
+  const { draft } = await readUnit(page, taskId, unitId, runType);
   return Object.fromEntries(
     (draft?.decisions ?? []).map(({ outputType, decision }) => [outputType, decision]),
   );

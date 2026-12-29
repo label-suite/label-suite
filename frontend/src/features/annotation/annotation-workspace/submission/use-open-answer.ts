@@ -10,6 +10,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useSyncExternalStore,
 } from "react";
 
@@ -19,6 +20,7 @@ import { prefilledAnswer, startsOf, storedAnswer } from "../answering/output-sta
 import { useItemAnswer, type ItemAnswer, type OutputAnswer } from "../answering/use-item-answer";
 import type { ItemReading } from "../annotation-workspace-cache";
 import { IsReadingFirst } from "../guideline-files-context";
+import { reviewLockOf, type ReviewLock } from "./answer-lock";
 import { sentAnswer } from "./sent-answer";
 import type { StoredOutput } from "./stored-answer";
 import {
@@ -53,8 +55,10 @@ export interface OpenAnswerOptions {
   item: AnswerItem;
   /** Its place in his own list; null while it is not known. */
   position: number | null;
-  /** What he had filled in could not be kept: tells him. */
-  onLost: () => void;
+  /** What he had filled in could not be kept: tells him, and which lock of a review took it. */
+  onLost: (lock: ReviewLock | null) => void;
+  /** A later reading has a lock of a review, and nothing of his is lost: tells who cannot see it. */
+  onLocked: (lock: ReviewLock) => void;
 }
 
 /** The answer of the item on the page. */
@@ -73,8 +77,13 @@ export interface OpenAnswer {
   settings: string;
 }
 
-/** Whether what he changed may no longer be saved: it was submitted, and he may not change it now. */
-function isFinal({ data: { answer } }: ItemReading): boolean {
+/**
+ * Whether what he changed has to go: a review has locked the item, or it is
+ * submitted and final. A round that has ended comes before the latter and
+ * leaves his words to be read.
+ */
+function isGivenUp({ data: { answer } }: ItemReading): boolean {
+  if (answer.lock !== null) return reviewLockOf(answer.lock) !== null;
   return answer.status === "submitted" && !answer.changeableAfterSubmission;
 }
 
@@ -97,9 +106,11 @@ function useOpening(
   fresh: ReturnType<typeof useReadAnswer>,
   settings: string,
 ): void {
-  const { answerKey: key, reading, confirmed, position, onLost } = options;
+  const { answerKey: key, reading, confirmed, position, onLost, onLocked } = options;
   const { status, revision } = reading.data.answer;
   const read: AnswerRead = { status, revision, settings };
+  const lock = reviewLockOf(reading.data.answer.lock);
+  const lockBefore = useRef(lock);
 
   const start = () => {
     const clock = leadClock({ timestamp: reading.meta.timestamp, receivedAt: reading.receivedAt });
@@ -107,7 +118,7 @@ function useOpening(
   };
   const startOver = () => {
     discardAnswer(key);
-    onLost();
+    onLost(lock);
     start();
   };
   // The page is mounted anew for another item and for other settings, so this is the opening.
@@ -121,10 +132,15 @@ function useOpening(
   useEffect(() => {
     if (!confirmed) return;
     const found = keptAnswer(key, read);
-    if (found.kind === "outdated" || (found.kind === "kept" && isFinal(reading))) {
+    const isNews = lock !== null && lockBefore.current === null;
+    lockBefore.current = lock;
+    if (found.kind === "outdated" || (found.kind === "kept" && isGivenUp(reading))) {
       // A write under way finds that out for itself, and tells it once.
       if (writeUnderWay(key) === null) startOver();
-    } else if (getAnswer(key) === null) start();
+      return;
+    }
+    if (isNews && writeUnderWay(key) === null) onLocked(lock);
+    if (getAnswer(key) === null) start();
     else refreshAnswer(key, { ...read, ...fresh, position });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for a reading
   }, [key, confirmed, reading, settings]);

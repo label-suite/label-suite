@@ -134,6 +134,15 @@ export const AnnotationAnswerDataStatus = {
   pending: 'pending',
 } as const;
 
+export type AnnotationAnswerLock = typeof AnnotationAnswerLock[keyof typeof AnnotationAnswerLock];
+
+
+export const AnnotationAnswerLock = {
+  finalized: 'finalized',
+  round_closed: 'round_closed',
+  in_review: 'in_review',
+} as const;
+
 /**
  * The chosen labels, each as its path from the root.
  */
@@ -260,9 +269,12 @@ export interface AnnotationOutputData {
  *     outputs: The answer as stored, in the settings' order; ``None`` before the first time.
  *     changeable_after_submission: Whether the annotator can change it once it is submitted.
  *         Only the annotator's own roles in the task decide.
+ *     lock: Why the answer cannot be changed now, whoever its author is; ``None`` when it can.
+ *         It is worked out for every read.
  */
 export interface AnnotationAnswerData {
   changeableAfterSubmission: boolean;
+  lock: AnnotationAnswerLock | null;
   outputs: AnnotationOutputData[] | null;
   revision: string;
   savedAt: string | null;

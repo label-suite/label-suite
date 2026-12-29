@@ -7,8 +7,8 @@ wrong, and a stored answer is given back as it is. The shapes are those of the d
 dictionary (§``annotation_record``); a key without a value is left out and is never ``null``.
 
 An annotator can reach every response, so ``test_annotation_answers_schemas.py`` holds the list of
-its fields. None of them has the time of the work, the time of the first submission, the version
-or why an answer cannot be changed (Hard Rule 6).
+its fields. None of them has the time of the work, the time of the first submission or the version,
+and ``lock`` is one word that says nothing of a review but that one was sent (Hard Rule 6).
 """
 
 import uuid
@@ -25,6 +25,7 @@ __all__ = [
     "ANNOTATION_REQUEST_MAX_BYTES",
     "STARTED_AT_MIN",
     "AnnotationAnswerData",
+    "AnnotationAnswerLock",
     "AnnotationOutputData",
     "AnnotationSubmissionData",
     "AnnotationWriteData",
@@ -39,6 +40,11 @@ ANNOTATION_REQUEST_MAX_BYTES = 5 * 1024 * 1024
 STARTED_AT_MIN = datetime(1970, 1, 1, tzinfo=UTC)
 """The earliest beginning of work that is taken. Without a bound a time in year 1 could not be
 converted to UTC."""
+
+
+type AnnotationAnswerLock = Literal["finalized", "round_closed", "in_review"]
+"""The first reason that holds: the unit of the official run is settled; the run is over; a review
+was sent. A settled unit of a dry run is ``in_review`` too, and its annotator cannot tell."""
 
 
 class AnswerMarkData(RequestModel):
@@ -213,6 +219,8 @@ class AnnotationAnswerData(ResponseModel):
         outputs: The answer as stored, in the settings' order; ``None`` before the first time.
         changeable_after_submission: Whether the annotator can change it once it is submitted.
             Only the annotator's own roles in the task decide.
+        lock: Why the answer cannot be changed now, whoever its author is; ``None`` when it can.
+            It is worked out for every read.
     """
 
     revision: str
@@ -220,3 +228,4 @@ class AnnotationAnswerData(ResponseModel):
     saved_at: Timestamp | None
     outputs: list[AnnotationOutputData] | None
     changeable_after_submission: bool
+    lock: AnnotationAnswerLock | None
