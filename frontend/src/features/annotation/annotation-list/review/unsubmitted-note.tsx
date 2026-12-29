@@ -76,8 +76,8 @@ function usePress(
     }
     closeNotice.current?.();
     focusEntry(root.current, press, resets);
-    // `listed` is new with every answer, one that says the same too.
-  }, [root, listed, isAnswered, resets, notify, t]);
+    // `unsubmitted` is new with every answer, also one that fails just as the last did.
+  }, [root, unsubmitted, listed, isAnswered, resets, notify, t]);
 
   return {
     isRetrying,

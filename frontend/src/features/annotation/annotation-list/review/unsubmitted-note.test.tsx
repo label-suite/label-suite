@@ -539,6 +539,19 @@ describe("回合換掉時的焦點", () => {
     </MemoryRouter>
   );
 
+  it("the same failure again is an answer too: 「重試」 can be pressed once more", async () => {
+    const retry = vi.fn();
+    const { rerender } = render(draw({ kind: "failed", retry }));
+    await userEvent.click(screen.getByRole("button", { name: "重試" }));
+
+    // The reading in between was never drawn.
+    rerender(draw({ kind: "failed", retry }));
+    await userEvent.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(retry).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "重試" })).toHaveFocus();
+  });
+
   it.each([
     ["the round changed", 1, () => entries()[0]],
     ["nothing new came", 0, more],
