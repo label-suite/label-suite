@@ -70,7 +70,8 @@ def _item(slot: uuid.UUID, action: str, **values: Any) -> HistoryItem:
         "action": action,
         "output_key": None if action in {"draft_saved", "submitted"} else "entity_recognition",
         "reason": "",
-        "answer_changed": False,
+        # A ruling only has a snapshot when it changed the answer.
+        "answer_changed": action == "adjudicated",
         "snapshot": None if action in {"draft_saved", "excluded"} else answer("positive"),
         "source_id": None,
     }
@@ -363,8 +364,11 @@ async def test_what_was_settled_may_have_no_reason_and_no_entry(
     """採用沒填理由的無法判定時成立; 逐項採用後什麼都不剩時成立."""
     slot = scene.slots[0]
     arbitrated = [
-        _item(slot, "adjudicated", snapshot=snapshot)
-        for snapshot in (_bypassed(""), _without_entities())
+        _item(slot, "adjudicated", output_key=output, snapshot=snapshot)
+        for output, snapshot in (
+            ("single_label", _bypassed("")),
+            ("entity_recognition", _without_entities()),
+        )
     ]
     resolved = _item(slot, "exception_resolved", snapshot=_without_entities(), answer_changed=True)
 

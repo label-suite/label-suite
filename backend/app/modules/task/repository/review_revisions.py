@@ -1,8 +1,9 @@
 """The reviews that were sent (repository layer; annotation-review-submission D8).
 
-This is the only file that may import their model, and only sending a review and showing somebody
-his own one or the card of a settled unit may use it (``tests/lint/test_review_readers.py``): a
-decision of a unit in dispute is nobody's business but its author's (Hard Rule 6). A review is
+This is the only file that may import their model, and only sending a review, showing somebody his
+own one or the card of a settled unit, and working out what is in dispute may use it
+(``tests/lint/test_review_readers.py``): a decision on a unit in dispute is nobody's business but
+its author's and that of whoever can rule on it (Hard Rule 6). A review is
 added and never changed. Nothing commits: the caller owns the transaction.
 """
 
@@ -19,7 +20,13 @@ from app.modules.task.closing import LockedRun
 from app.modules.task.models import AnnotationReviewUnit, TaskMembership
 from app.modules.task.models.review_revisions import AnnotationReviewRevision
 
-__all__ = ["ReviewRevisionRepository", "RevisionRow", "RevisionValues", "UnitStanding"]
+__all__ = [
+    "ReviewRevisionRepository",
+    "RevisionRow",
+    "RevisionValues",
+    "SentRevision",
+    "UnitStanding",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +57,21 @@ class RevisionRow:
         decision_payload: The decisions and the answers.
     """
 
+    version: int
+    decision_payload: Mapping[str, Any] = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class SentRevision:
+    """The last review of a unit, whoever sent it.
+
+    Attributes:
+        id: The review.
+        version: Which review of the unit it is, from 1.
+        decision_payload: The decisions and the answers.
+    """
+
+    id: uuid.UUID
     version: int
     decision_payload: Mapping[str, Any] = field(repr=False)
 
@@ -149,6 +171,24 @@ class ReviewRevisionRepository:
             )
         ).one_or_none()
         return None if row is None else RevisionRow(*row)
+
+    async def latest(self, assignment_id: uuid.UUID) -> SentRevision:
+        """Return the last review of a unit that was reviewed, whoever sent it.
+
+        Only what is in dispute may be made of it, and only for whoever may know that.
+
+        Raises:
+            sqlalchemy.exc.NoResultFound: Nobody has reviewed the unit.
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        sent = AnnotationReviewRevision
+        row = await self._session.execute(
+            select(sent.id, sent.version, sent.decision_payload)
+            .where(sent.assignment_id == assignment_id)
+            .order_by(sent.version.desc())
+            .limit(1)
+        )
+        return SentRevision(*row.one())
 
     async def standing(self, assignment_id: uuid.UUID) -> UnitStanding:
         """Return how a unit was reviewed; it is there.

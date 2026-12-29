@@ -23,6 +23,7 @@ from app.modules.task.models import (
     TaskMembership,
 )
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
+from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 from tests.support.annotation_list import ok_data, set_config
 from tests.support.annotation_writes import label, output
 from tests.support.closing import RunningTask
@@ -173,12 +174,14 @@ async def desk(
 
 @dataclass(frozen=True)
 class Kept:
-    """Everything sending a review can touch, as committed now and in a fixed order.
+    """Everything sending a review or a ruling can touch, as committed now and in a fixed order.
 
     ``members`` are the memberships without their last activity, ``active`` that alone.
     """
 
     revisions: list[AnnotationReviewRevision]
+    votes: list[AnnotationArbitrationVote]
+    finals: list[AnnotationFinalAnswer]
     units: list[AnnotationReviewUnit]
     drafts: list[AnnotationReviewDraft]
     events: list[AnnotationHistoryEvent]
@@ -198,6 +201,8 @@ class Kept:
 
         return (
             plain(self.revisions),
+            plain(self.votes),
+            plain(self.finals),
             plain(self.units),
             plain(self.drafts),
             plain(self.events),
@@ -221,9 +226,12 @@ async def kept(db: AsyncSession) -> Kept:
         return sorted((tuple(row) for row in await db.execute(select(*columns))), key=repr)
 
     revision, unit, event = AnnotationReviewRevision, AnnotationReviewUnit, AnnotationHistoryEvent
+    vote = AnnotationArbitrationVote
     active = await db.execute(select(TaskMembership.id, TaskMembership.last_activity_at))
     found = Kept(
         revisions=await every(revision, revision.assignment_id, revision.version),
+        votes=await every(vote, vote.assignment_id, vote.item_no),
+        finals=await every(AnnotationFinalAnswer, AnnotationFinalAnswer.assignment_id),
         units=await every(unit, unit.assignment_id),
         drafts=await every(AnnotationReviewDraft, AnnotationReviewDraft.id),
         events=await every(event, event.assignment_id, event.event_no),

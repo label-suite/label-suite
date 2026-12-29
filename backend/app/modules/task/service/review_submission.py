@@ -57,7 +57,6 @@ from app.modules.task.repository import (
 from app.modules.task.repository.review_revisions import ReviewRevisionRepository, RevisionValues
 from app.modules.task.review_outcome import ReviewOutcome, SentDecision, review_outcome
 from app.modules.task.schemas.review_submission import (
-    ReviewActionableData,
     ReviewedOutputRequest,
     ReviewSubmissionData,
     ReviewSubmissionRequest,
@@ -182,11 +181,10 @@ class ReviewSubmissionService:
         self._db = db
         self._runner = runner
         self._catalog = catalog
-        self._all_reviewed = all_reviewed
         self._tasks = AnnotationTaskRepository(db)
         self._viewers = ReviewViewerReader(db)
         self._revisions = ReviewRevisionRepository(db)
-        self._left = ReviewActionableReader(db)
+        self._left = ReviewActionableReader(db, all_reviewed=all_reviewed)
 
     async def submit(
         self, grant: AccessGrant, run_type: RunType, unit_id: str, request: ReviewSubmissionRequest
@@ -233,9 +231,9 @@ class ReviewSubmissionService:
             if outcome.problems:
                 raise ReviewInvalidError(errors=review_problem_details(outcome.problems))
             state = await self._send(grant, run_type, wanted, request, found, outcome)
-        actionable = await self._actionable(found)
-        if actionable.count == 0 and not actionable.has_blocked:
-            await self._tell(found)
+        actionable = await self._left.after_sending(
+            found.located.viewer, found.row.task_id, found.run_id
+        )
         return ReviewSubmissionData(state=state, actionable=actionable)
 
     async def _own_unit(
@@ -405,24 +403,6 @@ class ReviewSubmissionService:
             settings=self._catalog.settings,
         )
         return "finalized" if outcome.settled else "disputed"
-
-    async def _actionable(self, found: _Unit) -> ReviewActionableData:
-        """Return where the reviewer can go on, as committed by now."""
-        async with read_snapshot(self._db):
-            return await self._left.read(found.located.viewer, found.row.task_id, found.run_id)
-
-    async def _tell(self, found: _Unit) -> None:
-        """Tell that nothing is left; the review is stored whatever becomes of it."""
-        try:
-            await self._all_reviewed(
-                found.row.task_id, found.run_id, found.located.viewer.membership_id
-            )
-        except Exception:
-            _log.exception(
-                "telling that everything is reviewed failed: task=%s run=%s",
-                found.row.task_id,
-                found.run_id,
-            )
 
 
 def get_review_submission_service(

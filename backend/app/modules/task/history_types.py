@@ -120,7 +120,8 @@ class HistoryItem:
             which concern the whole slot, and required for the others.
         reason: The reason given; an empty string when there is none.
         answer_changed: Whether the action changed the answer. ``accepted``, ``bypassed`` and
-            ``exception_resolved`` must then bring a snapshot.
+            ``exception_resolved`` must then bring a snapshot. Of the ``adjudicated`` of one write
+            the last that changed an output type must, and no other may.
         snapshot: The complete answer after the action, or ``None``.
         source_id: The record that caused the event; the action decides which kind it is.
     """

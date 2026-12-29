@@ -5,8 +5,10 @@ It starts from the routes and services of a reviewer's side of the workspace and
 import. An answer comes through ``service/reviewed_answer.py`` alone and is only asked for with one
 unit; a reviewer's own draft is only used with one unit, when it is saved and when a review is sent;
 what anybody has sent of a review comes through its repository alone and is only used when one is
-sent and in ``service/sent_review.py``; an annotator's own rows are never written; and the dataset
-is reached through ``service/item_texts.py`` alone.
+sent, in ``service/sent_review.py`` and to work out what is in dispute; how somebody ruled on that
+comes through a repository of its own and is only used to rule and to show what became of it; an
+annotator's own rows are never written; and the dataset is reached through
+``service/item_texts.py`` alone.
 """
 
 import ast
@@ -24,7 +26,9 @@ from tests.support.reader_reach import (
 )
 
 ENTRIES = (
+    "router/arbitration.py",
     "router/review_workspace.py",
+    "service/arbitration.py",
     "service/review_drafts.py",
     "service/review_guideline.py",
     "service/review_submission.py",
@@ -39,6 +43,12 @@ COLUMN, ONE_UNIT, SAVE, SEND = (
     "service/review_drafts.py",
     "service/review_submission.py",
 )
+RULE, WRITE_RULING, DISPUTED = (
+    "service/arbitration.py",
+    "service/ruling_writer.py",
+    "service/unit_rulings.py",
+)
+"""Who sends a ruling, writes it and works out what is in dispute."""
 FRAME = "service/review_viewer.py"
 """Who the caller is, which the frame is made of."""
 ANSWER_DOOR = "service/reviewed_answer.py"
@@ -47,6 +57,7 @@ DOORS: Mapping[str, frozenset[str]] = {
     ANSWER_DOOR: frozenset({"repository/annotation_work.py"}),
     # For the last activity of the reviewer; ``MAY_USE`` keeps it from writing an answer.
     SEND: frozenset({"repository/annotation_writes.py"}),
+    RULE: frozenset({"repository/annotation_writes.py"}),
     # Adds events, and reads none back.
     "service/history_writer.py": frozenset({"repository/history.py"}),
     # Decides what somebody may see of an event before it reads any.
@@ -55,20 +66,26 @@ DOORS: Mapping[str, frozenset[str]] = {
 """Who may import a file that reads or writes what is closed to everybody else."""
 SENT, SHOWN = "repository/review_revisions.py", "service/sent_review.py"
 """The one file that may name the reviews that were sent, and who shows somebody his own."""
+RULINGS = "repository/rulings.py"
+"""The one file that may name the votes and the final answers."""
 DATASET_DOOR = "service/item_texts.py"
 
 MAY_USE: Mapping[str, frozenset[str]] = {
     # The door itself, and the one that shows what comes through it.
     "AnnotationWorkRepository": frozenset({ANSWER_DOOR}),
     "submitted_record": frozenset({ANSWER_DOOR}),
-    "reviewed_answer": frozenset({ONE_UNIT, SEND}),
-    "answer_payload": frozenset({ONE_UNIT, SEND}),
+    "reviewed_answer": frozenset({ONE_UNIT, SEND, DISPUTED}),
+    "answer_payload": frozenset({ONE_UNIT, SEND, DISPUTED}),
     "ReviewDraftRepository": frozenset({ONE_UNIT, SAVE, SEND}),
-    "AnnotationWriteRepository": frozenset({SEND}),
+    "AnnotationWriteRepository": frozenset({SEND, RULE}),
     # What was sent of a review.
     "AnnotationReviewRevision": frozenset({SENT}),
-    "review_revisions": frozenset({SENT, SEND, SHOWN}),
-    "ReviewRevisionRepository": frozenset({SENT, SEND, SHOWN}),
+    "review_revisions": frozenset({SENT, SEND, SHOWN, DISPUTED}),
+    "ReviewRevisionRepository": frozenset({SENT, SEND, SHOWN, DISPUTED}),
+    # How somebody ruled, and what a unit ended with.
+    "AnnotationArbitrationVote": frozenset({RULINGS}),
+    "AnnotationFinalAnswer": frozenset({RULINGS}),
+    "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, DISPUTED}),
     # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
     # and of the history.
     "write_record": frozenset(),

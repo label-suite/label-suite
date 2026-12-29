@@ -68,6 +68,7 @@ BACKEND = (
     "backend/app/modules/task/review_entities.py",
     "backend/app/modules/task/review_outcome.py",
     "backend/app/modules/task/repository/review_revisions.py",
+    "backend/app/modules/task/repository/rulings.py",
     "backend/app/modules/task/service/review_problems.py",
     "backend/app/modules/task/service/review_submission.py",
     "backend/app/modules/task/service/sent_review.py",
@@ -89,6 +90,8 @@ BACKEND = (
     "backend/app/modules/task/service/review_viewer.py",
     "backend/app/modules/task/service/review_workspace.py",
     "backend/app/modules/task/service/reviewed_answer.py",
+    "backend/app/modules/task/service/ruling_writer.py",
+    "backend/app/modules/task/service/unit_rulings.py",
     "backend/app/modules/task/value_text.py",
     "backend/app/modules/task/workspace_settings.py",
 )

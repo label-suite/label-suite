@@ -1,11 +1,15 @@
-"""What a request that rules on a unit has to look like, and when that is looked at (spec
-review-arbitration; annotation-arbitration api-contract §updateReviewArbitration, §錯誤).
+"""What a request that rules on a unit has to look like, when that is looked at, and who may rule on
+which unit.
+
+Covers "只有不是當事人的仲裁者裁得了" of the spec review-arbitration, and the errors of the
+annotation-arbitration api-contract.
 
 That everybody who is not a reviewer finds nothing, and that a role that is switched off is
 forbidden, is in ``test_review_authorization.py`` with the other operations.
 """
 
 import json
+import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -13,10 +17,23 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.auth import Principal
+from app.core.authz import PermissionDeniedError
+from app.core.permissions import PermissionKey
+from app.modules.task.service import TaskRoleReader
 from tests.factories.tasks import add_task
+from tests.support.annotation_list import exclude_slot
+from tests.support.annotation_writes import label
 from tests.support.arbitration import arbitration_body, ruled
+from tests.support.authz import matrix_authorizer
 from tests.support.browser import Browser
-from tests.support.review_workspace import ARBITRATION, call
+from tests.support.history import add_person, submit_slot
+from tests.support.review_floor import Floor
+from tests.support.review_list import make_arbiter
+from tests.support.review_sending import ONE, Sender, kept
+from tests.support.review_units import give_unit
+from tests.support.review_workspace import ARBITRATION, NOBODYS_UNIT, UNIT, call
+from tests.support.ruling import court
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
 from tests.support.trial_rounds import add_trial_round
@@ -122,3 +139,135 @@ async def test_the_body_is_read_after_the_grant_and_up_to_its_limit(
     assert_status(unsigned, 401, "AUTH_REQUIRED")
     assert_status(forged, 403, "CSRF_FAILED")
     assert_status(closed, 403, "PERMISSION_DENIED")
+
+
+# --- who may rule on which unit ---------------------------------------------------------
+
+DISPUTE = {ONE: {**label("negative"), "decision": "modify", "reason": "CANARY-reason"}}
+MISSING, CLOSED = (404, "NOT_FOUND"), (409, "ARBITRATION_NOT_ALLOWED")
+
+
+async def _told(who: Browser, floor: Floor, unit: object, **how: Any) -> tuple[int, str]:
+    """Send a whole ruling and return how it was refused; the refusal tells nothing more."""
+    how = {"content": arbitration_body()} | how
+    response = await call(who, floor.ready.id, ARBITRATION, unit=unit, **how)
+    assert response.json()["data"] is None, response.text
+    for word in ("CANARY", "negative", "positive", "@example.com"):
+        assert word not in response.text
+    return response.status_code, response.json()["code"]
+
+
+async def test_everybody_rules_once(client: httpx.AsyncClient, account_db: AsyncSession) -> None:
+    """Scenario: 每一種人裁一次. Only an arbiter who is no party is let in."""
+    db = account_db
+    where = await court(client, db)
+    floor, [unit] = where.floor, where.floor.slots
+    party = Sender(where.other)
+    await give_unit(db, unit, party.who.member)
+    await party.sent(unit, DISPUTE)
+    annotator = floor.annotators[0]
+    as_arbiter = await floor.join(await floor.user_of(annotator.member))
+    await make_arbiter(floor, as_arbiter)
+    before = (await kept(db)).written()
+
+    got = [
+        await _told(Browser(client), floor, unit),
+        await _told(annotator.browser, floor, unit, role="annotator"),
+        await _told(floor.ready.leader, floor, unit),
+        await _told(where.jia.who.browser, floor, unit),
+        await _told(party.who.browser, floor, unit),
+        await _told(annotator.browser, floor, unit),
+    ]
+    assert (await kept(db)).written() == before
+    account = party.who.user_id
+    assert (await floor.remove(party.who.member)).status_code == 204
+    await make_arbiter(floor, await floor.join(account))
+    got.append(await _told(party.who.browser, floor, unit))
+
+    assert got == [(401, "AUTH_REQUIRED"), MISSING, MISSING, *[CLOSED] * 4]
+    assert (await kept(db)).votes == []
+    assert (await where.settle(unit))["state"] == "finalized"
+
+
+async def test_a_unit_that_is_not_in_dispute_takes_no_ruling(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一種人裁一次, the units: pending, settled, of another stage and excluded."""
+    db = account_db
+    where = await court(client, db, slots=4)
+    pending, settled, elsewhere, excluded = where.floor.slots
+    await where.jia.sent(settled)
+    for unit in (elsewhere, excluded):
+        await where.jia.sent(unit, DISPUTE)
+    await exclude_slot(db, excluded)
+    who, floor = where.arbiter.browser, where.floor
+    before = (await kept(db)).written()
+
+    changed = (409, "ARBITRATION_REVIEW_CHANGED")
+    for unit, revision, wanted in (
+        (pending, "0", changed),
+        (pending, "1", changed),
+        (settled, "1", changed),
+        (excluded, "1", MISSING),
+        (NOBODYS_UNIT, "1", MISSING),
+        ("CANARY-no-unit", "1", MISSING),
+    ):
+        sent = arbitration_body(review_revision=revision)
+        assert await _told(who, floor, unit, content=sent) == wanted
+    assert await _told(who, floor, elsewhere, runType="official_run") == MISSING
+    assert (await kept(db)).written() == before
+
+
+async def test_an_arbiter_who_still_has_to_annotate_the_item_learns_nothing(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 自己還沒送出標記的仲裁者什麼都沒有."""
+    db = account_db
+    where = await court(client, db, slots=4)
+    disputed, ruled_on, settled, _ = where.floor.slots
+    for unit in (disputed, ruled_on, settled):
+        await where.jia.sent(unit, DISPUTE)
+    await where.settle(ruled_on, ruled(choice="neither", reason="CANARY-why"), by=where.other)
+    await where.settle(settled, by=where.other)
+    own = [await where.arbiter.owes(unit) for unit in where.floor.slots]
+    before = (await kept(db)).written()
+
+    told = []
+    for unit in where.floor.slots:
+        for response in (
+            await where.arbiter.ask(UNIT, unit=unit),
+            await where.rule(unit),
+            await where.rule(unit, revision="x"),
+        ):
+            body = assert_status(response, 409, "REVIEW_OWN_ITEM_PENDING")
+            del body["traceId"], body["timestamp"]
+            told.append(body)
+
+    assert all(each == told[0] for each in told)
+    assert (await kept(db)).written() == before
+    await submit_slot(db, own[0])
+    assert (await where.settle(disputed))["state"] == "finalized"
+
+
+async def test_the_keys_that_are_not_in_use_decide_nothing(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """[06-02-S39] 待啟用的鍵按認不得的鍵拒絕; ruling goes by a reviewer's cell and the unit."""
+    db = account_db
+    where = await court(client, db)
+    [unit] = where.floor.slots
+    await where.jia.sent(unit, DISPUTE)
+    task_id, authorizer = where.floor.ready.id, matrix_authorizer(TaskRoleReader())
+
+    leader = await add_person(db, task_id, "project_leader")
+    for user_id in (where.arbiter.user_id, leader.user_id):
+        principal = Principal(user_id=user_id, session_id=uuid.uuid4(), role="user")
+        for key in (
+            PermissionKey.ANNOTATION_DISPUTE_ADJUDICATE,
+            PermissionKey.ANNOTATION_EXCEPTION_RESOLVE,
+        ):
+            with pytest.raises(PermissionDeniedError):
+                await authorizer.authorize(principal, key, db, task_id=task_id)
+    await db.commit()
+
+    assert (await where.settle(unit))["state"] == "finalized"

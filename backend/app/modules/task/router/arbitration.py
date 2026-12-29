@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 from app.core.envelope import ok
 from app.core.schemas import ApiResponse, RequestModel
 from app.modules.task.errors import AnnotationRequestTooLargeError
+from app.modules.task.request_body import invalid_places
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -27,7 +28,12 @@ from app.modules.task.router.common import (
 from app.modules.task.schemas import ANNOTATION_REQUEST_MAX_BYTES
 from app.modules.task.schemas.arbitration import ReviewArbitrationRequest
 from app.modules.task.schemas.review_submission import ReviewSubmissionData
-from app.modules.task.service.arbitration import ArbitrationService, get_arbitration_service
+from app.modules.task.service.arbitration import (
+    ArbitrationItemsError,
+    ArbitrationService,
+    get_arbitration_service,
+)
+from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES
 
 __all__ = ["REQUEST_MODELS", "router"]
 
@@ -72,6 +78,18 @@ async def update_review_arbitration(
         limit=ANNOTATION_REQUEST_MAX_BYTES,
         too_large=AnnotationRequestTooLargeError,
     )
-    data = await service.submit(grant, run_type, unit_id, body)
+    try:
+        data = await service.submit(grant, run_type, unit_id, body)
+    except ArbitrationItemsError as error:
+        raise invalid_places(
+            [
+                (
+                    ("items",) if place is None else ("items", place, "itemKey"),
+                    code,
+                    ANSWER_PROBLEM_MESSAGES[code],
+                )
+                for place, code in error.problems
+            ]
+        ) from None
     no_store(response, by_language=False)
     return ok(data, request)

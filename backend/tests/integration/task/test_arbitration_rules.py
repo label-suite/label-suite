@@ -12,21 +12,38 @@ from itertools import product
 
 import httpx
 import pytest
-from sqlalchemy import delete, update
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import TaskReviewerRosterMember
-from tests.support.arbitration import annotated_by, leave_ruled
+from tests.support.arbitration import annotated_by, arbitration_body, leave_ruled
 from tests.support.history import add_person
-from tests.support.review_floor import Floor, add_floor
-from tests.support.review_list import whole_list
+from tests.support.review_floor import Floor, add_floor, put_on_roster
+from tests.support.review_list import make_arbiter, whole_list
 from tests.support.review_summary import NEXT, told
 from tests.support.review_units import review_unit
-from tests.support.review_workspace import UNIT, Reviewer, as_reviewer
+from tests.support.review_workspace import ARBITRATION, UNIT, Reviewer, as_reviewer
 
 pytestmark = pytest.mark.integration
 
 HIM, OTHER = "he", "somebody else"
+UNDECIDED = {
+    "outputs": [
+        {
+            "output_key": "single_label",
+            "decision": "bypass",
+            "reason": "",
+            "answer_changed": False,
+            "answer": {
+                "kind": "single_label",
+                "value": {"paths": [["positive"]]},
+                "bypassed": False,
+                "bypass_reason": "",
+            },
+        }
+    ]
+}
+"""A review that could not decide the label of ``add_floor``."""
 
 
 @dataclass(frozen=True)
@@ -70,7 +87,7 @@ async def _disputes(client: httpx.AsyncClient, db: AsyncSession) -> tuple[Floor,
     who = await as_reviewer(client, floor, he)
     as_annotator = await add_person(db, floor.ready.id, "annotator", user_id=who.user_id)
     for slot, dispute in zip(floor.prepared, DISPUTES, strict=True):
-        await review_unit(db, slot, he if dispute.reviewed else other)
+        await review_unit(db, slot, he if dispute.reviewed else other, decided=UNDECIDED)
         if dispute.annotated:
             await annotated_by(db, slot, as_annotator.membership_id)
         if dispute.ruled is not None:
@@ -100,12 +117,13 @@ def _expected(dispute: Dispute, *, on_roster: bool, arbiter: bool) -> tuple[bool
 
 
 async def _on_roster(floor: Floor, member: uuid.UUID, *, on_roster: bool, arbiter: bool) -> None:
+    """Take him off the roster, and put him on it again when he is to be there."""
     entry = TaskReviewerRosterMember
-    mine = entry.reviewer_membership_id == member
+    await floor.db.execute(delete(entry).where(entry.reviewer_membership_id == member))
     if on_roster:
-        await floor.db.execute(update(entry).where(mine).values(can_arbitrate=arbiter))
-    else:
-        await floor.db.execute(delete(entry).where(mine))
+        await put_on_roster(floor, member)
+        if arbiter:
+            await make_arbiter(floor, member)
     await floor.db.commit()
 
 
@@ -132,6 +150,24 @@ async def test_every_place_says_the_same_of_who_may_rule(
             else:
                 assert opened.json()["data"]["branch"] == branch, dispute
         await _what_he_can_act_on(who, on_roster=on_roster, arbiter=arbiter)
+
+
+async def _sends(who: Reviewer, slot: uuid.UUID) -> bool:
+    return (await who.ask(ARBITRATION, unit=slot, content=arbitration_body())).status_code == 200
+
+
+async def test_a_ruling_is_taken_exactly_where_one_is_offered(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一處說的資格都相同, the fifth place: sending one."""
+    floor, who = await _disputes(client, account_db)
+
+    for on_roster, arbiter in ((False, False), (True, False), (True, True)):
+        await _on_roster(floor, who.member, on_roster=on_roster, arbiter=arbiter)
+        for slot, dispute in zip(floor.prepared, DISPUTES, strict=True):
+            branch = _expected(dispute, on_roster=on_roster, arbiter=arbiter)[1]
+            offered = branch == "arbitration" and not dispute.owes
+            assert await _sends(who, slot) is offered, (dispute, on_roster, arbiter)
 
 
 async def _what_he_can_act_on(who: Reviewer, *, on_roster: bool, arbiter: bool) -> None:

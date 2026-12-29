@@ -13,6 +13,7 @@ no part of it; ``ReviewViewerReader`` asks for that before anything of the unit.
 
 import uuid
 from collections.abc import Collection
+from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, and_, false, not_, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,11 +23,13 @@ from app.modules.task.repository.review_units import AUTHOR, in_state
 from app.modules.task.review_branch import DisputeStanding, ReviewViewer
 
 __all__ = [
+    "RulingFacts",
     "can_read_dispute",
     "can_rule",
     "dispute_standings",
     "not_a_party",
     "ruled_by",
+    "ruling_facts",
 ]
 
 
@@ -75,6 +78,42 @@ def ruled_by(viewer: ReviewViewer) -> ColumnElement[bool]:
     """Return the condition that his account ruled on the unit, under any membership."""
     unit = AnnotationReviewUnit
     return and_(_was_ruled(), unit.ruled_by_membership_id.in_(viewer.membership_ids))
+
+
+@dataclass(frozen=True, slots=True)
+class RulingFacts:
+    """What keeps a reviewer from ruling on a unit, whatever its state is.
+
+    Attributes:
+        is_party: Whether he is no arbiter, or reviewed or annotated the unit himself.
+        is_ruled: Whether somebody ruled on it.
+        ruled_by_him: Whether that was his account.
+        review_version: How many reviews of the unit were sent.
+    """
+
+    is_party: bool
+    is_ruled: bool
+    ruled_by_him: bool
+    review_version: int
+
+
+async def ruling_facts(
+    session: AsyncSession, viewer: ReviewViewer, assignment_id: uuid.UUID
+) -> RulingFacts:
+    """Return what keeps the reviewer from ruling on a unit; it is there.
+
+    Raises:
+        sqlalchemy.exc.NoResultFound: There is no such unit.
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    unit = AnnotationReviewUnit
+    row = await session.execute(
+        select(
+            not_(not_a_party(viewer)), _was_ruled(), ruled_by(viewer), unit.review_version
+        ).where(unit.assignment_id == assignment_id)
+    )
+    is_party, is_ruled, by_him, version = row.one()
+    return RulingFacts(bool(is_party), bool(is_ruled), bool(by_him), version)
 
 
 async def dispute_standings(
