@@ -77,12 +77,17 @@
 
 一個回應裡的作答內容最多 8 MiB，看的人自己的草稿也算。由上往下讀，所以放不下的一定是後面的。**一般的任務整頁都放得下，只有一個請求**，下面的欄位都是 `false`。放不下時**不截斷、不省略**，而是標出來，由前端再讀一次：
 
-| 標記                           | 在哪裡                    | 意思                                                                   | 再讀                                                             |
-| :----------------------------- | :------------------------ | :--------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| `answersDeferred` 是 `true`    | 結果的一筆樣本            | 這一筆的 `answers` 與 `statistics` 還沒給，都是 `null`                 | `getTaskAnnotationResult`，回來的那一列整列換上                  |
-| `answersDeferred` 是 `true`    | 細項的一列                | 那一份的 `answers` 還沒給                                              | `getTaskAnnotationAnswer`                                        |
-| `deferred` 是 `true`           | 一份作答裡的一種輸出類型  | 這一種的內容還沒給；只在 `getTaskAnnotationResult` 出現，`scores` 不會 | `getTaskAnnotationAnswer`，只取標了的那幾種，`scores` 保留原本的 |
-| `statisticsCursor` 不是 `null` | `getTaskAnnotationResult` | 關係的種類還有下一段                                                   | 帶著它再讀，`relations` 接在後面                                 |
+| 標記                               | 在哪裡                    | 意思                                                                   | 再讀                                                             |
+| :--------------------------------- | :------------------------ | :--------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| `answersDeferred` 是 `true`        | 結果的一筆樣本            | 這一筆的 `answers` 與 `statistics` 還沒給，都是 `null`                 | `getTaskAnnotationResult`，回來的那一列整列換上                  |
+| `answersDeferred` 是 `true`        | 細項的一列                | 那一份的 `answers` 還沒給                                              | `getTaskAnnotationAnswer`                                        |
+| `deferred` 是 `true`               | 一份作答裡的一種輸出類型  | 這一種的內容還沒給；只在 `getTaskAnnotationResult` 出現，`scores` 不會 | `getTaskAnnotationAnswer`，只取標了的那幾種，`scores` 保留原本的 |
+| `statisticsCursor` 不是 `null`     | `getTaskAnnotationResult` | 關係的種類還有下一段                                                   | 帶著它再讀，`relations` 接在後面                                 |
+| `503 TASK_ANNOTATION_ANSWERS_BUSY` | `getTaskAnnotationResult` | 前面還有人在算，這一次沒有讀                                           | 只有那一列等 5 秒再送；見 ui §放不下的作答                       |
+
+**版本**：`answersVersion` 是不透明的字串，同一筆樣本的作答有任何一份改過再送、新送出或被作廢就會不同。單獨補讀一份作答時，它和那一列的不同，就不要把內容放進舊的那一列，整列重讀 `getTaskAnnotationResult`。先不顯示的樣本，它只由看的人自己的那一份決定。
+
+`getTaskAnnotationResult` 從收到到回完最多 25 秒，排隊的 5 秒算在內；前端等 30 秒。
 
 `answersWithheld` 先看：是 `true` 時別人的內容不會因為再讀而出現，標記只和看的人自己的那一份有關。統計一律由平台從全部已送出的作答算。
 
@@ -130,7 +135,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 | 文件                         | 節                                  | 異動 | 摘要                                                                                                                                                                                                                                                                                                             |
 | :--------------------------- | :---------------------------------- | :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `error-codes.mdx`            | §task 的重新指派與排除（規劃中）    | 新增 | [§新錯誤碼的訊息](#新錯誤碼的訊息) 的四個碼，訊息鍵是 `task.` 加小寫的碼（去掉開頭的 `TASK_`）；兩個寫入會回的既有碼：`AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`、`TASK_SETTINGS_REQUEST_TOO_LARGE`。四個碼都什麼都沒寫入，不帶名額、樣本、姓名、送來的原因或例外內容 |
+| `error-codes.mdx`            | §task 的重新指派與排除（規劃中）    | 新增 | [§新錯誤碼的訊息](#新錯誤碼的訊息) 的五個碼，訊息鍵是 `task.` 加小寫的碼（去掉開頭的 `TASK_`）；兩個寫入會回的既有碼：`AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`、`TASK_SETTINGS_REQUEST_TOO_LARGE`。五個碼都什麼都沒寫入，不帶名額、樣本、姓名、送來的原因或例外內容 |
 | `endpoint-authorization.mdx` | §標記進度與標記結果的端點（規劃中） | 新增 | 八個端點，欄位照那份文件的表頭：角色照 §授權順序，遮蔽照 §誰收到什麼 與每個端點的「欄位遮蔽」；都是 `Cache-Control: private, no-store`                                                                                                                                                                           |
 | 兩份                         | §決策紀錄                           | 新增 | 各一列                                                                                                                                                                                                                                                                                                           |
 
@@ -502,6 +507,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `completedAt`     | string（date-time，UTC）                  | 是       | `status` 是 `submitted` 才有，最後一份的提交時間                                                        |
 | `answersWithheld` | boolean                                   | 否       | 這一筆樣本的作答先不顯示，見 §先不顯示的作答                                                            |
 | `answersDeferred` | boolean                                   | 否       | 這一筆放不下，見 §放不下的作答                                                                          |
+| `answersVersion`  | string                                    | 是       | 這一筆樣本作答的版本，見 §放不下的作答；一份都看不到時 `null`                                           |
 | `statistics`      | `TaskOutputStatisticsData[]`              | 是       | 每種輸出類型一筆，只算已提交的。一份都沒交，或 `answersWithheld`、`answersDeferred` 是 `true` 時 `null` |
 | `slots`           | `TaskAnnotationResultSlotData[]`          | 否       | 每一份作業一筆，依名額序號；未指派與已排除的不列，所以可能是空的                                        |
 
@@ -542,6 +548,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
       "completedAt": null,
       "answersWithheld": false,
       "answersDeferred": false,
+      "answersVersion": "b1c7e0a94f2d",
       "statistics": [
         {
           "outputType": "multi_dimension",
@@ -688,7 +695,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | 欄位               | 型別                       | nullable | 說明                                                                                                                                     |
 | :----------------- | :------------------------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
 | `result`           | `TaskAnnotationResultData` | 是       | 和清單的那一列相同，`answersDeferred` 一律 `false`；放不下的輸出類型標 `deferred`。這一輪沒有這一筆、或作業全部被排除時 `null`，不是錯誤 |
-| `statisticsCursor` | string                     | 是       | 關係還有下一段時才有                                                                                                                     |
+| `statisticsCursor` | string                     | 是       | 關係超過 2,000 種、還有下一段時才有，每一段最多 2,000 種                                                                                 |
 
 帶著 `statisticsCursor` 時，`slots` 是空的，`statistics` 只有接下去的 `relations`。作答在中間改過時從第一段重來：`slots` 不是空的，前端整列換掉。
 
@@ -700,7 +707,11 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 ### 錯誤
 
-同 `getTaskAnnotationProgress`。
+同 `getTaskAnnotationProgress`，另有：
+
+| HTTP | code                           | 情境                                             | 前端                                |
+| :--- | :----------------------------- | :----------------------------------------------- | :---------------------------------- |
+| 503  | `TASK_ANNOTATION_ANSWERS_BUSY` | 5 秒內輪不到，或到 25 秒還沒算完；什麼都沒有回傳 | 只影響那一列，5 秒後自動再送（N25） |
 
 ## getTaskAnnotationAnswer
 
@@ -723,6 +734,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | :---------------- | :----------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `answersWithheld` | boolean                  | 否       | 看的人自己還沒送出那一筆，而這一份是別人的                                                                                                                         |
 | `answers`         | `TaskOutputAnswerData[]` | 是       | 全部的輸出類型，`deferred` 都是 `false`、`band` 都是 `null`。拿不到時 `null`：先不顯示、別人還沒送出（不說有沒有草稿）、未指派、已排除、別的任務、舊的一輪或不存在 |
+| `answersVersion`  | string                   | 是       | 這一份所屬樣本的版本，和清單的同一種；`answers` 是 `null` 時 `null`                                                                                                |
 
 ### 欄位遮蔽
 
@@ -872,6 +884,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `TASK_ANNOTATION_ASSIGNEE_UNAVAILABLE` | 這個人現在不能接這筆作業，請改選其他人。           | This person can't take this assignment right now. Choose someone else.   |
 | `TASK_ANNOTATION_RUN_CLOSED`           | 狀態剛剛有變動，這次沒有執行。請重新載入後再確認。 | The state just changed, so nothing was done. Reload and check again.     |
 | `TASK_ANNOTATION_EXCLUSION_INVALID`    | 排除原因不符合規則，這筆作業沒有變動。             | The reason isn't valid, so the assignment wasn't changed.                |
+| `TASK_ANNOTATION_ANSWERS_BUSY`         | 目前讀取的人較多，請稍後再試。                     | Several large answers are being read right now. Try again shortly.       |
 
 ```json
 {
