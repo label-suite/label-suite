@@ -254,3 +254,21 @@ def test_a_score_counts_in_the_mark_and_not_how_it_is_written() -> None:
 
     assert mark(3) == mark(3.0) != mark(3.1)
     assert uuid.UUID(mark(3)[:32])
+
+
+@pytest.mark.parametrize("label", ["B-ORG", "company"])
+def test_a_boundary_inside_a_word_is_compared_like_any_other(label: str) -> None:
+    """[04-02-S101] 降級者的答案照常納入計算: the place is taken as it is stored.
+
+    Without word boundaries to snap to, a span can end inside a word. Left alone it is no
+    difference; moved to the end of the word it is the old one taken away and the new one added.
+    """
+    inside = {"label": label, "text": "台積", "start": 0, "end": 2}
+    whole = {"label": label, "text": "台積電", "start": 0, "end": 3}
+    annotator = _answer({"spans": [inside]})
+
+    left_alone = compare(annotator, _answer({"spans": [dict(inside)]}), SPANS)
+    moved = compare(annotator, _answer({"spans": [whole]}), SPANS)
+
+    assert left_alone.same
+    assert [(item.before, item.after) for item in moved.items] == [(inside, None), (None, whole)]

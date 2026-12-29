@@ -154,7 +154,7 @@ async def test_excluded_work(worker: LabelSuiteCelery, account_db: AsyncSession)
 
 
 async def test_degraded(worker: LabelSuiteCelery, account_db: AsyncSession) -> None:
-    """[04-02-S101] Scenario: 降級者的答案照常納入計算: no boundary is moved for anybody."""
+    """Scenario: 降級者的答案照常納入計算: no boundary is moved for anybody."""
     item = {
         "a": Sent({ENTITY: spans((0, 4, "PER"))}),
         "b": Sent({ENTITY: spans((0, 5, "PER"))}),
