@@ -20,8 +20,9 @@
 // official run and for a dry run of 600,000 slots, and with very many excluded slots in this run or
 // in another task. Nobody works on those any more; "worked" has statistics and nothing else. A run
 // that was just published has to keep the limit without statistics as well. The later moments have
-// to keep it with them: autovacuum, which is off only here, has counted hundreds of thousands of
-// rows by then. How long they take without is printed as a NOTE, because it is a known limit.
+// to keep it with them: autovacuum, which is off only here, has normally counted before hundreds of
+// thousands of rows are there, though PostgreSQL promises no time for it. How long they take without
+// is printed as a NOTE, because it is a known limit.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
