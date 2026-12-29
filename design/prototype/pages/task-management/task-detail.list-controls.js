@@ -52,7 +52,7 @@ function getProgressRoleOrder(member) { return member.role === 'reviewer' ? 1 : 
 
 /* 那一列其他格子寫的字；審核員的品質旗標畫面上是「—」。 */
 function getShownProgress(member) {
-  return [member.completed, member.pending, formatProgressSpeed(member.avgSpeed), Date.parse(member.lastSubmitted) ? member.lastSubmitted : '—',
+  return [member.completed, member.pending, formatProgressSpeed(member.avgSpeed), Date.parse(member.lastSubmitted) ? formatSentAt(member.lastSubmitted) : '—',
     member.role === 'reviewer' ? '—' : getQualityLabel(member)].join('|');
 }
 

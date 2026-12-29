@@ -1,12 +1,12 @@
 # `dashboard/dashboard`
 
-> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/02-dashboard/01-dashboard.mdx`](../../../docs/specs/02-dashboard/01-dashboard.mdx) ｜檔案 `design/prototype/pages/dashboard/dashboard.html`（538 行）＋ `dashboard.js`（978 行）、`dashboard.layout.css`（344 行）、`dashboard.components.css`（512 行）；資料與文案在 `dashboard.data.js`（任務的 `updatedAt` 只有一份，管理端兩個列表共用）、`dashboard.assignments.js`、`dashboard.i18n.js` ｜交付包 commit `eb9a884`；第十四次重跑後重驗（交付包 `503bafa`，#854）
+> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/02-dashboard/01-dashboard.mdx`](../../../docs/specs/02-dashboard/01-dashboard.mdx) ｜檔案 `design/prototype/pages/dashboard/dashboard.html`（539 行）＋ `dashboard.js`（978 行）、`dashboard.layout.css`（344 行）、`dashboard.components.css`（512 行）；資料與文案在 `dashboard.data.js`（任務的 `updatedAt` 只有一份，管理端兩個列表共用）、`dashboard.assignments.js`、`dashboard.i18n.js` ｜交付包 commit `eb9a884`；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 
 登入後的首頁，側欄「儀表板」。
 
-載入（`dashboard.html:11`–`:20`）：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/sidebar.css`、`pages/shared/button.css`、`pages/shared/card.css`（#423）、`dashboard.layout.css`（它 `@import` `pages/shared/metric.css`，`dashboard.layout.css:1`）、`dashboard.components.css`、`pages/shared/task-type-badge.css`。
+載入（`dashboard.html:11`–`:20`）：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/sidebar.css`、`pages/shared/button.css`、`pages/shared/card.css`（#423）、`dashboard.layout.css`（它 `@import` `pages/shared/metric.css`，`dashboard.layout.css:1`）、`dashboard.components.css`、`pages/shared/task-type-badge.css`。「快速審核」開哪一筆看 `pages/shared/review-owners.js`（和標記工作區同一份指派規則，#1508）。
 
 五種版面是同一頁的五個 `<section class="view">`（`:117`、`:259`、`:361`、`:407`、`:454`），`applyScenario`（`dashboard.js:723`）切換。
 
