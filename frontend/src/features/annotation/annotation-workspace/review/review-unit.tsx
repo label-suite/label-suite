@@ -3,6 +3,7 @@ import { useEffect, useRef, type Ref, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty } from "@/components/ui/empty";
 import type { SheetSide } from "@/components/ui/sheet";
@@ -15,11 +16,14 @@ import { QuestionSkeleton } from "../question-skeleton";
 import { WorkspaceLoadError } from "../workspace-load-error";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { AnswerText } from "./answer-text";
+import { FinalCard } from "./final-card";
 import { ReviewCards } from "./review-cards";
 import type { UnitState } from "./review-model";
-import type { KeptReview } from "./review-snapshot";
+import { canDecide, type KeptReview } from "./review-snapshot";
+import { SubmittedReviewCard } from "./submitted-review-card";
 import { UnitContext } from "./unit-context";
-import { useReview } from "./use-review";
+import { changeOwnReview, keepOwnReview } from "./unsaved-reviews";
+import { useIsSending, useReview } from "./use-review";
 
 const CARD = "min-w-0 p-(--space-lg)";
 
@@ -43,6 +47,8 @@ export interface ReviewUnitProps {
   onReasonDone: () => void;
   /** The question's title, for the page that places the focus. */
   titleRef?: RefObject<HTMLHeadingElement | null>;
+  /** The title of what a review came to, which gets the focus before the question's. */
+  resultRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 /** Props of {@link CannotReview}. */
@@ -114,39 +120,128 @@ function useBranchFocus(
   }, [key, branch]);
 }
 
+/** Props of the two faces of a unit that is there. */
+interface FaceProps extends ReviewUnitProps {
+  /** The key of what is kept of it. */
+  reviewKey: string;
+  review: KeptReview;
+}
+
+/** What becomes of the focus when he begins to change his review, and when he does not after all. */
+function useChangingFocus(isChanging: boolean) {
+  const area = useRef<HTMLDivElement>(null);
+  const change = useRef<HTMLButtonElement>(null);
+  const before = useRef(isChanging);
+  useEffect(() => {
+    if (before.current === isChanging) return;
+    before.current = isChanging;
+    if (!isChanging) {
+      // Gone with the card when the unit has another face by now.
+      change.current?.focus();
+      return;
+    }
+    const first = area.current?.querySelector<HTMLElement>("[data-testid=ws-review-card]");
+    if (first == null) return;
+    first.tabIndex = -1;
+    first.focus();
+  }, [isChanging]);
+  return { area, change };
+}
+
+/** The cards of a unit he decides on; his own review that he changes can be left as it was. */
+function Deciding(props: FaceProps & { area: Ref<HTMLDivElement> }) {
+  const { reviewKey: key, review, outputTypes, itemNames, runType, notify, titleRef, area } = props;
+  const { t } = useTranslation("annotationWorkspace");
+  const isSending = useIsSending(key);
+  return (
+    <div ref={area} className="flex min-w-0 flex-col gap-(--space-md) outline-none">
+      <ReviewCards
+        // Another version of the answer is another review: no control keeps what it was doing.
+        key={`${key}${review.unit.answer.revision}`}
+        reviewKey={key}
+        outputTypes={outputTypes}
+        itemNames={itemNames}
+        isDryRun={runType === "dry_run"}
+        notify={notify}
+        onReasonDone={props.onReasonDone}
+        titleRef={titleRef}
+      />
+      {review.changing === null ? null : (
+        <Button
+          type="button"
+          variant="neutral-outline"
+          size="xs"
+          data-testid="ws-review-cancel-edit-btn"
+          aria-disabled={isSending}
+          onClick={() => {
+            keepOwnReview(key);
+          }}
+        >
+          {t("review.own.cancel")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Props of {@link Result}. */
+interface ResultProps extends FaceProps {
+  /** Its title, for the focus. */
+  resultRef: RefObject<HTMLHeadingElement | null>;
+  /** 「修改我的審核」. */
+  changeRef: Ref<HTMLButtonElement>;
+}
+
+/** What stands in the place of the cards: the result, the review he sent, or the answers alone. */
+function Result(props: ResultProps) {
+  const { reviewKey: key, review, outputTypes, resultRef, changeRef } = props;
+  const { branch, finalCard, review: own } = review.unit;
+  if (finalCard !== null)
+    return <FinalCard {...{ review, outputTypes }} card={finalCard} titleRef={resultRef} />;
+  // Who arbitrates between the two sees his own side there, not here.
+  if (own === null || branch === "arbitration")
+    return <ReadOnlyAnswers review={review} outputTypes={outputTypes} />;
+  return (
+    <SubmittedReviewCard
+      {...{ review, own, outputTypes, changeRef }}
+      titleRef={resultRef}
+      onChange={
+        branch === "own_dispute"
+          ? () => {
+              changeOwnReview(key);
+            }
+          : undefined
+      }
+    />
+  );
+}
+
 /** A unit that is there; the platform's branch alone says what is drawn of it. */
 function OpenUnit(props: ReviewUnitProps & { reviewKey: string }) {
-  const { reviewKey: key, outputTypes, itemNames, runType, roundNo, sheetSide, notify } = props;
+  const { reviewKey: key, itemNames, runType, roundNo, sheetSide } = props;
   const review = useReview(key);
   const blocked = useRef<HTMLHeadingElement>(null);
   const ownTitle = useRef<HTMLHeadingElement>(null);
   const title = props.titleRef ?? ownTitle;
-  useBranchFocus(key, review?.unit.branch, [blocked, title]);
+  const ownResult = useRef<HTMLHeadingElement>(null);
+  const result = props.resultRef ?? ownResult;
+  useBranchFocus(key, review?.unit.branch, [blocked, result, title]);
+  const { area, change } = useChangingFocus((review?.changing ?? null) !== null);
   if (review === null) return null;
-  const { branch, state, fields, answer } = review.unit;
-  const isReviewable = branch === "reviewable";
+  const { branch, state, fields, route } = review.unit;
+  const isReviewable = canDecide(review);
   return (
     <>
-      <UnitContext {...{ runType, roundNo, state, isReviewable, sheetSide }} />
+      <UnitContext {...{ runType, roundNo, state, route, isReviewable, sheetSide }} />
       {isReviewable ? (
-        <ReviewCards
-          // Another version of the answer is another review: no control keeps what it was doing.
-          key={`${key}${answer.revision}`}
-          reviewKey={key}
-          outputTypes={outputTypes}
-          itemNames={itemNames}
-          isDryRun={runType === "dry_run"}
-          notify={notify}
-          onReasonDone={props.onReasonDone}
-          titleRef={title}
-        />
+        <Deciding {...{ ...props, review, area }} titleRef={title} />
       ) : (
         <>
           {branch === "off_roster" || branch === "not_assigned" ? (
             <CannotReview branch={branch} titleRef={blocked} />
           ) : null}
           <QuestionCard fields={fields} itemNames={itemNames} titleRef={title} />
-          <ReadOnlyAnswers review={review} outputTypes={outputTypes} />
+          <Result {...{ ...props, review }} resultRef={result} changeRef={change} />
         </>
       )}
     </>

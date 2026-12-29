@@ -22,7 +22,14 @@ const ANNOTATOR_GROUPS = [
 
 /** What a reviewer can press: he saves nothing himself, and decides on all output types at once. */
 const REVIEWER_GROUPS = [
-  { id: "annotationWorkspace", titleKey: "annotationWorkspace:shortcuts.group", shortcuts: MOVES },
+  {
+    id: "annotationWorkspace",
+    titleKey: "annotationWorkspace:shortcuts.group",
+    shortcuts: [
+      ...MOVES,
+      { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:review.submit.button" },
+    ],
+  },
   {
     id: "annotationReview",
     titleKey: "annotationWorkspace:review.shortcuts",

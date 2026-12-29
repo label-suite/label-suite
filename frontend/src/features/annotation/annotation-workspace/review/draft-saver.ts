@@ -6,6 +6,8 @@
  * - A decision is saved at once, a reason half a second after the last key.
  * - A unit has one request at a time, also when the page was left and entered
  *   again meanwhile; what is changed until its answer comes is saved after it.
+ * - While the review itself is on its way nothing is saved: a draft that came
+ *   after it would be refused, as if someone had taken the unit from him.
  * - One without an answer is sent again, the very same, after 5, 15 and 30
  *   seconds and then every 60, and at once when the browser is online again.
  */
@@ -14,6 +16,7 @@ import { sameValue } from "@/lib/same-value";
 import { bodyOf, isWaiting, type KeptReview, type SentDraft } from "./review-snapshot";
 import {
   getReview,
+  isSendingReview,
   rememberDraft,
   subscribeUnsavedReviews,
   unsavedDraftKeys,
@@ -88,7 +91,7 @@ export class DraftSaver {
 
   private plan(key: string): void {
     const review = getReview(key);
-    if (review === null || !isWaiting(review)) {
+    if (review === null || isSendingReview(key) || !isWaiting(review)) {
       this.forget(key);
       this.tries.delete(key);
       return;

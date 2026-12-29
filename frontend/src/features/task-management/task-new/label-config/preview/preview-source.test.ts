@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { colorFor, labelsOf } from "@/components/answer-controls/answer-settings";
+import { UNLISTED_COLOR } from "@/components/answer-controls/entity-palette";
 import { type SourceText, textAt } from "@/components/answer-controls/source-text";
 import { i18n } from "@/lib/i18n";
 
@@ -201,11 +202,11 @@ describe("label settings", () => {
     expect(labelsOf("not a list")).toEqual([]);
   });
 
-  it("paints a known label in its palette colour and an unknown one in the border colour", () => {
+  it("paints a known label in its palette colour and an unknown one in the grey of its own", () => {
     const labels = [{ name: "A", color: "#10B981" }];
 
     expect(colorFor(labels, "A")).toBe("var(--data-entity-2)");
-    expect(colorFor(labels, "missing")).toBe("var(--border)");
+    expect(colorFor(labels, "missing")).toBe(UNLISTED_COLOR);
   });
 
   it("finds the label and snapping fields by kind, and defaults the snapping to character", () => {

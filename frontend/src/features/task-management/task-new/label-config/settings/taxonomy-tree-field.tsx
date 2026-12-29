@@ -155,7 +155,8 @@ export function TaxonomyTreeField({
       labelId={`${id}-label`}
       label={field.label}
       required={field.required}
-      hint={field.hint}
+      hint={field.hint ?? t("labelConfig.tree.help")}
+      hintAsHelp
       hintId={`${id}-hint`}
       id={id}
       // The tree words its own problems below it (ui-design §欄位與訊息 #12).

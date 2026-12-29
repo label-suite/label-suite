@@ -3,8 +3,10 @@
 Covers "標記工作區的讀取碰不到作答與整個任務的進度" of the spec backend-code-boundaries (V11, D10).
 It starts from the routes and services of a reviewer's side of the workspace and follows every
 import. An answer comes through ``service/reviewed_answer.py`` alone and is only asked for with one
-unit; a reviewer's own draft is only used with one unit and when it is saved; what anybody has sent
-of a review is not read at all; and the dataset is reached through ``service/item_texts.py`` alone.
+unit; a reviewer's own draft is only used with one unit, when it is saved and when a review is sent;
+what anybody has sent of a review comes through its repository alone and is only used when one is
+sent and in ``service/sent_review.py``; an annotator's own rows are never written; and the dataset
+is reached through ``service/item_texts.py`` alone.
 """
 
 import ast
@@ -25,37 +27,56 @@ ENTRIES = (
     "router/review_workspace.py",
     "service/review_drafts.py",
     "service/review_guideline.py",
+    "service/review_submission.py",
     "service/review_viewer.py",
     "service/review_workspace.py",
 )
 """Where a reviewer's reads and writes begin."""
 
-COLUMN, ONE_UNIT, SAVE = (
+COLUMN, ONE_UNIT, SAVE, SEND = (
     "service/review_workspace.py",
     "service/review_unit_reader.py",
     "service/review_drafts.py",
+    "service/review_submission.py",
 )
+FRAME = "service/review_viewer.py"
+"""Who the caller is, which the frame is made of."""
 ANSWER_DOOR = "service/reviewed_answer.py"
 """The one file that may read an answer, and only one that was submitted."""
-BEHIND_THE_ANSWER_DOOR = frozenset({"repository/annotation_work.py"})
+DOORS: Mapping[str, frozenset[str]] = {
+    ANSWER_DOOR: frozenset({"repository/annotation_work.py"}),
+    # For the last activity of the reviewer; ``MAY_USE`` keeps it from writing an answer.
+    SEND: frozenset({"repository/annotation_writes.py"}),
+    # Adds events, and reads none back.
+    "service/history_writer.py": frozenset({"repository/history.py"}),
+    # Decides what somebody may see of an event before it reads any.
+    "service/history_reader.py": frozenset({"repository/history.py"}),
+}
+"""Who may import a file that reads or writes what is closed to everybody else."""
+SENT, SHOWN = "repository/review_revisions.py", "service/sent_review.py"
+"""The one file that may name the reviews that were sent, and who shows somebody his own."""
 DATASET_DOOR = "service/item_texts.py"
 
 MAY_USE: Mapping[str, frozenset[str]] = {
     # The door itself, and the one that shows what comes through it.
     "AnnotationWorkRepository": frozenset({ANSWER_DOOR}),
     "submitted_record": frozenset({ANSWER_DOOR}),
-    "reviewed_answer": frozenset({ONE_UNIT}),
-    "answer_payload": frozenset({ONE_UNIT}),
-    "ReviewDraftRepository": frozenset({ONE_UNIT, SAVE}),
-    # Nobody: an annotator's own way to his answer, the ways of the scoring and of the history, and
-    # what has been sent of a review, which comes with #1229.
+    "reviewed_answer": frozenset({ONE_UNIT, SEND}),
+    "answer_payload": frozenset({ONE_UNIT, SEND}),
+    "ReviewDraftRepository": frozenset({ONE_UNIT, SAVE, SEND}),
+    "AnnotationWriteRepository": frozenset({SEND}),
+    # What was sent of a review.
+    "AnnotationReviewRevision": frozenset({SENT}),
+    "review_revisions": frozenset({SENT, SEND, SHOWN}),
+    "ReviewRevisionRepository": frozenset({SENT, SEND, SHOWN}),
+    # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
+    # and of the history.
+    "write_record": frozenset(),
     "current_record": frozenset(),
     "own_answer": frozenset(),
     "AnswerReader": frozenset(),
     "answer_access": frozenset(),
     "AnnotationHistoryEvent": frozenset(),
-    "AnnotationReviewRevision": frozenset(),
-    "review_revisions": frozenset(),
 }
 """Which files may use a name that leads to an answer, a decision or a review."""
 
@@ -82,7 +103,7 @@ def problems(path: str, source: str) -> list[str]:
 
 
 def _reached(files: Mapping[str, str]) -> set[str]:
-    return reachable(files, ENTRIES, {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR})
+    return reachable(files, ENTRIES, DOORS)
 
 
 def _is_checked(path: str) -> bool:
@@ -158,6 +179,23 @@ def test_every_way_around_is_named(path: str, line: str, found: str) -> None:
     files[path] += f"\n{line}\n"
 
     assert all_problems(files) == [found]
+
+
+@pytest.mark.parametrize("path", [COLUMN, FRAME, SAVE], ids=["the column", "the frame", "saving"])
+@pytest.mark.parametrize("behind", [False, True], ids=["itself", "through a neutral file"])
+def test_what_was_sent_is_read_in_two_places(path: str, behind: bool) -> None:
+    """Scenario: 讀送出過的審核內容只有兩處. That of an annotator's read is in
+    ``test_annotation_list_readers.py``."""
+    line = "from app.modules.task.repository.review_revisions import ReviewRevisionRepository\n"
+    files, reads = program(), "service/handy.py" if behind else path
+    if behind:
+        files[path] += "\nfrom app.modules.task.service.handy import last\n"
+    files[reads] = f"{files.get(reads, '')}\n{line}"
+
+    assert set(all_problems(files)) == {
+        f"{reads}: ReviewRevisionRepository",
+        f"{reads}: review_revisions",
+    }
 
 
 def test_protected_data_read_by_a_neutral_helper_is_found() -> None:

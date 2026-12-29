@@ -157,13 +157,14 @@ export interface ReviewScreenParts {
 /** The whole page: why nothing is shown comes first, then the unit, then what is still missing. */
 export function foldReviewScreen(parts: ReviewScreenParts): ReviewScreen {
   const { isNamed, closed, frame, retry, isSettled, shown } = parts;
-  if (!isNamed) return { kind: "leave", isOwed: false };
-  if (closed !== null)
-    return closed === "owed" ? { kind: "leave", isOwed: true } : { kind: closed };
+  if (!isNamed) return { kind: "leave", notice: null };
+  if (closed === "owed") return { kind: "leave", notice: "own_annotation_first" };
+  if (closed === "finished") return { kind: "leave", notice: "no_actionable_review" };
+  if (closed !== null) return { kind: closed };
   const failure: ReviewScreen = { kind: "failed", ...retry };
   const failed = frame.isError && failureOf(frame.error) === "failed";
   if (retry.retrying || (failed && (frame.data === undefined || shown === null))) return failure;
   if (shown !== null) return openScreen(shown);
   // Without a place, the frame has said that nothing is his, or is still to be asked.
-  return isSettled ? { kind: "leave", isOwed: false } : { kind: "loading" };
+  return isSettled ? { kind: "leave", notice: null } : { kind: "loading" };
 }

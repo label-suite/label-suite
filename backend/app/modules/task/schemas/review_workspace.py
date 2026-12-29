@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from app.core.schemas import RequestModel, ResponseModel
+from app.core.schemas import RequestModel, ResponseModel, Timestamp
 from app.modules.task.answer_revision import REVISION_MAX_LENGTH
 from app.modules.task.decision_payload import Decision
 from app.modules.task.review_branch import UnitBranch
@@ -28,14 +28,21 @@ from app.modules.task.work_states import ReviewUnitState
 __all__ = [
     "REVIEW_DRAFT_REQUEST_MAX_BYTES",
     "REVIEW_REASON_MAX_LENGTH",
+    "OwnReviewData",
+    "OwnReviewOutputData",
     "ReviewAnnotatorData",
+    "ReviewConflictData",
+    "ReviewConflictStepData",
     "ReviewCurrentUnitData",
     "ReviewDecisionData",
     "ReviewDecisionRequest",
     "ReviewDraftData",
     "ReviewDraftRequest",
     "ReviewDraftSavedData",
+    "ReviewFinalCardData",
     "ReviewGuidelineGroupData",
+    "ReviewRemainingData",
+    "ReviewRoute",
     "ReviewWorkspaceData",
     "ReviewWorkspaceSampleData",
     "ReviewWorkspaceUnitContentData",
@@ -49,6 +56,10 @@ REVIEW_DRAFT_REQUEST_MAX_BYTES = 256 * 1024
 
 REVIEW_REASON_MAX_LENGTH = 500
 """The most characters of a reason, counted in Unicode code points."""
+
+type ReviewRoute = Literal["direct", "revised"]
+"""The way a unit was settled: its first review accepted everything, or its reviewer changed his
+review until it did. Arbitration and exceptions add their own (#1350, #1259)."""
 
 
 class ReviewAnnotatorData(ResponseModel):
@@ -233,6 +244,93 @@ class ReviewDraftData(ResponseModel):
     outdated_count: Annotated[int, Field(ge=0)]
 
 
+class OwnReviewOutputData(ResponseModel):
+    """What the reviewer sent for one output type, as it is stored.
+
+    Attributes:
+        output_type: The output type.
+        decision: What he decided.
+        reason: Why; an empty text without one.
+        value: His answer; the annotator's when he did not change it.
+        bypassed: Whether it is "unable to determine".
+        bypass_reason: Why; an empty text when it was not bypassed.
+    """
+
+    output_type: str
+    decision: Decision
+    reason: str
+    value: AnswerValue
+    bypassed: bool
+    bypass_reason: str
+
+
+class OwnReviewData(ResponseModel):
+    """The last review the reviewer's own account sent of the unit.
+
+    Attributes:
+        outputs: One entry per output type, in the settings' order.
+    """
+
+    outputs: list[OwnReviewOutputData]
+
+
+class ReviewConflictStepData(ResponseModel):
+    """What one person did to an item that was in dispute; without a reason or a value.
+
+    Attributes:
+        role: In which part he did it.
+        name: The name; ``None`` once the account is deleted.
+        deleted_code: The code of a deleted account; exactly one of the two is there.
+        at: When.
+        decision: What he decided; ``None`` for the annotator.
+    """
+
+    role: Literal["annotator", "reviewer"]
+    name: str | None
+    deleted_code: str | None
+    at: Timestamp
+    decision: Decision | None
+
+
+class ReviewConflictData(ResponseModel):
+    """One item that was in dispute, and everybody who decided on it.
+
+    Attributes:
+        output_type: The output type.
+        item: The item alone, in the shape of an answer; ``None`` when the whole output type is
+            one item, and for one that only somebody else's review ever had.
+        steps: Who did what, by time.
+    """
+
+    output_type: str
+    item: AnswerValue
+    steps: list[ReviewConflictStepData]
+
+
+class ReviewRemainingData(ResponseModel):
+    """How much the reviewer can still review in this stage.
+
+    Attributes:
+        count: How many units.
+        has_blocked: Whether there are others he has to annotate himself first.
+    """
+
+    count: Annotated[int, Field(ge=0)]
+    has_blocked: bool
+
+
+class ReviewFinalCardData(ResponseModel):
+    """What the card of a settled unit shows beside the answer.
+
+    Attributes:
+        conflicts: The items that were in dispute; none when the first review settled the unit.
+        remaining: What the reviewer can still review, worked out for every read.
+    """
+
+    conflicts: list[ReviewConflictData]
+    remaining: ReviewRemainingData
+
+
 class ReviewWorkspaceUnitContentData(ResponseModel):
     """One unit in full.
 
@@ -247,6 +345,11 @@ class ReviewWorkspaceUnitContentData(ResponseModel):
             entities itself, and none when nothing can be decided.
         draft: The reviewer's decisions; ``None`` when nothing can be decided, whether there are
             any or not.
+        review_revision: What to send with a review; ``None`` when none can be sent.
+        review: What the reviewer's own account sent last, while the unit is in dispute; ``None``
+            when somebody else did, whether there is a review or not.
+        route: The way a settled unit went; ``None`` for any other unit.
+        final_card: The rest of the card of a settled unit; ``None`` for any other unit.
     """
 
     unit_id: uuid.UUID
@@ -257,6 +360,10 @@ class ReviewWorkspaceUnitContentData(ResponseModel):
     answer: ReviewedAnswerData
     entities: list[AnswerMark]
     draft: ReviewDraftData | None
+    review_revision: str | None
+    review: OwnReviewData | None
+    route: ReviewRoute | None
+    final_card: ReviewFinalCardData | None
 
 
 class ReviewDecisionRequest(RequestModel):

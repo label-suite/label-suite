@@ -26,6 +26,8 @@ export interface ReviewCardContext {
   decisions: Decisions;
   /** The unit is of a dry run. */
   isDryRun: boolean;
+  /** It can only be read: the review is on its way. */
+  readOnly: boolean;
   /** One of an output type's three buttons was pressed. */
   onDecide: (key: string, pressed: Decision) => void;
   /** An output type's reason was written. */
@@ -55,13 +57,13 @@ function outputsOf(block: AnswerBlock): OutputType[] {
 
 /** The annotator's own controls, starting with his answer. */
 function Correction(props: ReviewCardProps) {
-  const { block, item, answer, entities, announce, announced, questionShown } = props;
+  const { block, item, answer, entities, announce, announced, questionShown, readOnly } = props;
   // The card has no title of the output type; its name is for who cannot see it.
   const output = useMemo(
     () => ("relation" in block ? null : { ...block.output, showsPreviewTitle: false }),
     [block],
   );
-  const common = { item, answer, announce, announced, asksReason: false };
+  const common = { item, answer, announce, announced, readOnly, asksReason: false };
   if ("relation" in block) {
     return <UnifiedBlock entity={block.entity} relation={block.relation} {...common} />;
   }
@@ -84,7 +86,8 @@ function Correction(props: ReviewCardProps) {
  * in a dry run and in the official one.
  */
 export function ReviewCard(props: ReviewCardProps) {
-  const { block, item, reviewed, decisions, isDryRun, onDecide, onReason, onReasonDone } = props;
+  const { block, item, reviewed, decisions, isDryRun, readOnly } = props;
+  const { onDecide, onReason, onReasonDone } = props;
   const { t } = useTranslation("annotationWorkspace");
   const outputs = outputsOf(block);
   const isNamed = outputs.length > 1;
@@ -121,7 +124,12 @@ export function ReviewCard(props: ReviewCardProps) {
         >
           {t("review.correction")}
         </h3>
-        <div data-testid="ws-correction" className="min-w-0">
+        <div
+          data-testid="ws-correction"
+          data-review-part="correction"
+          data-outputs={outputs.map(({ key }) => key).join(" ")}
+          className="min-w-0"
+        >
           <Correction {...props} />
         </div>
       </div>
@@ -135,6 +143,8 @@ export function ReviewCard(props: ReviewCardProps) {
             name={ownName}
             isNamed={isNamed}
             isDryRun={isDryRun}
+            outputKey={key}
+            readOnly={readOnly}
             made={decisions[key] ?? NO_DECISION}
             onDecide={(pressed) => {
               onDecide(key, pressed);

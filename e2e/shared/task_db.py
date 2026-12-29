@@ -55,8 +55,8 @@ transaction: starting this script costs about a second, most of it loading the b
 account at a time made up over half of an annotation journey (#1353). It reads the people as
 JSON on standard input, because their passwords must not be arguments, and names the step that
 failed.
-``give-unit`` hands one review unit to a named reviewer, and ``review-unit`` leaves it disputed or
-finalized as sending a review will (annotation-review-unit task 9.1): nothing can send one yet.
+``give-unit`` hands one review unit nobody has reviewed to a named reviewer
+(annotation-review-unit task 9.1): no page reassigns a single unit.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -117,7 +117,6 @@ from app.modules.dataset.service.source import version_item_ids
 from app.modules.task.guideline_attachments import guideline_scope
 from app.modules.task.models import (
     AnnotationRecord,
-    AnnotationReviewRevision,
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
@@ -653,17 +652,18 @@ async def _open_slots(db: AsyncSession, task: Task) -> list[TaskAnnotationAssign
 
 
 async def _membership_of(db: AsyncSession, task: Task, email: str) -> uuid.UUID:
-    """Return the id of the active membership the account with ``email`` holds in the task."""
+    """Return the id of ``email``'s active annotator membership; items only go to annotators."""
     user_id = await _user_id(db, email)
     membership_id = await db.scalar(
         select(TaskMembership.id).where(
             TaskMembership.task_id == task.id,
             TaskMembership.user_id == user_id,
+            TaskMembership.task_role == "annotator",
             TaskMembership.membership_status == "active",
         )
     )
     if membership_id is None:
-        raise SystemExit(f"no active member in task: {email}")
+        raise SystemExit(f"no active annotator in task: {email}")
     return membership_id
 
 
@@ -830,29 +830,6 @@ async def _give_unit(db: AsyncSession, args: argparse.Namespace) -> object:
     await _hand_over(db, unit, reviewer)
     await db.commit()
     return {"id": args.task, "unit": args.unit, "to": args.to}
-
-
-async def _review_unit(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Leave one review of ``--unit`` by ``--to``, after which it is ``--state``."""
-    unit, reviewer = await _unit_and_reviewer(db, args)
-    if unit.review_version:
-        raise SystemExit(f"already reviewed: {args.unit}")
-    now = datetime.now(UTC)
-    await _hand_over(db, unit, reviewer)
-    unit.review_version = 1
-    unit.reviewed_at = now
-    unit.settled_at = now if args.state == "finalized" else None
-    db.add(
-        AnnotationReviewRevision(
-            assignment_id=unit.assignment_id,
-            version=1,
-            answer_version=1,
-            decision_payload={"outputs": []},
-            submitted_at=now,
-        )
-    )
-    await db.commit()
-    return {"id": args.task, "unit": args.unit, "state": args.state}
 
 
 async def _use_up_pool(db: AsyncSession, task: Task) -> int:
@@ -1102,18 +1079,12 @@ def _add_named_items(commands: "argparse._SubParsersAction[argparse.ArgumentPars
         named.set_defaults(run=run)
 
 
-def _add_review_units(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    for name, run, text in (
-        ("give-unit", _give_unit, "hand a review unit to a reviewer"),
-        ("review-unit", _review_unit, "leave a review unit disputed or finalized"),
-    ):
-        unit = commands.add_parser(name, help=text)
-        unit.add_argument("--task", required=True, help="the task's id")
-        unit.add_argument("--unit", required=True, help="the review unit's id")
-        unit.add_argument("--to", required=True, help="whose it is from now on, by email")
-        if name == "review-unit":
-            unit.add_argument("--state", choices=("disputed", "finalized"), required=True)
-        unit.set_defaults(run=run)
+def _add_give_unit(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    unit = commands.add_parser("give-unit", help="hand a review unit to a reviewer")
+    unit.add_argument("--task", required=True, help="the task's id")
+    unit.add_argument("--unit", required=True, help="the review unit's id")
+    unit.add_argument("--to", required=True, help="whose it is from now on, by email")
+    unit.set_defaults(run=_give_unit)
 
 
 def _add_lose_guideline_file(
@@ -1180,7 +1151,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_add_team(commands)
     _add_trial_rounds(commands)
     _add_named_items(commands)
-    _add_review_units(commands)
+    _add_give_unit(commands)
     _add_lose_guideline_file(commands)
     return parser
 

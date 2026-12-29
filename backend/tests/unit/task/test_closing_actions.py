@@ -71,7 +71,7 @@ def runner(db: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> ClosingActionRu
 
         return read
 
-    monkeypatch.setattr(TaskMemberWriteRepository, "lock_task", lock)
+    monkeypatch.setattr(TaskMemberWriteRepository, "hold_task", lock)
     monkeypatch.setattr(TaskMembershipRepository, "active_id", answer(MEMBER))
     monkeypatch.setattr(
         TaskRepository, "find_detail", answer(TaskDetailRow(TASK, "Name", "dry_run_in_progress"))

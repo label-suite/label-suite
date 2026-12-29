@@ -334,7 +334,8 @@ class ReviewUnitRepository:
 
         It is ``FOR UPDATE``, as the annotator's own lock of it and that of the history: a weaker
         one would have to be raised later, with the unit held already. SQLite ignores it, so there
-        the caller has to have written before.
+        the caller has to have written before. The task is compared through a function, which no
+        index serves: with old statistics PostgreSQL would go through every slot of the task.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
@@ -342,7 +343,7 @@ class ReviewUnitRepository:
         slot = TaskAnnotationAssignment
         found = await self._session.scalar(
             select(slot.id)
-            .where(slot.id == assignment_id, slot.task_id == task_id)
+            .where(slot.id == assignment_id, func.coalesce(slot.task_id, slot.task_id) == task_id)
             .with_for_update()
         )
         return found is not None

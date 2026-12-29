@@ -1,7 +1,6 @@
 """Once a review was sent, the answer cannot be written any more (spec annotation-answer-lock).
 
-Everything the annotator does goes through the real routes. The reviews are left the way sending
-one will leave them (``tests/support/review_units.py``), until #1229 sends real ones.
+Everything the annotator and the reviewer do goes through the real routes.
 """
 
 import uuid
@@ -23,7 +22,7 @@ from tests.support.annotation_list import ok_data, set_task
 from tests.support.annotation_writes import ACTIONS, label, stored
 from tests.support.history import add_slot_on
 from tests.support.review_floor import Floor, add_floor
-from tests.support.review_units import review_unit
+from tests.support.review_sending import really_review
 from tests.support.task_authz import assert_status
 from tests.support.trial_rounds import add_official_run, add_trial_round, close_current_cycle
 
@@ -39,10 +38,10 @@ def _code(kind: RunType, state: State) -> str:
 
 
 async def _review(floor: Floor, slot: uuid.UUID, state: State) -> None:
-    """Leave the unit of a submitted slot in this state."""
+    """Bring the unit of a submitted slot into this state with a real review."""
     if state != "pending":
         settled = state == "finalized"
-        await review_unit(floor.db, slot, floor.reviewers[0], settled=settled)
+        await really_review(floor, slot, floor.reviewers[0], settled=settled)
 
 
 async def _refused(floor: Floor, slot: uuid.UUID, *outputs: Any, code: str, **how: Any) -> None:
@@ -354,7 +353,10 @@ async def _after_a_round(floor: Floor, state: State) -> None:
     """Check that an item of the round after a unit in this state can be written."""
     await floor.submit(0)
     await _review(floor, floor.slots[0], state)
-    await _writable(floor, await _next_round(floor))
+    following = await _next_round(floor)
+    # The last review of a round ends it, so the next one has to be started.
+    await set_task(floor.db, floor.ready.id, status="dry_run_in_progress")
+    await _writable(floor, following)
 
 
 async def test_a_settled_unit_of_the_round_before_locks_nothing(
@@ -399,8 +401,10 @@ async def test_the_answer_that_led_to_a_settled_unit_stays(
     await _review(floor, slot, "finalized")
 
     now = await stored(account_db)
-    assert now[:2] == [records, events]
+    assert now[0] == records
     assert len(records) == len(events) == 1
+    # The review adds an event of its own.
+    assert set(map(repr, events)) < set(map(repr, now[1]))
 
 
 async def test_the_same_item_in_a_new_cycle_begins_without_a_lock(

@@ -4,17 +4,17 @@
 Two real connections, both orders. On PostgreSQL the first action is stopped inside its transaction
 with its locks taken; whatever takes longer than ``WAIT_SECONDS`` counts as a deadlock. On SQLite
 the pairs run one after the other, because it has one writer at a time; the two tests that need no
-order run there with a thread per connection. Saving a draft (#1228) and sending a review (#1229)
-have no endpoint yet, so they are done here with the locks those will take.
+order run there with a thread per connection. A draft is saved here with the locks the real one
+takes; that of ``updateReviewDraft`` is in ``test_review_draft_race.py``.
 """
 
 import asyncio
 import uuid
 from collections import Counter
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 import pytest
@@ -23,8 +23,6 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.task.models import (
-    AnnotationReviewUnit,
-    TaskAnnotationAssignment,
     TaskMembership,
     TaskReviewerRosterMember,
 )
@@ -35,8 +33,9 @@ from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ok_data
 from tests.support.overlap import in_order
 from tests.support.review_floor import Floor, add_floor
+from tests.support.review_sending import sender
 from tests.support.review_units import add_review_draft, give_unit
-from tests.support.task_lock import WAIT_SECONDS, touch
+from tests.support.task_lock import WAIT_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -205,7 +204,7 @@ async def _still_theirs(db: AsyncSession, floor: Floor) -> bool:
 
 
 async def _save_draft(engine: AsyncEngine, floor: Floor) -> bool:
-    """Save JIA's first draft on the first prepared unit as #1228 will; return whether it was."""
+    """Save JIA's first draft on the first prepared unit; return whether it was."""
     async with async_sessionmaker(engine)() as db:
         if not await _still_theirs(db, floor):
             return False
@@ -223,28 +222,11 @@ async def _save_draft(engine: AsyncEngine, floor: Floor) -> bool:
     return True
 
 
-async def _send_review(engine: AsyncEngine, floor: Floor) -> bool:
-    """Send JIA's review as #1229 will: task, own membership, slot, unit; return whether it was."""
-    member, slot, unit = TaskMembership, TaskAnnotationAssignment, AnnotationReviewUnit
-    async with async_sessionmaker(engine)() as db:
-        await db.execute(touch(floor.ready.id))
-        status = await db.scalar(
-            select(member.membership_status)
-            .where(member.id == floor.reviewers[JIA])
-            .with_for_update(key_share=True)
-        )
-        if status != "active":
-            return False
-        await db.execute(select(slot.id).where(slot.id == floor.prepared[0]).with_for_update())
-        if not await _still_theirs(db, floor):
-            return False
-        await db.execute(
-            update(unit)
-            .where(unit.assignment_id == floor.prepared[0])
-            .values(review_version=1, reviewed_at=AT)
-        )
-        await db.commit()
-    return True
+async def _review(client: httpx.AsyncClient, floor: Floor) -> Coroutine[Any, Any, httpx.Response]:
+    """Return the request that sends JIA's review of the first prepared unit."""
+    jia = await sender(client, floor, floor.reviewers[JIA])
+    unit = floor.prepared[0]
+    return jia.send_body(unit, await jia.body(unit, {"single_label": {"decision": "bypass"}}))
 
 
 async def _valid_drafts(floor: Floor) -> list[uuid.UUID]:
@@ -282,14 +264,16 @@ async def test_a_review_that_is_sent_while_its_reviewer_leaves(
 ) -> None:
     """The pair of system-design §每一對先後 that both lock the task for."""
     floor = await add_floor(client, account_db, pending=[JIA], slots=0)
-    send, leave = _send_review(engine, floor), floor.set_status(floor.reviewers[JIA], "disabled")
+    send = await _review(client, floor)
+    leave = floor.set_status(floor.reviewers[JIA], "disabled")
 
     if sent_first:
         sent, left = await in_order(engine, send, leave, stop_before=LOCK_UNIT)
     else:
         left, sent = await in_order(engine, leave, send, stop_before=WAITING)
 
-    assert (left.is_success, sent) == (True, sent_first), left.text
+    assert left.is_success, left.text
+    assert sent.status_code == (200 if sent_first else 404), sent.text
     assert await floor.given(floor.prepared[0]) == [JIA if sent_first else YI]
 
 
@@ -302,7 +286,7 @@ async def test_a_first_draft_and_the_review_of_the_same_unit(
     A draft that pointed at the slot would wait for the review, which waits for the draft.
     """
     floor = await add_floor(client, account_db, pending=[JIA], slots=0)
-    save, send = _save_draft(engine, floor), _send_review(engine, floor)
+    save, send = _save_draft(engine, floor), await _review(client, floor)
 
     if saved_first:
         saved, sent = await in_order(engine, save, send, stop_before=NEW_DRAFT)
@@ -311,7 +295,7 @@ async def test_a_first_draft_and_the_review_of_the_same_unit(
 
     # Before the review has the unit, the draft still comes first.
     in_a_row = not saved_first and engine.dialect.name == "sqlite"
-    assert (sent, saved) == (True, not in_a_row)
+    assert (sent.status_code, saved) == (200, not in_a_row), sent.text
 
 
 @asynccontextmanager

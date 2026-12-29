@@ -24,7 +24,7 @@
   },
   "taskName": {
     "label": "Task name",
-    "placeholder": "Example: News headline sentiment labeling",
+    "placeholder": "Example: News headline sentiment classification",
     "count": "{{n}} / {{max}}"
   },
   "dataset": {
@@ -327,6 +327,7 @@
     },
     "tree": {
       "name": "Label taxonomy",
+      "help": "Every level is selectable — parent and child labels are checked independently, and their category position is retained.",
       "newLabel": "New label",
       "namePlaceholder": "Display name",
       "idPlaceholder": "node_id",

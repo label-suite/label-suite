@@ -1,0 +1,3007 @@
+{
+  "about": [
+    "One list of reviews checked by the platform and by the browser (annotation-review-submission D2).",
+    "backend/tests/unit/task/test_review_outcome.py runs every case; the browser's review-check reads the same file.",
+    "task, item: a name in tasks and items of answer_check_cases.json, with the settings and the question.",
+    "annotator: the answer under review, one output per type in the order of the settings. sent: the decision, the reason and the whole answer on the screen, in the order of the request.",
+    "problems: everything that keeps the review from being sent, in the order of the request; result is null then. Otherwise result has the state of the unit and how many items are in dispute.",
+    "An answer that cannot stand is not looked at when it cannot be decided: the annotator's is kept.",
+    "start and end count Unicode code points, and end is not included. runType changes no result, only what the screen says of it.",
+    "All content is made up. A text that begins with CANARY- must not come back in any problem."
+  ],
+  "cases": [
+    {
+      "name": "one label accepted as it is",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "one label accepted as it is, in a dry run",
+      "task": "one label",
+      "item": "a text",
+      "runType": "dry_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "one label accepted but changed",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["negative"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one label modified",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["negative"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one label modified, in a dry run, without a reason",
+      "task": "one label",
+      "item": "a text",
+      "runType": "dry_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["negative"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one label that cannot be decided, unchanged",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "bypass",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one label that cannot be decided, changed",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "bypass",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["negative"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one label that cannot be decided, taken away",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "bypass",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": []
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one label without a decision",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": null,
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "decision_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one label without a decision and without an answer says only the first",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": null,
+          "reason": "",
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "decision_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one label accepted and taken away",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": []
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one label accepted and not there at all",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one label modified and taken away",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_label",
+          "value": {
+            "paths": []
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one label modified, or changed and changed back",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_unchanged"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one label modified to one that is no option",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["CANARY-other"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0.value.paths.0",
+          "code": "unknown_option"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one label that cannot be decided, changed to one that is no option",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "bypass",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["CANARY-other"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one label modified to unable to determine, without a reason",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one label accepted but unable to determine now",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-why"
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "unable to determine accepted as it is",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-why"
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-why"
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "unable to determine accepted with another reason is no change",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-why"
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-else"
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "unable to determine modified with another reason is no change",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-why"
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_unchanged"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "unable to determine modified to a label",
+      "task": "one label",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-why"
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["neutral"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "unable to determine where it is not allowed",
+      "task": "one label, bypass not allowed",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "bypass_not_allowed"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "two labels in another order are the same",
+      "task": "a tree, any number",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["emotion", "joy"], ["neutral"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["neutral"], ["emotion", "joy"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "one of two labels for another is two",
+      "task": "a tree, any number",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["emotion", "joy"], ["neutral"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["emotion", "fear"], ["neutral"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "one score accepted as it is",
+      "task": "one score",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "one score that is written otherwise is the same",
+      "task": "one score",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3.0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "one score modified",
+      "task": "one score",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 4
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one of two scores modified",
+      "task": "scores, one called split",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 3
+              },
+              {
+                "dimension": "arousal",
+                "value": 0.5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 4
+              },
+              {
+                "dimension": "arousal",
+                "value": 0.5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "both scores modified",
+      "task": "scores, one called split",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 3
+              },
+              {
+                "dimension": "arousal",
+                "value": 0.5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 4
+              },
+              {
+                "dimension": "arousal",
+                "value": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "one of two scores taken away is no answer",
+      "task": "scores, one called split",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 3
+              },
+              {
+                "dimension": "arousal",
+                "value": 0.5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one of two scores taken away, cannot be decided",
+      "task": "scores, one called split",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 3
+              },
+              {
+                "dimension": "arousal",
+                "value": 0.5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "bypass",
+          "reason": "",
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "a score outside its range",
+      "task": "scores, one called split",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 3
+              },
+              {
+                "dimension": "arousal",
+                "value": 0.5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 10
+              },
+              {
+                "dimension": "arousal",
+                "value": 0.5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0.value.scores.0",
+          "code": "out_of_range"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "spans accepted as they are",
+      "task": "tagging",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "LOC",
+                "text": "Rome",
+                "start": 20,
+                "end": 24
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "Rome",
+                "start": 20,
+                "end": 24
+              },
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "a span added",
+      "task": "tagging",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "PER",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "the only span taken away",
+      "task": "tagging",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": []
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "a boundary moved to that of the word is two",
+      "task": "entities",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "place",
+                "text": "Rom",
+                "start": 20,
+                "end": 23
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "place",
+                "text": "Rome",
+                "start": 20,
+                "end": 24
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "another type of an entity is two",
+      "task": "entities",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "place",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "an entity in the other text of a pair is two",
+      "task": "entities",
+      "item": "a pair",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "met",
+                "start": 4,
+                "end": 7,
+                "segment": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "met",
+                "start": 5,
+                "end": 8,
+                "segment": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "a word that is not at its place",
+      "task": "entities",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "CANARY",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0.value.spans.0",
+          "code": "text_mismatch"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "a relation accepted as it is",
+      "task": "relations",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "another type of a relation is two",
+      "task": "relations",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "lives_in"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "entities and relations both accepted",
+      "task": "entities and relations",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "person",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "person",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "an entity and a relation added are two",
+      "task": "entities and relations",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "person",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "person",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              },
+              {
+                "label": "place",
+                "text": "Rome",
+                "start": 20,
+                "end": 24
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              },
+              {
+                "subject": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "relation": {
+                  "text": "in",
+                  "start": 17,
+                  "end": 19
+                },
+                "object": {
+                  "text": "Rome",
+                  "start": 20,
+                  "end": 24
+                },
+                "type": "lives_in"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "relations follow entities that cannot be determined",
+      "task": "entities and relations",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "person",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "a text accepted as it is",
+      "task": "text, ten characters",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "a story"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "free_text",
+          "value": {
+            "text": "a story"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "a text modified",
+      "task": "text, ten characters",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "a story"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "free_text",
+          "value": {
+            "text": "a tale"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "a text of spaces is no answer",
+      "task": "text, ten characters",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "a story"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "free_text",
+          "value": {
+            "text": "  \n"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "a text that is too long",
+      "task": "text, ten characters",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "a story"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "free_text",
+          "value": {
+            "text": "CANARY-too-long"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "too_long"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "a text that is too long, cannot be decided",
+      "task": "text, ten characters",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "a story"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "bypass",
+          "reason": "",
+          "outputType": "free_text",
+          "value": {
+            "text": "CANARY-too-long"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "three output types accepted as they are",
+      "task": "three output types",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "three output types in another order",
+      "task": "three output types",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "one of three changed is enough for a dispute",
+      "task": "three output types",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "one of three that cannot be decided is one item",
+      "task": "three output types",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "bypass",
+          "reason": "",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              },
+              {
+                "label": "LOC",
+                "text": "Rome",
+                "start": 20,
+                "end": 24
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 1
+      }
+    },
+    {
+      "name": "everything that is wrong is said at once",
+      "task": "three output types",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": null,
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_dimension",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "decision_required"
+        },
+        {
+          "field": "outputs.1",
+          "code": "answer_required"
+        },
+        {
+          "field": "outputs.2",
+          "code": "answer_unchanged"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "what is wrong is named by its place in the request",
+      "task": "three output types",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": null,
+          "reason": "",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.0",
+          "code": "answer_unchanged"
+        },
+        {
+          "field": "outputs.2",
+          "code": "decision_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "one that is wrong hides no result of the others",
+      "task": "three output types",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_label",
+          "value": {
+            "paths": [["negative"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "decision": null,
+          "reason": "",
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [
+        {
+          "field": "outputs.2",
+          "code": "decision_required"
+        }
+      ],
+      "result": null
+    },
+    {
+      "name": "an entity of another turn is another entity",
+      "task": "entities",
+      "item": "a dialogue",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "met",
+                "start": 4,
+                "end": 7,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "met",
+                "start": 5,
+                "end": 8,
+                "utterance": 2
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    },
+    {
+      "name": "a made-up output type accepted as it is",
+      "task": "made-up labels",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["day"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "accept",
+          "reason": "",
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["day"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "finalized",
+        "disputeCount": 0
+      }
+    },
+    {
+      "name": "a made-up output type modified",
+      "task": "made-up labels",
+      "item": "a text",
+      "runType": "official_run",
+      "annotator": [
+        {
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["day"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "sent": [
+        {
+          "decision": "modify",
+          "reason": "CANARY-reason",
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["night"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "problems": [],
+      "result": {
+        "state": "disputed",
+        "disputeCount": 2
+      }
+    }
+  ]
+}

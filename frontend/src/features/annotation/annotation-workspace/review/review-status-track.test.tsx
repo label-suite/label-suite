@@ -5,7 +5,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ReviewStatusTrack, type ReviewRoute, type UnitState } from "./review-status-track";
+import type { ReviewRoute } from "./review-route";
+import { ReviewStatusTrack, type UnitState } from "./review-status-track";
 
 const track = () => screen.getByRole("list", { name: "審核單位狀態" });
 const nodes = () => within(track()).getAllByTestId("review-track-node");
@@ -61,7 +62,7 @@ describe("ReviewStatusTrack", () => {
   });
 
   it.each([
-    ["approved", "finalized", ["done", "todo", "current"], ["審核通過"]],
+    ["direct", "finalized", ["done", "todo", "current"], ["審核通過"]],
     ["arbitration", "finalized", ["done", "done", "current"], ["修正或無法裁決", "仲裁後"]],
     ["exception", "finalized", ["done", "done", "current"], ["修正或無法裁決", "仲裁後"]],
     ["arbitration", "disputed", ["done", "current", "todo"], ["修正或無法裁決"]],
@@ -74,4 +75,22 @@ describe("ReviewStatusTrack", () => {
       expect(walked()).toEqual(roads);
     },
   );
+
+  it("兩條走過的路: approved at once, or approved after a dispute, which no arbitration ended", () => {
+    const { unmount } = render(<ReviewStatusTrack state="finalized" route="direct" />);
+    expect(looks()).toEqual(["done", "todo", "current"]);
+    expect(walked()).toEqual(["審核通過"]);
+    unmount();
+    render(<ReviewStatusTrack state="finalized" route="revised" />);
+
+    expect(looks()).toEqual(["done", "done", "current"]);
+    expect(walked()).toEqual(["修正或無法裁決"]);
+  });
+
+  it("a road it does not know is none", () => {
+    render(<ReviewStatusTrack state="finalized" route={"CANARY-別的路" as ReviewRoute} />);
+
+    expect(looks()).toEqual(["todo", "todo", "current"]);
+    expect(walked()).toEqual([]);
+  });
 });

@@ -100,6 +100,8 @@ import type {
   ReviewDraftRequest,
   ReviewDraftSavedDataResponse,
   ReviewListItemDataResponse,
+  ReviewSubmissionDataResponse,
+  ReviewSubmissionRequest,
   ReviewUnitPageDataResponse,
   ReviewWorkspaceDataResponse,
   ReviewWorkspaceUnitContentDataResponse,
@@ -150,6 +152,7 @@ import type {
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
   UpdateReviewDraftParams,
+  UpdateReviewSubmissionParams,
   UpdateTaskDatasetBody,
   UpdateTaskDatasetHeaders,
   UpdateTaskGuidelineBody,
@@ -6147,6 +6150,97 @@ export const useUpdateReviewDraft = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getUpdateReviewDraftMutationOptions(options), queryClient);
+    }
+
+/**
+ * Send the caller's whole review of a unit, or change the one sent before.
+ *
+ * When everything is accepted and no answer was changed the unit is settled, otherwise it is in
+ * dispute; the platform compares the answers itself. Everything that is missing or does not fit
+ * is reported at once. The same review again changes nothing. A review of an answer the
+ * annotator has changed since, and one from a window that has not seen the last review, are
+ * refused. A unit the caller cannot review now, or whose item the caller still has to annotate,
+ * is refused before anything else is told of it. The result names the caller's next unit. A unit
+ * that is not in this stage and a task that cannot be seen are both reported as not found.
+ * @summary Update Review Submission
+ */
+export const updateReviewSubmission = (
+    taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    reviewSubmissionRequest: BodyType<ReviewSubmissionRequest>,
+    params: UpdateReviewSubmissionParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewSubmissionDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units/${unitId}/review-submission`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewSubmissionRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateReviewSubmissionMutationKey = () => ['updateReviewSubmission'] as const;
+
+export const getUpdateReviewSubmissionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewSubmission>>, TError,UpdateReviewSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateReviewSubmission>>, TError,UpdateReviewSubmissionMutationVariables, TContext> => {
+
+const mutationKey = getUpdateReviewSubmissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateReviewSubmission>>, UpdateReviewSubmissionMutationVariables> = (props) => {
+          const {taskId,actingRole,unitId,data,params} = props ?? {};
+
+          return  updateReviewSubmission(taskId,actingRole,unitId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateReviewSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof updateReviewSubmission>>>
+    export type UpdateReviewSubmissionMutationBody = BodyType<ReviewSubmissionRequest>
+    export type UpdateReviewSubmissionMutationError = ErrorType<ErrorResponse>
+    export type UpdateReviewSubmissionMutationVariables = {taskId: string;actingRole: 'reviewer';unitId: string;data: BodyType<ReviewSubmissionRequest>;params: UpdateReviewSubmissionParams}
+
+    /**
+ * Send the caller's whole review of a unit, or change the one sent before.
+ *
+ * When everything is accepted and no answer was changed the unit is settled, otherwise it is in
+ * dispute; the platform compares the answers itself. Everything that is missing or does not fit
+ * is reported at once. The same review again changes nothing. A review of an answer the
+ * annotator has changed since, and one from a window that has not seen the last review, are
+ * refused. A unit the caller cannot review now, or whose item the caller still has to annotate,
+ * is refused before anything else is told of it. The result names the caller's next unit. A unit
+ * that is not in this stage and a task that cannot be seen are both reported as not found.
+ * @summary Update Review Submission
+ */
+export const useUpdateReviewSubmission = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewSubmission>>, TError,UpdateReviewSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateReviewSubmission>>,
+        TError,
+        UpdateReviewSubmissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateReviewSubmissionMutationOptions(options), queryClient);
     }
 
 /**

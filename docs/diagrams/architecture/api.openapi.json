@@ -3698,6 +3698,88 @@
         "title": "OutputTypeOption",
         "type": "object"
       },
+      "OwnReviewData": {
+        "additionalProperties": false,
+        "description": "The last review the reviewer's own account sent of the unit.\n\nAttributes:\n    outputs: One entry per output type, in the settings' order.",
+        "properties": {
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/OwnReviewOutputData"
+            },
+            "title": "Outputs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outputs"
+        ],
+        "title": "OwnReviewData",
+        "type": "object"
+      },
+      "OwnReviewOutputData": {
+        "additionalProperties": false,
+        "description": "What the reviewer sent for one output type, as it is stored.\n\nAttributes:\n    output_type: The output type.\n    decision: What he decided.\n    reason: Why; an empty text without one.\n    value: His answer; the annotator's when he did not change it.\n    bypassed: Whether it is \"unable to determine\".\n    bypass_reason: Why; an empty text when it was not bypassed.",
+        "properties": {
+          "bypassReason": {
+            "title": "Bypassreason",
+            "type": "string"
+          },
+          "bypassed": {
+            "title": "Bypassed",
+            "type": "boolean"
+          },
+          "decision": {
+            "enum": [
+              "accept",
+              "modify",
+              "bypass"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "decision",
+          "reason",
+          "value",
+          "bypassed",
+          "bypassReason"
+        ],
+        "title": "OwnReviewOutputData",
+        "type": "object"
+      },
       "PasswordLinkCheckData": {
         "additionalProperties": false,
         "description": "``data`` of a usable link check.\n\nAttributes:\n    purpose: What the link is for; the page picks its texts from it.",
@@ -4591,6 +4673,38 @@
         "title": "RegistrationVerificationRequest",
         "type": "object"
       },
+      "ReviewActionableData": {
+        "additionalProperties": false,
+        "description": "What the reviewer can still review in this stage.\n\nAttributes:\n    next: The first of these units in the list's order, which may stand before the one that\n        was sent; ``None`` exactly when ``count`` is 0.",
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "hasBlocked": {
+            "title": "Hasblocked",
+            "type": "boolean"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewNextUnitData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "hasBlocked",
+          "next"
+        ],
+        "title": "ReviewActionableData",
+        "type": "object"
+      },
       "ReviewAnnotatorData": {
         "additionalProperties": false,
         "description": "The annotator whose work a unit is; no Email, account or sign-in name.\n\nAttributes:\n    annotator_id: The annotator's membership of the task, for the address.\n    name: The name; ``None`` once the account is deleted.\n    code: Six characters: of a deleted account, or to tell two of one name apart who both\n        submitted the item. ``None`` when the name is enough.",
@@ -4629,6 +4743,119 @@
           "code"
         ],
         "title": "ReviewAnnotatorData",
+        "type": "object"
+      },
+      "ReviewConflictData": {
+        "additionalProperties": false,
+        "description": "One item that was in dispute, and everybody who decided on it.\n\nAttributes:\n    output_type: The output type.\n    item: The item alone, in the shape of an answer; ``None`` when the whole output type is\n        one item, and for one that only somebody else's review ever had.\n    steps: Who did what, by time.",
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewConflictStepData"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outputType",
+          "item",
+          "steps"
+        ],
+        "title": "ReviewConflictData",
+        "type": "object"
+      },
+      "ReviewConflictStepData": {
+        "additionalProperties": false,
+        "description": "What one person did to an item that was in dispute; without a reason or a value.\n\nAttributes:\n    role: In which part he did it.\n    name: The name; ``None`` once the account is deleted.\n    deleted_code: The code of a deleted account; exactly one of the two is there.\n    at: When.\n    decision: What he decided; ``None`` for the annotator.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accept",
+                  "modify",
+                  "bypass"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "enum": [
+              "annotator",
+              "reviewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "deletedCode",
+          "at",
+          "decision"
+        ],
+        "title": "ReviewConflictStepData",
         "type": "object"
       },
       "ReviewCurrentUnitData": {
@@ -4887,6 +5114,28 @@
           "traceId"
         ],
         "title": "ReviewDraftSavedDataResponse",
+        "type": "object"
+      },
+      "ReviewFinalCardData": {
+        "additionalProperties": false,
+        "description": "What the card of a settled unit shows beside the answer.\n\nAttributes:\n    conflicts: The items that were in dispute; none when the first review settled the unit.\n    remaining: What the reviewer can still review, worked out for every read.",
+        "properties": {
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewConflictData"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/ReviewRemainingData"
+          }
+        },
+        "required": [
+          "conflicts",
+          "remaining"
+        ],
+        "title": "ReviewFinalCardData",
         "type": "object"
       },
       "ReviewGuidelineGroupData": {
@@ -5328,6 +5577,172 @@
         "title": "ReviewListUnitData",
         "type": "object"
       },
+      "ReviewNextUnitData": {
+        "additionalProperties": false,
+        "description": "The unit to go on with, as the address names it.\n\nAttributes:\n    unit_id: The unit.\n    dataset_item_id: The item.\n    annotator_id: The membership of the annotator whose work it is.",
+        "properties": {
+          "annotatorId": {
+            "format": "uuid",
+            "title": "Annotatorid",
+            "type": "string"
+          },
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "unitId": {
+            "format": "uuid",
+            "title": "Unitid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unitId",
+          "datasetItemId",
+          "annotatorId"
+        ],
+        "title": "ReviewNextUnitData",
+        "type": "object"
+      },
+      "ReviewRemainingData": {
+        "additionalProperties": false,
+        "description": "How much the reviewer can still review in this stage.\n\nAttributes:\n    count: How many units.\n    has_blocked: Whether there are others he has to annotate himself first.",
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "hasBlocked": {
+            "title": "Hasblocked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "count",
+          "hasBlocked"
+        ],
+        "title": "ReviewRemainingData",
+        "type": "object"
+      },
+      "ReviewRoute": {
+        "enum": [
+          "direct",
+          "revised"
+        ],
+        "type": "string"
+      },
+      "ReviewSubmissionData": {
+        "additionalProperties": false,
+        "description": "What holds after a review was sent; the same when it was sent already.\n\nAttributes:\n    state: How far the unit is now.\n    actionable: Where the reviewer can go on.",
+        "properties": {
+          "actionable": {
+            "$ref": "#/components/schemas/ReviewActionableData"
+          },
+          "state": {
+            "enum": [
+              "finalized",
+              "disputed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "actionable"
+        ],
+        "title": "ReviewSubmissionData",
+        "type": "object"
+      },
+      "ReviewSubmissionDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReviewSubmissionData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ReviewSubmissionDataResponse",
+        "type": "object"
+      },
+      "ReviewSubmissionRequest": {
+        "additionalProperties": false,
+        "description": "A whole review as it is on the screen.\n\nAttributes:\n    answer_revision: The ``answer.revision`` of the answer the decisions were made on.\n    review_revision: The ``review_revision`` the unit was read with.\n    started_at: When the unit was opened, by the platform's clock.\n    lead_time_ms: How long the page was visible since then; ``null`` when it was not\n        measured. A number that cannot be right counts as not measured.\n    outputs: One entry per output type of the frame, in any order.",
+        "properties": {
+          "answerRevision": {
+            "maxLength": 128,
+            "title": "Answerrevision",
+            "type": "string"
+          },
+          "leadTimeMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leadtimems"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedOutputRequest"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "reviewRevision": {
+            "maxLength": 128,
+            "title": "Reviewrevision",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answerRevision",
+          "reviewRevision",
+          "startedAt",
+          "leadTimeMs",
+          "outputs"
+        ],
+        "title": "ReviewSubmissionRequest",
+        "type": "object"
+      },
       "ReviewTotalTimeData": {
         "additionalProperties": false,
         "description": "How long everybody worked on a unit.\n\nAttributes:\n    state: Whether all of it was measured; one part nobody can tell makes it unknown.\n    lead_time_ms: The time in milliseconds, exactly when it was measured.",
@@ -5663,7 +6078,7 @@
       },
       "ReviewWorkspaceUnitContentData": {
         "additionalProperties": false,
-        "description": "One unit in full.\n\nAttributes:\n    unit_id: The unit.\n    dataset_item_id: The item.\n    state: How far the unit is.\n    branch: What the reviewer can do with it; the screen goes by nothing else.\n    fields: The inputs and references.\n    answer: The annotation under review.\n    entities: The entities a correction of relations can choose from; none when the task marks\n        entities itself, and none when nothing can be decided.\n    draft: The reviewer's decisions; ``None`` when nothing can be decided, whether there are\n        any or not.",
+        "description": "One unit in full.\n\nAttributes:\n    unit_id: The unit.\n    dataset_item_id: The item.\n    state: How far the unit is.\n    branch: What the reviewer can do with it; the screen goes by nothing else.\n    fields: The inputs and references.\n    answer: The annotation under review.\n    entities: The entities a correction of relations can choose from; none when the task marks\n        entities itself, and none when nothing can be decided.\n    draft: The reviewer's decisions; ``None`` when nothing can be decided, whether there are\n        any or not.\n    review_revision: What to send with a review; ``None`` when none can be sent.\n    review: What the reviewer's own account sent last, while the unit is in dispute; ``None``\n        when somebody else did, whether there is a review or not.\n    route: The way a settled unit went; ``None`` for any other unit.\n    final_card: The rest of the card of a settled unit; ``None`` for any other unit.",
         "properties": {
           "answer": {
             "$ref": "#/components/schemas/ReviewedAnswerData"
@@ -5709,6 +6124,47 @@
             "title": "Fields",
             "type": "array"
           },
+          "finalCard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewFinalCardData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnReviewData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewRevision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewrevision"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "enum": [
               "pending",
@@ -5732,7 +6188,11 @@
           "fields",
           "answer",
           "entities",
-          "draft"
+          "draft",
+          "reviewRevision",
+          "review",
+          "route",
+          "finalCard"
         ],
         "title": "ReviewWorkspaceUnitContentData",
         "type": "object"
@@ -6005,6 +6465,78 @@
           "answerMark"
         ],
         "title": "ReviewedOutputData",
+        "type": "object"
+      },
+      "ReviewedOutputRequest": {
+        "additionalProperties": false,
+        "description": "The decision on one output type and the answer that is on the screen with it.\n\nAttributes:\n    output_type: An output type of the frame.\n    decision: What was decided; ``null`` when nothing was, which cannot be sent.\n    reason: Why; an empty text without one. That of an accepted answer is not kept.\n    value: The answer as it is now; ``null`` when it was bypassed or is empty.\n    bypassed: Whether the answer is \"unable to determine\".\n    bypass_reason: Why; an empty text when it was not bypassed.",
+        "properties": {
+          "bypassReason": {
+            "title": "Bypassreason",
+            "type": "string"
+          },
+          "bypassed": {
+            "title": "Bypassed",
+            "type": "boolean"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accept",
+                  "modify",
+                  "bypass"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "decision",
+          "reason",
+          "value",
+          "bypassed",
+          "bypassReason"
+        ],
+        "title": "ReviewedOutputRequest",
         "type": "object"
       },
       "RoleMatrixActorData": {
@@ -19521,6 +20053,198 @@
           }
         },
         "summary": "Update Review Draft",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-submission": {
+      "put": {
+        "description": "Send the caller's whole review of a unit, or change the one sent before.\n\nWhen everything is accepted and no answer was changed the unit is settled, otherwise it is in\ndispute; the platform compares the answers itself. Everything that is missing or does not fit\nis reported at once. The same review again changes nothing. A review of an answer the\nannotator has changed since, and one from a window that has not seen the last review, are\nrefused. A unit the caller cannot review now, or whose item the caller still has to annotate,\nis refused before anything else is told of it. The result names the caller's next unit. A unit\nthat is not in this stage and a task that cannot be seen are both reported as not found.",
+        "operationId": "updateReviewSubmission",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "reviewer",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The review unit's ID.",
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "description": "The review unit's ID.",
+              "title": "Unitid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSubmissionDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Review Submission",
         "tags": [
           "task"
         ]

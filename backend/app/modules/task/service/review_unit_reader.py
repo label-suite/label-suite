@@ -1,10 +1,11 @@
 """One review unit in full, as a reviewer may see it (spec 04-02; annotation-review-unit D6, D10).
 
 The question and the submitted annotation are there for everybody who may open the unit. The marks
-to decide with, the entities to choose from and the reviewer's own draft are only there when he
-can review it now, and otherwise not even looked for. The declared entities are only read when the
-task marks no entities itself: there they are the answer under review. The settings of an output
-type decide all of it, never its name (Hard Rule 5).
+to decide with and the reviewer's own draft are only there when he can review it now, the entities
+to choose from also when he can change the review he sent, and otherwise none is even looked for.
+What was sent of a review comes from ``sent_review`` alone. The declared entities are only read
+when the task marks no entities itself: there they are the answer under review. The settings of an
+output type decide all of it, never its name (Hard Rule 5).
 """
 
 import asyncio
@@ -51,6 +52,7 @@ from app.modules.task.service.item_texts import (
 )
 from app.modules.task.service.review_viewer import LocatedUnit
 from app.modules.task.service.reviewed_answer import AnnotationRecordRow, reviewed_answer
+from app.modules.task.service.sent_review import SentReview, SentReviewReader
 from app.modules.task.service.workspace_parts import field_data
 from app.modules.task.workspace_settings import (
     WorkspaceCatalog,
@@ -73,9 +75,10 @@ class _Read:
         content: The question, with what prefilled the answers to ``linking``.
         declared: The values of the declared columns, one for each of ``linking`` that has one.
         linking: The output types that connect entities the task does not mark; none unless the
-            unit can be reviewed.
+            unit can be reviewed or its review changed.
         is_pair: Whether the input is a pair.
         draft: The reviewer's decisions, when he can review the unit and has saved any.
+        sent: What he may know of the reviews that were sent.
     """
 
     located: LocatedUnit
@@ -85,6 +88,7 @@ class _Read:
     linking: Sequence[WorkspaceOutput] = field(repr=False)
     is_pair: bool
     draft: DraftRow | None = field(repr=False)
+    sent: SentReview = field(repr=False)
 
 
 def _linking(outputs: Sequence[WorkspaceOutput]) -> list[WorkspaceOutput]:
@@ -111,8 +115,11 @@ class ReviewUnitReader:
         self._catalog = catalog
         self._texts = ItemTextReader(db)
         self._drafts = ReviewDraftRepository(db)
+        self._sent = SentReviewReader(db)
 
-    async def read(self, row: AnnotationTaskRow, run_id: uuid.UUID, located: LocatedUnit) -> _Read:
+    async def read_unit(
+        self, row: AnnotationTaskRow, run_id: uuid.UUID, located: LocatedUnit
+    ) -> _Read:
         """Read everything of a unit from the caller's snapshot.
 
         Args:
@@ -128,7 +135,8 @@ class ReviewUnitReader:
         unit_id, item_id = located.unit.assignment_id, located.unit.dataset_item_id
         is_open = located.branch == "reviewable"
         record = await reviewed_answer(self._db, run_id, unit_id)
-        outputs = workspace_outputs(config, self._catalog).outputs if is_open else ()
+        can_choose = is_open or located.branch == "own_dispute"
+        outputs = workspace_outputs(config, self._catalog).outputs if can_choose else ()
         linking = _linking(outputs)
         content = await self._texts.answering(
             config,
@@ -149,7 +157,10 @@ class ReviewUnitReader:
         draft = None
         if is_open:
             draft = await self._drafts.find(located.viewer.membership_id, unit_id)
-        return _Read(located, record, content, declared, linking, bool(config.item_names), draft)
+        sent = await self._sent.read_sent(row, located)
+        return _Read(
+            located, record, content, declared, linking, bool(config.item_names), draft, sent
+        )
 
     async def told(self, row: AnnotationTaskRow, read: _Read) -> ReviewWorkspaceUnitContentData:
         """Return the response of what was read; it takes a while for a large item.
@@ -199,6 +210,10 @@ class ReviewUnitReader:
             ),
             entities=self._entities(read, fields, outputs) if read.linking else [],
             draft=_draft_data(read.draft, marks) if is_open else None,
+            review_revision=read.sent.revision,
+            review=read.sent.review,
+            route=read.sent.route,
+            final_card=read.sent.final_card(forms),
         )
 
     def _entities(

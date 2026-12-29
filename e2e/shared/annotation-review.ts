@@ -3,15 +3,17 @@
  * (annotation-review-unit task 9.1). The task is made and published as the
  * product does it, the annotators submit through the platform, and the platform
  * hands the units out; the one reviewer of a team without an arbiter gets all.
- * Only a unit that goes to somebody else, or that is disputed or finalized, is
- * written by shared/task_db.py: no review can be sent yet. Every answer is made
- * up and says nothing about a ground truth (Hard Rule 6). Waits are web-first
- * assertions or expect.poll; there is no fixed sleep.
+ * A review is sent on the screen or through the platform; only a unit that goes to
+ * somebody else is written by shared/task_db.py. Every answer is made up and says
+ * nothing about a ground truth (Hard Rule 6). Waits are web-first assertions or
+ * expect.poll; there is no fixed sleep.
  */
 import type { Browser, Locator, Page } from "@playwright/test";
 
 import type {
   AnnotationOutputData,
+  ReviewSubmissionData,
+  ReviewSubmissionRequest,
   ReviewWorkspaceUnitContentData,
   ReviewWorkspaceUnitData,
 } from "../../frontend/src/api/generated/label-suite.schemas.ts";
@@ -36,6 +38,7 @@ import {
   type FilePart,
 } from "./task-settings.ts";
 import { runHelper } from "./tasks.ts";
+import { write } from "./trial-rounds.ts";
 
 /** The interface languages. */
 export const LANGUAGES = ["zh-TW", "en"] as const;
@@ -54,6 +57,10 @@ export interface ReviewTask extends Omit<AnsweringTask, "records"> {
   records?: AnsweringTask["records"];
   /** What an annotator, from 0, answers to an item, from 1; an answer to every output type by default. */
   answers?: (annotator: number, position: number) => AnnotationOutputData[];
+  /** How many of the annotators submit; all of them by default. */
+  submitting?: number;
+  /** How long each of them looked at each item; not known by default. */
+  leadTimeMs?: number;
 }
 
 /** A task whose annotators have all submitted, and its reviewer. */
@@ -70,10 +77,11 @@ export async function submitAll(
   taskId: string,
   annotator: TestAccount,
   answers: (position: number) => AnnotationOutputData[],
+  leadTimeMs: number | null = null,
 ): Promise<void> {
   const { context, page } = await signedInPerson(browser, annotator);
   for (const { datasetItemId, position } of await readOwnItems(page, { taskId })) {
-    await submitAnswer(page, { taskId }, datasetItemId, answers(position));
+    await submitAnswer(page, { taskId }, datasetItemId, answers(position), leadTimeMs);
   }
   await context.close();
 }
@@ -85,7 +93,14 @@ export async function submitAll(
 export async function reviewTask(
   browser: Browser,
   leaderPage: Page,
-  { items = 2, records = questions(items + 1), answers, ...task }: ReviewTask,
+  {
+    items = 2,
+    records = questions(items + 1),
+    answers,
+    leadTimeMs,
+    submitting,
+    ...task
+  }: ReviewTask,
   viewport = DESKTOP,
 ): Promise<ReviewedTask> {
   const made = await answeringTask(leaderPage, {
@@ -94,8 +109,14 @@ export async function reviewTask(
     team: { arbiter: false, ...task.team },
   });
   const answer = answers ?? (() => answersTo(task.outputs));
-  for (const [index, annotator] of made.team.annotators.entries()) {
-    await submitAll(browser, made.task.id, annotator, (position) => answer(index, position));
+  for (const [index, annotator] of made.team.annotators.slice(0, submitting).entries()) {
+    await submitAll(
+      browser,
+      made.task.id,
+      annotator,
+      (position) => answer(index, position),
+      leadTimeMs,
+    );
   }
   const { page } = await signedInPerson(browser, made.team.reviewer, viewport);
   return { ...made, page, units: await readUnits(page, made.task.id) };
@@ -161,15 +182,41 @@ export function giveUnit(taskId: string, unitId: string, to: TestAccount): void 
   runHelper(["give-unit", "--task", taskId, "--unit", unitId, "--to", to.email]);
 }
 
-/** Leaves a unit as a review by `by` will leave it. */
-export function reviewUnit(
+/**
+ * Sends a review of a unit through the platform, as the reviewer signed in on
+ * `page`, whose it is: 「通過」 for everything settles it, and 「無法裁決」 for the
+ * first output type leaves it in dispute.
+ */
+export async function sendReview(
+  page: Page,
   taskId: string,
   unitId: string,
-  by: TestAccount,
-  state: "disputed" | "finalized",
-): void {
-  const args = ["review-unit", "--task", taskId, "--unit", unitId, "--to", by.email];
-  runHelper([...args, "--state", state]);
+  state: ReviewSubmissionData["state"],
+  runType: RunType = "dry_run",
+): Promise<ReviewSubmissionData> {
+  const { answer, reviewRevision } = await readUnit(page, taskId, unitId, runType);
+  if (reviewRevision === null) throw new Error("he cannot review this unit");
+  const body: ReviewSubmissionRequest = {
+    answerRevision: answer.revision,
+    reviewRevision,
+    startedAt: new Date().toISOString(),
+    leadTimeMs: null,
+    outputs: answer.outputs.map(({ outputType, value, bypassed, bypassReason }, index) => ({
+      ...{ outputType, value, bypassed, bypassReason, reason: "" },
+      decision: state === "disputed" && index === 0 ? "bypass" : "accept",
+    })),
+  };
+  const path = `/api/v1/tasks/${taskId}/acting-roles/reviewer/review-workspace-units/${unitId}/review-submission?runType=${runType}`;
+  const sent = (await write(page, "PUT", path, body, 200)) as ReviewSubmissionData;
+  expect(sent.state).toBe(state);
+  return sent;
+}
+
+/** Approves every unit of a stage that waits for the reviewer signed in on `page`. */
+export async function reviewRound(page: Page, taskId: string, runType?: RunType): Promise<void> {
+  for (const { unitId, state } of await readUnits(page, taskId, runType)) {
+    if (state === "pending") await sendReview(page, taskId, unitId, "finalized", runType);
+  }
 }
 
 /** The instructions of one group of people. */
@@ -220,9 +267,10 @@ export function unitAddress(
   taskId: string,
   { sample, annotator }: Pick<ReviewWorkspaceUnitData, "sample" | "annotator">,
   more = "",
+  runType: RunType = "dry_run",
 ): string {
   return workspaceAddress(
-    { taskId, role: "reviewer", more: `&annotator_id=${annotator.annotatorId}${more}` },
+    { taskId, role: "reviewer", runType, more: `&annotator_id=${annotator.annotatorId}${more}` },
     sample.datasetItemId,
   );
 }
@@ -303,4 +351,31 @@ export function correction(page: Page, index = 0): Locator {
 /** The one line above the row at the bottom; it is there when a decision was not saved. */
 export function draftNote(page: Page): Locator {
   return page.getByTestId("ws-action-note");
+}
+
+/** Decides on an output type; a decision that is made already is not taken back by a second press. */
+export async function decide(page: Page, name: string, decision: Decision): Promise<void> {
+  const button = decisionButton(page, name, decision);
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+}
+
+/** 「送出審核」. */
+export function sendButton(page: Page): Locator {
+  return page.getByTestId("ws-review-submit-btn");
+}
+
+/** What sending now would do, left of the button. */
+export function consequence(page: Page): Locator {
+  return page.getByTestId("ws-review-submit-consequence");
+}
+
+/** The card of a settled unit. */
+export function finalCard(page: Page): Locator {
+  return page.getByTestId("ws-review-finalized-card");
+}
+
+/** The card of the review he sent of a unit in dispute. */
+export function ownReviewCard(page: Page): Locator {
+  return page.getByTestId("ws-review-submitted-card");
 }

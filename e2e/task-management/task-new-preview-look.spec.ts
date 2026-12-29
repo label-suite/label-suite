@@ -231,22 +231,25 @@ test("一般長度的標籤不變：寬、高與位置和不折行時相同", as
   for (const size of [DESKTOP, PHONE]) {
     await page.setViewportSize(size);
     await expect(chips).toHaveText(names);
-    const boxes = () => chips.evaluateAll((all) => all.map((chip) => chip.getBoundingClientRect()));
-    const drawn = await boxes();
-    // The chip's style before it could wrap.
-    await chips.evaluateAll((all) => {
-      for (const chip of all) {
-        chip.style.setProperty("overflow-wrap", "normal");
-        chip.style.setProperty("min-width", "auto");
-        chip.style.setProperty("max-width", "none");
-      }
-    });
-    expect(await boxes()).toEqual(drawn);
-    await chips.evaluateAll((all) => {
-      for (const chip of all)
-        for (const name of ["overflow-wrap", "min-width", "max-width"])
-          chip.style.removeProperty(name);
-    });
+    // Both are measured at one moment, and again while a new window width still moves the page.
+    await expect(async () => {
+      const [drawn, unwrapped] = await chips.evaluateAll((all) => {
+        const boxes = () => all.map((chip) => chip.getBoundingClientRect().toJSON() as DOMRectInit);
+        const before = boxes();
+        // The chip's style before it could wrap.
+        const old = { "overflow-wrap": "normal", "min-width": "auto", "max-width": "none" };
+        for (const chip of all) {
+          for (const [name, value] of Object.entries(old)) chip.style.setProperty(name, value);
+        }
+        const after = boxes();
+        for (const chip of all) {
+          for (const name of Object.keys(old)) chip.style.removeProperty(name);
+        }
+        return [before, after];
+      });
+      expect(drawn).toHaveLength(names.length);
+      expect(unwrapped).toEqual(drawn);
+    }).toPass({ timeout: 5_000 });
   }
 });
 

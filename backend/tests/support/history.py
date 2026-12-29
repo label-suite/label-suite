@@ -161,6 +161,12 @@ class GivenStandings:
         given = self.by_viewer.get(viewer.membership_id, {})
         return {slot: given[slot] for slot in assignment_ids if slot in given}
 
+    async def is_settled(
+        self, _db: AsyncSession, _viewer: HistoryViewer, _assignment_id: uuid.UUID
+    ) -> bool:
+        """Nothing is settled: a test that needs it sends a real review."""
+        return False
+
 
 async def add_person(
     db: AsyncSession,

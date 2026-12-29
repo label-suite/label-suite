@@ -2,9 +2,9 @@
  * An answer that a review locks, in a real browser with a real back end
  * (annotation-answer-lock task 5.1; spec 04-02 §作答被鎖住的兩種情況): the review
  * comes while the annotator has the item open, the round ends, or a reviewer
- * only looks and decides. No review can be sent yet (#1229), so a sent one is
- * left by shared/task_db.py; the reviewer's draft is a real one. Waits are
- * web-first assertions or expect.poll.
+ * only looks and decides. The reviews are sent through the platform, by the
+ * reviewer in a browser context of his own. Waits are web-first assertions or
+ * expect.poll.
  */
 import type { Browser, Locator, Page } from "@playwright/test";
 
@@ -22,8 +22,8 @@ import {
   openUnit,
   readUnits,
   reviewTask,
-  reviewUnit,
   savedDecisions,
+  sendReview,
   type Language,
 } from "../shared/annotation-review.ts";
 import { answersTo, readAnswer, submitAnswer } from "../shared/annotation-submission.ts";
@@ -167,12 +167,11 @@ async function officialRun(browser: Browser, leader: Page, submitted: number) {
   }
   const { page: reviewer } = await signedInPerson(browser, team.reviewer);
   const units = await readUnits(reviewer, task.id, "official_run");
-  await reviewer.context().close();
-  /** Leaves the review of an item as sending it will. */
-  const review = (itemId: string, state: Lock) => {
+  /** Has the reviewer send his review of an item. */
+  const review = async (itemId: string, state: Lock) => {
     const unit = units.find(({ sample }) => sample.datasetItemId === itemId);
     if (unit === undefined) throw new Error("the item has no unit");
-    reviewUnit(task.id, unit.unitId, team.reviewer, state);
+    await sendReview(reviewer, task.id, unit.unitId, state, "official_run");
   };
   return { page, context, items, review };
 }
@@ -196,7 +195,7 @@ test("[04-02-S329] 開著頁面時被鎖住會說明: what he submitted is back,
       await label(page, LABELS.second).click();
       expect(await holdsUnsaved(page)).toBe(true);
     }
-    review(itemId, state);
+    await review(itemId, state);
   };
   const expectGivenUp = async (itemId: string, language: Language, state: Lock) => {
     await expect(toast(page)).toHaveCount(1);
@@ -260,7 +259,7 @@ test("鎖定提示、通知與按鈕都在畫面裡: at 1470 and 390, in both la
   const { page, context, items, review } = await officialRun(browser, leader, 2);
   for (const [index, state] of (["disputed", "finalized"] as const).entries()) {
     const itemId = items[index]!.datasetItemId;
-    review(itemId, state);
+    await review(itemId, state);
     for (const size of [WIDE, PHONE]) {
       await page.setViewportSize(size);
       await page.goto(workspaceAddress(context, itemId));

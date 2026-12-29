@@ -16,7 +16,16 @@ from typing import Any
 from app.modules.task.answer_formats import AnswerFormat
 from app.modules.task.answer_values import answer_entries, merge_key
 
-__all__ = ["DiffItem", "Mark", "Output", "OutputDiff", "answer_mark", "compare", "mark_text"]
+__all__ = [
+    "WHOLE",
+    "DiffItem",
+    "Mark",
+    "Output",
+    "OutputDiff",
+    "answer_mark",
+    "compare",
+    "mark_text",
+]
 
 type Output = Mapping[str, Any]
 """The answer to one output type as it is stored: ``value``, ``bypassed`` and ``bypass_reason``."""
@@ -24,7 +33,7 @@ type Output = Mapping[str, Any]
 type Mark = Mapping[str, Any]
 """A span or a part of a relation, as ``answer_values`` defines them."""
 
-_WHOLE = "whole"
+WHOLE = "whole"
 """The key of an answer that is compared as a whole. No entry has it: theirs begin with ``[``."""
 
 
@@ -103,10 +112,10 @@ def compare(annotator: Output, reviewer: Output, form: AnswerFormat) -> OutputDi
     if annotator["bypassed"] and reviewer["bypassed"]:
         return OutputDiff(())
     if annotator["bypassed"] or reviewer["bypassed"]:
-        return OutputDiff((DiffItem(_WHOLE, annotator, reviewer),))
+        return OutputDiff((DiffItem(WHOLE, annotator, reviewer),))
     if _is_whole(form):
         before, after = _value(annotator, form), _value(reviewer, form)
-        return OutputDiff(() if before == after else (DiffItem(_WHOLE, before, after),))
+        return OutputDiff(() if before == after else (DiffItem(WHOLE, before, after),))
     old, new = _entries(annotator, form), _entries(reviewer, form)
     # Only a score says more than its key: which dimension it is of.
     scored = form.presentation == "scores"

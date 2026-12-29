@@ -28,6 +28,7 @@ __all__ = [
     "answer_entries",
     "check_answer_payload",
     "dimension_names",
+    "entry_value",
     "is_encodable",
     "merge_key",
 ]
@@ -208,6 +209,11 @@ def answer_entries(presentation: Presentation, value: Mapping[str, Any]) -> list
     """
     entries: list[Any] = value[_LIST_KEYS[presentation]]
     return entries
+
+
+def entry_value(presentation: Presentation, entry: Any) -> dict[str, Any]:
+    """Return the value that has this one entry and nothing else; see ``answer_entries``."""
+    return {_LIST_KEYS[presentation]: [entry]}
 
 
 def _is_entry(answer: AnswerFormat, item: object) -> bool:

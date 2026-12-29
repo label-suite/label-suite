@@ -453,6 +453,17 @@
     return resultSnapshot ? convertSubmissionAnswer(outKey, resultSnapshot) : null;
   }
 
+  /* Double-submit protection of a review (issue singyichen/label-suite#910): the decision on one output type repeats
+     that type's own most recent event -- same action, reviewer, reason and answer. Compared per outKey, never with
+     the last element of the history. Events written before outKey existed never match. */
+  function isRepeatedDecision(entry, action, actorId, extra) {
+    var last = (entry.history || []).filter(function (event) { return event.outKey === extra.outKey; }).pop();
+    return !!last && last.action === action && last.role === 'reviewer' && last.actorId === (actorId || null) &&
+      (last.reason || null) === (extra.reason || null) &&
+      answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, last.result_snapshot)) ===
+        answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, extra.result_snapshot));
+  }
+
   function appendHistoryEvent(entry, action, role, summary, actorId, extra) {
     if (!Array.isArray(entry.history)) entry.history = [];
     var normalizedActorId = actorId || null;
@@ -469,36 +480,6 @@
        (handleReviewSubmit, annotation-workspace.config.js). */
     if (action === 'submitted' && last && last.action === 'submitted' && last.role === role && last.actorId === normalizedActorId) {
       return false;
-    }
-    /* issue singyichen/label-suite#910 (FR-016B): extend the same double-submit protection to
-       reviewer decision events, scoped by outKey -- appendReviewDecisionEvents
-       is the only caller that sets extra.outKey, since it is the only place
-       that knows which outKey a given decision event belongs to. One submit
-       can write several different outKeys' events at once, so the
-       comparison MUST be against that outKey's own most recent event, never
-       just entry.history's last element -- comparing the tail would wrongly
-       drop a different outKey's legitimate event. Events written before this
-       change carry no outKey field, so they never match here (correct: this
-       guard only concerns decisions made under this rule). */
-    if (REVIEW_DECISION_EVENT_ACTIONS[action] && extra && extra.outKey != null) {
-      var lastForOutKey = null;
-      for (var i = entry.history.length - 1; i >= 0; i--) {
-        if (entry.history[i].outKey === extra.outKey) {
-          lastForOutKey = entry.history[i];
-          break;
-        }
-      }
-      if (
-        lastForOutKey &&
-        lastForOutKey.action === action &&
-        lastForOutKey.role === role &&
-        lastForOutKey.actorId === normalizedActorId &&
-        (lastForOutKey.reason || null) === (extra.reason || null) &&
-        answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, lastForOutKey.result_snapshot)) ===
-          answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, extra.result_snapshot))
-      ) {
-        return false;
-      }
     }
     var event = {
       action: action,
@@ -626,29 +607,22 @@
        this boundary defensive so a caller using the old combined summary
        shape cannot create another duplicated history card. */
     var sanitizedSummary = reviewSummaryWithoutReasons(summary, reasons);
-    /* issue singyichen/label-suite#583 (FR-088 R2): one submit measures one span of visible time,
-       so only the first decision event this submit writes carries it --
-       attaching the same started_at/lead_time to every outKey's event would
-       repeat the same measurement N times for a single occurrence. "First"
-       follows Object.keys(decisions) order, i.e. append order -- but issue
-       singyichen/label-suite#910's outKey-scoped dedup guard in appendHistoryEvent() can silently
-       no-op an outKey's event (exact repeat of its last recorded event), so
-       "first" here means the first outKey whose event actually gets pushed,
-       not just the first candidate in iteration order: timingWritten only
-       flips once appendHistoryEvent() reports a real push, so a deduped
-       first candidate leaves the flag unset for the next genuinely-new
-       outKey to claim. */
-    var timingWritten = false;
-    Object.keys(decisions).forEach(function (outKey) {
-      var action = REVIEW_DECISION_EVENT_ACTION[decisions[outKey]];
-      if (!action) return;
-      var extra = { result_snapshot: buildResultSnapshot(payload), reason: reasons[outKey] || '', outKey: outKey };
-      var attachingTiming = !timingWritten;
-      if (attachingTiming) {
-        Object.assign(extra, timingFields(payload && payload.timing));
-      }
-      var pushed = appendHistoryEvent(entry, action, 'reviewer', sanitizedSummary, actorId, extra);
-      if (pushed && attachingTiming) timingWritten = true;
+    /* 每一種輸出類型各寫一筆：先寫「審核通過」，再寫「審核修正」與「無法裁決」，兩組各依任務設定的順序，所以最後動作
+       看得出有沒有異議（規格 04-01 §處理狀況 第 52 條，Q72）。整份和上一次完全相同才算重複送出、不寫。 */
+    var types = ((findTaskDetailProfile(taskId) || {}).outputs || []).map(function (output) { return output.type; });
+    var events = Object.keys(decisions).filter(function (outKey) { return REVIEW_DECISION_EVENT_ACTION[decisions[outKey]]; })
+      .sort(function (a, b) {
+        return (decisions[a] !== 'approve') - (decisions[b] !== 'approve') || types.indexOf(a) - types.indexOf(b);
+      })
+      .map(function (outKey) {
+        return { action: REVIEW_DECISION_EVENT_ACTION[decisions[outKey]],
+          extra: { result_snapshot: buildResultSnapshot(payload), reason: reasons[outKey] || '', outKey: outKey } };
+      });
+    if (events.every(function (event) { return isRepeatedDecision(entry, event.action, actorId, event.extra); })) return;
+    events.forEach(function (event, i) {
+      /* issue singyichen/label-suite#583 (FR-088 R2): one submit measures one span of time, so only the first event carries it. */
+      if (i === 0) Object.assign(event.extra, timingFields(payload && payload.timing));
+      appendHistoryEvent(entry, event.action, 'reviewer', sanitizedSummary, actorId, event.extra);
     });
   }
 
@@ -741,6 +715,10 @@
     return events.filter(function (event) {
       if (preReveal) return event.role === 'annotator' && isOwn(event);
       return event.role !== 'annotator' || isOwn(event);
+    }).map(function (event) {
+      /* 別人的事件標記員只看得到事件列：誰、什麼時候、做了什麼。答案、理由、摘要與裁的是哪一項都是答案內容，
+         在這裡就拿掉（規格 04-02 §歷程的分層遮蔽 第 1、2、7 條，#1513）。 */
+      return isOwn(event) ? event : { action: event.action, role: event.role, actorId: event.actorId, at: event.at, is_masked: true };
     });
   }
 
@@ -907,7 +885,7 @@
    * undefined/null extras, so an event with no result to show (an
    * arbitration `reject`/`兩者皆非` outcome) ends up with no
    * `result_snapshot` key at all, same as before this parameter existed. */
-  function appendSampleTimelineEvent(taskId, runType, sampleId, action, role, reason, historySummary, identity, timing, resultSnapshot) {
+  function appendSampleTimelineEvent(taskId, runType, sampleId, action, role, reason, historySummary, identity, timing, resultSnapshot, itemId) {
     if (reason == null) return false;
     /* FR-101 (issue singyichen/label-suite#908): same guard as markSampleSubmitted -- see its
        comment for the trigger's reasoning. submitArbitration()'s reviewer-
@@ -921,7 +899,7 @@
       bucket[sampleId] = entry;
     }
     appendHistoryEvent(entry, action, role, historySummary, actorIdFor(role, identity), Object.assign(
-      { reason: reason, result_snapshot: resultSnapshot || null },
+      { reason: reason, result_snapshot: resultSnapshot || null, item_id: itemId || null },
       timingFields(timing)
     ));
     writeSubmissionBucket(key, bucket);
@@ -2512,14 +2490,14 @@
    * 「修正值或『無法判定』」). The ONE exception is `custom_answer`
    * (issue singyichen/label-suite#914): its `null` instead means the project leader confirmed
    * without picking any answer from the reused config-driven control (D4
-   * requires a real value from that outKey's legal answer space, so there
-   * is no legitimate bypass-passthrough path into a custom_answer record
-   * the way there is for adopt_reviewer/adopt_b). Only `record.action ===
+   * requires a real value from that outKey's legal answer space). Choosing
+   * 「無法判定」 there is a real answer (spec 04-02 Q117), so that record says
+   * so itself with `is_bypass`. Only `record.action ===
    * 'custom_answer'` carries that distinguishing field -- arbitration items
    * have none, so this check is inert for them. */
   function hasLegitimateFinalizedValue(record) {
     if (!record || !Object.prototype.hasOwnProperty.call(record, 'finalized_value')) return false;
-    if (record.action === 'custom_answer' && record.finalized_value === null) return false;
+    if (record.action === 'custom_answer' && record.finalized_value === null) return record.is_bypass === true;
     return true;
   }
 
@@ -2697,17 +2675,42 @@
     return global.LabelSuiteReviewOwners.stillIn(ids, moves);
   }
 
-  /* issue singyichen/label-suite#868 / singyichen/label-suite#1146 (FR-060): arbiter eligibility belongs only to the
-     task's own `arbiter_ids`. A missing field or a task with no profile means
-     no arbiter (the global demo roster is never consulted), and an explicitly
-     empty array is the PL choosing no arbiter. Ids no longer in
-     REVIEWER_ROSTER (stale / removed members) are dropped. */
-  // ponytail: workspace cannot see member status (TASK_MEMBERS lives only in task-detail.html memory), so the disabled-member authority check is left to the backend (015 AC-7.2); task-detail filters through getEffectiveArbiterIds
+  /* 啟用中的仲裁者：勾選的人，扣掉停用與移除的。沒有這個欄位或是空的清單，就是沒有仲裁者（singyichen/label-suite#868）。 */
   function taskArbiterRoster(taskId) {
     var profile = findTaskDetailProfile(taskId);
     if (!profile || !Array.isArray(profile.arbiterIds)) return [];
-    var known = REVIEWER_ROSTER.map(function (reviewer) { return reviewer.id; });
-    return profile.arbiterIds.filter(function (id) { return known.indexOf(id) >= 0; });
+    var known = REVIEWER_ROSTER.map(function (reviewer) { return reviewer.id; }).concat(profile.reviewerIds || []);
+    return global.LabelSuiteReviewOwners.stillIn(
+      profile.arbiterIds.filter(function (id) { return known.indexOf(id) >= 0; }), profile.reviewerMoves);
+  }
+
+  /* 審核員同時也是標記員時，他的標記員代碼；任務詳情存審核設定與名冊時一起存。
+     PROTOTYPE-ONLY（sim_arbiter_annotated）：示範任務沒有這種人，由網址給標記員代碼，仲裁者就是他。 */
+  function reviewerAnnotatorIds(taskId) {
+    var profile = findTaskDetailProfile(taskId) || {};
+    var demo = new URLSearchParams(global.location.search).get('sim_arbiter_annotated');
+    var ids = Object.assign({}, profile.reviewerAnnotatorIds);
+    if (demo) (profile.arbiterIds || []).forEach(function (id) { ids[id] = demo; });
+    return ids;
+  }
+
+  /* 兩個代碼是不是同一個人：同一個帳號，或審核員自己的那一個標記員代碼。同名要不要加短碼看這個。 */
+  function isSamePerson(taskId, idA, idB) {
+    var accountOf = global.LabelSuiteReviewOwners.accountOf;
+    var ids = reviewerAnnotatorIds(taskId);
+    return accountOf(idA) === accountOf(idB) || ids[accountOf(idA)] === idB || ids[accountOf(idB)] === idA;
+  }
+
+  /* 誰可以裁定這個審核單位：清單、工作區、「快速審核」、指派與負責人裁定都問這裡，規則只寫在 shared/review-owners.js。
+     任務詳情知道平台帳號能不能用，自己給 `activeArbiterIds`。 */
+  function getUnitRulers(taskId, runType, sampleId, annotatorId, activeArbiterIds) {
+    return global.LabelSuiteReviewOwners.whoRules({
+      activeArbiterIds: activeArbiterIds || taskArbiterRoster(taskId),
+      annotatorId: annotatorId,
+      annotatorIdOf: reviewerAnnotatorIds(taskId),
+      reviewedBy: readReviewerSubmissions(taskId, runType, sampleId, { annotatorId: annotatorId })
+        .map(function (submission) { return submission.reviewerId; }),
+    });
   }
 
   /* issue singyichen/label-suite#824 (FR-093 本版修訂 4): the read-only gate's membership test.
@@ -2778,13 +2781,245 @@
    * id (agreeing reviewers stay out -- their consent is what the majority
    * convergence in P3c counts). Arbitration votes and the finalized value
    * are the only stored state, and they arrive in P3c. */
-  /* Arbiter candidacy (FR-060): a reviewer may claim a dispute only when the
-   * roster flags them can_arbitrate AND they did not participate in the review
-   * that produced it. Whether the unit IS disputed stays the caller's concern
-   * -- every consumer already derives the unit status for its own display. */
+  /* 仲裁資格（規格 04-01 第 27 條）；單位是不是爭議中、還有沒有可以裁的項目由呼叫的人看。 */
   function isArbiterCandidate(taskId, runType, sampleId, identity) {
-    if (taskArbiterRoster(taskId).indexOf(identity.reviewerId) === -1) return false;
-    return !getSubmission(taskId, 'reviewer', runType, sampleId, identity);
+    return getUnitRulers(taskId, runType, sampleId, identity.annotatorId).arbiterIds.indexOf(identity.reviewerId) !== -1;
+  }
+
+  /* 他是啟用中的仲裁者，但標記過這個單位、沒有審過它，所以不能裁（規格 04-02 Q122）。 */
+  function isAnnotatingArbiter(taskId, runType, sampleId, identity) {
+    var owners = global.LabelSuiteReviewOwners;
+    return taskArbiterRoster(taskId).indexOf(identity.reviewerId) !== -1 &&
+      reviewerAnnotatorIds(taskId)[owners.accountOf(identity.reviewerId)] === identity.annotatorId &&
+      !readReviewerSubmissions(taskId, runType, sampleId, { annotatorId: identity.annotatorId }).some(function (submission) {
+        return owners.accountOf(submission.reviewerId) === owners.accountOf(identity.reviewerId);
+      });
+  }
+
+  /* 還有沒有沒裁定過的爭議項。裁為兩者皆非的在等專案負責人處置，已經沒有東西可以裁（規格 04-01 第 26、78 條）。 */
+  function hasOpenDispute(taskId, runType, sampleId, identity, outKeys) {
+    var arbState = getArbitrationState(taskId, runType, sampleId, identity);
+    var pool = getExceptionPool(taskId, runType, sampleId, identity);
+    return getDisputeItems(taskId, runType, sampleId, identity, outKeys).some(function (item) {
+      var stored = arbState[item.outKey + '::' + item.key];
+      return !latestRejectVote(stored) && !itemResolved(stored, exceptionPoolRecordFor(pool, item));
+    });
+  }
+
+  /* 一個審核單位目前的結果（規格 04-02 §仲裁版面 第 22 條、§最終例外池 第 11、12 條）：把裁定與例外處置放回標記員的答案，
+     再拿掉用到的實體已經不在的關係。定稿卡、按下之前的說明、自訂答案給選的實體與試標回饋都用這一份。
+     只算，不讀儲存：`unit` 是 { outKeys, annotator, reviewer, items, arbitration, pool }，前兩個是兩邊送出的內容。
+     回傳
+       answers          逐輸出類型的答案；還沒定案的爭議項不在裡面
+       bypassed         定案為「無法判定」的輸出類型
+       excluded         排除於資料集的爭議項
+       settledEntities  已經定案的實體
+       leftOut          因為用到的實體不在而一起不列入的關係
+       followsEntities  關係識別跟著實體辨識變成「無法判定」 */
+  function settleUnit(unit) {
+    var out = { answers: {}, bypassed: {}, excluded: [], settledEntities: [], leftOut: [], followsEntities: false };
+    var openEntities = [];
+    var relations = [];
+    var isListed = { multi_label: true, sequence_tagging: true, entity_recognition: true, relation_identification: true };
+    function sideAnswer(side, outKey) {
+      return side ? convertSubmissionAnswer(outKey, side) : null;
+    }
+    function isExcluded(record) { return !!record && record.action === 'exclude_from_dataset'; }
+    unit.outKeys.forEach(function (outKey) {
+      var answer = sideAnswer(unit.annotator, outKey);
+      if (unit.annotator && (unit.annotator.previewBypass || {})[outKey]) out.bypassed[outKey] = true;
+      /* 清單型的答案逐筆記著是誰的，關係才知道要看哪一邊的實體。 */
+      var rows = isListed[outKey] ? (answer || []).map(function (value) { return { value: value, side: 'annotator' }; }) : null;
+      var custom = null;
+      unit.items.filter(function (item) { return item.outKey === outKey; }).forEach(function (item) {
+        var isWhole = item.key === outKey;
+        var record = exceptionPoolRecordFor(unit.pool, item);
+        var stored = unit.arbitration[outKey + '::' + item.key];
+        var isDisposed = isExcluded(record) || hasLegitimateFinalizedValue(record);
+        var isRuled = !isDisposed && !!stored && !!stored.finalized_by && hasLegitimateFinalizedValue(stored);
+        if (isDisposed && record.action === 'custom_answer') { custom = record; return; }
+        if (isExcluded(record)) out.excluded.push(item);
+        var value = isExcluded(record) ? null : isDisposed ? record.finalized_value : isRuled ? stored.finalized_value : null;
+        var vote = isRuled && (stored.votes || []).filter(function (entry) { return entry.arbiter_id === stored.finalized_by; }).pop();
+        var side = (isDisposed ? record.action === 'adopt_reviewer' : !!vote && vote.choice === 'adopt_b') ? 'reviewer' : 'annotator';
+        if (isWhole && !isExcluded(record) && (isDisposed || isRuled)) {
+          if (value === null || value === undefined) out.bypassed[outKey] = true; else delete out.bypassed[outKey];
+        }
+        if (outKey === 'entity_recognition' && !isDisposed && !isRuled) {
+          [item.annotatorValue].concat(Object.keys(item.reviewerValues || {}).map(function (id) { return item.reviewerValues[id]; }))
+            .forEach(function (each) { openEntities = openEntities.concat(each || []); });
+        }
+        if (isWhole) {
+          if (rows) rows = (value || []).map(function (each) { return { value: each, side: side }; });
+          else answer = value;
+        } else if (rows) {
+          rows = rows.filter(function (row) { return itemMergeKey(outKey, row.value) !== item.key; });
+          if (value !== null && value !== undefined) rows.push({ value: value, side: side });
+        } else if (outKey === 'multi_dim') {
+          answer = Object.assign({}, answer);
+          if (value === null || value === undefined) delete answer[item.key]; else answer[item.key] = value;
+        } else {
+          answer = value;
+        }
+      });
+      if (custom) {
+        delete out.bypassed[outKey];
+        if (custom.is_bypass) out.bypassed[outKey] = true;
+        out.excluded = out.excluded.filter(function (item) { return item.outKey !== outKey; });
+        if (rows) rows = (custom.finalized_value || []).map(function (each) { return { value: each, side: 'custom' }; });
+        else answer = custom.finalized_value;
+        if (outKey === 'relation_identification') unit = Object.assign({}, unit, { offered: custom.offered_entities });
+        if (outKey === 'entity_recognition') openEntities = [];
+      }
+      if (rows && out.bypassed[outKey]) rows = [];
+      if (outKey === 'relation_identification') relations = rows;
+      out.answers[outKey] = rows ? rows.map(function (row) { return row.value; }) : out.bypassed[outKey] ? null : answer;
+    });
+    if (unit.outKeys.indexOf('entity_recognition') === -1) return out;
+    out.settledEntities = out.answers.entity_recognition.slice();
+    if (unit.outKeys.indexOf('relation_identification') === -1) return out;
+
+    var isRelationExcluded = out.excluded.some(function (item) { return item.key === 'relation_identification'; });
+    var isRuledBypass = out.bypassed.entity_recognition && !((unit.annotator || {}).previewBypass || {}).entity_recognition;
+    if (out.bypassed.entity_recognition && !isRelationExcluded) {
+      out.followsEntities = isRuledBypass;
+      out.bypassed.relation_identification = true;
+      out.answers.relation_identification = [];
+      return out;
+    }
+    /* 「用到」看那一側自己的答案：主體或客體在同一個位置有實體才算；沒有位置的、本來就對不到的都不算。類型不看。 */
+    var sides = {
+      annotator: sideAnswer(unit.annotator, 'entity_recognition'), reviewer: sideAnswer(unit.reviewer, 'entity_recognition'),
+      custom: unit.offered,
+    };
+    function has(list, relation, part) {
+      var start = relation[part + 'Start'], end = relation[part + 'End'];
+      if (start == null || end == null) return false;
+      var place = placeKey('', start, end, relation[part + 'Segment'], relation[part + 'UttId']);
+      return (list || []).some(function (entity) {
+        return entity.start != null && entity.end != null && placeKey('', entity.start, entity.end, entity.segment, entity.utt_id) === place;
+      });
+    }
+    var staying = out.settledEntities.concat(openEntities);
+    var kept = relations.filter(function (row) {
+      var isOut = ['subj', 'obj'].some(function (part) {
+        return has(sides[row.side], row.value, part) && !has(staying, row.value, part);
+      });
+      if (isOut) out.leftOut.push(row.value);
+      return !isOut;
+    });
+    out.answers.relation_identification = kept.map(function (row) { return row.value; });
+    return out;
+  }
+
+  /* 存下來的一個單位，加上還沒送出的選擇。`pending` 是 { votes: { itemId: { choice, value } }, pool: { 鍵: 紀錄 } }，
+     照現在選的算；`votes` 裡選了兩者皆非的還沒有定案。 */
+  function getUnitResult(taskId, runType, sampleId, identity, outKeys, pending) {
+    var arbitration = Object.assign({}, getArbitrationState(taskId, runType, sampleId, identity));
+    var votes = (pending && pending.votes) || {};
+    Object.keys(votes).forEach(function (itemId) {
+      var vote = { arbiter_id: 'pending', choice: votes[itemId].choice };
+      arbitration[itemId] = votes[itemId].choice === 'reject' ? { votes: [vote] }
+        : { votes: [vote], finalized_by: 'pending', finalized_value: votes[itemId].value === undefined ? null : votes[itemId].value };
+    });
+    var review = ownerReviewerSubmission(taskId, runType, sampleId, identity);
+    return settleUnit({
+      outKeys: outKeys,
+      annotator: getSubmission(taskId, 'annotator', runType, sampleId, identity),
+      reviewer: review && review.answers,
+      items: getDisputeItems(taskId, runType, sampleId, identity, outKeys),
+      arbitration: arbitration,
+      pool: Object.assign({}, getExceptionPool(taskId, runType, sampleId, identity), pending && pending.pool),
+    });
+  }
+
+  /* 一筆關係只寫三個詞，不寫位置：`左心耳→位於→心房`。 */
+  function relationShortText(relation) {
+    return ['subj', 'rel', 'obj'].map(function (part) {
+      var word = String(relation[part] == null ? '' : relation[part]).replace(/\s*\((?:#[^()]*|\d+\s*,\s*\d+)\)$/, '');
+      return relation[part + 'Segment'] != null ? word.replace(/\s+\S+$/, '') : word;
+    }).join('→');
+  }
+
+  /* 任一方不在最終答案裡的關係，要說的那一句（第 22 條）。工作區、任務詳情與試標回饋用同一組字；沒有就是空字串。 */
+  var LEFT_OUT_TEXTS = {
+    zh: { before: '用到這些實體的 {n} 筆關係會一起不進最終答案：{list}', after: '{relation}：用到的實體不在最終答案裡，一起不列入',
+      follows: '{relation}一併記為無法判定，共用{entity}的理由。', comma: '、' },
+    en: { before: 'Relations that will also leave the final answer because they use these entities: {n} ({list})',
+      after: '{relation}: left out because an entity it uses is not in the final answer',
+      follows: '{relation} is marked undecidable too and shares the reason given for {entity}.', comma: ', ' },
+  };
+  function followsText(lang) {
+    var types = global.OUTPUT_TYPE_REGISTRY || {};
+    function name(outKey) { return (types[outKey] || {})[lang] || outKey; }
+    return LEFT_OUT_TEXTS[lang].follows.replace('{relation}', name('relation_identification')).replace('{entity}', name('entity_recognition'));
+  }
+  function describeLeavingRelations(result, lang) {
+    var words = LEFT_OUT_TEXTS[lang];
+    if (result.followsEntities) return followsText(lang);
+    if (!result.leftOut.length) return '';
+    return words.before.replace('{n}', String(result.leftOut.length))
+      .replace('{list}', function () { return result.leftOut.map(relationShortText).join(words.comma); });
+  }
+  /* 定稿之後的說法：一筆關係一列。 */
+  function listLeftRelations(result, lang) {
+    if (result.followsEntities) return [followsText(lang)];
+    return result.leftOut.map(function (relation) {
+      return LEFT_OUT_TEXTS[lang].after.replace('{relation}', function () { return relationShortText(relation); });
+    });
+  }
+
+  /* 理由裡的 [[段落標題]] 是引用說明的一段。標記清單的試標回饋做成按得開的連結；其他地方寫標題，不留方括號。 */
+  function reasonText(reason) {
+    return String(reason || '').replace(/\[\[([^\]\r\n]+)\]\]/g, function (_match, title) { return title.trim(); });
+  }
+
+  /* 選定的各項合起來要符合作答規則（規格 04-02 §仲裁版面 第 19 條）：範圍不得重疊（序列標註一律，實體辨識看任務允不允許），
+     標籤不得超過最多可選數量。`chosen` 是這次選的 [{ item, value }]，已經定案的項目一起看；只查各項之間，
+     「無法裁決」是整個輸出類型一項，不查。回傳 [{ reason: 'overlap' | 'too_many', max, itemIds }]，itemIds 是這次選的那幾項。 */
+  function findRulingConflicts(taskId, runType, sampleId, identity, outputs, chosen) {
+    var arbState = getArbitrationState(taskId, runType, sampleId, identity);
+    var pool = getExceptionPool(taskId, runType, sampleId, identity);
+    var submission = getSubmission(taskId, 'annotator', runType, sampleId, identity);
+    var idOf = function (item) { return item.outKey + '::' + item.key; };
+    var chosenIds = chosen.map(function (entry) { return idOf(entry.item); });
+    var conflicts = [];
+    (outputs || []).forEach(function (output) {
+      var outKey = output.type, config = output.config || {};
+      var isSpan = outKey === 'sequence_tagging' || (outKey === 'entity_recognition' && config.allow_overlapping !== true);
+      var max = outKey === 'multi_label' ? Number(config.max_selections) || 0 : 0;
+      if (!isSpan && !max) return;
+      var items = getDisputeItems(taskId, runType, sampleId, identity, [outKey]);
+      if (items.some(function (item) { return item.key === outKey; })) return;
+      var kept = chosen.filter(function (entry) { return entry.item.outKey === outKey; }).map(function (entry) {
+        return { id: idOf(entry.item), value: entry.value };
+      });
+      items.forEach(function (item) {
+        if (chosenIds.indexOf(idOf(item)) !== -1) return;
+        var record = exceptionPoolRecordFor(pool, item) || arbState[idOf(item)];
+        if (record && record.action !== 'exclude_from_dataset' && record.finalized_value != null) kept.push({ id: '', value: record.finalized_value });
+      });
+      kept = kept.filter(function (entry) { return entry.value != null; });
+      var named = {};
+      if (max) {
+        var disputed = items.map(function (item) { return item.key; });
+        var agreed = (convertSubmissionAnswer(outKey, submission) || []).filter(function (label) {
+          return disputed.indexOf(itemMergeKey(outKey, label)) === -1;
+        }).length;
+        if (agreed + kept.length > max) kept.forEach(function (entry) { named[entry.id] = true; });
+      } else {
+        kept.forEach(function (a, i) {
+          kept.slice(i + 1).forEach(function (b) {
+            if (a.value.start == null || b.value.start == null || (a.value.segment || 0) !== (b.value.segment || 0) ||
+              (a.value.utt_id || '') !== (b.value.utt_id || '')) return;
+            if (a.value.start < b.value.end && b.value.start < a.value.end) named[a.id] = named[b.id] = true;
+          });
+        });
+      }
+      var itemIds = Object.keys(named).filter(Boolean);
+      if (itemIds.length) conflicts.push({ reason: max ? 'too_many' : 'overlap', max: max, itemIds: itemIds });
+    });
+    return conflicts;
   }
 
   function getDisputeItems(taskId, runType, sampleId, identity, outKeys) {
@@ -3089,7 +3324,7 @@
    * UI gate left for this layer to lean on -- label-suite/label-suite#187
    * removed the one issue singyichen/label-suite#920 had put there. This layer
    * writes what it is given, unchanged. */
-  function resolveExceptionPoolItem(taskId, runType, sampleId, identity, key, action, value, reason) {
+  function resolveExceptionPoolItem(taskId, runType, sampleId, identity, key, action, value, reason, offeredEntities) {
     var versions = getExceptionPoolVersions(taskId, runType, sampleId, identity);
     var record = {
       resolver_id: DEFAULT_PROJECT_LEADER_ID,
@@ -3098,6 +3333,9 @@
       resolved_at: new Date().toISOString(),
     };
     if (action !== 'exclude_from_dataset') record.finalized_value = value;
+    if (action === 'custom_answer' && value === null) record.is_bypass = true;
+    /* 關係的自訂答案另外記下當時給他選的實體，之後才看得出哪一筆用到不在的實體。 */
+    if (offeredEntities) record.offered_entities = offeredEntities;
     versions[key] = (versions[key] || []).concat(record);
     try {
       global.localStorage.setItem(
@@ -3201,6 +3439,7 @@
        consumer already reads it as `reason || ''` or through a fallback. */
     vote.reason = decision.reason || '';
     if (source) vote.source = source;
+    if (decision.leaderReason) vote.leader_reason = decision.leaderReason;
     var existingIndex = -1;
     item.votes.forEach(function (v, i) {
       if (v.arbiter_id === arbiterId) existingIndex = i;
@@ -3233,40 +3472,19 @@
       appendSampleTimelineEvent(
         taskId, runType, sampleId, 'adjudicated', 'reviewer',
         decision.reason, '', identity,
-        undefined, arbitrationFinalizedSnapshot(taskId, runType, sampleId, identity, decision.choice)
+        undefined, arbitrationFinalizedSnapshot(taskId, runType, sampleId, identity, decision.choice), decision.itemId
       );
     });
   }
 
-  /* FR-023 (issue singyichen/label-suite#1120): project leader adjudicates open disputes when the
-     task has no ACTIVE arbiter -- Q46 of 規格 03-03 overrode `FR-023`'s literal
-     "roster is empty", because one designated arbiter who has been disabled
-     leaves a non-empty roster and nobody who can rule.
-     `activeArbiterIds` is the caller's active-arbiter set; omit it and the
-     literal roster is used instead, which is the stricter test.
-     **The caller owns clause 2** ("不得藉這一條繞過仲裁者"): this module cannot
-     see member status, so passing an empty array for a task that still has an
-     active arbiter will open the channel and write a real ruling. Intersecting
-     with the roster here would not catch that, and would turn an
-     over-blocking caller into an opening one, so the check stays with the
-     caller and, in production, with the backend (see the note at
-     submitArbitration about 015 AC-7.2).
-     Guarded otherwise: refuses and writes nothing unless every decision is
-     valid. decisions = [{annotatorId, itemId, choice, reason}]; the A/B value
-     is derived here, never taken from the caller. */
+  /* 負責人裁定（規格 03-03 §負責人裁定，singyichen/label-suite#1120）：只有這個單位沒有仲裁者可以裁時才寫入。
+     `activeArbiterIds` 是任務詳情給的啟用中仲裁者（平台帳號停用的不算）；不給就看名冊。每一個決定都成立才寫，
+     A／B 的值在這裡推導，不收呼叫的人給的。decisions = [{ annotatorId, itemId, choice, reason }]。 */
   function submitLeaderAdjudication(taskId, runType, sampleId, decisions, activeArbiterIds) {
-    /* Q46 of 規格 03-03 (label-suite/label-suite#170, maintainer 2026-11-08):
-       the test is whether any arbiter is still ACTIVE, not whether the roster
-       is literally empty. `FR-023`'s own wording is the latter, but it is
-       overridden, because one designated arbiter who has been disabled leaves
-       a non-empty roster and nobody who can rule -- exactly what that clause
-       exists to prevent. This module cannot see member status, so the caller
-       passes the active ids; with none passed it falls back to the literal
-       roster, which is what every caller got before. */
-    var blockingArbiters = Array.isArray(activeArbiterIds)
-      ? activeArbiterIds
-      : taskArbiterRoster(taskId);
-    if (blockingArbiters.length) return { ok: false, error: 'arbiter_roster_not_empty' };
+    var rulerIsArbiter = (Array.isArray(decisions) ? decisions : []).some(function (decision) {
+      return !!decision && getUnitRulers(taskId, runType, sampleId, decision.annotatorId, activeArbiterIds).arbiterIds.length > 0;
+    });
+    if (rulerIsArbiter) return { ok: false, error: 'arbiter_roster_not_empty' };
     var listEntry = findTaskListEntry(taskId);
     var outKeys = (listEntry && listEntry.outputTypes) || [];
     var planned = [];
@@ -3290,7 +3508,9 @@
         latestRejectVote(stored)) return false;
       var sub = ownerReviewerSubmission(taskId, runType, sampleId, identity);
       var value = decision.choice === 'adopt_a' ? item.annotatorValue : (sub ? item.reviewerValues[sub.reviewerId] : undefined);
-      planned.push({ identity: identity, decision: { itemId: decision.itemId, choice: decision.choice, reason: decision.reason, value: value } });
+      planned.push({ identity: identity, decision: { itemId: decision.itemId, choice: decision.choice, reason: decision.reason, value: value,
+        /* 由負責人裁定的原因跟著票存，之後名冊變了，那一筆的來源也不變。 */
+        leaderReason: getUnitRulers(taskId, runType, sampleId, decision.annotatorId, activeArbiterIds).leaderReason } });
       return true;
     });
     if (!valid) return { ok: false, error: 'adjudication_refused' };
@@ -3308,7 +3528,7 @@
         entry, 'adjudicated', 'project_leader', 'leader adjudication: ' + step.decision.itemId,
         /* Q45 第 8 條, as above: `|| ''` rather than `|| null`, because
            appendHistoryEvent drops only null/undefined extras. */
-        DEFAULT_PROJECT_LEADER_ID, { reason: step.decision.reason || '', result_snapshot: snapshot }
+        DEFAULT_PROJECT_LEADER_ID, { reason: step.decision.reason || '', result_snapshot: snapshot, leader_reason: step.decision.leaderReason }
       );
       writeSubmissionBucket(bucketKey, bucket);
     });
@@ -3318,9 +3538,9 @@
   /* issue singyichen/label-suite#722: an arbiter's workspace progress counter must count
    * arbitration submissions too -- submitArbitration() is a write path
    * isSampleSubmitted() (keyed off markSampleSubmitted's own status field)
-   * never sees. A unit counts as arbitrated once every one of its CURRENT
-   * dispute items carries a vote from this identity, mirroring
-   * isSampleSubmitted()'s per-unit completeness check. Deliberately checks
+   * never sees. A unit counts as arbitrated once one of its dispute items
+   * carries a vote from this identity: a pass is written whole, and the items
+   * the project leader ruled on before it stay his. Deliberately checks
    * for a vote, not `finalized_by`: a `reject` vote (D2's sentinel) is a
    * real, complete submission that still leaves finalized_by unset. */
   function isArbitrationSubmitted(taskId, runType, sampleId, identity, outKeys) {
@@ -3328,7 +3548,7 @@
     if (!items.length) return false;
     var arbState = getArbitrationState(taskId, runType, sampleId, identity);
     var arbiterId = (identity && identity.reviewerId) || DEFAULT_REVIEWER_ID;
-    return items.every(function (item) {
+    return items.some(function (item) {
       var stored = arbState[item.outKey + '::' + item.key];
       return !!stored && (stored.votes || []).some(function (vote) { return vote.arbiter_id === arbiterId; });
     });
@@ -3463,6 +3683,7 @@
             reviewerIds: reviewerIds,
             arbiterId: rejectVote ? rejectVote.arbiter_id : '',
             source: rejectVote ? (rejectVote.source || '') : '',
+            leaderReason: rejectVote ? (rejectVote.leader_reason || '') : '',
             reason: rejectVote ? (rejectVote.reason || '') : '',
             fellAt: rejectVote ? rejectVote.voted_at : '',
           };
@@ -3612,9 +3833,9 @@
    *                    the list row renders it, so the CTA can never
    *                    contradict the 待審 count shown next to it.
    *   2  disputed   -- only when FR-060 lets THIS reviewer arbitrate it:
-   *                    can_arbitrate plus no submission of their own on the
-   *                    unit. A reviewer who produced the dispute must never
-   *                    be routed to decide it.
+   *                    an active arbiter who neither annotated nor reviewed
+   *                    it, and only while an item is still to be ruled on
+   *                    (spec 04-01 item 78, Q69).
    *
    * Any other status (finalized) ranks 0 -- there is nothing left to do.
    *
@@ -3635,7 +3856,8 @@
       return assignedKeys[unit.sampleId + '\u0000' + unit.annotatorId] === true ? 1 : 0;
     }
     if (unit.status === REVIEW_UNIT_STATUS.DISPUTED) {
-      return isArbiterCandidate(taskId, runType, unit.sampleId, identity) ? 2 : 0;
+      return isArbiterCandidate(taskId, runType, unit.sampleId, identity) &&
+        hasOpenDispute(taskId, runType, unit.sampleId, identity, (findTaskListEntry(taskId) || {}).outputTypes) ? 2 : 0;
     }
     return 0;
   }
@@ -4256,6 +4478,16 @@
     placeKey: placeKey,
     answerToken: answerToken,
     isArbiterCandidate: isArbiterCandidate,
+    getUnitRulers: getUnitRulers,
+    isSamePerson: isSamePerson,
+    isAnnotatingArbiter: isAnnotatingArbiter,
+    settleUnit: settleUnit,
+    reasonText: reasonText,
+    getUnitResult: getUnitResult,
+    describeLeavingRelations: describeLeavingRelations,
+    listLeftRelations: listLeftRelations,
+    hasOpenDispute: hasOpenDispute,
+    findRulingConflicts: findRulingConflicts,
     readReviewerSubmissions: readReviewerSubmissions,
     getReworkReasons: getReworkReasons,
     getDryRunFeedback: getDryRunFeedback,
