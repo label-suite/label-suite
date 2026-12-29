@@ -37,10 +37,13 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     # Nobody: every other way to an answer, and what the reviewers decided.
     "AnnotationWorkRepository": frozenset(),
     "AnnotationReviewRevision": frozenset(),
+    "AnnotationArbitrationVote": frozenset(),
+    "AnnotationFinalAnswer": frozenset(),
     "AnnotationReviewDraft": frozenset(),
     "AnswerReader": frozenset(),
     "IaaAnswerRepository": frozenset(),
     "ReviewDraftRepository": frozenset(),
+    "RulingRepository": frozenset(),
     "answer_access": frozenset(),
     "current_record": frozenset(),
     # Two schemas take the names of the three decisions from it.

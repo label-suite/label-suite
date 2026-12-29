@@ -1,9 +1,9 @@
 """From a trial round to the official run without the stand-in (iaa-computing 7.1, design D7).
 
 Spec ``iaa-measures`` 「從試標走到正式標記不用替身」. Publishing, answering, reading the overview
-and starting the official run go through the real routes. No review can be recorded yet, so the
-test hands its own review source to the last closing action, and ``REVIEW_PROGRESS`` of the
-product is not replaced. Walking the same way on the screens is for #1350.
+and starting the official run go through the real routes. The test hands
+its own review source to the last closing action, and ``REVIEW_PROGRESS`` of the product is not
+replaced; rounds that real reviews end are in ``test_review_round_end.py``.
 """
 
 import uuid

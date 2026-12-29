@@ -19,6 +19,7 @@ from tests.factories.datasets import source_file
 from tests.support.annotation_list import ok_data, set_config
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.frozen_settings import default_fragments
+from tests.support.invented_outputs import LIKE
 from tests.support.review_floor import Floor, add_floor
 from tests.support.review_sending import ONE, Sender, desk, sender
 from tests.support.review_units import give_unit
@@ -125,7 +126,7 @@ async def marked_court(
     Args:
         client: The test client of the app.
         db: The test session; committed.
-        answers: The whole answer to each item, every output type.
+        answers: The whole answer to each item, every output type; also one of ``LIKE``.
         settings: What differs from the declared settings, by output type.
     """
     kinds = [each["outputType"] for each in answers[0]]
@@ -134,9 +135,9 @@ async def marked_court(
     floor = await add_floor(
         client, db, reviewers=1, arbiters=2, slots=0, kind="dry_run", files=[file]
     )
+    declared = default_fragments(*(LIKE.get(key, key) for key in kinds))
     fragments = {
-        key: value | dict((settings or {}).get(key, {}))
-        for key, value in default_fragments(*kinds).items()
+        key: declared[LIKE.get(key, key)] | dict((settings or {}).get(key, {})) for key in kinds
     }
     await set_config(db, floor.ready.id, outputs=kinds, output_configs=fragments)
     who = floor.annotators[0]

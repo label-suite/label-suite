@@ -22,6 +22,7 @@ from collections.abc import Mapping
 import pytest
 
 from tests.support.reader_reach import (
+    DECIDED,
     MODULE,
     RECORD,
     imports_dataset,
@@ -145,8 +146,7 @@ MAY_ASK: Mapping[str, frozenset[str]] = {
     "service/answer_lock.py": frozenset({"review_lock"}),
     "service/history_reader.py": frozenset({"RecordedStandings"}),
 }
-"""Who here may ask, and for what. The first says why the caller's own answer cannot be changed
-and gets two yes or no; the second is for a viewer who acts as a reviewer."""
+"""Who may ask, and for what: two yes or no about the caller's own answer, and for a reviewer."""
 
 
 def _columns_of_reviewers(tree: ast.Module) -> set[str]:
@@ -197,7 +197,7 @@ def problems(path: str, source: str) -> list[str]:
     tree = parsed(source)
     said = {name for node in ast.walk(tree) for name in names_in(node)}
     allowed = {"answer_payload", "current_record"} if path == ANSWER_DOOR else set()
-    found = [f"{path}: answers ({name})" for name in sorted((said & ANSWERS) - allowed)]
+    found = [f"{path}: answers ({name})" for name in sorted((said & (ANSWERS | DECIDED)) - allowed)]
     if path != ANSWER_DOOR and _uses_own_answer(path, tree):
         found.append(f"{path}: answers ({OWN_ANSWER})")
     found += [f"{path}: the whole run ({name})" for name in sorted(said & WHOLE_RUN)]
@@ -280,7 +280,6 @@ def test_who_arbitrates_is_asked_through_the_facts_alone(behind: str) -> None:
     """The door is one file wide: any other file of the pages that opens these is found."""
     files, module = program(), behind.removesuffix(".py").replace("/", ".")
     files["service/annotation_items.py"] += f"\nimport app.modules.task.{module}\n"
-
     assert f"{behind}: the review" in all_problems(files)
 
 

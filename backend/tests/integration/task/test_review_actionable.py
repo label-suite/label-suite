@@ -34,12 +34,14 @@ from app.modules.task.service.review_viewer import ReviewViewerReader
 from app.modules.task.workspace_settings import WorkspaceCatalog
 from tests.support.annotation_list import exclude_slot, ok_data
 from tests.support.annotation_writes import label
-from tests.support.arbitration import annotated_by, leave_ruled
+from tests.support.arbitration import annotated_by
 from tests.support.history import add_person, add_slot_on, submit_slot
 from tests.support.publications import end_round
 from tests.support.review_floor import Floor, add_floor
-from tests.support.review_sending import ONE, Sender, desk, kept
+from tests.support.review_sending import ONE, Sender, desk, kept, really_review
 from tests.support.review_units import give_unit, review_unit
+from tests.support.review_workspace import as_reviewer
+from tests.support.ruling import really_rule
 from tests.support.task_authz import assert_status
 from tests.support.trial_rounds import add_trial_round
 
@@ -107,7 +109,10 @@ async def _to_rule_and_owed(db: AsyncSession, floor: Floor) -> None:
 
 
 async def _ruled(db: AsyncSession, floor: Floor) -> None:
-    await leave_ruled(db, await _one_dispute(db, floor), floor.reviewers[ARBITER])
+    dispute, _, _ = floor.prepared
+    await really_review(floor, dispute, floor.reviewers[JIA])
+    arbiter = await as_reviewer(floor.ready.leader.client, floor, floor.reviewers[ARBITER])
+    await really_rule(arbiter, dispute, "neither")
 
 
 async def _annotated(db: AsyncSession, floor: Floor) -> None:

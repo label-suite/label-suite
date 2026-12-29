@@ -28,6 +28,7 @@ from tests.support.publications import overview_path
 from tests.support.review_floor import add_floor
 from tests.support.review_sending import ONE, desk, running_of, sender
 from tests.support.review_units import give_unit
+from tests.support.ruling import court
 from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
@@ -129,9 +130,10 @@ async def test_an_item_nobody_annotates_keeps_the_round_open(
 async def test_a_task_is_completed_once_its_last_unit_is_settled(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
-    """[03-03-S202] 結案五條都滿足才完成; real arbitration and exceptions are #1350's."""
+    """[03-03-S202] 結案五條都滿足才完成, the dispute settled by an arbiter."""
     db = audit_db
-    floor, jia = await desk(audit_client, db, slots=2, kind="official_run")
+    where = await court(audit_client, db, slots=2, kind="official_run")
+    floor, jia = where.floor, where.jia
     first, last = floor.slots
     leader, task_id = floor.ready.leader, floor.ready.id
     running = await running_of(db, floor)
@@ -140,7 +142,7 @@ async def test_a_task_is_completed_once_its_last_unit_is_settled(
 
     refused = await send_closure(leader, task_id, closure("completed"))
     between = await run_state(db, running)
-    await jia.sent(last)
+    await where.settle(last)
     done = await send_closure(leader, task_id, closure("completed"))
 
     body = assert_status(refused, 400, "TASK_CLOSURE_INVALID")

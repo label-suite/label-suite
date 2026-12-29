@@ -13,13 +13,13 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.support.annotation_list import exclude_slot
-from tests.support.arbitration import leave_ruled
 from tests.support.review_floor import Floor, add_floor
 from tests.support.review_list import leave_the_roster, listed
-from tests.support.review_sending import ONE, desk
+from tests.support.review_sending import ONE, desk, really_review
 from tests.support.review_summary import NEXT, told
 from tests.support.review_units import review_unit
 from tests.support.review_workspace import Reviewer, as_reviewer
+from tests.support.ruling import really_rule
 from tests.support.trial_rounds import close_current_cycle
 
 pytestmark = pytest.mark.integration
@@ -106,11 +106,11 @@ async def test_a_dispute_he_can_rule_on_comes_after_what_waits(
     db = account_db
     floor, _ = await _jia(client, db, [0], reviewers=1, arbiters=1)
     [dispute] = floor.prepared
-    await review_unit(db, dispute, floor.reviewers[0])
+    await really_review(floor, dispute, floor.reviewers[0])
     arbiter = await as_reviewer(client, floor, floor.reviewers[1])
 
     found = await _next(arbiter)
-    await leave_ruled(db, dispute, arbiter.member)
+    await really_rule(arbiter, dispute, "neither")
 
     assert found == {"count": 1, "hasBlocked": False, "next": await _unit(floor, dispute)}
     assert (await listed(arbiter))["items"][0]["action"] == "edit"

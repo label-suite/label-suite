@@ -12,10 +12,12 @@ annotator's own rows are never written; and the dataset is reached through
 """
 
 import ast
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 import pytest
 
+from tests.lint import test_annotation_list_readers as annotation_list
+from tests.lint import test_review_list_readers as review_list
 from tests.support.reader_reach import (
     imports_dataset,
     names_in,
@@ -213,6 +215,43 @@ def test_what_was_sent_is_read_in_two_places(path: str, behind: bool) -> None:
         f"{reads}: ReviewRevisionRepository",
         f"{reads}: review_revisions",
     }
+
+
+CLOSED_TO: Mapping[str, tuple[str, Callable[[Mapping[str, str]], list[str]]]] = {
+    "the column": (COLUMN, all_problems),
+    "the frame": (FRAME, all_problems),
+    "saving": (SAVE, all_problems),
+    "the list": (review_list.LIST, review_list.all_problems),
+    "an annotator's read": ("service/annotation_items.py", annotation_list.all_problems),
+}
+"""Where nobody may read a ruling, and the check that covers it."""
+
+
+@pytest.mark.parametrize("where", CLOSED_TO)
+@pytest.mark.parametrize("behind", [False, True], ids=["itself", "through a neutral file"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "from app.modules.task.repository.rulings import RulingRepository",
+        "from app.modules.task.models.rulings import AnnotationFinalAnswer",
+        "from app.modules.task.models.rulings import AnnotationArbitrationVote",
+    ],
+    ids=["the way", "the final answers", "the votes"],
+)
+def test_a_ruling_is_read_only_where_it_is_listed(where: str, behind: bool, line: str) -> None:
+    """Scenario: 讀票與最後的答案只有列出的地方. The program as it is passes all three checks."""
+    path, check = CLOSED_TO[where]
+    files, reads = program(), "service/handy.py" if behind else path
+    if behind:
+        files[path] += "\nfrom app.modules.task.service.handy import last\n"
+    files[reads] = f"{files.get(reads, '')}\n{line}\n"
+
+    told = check(files)
+
+    name = line.rpartition(" ")[2]
+    ways = (f"{reads}: {name}", f"{reads}: answers ({name})", "repository/rulings.py: the review")
+    assert set(ways) & set(told)
+    assert check(program()) == []
 
 
 def test_protected_data_read_by_a_neutral_helper_is_found() -> None:
