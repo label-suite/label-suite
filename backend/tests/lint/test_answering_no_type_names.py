@@ -63,6 +63,7 @@ BACKEND = (
     "backend/app/modules/task/answer_diff.py",
     "backend/app/modules/task/decision_payload.py",
     "backend/app/modules/task/dispute_items.py",
+    "backend/app/modules/task/final_answer.py",
     "backend/app/modules/task/review_branch.py",
     "backend/app/modules/task/review_entities.py",
     "backend/app/modules/task/review_outcome.py",

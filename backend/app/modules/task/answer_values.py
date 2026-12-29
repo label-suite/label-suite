@@ -32,6 +32,7 @@ __all__ = [
     "is_encodable",
     "merge_key",
     "position",
+    "value_of",
 ]
 
 type AnswerProblemCode = Literal[
@@ -222,7 +223,12 @@ def answer_entries(presentation: Presentation, value: Mapping[str, Any]) -> list
 
 def entry_value(presentation: Presentation, entry: Any) -> dict[str, Any]:
     """Return the value that has this one entry and nothing else; see ``answer_entries``."""
-    return {_LIST_KEYS[presentation]: [entry]}
+    return value_of(presentation, [entry])
+
+
+def value_of(presentation: Presentation, entries: list[Any]) -> dict[str, Any]:
+    """Return the value that has these entries, which may be none; see ``answer_entries``."""
+    return {_LIST_KEYS[presentation]: entries}
 
 
 def _is_entry(answer: AnswerFormat, item: object) -> bool:

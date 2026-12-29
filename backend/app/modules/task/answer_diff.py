@@ -24,6 +24,8 @@ __all__ = [
     "OutputDiff",
     "answer_mark",
     "compare",
+    "entry_key",
+    "is_one_value",
     "mark_text",
 ]
 
@@ -71,7 +73,7 @@ class OutputDiff:
         return not self.items
 
 
-def _is_whole(form: AnswerFormat) -> bool:
+def is_one_value(form: AnswerFormat) -> bool:
     """Return whether an answer has one value and no entries to compare."""
     return form.presentation == "text" or form.max_paths == 1
 
@@ -91,7 +93,12 @@ def _entries(output: Output, form: AnswerFormat) -> dict[str, Any]:
     """Return the entries by a key that is a text, in their order."""
     value = _value(output, form)
     entries = [] if value is None else answer_entries(form.presentation, value)
-    return {_written(merge_key(form.presentation, entry)): entry for entry in entries}
+    return {entry_key(form, entry): entry for entry in entries}
+
+
+def entry_key(form: AnswerFormat, entry: Any) -> str:
+    """Return the ``item_key`` an entry has in every difference; it holds text of the answer."""
+    return _written(merge_key(form.presentation, entry))
 
 
 def _written(key: object) -> str:
@@ -113,7 +120,7 @@ def compare(annotator: Output, reviewer: Output, form: AnswerFormat) -> OutputDi
         return OutputDiff(())
     if annotator["bypassed"] or reviewer["bypassed"]:
         return OutputDiff((DiffItem(WHOLE, annotator, reviewer),))
-    if _is_whole(form):
+    if is_one_value(form):
         before, after = _value(annotator, form), _value(reviewer, form)
         return OutputDiff(() if before == after else (DiffItem(WHOLE, before, after),))
     old, new = _entries(annotator, form), _entries(reviewer, form)

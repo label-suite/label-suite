@@ -17,7 +17,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from app.modules.task.answer_diff import WHOLE, DiffItem, Output, compare
+from app.modules.task.answer_diff import WHOLE, DiffItem, Output, compare, entry_key
 from app.modules.task.answer_formats import AnswerFormat
 from app.modules.task.answer_settings import AnswerRules
 from app.modules.task.answer_values import answer_entries, entry_value, position
@@ -208,13 +208,12 @@ class _Sides:
         value = self.annotator["value"]
         if value is None or not self.annotators_entities:
             return ()
-        # A difference holds the entry itself and no copy of it.
-        gone = {id(diff.before) for diff in disputed}
+        gone = {diff.item_key for diff in disputed}
         relations = answer_entries("relations", value)
         return tuple(
             use
             for use in _uses(relations, self.annotators_entities)
-            if id(relations[use.index]) not in gone
+            if entry_key(self.form, relations[use.index]) not in gone
         )
 
 
