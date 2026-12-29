@@ -11,10 +11,10 @@ import { useNavigate } from "react-router";
 import { traceIdOf } from "@/api/api-error";
 import { getGetAnnotationTaskQueryKey, getNextReviewUnit } from "@/api/generated/label-suite";
 import type { ReviewQuickEntryData } from "@/api/generated/label-suite.schemas";
-import { reviewEntryHref, type TaskAddress } from "@/lib/annotation-address";
+import { listHref, reviewEntryHref, type TaskAddress } from "@/lib/annotation-address";
 import { useRequestListFocus } from "@/lib/list-focus";
 
-import type { NotifyWorkspace } from "../../annotation-workspace/workspace-notice";
+import type { NotifyClosable } from "../../annotation-workspace/workspace-notice";
 import { guardedRead } from "../../guarded-read";
 import { failureOf } from "../../read-failure";
 import { LIST_FOCUS_KEY } from "../list-focus-key";
@@ -28,7 +28,7 @@ export interface QuickReviewOptions {
   /** What the address says now; the unit is opened with its view. */
   address: TaskAddress;
   /** Shows a notice. */
-  notify: NotifyWorkspace;
+  notify: NotifyClosable;
   /** The button, which keeps the focus when he stays on the list. */
   button: RefObject<HTMLButtonElement | null>;
 }
@@ -64,6 +64,17 @@ export function useQuickReview(options: QuickReviewOptions): QuickReview {
   const latest = useRef({ ...options, t });
   latest.current = { ...options, t };
 
+  /** Closes the notice of the press that failed last. */
+  const closeNotice = useRef<() => void>(undefined);
+  /** The unit to open, once the list he leaves no longer says that there is none. */
+  const [opening, setOpening] = useState<string | null>(null);
+  const hasNotice = options.address.notice !== null;
+  useEffect(() => {
+    if (opening === null || hasNotice) return;
+    setOpening(null);
+    void navigate(opening);
+  }, [opening, hasNotice, navigate]);
+
   const running = useRef<AbortController | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   useEffect(
@@ -71,6 +82,7 @@ export function useQuickReview(options: QuickReviewOptions): QuickReview {
       running.current?.abort();
       running.current = null;
       setIsBusy(false);
+      setOpening(null);
     },
     [taskId, runType],
   );
@@ -78,8 +90,11 @@ export function useQuickReview(options: QuickReviewOptions): QuickReview {
   const follow = (entry: ReviewQuickEntryData) => {
     const { address, button } = latest.current;
     const to = reviewEntryHref(address, entry);
+    closeNotice.current?.();
     if (entry.actionable.next !== null) {
-      void navigate(to);
+      // What the list said last is not true any more, and he may come back to it.
+      if (address.notice !== null) void navigate(listHref(address), { replace: true });
+      setOpening(to);
       return;
     }
     const { activeElement: active } = document;
@@ -98,7 +113,11 @@ export function useQuickReview(options: QuickReviewOptions): QuickReview {
     if (isRefusal && !(await isStillReadable(client, latest.current.address))) return;
     if (signal.aborted) return;
     const message = latest.current.t("reviewSummary.nextUnitFailed");
-    latest.current.notify({ variant: "error", message, traceId: traceIdOf(error) });
+    closeNotice.current = latest.current.notify({
+      variant: "error",
+      message,
+      traceId: traceIdOf(error),
+    });
   };
 
   const answer = async (press: AbortController) => {
@@ -117,10 +136,10 @@ export function useQuickReview(options: QuickReviewOptions): QuickReview {
   };
 
   return {
-    isBusy,
+    isBusy: isBusy || opening !== null,
     press: () => {
       // A second press before the first is answered is the same press.
-      if (running.current !== null) return;
+      if (running.current !== null || opening !== null) return;
       const press = new AbortController();
       running.current = press;
       setIsBusy(true);

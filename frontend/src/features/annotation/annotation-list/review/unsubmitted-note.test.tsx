@@ -4,12 +4,13 @@
  * the platform's; MSW only answers. Where the parts stand on a narrow and a wide
  * card is checked in a browser (e2e); here it is their order in the document.
  */
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ToastNotice } from "@/components/ui/toast";
+import { readTaskAddress } from "@/lib/annotation-address";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
@@ -24,7 +25,11 @@ import {
   taskDataHandler,
   taskHandler,
 } from "../annotation-fixtures.test-helper";
-import { LIST_PATH, renderAnnotationList } from "../render-annotation-list.test-helper";
+import {
+  LIST_PATH,
+  renderAnnotationList,
+  type ShowToast,
+} from "../render-annotation-list.test-helper";
 import {
   OTHER_RUN_ID,
   REVIEWER_TASK,
@@ -35,11 +40,16 @@ import {
   reviewSummaryHandler,
   unsubmittedBody,
   unsubmittedHandler,
+  unsubmittedItem,
   unsubmittedPage,
   unitsBody,
   unitsHandler,
   unitsPageHandler,
 } from "./review-fixtures.test-helper";
+import { UnsubmittedNote } from "./unsubmitted-note";
+import type { UnsubmittedItems } from "./use-unsubmitted-items";
+
+const close = vi.fn();
 
 const at = (task = TASK_ID) => `${LIST_PATH}?task_id=${task}&role=reviewer&run_type=dry_run`;
 const URL_DRY = at();
@@ -71,6 +81,7 @@ function held(): { wait: Promise<void>; release: () => void } {
 }
 
 afterEach(async () => {
+  close.mockClear();
   await changeInterfaceLanguage("zh-TW");
 });
 
@@ -279,7 +290,7 @@ describe("顯示更多", () => {
     await changeInterfaceLanguage(language);
     let fails = true;
     serve(45, (request, n) => (n > 1 && fails ? failure() : unsubmittedPage(request, 45)));
-    const showToast = vi.fn<(notice: ToastNotice) => void>();
+    const showToast = vi.fn<ShowToast>(() => close);
     renderAnnotationList({ url: URL_DRY, showToast });
     const user = userEvent.setup();
     await waitFor(() => {
@@ -305,11 +316,14 @@ describe("顯示更多", () => {
       expect(showToast).toHaveBeenCalledTimes(2);
     });
 
+    expect(close).not.toHaveBeenCalled();
     fails = false;
     await user.click(more());
     await waitFor(() => {
       expect(entries()).toHaveLength(40);
     });
+    // What failed has worked now, so its notice goes.
+    expect(close).toHaveBeenCalledTimes(1);
     expect(entries()[20]).toHaveFocus();
   });
 
@@ -371,7 +385,7 @@ describe("顯示更多", () => {
         return unsubmittedPage(request, 45);
       }),
     );
-    const showToast = vi.fn<(notice: ToastNotice) => void>();
+    const showToast = vi.fn<ShowToast>(() => close);
     const view = renderAnnotationList({ url: URL_DRY, showToast });
     await waitFor(() => {
       expect(entries()).toHaveLength(20);
@@ -496,6 +510,49 @@ describe("入口是另一個回合的", () => {
     await waitFor(() => {
       expect(entries()[0]).toHaveFocus();
     });
+  });
+});
+
+describe("回合換掉時的焦點", () => {
+  /** Twenty entries; `resets` counts how often the list began anew. */
+  function listed(resets: number, isReading: boolean): UnsubmittedItems {
+    return {
+      kind: "listed",
+      items: Array.from({ length: 20 }, (_, index) => unsubmittedItem(index + 1)),
+      hasMore: true,
+      isReading,
+      moreError: null,
+      resets,
+      more: () => undefined,
+    };
+  }
+  const address = readTaskAddress(new URL(URL_DRY, "http://x").searchParams);
+  if (address === null) throw new Error("the address names a task");
+  const draw = (unsubmitted: UnsubmittedItems) => (
+    <MemoryRouter>
+      <UnsubmittedNote
+        count={45}
+        unsubmitted={unsubmitted}
+        address={address}
+        notify={() => () => undefined}
+      />
+    </MemoryRouter>
+  );
+
+  it.each([
+    ["the round changed", 1, () => entries()[0]],
+    ["nothing new came", 0, more],
+  ])("the button never went away and %s", async (_what, resets, target) => {
+    const { rerender } = render(draw(listed(0, false)));
+    const button = more();
+    await userEvent.click(button);
+
+    rerender(draw(listed(0, true)));
+    expect(button).toHaveFocus();
+    rerender(draw(listed(resets, false)));
+
+    expect(more()).toBe(button);
+    expect(target()).toHaveFocus();
   });
 });
 

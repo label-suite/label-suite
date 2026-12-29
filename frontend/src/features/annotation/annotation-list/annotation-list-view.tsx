@@ -13,7 +13,7 @@ import {
 import { dropListFocus, useRequestListFocus } from "@/lib/list-focus";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
-import type { NotifyWorkspace } from "../annotation-workspace/workspace-notice";
+import type { NotifyClosable } from "../annotation-workspace/workspace-notice";
 import { NoActionableReview } from "../no-actionable-review";
 import { OwnAnnotationFirst } from "../own-annotation-first";
 import { AnnotationListCard } from "./annotation-list-card";
@@ -36,7 +36,7 @@ export interface AnnotationListViewProps {
   /** What the annotation list hook decided. */
   model: AnnotationListModel;
   /** Shows a notice; the page hands it in, for a feature may not import the shell. */
-  notify: NotifyWorkspace;
+  notify: NotifyClosable;
 }
 
 /**

@@ -43,7 +43,7 @@ function renderCard(
           task={task}
           address={address}
           review={summary && { summary, unsubmitted: { kind: "reading" } }}
-          notify={() => undefined}
+          notify={() => () => undefined}
         />
         <Where />
       </MemoryRouter>

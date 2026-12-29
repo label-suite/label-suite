@@ -22,6 +22,9 @@ import { useAnnotationList } from "./use-annotation-list";
 /** The list's own path. */
 export const LIST_PATH = "/annotation/annotation-list";
 
+/** Shows a notice as the shell does, and gives back what closes that one. */
+export type ShowToast = (notice: ToastNotice) => () => void;
+
 /** What a test gets back. */
 export interface RenderedAnnotationList extends RenderResult {
   /** The query cache the view uses. */
@@ -31,7 +34,7 @@ export interface RenderedAnnotationList extends RenderResult {
   /** The last navigation's type. */
   navigation: () => string;
   /** Moves the router from outside the view; wrap it in `act`. */
-  navigate: (to: string) => void;
+  navigate: (to: string | number) => void;
 }
 
 /** Options of {@link renderAnnotationList}. */
@@ -41,7 +44,7 @@ export interface RenderAnnotationListOptions {
   /** The query cache; a new one by default. */
   client?: QueryClient;
   /** Hears every notice as the shell would be asked for it. */
-  showToast?: (notice: ToastNotice) => void;
+  showToast?: ShowToast;
 }
 
 beforeEach(() => {
@@ -58,10 +61,10 @@ export function renderAnnotationList(
   options: RenderAnnotationListOptions = {},
 ): RenderedAnnotationList {
   const client = options.client ?? createQueryClient();
-  const notify = workspaceNotify(options.showToast ?? (() => undefined));
+  const notify = workspaceNotify(options.showToast ?? (() => () => undefined));
   let location = "";
   let navigation = "";
-  let navigate: (to: string) => void = () => undefined;
+  let navigate: (to: string | number) => void = () => undefined;
 
   function LocationProbe() {
     const current = useLocation();
@@ -69,7 +72,8 @@ export function renderAnnotationList(
     navigation = useNavigationType();
     const routerNavigate = useNavigate();
     navigate = (to) => {
-      void routerNavigate(to);
+      if (typeof to === "number") void routerNavigate(to);
+      else void routerNavigate(to);
     };
     return null;
   }

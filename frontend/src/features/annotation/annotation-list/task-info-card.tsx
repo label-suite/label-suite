@@ -14,7 +14,7 @@ import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { useRestoreListFocus } from "@/lib/list-focus";
 import { coverageText, groupedCount, reviewSummaryText } from "@/lib/review-summary";
 
-import type { NotifyWorkspace } from "../annotation-workspace/workspace-notice";
+import type { NotifyClosable } from "../annotation-workspace/workspace-notice";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import {
   isInfoCardTarget,
@@ -37,7 +37,7 @@ export interface TaskInfoCardProps {
   /** The reviews of the whole task; null for an annotator. */
   review: ReviewProgress | null;
   /** Shows a notice. */
-  notify: NotifyWorkspace;
+  notify: NotifyClosable;
 }
 
 /** Props of {@link QuickEntry}. */

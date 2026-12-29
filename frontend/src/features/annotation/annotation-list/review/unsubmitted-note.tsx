@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { groupedCount } from "@/lib/review-summary";
 
-import type { NotifyWorkspace } from "../../annotation-workspace/workspace-notice";
+import type { NotifyClosable } from "../../annotation-workspace/workspace-notice";
 import type { UnsubmittedItems } from "./use-unsubmitted-items";
 
 /** Props of {@link UnsubmittedNote}. */
@@ -20,20 +20,76 @@ export interface UnsubmittedNoteProps {
   /** What the address says; an entry carries its view. */
   address: TaskAddress;
   /** Shows a notice. */
-  notify: NotifyWorkspace;
+  notify: NotifyClosable;
 }
 
 /** What was pressed and is not answered yet. */
 interface Asked {
-  /** Which button. */
-  what: "more" | "retry";
   /** The entry that takes the focus once it is there. */
   entry: number;
+  /** How often the list had begun anew by then. */
+  resets: number;
 }
 
 /** An entry looks like the small button of a table row, but a long ID wraps inside it. */
 const ENTRY =
   "mr-(--space-xs) mb-(--space-xs) h-auto min-h-7.5 max-w-full shrink text-left whitespace-normal [overflow-wrap:anywhere]";
+
+/** Focuses what a press led to, unless he has moved the focus out of `root` since. */
+function focusEntry(root: HTMLElement | null, { entry, resets }: Asked, resetsNow: number): void {
+  const { activeElement: active } = document;
+  const isLost = active === null || active === document.body;
+  if (!isLost && root?.contains(active) !== true) return;
+  const links = root?.querySelectorAll<HTMLElement>("a") ?? [];
+  // Another round begins at the first entry; without a new one the button keeps the focus.
+  const added = resetsNow === resets ? links[entry] : links[0];
+  (added ?? (isLost ? links[0] : undefined))?.focus();
+}
+
+/** What the two buttons ask for: one press at a time, and what follows once it is answered. */
+function usePress(
+  root: RefObject<HTMLDivElement | null>,
+  unsubmitted: UnsubmittedItems,
+  notify: NotifyClosable,
+) {
+  const { t } = useTranslation("common");
+  const asked = useRef<Asked | null>(null);
+  /** Closes the notice of the page that failed last. */
+  const closeNotice = useRef<() => void>(undefined);
+  const [isRetrying, setIsRetrying] = useState(false);
+
+  const listed = unsubmitted.kind === "listed" ? unsubmitted : null;
+  const isAnswered = unsubmitted.kind === "failed" || listed?.isReading === false;
+  const resets = listed?.resets ?? 0;
+
+  useEffect(() => {
+    const press = asked.current;
+    if (press === null || !isAnswered) return;
+    asked.current = null;
+    setIsRetrying(false);
+    if (listed === null) return;
+    if (listed.moreError !== null) {
+      const message = t("reviewSummary.moreItemsFailed");
+      const traceId = traceIdOf(listed.moreError);
+      closeNotice.current = notify({ variant: "error", message, traceId });
+      return;
+    }
+    closeNotice.current?.();
+    focusEntry(root.current, press, resets);
+    // `listed` is new with every answer, one that says the same too.
+  }, [root, listed, isAnswered, resets, notify, t]);
+
+  return {
+    isRetrying,
+    ask: (what: "more" | "retry", send: () => void) => {
+      // A second press before the first is answered is the same press.
+      if (asked.current !== null) return;
+      asked.current = { entry: listed?.items.length ?? 0, resets };
+      setIsRetrying(what === "retry");
+      send();
+    },
+  };
+}
 
 /**
  * How many items of the run nobody has submitted yet, with a way to each of them
@@ -46,40 +102,10 @@ export function UnsubmittedNote({ count, unsubmitted, address, notify }: Unsubmi
   const { t } = useTranslation("annotationList");
   const { t: tCommon } = useTranslation("common");
   const root = useRef<HTMLDivElement>(null);
-  const asked = useRef<Asked | null>(null);
-  const [isRetrying, setIsRetrying] = useState(false);
-
+  const { ask, isRetrying } = usePress(root, unsubmitted, notify);
   const { kind } = unsubmitted;
   const isListed = kind === "listed";
   const items = isListed ? unsubmitted.items : [];
-  const isAnswered = kind === "failed" || (isListed && !unsubmitted.isReading);
-  const moreError = isListed ? unsubmitted.moreError : null;
-
-  const ask = (press: Asked, send: () => void) => {
-    // A second press before the first is answered is the same press.
-    if (asked.current !== null) return;
-    asked.current = press;
-    send();
-  };
-
-  useEffect(() => {
-    const press = asked.current;
-    if (press === null || !isAnswered) return;
-    asked.current = null;
-    setIsRetrying(false);
-    if (moreError !== null) {
-      const message = tCommon("reviewSummary.moreItemsFailed");
-      notify({ variant: "error", message, traceId: traceIdOf(moreError) });
-      return;
-    }
-    const { activeElement: active } = document;
-    const isLost = active === null || active === document.body;
-    if (!isListed || !(isLost || root.current?.contains(active) === true)) return;
-    const links = root.current?.querySelectorAll<HTMLElement>("a") ?? [];
-    // Without a new entry the button keeps the focus; another round begins at the first one.
-    (links[press.entry] ?? (isLost ? links[0] : undefined))?.focus();
-    // `unsubmitted` is new with every answer, one that says the same too.
-  }, [unsubmitted, isAnswered, isListed, moreError, notify, tCommon]);
 
   const hrefOf = (id: string) => workspaceHref({ ...address, annotatorId: null }, id);
   return (
@@ -104,7 +130,7 @@ export function UnsubmittedNote({ count, unsubmitted, address, notify }: Unsubmi
           loading={unsubmitted.isReading}
           data-testid="list-not-submitted-more"
           onClick={() => {
-            ask({ what: "more", entry: items.length }, unsubmitted.more);
+            ask("more", unsubmitted.more);
           }}
         >
           {t("unsubmitted.more")}
@@ -118,8 +144,7 @@ export function UnsubmittedNote({ count, unsubmitted, address, notify }: Unsubmi
           loading={kind !== "failed"}
           onClick={() => {
             if (kind !== "failed") return;
-            setIsRetrying(true);
-            ask({ what: "retry", entry: 0 }, unsubmitted.retry);
+            ask("retry", unsubmitted.retry);
           }}
         >
           {kind === "failed" ? <RefreshCw aria-hidden="true" /> : null}

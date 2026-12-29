@@ -13,9 +13,12 @@ export type WorkspaceNotice = Omit<ToastNotice, "placement">;
 /** Shows one notice, in the place of the one on show. */
 export type NotifyWorkspace = (notice: WorkspaceNotice) => void;
 
-/** The workspace's way to show a notice, from the shell's. */
-export function workspaceNotify(show: (notice: ToastNotice) => void): NotifyWorkspace {
-  return (notice) => {
-    show({ ...notice, placement: "top-center" });
-  };
+/** Shows one notice as {@link NotifyWorkspace} does, and gives back what closes that one. */
+export type NotifyClosable = (notice: WorkspaceNotice) => () => void;
+
+/** The workspace's way to show a notice, from the shell's; it gives back what the shell does. */
+export function workspaceNotify<Shown>(
+  show: (notice: ToastNotice) => Shown,
+): (notice: WorkspaceNotice) => Shown {
+  return (notice) => show({ ...notice, placement: "top-center" });
 }

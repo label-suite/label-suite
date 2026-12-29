@@ -5,7 +5,7 @@
  * card stays; a page of another run is never put behind the ones before it.
  */
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
 import { getListUnsubmittedItemsQueryKey, listUnsubmittedItems } from "@/api/generated/label-suite";
 import type {
@@ -46,6 +46,8 @@ export type UnsubmittedItems =
       isReading: boolean;
       /** What reading the next ones failed with; null when it did not. */
       moreError: unknown;
+      /** How often the list has begun anew at the first ones, for another round. */
+      resets: number;
       /** Reads the next ones. */
       more: () => void;
     };
@@ -108,8 +110,10 @@ export function useUnsubmittedItems(
   });
   const { refetch, fetchNextPage, isFetching, isFetchNextPageError, error } = read;
 
+  const [resets, setResets] = useState(0);
   const restart = useCallback(() => {
     if (!enabled) return;
+    setResets((times) => times + 1);
     const queryKey = getListUnsubmittedItemsQueryKey(taskId, ROLE, paramsOf(runType));
     client.setQueryData<Pages>(queryKey, (data) =>
       data === undefined
@@ -134,6 +138,7 @@ export function useUnsubmittedItems(
       // Pages of two runs are about to be read again.
       isReading: isFetching || !isWhole,
       moreError: isFetchNextPageError && failureOf(error) === "failed" ? error : null,
+      resets,
       more: () => void fetchNextPage(),
     };
   };

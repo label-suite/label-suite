@@ -9,7 +9,6 @@ import { HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ToastNotice } from "@/components/ui/toast";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
@@ -24,7 +23,11 @@ import {
   taskBody,
   taskHandler,
 } from "../annotation-fixtures.test-helper";
-import { LIST_PATH, renderAnnotationList } from "../render-annotation-list.test-helper";
+import {
+  LIST_PATH,
+  renderAnnotationList,
+  type ShowToast,
+} from "../render-annotation-list.test-helper";
 import {
   REVIEWER_ID,
   REVIEWER_TASK,
@@ -254,6 +257,33 @@ describe("沒有可處理的單位", () => {
   });
 });
 
+describe("上一次的說明", () => {
+  it("開了單位之後不留著: the way back leads to the list with its view and without the old words", async () => {
+    const answers = [nextUnitBody(null), nextUnitBody(9)];
+    serve((_request, n) => HttpResponse.json(answers[n - 1]));
+    const view = renderAnnotationList({ url: `${URL_DRY}&status=finalized&limit=50` });
+    const user = userEvent.setup();
+    await user.click(await button());
+    await screen.findByTestId("list-no-actionable-notice");
+
+    await user.click(await button());
+    await waitFor(() => {
+      expect(view.location()).toContain(`sample_id=${itemId(9)}`);
+    });
+    expect(view.location()).toContain("&status=finalized&limit=50");
+    expect(view.navigation()).toBe("PUSH");
+
+    act(() => {
+      view.navigate(-1);
+    });
+
+    expect(await screen.findByText("absa-001")).toBeVisible();
+    expect(view.location()).toBe(`${URL_DRY}&status=finalized&limit=50`);
+    expect(screen.queryByText(TITLE)).toBeNull();
+    expect(await button()).not.toHaveAttribute("aria-busy");
+  });
+});
+
 describe("快速審核讀取失敗", () => {
   it.each([
     ["zh-TW", "快速審核", "找不到下一個審核單位，請再試一次。"],
@@ -265,7 +295,7 @@ describe("快速審核讀取失敗", () => {
       serve((_request, n) =>
         n === 1 ? errorResponse("INTERNAL_ERROR", 500) : HttpResponse.json(nextUnitBody(9)),
       );
-      const showToast = vi.fn<(notice: ToastNotice) => void>();
+      const showToast = vi.fn<ShowToast>(() => () => undefined);
       const view = renderAnnotationList({ url: URL_DRY, showToast });
       const user = userEvent.setup();
 
@@ -297,7 +327,7 @@ describe("快速審核讀取失敗", () => {
     "when he may not see the task any more (%s) the page says so, not a notice",
     async (_what, refusal, title) => {
       serve(refusal);
-      const showToast = vi.fn<(notice: ToastNotice) => void>();
+      const showToast = vi.fn<ShowToast>(() => () => undefined);
       renderAnnotationList({ url: URL_DRY, showToast });
       const user = userEvent.setup();
       const quick = await button();
@@ -310,9 +340,37 @@ describe("快速審核讀取失敗", () => {
     },
   );
 
+  it.each([
+    ["a unit", nextUnitBody(9)],
+    ["none", nextUnitBody(null)],
+  ])("closes its own notice once a press finds %s, not before", async (_what, body) => {
+    const slow = held();
+    serve(async (_request, n) => {
+      if (n === 1) return errorResponse("INTERNAL_ERROR", 500);
+      await slow.wait;
+      return HttpResponse.json(body);
+    });
+    const close = vi.fn();
+    const showToast = vi.fn(() => close);
+    renderAnnotationList({ url: URL_DRY, showToast });
+    const user = userEvent.setup();
+    await user.click(await button());
+    await waitFor(() => {
+      expect(showToast).toHaveBeenCalledTimes(1);
+    });
+
+    await user.click(await button());
+    expect(close).not.toHaveBeenCalled();
+    slow.release();
+
+    await waitFor(() => {
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("a refusal the page cannot confirm is told as a failure", async () => {
     serve(notFound);
-    const showToast = vi.fn<(notice: ToastNotice) => void>();
+    const showToast = vi.fn<ShowToast>(() => () => undefined);
     renderAnnotationList({ url: URL_DRY, showToast });
     const user = userEvent.setup();
 
@@ -340,7 +398,7 @@ describe("過期的回應", () => {
         await slow.wait;
         return answer();
       });
-      const showToast = vi.fn<(notice: ToastNotice) => void>();
+      const showToast = vi.fn<ShowToast>(() => () => undefined);
       const view = renderAnnotationList({ url: URL_DRY, showToast });
       fireEvent.click(await button());
 
@@ -367,7 +425,7 @@ describe("過期的回應", () => {
       await slow.wait;
       return HttpResponse.json(nextUnitBody(9));
     });
-    const showToast = vi.fn<(notice: ToastNotice) => void>();
+    const showToast = vi.fn<ShowToast>(() => () => undefined);
     const view = renderAnnotationList({ url: URL_DRY, showToast });
     fireEvent.click(await button());
 
