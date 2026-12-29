@@ -114,7 +114,7 @@ function QuickEntry({
  * name, the progress summary, the output types, the stage and status badges,
  * the quick entry and the progress bar. The status reads only `allSubmitted`;
  * the rate is written as the backend gave it, never counted again. A
- * reviewer's card has no numbers before #776: the bar is empty and skipped by
+ * reviewer's card has no numbers before #1479: the bar is empty and skipped by
  * screen readers.
  */
 export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
