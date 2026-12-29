@@ -410,6 +410,8 @@ def _step(name: str) -> Iterator[None]:
     """End the script with ``name`` when the step fails; the cause never holds a password."""
     try:
         yield
+    except SystemExit as error:  # a shared helper's own message, such as an unknown task
+        raise SystemExit(f"add-team failed at: {name}: {error}") from None
     except Exception as error:
         raise SystemExit(f"add-team failed at: {name}: {type(error).__name__}: {error}") from None
 
@@ -424,7 +426,8 @@ async def _add_team(db: AsyncSession, args: argparse.Namespace) -> object:
     with _step("reading the people from standard input"):
         people = [
             (each["email"], each["name"], each["role"], each["password"])
-            for each in json.load(sys.stdin)
+            # TypeScript sends UTF-8, which is not the default encoding of Python on Windows.
+            for each in json.loads(sys.stdin.buffer.read().decode("utf-8"))
         ]
     with _step(f"finding the task {args.task}"):
         task = await _task(db, args.task)

@@ -37,11 +37,14 @@ const HELPER_ENV: NodeJS.ProcessEnv = Object.fromEntries(
   ),
 );
 
-/** Runs one helper command, feeding `input` on standard input, and reads its JSON answer. */
-export function runHelper(args: string[], input = ""): unknown {
+/**
+ * Runs one helper command, feeding `input` on standard input, and reads its JSON answer. `env` is
+ * added to the helper's environment.
+ */
+export function runHelper(args: string[], input = "", env: NodeJS.ProcessEnv = {}): unknown {
   const output = execFileSync("uv", ["run", "python", HELPER, ...args], {
     cwd: BACKEND_DIR,
-    env: HELPER_ENV,
+    env: { ...HELPER_ENV, ...env },
     input,
     encoding: "utf8",
   });
