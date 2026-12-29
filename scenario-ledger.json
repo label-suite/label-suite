@@ -2579,7 +2579,7 @@
       "id": "04-02-S357",
       "status": "moved",
       "issue": 1350,
-      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
+      "note": "Rewritten by a spec change (#1514); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S358",
@@ -2627,7 +2627,7 @@
       "id": "04-02-S372",
       "status": "moved",
       "issue": 1350,
-      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
+      "note": "Rewritten by a spec change (#1514); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "03-03-S261",
@@ -3279,7 +3279,7 @@
       "id": "04-01-S172",
       "status": "moved",
       "issue": 1339,
-      "note": "Rewritten by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+      "note": "Rewritten by a spec change (#1514); no test yet. #1339 builds the trial feedback."
     },
     {
       "id": "04-01-S186",
@@ -4124,6 +4124,12 @@
       "status": "moved",
       "issue": 1350,
       "note": "Rewritten by a spec change (#1514); no test yet. #1350 builds arbitration and the exception pool."
+    },
+    {
+      "id": "03-03-S513",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
     }
   ]
 }
