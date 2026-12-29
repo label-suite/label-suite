@@ -4,9 +4,9 @@
 
 ### Requirement: 補讀一筆很大的樣本在期限內回答
 
-`getReviewItem` 從收到請求起 SHALL 在 25 秒內回答，排隊與授權花的時間算在內；讀取或計算的任何一步卡住時也一樣。一個行程同一時間仍 SHALL 只算一筆，已經回答而還沒停下的那一筆也算；5 秒內輪不到，或到期還沒算完時 SHALL 回 `503 TASK_ANNOTATION_ANSWERS_BUSY`，MUST NOT 帶任何一部分的答案或統計，也 MUST NOT 說那一筆存不存在、他有沒有單位。等待的人 MUST NOT 占著資料庫的連線。
+通過登入與授權之後，`getReviewItem` SHALL 在「從收到請求起 25 秒」剩下的時間內回答：排隊、讀取或計算的任何一步卡住時也一樣。登入、授權與放掉請求自己的連線花的時間算在 25 秒內，但不會被打斷；光是它們就太久時，由畫面的 30 秒收尾，只有那一筆寫「這一筆還沒有讀到。」。一個行程同一時間仍 SHALL 只算一筆，已經回答而還沒停下的那一筆也算；5 秒內輪不到，或到期還沒算完時 SHALL 回 `503 TASK_ANNOTATION_ANSWERS_BUSY`，MUST NOT 帶任何一部分的答案或統計，也 MUST NOT 說那一筆存不存在、他有沒有單位。等待的人 MUST NOT 占著資料庫的連線。
 
-來源：規格 04-01 §審核員的處理狀況與逐列統計 第 69 條、Q68；[維護者裁定 2026-12-29](https://github.com/label-suite/label-suite/issues/1524) 第 1 點；`clarification.md` A1。
+來源：規格 04-01 §審核員的處理狀況與逐列統計 第 69 條、Q68、Q73；[裁定 2026-12-29](https://github.com/label-suite/label-suite/issues/1524#issuecomment-8187489227) 第 1 點；`clarification.md` A1、A9。
 
 #### Scenario: 排不到時先說忙碌
 
@@ -14,10 +14,15 @@
 - **THEN** 第二、三位在期限內得到 `503 TASK_ANNOTATION_ANSWERS_BUSY`，沒有等超過 25 秒；第一位的算完之後再送，內容和直接算的相同
 - **AND** 排隊時沒有占用任何一條資料庫連線，清單的讀取照常；SQLite 與 PostgreSQL 相同
 
-#### Scenario: 任何一步卡住都在期限內回答
+#### Scenario: 授權之後任何一步卡住都在期限內回答
 
-- **WHEN** 分別讓等位置、讀資料的第一句、讀一份作答、解析、計數與讀關係名稱停住不動，審核員各補讀一次
-- **THEN** 每一種都在 25 秒內得到 `503 TASK_ANNOTATION_ANSWERS_BUSY`，沒有一部分的統計；SQLite 與 PostgreSQL 相同
+- **WHEN** 分別讓等位置、讀資料的第一句、讀一份作答、解析、計數與讀關係名稱停住不動，通過授權的審核員各補讀一次
+- **THEN** 每一種都在剩下的時間內得到 `503 TASK_ANNOTATION_ANSWERS_BUSY`，沒有一部分的統計；SQLite 與 PostgreSQL 相同
+
+#### Scenario: 授權花掉的時間算在內
+
+- **WHEN** 授權花了 22 秒才通過，那一筆還要算 10 秒；另一次授權花了 26 秒
+- **THEN** 前者在通過之後 3 秒內得到 `503 TASK_ANNOTATION_ANSWERS_BUSY`；後者一通過就得到同一個回應，沒有開始讀
 
 #### Scenario: 到期之後沒有第二筆同時在算
 
@@ -54,7 +59,7 @@
 
 補讀忙碌時，畫面 SHALL 在那一筆樣本這一頁的第一列寫「目前讀取的人較多，稍後會自動再試。」，5 秒後自動再送，連同第一次最多 6 次；其他列只有骨架。6 次都忙碌、讀取失敗、30 秒沒有回應或斷線時，SHALL 寫「這一筆還沒有讀到。」，第一列另有「重試」，每一列的標記分布統計是 `—`，並接著讀下一筆。其他樣本的列、篩選與按鈕 SHALL 照常；MUST NOT 把整張清單換成載入失敗，也 MUST NOT 寫成「（無）」。
 
-來源：規格 04-01 §審核員的處理狀況與逐列統計 第 69 條、§卡控機制「答案還沒讀完」；[維護者裁定 2026-12-29](https://github.com/label-suite/label-suite/issues/1524) 第 1、2 點；`clarification.md` Q1、A2 到 A5。
+來源：規格 04-01 §審核員的處理狀況與逐列統計 第 69 條、§卡控機制「很大的那一筆讀不到，就把整張清單換成載入失敗」、§邊界情況「好幾個人同時打開答案很大的清單」、Q73；Scenario 04-01-S243、S244；`clarification.md` A2 到 A5。
 
 #### Scenario: 很多人在讀時只有那一筆寫明
 
