@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.account.models import User
 from app.modules.task.models import (
+    AnnotationHistoryEvent,
     AnnotationRecord,
     AnnotationReviewUnit,
     Task,
@@ -308,10 +309,14 @@ async def clear_large_review(db: AsyncSession, engine: AsyncEngine, run_id: uuid
     """Take the large run's rows away, so that emptying the database does not take minutes.
 
     For each slot that is deleted PostgreSQL looks for its records, and without this it would pass
-    all those that were deleted a moment ago.
+    all those that were deleted a moment ago. The few units a review was sent of stay, because a
+    history is never deleted.
     """
+    event = AnnotationHistoryEvent
+    reviewed = select(event.assignment_id).where(event.run_id == run_id)
     for model in (AnnotationReviewDraft, AnnotationReviewUnit, AnnotationRecord):
-        await db.execute(delete(model).where(model.run_id == run_id))
+        rows = delete(model).where(model.run_id == run_id, model.assignment_id.not_in(reviewed))
+        await db.execute(rows.execution_options(synchronize_session=False))
     await db.commit()
     if engine.dialect.name == "postgresql":
         async with engine.connect() as conn:

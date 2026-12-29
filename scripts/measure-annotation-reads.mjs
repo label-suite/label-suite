@@ -11,6 +11,9 @@
 // their annotation list there, and in "review-trial", with three annotators to an item, and in
 // "review-left", with 5,000 annotators who left (reviewer-list-rows A-9). "review-large" has items
 // of 20 answers of 5 MiB: one of them alone may take 20 s, and the backend at most 700 MB.
+// "send-review" and "send-review-trial" send reviews that settle units, of the official run in 2 s
+// and of a dry run in the time of a read, open a settled one in 2 s, and note how long the task is
+// locked (annotation-review-submission A11).
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -279,6 +282,33 @@ function readsOfAReview({ total, submitted, branch }) {
   ];
 }
 
+/**
+ * The most seconds to send a review of the official run and to open a settled unit, on either tier
+ * (annotation-review-submission A11).
+ */
+export const SEND_LIMIT = 2;
+
+/**
+ * A reviewer settles three of his 20,000 units, one after the other as he is led on, and opens the
+ * first of them. A probe inside the back-end container settles three more, because only there can
+ * be told how long the task is locked; that is noted and has no limit.
+ */
+function partsOfSending(runType, limit) {
+  const thrice = { times: TIMES, worst: true };
+  const url = (made) =>
+    `/api/v1/tasks/${made[0]}/acting-roles/reviewer/review-workspace-units/${made[1]}?runType=${runType}`;
+  return [
+    { name: "send", ...thrice, ...(limit && { limit }), review: true, url },
+    { name: "unit, settled", ...thrice, limit: SEND_LIMIT, branch: "finalized", url },
+    ...Array.from({ length: TIMES }, (_, index) => ({
+      name: `locks held, time ${index + 1}`,
+      limit: Infinity,
+      probe: "locks held",
+      script: "review_probe.py",
+    })),
+  ];
+}
+
 /** The most seconds the answers of one item may take alone, on either tier (A-9 there). */
 export const ITEM_LIMIT = 20;
 /** The most MB the backend may take while it reads the largest answers. */
@@ -393,6 +423,8 @@ export const CASES = {
   "review-left": () =>
     readsOfAReviewList({ runType: "official_run", states: PENDING, byOne: 5_000 }),
   "review-large": () => readsOfLargeAnswers(),
+  "send-review": () => partsOfSending("official_run", SEND_LIMIT),
+  "send-review-trial": () => partsOfSending("dry_run"),
 };
 
 /**
@@ -542,6 +574,41 @@ async function saveOnce(stack, headers, url, round) {
   return { status: response.status, seconds: (performance.now() - started) / 1_000 };
 }
 
+/**
+ * Settles the unit the reviewer was led to, `made[1]` at first, and returns the seconds of sending
+ * alone. `made.next` is the unit to go on with.
+ */
+async function reviewOnce(stack, headers, url, made) {
+  const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
+  const here = url.replace(made[1], made.next ?? made[1]);
+  const read = await fetch(`${stack.base}${here}`, { headers: all });
+  const { data } = await read.json();
+  const outputs = data.answer.outputs.map(({ outputType, value, bypassed, bypassReason }) => ({
+    ...{ outputType, value, bypassed, bypassReason },
+    ...{ decision: "accept", reason: "" },
+  }));
+  const body = JSON.stringify({
+    answerRevision: data.answer.revision,
+    reviewRevision: data.reviewRevision,
+    startedAt: new Date().toISOString(),
+    leadTimeMs: 0,
+    outputs,
+  });
+  const started = performance.now();
+  const response = await fetch(`${stack.base}${here.replace("?", "/review-submission?")}`, {
+    method: "PUT",
+    headers: all,
+    body,
+  });
+  const text = await response.text();
+  const seconds = (performance.now() - started) / 1_000;
+  if (response.status !== 200) return { status: response.status, seconds };
+  const sent = JSON.parse(text).data;
+  if (sent.state !== "finalized") throw new Error(`a review left its unit ${sent.state}`);
+  made.next = sent.actionable.next.unitId;
+  return { status: 200, seconds };
+}
+
 /** Submits marks to the item at `url` and returns the status and the seconds of that alone. */
 async function sendOnce(stack, headers, url, spans) {
   const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
@@ -602,13 +669,11 @@ async function measureCase(stack, name) {
   return reads;
 }
 
-const PROBE = join(ROOT, "backend/tests/support/submission_probe.py");
-
-/** Submits once inside the back-end container and returns the seconds of each part. */
-function submitOnce(stack) {
+/** Runs a probe inside the back-end container, which submits once; the seconds of each part. */
+function submitOnce(stack, script = "submission_probe.py") {
   const output = stack.compose(
     ["exec", "-T", "backend", "python", "-"],
-    readFileSync(PROBE, "utf8"),
+    readFileSync(join(ROOT, "backend/tests/support", script), "utf8"),
   );
   return JSON.parse(output.trim().split("\n").at(-1));
 }
@@ -627,16 +692,17 @@ export async function roundsOf({ fresh, times = 1 }, renew, read) {
 async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
   for (const part of CASES[name](state)) {
-    const { name: read, url, probe, times = 1, send, save, worst } = part;
+    const { name: read, url, probe, script, times = 1, send, save, review, worst } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
-    if (probe === "next item") parts = submitOnce(stack);
+    if (probe === "next item" || script) parts = submitOnce(stack, script);
     const renew = () => {
       restart(stack);
       stack.resetMemory();
     };
     const once = (round) => {
       if (send) return sendOnce(stack, headers, url(tasks), send(round));
+      if (review) return reviewOnce(stack, headers, url(tasks), tasks);
       if (save) return saveOnce(stack, headers, url(tasks), round);
       return readOnce(stack, headers, url(tasks));
     };

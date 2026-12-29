@@ -19,6 +19,7 @@ import {
   MARKS,
   MEMORY_LIMIT,
   NEXT_ITEM_LIMIT,
+  SEND_LIMIT,
   STATES,
   UNIT_LIMIT,
   judge,
@@ -459,6 +460,67 @@ describe("the review of a unit", () => {
       `${path}-units/U?runType=official_run`,
     ])
       assert.ok(urls.includes(url), url);
+  });
+});
+
+describe("sending a review", () => {
+  const OFFICIAL = "send-review";
+  const TRIAL = "send-review-trial";
+  const index = (name, part) => CASES[name]("worked").findIndex((each) => each.name === part);
+  const slow = (name, part, seconds) => (measured) =>
+    (measured[name][index(name, part)].seconds = seconds);
+
+  test("the official run and opening what is settled have two seconds on both tiers", () => {
+    assert.equal(SEND_LIMIT, 2);
+    for (const [name, part] of [
+      [OFFICIAL, "send"],
+      [OFFICIAL, "unit, settled"],
+      [TRIAL, "unit, settled"],
+    ]) {
+      const found = [`${name} (worked), ${part}: 2.01 s, limit 2 s`];
+      assert.deepEqual(problems("lite", slow(name, part, 2.01)), found);
+    }
+  });
+
+  test("a dry run, which looks whether the round is over, has the limit of a read", () => {
+    assert.deepEqual(problems("lite", slow(TRIAL, "send", 9.9)), []);
+    assert.deepEqual(problems("lite", slow(TRIAL, "send", 10.1)), [
+      `${TRIAL} (worked), send: 10.10 s, limit 10 s`,
+    ]);
+  });
+
+  test("how long the locks are held is noted and has no limit, but may not be missing", () => {
+    for (const name of [OFFICIAL, TRIAL]) {
+      const held = CASES[name]("worked").filter((each) => each.name.startsWith("locks held"));
+      assert.equal(held.length, 3);
+      assert.deepEqual(problems("lite", slow(name, held[0].name, 60)), []);
+      assert.deepEqual(
+        problems("lite", (measured) => measured[name].splice(index(name, held[0].name), 1)),
+        [`${name} (worked), ${held[0].name}: not measured`],
+      );
+    }
+  });
+
+  test("each is done three times, the longest counts, and what is opened has to be settled", () => {
+    for (const name of [OFFICIAL, TRIAL])
+      for (const each of CASES[name]("worked").filter(({ url }) => url))
+        assert.deepEqual([each.times, each.worst], [3, true]);
+    const other = (measured) =>
+      (measured[OFFICIAL][index(OFFICIAL, "unit, settled")].branch = "reviewable");
+    assert.deepEqual(problems("lite", other), [
+      `${OFFICIAL} (worked), unit, settled: branch reviewable, expected finalized`,
+    ]);
+  });
+
+  test("there are 200,000 items, and ten reviewers have 20,000 units each", () => {
+    assert.match(
+      AMOUNTS,
+      /"send-review": Case\(tasks=1, items=200_000, per_item=1, reviewers=10\)/,
+    );
+    assert.match(
+      AMOUNTS,
+      /"send-review-trial": Case\(\s*tasks=1, items=200_000, per_item=1, reviewers=10, trial=True\s*\)/,
+    );
   });
 });
 

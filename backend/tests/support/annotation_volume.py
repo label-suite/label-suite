@@ -364,7 +364,7 @@ async def _load(case: Case | None, email: str) -> list[str]:
                     settled=case.settled,
                     disputed=case.disputed,
                     per_item=case.per_item,
-                    trial=case.per_item > 1,
+                    trial=case.trial or case.per_item > 1,
                     left=case.left,
                     large=case.large_answers,
                 )
