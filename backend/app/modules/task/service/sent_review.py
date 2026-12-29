@@ -152,7 +152,7 @@ class SentReviewReader:
             return SentReview("0" if located.branch == "reviewable" else None)
         if unit.state == "disputed":
             own = await self._revisions.latest_own(unit.assignment_id, viewer.user_id)
-            can_change = own is not None and located.branch == "own_dispute"
+            can_change = located.branch == "own_dispute" and not unit.ruled
             return SentReview(str(own.version) if own and can_change else None, own=own)
         standing = await self._revisions.standing(unit.assignment_id)
         route = _route(standing)

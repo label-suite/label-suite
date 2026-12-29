@@ -119,6 +119,7 @@
         "backend/app/modules/task/repository/rulings.py",
         "backend/app/modules/task/router/arbitration.py",
         "backend/app/modules/task/service/arbitration.py",
+        "backend/app/modules/task/service/ruling_data.py",
         "backend/app/modules/task/service/ruling_writer.py",
         "backend/app/modules/task/service/unit_rulings.py",
         "backend/app/modules/task/name_search.py",

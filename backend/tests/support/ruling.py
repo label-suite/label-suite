@@ -25,7 +25,16 @@ from tests.support.review_units import give_unit
 from tests.support.review_workspace import ARBITRATION, Reviewer, as_reviewer
 from tests.support.trial_rounds import add_trial_round
 
-__all__ = ["ENTITIES", "RELATIONS", "Court", "court", "marked_court", "span", "span_key"]
+__all__ = [
+    "ENTITIES",
+    "RELATIONS",
+    "Court",
+    "court",
+    "marked_court",
+    "really_rule",
+    "span",
+    "span_key",
+]
 
 ENTITIES, RELATIONS = "entity_recognition", "relation_identification"
 TEXT = "Ann met Bob in Rome today"
@@ -47,6 +56,16 @@ def span_key(entity: Mapping[str, Any]) -> str:
     return json.dumps(
         [[None, None, *place], entity["label"]], ensure_ascii=False, separators=(",", ":")
     )
+
+
+async def really_rule(who: Reviewer, unit: uuid.UUID, choice: str = "reviewer") -> None:
+    """Rule on every item of a unit alike, as the page would: from what it was read with."""
+    told = await who.unit(unit)
+    items = [
+        ruled(each["outputType"], each["itemKey"], choice) for each in told["arbitration"]["items"]
+    ]
+    body = arbitration_body(items, told["reviewRevision"])
+    ok_data(await who.ask(ARBITRATION, unit=unit, content=body))
 
 
 @dataclass(frozen=True)

@@ -19,7 +19,7 @@ from app.modules.task.repository import AnnotationTaskRow
 from app.modules.task.repository.review_revisions import ReviewRevisionRepository, SentRevision
 from app.modules.task.repository.rulings import RulingRepository, VoteRow
 from app.modules.task.service.annotation_tasks import frozen_settings
-from app.modules.task.service.reviewed_answer import reviewed_answer
+from app.modules.task.service.reviewed_answer import AnnotationRecordRow, reviewed_answer
 from app.modules.task.workspace_settings import (
     WorkspaceCatalog,
     WorkspaceOutput,
@@ -86,7 +86,11 @@ class UnitRulingReader:
         self._rulings = RulingRepository(db)
 
     async def read(
-        self, row: AnnotationTaskRow, run_id: uuid.UUID, assignment_id: uuid.UUID
+        self,
+        row: AnnotationTaskRow,
+        run_id: uuid.UUID,
+        assignment_id: uuid.UUID,
+        record: AnnotationRecordRow | None = None,
     ) -> DisputedUnit:
         """Read a unit that was reviewed and what became of it.
 
@@ -94,12 +98,14 @@ class UnitRulingReader:
             row: The task as the reviewer sees it.
             run_id: The unit's run.
             assignment_id: The unit.
+            record: Its submitted annotation, when the caller has read it in the same snapshot.
 
         Raises:
             LookupError: The unit has no submitted annotation; corrupt data.
             Exception: Whatever a read raises, unchanged.
         """
-        record = await reviewed_answer(self._db, run_id, assignment_id)
+        if record is None:
+            record = await reviewed_answer(self._db, run_id, assignment_id)
         return DisputedUnit(
             assignment_id,
             record.answer_payload["outputs"],

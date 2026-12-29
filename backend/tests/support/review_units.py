@@ -33,6 +33,7 @@ from app.modules.task.models.review_drafts import AnnotationReviewDraft
 __all__ = [
     "REVIEWED_AT",
     "add_review_draft",
+    "decided",
     "give_unit",
     "pending_unit",
     "review_unit",
@@ -108,6 +109,27 @@ async def review_unit(
         for version in range(1, times + 1)
     )
     await db.commit()
+
+
+def decided(answer: dict[str, Any]) -> dict[str, Any]:
+    """Return a stored review that could not decide any output type of this answer."""
+    return {
+        "outputs": [
+            {
+                "output_key": each["outputType"],
+                "decision": "bypass",
+                "reason": "",
+                "answer_changed": False,
+                "answer": {
+                    "kind": each["outputType"],
+                    "value": each["value"],
+                    "bypassed": each["bypassed"],
+                    "bypass_reason": each["bypassReason"],
+                },
+            }
+            for each in answer["outputs"]
+        ]
+    }
 
 
 async def add_review_draft(

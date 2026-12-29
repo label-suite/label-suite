@@ -27,6 +27,7 @@ __all__ = [
     "can_read_dispute",
     "can_rule",
     "dispute_standings",
+    "had_part",
     "not_a_party",
     "ruled_by",
     "ruling_facts",
@@ -113,6 +114,22 @@ async def ruling_facts(
     )
     is_party, by_him, version = row.one()
     return RulingFacts(bool(is_party), bool(by_him), version)
+
+
+async def had_part(session: AsyncSession, viewer: ReviewViewer, assignment_id: uuid.UUID) -> bool:
+    """Return whether his account sent a review of a unit or ruled on it.
+
+    He knows what only the reviewer's answer had. Anybody else is not told what nobody took.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    found = await session.scalar(
+        select(or_(_reviewed_by(viewer), ruled_by(viewer))).where(
+            AnnotationReviewUnit.assignment_id == assignment_id
+        )
+    )
+    return bool(found)
 
 
 async def dispute_standings(

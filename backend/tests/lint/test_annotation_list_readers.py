@@ -113,6 +113,7 @@ REVIEW = frozenset(
         "schemas/review_summary.py",
         "schemas/review_workspace.py",
         "service/arbitration.py",
+        "service/ruling_data.py",
         "service/ruling_writer.py",
         "service/unit_rulings.py",
         "service/review_actionable.py",
