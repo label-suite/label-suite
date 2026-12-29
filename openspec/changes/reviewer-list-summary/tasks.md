@@ -40,7 +40,7 @@
 
 ## 2. 後端：規則
 
-- [ ] 2.1 `TK/review_summary_rules.py`：四項計數、覆蓋率（用 `completion_rate`，全部是 0 時回 0）、`is_completed`、`summary_agreement`。先寫失敗的 `BT/unit/task/test_review_summary_rules.py`：`[04-01-S140]`、`[04-01-S207]`、`[04-01-S228]`、「好幾種輸出類型的 IAA 寫達標數」四種、「一種有門檻加一種沒有」兩種、「計算失敗的回合不算算完」、沒有目前這一輪、只有一種而沒有門檻、`probe_output` 換掉輸出類型的名稱結果相同、已完成的三件事各缺一件。驗證：該檔；「後端檢查」（D4、D8；sd §覆蓋率、§IAA；等 1.3） [@backend-developer]
+- [x] 2.1 `TK/review_summary_rules.py`：四項計數、覆蓋率（用 `completion_rate`，全部是 0 時回 0）、`is_completed`、`summary_agreement`。先寫失敗的 `BT/unit/task/test_review_summary_rules.py`：`[04-01-S140]`、`[04-01-S207]`、`[04-01-S228]`、「好幾種輸出類型的 IAA 寫達標數」四種、「一種有門檻加一種沒有」兩種、「計算失敗的回合不算算完」、沒有目前這一輪、只有一種而沒有門檻、`probe_output` 換掉輸出類型的名稱結果相同、已完成的三件事各缺一件。驗證：該檔；「後端檢查」（D4、D8；sd §覆蓋率、§IAA；等 1.3） [@backend-developer]
 
 ## 3. 後端：讀取
 

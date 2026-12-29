@@ -97,6 +97,7 @@ REVIEW = frozenset(
         "review_branch.py",
         "review_entities.py",
         "review_outcome.py",
+        "review_summary_rules.py",
         "router/review_list.py",
         "router/review_summary.py",
         "router/review_workspace.py",
