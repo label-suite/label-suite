@@ -60,6 +60,7 @@
 | `components-showcase#state-default` | 唯一樣本 |
 | `account/login`（`#state-field-error`、`#sim-google-no-account`） | **不是這個 class**：本頁的 `.error-banner`（`#errorBanner`），兩個視圖是同一個元素、只換文字（`login.html:613`–`:614`、`:769`）→ `../design-gaps.md` G-03 |
 | `admin/user-management#toast-action` | 停用確認視窗裡的 `.alert-banner.warning`（`user-management.html:179`、`:184`、`:588`） |
+| `task-management/task-list`（`#param-blocked-dataset-analysis`、`#param-blocked-task-create`） | **不是這個 class**：本頁自己的 `.blocked-notice`（`task-list.html:146`–`:153`），`role="alert"`、info 色，沒有關閉鈕 |
 | `admin/role-settings`（`#state-dirty`、`#state-conflict`） | **不是這個 class**：本頁自己的 `.banner`／`.dirty-banner`／`.conflict-banner`（`role-settings.html:42`–`:58`）→ `../design-gaps.md` G-07 |
 
 b2 已補上（見上表）。

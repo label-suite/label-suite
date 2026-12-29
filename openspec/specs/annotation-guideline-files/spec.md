@@ -141,7 +141,7 @@
 
 ### Requirement: 只有 PDF 可以在頁面裡直接載入
 
-檔案 SHALL 原封不動地給，帶存著的類型、原檔名、長度、`nosniff` 與 `private, no-store`。只有 PDF 可以內嵌，其他類型一律當成下載；存著的類型不在支援的五種裡時，SHALL 當成一般的二進位檔下載，檔案清單照常列出它，但點了只說打不開。能執行程式的檔案 MUST NOT 被內嵌。
+檔案 SHALL 原封不動地給，帶存著的類型、原檔名、長度、`nosniff` 與 `private, no-store`。只有 PDF 可以內嵌，其他類型一律當成下載；存著的類型不在支援的五種裡時，SHALL 當成一般的二進位檔下載，檔案清單照常列出它，但點了只說打不開。能執行程式的檔案 MUST NOT 被內嵌。標記員與審核員讀到的規則相同。
 
 來源：規格 03-02 §標記說明 第 4–6 條；security-agent-rules S6；`system-design.md` §檔案怎麼給；clarification R3。
 
@@ -160,3 +160,8 @@
 
 - **WHEN** 打開一份 20 MB 的 PDF
 - **THEN** 先問狀態的那一次在收到標頭後就停止，收到的遠小於檔案；伺服器停止讀檔並關掉它
+
+#### Scenario: 審核員讀檔案的規則相同
+
+- **WHEN** 審核員分別讀兩組說明裡的 PDF、PNG 與存著 `text/html` 的檔案
+- **THEN** 標頭與標記員讀到的規則相同：只有 PDF 是 `inline`，`text/html` 以 `application/octet-stream` 下載

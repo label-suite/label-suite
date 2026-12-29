@@ -15,10 +15,12 @@ from app.core.permissions import TaskRole
 from app.core.schemas import RequestModel, ResponseModel, Timestamp
 
 __all__ = [
+    "DEFAULT_MEMBER_LIST_SORT",
     "MEMBER_SEARCH_LIMIT",
     "MEMBER_SEARCH_MIN_LENGTH",
     "AssignableRole",
     "MemberKind",
+    "MemberListSort",
     "MemberStatus",
     "MemberToggle",
     "TaskMemberSearchItemData",
@@ -50,6 +52,21 @@ MemberKind = Literal["membership", "invitation"]
 MemberStatus = Literal["active", "disabled", "invited", "invitation_expired"]
 """A member row's status as the member list shows it; the last two are of an invitation not
 accepted yet, last sent less than 7 days ago or longer."""
+
+MemberListSort = Literal[
+    "name.asc",
+    "name.desc",
+    "review_load.asc",
+    "review_load.desc",
+    "joined_at.asc",
+    "joined_at.desc",
+    "last_active.asc",
+    "last_active.desc",
+]
+"""What the member list can be ordered by: one column and its direction."""
+
+DEFAULT_MEMBER_LIST_SORT: MemberListSort = "joined_at.asc"
+"""The order when none is asked for: who joined first comes first."""
 
 MemberToggle = Literal["active", "disabled"]
 """The statuses a project leader can set on a membership."""

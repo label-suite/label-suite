@@ -77,7 +77,7 @@ function DecisionGuidance({ isDryRun }: { isDryRun: boolean }) {
         </Button>
       </TooltipAnchor>
       <TooltipContent side="bottom" className="max-w-[min(520px,calc(100vw-48px))]">
-        {isDryRun ? `${text} ${t("review.guidance.dryRun")}` : text}
+        {isDryRun ? t("review.guidance.dryRun", { text }) : text}
       </TooltipContent>
     </Tooltip>
   );

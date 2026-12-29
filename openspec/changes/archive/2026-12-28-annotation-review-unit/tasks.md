@@ -92,24 +92,24 @@
 
 ## 8. 關卡：第一次審查
 
-- [ ] 8.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 前後端都不低於 90%；再由主 session 以 `codex exec` 審查，特別看：先送出自己的三處有沒有先看到單位或先等鎖、舊決策會不會配上新的記號、別人看不看得出他有動作、記號說不說得出次數、兩個視窗與換人、掃描的放行、宣告欄位什麼時候會讀、兩份差異比對、標記員的回應與畫面有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（D11） [@backend-developer]
+- [x] 8.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 前後端都不低於 90%；再由主 session 以 `codex exec` 審查，特別看：先送出自己的三處有沒有先看到單位或先等鎖、舊決策會不會配上新的記號、別人看不看得出他有動作、記號說不說得出次數、兩個視窗與換人、掃描的放行、宣告欄位什麼時候會讀、兩份差異比對、標記員的回應與畫面有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（D11） [@backend-developer]
 
 ## 9. E2E（依序）
 
-- [ ] 9.1 準備資料與最短的一則：新增 `e2e/shared/annotation-review.ts`（以產品的操作建立任務、標記員以 `e2e/shared/annotation-submission.ts` 真的送出、單位由平台分派，含同一筆兩位同名與一位已刪除帳號的標記員、對話串；以網址開啟單位、選決策、改答案的操作）；`e2e/shared/task_db.py` 只加「把一個單位改派給另一位審核員」與「把單位寫成爭議中或已定稿」，防護不變。新增 `e2e/annotation/annotation-review-draft.spec.ts` 的 `[04-02-S220]`。驗證：每一種準備各做一次並以端點讀回；該則 `--repeat-each=3` 通過；`pnpm --filter e2e test:static` [@frontend-developer]
-- [ ] 9.2 新增 `e2e/annotation/annotation-review-unit.spec.ts`：`[04-02-S19]`、`[04-02-S25]`（用 `e2e/shared/tab-history.ts`，上一頁停在目前的單位、頁籤數不變）、`[04-02-S26]`、`[04-02-S240]`（五種、兩種語言；換一筆與重新整理後短碼相同）、`[04-02-S379]`、`[04-02-S386]`（三種、兩種語言，另檢查收到的資料）、`[07-01-S03]`、`[07-01-S104]`（(4) 審核員在工作區）；帶記號的受保護欄位不在畫面、網址與瀏覽器儲存。驗證：以自己的埠、`--repeat-each=3` 通過（等 9.1） [@frontend-developer]
-- [ ] 9.3 同檔 `annotation-review-draft.spec.ts` 加 `[04-02-S418]`（真的斷線與兩個瀏覽器分頁；兩種語言）、開著的時候改派後按 `A`、開著的時候標記員改了答案再切回頁籤、存、重新載入、對話串改一則再重新整理。驗證：同 9.2（等 9.2） [@frontend-developer]
-- [ ] 9.4 新增 `e2e/annotation/annotation-review-layout.spec.ts`：`[04-02-S202]`（兩種標籤個數、三種寬度，逐顆量高與面積）、`[04-02-S213]`（三種寬度，中文與英文；量兩組與兩個理由欄的位置，每組三顆同一行而且一樣高，按鈕裡的字最多兩行、沒有被切掉）、「三種寬度都審得完」，1024 另驗一次。vitest 沒有版面，這兩條只在這裡證明。驗證：同 9.2（等 9.3） [@frontend-developer]
+- [x] 9.1 準備資料與最短的一則：新增 `e2e/shared/annotation-review.ts`（以產品的操作建立任務、標記員以 `e2e/shared/annotation-submission.ts` 真的送出、單位由平台分派，含同一筆兩位同名與一位已刪除帳號的標記員、對話串；以網址開啟單位、選決策、改答案的操作）；`e2e/shared/task_db.py` 只加「把一個單位改派給另一位審核員」與「把單位寫成爭議中或已定稿」，防護不變。新增 `e2e/annotation/annotation-review-draft.spec.ts` 的 `[04-02-S220]`。驗證：每一種準備各做一次並以端點讀回；該則 `--repeat-each=3` 通過；`pnpm --filter e2e test:static` [@frontend-developer]
+- [x] 9.2 新增 `e2e/annotation/annotation-review-unit.spec.ts`：`[04-02-S19]`、`[04-02-S25]`（用 `e2e/shared/tab-history.ts`，上一頁停在目前的單位、頁籤數不變）、`[04-02-S26]`、`[04-02-S240]`（五種、兩種語言；換一筆與重新整理後短碼相同）、`[04-02-S379]`、`[04-02-S386]`（三種、兩種語言，另檢查收到的資料）、`[07-01-S03]`、`[07-01-S104]`（(4) 審核員在工作區）；帶記號的受保護欄位不在畫面、網址與瀏覽器儲存。驗證：以自己的埠、`--repeat-each=3` 通過（等 9.1） [@frontend-developer]
+- [x] 9.3 同檔 `annotation-review-draft.spec.ts` 加 `[04-02-S418]`（真的斷線與兩個瀏覽器分頁；兩種語言）、開著的時候改派後按 `A`、開著的時候標記員改了答案再切回頁籤、存、重新載入、對話串改一則再重新整理。驗證：同 9.2（等 9.2） [@frontend-developer]
+- [x] 9.4 新增 `e2e/annotation/annotation-review-layout.spec.ts`：`[04-02-S202]`（兩種標籤個數、三種寬度，逐顆量高與面積）、`[04-02-S213]`（三種寬度，中文與英文；量兩組與兩個理由欄的位置，每組三顆同一行而且一樣高，按鈕裡的字最多兩行、沒有被切掉）、「三種寬度都審得完」，1024 另驗一次。vitest 沒有版面，這兩條只在這裡證明。驗證：同 9.2（等 9.3） [@frontend-developer]
 
 ## 10. 原型對照與第二次審查
 
-- [ ] 10.1 校正 `style-map.json` 的前端 selector 與打開畫面的步驟（#776 之前清單是空的，以網址直接開），啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-review-unit/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，1440 與 390、淺色與深色、中文與英文。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
-- [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 8.1；主 session 以 `codex exec` 審查群組 9、10 與第一次之後的差異，特別看：換單位與改派時殘留什麼、草稿的再試、關頁籤問不問、標記員的畫面有沒有變、理由欄的說明有沒有和它同時出現。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
+- [x] 10.1 校正 `style-map.json` 的前端 selector 與打開畫面的步驟（#776 之前清單是空的，以網址直接開），啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-review-unit/style-map.json --frontend <網址>`，除了 ui 的例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，1440 與 390、淺色與深色、中文與英文。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
+- [x] 10.2 **第二次審查。** 本機檢查與 CI 同 8.1；主 session 以 `codex exec` 審查群組 9、10 與第一次之後的差異，特別看：換單位與改派時殘留什麼、草稿的再試、關頁籤問不問、標記員的畫面有沒有變、理由欄的說明有沒有和它同時出現。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
 
 ## 11. 最後核對
 
-- [ ] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比，只差本單改的字。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,07-01,03-02`、`pnpm exec openspec validate annotation-review-unit --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外）、`design/prototype/`、`design/system/tokens/` [@backend-developer]
-- [ ] 11.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+- [ ] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比，只差本單改的字。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,07-01,03-02`、`pnpm exec openspec validate annotation-review-unit --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外）、`design/prototype/`、`design/system/tokens/`（留著：由主 session 在合併前以 pull request 的 CI 確認） [@backend-developer]
+- [ ] 11.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（留著：由主 session 在合併前以 pull request 的 CI 確認） [@backend-developer]
 
 ## 75 條的主責測試
 

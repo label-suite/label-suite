@@ -5,7 +5,7 @@
  * guards and shell. The tabs of a browser share its cookies: here the CSRF
  * cookie's value stands for the session, and MSW answers for whoever has it.
  */
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +20,15 @@ import {
   notFound as listNotFound,
   taskHandler as listTaskHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
+import {
+  reviewBackend,
+  reviewUrl,
+} from "@/features/annotation/annotation-workspace/review/review-fixtures.test-helper";
+import {
+  hasLosableReviews,
+  hasMarkedReviews,
+  pruneUnsavedReviews,
+} from "@/features/annotation/annotation-workspace/review/unsaved-reviews";
 import {
   idOf,
   workspaceBackend,
@@ -853,6 +862,55 @@ describe("the annotation workspace", () => {
       expectNoNotice();
     },
   );
+});
+
+describe("the review of a unit", () => {
+  afterEach(() => {
+    pruneUnsavedReviews([]);
+  });
+
+  /** Opens a unit, presses `name` in the card, and lets the draft be saved. */
+  async function pressed(user: UserEvent, name: string): Promise<void> {
+    server.use(...reviewBackend(2, 2).handlers);
+    openAt(reviewUrl(1));
+    const card = await screen.findByTestId("ws-review-card");
+    await screen.findByTestId("ws-unit-list");
+    await user.click(within(card).getByRole("button", { name }));
+    await waitFor(() => {
+      expect(hasMarkedReviews()).toBe(true);
+    });
+  }
+
+  /** The other account signs in elsewhere, and this tab asks the platform for something. */
+  async function changes(user: UserEvent): Promise<void> {
+    signInElsewhere(OTHER);
+    await user.click(screen.getByRole("button", { name: "下一筆" }));
+    await waitFor(() => {
+      expect(hasMarkedReviews()).toBe(false);
+    });
+  }
+
+  it("decisions that were all saved go without a notice, for nothing is lost", async () => {
+    const user = userEvent.setup();
+    await pressed(user, "通過");
+    await waitFor(() => {
+      expect(hasLosableReviews()).toBe(false);
+    });
+    expect(getWorkspaceTabsSnapshot().state.tabs.map(({ unsaved }) => unsaved)).toEqual([true]);
+    await changes(user);
+
+    expectNoNotice();
+  });
+
+  it("a correction, which is saved nowhere, goes with one notice", async () => {
+    const user = userEvent.setup();
+    await pressed(user, "positive");
+    await changes(user);
+
+    await waitFor(() => {
+      expect(notices()).toHaveLength(1);
+    });
+  });
 });
 
 describe("an invitation link the previous account opened", () => {

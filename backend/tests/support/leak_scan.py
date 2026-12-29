@@ -66,8 +66,10 @@ _FORBIDDEN = re.compile(
     r"dataset_item_private|missing_answer_rows|dataset_version\.digest_salt|"
     + _BATCH
     + r"|classification_manifest|content_digests|review_\w+)"
-    r"|annotation_review_(?:draft|submission_revision)\.decision_payload"
+    r"|\bdecision_payload\b"
 )
+"""``decision_payload`` is refused by its name alone, whatever the table is called in the statement:
+what may be done with it is said as whole statements below."""
 
 _PUBLIC_LIST = re.compile(
     r"CAST\((?:CAST\()?replace\(replace\(CAST\(dataset_import_batch\.classification_manifest"
@@ -84,13 +86,30 @@ tells whether a new file has the same columns."""
 _SIZE = re.compile(r"dataset_import_batch\.source_byte_size\b")
 _NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
 
-_OWN_DRAFT = re.compile(r"annotation_review_draft\.decision_payload")
-"""What a reviewer decided and has not sent. Only he reads it, by his membership
-(``tests/lint/test_review_draft_access.py``); that nobody else learns of it is shown by
-``test_review_draft_blind.py``."""
-
 _BOUND = r"(?:\?|\$\d+::[A-Z][A-Z ]*)"
 """One bound value as SQLite and as PostgreSQL gets it; ``:v`` in the statements below."""
+
+_DRAFT = "annotation_review_draft"
+_OWN_DRAFT = re.compile(
+    r"^SELECT :d\.id, :d\.version, :d\.decision_payload FROM :d WHERE :d\.assignment_id = :v"
+    r" AND :d\.reviewer_membership_id = :v AND :d\.invalidated_at IS NULL$".replace(
+        ":d", _DRAFT
+    ).replace(":v", _BOUND)
+)
+_SAVES_DRAFT = tuple(
+    re.compile(rf"^{statement.replace(':d', _DRAFT).replace(':v', _BOUND)}$")
+    for statement in (
+        # No value comes back: nothing may follow, a RETURNING least of all.
+        r"INSERT INTO :d \([\w, ]+\) VALUES \(:v(?:, :v)*\)",
+        r"UPDATE :d SET decision_payload=:v, version=:v, updated_at=:v WHERE :d\.id = :v"
+        r" AND :d\.version = :v AND :d\.reviewer_membership_id = :v AND :d\.invalidated_at IS NULL",
+    )
+)
+"""What a reviewer writes his own draft with."""
+"""What one reviewer decided on one unit and has not sent, whole: without his membership in the
+condition it does not match (spec 04-02 §決策草稿 第 1、2 條: a reviewer gets his own back).
+Which file may read it is held by ``tests/lint/test_review_draft_access.py``; that nobody else
+learns of it is shown by ``test_review_draft_blind.py``."""
 
 _REPLACING = tuple(
     re.compile(rf"^{statement.replace(':v', _BOUND)}$")
@@ -132,7 +151,7 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
     "createTaskPublication": (_PUBLIC_LIST,),
     "getReviewWorkspaceUnit": (_OWN_DRAFT,),
-    "updateReviewDraft": (_OWN_DRAFT,),
+    "updateReviewDraft": (_OWN_DRAFT, *_SAVES_DRAFT),
     # The whole statements first: the others take a part out, after which they match no more.
     "updateTaskDataset": (*_REPLACING, _PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE),
 }

@@ -56,9 +56,10 @@ interface DecisionButtonProps {
 }
 
 /**
- * One of the three. They share a line at every width: where it is narrow their
- * shares go by the length of the words, then the icon goes above them, and the
- * words wrap inside the button.
+ * One of the three. They share a line at every width. Where it is narrow their
+ * shares go by the length of the words, which wrap under the icon, and they are
+ * higher: together they are never smaller than the labels of a small answer
+ * (spec 04-02 §三向決策).
  */
 function DecisionButton({ decision, isChosen, onPress }: DecisionButtonProps) {
   const { t } = useTranslation("common");
@@ -71,7 +72,7 @@ function DecisionButton({ decision, isChosen, onPress }: DecisionButtonProps) {
       aria-pressed={isChosen}
       onClick={onPress}
       className={cn(
-        "h-auto min-h-11 min-w-0 flex-1 basis-0 px-3 whitespace-normal has-[>svg]:px-3 @max-[420px]/decision:flex-auto @max-[420px]/decision:gap-1 @max-[420px]/decision:px-1.5 @max-[420px]/decision:has-[>svg]:px-1.5 @max-[290px]/decision:flex-col",
+        "h-auto min-h-11 min-w-0 flex-1 basis-0 px-3 whitespace-normal has-[>svg]:px-3 @max-[420px]/decision:min-h-18 @max-[420px]/decision:min-w-min @max-[420px]/decision:flex-auto @max-[420px]/decision:flex-col @max-[420px]/decision:gap-1 @max-[270px]/decision:px-1.5 @max-[270px]/decision:has-[>svg]:px-1.5",
         isChosen && "outline-2 -outline-offset-2 outline-current",
       )}
     >

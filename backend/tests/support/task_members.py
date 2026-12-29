@@ -22,6 +22,7 @@ from tests.support.browser import Browser
 
 __all__ = [
     "MEMBER_KEYS",
+    "MEMBER_SORTS",
     "OVERVIEW_KEYS",
     "add_invitation",
     "add_member",
@@ -60,6 +61,19 @@ MEMBER_KEYS = {
     "lastActiveLeader",
 }
 """The keys of one member row."""
+
+
+MEMBER_SORTS = (
+    "name.asc",
+    "name.desc",
+    "review_load.asc",
+    "review_load.desc",
+    "joined_at.asc",
+    "joined_at.desc",
+    "last_active.asc",
+    "last_active.desc",
+)
+"""Every order the member list can be asked for, as the contract writes it."""
 
 
 def overview_path(task_id: uuid.UUID | str) -> str:
@@ -175,7 +189,7 @@ async def add_invitation(
     return invitation
 
 
-async def overview(browser: Browser, task_id: uuid.UUID, **params: int) -> dict[str, Any]:
+async def overview(browser: Browser, task_id: uuid.UUID, **params: str | int) -> dict[str, Any]:
     """Read the member overview and return ``data``; the read must succeed."""
     response = await browser.request("GET", overview_path(task_id), params=params)
     assert response.status_code == 200, response.text

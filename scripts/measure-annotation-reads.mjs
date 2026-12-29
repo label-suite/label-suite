@@ -266,7 +266,7 @@ function readsOfAReview({ total, submitted, branch }) {
   });
   const unit = (made) => `${path(made, `-units/${made[1]}`)}?${run}`;
   return [
-    frame("first frame of a new process", () => "", { fresh: true }),
+    frame("first frame of a new process", () => "", { fresh: true, ...thrice }),
     frame("frame", () => ""),
     frame("frame, the last unit", ([, , item, who]) => `&datasetItemId=${item}&annotatorId=${who}`),
     page("first page", 0),
@@ -515,24 +515,34 @@ function submitOnce(stack) {
   return JSON.parse(output.trim().split("\n").at(-1));
 }
 
+/** Does a read as often as it says; one of a new process gets a new process each time. */
+export async function roundsOf({ fresh, times = 1 }, renew, read) {
+  const rounds = [];
+  for (let round = 0; round < times; round += 1) {
+    if (fresh) renew();
+    rounds.push(await read(round));
+  }
+  return rounds;
+}
+
 /** Does every read of a case in one state and adds the results to `reads`. */
 async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
   for (const part of CASES[name](state)) {
-    const { name: read, fresh, url, probe, times = 1, send, save, worst } = part;
-    if (fresh) restart(stack);
+    const { name: read, url, probe, times = 1, send, save, worst } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
     if (probe === "next item") parts = submitOnce(stack);
-    const rounds = [];
-    for (let round = 0; round < times && !probe; round += 1)
-      rounds.push(
-        send
-          ? await sendOnce(stack, headers, url(tasks), send(round))
-          : save
-            ? await saveOnce(stack, headers, url(tasks), round)
-            : await readOnce(stack, headers, url(tasks)),
-      );
+    const renew = () => {
+      restart(stack);
+      stack.resetMemory();
+    };
+    const once = (round) => {
+      if (send) return sendOnce(stack, headers, url(tasks), send(round));
+      if (save) return saveOnce(stack, headers, url(tasks), round);
+      return readOnce(stack, headers, url(tasks));
+    };
+    const rounds = probe ? [] : await roundsOf(part, renew, once);
     const found = probe
       ? { status: 200, seconds: parts[probe] }
       : (worst ? worstOf : ofRounds)(rounds);

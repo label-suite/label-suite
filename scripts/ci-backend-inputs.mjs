@@ -35,8 +35,9 @@ import { BACKEND_RECORD_INPUTS } from "./ci-changed-paths.mjs";
 /**
  * Bumped when the hash layout or the files saved with a record change, so an old record can never
  * satisfy a new job. v2: the database jobs run in parts and save their JUnit report too (#1168).
+ * v3: the SQLite parts save no coverage data (#1353).
  */
-export const HASH_VERSION = "backend-pass-v2";
+export const HASH_VERSION = "backend-pass-v3";
 
 /**
  * Whether a repository path is an input of the backend jobs.
@@ -295,7 +296,7 @@ export function main(
     stdout.write(
       `::notice::${options.job}: these exact inputs (${options.hash}) already passed in run ` +
         `${record.runId} attempt ${record.runAttempt} (${record.sha}); the tests are skipped and ` +
-        `that run's coverage data is reused.\n`,
+        `the files saved with that run's record are reused.\n`,
     );
     return 0;
   }

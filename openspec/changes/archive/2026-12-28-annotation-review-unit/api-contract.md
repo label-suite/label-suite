@@ -25,7 +25,7 @@
 ## 共用契約
 
 - envelope、cookie 身分、`Cache-Control: private, no-store` 沿用現況；寫入帶 CSRF 標頭。只有檔案不包 envelope：檔案下載是 A1 明文的例外
-- 語言照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的依 `Accept-Language`。畫面只看 `code`。外框與左欄帶 `Vary: Accept-Language`（輸出類型的名稱、「N 筆資料」這類摘要）
+- 語言照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的依 `Accept-Language`。畫面只看 `code`。外框與左欄帶 `Vary: Accept-Language`（輸出類型的名稱、「N 筆資料」這類摘要）
 - 使用者寫的字原樣給，畫面一律當純文字
 - 送了沒宣告的 query 參數會被忽略；body 的未知欄位回 `422`
 - 沒有審核員的參數：永遠是登入的那一位
@@ -169,7 +169,7 @@
 
 ### Response
 
-分頁照 [A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)；`total` 等於 `unitCount`。空的一頁同標記員。列出四種單位：歸他的、他的帳號審過的、他能仲裁的、他裁定過的；最後一種在仲裁送得出去（#1350）之後才有。一列（`ReviewWorkspaceUnitData`）：
+分頁照 [A3](../../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)；`total` 等於 `unitCount`。空的一頁同標記員。列出四種單位：歸他的、他的帳號審過的、他能仲裁的、他裁定過的；最後一種在仲裁送得出去（#1350）之後才有。一列（`ReviewWorkspaceUnitData`）：
 
 | 欄位                                      | 型別                                         | nullable | 說明                                                             |
 | :---------------------------------------- | :------------------------------------------- | :------- | :--------------------------------------------------------------- |

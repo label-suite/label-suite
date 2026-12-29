@@ -7439,9 +7439,10 @@ export const useCreateTaskMemberInvitationMail = <TError = ErrorType<ErrorRespon
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export const getTaskMemberOverview = (
@@ -7496,9 +7497,10 @@ export type GetTaskMemberOverviewQueryError = ErrorType<ErrorResponse>
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -7516,9 +7518,10 @@ export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTa
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -7536,9 +7539,10 @@ export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTa
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -7550,9 +7554,10 @@ export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTa
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(

@@ -20,6 +20,7 @@ import {
   STATES,
   UNIT_LIMIT,
   judge,
+  roundsOf,
   marksOf,
   ofRounds,
   report,
@@ -391,10 +392,33 @@ describe("the review of a unit", () => {
       seconds: 0,
     });
     for (const name of ["review", "review-arbiter"])
-      for (const read of CASES[name]("worked").filter(({ fresh }) => !fresh)) {
+      for (const read of CASES[name]("worked")) {
         assert.equal(read.times, 3, read.name);
         assert.equal(read.worst, true, read.name);
       }
+  });
+
+  test("the first read of a new process has a new process each time", async () => {
+    const happened = async (part) => {
+      const done = [];
+      const found = await roundsOf(
+        part,
+        () => done.push("restart"),
+        async (round) => done.push(`read ${round}`),
+      );
+      assert.equal(found.length, part.times ?? 1);
+      return done;
+    };
+
+    const [first] = CASES.review("worked");
+    assert.equal(first.fresh, true);
+    assert.deepEqual(await happened(first), [
+      ...["restart", "read 0"],
+      ...["restart", "read 1"],
+      ...["restart", "read 2"],
+    ]);
+    assert.deepEqual(await happened({ times: 2 }), ["read 0", "read 1"]);
+    assert.deepEqual(await happened({ fresh: true }), ["restart", "read 0"]);
   });
 
   test("a reviewer has 20,000 units, and an arbiter 900 in dispute besides", () => {

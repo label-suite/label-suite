@@ -7,16 +7,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T001&sample_id=sent-001&annotator_id=113450022"
       },
       "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
-        "steps": [
-          {
-            "click": "[data-testid=task-picker-card][data-role=reviewer]:has-text('單選標籤') >> role=link"
-          },
-          {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
-          }
-        ],
-        "path": "/annotation/annotation-workspace"
+        "url": "/annotation/annotation-workspace?task_id=LABEL_TASK&sample_id=LABEL_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=LABEL_ANNOTATOR"
       },
       "elements": [
         {
@@ -78,16 +69,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T001&sample_id=sent-001&annotator_id=113450022"
       },
       "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
-        "steps": [
-          {
-            "click": "[data-testid=task-picker-card][data-role=reviewer]:has-text('單選標籤') >> role=link"
-          },
-          {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
-          }
-        ],
-        "path": "/annotation/annotation-workspace"
+        "url": "/annotation/annotation-workspace?task_id=LABEL_TASK&sample_id=LABEL_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=LABEL_ANNOTATOR"
       },
       "elements": [
         {
@@ -109,16 +91,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=dry_run&task_id=T014&annotator_id=kioleemg12&sample_id=dry-01-all-agree"
       },
       "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
-        "steps": [
-          {
-            "click": "[data-testid=task-picker-card][data-role=reviewer]:has-text('審核流程') >> role=link"
-          },
-          {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
-          }
-        ],
-        "path": "/annotation/annotation-workspace"
+        "url": "/annotation/annotation-workspace?task_id=FINAL_TASK&sample_id=FINAL_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=FINAL_ANNOTATOR"
       },
       "elements": [
         {
@@ -140,16 +113,7 @@
         "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sim_state=dispute_items&sample_id=med-001&annotator_id=113450022"
       },
       "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
-        "steps": [
-          {
-            "click": "[data-testid=task-picker-card][data-role=reviewer]:has-text('實體與關係') >> role=link"
-          },
-          {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
-          }
-        ],
-        "path": "/annotation/annotation-workspace"
+        "url": "/annotation/annotation-workspace?task_id=DISPUTED_TASK&sample_id=DISPUTED_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=DISPUTED_ANNOTATOR"
       },
       "elements": [
         {
@@ -171,26 +135,14 @@
         ]
       },
       "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
+        "url": "/annotation/annotation-workspace?task_id=FINAL_TASK&sample_id=FINAL_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=FINAL_ANNOTATOR",
         "steps": [
-          {
-            "click": "[data-testid=task-picker-card][data-role=reviewer]:has-text('審核流程') >> role=link"
-          },
-          {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
-          },
           {
             "click": "[data-testid=ws-flow-trigger]"
           }
-        ],
-        "path": "/annotation/annotation-workspace"
+        ]
       },
       "elements": [
-        {
-          "name": "狀態軌的節點，走過",
-          "prototype": ".review-track-node.done >> nth=0",
-          "frontend": "[data-testid=review-track-node][data-state=done] >> nth=0"
-        },
         {
           "name": "狀態軌的節點，目前",
           "prototype": ".review-track-node.current",
@@ -199,12 +151,12 @@
         {
           "name": "狀態軌的節點，沒走過",
           "prototype": ".review-track-node:not(.done):not(.current)",
-          "frontend": "[data-testid=review-track-node][data-state=todo]"
+          "frontend": "[data-testid=review-track-node][data-state=todo] >> nth=1"
         },
         {
           "name": "分支標籤",
-          "prototype": ".review-track-branch.done",
-          "frontend": "[data-testid=review-track-branch][data-state=done]",
+          "prototype": ".review-track-branch:not(.done) >> nth=0",
+          "frontend": "[data-testid=review-track-branch][data-state=todo] >> nth=0",
           "exceptions": [
             {
               "id": "E2",
@@ -244,19 +196,15 @@
         ]
       },
       "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
+        "url": "/annotation/annotation-workspace?task_id=LABEL_TASK&sample_id=LABEL_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=LABEL_ANNOTATOR",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=reviewer]:has-text('單選標籤') >> role=link"
-          },
-          {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "[data-testid=ws-decision-approve]"
           },
           {
             "click": "[data-testid=ws-decision-modify]"
           }
-        ],
-        "path": "/annotation/annotation-workspace"
+        ]
       },
       "elements": [
         {
@@ -366,19 +314,15 @@
         ]
       },
       "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
+        "url": "/annotation/annotation-workspace?task_id=LABEL_TASK&sample_id=LABEL_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=LABEL_ANNOTATOR",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=reviewer]:has-text('單選標籤') >> role=link"
-          },
-          {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "[data-testid=ws-decision-approve]"
           },
           {
             "click": "[data-testid=ws-decision-modify]"
           }
-        ],
-        "path": "/annotation/annotation-workspace"
+        ]
       },
       "elements": [
         {
@@ -488,19 +432,15 @@
         ]
       },
       "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
+        "url": "/annotation/annotation-workspace?task_id=MERGED_TASK&sample_id=MERGED_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=MERGED_ANNOTATOR",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=reviewer]:has-text('實體與關係') >> role=link"
-          },
-          {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "[data-testid=ws-decision-approve] >> nth=0"
           },
           {
             "click": "[data-testid=ws-decision-bypass] >> nth=0"
           }
-        ],
-        "path": "/annotation/annotation-workspace"
+        ]
       },
       "elements": [
         {
@@ -521,6 +461,38 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "右欄 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T001&sample_id=sent-001&annotator_id=113450022"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?task_id=LABEL_TASK&sample_id=LABEL_SAMPLE&role=reviewer&run_type=dry_run&annotator_id=LABEL_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "右欄的任務名稱",
+          "prototype": ".guideline-task-name >> nth=0",
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-task-name]"
+        },
+        {
+          "name": "說明的那一組",
+          "prototype": ".guideline-group-title >> nth=0",
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-guideline-group] >> nth=0 >> h3"
+        },
+        {
+          "name": "操作指引的框",
+          "prototype": ".guideline-group .guideline-summary >> nth=0",
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-guideline-group] >> nth=0 >> div >> nth=0"
+        },
+        {
+          "name": "操作指引的標題",
+          "prototype": ".guideline-group .guideline-summary-title >> nth=0",
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-guideline-group] >> nth=0 >> h4"
         }
       ]
     }
