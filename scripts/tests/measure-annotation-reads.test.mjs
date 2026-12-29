@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { ARBITRATION_LIMIT, rulingOf } from "../arbitration-reads.mjs";
 import {
   CASES,
   DIALOGUE_LIMITS,
@@ -58,7 +59,8 @@ function problems(tier, change) {
           name: read.name,
           status: 200,
           seconds: Math.min(1, read.limit ?? 1),
-          total: read.total,
+          total: read.among?.[0] ?? read.total,
+          exceptions: read.exceptions,
           submitted: read.submitted,
           shown: read.shown,
           turns: read.turns,
@@ -865,6 +867,107 @@ describe("what a reviewer is told of a whole task", () => {
     assert.ok(urls[2].endsWith("/unsubmitted-items?runType=dry_run&limit=100&offset=0"));
     assert.ok(urls[3].endsWith("/unsubmitted-items?runType=dry_run&limit=100&offset=199900"));
     assert.ok(urls[4].endsWith("/next-review-unit?runType=dry_run"));
+  });
+});
+
+describe("the cases of an arbiter", () => {
+  const names = Object.keys(CASES).filter((name) => name.startsWith("arbitrate"));
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+  /** Where the read is among the measurements of PostgreSQL, which has both states. */
+  const inState = (name, read, state) =>
+    at(name, read) + (state === "worked" ? CASES[name]("new").length : 0);
+  const slow = (name, read, seconds, state = "worked") =>
+    problems("production", (measured) => {
+      measured[name][inState(name, read, state)].seconds = seconds;
+    });
+
+  test("the amounts are those of the design", () => {
+    assert.deepEqual(names, [
+      ...["arbitrate", "arbitrate-trial", "arbitrate-elsewhere", "arbitrate-new", "arbitrate-done"],
+    ]);
+    const shared = "items=200_000,\\s+per_item=1,\\s+reviewers=10,\\s+leads=True,\\s+";
+    assert.match(
+      AMOUNTS,
+      new RegExp(`"arbitrate": Case\\(\\s+tasks=1,\\s+${shared}disputed=20_000,`),
+    );
+    assert.match(AMOUNTS, /_DISPUTES = Rulings\(left=2_000, many=2, idle=True\)/);
+  });
+
+  test("two seconds for everything, but a ruling on a dry run has the limit of a read", () => {
+    assert.equal(ARBITRATION_LIMIT, 2);
+    for (const read of ["next unit", "list, last page", "the pools", "unit in dispute"])
+      for (const name of ["arbitrate", "arbitrate-trial", "arbitrate-elsewhere"])
+        assert.deepEqual(slow(name, read, 2.01), [`${name} (worked), ${read}: 2.01 s, limit 2 s`]);
+    for (const read of ["rule", "rule on 500 items"]) {
+      assert.deepEqual(slow("arbitrate", read, 2.01), [
+        `arbitrate (worked), ${read}: 2.01 s, limit 2 s`,
+      ]);
+      assert.deepEqual(slow("arbitrate-trial", read, 5), []);
+      assert.deepEqual(slow("arbitrate-trial", read, 5.01), [
+        `arbitrate-trial (worked), ${read}: 5.01 s, limit 5 s`,
+      ]);
+    }
+  });
+
+  test("without statistics only a run that was just published is held to it", () => {
+    assert.deepEqual(slow("arbitrate", "next unit", 60, "new"), []);
+    assert.deepEqual(slow("arbitrate-new", "next unit", 2.01, "new"), [
+      "arbitrate-new (new), next unit: 2.01 s, limit 2 s",
+    ]);
+    const measured = {
+      arbitrate: [
+        { state: "new", name: "next unit", seconds: 2.5 },
+        { state: "new", name: "unit in dispute", seconds: 1.9 },
+        { state: "new", name: "locks held, time 1", seconds: 9 },
+      ],
+    };
+    assert.deepEqual(notes("production", measured, ["arbitrate"]), [
+      "arbitrate (new), next unit: 2.50 s without statistics, over the 2 s that hold with them; a known limit",
+    ]);
+  });
+
+  test("the numbers have to be right, before the rulings and after them", () => {
+    const with_ = (read, change) =>
+      problems("lite", (measured) =>
+        Object.assign(measured.arbitrate[at("arbitrate", read)], change),
+      );
+
+    assert.deepEqual(with_("next unit", { total: 16_193 }), []);
+    assert.deepEqual(with_("next unit", { total: 0 }), [
+      "arbitrate (worked), next unit: 0 rows, expected 16200 or 16193",
+    ]);
+    assert.deepEqual(with_("the pools", { exceptions: 0 }), [
+      "arbitrate (worked), the pools: 0 left, expected 2000",
+    ]);
+    assert.deepEqual(with_("unit of 500 items", { branch: "finalized" }), [
+      "arbitrate (worked), unit of 500 items: branch finalized, expected arbitration",
+    ]);
+  });
+
+  test("each state rules on a large unit of its own, and reads it afterwards", () => {
+    const made = ["T", "U", "I", "A", "L1", "L2"];
+    const url = (state, read) =>
+      CASES.arbitrate(state)
+        [at("arbitrate", read)].url(made)
+        .match(/units\/(\w+)/)[1];
+
+    assert.equal(url("new", "unit in dispute"), "U");
+    for (const read of ["unit of 500 items", "rule on 500 items", "settled unit of 500 items"])
+      assert.deepEqual([url("new", read), url("worked", read)], ["L1", "L2"]);
+  });
+
+  test("a ruling answers everything that is in dispute", () => {
+    const items = ["a", "b"].map((itemKey) => ({ outputType: "x", itemKey, isWhole: false }));
+    const data = { reviewRevision: "1", arbitration: { items } };
+
+    assert.deepEqual(rulingOf(data, new Date(0)), {
+      reviewRevision: "1",
+      startedAt: "1970-01-01T00:00:00.000Z",
+      leadTimeMs: 0,
+      items: ["a", "b"].map((itemKey) => ({
+        ...{ outputType: "x", itemKey, choice: "reviewer", reason: "" },
+      })),
+    });
   });
 });
 

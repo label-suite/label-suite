@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from tests.support.large_rulings import Rulings
+
 __all__ = ["CASES", "Case"]
 
 
@@ -31,6 +33,8 @@ class Case:
         open_items: How many items, from the last, nobody has submitted.
         excluded: How many items, from the first, have none but excluded slots.
         elsewhere: How many slots of another task are excluded, three to an item.
+        rulings: What was ruled on; the measured reviewer arbitrates then.
+        ruled_elsewhere: How many units of another task a ruling settled.
     """
 
     tasks: int
@@ -53,7 +57,12 @@ class Case:
     open_items: int = 0
     excluded: int = 0
     elsewhere: int = 0
+    rulings: Rulings | None = None
+    ruled_elsewhere: int = 0
 
+
+_DISPUTES = Rulings(left=2_000, many=2, idle=True)
+"""Of 20,000 units in dispute two have 500 items, and one item of 2,000 is left to the leader."""
 
 CASES = {
     "official": Case(tasks=1, items=200_000, per_item=1, official=True),
@@ -92,6 +101,53 @@ CASES = {
     ),
     "summary-trial-few": Case(
         tasks=1, items=200_000, per_item=3, reviewers=10, open_items=20, elsewhere=300
+    ),
+    "arbitrate": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_DISPUTES,
+    ),
+    "arbitrate-trial": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_DISPUTES,
+        trial=True,
+    ),
+    "arbitrate-elsewhere": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_DISPUTES,
+        ruled_elsewhere=200_000,
+    ),
+    "arbitrate-new": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        open_items=200_000,
+        rulings=Rulings(),
+    ),
+    "arbitrate-done": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        settled=200_000,
+        rulings=Rulings(settled=20_000),
     ),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""
