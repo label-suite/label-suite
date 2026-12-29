@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.modules.task.repository import RunProgressRepository
 from tests.support.annotation_list import ok_data
 from tests.support.browser import Browser
 from tests.support.query_plans import LARGE, Asked, asked_of, run_walked_per_row, visits_of
@@ -66,10 +67,21 @@ async def _another(
     return who, await add_large_review(db, user, **({"items": ITEMS, "reviewers": 10} | how))
 
 
+EXCLUSIONS = frozenset({"task_annotation_exclusion"})
+
+
 async def _over(
-    engine: AsyncEngine, asked: list[Asked], most: int, tables: Collection[str] = LARGE
+    engine: AsyncEngine,
+    asked: list[Asked],
+    most: int,
+    tables: Collection[str] = LARGE,
+    *,
+    kept: Mapping[str, int] | None = None,
 ) -> list[tuple[Any, ...]]:
     """Return the statements that look at more than ``most`` rows, by both kinds of plan.
+
+    ``kept`` has a limit of its own for single statements, by their text. It holds for the plan
+    made without the values alone; by the other one ``most`` counts for them as well.
 
     SQLite does not count rows: there it is any that goes through a run again for each row.
     """
@@ -83,7 +95,7 @@ async def _over(
         found += [
             (generic, seen, each[0][:300])
             for seen, each in zip(visits, asked, strict=True)
-            if seen > most
+            if seen > ((kept or {}).get(each[0], most) if generic else most)
         ]
     return found
 
@@ -129,7 +141,12 @@ EXCLUDED: Mapping[str, tuple[dict[str, int], int]] = {
 async def test_exclusions_are_only_looked_up_for_the_run(
     client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI, case: str
 ) -> None:
-    """Scenario: 被排除的很多時仍在上限內, by the rows and not the seconds."""
+    """Scenario: 被排除的很多時仍在上限內, by the rows and not the seconds.
+
+    One statement may do more, which is a known limit: by the plan made without the values
+    ``slot_counts`` may go through the exclusions of every task once. That took 0.1 s among
+    600,000 of them (system-design §花多少).
+    """
     engine: AsyncEngine = app.state.engine
     how, elsewhere = EXCLUDED[case]
     if elsewhere:
@@ -143,13 +160,19 @@ async def test_exclusions_are_only_looked_up_for_the_run(
     told = await READS["the summary"](who, run)
     assert (told["itemCount"], told["unsubmittedItemCount"]) == (ITEMS, LEFT)
     assert told["unitCount"] == ITEMS - LEFT - how.get("excluded", 0)
+    async with AsyncSession(engine) as db:
+        with asked_of(engine.sync_engine) as asked:
+            await RunProgressRepository(db).slot_counts(run.task_id, run.run_id)
+    [(slot_counts, _)] = asked
+    once = {slot_counts: max(ITEMS, elsewhere)}
     over = {}
     for name, read in READS.items():
         with asked_of(engine.sync_engine) as asked:
             await read(who, run)
+        assert (slot_counts in [each[0] for each in asked]) is (name == "the summary")
         # The slots of the other task may be read with a small table; its exclusions may not.
-        over[name] = await _over(engine, asked, PASSES * ITEMS + elsewhere)
-        over[name] += await _over(engine, asked, ITEMS, {"task_annotation_exclusion"})
+        over[name] = await _over(engine, asked, PASSES * ITEMS + elsewhere, LARGE - EXCLUSIONS)
+        over[name] += await _over(engine, asked, ITEMS, EXCLUSIONS, kept=once)
     assert over == {name: [] for name in READS}
 
 

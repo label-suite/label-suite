@@ -28,6 +28,7 @@ import {
   settingsOf,
   summaryOf,
   marksOf,
+  notes,
   ofRounds,
   report,
   triplesOf,
@@ -759,6 +760,46 @@ describe("what a reviewer is told of a whole task", () => {
       }
     const first = CASES["summary-late"]("worked")[0];
     assert.deepEqual([first.name, first.fresh], ["summary of a new process", true]);
+  });
+
+  const LATER = ["summary-late", "summary-done", "summary-trial-late", "summary-trial-done"];
+  const slowNew =
+    (name, change = { seconds: 7.27 }) =>
+    (measured) =>
+      Object.assign(measured[name][at(name, "summary")], change);
+
+  test("without statistics only a run that was just published is held to the limit", () => {
+    for (const name of names) {
+      const held = [`${name} (new), summary: 7.27 s, limit 5 s`];
+
+      assert.deepEqual(problems("production", slowNew(name)), LATER.includes(name) ? [] : held);
+      // With statistics every one of them is, and SQLite has no such state at all.
+      const index = CASES[name]("new").length + at(name, "summary");
+      assert.deepEqual(
+        problems("production", (measured) => (measured[name][index].seconds = 5.01)),
+        [`${name} (worked), summary: 5.01 s, limit 5 s`],
+      );
+    }
+  });
+
+  test("what is not held to it is still measured, has to be right and is told", () => {
+    const [name] = LATER;
+    const what = `${name} (new), summary`;
+
+    assert.deepEqual(problems("production", slowNew(name, { seconds: NaN })), [
+      `${what}: not measured`,
+    ]);
+    assert.deepEqual(problems("production", slowNew(name, { summary: "1/1/1/false" })), [
+      `${what}: 1/1/1/false, expected 199980/199980/20/false`,
+    ]);
+    const slow = [
+      { state: "new", name: "summary", seconds: 7.27 },
+      { state: "new", name: "next unit", seconds: 4.99 },
+      { state: "worked", name: "summary", seconds: 1 },
+    ];
+    const told = "7.27 s without statistics, over the 5 s that hold with them; a known limit";
+    assert.deepEqual(notes("production", { [name]: slow }, [name]), [`${what}: ${told}`]);
+    assert.deepEqual(notes("lite", { [name]: slow }, [name]), []);
   });
 
   test("the numbers have to be those of the case", () => {

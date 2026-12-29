@@ -18,7 +18,10 @@
 // The "summary-" cases read what a reviewer is told of the whole task (reviewer-list-summary, "花多
 // 少"): right after a publication, with twenty items left and once everything is settled, for the
 // official run and for a dry run of 600,000 slots, and with very many excluded slots in this run or
-// in another task. Nobody works on those any more; "worked" has statistics and nothing else.
+// in another task. Nobody works on those any more; "worked" has statistics and nothing else. A run
+// that was just published has to keep the limit without statistics as well. The later moments have
+// to keep it with them: autovacuum, which is off only here, has counted hundreds of thousands of
+// rows by then. How long they take without is printed as a NOTE, because it is a known limit.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -441,14 +444,21 @@ function readsOfASummary(runType, { units, pending, open, next }) {
 }
 
 const LEFT = 20;
+/** The reads of a later moment: before there are statistics their time is told and not judged. */
+const judgedWithStatistics = (state, reads) =>
+  state === "new" ? reads.map((read) => ({ ...read, limit: Infinity, noted: !read.probe })) : reads;
 /** The three moments of a run whose items have so many slots; a tenth of the units is his. */
 const summaries = (runType, slots) => ({
   new: () => readsOfASummary(runType, { units: 0, pending: 0, open: MINE, next: 0 }),
-  late: () => {
+  late: (state) => {
     const units = (MINE - LEFT) * slots;
-    return readsOfASummary(runType, { units, pending: units, open: LEFT, next: units / 10 });
+    const numbers = { units, pending: units, open: LEFT, next: units / 10 };
+    return judgedWithStatistics(state, readsOfASummary(runType, numbers));
   },
-  done: () => readsOfASummary(runType, { units: MINE * slots, pending: 0, open: 0, next: 0 }),
+  done: (state) => {
+    const numbers = { units: MINE * slots, pending: 0, open: 0, next: 0 };
+    return judgedWithStatistics(state, readsOfASummary(runType, numbers));
+  },
 });
 const OF_THE_OFFICIAL_RUN = summaries("official_run", 1);
 const OF_A_DRY_RUN = summaries("dry_run", 3);
@@ -514,7 +524,10 @@ export const CASES = {
     const units = MINE / 2 - LEFT;
     return readsOfASummary("official_run", { units, pending: units, open: LEFT, next: units / 10 });
   },
-  "summary-elsewhere": OF_THE_OFFICIAL_RUN.late,
+  "summary-elsewhere": () => {
+    const units = MINE - LEFT;
+    return readsOfASummary("official_run", { units, pending: units, open: LEFT, next: units / 10 });
+  },
 };
 
 /**
@@ -561,6 +574,23 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
         return [];
       }),
     ),
+  );
+}
+
+/** The reads that are not judged without statistics and took longer than what holds with them. */
+export function notes(tier, measured, cases) {
+  const limit = LIMITS[tier];
+  return cases.flatMap((name) =>
+    STATES[tier].flatMap((state) => {
+      const noted = CASES[name](state).filter((read) => read.noted);
+      return (measured[name] ?? [])
+        .filter((one) => one.state === state && one.seconds > limit)
+        .filter((one) => noted.some((read) => read.name === one.name))
+        .map(({ name: read, seconds }) => {
+          const over = `over the ${limit} s that hold with them; a known limit`;
+          return `${name} (${state}), ${read}: ${seconds.toFixed(2)} s without statistics, ${over}`;
+        });
+    }),
   );
 }
 
@@ -910,6 +940,7 @@ async function main(argv) {
     stack.removeImages();
     rmSync(dir, { recursive: true, force: true });
   }
+  for (const note of notes(tier, measured, chosen)) console.log(`NOTE: ${note}`);
   return report(judge(tier, measured, chosen), chosen);
 }
 
