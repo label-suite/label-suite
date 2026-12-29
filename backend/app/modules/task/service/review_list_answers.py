@@ -46,7 +46,7 @@ from app.modules.task.workspace_settings import (
 __all__ = ["ItemAnswers", "ReviewAnswerReader", "StoredAnswerError", "SubmittedSlot"]
 
 PAGE_BYTES = 8 << 20
-"""How much of the answers is read for one page, up to the end of the answer that fills it."""
+"""How much of the answers is sent for one page before no more is asked for."""
 
 _BATCH_BYTES = 1 << 20
 """How much is decoded at once: a thread for each small answer would take longer than the work."""
@@ -215,21 +215,18 @@ def _statistics(
 
 
 async def _in_batches(
-    stored: AsyncGenerator[StoredAnswer], most_bytes: int | None
+    stored: AsyncGenerator[StoredAnswer],
 ) -> AsyncGenerator[Sequence[StoredAnswer]]:
-    """Yield the answers in batches and ask for no other once ``most_bytes`` have come."""
+    """Yield the answers in batches of about ``_BATCH_BYTES``."""
     batch: list[StoredAnswer] = []
-    size = read = 0
+    size = 0
     async with aclosing(stored):
         async for answer in stored:
             batch.append(answer)
-            size, read = size + answer.size, read + answer.size
-            is_full = most_bytes is not None and read >= most_bytes
-            if is_full or size >= _BATCH_BYTES:
+            size += answer.size
+            if size >= _BATCH_BYTES:
                 yield batch
                 batch, size = [], 0
-            if is_full:
-                return
     if batch:
         yield batch
 
@@ -341,7 +338,7 @@ class ReviewAnswerReader:
                     kept[slot_id] = answer
 
         async with aclosing(
-            _in_batches(self._answers.submitted_answers(run_id, items), most_bytes)
+            _in_batches(self._answers.submitted_answers(run_id, items, most_bytes))
         ) as batches:
             async for answers in batches:
                 await to_thread.run_sync(partial(add, answers))
@@ -409,7 +406,7 @@ class ReviewAnswerReader:
         await to_thread.run_sync(partial(add, [kept[slot] for slot in wanted if slot in kept]))
         if again := [slot for slot in wanted if slot not in kept]:
             async with aclosing(
-                _in_batches(self._answers.submitted_answers(run_id, again), None)
+                _in_batches(self._answers.submitted_answers(run_id, again))
             ) as batches:
                 async for answers in batches:
                     await to_thread.run_sync(partial(add, answers))

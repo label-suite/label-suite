@@ -529,7 +529,7 @@
 | :--- | :--- |
 | **重現方式** | 在 b1 的九個畫面上找 UXC-03／04／05／09／10 的行為：找不到。 |
 | **受影響範圍** | [`ux-conventions.md`](ux-conventions.md) |
-| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1861`、`:1879`，`annotation-workspace.config.js:2493`、`:2566`；UXC-04 → `annotation-workspace.config.js:917`、`:3856`；UXC-05 → 同 `:917`；UXC-09 → `annotation-list.html:2356`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1296`。 |
+| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1861`、`:1879`，`annotation-workspace.config.js:2493`、`:2566`；UXC-04 → `annotation-workspace.config.js:917`、`:3856`；UXC-05 → 同 `:917`；UXC-09 → `annotation-list.html:2357`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1296`。 |
 | **待決問題** | 無（由 b2／b3 補完即可）。登記在此是為了讓 `ux-conventions.md` 的空缺有下落。 |
 
 **b2 補上**：UXC-03、09、10 已寫進 [`ux-conventions.md`](ux-conventions.md)；UXC-04、05 待 b3。
@@ -544,7 +544,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/annotation/annotation-workspace.html?role=reviewer`，打開審核流程抽屜；作答後按「儲存草稿」看右上的通知。再開 `pages/annotation/annotation-list.html?task_id=<試標中的任務>`，以標記員身分看試標歷史回饋卡。三者都沒有視圖 ID。 |
 | **受影響範圍** | [Modal](components/modal.md)、[Toast](components/toast.md)；`annotation/annotation-workspace`、`annotation/annotation-list` |
-| **依據** | 審核流程抽屜 `wsReviewFlowDrawer`（`annotation-workspace.html:1403`，`annotation-workspace.config.js:6957` 起）；通知 `#toast`（`annotation-workspace.html:1542`，`showToast`，`annotation-workspace.config.js:569`）；試標歷史回饋卡 `#dryRunFeedbackCard`（`annotation-list.html:617`，`renderDryRunFeedback`，`:2801`）。交付包的 `annotation-list` 九個視圖、`annotation-workspace` 十三個視圖都不含它們。 |
+| **依據** | 審核流程抽屜 `wsReviewFlowDrawer`（`annotation-workspace.html:1403`，`annotation-workspace.config.js:6957` 起）；通知 `#toast`（`annotation-workspace.html:1542`，`showToast`，`annotation-workspace.config.js:569`）；試標歷史回饋卡 `#dryRunFeedbackCard`（`annotation-list.html:617`，`renderDryRunFeedback`，`:2802`）。交付包的 `annotation-list` 九個視圖、`annotation-workspace` 十三個視圖都不含它們。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這些視圖。**已於 #418 處理**：交付包第四次重跑補上三個視圖：`annotation/annotation-workspace#modal-review-flow`、`#toast-saved`，`annotation/annotation-list#state-dry-run-feedback`。審核流程抽屜要該筆先有一次送出才叫得出來，步驟寫在 `how`。原題保留：要不要在下一次重跑 `design-handoff` 時補上這些視圖？本 skill 不替它們取 ID。 |
 
 **補記（#854，`503bafa`）**：#418 收進交付包的三個視圖，已寫進 [`annotation/annotation-workspace`](pages/annotation-annotation-workspace.md) 與 [`annotation/annotation-list`](pages/annotation-annotation-list.md) 的「視圖與元件」表；本條沒有剩下的項目。
@@ -609,7 +609,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/annotation/annotation-list.html?entry=nav&role=annotator`：不帶任務，列出每個任務×角色一張的任務卡。再開 `pages/annotation/annotation-list.html?entry=nav&role=reviewer&view=empty`：顯示「目前沒有可處理的標記任務」與「回儀表板」。兩者都沒有視圖 ID。 |
 | **受影響範圍** | [Card](components/card.md)、[Empty State](components/empty-state.md)、[Button](components/button.md)；`annotation/annotation-list` |
-| **依據** | 原型：`#taskPicker`（`annotation-list.html:633`）、`#taskPickerEmpty`（`:634`），由 `renderTaskPicker`（`:3095`）依 `entryNav`（`:1395`）與 `demoEmpty`（`:1398`）產生。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 11 條：「網址**沒帶任務**、但**帶著入口標記**時：**不顯示**第 6 條的訊息，改為列出使用者有標記員或審核員角色的任務讓他挑」；第 12 條：「第 11 條一個可挑的任務都沒有時：顯示這一頁的空狀態，**不退回儀表板**」。交付包的 `annotation-list` 視圖不含它們，`#state-no-task` 的條件也還沒有排除 `entry=nav`。 |
+| **依據** | 原型：`#taskPicker`（`annotation-list.html:633`）、`#taskPickerEmpty`（`:634`），由 `renderTaskPicker`（`:3096`）依 `entryNav`（`:1396`）與 `demoEmpty`（`:1399`）產生。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 11 條：「網址**沒帶任務**、但**帶著入口標記**時：**不顯示**第 6 條的訊息，改為列出使用者有標記員或審核員角色的任務讓他挑」；第 12 條：「第 11 條一個可挑的任務都沒有時：顯示這一頁的空狀態，**不退回儀表板**」。交付包的 `annotation-list` 視圖不含它們，`#state-no-task` 的條件也還沒有排除 `entry=nav`。 |
 | **待決問題** | 要不要在下一次重跑 `design-handoff` 時補上這兩個視圖，並把 `#state-no-task` 的條件改成「不帶 `task_id`、也不帶 `entry=nav`」？本 skill 不替它們取 ID。 |
 
 **交付包（#854，`503bafa`）**：第十四次重跑收為 `annotation/annotation-list#param-entry-nav` 與 `#param-view-empty`，`#state-no-task` 的重現步驟改成「不帶 `task_id`、也不帶 `entry=nav`」。畫面檔與 [Card](components/card.md)、[Badge](components/badge.md)、[Progress Bar](components/progress-bar.md)、[Button](components/button.md)、[Empty State](components/empty-state.md) 的使用畫面已補上。這次重跑由維護者在 #854 明確授權（2026-11-30）。
@@ -683,7 +683,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 `shared/content-tabs.css` 不提供 `role="tablist"`／`role="tab"`／`aria-selected`，也沒有方向鍵巡覽；且窄視窗下 `scrollbar-width: none`（`:40`）隱藏捲軸，滑鼠使用者沒有「還有更多分頁」的提示。
 
-**b2 核對**：三個使用頁面**自己補上了**語意——`admin/user-management`（`user-management.html:285`–`:287`）與 `admin/role-settings`（`role-settings.html:465`–`:467`）在 `<a>` 上加 `role="tablist"`／`role="tab"`／`aria-selected`；`task-detail` 另有方向鍵巡覽（`task-detail.html:14962`–`:14978`）。共用的 `content-tabs.css` 本身仍不提供，缺口不變。
+**b2 核對**：三個使用頁面**自己補上了**語意——`admin/user-management`（`user-management.html:285`–`:287`）與 `admin/role-settings`（`role-settings.html:465`–`:467`）在 `<a>` 上加 `role="tablist"`／`role="tab"`／`aria-selected`；`task-detail` 另有方向鍵巡覽（`task-detail.html:15032`–`:15048`）。共用的 `content-tabs.css` 本身仍不提供，缺口不變。
 
 **b3 核對**：`annotation-workspace` 的 `.admin-tabs--panel`（`annotation-workspace.html:1499`–`:1501`）是兩顆 `<button>`，**沒有補上**語意，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:8110`–`:8128`）。
 
@@ -743,7 +743,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 > b2 新增。延伸 G-23。
 
-`admin/user-management`、`admin/role-settings`、`task-management/task-new` 三頁全檔 `modal-focus`／`ModalFocus` 0 次；`task-detail` 八個 modal 在 b2 時只有四個接上；現在全部接上，`LabelSuiteModalFocus.open` 在 `task-detail.html:6843`、`:7924`、`:9800`、`:10459`、`:11580`、`:14122`、`:14486`、`:14540`（`:7924` 是 #1093 加的儲存影響確認，`:11580` 是 #1149 加的排除作業確認），類別刪除與資料集預覽在 `task-config.engine.js:6216`、`:6143`。只有 `task-list` 全部接上 `modal-focus.js`（`task-list.html:897`）。沒接的那些開啟後焦點不進視窗、關閉後不回觸發鈕，Esc 由各頁自己的 `keydown` 處理。
+`admin/user-management`、`admin/role-settings`、`task-management/task-new` 三頁全檔 `modal-focus`／`ModalFocus` 0 次；`task-detail` 八個 modal 在 b2 時只有四個接上；現在全部接上，`LabelSuiteModalFocus.open` 在 `task-detail.html:6855`、`:7936`、`:9812`、`:10481`、`:11653`、`:14192`、`:14556`、`:14610`（`:7936` 是 #1093 加的儲存影響確認，`:11653` 是 #1149 加的排除作業確認），類別刪除與資料集預覽在 `task-config.engine.js:6216`、`:6143`。只有 `task-list` 全部接上 `modal-focus.js`（`task-list.html:897`）。沒接的那些開啟後焦點不進視窗、關閉後不回觸發鈕，Esc 由各頁自己的 `keydown` 處理。
 
 **b3 核對**：`annotation-workspace` 全部接上（見 G-23 的 b3 核對）。
 

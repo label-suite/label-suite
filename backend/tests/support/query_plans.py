@@ -15,6 +15,8 @@ __all__ = [
     "asked_of",
     "read_whole",
     "rows_visited",
+    "run_walked_per_row",
+    "text_sent",
     "visits_of",
     "whole_tables",
 ]
@@ -37,13 +39,41 @@ type Asked = tuple[str, Any]
 """A statement and its values."""
 
 
+_LOOKS_FOR_ROWS = frozenset({"SELECT", "WITH", "UPDATE", "DELETE"})
+_LOOKS_FOR_NONE = frozenset(
+    {"BEGIN", "COMMIT", "PRAGMA", "RELEASE", "ROLLBACK", "SAVEPOINT", "SET", "SHOW"}
+)
+
+
+def _is_looking_for_rows(statement: str) -> bool:
+    """Whether a statement has a plan to look at; adding the rows it spells out has none.
+
+    Raises:
+        AssertionError: It is of a kind nobody has thought of here. It must not vanish: a test
+            would pass on the others.
+    """
+    words = statement.split()
+    if words[0] in _LOOKS_FOR_ROWS:
+        return True
+    adds_rows = words[0] == "INSERT" and "SELECT" not in words
+    if adds_rows or words[0] in _LOOKS_FOR_NONE:
+        return False
+    raise AssertionError(f"a kind of statement whose plan nobody looks at: {statement[:80]}")
+
+
 @contextmanager
 def asked_of(engine: Engine) -> Iterator[list[Asked]]:
-    """Collect every statement that reads or changes rows, with its values."""
+    """Collect every statement that looks for rows, to read or to change them, with its values.
+
+    Raises:
+        AssertionError: At the end, when one was of an unknown kind.
+    """
+    sent: list[Asked] = []
     seen: list[Asked] = []
 
     def record(_conn: Any, _cursor: Any, statement: str, values: Any, *_: Any) -> None:
-        if statement.startswith(("SELECT", "UPDATE")):
+        sent.append((statement, values))
+        if statement.split()[0] in _LOOKS_FOR_ROWS:
             seen.append((statement, values))
 
     event.listen(engine, "before_cursor_execute", record)
@@ -51,6 +81,7 @@ def asked_of(engine: Engine) -> Iterator[list[Asked]]:
         yield seen
     finally:
         event.remove(engine, "before_cursor_execute", record)
+    assert seen == [each for each in sent if _is_looking_for_rows(each[0])]
 
 
 _NAMED = re.compile(rf"\b({'|'.join(sorted(LARGE))}) AS \"?(\w+)")
@@ -108,13 +139,36 @@ def _scanned(plan: dict[str, Any]) -> Iterator[str]:
         yield from _scanned(each)
 
 
-def rows_visited(conn: Connection, asked: Asked) -> float:
-    """Return how many rows of ``LARGE`` PostgreSQL looks at for a ``SELECT``, by running it."""
+def _written(value: Any) -> str:
+    """Return a value of a statement the way ``EXECUTE`` takes it."""
+    if value is None or isinstance(value, bool | int | float):
+        return "NULL" if value is None else str(value)
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def rows_visited(conn: Connection, asked: Asked, *, generic: bool = False) -> float:
+    """Return how many rows of ``LARGE`` PostgreSQL looks at for a statement, by running it.
+
+    Args:
+        conn: A connection like the one that sent it; rolled back.
+        asked: The statement.
+        generic: Whether to run it by the plan PostgreSQL may keep for a prepared statement, which
+            is made without the values. The driver prepares every statement, so either can happen.
+    """
     statement, values = asked
+    explain = "EXPLAIN (ANALYZE, FORMAT JSON)"
     try:
-        found = conn.exec_driver_sql(
-            f"EXPLAIN (ANALYZE, FORMAT JSON) {statement}", values
-        ).scalar_one()
+        if generic:
+            conn.exec_driver_sql("SET LOCAL plan_cache_mode = force_generic_plan")
+            conn.exec_driver_sql(f"PREPARE measured AS {statement}")
+            given = f"({', '.join(map(_written, values))})" if values else ""
+            try:
+                asked_for = f"{explain} EXECUTE measured{given}"
+                found = conn.exec_driver_sql(asked_for).scalar_one()
+            finally:
+                conn.exec_driver_sql("DEALLOCATE measured")
+        else:
+            found = conn.exec_driver_sql(f"{explain} {statement}", values).scalar_one()
     finally:
         conn.rollback()
     plan = json.loads(found) if isinstance(found, str) else found
@@ -129,14 +183,21 @@ def _visited(plan: dict[str, Any]) -> float:
     return here + sum(_visited(each) for each in plan.get("Plans", ()))
 
 
-async def visits_of(engine: AsyncEngine, asked: list[Asked]) -> list[float]:
-    """Return how many rows each ``SELECT`` looks at; SQLite does not count them."""
+async def visits_of(
+    engine: AsyncEngine, asked: list[Asked], *, generic: bool = False
+) -> list[float]:
+    """Return how many rows each statement looks at, in their order; SQLite does not count them.
+
+    ``generic`` is that of ``rows_visited``.
+    """
     if engine.dialect.name == "sqlite":
         return []
+
+    def count(conn: Connection, each: Asked) -> float:
+        return rows_visited(conn, each, generic=generic)
+
     async with engine.connect() as conn:
-        return [
-            await conn.run_sync(rows_visited, each) for each in asked if each[0].startswith("SEL")
-        ]
+        return [await conn.run_sync(count, each) for each in asked]
 
 
 async def read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
@@ -150,3 +211,49 @@ async def read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
         for each in asked:
             found |= await conn.run_sync(whole, each)
     return found
+
+
+_BY_THE_RUN = re.compile(r"\((?:task_)?run_id=\?\)$")
+
+
+def run_walked_per_row(conn: Connection, asked: Asked) -> set[str]:
+    """Return the large tables of which SQLite would go through a whole run for each row.
+
+    It is a search by the run alone that is done again and again: in a correlated subquery, or in
+    a join behind another table. The plan calls that a ``SEARCH``, so ``whole_tables`` does not see
+    it, and SQLite does not count the rows.
+    """
+    statement, values = asked
+    named = {alias: table for table, alias in _NAMED.findall(statement)}
+    try:
+        rows = conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", values).all()
+    finally:
+        conn.rollback()
+    parents = {row[0]: (row[1], str(row[-1])) for row in rows}
+
+    def is_repeated(step: int) -> bool:
+        while step in parents:
+            step, detail = parents[step]
+            if detail.startswith("CORRELATED"):
+                return True
+        return False
+
+    found, begun = set[str](), set[int]()
+    for step, parent, _, detail in rows:
+        words = str(detail).split()
+        if words[0] not in ("SCAN", "SEARCH"):
+            continue
+        is_inner = parent in begun
+        begun.add(parent)
+        by_the_run = _BY_THE_RUN.search(str(detail)) is not None
+        if by_the_run and (is_inner or is_repeated(step)):
+            found.add(named.get(words[1], words[1]))
+    return found & LARGE
+
+
+async def text_sent(engine: AsyncEngine, asked: list[Asked]) -> int:
+    """Return how many bytes of text the database sends for these statements, by asking again."""
+    async with engine.connect() as conn:
+        rows = [(await conn.exec_driver_sql(*each)).all() for each in asked]
+    texts = (value for some in rows for row in some for value in row if isinstance(value, str))
+    return sum(len(value.encode()) for value in texts)

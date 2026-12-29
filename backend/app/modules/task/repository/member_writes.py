@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import CursorResult, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.core.permissions import TaskRole
 from app.modules.task.models import Task, TaskMembership
 from app.modules.task.repository.sections import leads_task
@@ -190,7 +191,7 @@ class TaskMemberWriteRepository:
             .where(
                 TaskMembership.id == membership_id,
                 TaskMembership.task_id == task_id,
-                TaskMembership.membership_status.in_(("active", "disabled")),
+                TaskMembership.membership_status.in_((constant("active"), constant("disabled"))),
             )
             .values(membership_status="removed", updated_at=now)
             .execution_options(synchronize_session=False)

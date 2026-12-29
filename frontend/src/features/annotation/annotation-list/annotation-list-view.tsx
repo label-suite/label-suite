@@ -3,10 +3,18 @@ import { Trans, useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
-import { ANNOTATOR_STATUSES } from "@/lib/annotation-address";
+import { Card } from "@/components/ui/card";
+import {
+  ANNOTATOR_STATUSES,
+  REVIEW_STATES,
+  type AnnotatorStatus,
+  type ReviewState,
+} from "@/lib/annotation-address";
 import { dropListFocus, useRequestListFocus } from "@/lib/list-focus";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
+import { NoActionableReview } from "../no-actionable-review";
+import { OwnAnnotationFirst } from "../own-annotation-first";
 import { AnnotationListCard } from "./annotation-list-card";
 import { AnnotationListHeader, type TrailEnd } from "./annotation-list-header";
 import { AnnotationLoadError } from "./annotation-load-error";
@@ -16,6 +24,7 @@ import { useFocusDestinations } from "./focus-destination";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import { ListStatus } from "./list-status";
 import { RETRY_TITLE_TARGET, TABLE_TARGET } from "./pagination-focus";
+import { useReviewStateWords } from "./review/review-state-word";
 import { TaskInfoCard, TaskInfoCardSkeleton } from "./task-info-card";
 import { TaskPicker } from "./task-picker";
 import type { AnnotationListModel, AnnotationListScreen } from "./use-annotation-list";
@@ -57,14 +66,23 @@ interface FilterRowProps {
   onClear: () => void;
 }
 
-/** The annotator's filter row: the three completion states and the search. */
+/** The filter row: the acting role's three states and the search. */
 function FilterRow({ params, onClear }: FilterRowProps) {
   const { t } = useTranslation("annotationList");
-  const word = useCompletionStatusWord();
+  const completion = useCompletionStatusWord();
+  const review = useReviewStateWords();
+  const isReviewer = params.address.role === "reviewer";
+  const own = isReviewer ? "review.toolbar" : "toolbar";
+  // Only the names of the review states: the notes behind them are the pill's.
+  const statuses = isReviewer
+    ? REVIEW_STATES.map((value) => ({ value, label: review(value).name }))
+    : ANNOTATOR_STATUSES.map((value) => ({ value, label: completion(value) }));
   return (
-    <AnnotationToolbar
-      statuses={ANNOTATOR_STATUSES.map((value) => ({ value, label: word(value) }))}
-      allStatuses={t("toolbar.allStatuses")}
+    <AnnotationToolbar<AnnotatorStatus | ReviewState>
+      statuses={statuses}
+      allStatuses={t(`${own}.allStatuses`)}
+      statusLabel={t(`${own}.statusFilter`)}
+      searchLabel={t(`${own}.search`)}
       status={params.status}
       text={params.text}
       composition={params.composition}
@@ -76,7 +94,41 @@ function FilterRow({ params, onClear }: FilterRowProps) {
   );
 }
 
-/** The screens an annotator's filter row stands on: his task is open, whatever the reads say. */
+/** A notice over a list that has rows (reviewer-list-rows ui-design §元件樹): it does not replace them. */
+function NoticeOverRows({ screen }: { screen: AnnotationListScreen }) {
+  if (screen.kind !== "task" || screen.area.kind !== "rows") return null;
+  if (!screen.noActionable && !screen.isOwnFirst) return null;
+  return (
+    <Card className="py-0 shadow-none">
+      {screen.noActionable ? <NoActionableReview /> : <OwnAnnotationFirst />}
+    </Card>
+  );
+}
+
+/** Props of {@link ListControls}. */
+interface ListControlsProps extends FilterRowProps {
+  /** What the page draws. */
+  screen: AnnotationListScreen;
+}
+
+/** What stands over the list: a notice when there are rows, the filter row, and what is read out. */
+function ListControls({ params, screen, onClear }: ListControlsProps) {
+  const area = screen.kind === "task" ? screen.area : null;
+  // A notice that replaces the empty words is read instead of them.
+  const isReplaced =
+    screen.kind === "task" &&
+    screen.area.kind === "empty" &&
+    (screen.noActionable || screen.isOwnFirst);
+  return (
+    <>
+      <NoticeOverRows screen={screen} />
+      <FilterRow params={params} onClear={onClear} />
+      <ListStatus area={isReplaced ? null : area} view={params.address.view} />
+    </>
+  );
+}
+
+/** The screens the filter row stands on: a task is open, whatever the reads say. */
 const FILTERED_SCREENS: readonly AnnotationListScreen["kind"][] = ["loading", "failed", "task"];
 
 /** The breadcrumb's second level for a screen. */
@@ -161,8 +213,8 @@ function useNoticeWords(screen: AnnotationListModel["screen"]): string | null {
 /**
  * The annotation list under its header (annotation-list-shell ui-design
  * §各畫面): the picker for the entry mark, 「尚未選擇任務」 for an address that
- * names nothing, and for one that names a task: the information card, an
- * annotator's filter row and the list, or why there are none (loading, failure, not found, denied). The
+ * names nothing, and for one that names a task: the information card, the
+ * filter row and the list, or why there are none (loading, failure, not found, denied). The
  * address alone decides which, never anything remembered.
  */
 export function AnnotationListView({ model }: AnnotationListViewProps) {
@@ -182,7 +234,7 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
   });
   useEndFocusRequests(screen);
   const clear = useClearWithFocus(params.clearFilters);
-  const filters = address.role === "annotator" && FILTERED_SCREENS.includes(screen.kind);
+  const filters = FILTERED_SCREENS.includes(screen.kind);
 
   return (
     <>
@@ -204,12 +256,7 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
       ) : null}
       {screen.kind === "loading" ? <TaskInfoCardSkeleton /> : null}
       {screen.kind === "task" ? <TaskInfoCard task={screen.task} address={screen.address} /> : null}
-      {filters ? (
-        <>
-          <FilterRow params={params} onClear={clear} />
-          <ListStatus area={screen.kind === "task" ? screen.area : null} view={address.view} />
-        </>
-      ) : null}
+      {filters ? <ListControls params={params} screen={screen} onClear={clear} /> : null}
       {screen.kind === "loading" ? (
         <AnnotationListCard
           area={{ kind: "skeleton" }}
@@ -235,6 +282,7 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
           <AnnotationListCard
             area={screen.area}
             address={screen.address}
+            outputTypes={screen.task.outputTypes}
             limit={params.page.params.limit}
             noActionable={screen.noActionable}
             isOwnFirst={screen.isOwnFirst}

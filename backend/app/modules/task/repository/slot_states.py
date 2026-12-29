@@ -10,6 +10,7 @@ from typing import Literal
 
 from sqlalchemy import ColumnElement, Select, and_, case
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -33,9 +34,9 @@ def slot_state() -> ColumnElement[str]:
     """Return the slot's ``SlotState``, for a statement that went through ``join_slot_state``."""
     return case(
         (TaskAnnotationExclusion.id.is_not(None), "excluded"),
-        (AnnotationRecord.status == "submitted", "submitted"),
+        (AnnotationRecord.status == constant("submitted"), "submitted"),
         (TaskAnnotationAssignment.assignee_membership_id.is_(None), "unassigned"),
-        (AnnotationRecord.status == "saved", "draft"),
+        (AnnotationRecord.status == constant("saved"), "draft"),
         else_="pending",
     ).label(SLOT_STATE)
 
@@ -60,6 +61,6 @@ def join_slot_state[*Row](statement: Select[*Row]) -> Select[*Row]:
         and_(
             AnnotationRecord.run_id == slot.task_run_id,
             AnnotationRecord.assignment_id == slot.id,
-            AnnotationRecord.status != "abandoned",
+            AnnotationRecord.status != constant("abandoned"),
         ),
     )

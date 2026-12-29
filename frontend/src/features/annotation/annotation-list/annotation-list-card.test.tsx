@@ -71,7 +71,7 @@ function renderCard(
 /** A page of `items`. */
 function rows(
   items: AnnotationItemData[],
-  extra: Partial<Extract<ListArea, { kind: "rows" }>> = {},
+  extra: Partial<Extract<ListArea, { items: AnnotationItemData[] }>> = {},
 ): ListArea {
   return {
     kind: "rows",
@@ -256,11 +256,11 @@ describe("審核員的清單", () => {
     return address;
   };
 
-  it("has no header and no page bar, only 「目前尚無資料。」", () => {
+  it("has its nine headers and no page bar when there is nothing, and says 「目前尚無資料。」", () => {
     renderCard({ kind: "empty", filtered: false }, { address: reviewer() });
 
     expect(screen.getByText("目前尚無資料。")).toBeVisible();
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(9);
     expect(screen.queryByRole("navigation", { name: "分頁" })).toBeNull();
   });
 

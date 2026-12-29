@@ -260,7 +260,7 @@
        that count is an identity with 待審 + 爭議中). Every seeded summary here names its subject and its
        denominator unit (issue singyichen/label-suite#452). reviewer_chen
        is T014's and T015's only can_arbitrate reviewer (FR-060), so
-       reviewAssignmentRoster() reserves them out of every new assignment on
+       shared/review-owners.js reserves them out of every new assignment on
        those two tasks -- entering as chen would hide every pending and
        finalized unit behind the one dispute chen may arbitrate (issue
        singyichen/label-suite#1003). T014 and T015 instead enter as an ordinary reviewer who

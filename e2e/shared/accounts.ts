@@ -65,6 +65,16 @@ export interface NewAccount {
   emailPrefix?: string;
 }
 
+/** Who a new account will be: a random Email and sign-in secret, not stored yet. */
+export function newPerson(options: NewAccount = {}): Omit<TestAccount, "id"> {
+  const tag = randomBytes(6).toString("hex");
+  return {
+    email: `${options.emailPrefix ?? "member-"}${tag}@example.com`,
+    name: options.name ?? "王小明",
+    passphrase: `Aa1${randomBytes(12).toString("base64url")}`,
+  };
+}
+
 /**
  * Creates an active account with a local password and a random Email.
  *
@@ -72,10 +82,7 @@ export interface NewAccount {
  * @returns The account, with its random sign-in secret.
  */
 export function createAccount(options: NewAccount = {}): TestAccount {
-  const tag = randomBytes(6).toString("hex");
-  const email = `${options.emailPrefix ?? "member-"}${tag}@example.com`;
-  const name = options.name ?? "王小明";
-  const passphrase = `Aa1${randomBytes(12).toString("base64url")}`;
+  const { email, name, passphrase } = newPerson(options);
   const answer = runHelper(
     ["add", "--email", email, "--name", name, "--role", options.role ?? "user"],
     `${passphrase}\n`,

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { formatLocalDateTime } from "@/lib/date";
 
 import { HistoryActionPill } from "./history-action-pill";
@@ -8,6 +10,8 @@ export interface LastActivityProps {
   action: string | null;
   /** When it was, an ISO 8601 UTC instant; null together with `action`. */
   at: string | null;
+  /** A third line, for whoever may see more than the two. */
+  children?: ReactNode;
 }
 
 /**
@@ -15,7 +19,7 @@ export interface LastActivityProps {
  * under it, its time to the minute in the device's zone. Without an action the
  * cell is empty: no dash and no zero.
  */
-export function LastActivity({ action, at }: LastActivityProps) {
+export function LastActivity({ action, at, children }: LastActivityProps) {
   if (action === null || at === null) return null;
 
   return (
@@ -27,6 +31,7 @@ export function LastActivity({ action, at }: LastActivityProps) {
       >
         {formatLocalDateTime(at)}
       </span>
+      {children}
     </div>
   );
 }

@@ -2251,9 +2251,9 @@
      behaviour below is unchanged.
      issue singyichen/label-suite#956: this is the FULL, unfiltered unit universe -- do not narrow
      it here. isCurrentUnitAssigned() below feeds this same universe into
-     getAssignedReviewUnits()'s positional round-robin math, and a
-     pre-filtered universe would shift that math and corrupt its answer for
-     everyone. buildUnits() (below) is the one that narrows the reviewer's
+     getAssignedReviewUnits(), and how many units someone holds decides who
+     gets the next one, so a pre-filtered universe would corrupt its answer
+     for everyone. buildUnits() (below) is the one that narrows the reviewer's
      own left column/nav, via filterUnitsToAssigned(). */
   function enumerateReviewUnits() {
     var data = window.LabelSuiteAnnotationWorkspaceData;
@@ -5275,8 +5275,8 @@
      universe from enumerateReviewUnits() -- NOT buildUnits(), which (since
      issue singyichen/label-suite#956) already narrows to the reviewer's own units -- and checks
      membership for just this one unit; no second assignment derivation.
-     Using buildUnits()'s filtered output here would shift the round-robin
-     assignment math and corrupt this answer. By the time this runs, the
+     Using buildUnits()'s filtered output here would leave out what the
+     others hold and corrupt this answer. By the time this runs, the
      ARBITRATION branch above has already caught any disputed unit this
      reviewer may arbitrate, so no separate carve-out is needed here. */
   function isCurrentUnitAssigned() {

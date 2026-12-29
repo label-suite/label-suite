@@ -30,6 +30,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.task.item_summary import CountWords
 from app.modules.task.models import (
     AnnotationRecord,
@@ -273,9 +274,9 @@ class ReviewerSearchRepository:
             .where(
                 AnnotationRecord.run_id == unit.run_id,
                 AnnotationRecord.assignment_id == unit.assignment_id,
-                AnnotationRecord.status == "submitted",
+                AnnotationRecord.status == constant("submitted"),
                 # As in ``review_units``: SQLite needs it to use the index.
-                AnnotationRecord.status != "abandoned",
+                AnnotationRecord.status != constant("abandoned"),
             )
             .correlate(unit)
             .scalar_subquery()

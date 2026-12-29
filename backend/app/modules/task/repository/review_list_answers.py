@@ -17,6 +17,7 @@ from sqlalchemy import ColumnElement, Select, Text, case, cast, exists, func, se
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -121,39 +122,51 @@ class ReviewListAnswerRepository:
         ]
 
     async def submitted_answers(
-        self, run_id: uuid.UUID, slot_ids: Collection[uuid.UUID]
+        self, run_id: uuid.UUID, slot_ids: Collection[uuid.UUID], most_bytes: int | None = None
     ) -> AsyncGenerator[StoredAnswer]:
         """Yield the submitted answers of some slots one by one, in the order they are given.
 
-        Whoever stops early has not got the rest: a statement sends some short answers, or a long
-        one alone when it is its turn. A cursor would not do, because the driver's adapter asks it
-        for 50 rows at a time, which is 250 MiB of the longest answers.
+        A statement sends some short answers, or a long one alone when it is its turn, and there is
+        none any more once ``most_bytes`` were sent: what comes with a statement counts at once,
+        also what is yielded later. So at most one long answer, or one statement of short ones,
+        comes on top. A cursor would not do, because the driver's adapter asks it for 50 rows at a
+        time, which is 250 MiB of the longest answers.
 
         Args:
             run_id: The run.
             slot_ids: The slots, in the order of the list. One that nobody submitted or that was
                 excluded is left out.
+            most_bytes: When to ask for no more, or ``None`` to read them all. The long answers
+                there is no room for are left out then, and so is everything behind the statement
+                that filled it.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
+        sent_bytes = 0
+
+        def is_full() -> bool:
+            return most_bytes is not None and sent_bytes >= most_bytes
+
         for some in batched(slot_ids, _ANSWERS_AT_ONCE):
+            if is_full():
+                return
             sent = await self._short_ones(run_id, some)
+            sent_bytes += sum(answer.size for answer in sent.values() if answer is not None)
             for slot_id in some:
                 if slot_id not in sent:
                     continue
-                text = sent.pop(slot_id)
-                if text is None:
-                    text = await self._session.scalar(
-                        _answers(run_id, [slot_id], _text_of(AnnotationRecord.answer_payload))
-                    )
-                if text is not None:
-                    yield StoredAnswer(slot_id, text)
+                answer = sent.pop(slot_id)
+                if answer is None and not is_full():
+                    answer = await self._long_one(run_id, slot_id)
+                    sent_bytes += answer.size
+                if answer is not None:
+                    yield answer
 
     async def _short_ones(
         self, run_id: uuid.UUID, slot_ids: Collection[uuid.UUID]
-    ) -> dict[uuid.UUID, str | None]:
-        """Return the answers of some slots; one that is long has ``NULL`` in its place."""
+    ) -> dict[uuid.UUID, StoredAnswer | None]:
+        """Return the answers of some slots; ``None`` stands for one that is long."""
         payload = AnnotationRecord.answer_payload
         text = _text_of(payload)
         is_short: ColumnElement[bool] = func.length(text) <= _SHORT
@@ -164,7 +177,21 @@ class ReviewListAnswerRepository:
         found = await self._session.execute(
             _answers(run_id, slot_ids, AnnotationRecord.assignment_id, case((is_short, text)))
         )
-        return {slot_id: answer for slot_id, answer in found}
+        return {
+            slot_id: None if answer is None else StoredAnswer(slot_id, answer)
+            for slot_id, answer in found
+        }
+
+    async def _long_one(self, run_id: uuid.UUID, slot_id: uuid.UUID) -> StoredAnswer:
+        """Return one answer, whatever its size.
+
+        Raises:
+            sqlalchemy.exc.NoResultFound: It is gone, which cannot be within one snapshot.
+        """
+        found = await self._session.scalars(
+            _answers(run_id, [slot_id], _text_of(AnnotationRecord.answer_payload))
+        )
+        return StoredAnswer(slot_id, found.one())
 
 
 def _text_of(payload: InstrumentedAttribute[dict[str, Any]]) -> ColumnElement[str]:
@@ -178,8 +205,8 @@ def _answers(run_id: uuid.UUID, slot_ids: Collection[uuid.UUID], *columns: Any) 
     return select(*columns).where(
         slot_id.in_(slot_ids),
         AnnotationRecord.run_id == run_id,
-        AnnotationRecord.status == "submitted",
+        AnnotationRecord.status == constant("submitted"),
         # As in ``review_units``: SQLite needs it to use the index.
-        AnnotationRecord.status != "abandoned",
+        AnnotationRecord.status != constant("abandoned"),
         ~is_excluded,
     )

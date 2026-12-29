@@ -22,6 +22,7 @@ import {
   taskData,
   taskHandler,
 } from "./annotation-fixtures.test-helper";
+import { unitsPageHandler } from "./review/review-fixtures.test-helper";
 import { renderAnnotationList } from "./render-annotation-list.test-helper";
 
 const DRY = `/annotation/annotation-list?task_id=${TASK_ID}&role=annotator&run_type=dry_run`;
@@ -177,14 +178,18 @@ describe("what the list asks for", () => {
     expect(items.urls()[0]?.searchParams.get("timeZone")).toBe("UTC");
   });
 
-  it("never sends a search that is too long, nor a reviewer's", async () => {
+  it("never sends a search that is too long, nor asks for the annotator's rows as a reviewer", async () => {
     const items = serve();
+    const units = unitsPageHandler({ items: [] });
+    server.use(units);
     renderAnnotationList({ url: `${DRY}&q=${"a".repeat(201)}` });
     await screen.findByText("zh-TW");
     renderAnnotationList({ url: `${DRY.replace("role=annotator", "role=reviewer")}&q=a` });
     await waitFor(() => {
-      expect(items.count()).toBe(2);
+      expect(units.count()).toBe(1);
     });
+    expect(units.urls()[0]?.searchParams.get("search")).toBe("a");
+    expect(items.count()).toBe(1);
     for (const url of items.urls()) {
       expect(url.searchParams.has("search")).toBe(false);
       expect(url.searchParams.has("timeZone")).toBe(false);

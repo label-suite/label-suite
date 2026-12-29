@@ -30,7 +30,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.db import UtcDateTime
+from app.core.db import UtcDateTime, constant
 from app.core.permissions import TASK_ROLES, TaskRole
 from app.modules.task.answer_lock_rules import OtherRole
 from app.modules.task.models import Task, TaskMemberInvitation, TaskMembership
@@ -85,7 +85,7 @@ def active_membership(user_id: uuid.UUID) -> ColumnElement[bool]:
     )
     return and_(
         TaskMembership.user_id == user_id,
-        TaskMembership.membership_status == "active",
+        TaskMembership.membership_status == constant("active"),
         task_is_open,
     )
 
@@ -149,7 +149,10 @@ class TaskMembershipRepository:
             TaskMembership.membership_status.label("status"),
             TaskMembership.created_at.label("joined_at"),
             TaskMembership.last_activity_at.label("last_activity_at"),
-        ).where(TaskMembership.task_id == task_id, TaskMembership.membership_status != "removed")
+        ).where(
+            TaskMembership.task_id == task_id,
+            TaskMembership.membership_status != constant("removed"),
+        )
         invitations = select(
             literal("invitation", String),
             TaskMemberInvitation.id,
@@ -188,7 +191,7 @@ class TaskMembershipRepository:
             .where(
                 TaskMembership.task_id == task_id,
                 TaskMembership.task_role == task_role,
-                TaskMembership.membership_status == "active",
+                TaskMembership.membership_status == constant("active"),
             )
         )
         return count or 0
@@ -257,7 +260,7 @@ class TaskMembershipRepository:
             .where(
                 TaskMembership.task_id == task_id,
                 TaskMembership.task_role == task_role,
-                TaskMembership.membership_status == "active",
+                TaskMembership.membership_status == constant("active"),
             )
             .order_by(TaskMembership.created_at, TaskMembership.id)
         )
@@ -273,7 +276,7 @@ class TaskMembershipRepository:
             select(TaskMembership.user_id).where(
                 TaskMembership.task_id == task_id,
                 TaskMembership.task_role == task_role,
-                TaskMembership.membership_status != "removed",
+                TaskMembership.membership_status != constant("removed"),
             )
         )
         return frozenset(result)
@@ -294,7 +297,7 @@ class TaskMembershipRepository:
             .join(Task, Task.id == TaskMembership.task_id)
             .where(
                 TaskMembership.user_id.in_(list(user_ids)),
-                TaskMembership.membership_status == "active",
+                TaskMembership.membership_status == constant("active"),
                 Task.archived_at.is_(None),
                 Task.status != "completed",
             )
@@ -313,7 +316,7 @@ class TaskMembershipRepository:
             .where(
                 TaskMembership.id == membership_id,
                 TaskMembership.task_id == task_id,
-                TaskMembership.membership_status != "removed",
+                TaskMembership.membership_status != constant("removed"),
             )
             .execution_options(populate_existing=True)
         )

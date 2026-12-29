@@ -21,6 +21,10 @@ export interface AnnotationToolbarProps<Status extends string> {
   statuses: readonly StatusOption<Status>[];
   /** The words of the first option, which takes every status. */
   allStatuses: string;
+  /** What a screen reader calls the filter. */
+  statusLabel: string;
+  /** What a screen reader calls the search box: what it compares with. */
+  searchLabel: string;
   /** The applied status, or null for every status. */
   status: Status | null;
   /** The search box's text as typed. */
@@ -51,7 +55,7 @@ export function AnnotationToolbar<Status extends string>(props: AnnotationToolba
   return (
     <ListToolbar role="search" aria-label={t("toolbar.label")} data-testid="annotation-toolbar">
       <NativeSelect
-        aria-label={t("toolbar.statusFilter")}
+        aria-label={props.statusLabel}
         wrapperClassName="w-full md:w-auto md:min-w-45"
         value={props.status ?? ""}
         onChange={(event) => {
@@ -78,7 +82,7 @@ export function AnnotationToolbar<Status extends string>(props: AnnotationToolba
         {t("empty.clear")}
       </Button>
       <ListToolbarSearch
-        aria-label={t("toolbar.search")}
+        aria-label={props.searchLabel}
         placeholder={t("toolbar.searchPlaceholder")}
         maxLength={SEARCH_MAX_LENGTH}
         value={props.text}

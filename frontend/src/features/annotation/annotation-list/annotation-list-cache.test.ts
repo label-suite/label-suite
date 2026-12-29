@@ -7,11 +7,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   getGetAnnotationTaskQueryKey,
+  getGetReviewItemQueryKey,
   getListAnnotationItemsQueryKey,
   getListAnnotationTasksQueryKey,
+  getListReviewUnitsQueryKey,
 } from "@/api/generated/label-suite";
 
-import { releaseAnnotationListCaches } from "./annotation-list-cache";
+import { dropAnnotationListReads, releaseAnnotationListCaches } from "./annotation-list-cache";
 
 const A = "5c1a9c34-2f7d-4e0b-8a6d-1b3f5d7e9a01";
 const B = "9e8d7c6b-5a49-4382-9170-6f5e4d3c2b1a";
@@ -50,6 +52,57 @@ function held(client: QueryClient): string[] {
     .filter((key): key is string => typeof key === "string")
     .map((key) => key.replace("/api/v1", ""));
 }
+
+describe("a reviewer's list", () => {
+  /** A list of A, one of its items, and the same of B. */
+  function reviewed(): QueryClient {
+    const client = new QueryClient();
+    const dry = { runType: "dry_run" } as const;
+    for (const task of [A, B]) {
+      client.setQueryData(getListReviewUnitsQueryKey(task, "reviewer", { ...dry, limit: 20 }), 1);
+      client.setQueryData(
+        [...getGetReviewItemQueryKey(task, "reviewer", "item-1", dry), { language: "zh-TW" }],
+        1,
+      );
+    }
+    // The workspace has its own rules for its own reads.
+    client.setQueryData([`/api/v1/tasks/${B}/acting-roles/reviewer/review-workspace-units`], 1);
+    return client;
+  }
+
+  it("holds the rows and the answers read later for the tab that shows them, and no other", () => {
+    const client = reviewed();
+
+    releaseAnnotationListCaches(client, [`${LIST}?task_id=${A}&role=reviewer&run_type=dry_run`]);
+
+    expect(held(client)).toEqual([
+      `/tasks/${A}/acting-roles/reviewer/review-units`,
+      `/tasks/${A}/acting-roles/reviewer/review-items/item-1`,
+      `/tasks/${B}/acting-roles/reviewer/review-workspace-units`,
+    ]);
+  });
+
+  it.each(["official_run", "dry_run"])(
+    "lets go of them for another role or stage (%s)",
+    (stage) => {
+      const client = reviewed();
+      const role = stage === "dry_run" ? "annotator" : "reviewer";
+
+      releaseAnnotationListCaches(client, [`${LIST}?task_id=${A}&role=${role}&run_type=${stage}`]);
+
+      expect(held(client)).toEqual([`/tasks/${B}/acting-roles/reviewer/review-workspace-units`]);
+    },
+  );
+
+  it("forgets the rows of the task whose answer the reader has just submitted", () => {
+    const client = reviewed();
+
+    dropAnnotationListReads(client, A);
+
+    expect(held(client).filter((url) => url.includes(A))).toEqual([]);
+    expect(held(client).filter((url) => url.includes(B))).toHaveLength(3);
+  });
+});
 
 describe("releaseAnnotationListCaches", () => {
   it("keeps every page of the task a tab holds and drops the other task's reads", () => {

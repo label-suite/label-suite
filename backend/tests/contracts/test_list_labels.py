@@ -43,13 +43,14 @@ def test_the_page_and_the_search_use_the_same_words(
 def test_a_reviewer_searches_for_what_his_page_shows(locale: str) -> None:
     """The state with its note, and an annotator with his code (change reviewer-list-rows D8)."""
     page = _messages(locale, "annotationWorkspace.json")["review"]
-    names = unit_state_names(locale)
+    notes = _messages(locale, "annotationList.json")["review"]["notes"]
 
-    assert {state: name.split(" · ")[0] for state, name in names.items()} == {
-        state: name for state, name in page["state"].items() if state != "none"
+    # The pill is the workspace's name of the state with the list's own note behind a dot.
+    assert dict(unit_state_names(locale)) == {
+        state: " · ".join([page["state"][state], *([notes[state]] if state in notes else [])])
+        for state in ("pending", "disputed", "finalized")
     }
-    assert names["finalized"] == page["pill"]["finalized"]
-    assert names["pending"] == page["pill"]["pending"]
+    assert set(notes) == {"disputed", "finalized"}
     for name in ("王小明", None):
         shown = page["nameWithCode"].replace("{{name}}", name or page["deleted"])
         assert annotator_words(name, "K7QX3M", locale, with_code=True) == shown.replace(

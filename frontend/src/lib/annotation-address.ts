@@ -36,9 +36,12 @@ export type ListNotice = "no_actionable_review" | "own_annotation_first";
 /** The annotator's three completion states, the only ones the backend takes. */
 export type AnnotatorStatus = "submitted" | "saved" | "pending";
 
+/** The three states of a review unit, the only ones a reviewer's list is filtered by. */
+export type ReviewState = "pending" | "disputed" | "finalized";
+
 /** The four view states of the list; defaults are not written to the URL. */
 export interface ListView extends PageParams {
-  /** The completion state filter as written in the URL, or none. */
+  /** The acting role's status filter, or none: a completion state or a review state. */
   status: string | null;
   /** The search text, trimmed; empty for none. */
   q: string;
@@ -74,6 +77,8 @@ const ROLES: readonly AnnotationRole[] = ["annotator", "reviewer"];
 const RUN_TYPES: readonly AnnotationRunType[] = ["dry_run", "official_run"];
 /** The annotator's completion states, in the order the filter lists them. */
 export const ANNOTATOR_STATUSES: readonly AnnotatorStatus[] = ["submitted", "saved", "pending"];
+/** The states of a review unit, in the order the filter lists them. */
+export const REVIEW_STATES: readonly ReviewState[] = ["pending", "disputed", "finalized"];
 /** The longest search, in characters (Unicode code points), without the blanks around it. */
 export const SEARCH_MAX_LENGTH = 200;
 const NOTICES: readonly ListNotice[] = ["no_actionable_review", "own_annotation_first"];
@@ -93,12 +98,10 @@ function nonEmpty(value: string | null): string | null {
   return value === null || value === "" ? null : value;
 }
 
-/** The status the list may keep: the annotator's three, and whatever a reviewer wrote. */
+/** The status the list may keep: one of the acting role's own three. */
 function readStatus(value: string | null, role: AnnotationRole): string | null {
-  const status = nonEmpty(value);
-  if (status === null) return null;
-  if (role === "reviewer") return status;
-  return ANNOTATOR_STATUSES.find((known) => known === status) ?? null;
+  const known: readonly string[] = role === "reviewer" ? REVIEW_STATES : ANNOTATOR_STATUSES;
+  return known.find((status) => status === value) ?? null;
 }
 
 /** The search, trimmed; one that is too long counts as none (spec 04-01-S224). */
@@ -254,9 +257,8 @@ export function tidyListSearch(search: URLSearchParams): URLSearchParams {
 }
 
 /**
- * The completion state to send for reading, or none. Only the annotator's
- * three values are sent; a reviewer's value stays in the URL and is never sent
- * (#776 knows the reviewer's states).
+ * The completion state to send for reading, or none. Only an annotator's list
+ * has one; a reviewer's is {@link reviewStateFilter}.
  *
  * @param address What the URL says.
  */
@@ -265,6 +267,19 @@ export function annotatorStatusFilter(
 ): AnnotatorStatus | undefined {
   if (address.role !== "annotator") return undefined;
   return ANNOTATOR_STATUSES.find((status) => status === address.view.status);
+}
+
+/**
+ * The state of a review unit to send for reading, or none. Only a reviewer's
+ * list has one.
+ *
+ * @param address What the URL says.
+ */
+export function reviewStateFilter(
+  address: Pick<ListAddress, "role" | "view">,
+): ReviewState | undefined {
+  if (address.role !== "reviewer") return undefined;
+  return REVIEW_STATES.find((state) => state === address.view.status);
 }
 
 /** The parameters every link carries, after the task and the optional item. */

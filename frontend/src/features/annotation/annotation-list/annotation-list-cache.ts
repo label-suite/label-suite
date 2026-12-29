@@ -10,9 +10,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import { readListAddress } from "@/lib/annotation-address";
 import { ANNOTATION_LIST_PATH } from "@/lib/route-paths";
 
-/** The paths of the three reads. */
+/** The paths of the reads. */
 const PICKER_PATH = "/api/v1/annotation-tasks";
-const TASK_READ = /\/api\/v1\/tasks\/([^/]+)\/acting-roles\/([^/]+)\/annotation-(?:task|items)$/;
+const TASK_READ =
+  /\/api\/v1\/tasks\/([^/]+)\/acting-roles\/([^/]+)\/(?:annotation-(?:task|items)|review-units|review-items\/[^/]+)$/;
 
 /** What a task read is held by: the task, the role and the stage. */
 function identity(taskId: string, role: string, runType: string): string {

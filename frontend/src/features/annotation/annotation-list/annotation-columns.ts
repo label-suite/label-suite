@@ -27,3 +27,31 @@ export const TABLE_MIN_WIDTH = "min-w-250";
  * own line), and on a phone it starts at the top, so no short cell sinks beside a long summary.
  */
 export const CELL = "border-b border-muted group-last:border-b-0 max-md:align-top";
+
+/** One column of a table: its key, the key of its head's words and its classes. */
+export interface TableColumn {
+  /** The column. */
+  key: string;
+  /** The key of its head in `annotationList`. */
+  head: string;
+  /** The width, and the padding when it is not the table's own. */
+  className: string;
+}
+
+/** The columns one role's list has. */
+export interface TableLayout {
+  /** The columns, in their order. */
+  columns: readonly TableColumn[];
+  /** The class of the table's least width. */
+  minWidth: string;
+}
+
+/** The annotator's six columns. */
+export const ANNOTATOR_LAYOUT: TableLayout = {
+  columns: COLUMNS.map((key) => ({
+    key,
+    head: `table.columns.${key}`,
+    className: COLUMN_WIDTHS[key],
+  })),
+  minWidth: TABLE_MIN_WIDTH,
+};
