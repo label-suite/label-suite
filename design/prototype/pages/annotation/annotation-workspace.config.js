@@ -236,15 +236,17 @@
       reviewOriginalAnswerLabel: '標記員原答案：',
       reviewCorrectedAnswerLabel: '審核員修正後答案：',
       toastReviewDecisionResetOnEdit: '直接修正的值已變更，對應的審核決策已重置，請重新確認後再送出',
-      annotatorFinalizedNotice: '此標記結果已定稿，無法再修改或送出',
       annotatorFinalizedNoticeTitle: '此標記結果已定稿',
-      annotatorFinalizedNoticeDesc: '作答內容已鎖定，無法再修改或送出。如需異動請聯絡審核員。',
+      annotatorFinalizedNoticeDesc: '作答內容已鎖定，無法再修改或送出。如有問題請聯絡專案負責人。',
       annotatorFinalizedToast: '此標記結果已定稿，無法再修改或送出',
       wsAutosaveFinalized: '已定稿，不再自動儲存',
       annotatorUnderReviewNoticeTitle: '此標記已進入審核',
       annotatorUnderReviewNoticeDesc: '審核員已開始處理這筆作答，內容已鎖定，無法再修改或送出。',
       annotatorUnderReviewToast: '此標記已進入審核，無法再修改或送出',
       wsAutosaveUnderReview: '審核中，不再自動儲存',
+      annotatorLockNotStored: '{refused}。剛才的內容沒有存入。',
+      wsRoundClosed: '這一回合已經結束，不能再修改或送出。',
+      wsAnswerChosen: '已選取',
       wsExceptionSampleGroupAria: '樣本 {sample}，{n} 項待處置例外',
       wsExceptionSampleGroupCount: '{n} 項例外',
       wsExceptionQueueItemAria: '標記員 {annotator}，{output}，{status}',
@@ -472,15 +474,17 @@
       reviewOriginalAnswerLabel: "Annotator's original answer: ",
       reviewCorrectedAnswerLabel: "Reviewer's corrected answer: ",
       toastReviewDecisionResetOnEdit: 'The direct correction changed, so the matching review decision was reset -- please re-confirm before submitting',
-      annotatorFinalizedNotice: 'This annotation is finalized and can no longer be edited or submitted.',
       annotatorFinalizedNoticeTitle: 'This annotation is finalized',
-      annotatorFinalizedNoticeDesc: 'Answers are locked and can no longer be edited or submitted. Contact a reviewer if a change is needed.',
+      annotatorFinalizedNoticeDesc: 'Answers are locked and can no longer be edited or submitted. Contact the project leader if you have a question.',
       annotatorFinalizedToast: 'This annotation is finalized and can no longer be edited or submitted.',
       wsAutosaveFinalized: 'Finalized — autosave stopped.',
-      annotatorUnderReviewNoticeTitle: 'This annotation is under review.',
+      annotatorUnderReviewNoticeTitle: 'This annotation is under review',
       annotatorUnderReviewNoticeDesc: 'A reviewer has started working on this answer. The content is locked and can no longer be edited or submitted.',
       annotatorUnderReviewToast: 'This annotation is under review and can no longer be edited or submitted.',
       wsAutosaveUnderReview: 'Under review — autosave stopped.',
+      annotatorLockNotStored: '{refused} Your latest input was not saved.',
+      wsRoundClosed: 'This round has ended. You can no longer change or submit this item.',
+      wsAnswerChosen: 'Selected',
     },
   };
   if (window.TASK_CONFIG_I18N) {
@@ -2076,22 +2080,80 @@
     nav.appendChild(sep);
   }
 
-  /* FR-101 (issue singyichen/label-suite#908): reused by both the lock banner/control-disable
-     render below and renderAutosaveStatus()'s locked branch, so the two
-     never risk drifting apart from re-deriving the same four-argument call
-     independently. Delegates to data.js getAnnotatorLockReason() (issue
-     singyichen/label-suite#1330): 'finalized' (official_run terminal lock) or 'under_review'
-     (V1 source-integrity lock, dry_run included), else null. */
-  function getCurrentSampleLockReason() {
-    return window.LabelSuiteAnnotationWorkspaceData.getAnnotatorLockReason(
+  /* 打開這一筆時讀到的原因，先後照規格 04-02 §作答被鎖住的兩種情況 第 3、14 條：'finalized'（已定稿，只有正式標記）、
+     'round_closed'（這一回合已經結束）、'under_review'（審核中），沒有是 null。
+     開著的時候才被鎖住的不會自己知道：按儲存、送出或切回頁籤時才重讀（第 17 條，refreshLock()）。 */
+  var openedLockReason = null;
+  function readLockReason() {
+    if (currentRole !== 'annotator') return null;
+    var reason = window.LabelSuiteAnnotationWorkspaceData.getAnnotatorLockReason(
       currentProfile.id, currentRunType, currentSampleId, currentIdentity
     );
+    /* PROTOTYPE-ONLY（sim_state=round_closed）：示範任務沒有「回合已經結束、還沒開始下一回合」的狀態。 */
+    return currentProfile.roundClosed && reason !== 'finalized' ? 'round_closed' : reason;
   }
+  function getCurrentSampleLockReason() { return openedLockReason; }
+  /* 兩種鎖有鎖定提示；回合已經結束只有操作列上方那一行。 */
   function isCurrentSampleAnnotatorLocked() {
-    return getCurrentSampleLockReason() !== null;
+    return openedLockReason === 'finalized' || openedLockReason === 'under_review';
   }
 
-  /* Unlike setPreviewControlsLocked() below, this function's two callers
+  /* 按快捷鍵或沒有寫入時的通知，色調同鎖定提示（第 2 條）；沒存的內容被清掉時多接一句（第 17 條）。 */
+  function showLockToast(lostInput) {
+    var isReview = openedLockReason === 'under_review';
+    var key = isReview ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast';
+    showToast(function () { return lostInput ? t('annotatorLockNotStored').replace('{refused}', t(key)) : t(key); }, isReview ? 'warning' : 'info');
+  }
+
+  /* 開啟之後有沒有改過這一筆。只比答案、「無法判定」與它的理由；選單開著、搜尋的字、圈選到一半的範圍都不算作答。 */
+  var openedAnswer = '';
+  var unsavedSamples = {};
+  function answerText() {
+    var payload = collectAnswerPayload();
+    return JSON.stringify(state.selectedOutputTypes.map(function (outKey) {
+      return [
+        window.LabelSuiteAnnotationWorkspaceData.convertSubmissionAnswer(outKey, payload),
+        !!payload.previewBypass[outKey],
+        payload.bypassReasons[outKey] || '',
+      ];
+    }));
+  }
+  function hasUnsavedAnswer() {
+    return unsavedSamples[unitKey(currentSampleId)] === true || answerText() !== openedAnswer;
+  }
+  function forgetUnsavedAnswer() {
+    delete unsavedSamples[unitKey(currentSampleId)];
+    openedAnswer = answerText();
+  }
+
+  /* 重讀鎖定的原因；剛剛才被鎖住時換成只能看的樣子並回傳 true，按下的動作就不再寫入（第 17 條）。 */
+  function refreshLock(isSubmit) {
+    var reason = readLockReason();
+    if (currentRole !== 'annotator' || reason === openedLockReason) return false;
+    var isEdited = hasUnsavedAnswer();
+    openedLockReason = reason;
+    if (reason === null) return false;
+    /* 回合已經結束：沒存的內容還看得到，不清掉、不跳通知（第 14 條）。 */
+    if (reason !== 'round_closed') {
+      if (!isEdited && isSubmit) {
+        clearUnsaved();
+        goToNextUnit();
+        return true;
+      }
+      delete sampleAnswers[unitKey(currentSampleId)];
+      restoreSample(currentSampleId);
+      delete unsavedSamples[unitKey(currentSampleId)];
+      clearUnsaved();
+    }
+    renderWorkspace();
+    if (reason !== 'round_closed') {
+      openedAnswer = answerText();
+      if (isEdited) showLockToast(true);
+    }
+    return true;
+  }
+
+  /* This function's two callers
      (wsSaveBtn, wsSubmitBtn) are static page-level elements this lock is the
      SOLE owner of `disabled` for -- confirmed by inspecting every other
      write site in this file: neither button has any other persistent
@@ -2112,26 +2174,10 @@
     else el.removeAttribute('aria-disabled');
   }
 
-  /* Generic, engine-agnostic per FR-101/Generalization-First: no per-output-
-     type branching, just every native control inside the engine-rendered
-     preview subtree. Same additive-only contract as setControlLocked()
-     above -- see its comment. */
-  function setPreviewControlsLocked(locked) {
-    var preview = document.getElementById('annotationPreview');
-    if (!preview) return;
-    preview.querySelectorAll('button, input, select, textarea').forEach(function (control) {
-      if (locked) {
-        control.disabled = true;
-        control.setAttribute('aria-disabled', 'true');
-      } else {
-        control.removeAttribute('aria-disabled');
-      }
-    });
-  }
-
   /* Lucide `lock` (ADR-030); static markup, no user data interpolated. */
   var LOCK_SVG = '<svg class="ws-lock-icon" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
 
+  var LOCK_NOTICE_ID = 'wsLockNotice';
   function renderAnnotatorFinalizedLock() {
     var scroll = document.getElementById('contentScroll');
     var preview = document.getElementById('annotationPreview');
@@ -2139,12 +2185,12 @@
     if (existingNotice) existingNotice.remove();
 
     var lockReason = getCurrentSampleLockReason();
-    var locked = lockReason !== null;
-    if (locked && scroll && preview) {
+    if (isCurrentSampleAnnotatorLocked() && scroll && preview) {
       var noticeKey = lockReason === 'under_review' ? 'annotatorUnderReviewNotice' : 'annotatorFinalizedNotice';
       var notice = document.createElement('div');
       notice.setAttribute('data-testid', 'ws-annotator-finalized-notice');
       notice.setAttribute('data-lock-reason', lockReason);
+      notice.id = LOCK_NOTICE_ID;
       notice.className = 'content-card ws-finalized-notice';
       notice.innerHTML = LOCK_SVG.replace(/\{size\}/g, '18')
         + '<div><div class="ws-finalized-notice-title"></div>'
@@ -2154,9 +2200,9 @@
       scroll.insertBefore(notice, preview);
     }
 
-    setControlLocked('wsSaveBtn', locked);
-    setControlLocked('wsSubmitBtn', locked);
-    setPreviewControlsLocked(locked);
+    setControlLocked('wsSaveBtn', lockReason !== null);
+    setControlLocked('wsSubmitBtn', lockReason !== null);
+    window.LabelSuiteWorkspaceReadOnly.set(preview, lockReason !== null, t('wsAnswerChosen'));
   }
 
   /* 任務設定讀到了，但沒有輸出類型，或某一種必填的清單是空的（標籤、實體類型、維度）。 */
@@ -2449,17 +2495,20 @@
      persists through persistReviewDraft() instead. */
   var currentSampleDirty = false;
   /* 已經送出、還可以改的那一筆：操作列上方寫明再按一次「送出標記」就是修改（#1442）；兩顆按鈕也用這一行說明。
-     「儲存草稿」停用（§儲存草稿與提交 第 8 條）。作答被鎖住時另有鎖定的說明，不寫這一行。 */
+     「儲存草稿」停用（§儲存草稿與提交 第 8 條）。回合已經結束時這一行寫不能再改，兩顆都停用（§作答被鎖住的兩種情況
+     第 14 條）。作答被鎖住時另有鎖定的說明，不寫這一行，兩顆按鈕用鎖定提示說明。 */
   function renderSubmittedNote() {
-    var shown = currentRole === 'annotator' && !isCurrentSampleAnnotatorLocked() &&
-      window.LabelSuiteAnnotationWorkspaceData.isSampleSubmitted(currentProfile.id, currentRole, currentRunType, currentSampleId, currentIdentity);
+    var isClosed = getCurrentSampleLockReason() === 'round_closed';
+    var isLocked = isCurrentSampleAnnotatorLocked();
+    var shown = isClosed || (currentRole === 'annotator' && !isLocked &&
+      window.LabelSuiteAnnotationWorkspaceData.isSampleSubmitted(currentProfile.id, currentRole, currentRunType, currentSampleId, currentIdentity));
     var note = document.getElementById('wsActionNote');
-    note.textContent = shown ? t('wsAlreadySubmitted') : '';
+    note.textContent = shown ? t(isClosed ? 'wsRoundClosed' : 'wsAlreadySubmitted') : '';
     note.classList.toggle('hidden', !shown);
     document.getElementById('wsActionBar').classList.toggle('has-note', shown);
-    if (currentRole === 'annotator') setControlLocked('wsSaveBtn', shown || isCurrentSampleAnnotatorLocked());
+    if (currentRole === 'annotator') setControlLocked('wsSaveBtn', shown || isLocked);
     ['wsSaveBtn', 'wsSubmitBtn'].forEach(function (id) {
-      if (shown) document.getElementById(id).setAttribute('aria-describedby', note.id);
+      if (shown || isLocked) document.getElementById(id).setAttribute('aria-describedby', shown ? note.id : LOCK_NOTICE_ID);
       else document.getElementById(id).removeAttribute('aria-describedby');
     });
   }
@@ -2522,15 +2571,16 @@
   var hasUnsavedChanges = false;
   function markUnsaved(event) {
     /* 換筆與收合說明不是作答。 */
-    if (event.target.closest('.sample-nav')) return;
+    if (event.target.closest('.sample-nav') || window.LabelSuiteWorkspaceReadOnly.isOn()) return;
     hasUnsavedChanges = true;
     /* issue singyichen/label-suite#470: the visible indicator must flip to DIRTY on the same
        interaction that arms the navigation guard, not lag behind it. */
     currentSampleDirty = true;
     renderAutosaveStatus();
   }
+  /* 這一筆沒有未儲存的了；別筆還留著沒存的，離開時照樣要問。 */
   function clearUnsaved() {
-    hasUnsavedChanges = false;
+    hasUnsavedChanges = Object.keys(unsavedSamples).length > 0;
     currentSampleDirty = false;
   }
   var workColumn = document.querySelector('.col-content');
@@ -2962,7 +3012,10 @@
   function bindLeadTimerSignals() {
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') pauseLeadTimer();
-      else resumeLeadTimer();
+      else {
+        resumeLeadTimer();
+        refreshLock(false);
+      }
     });
     window.addEventListener('blur', pauseLeadTimer);
     window.addEventListener('focus', resumeLeadTimer);
@@ -2983,8 +3036,18 @@
     if (!record) return;
     var recordIdx = currentProfile.datasetRecords.indexOf(record);
     captureReviewEdit();
+    if (currentRole === 'annotator' && currentSampleId && openedAnswer && !isCurrentSampleAnnotatorLocked() && hasUnsavedAnswer()) {
+      unsavedSamples[unitKey(currentSampleId)] = true;
+    }
     snapshotCurrentSample();
     currentSampleId = window.LabelSuiteAnnotationWorkspaceData.getRecordId(record, recordIdx);
+    /* 鎖住的那一筆只看得到先前送出的；離開之後才被鎖住的，沒存的內容清掉（第 17 條）。 */
+    openedLockReason = readLockReason();
+    var lostInput = isCurrentSampleAnnotatorLocked() && unsavedSamples[unitKey(currentSampleId)] === true;
+    if (isCurrentSampleAnnotatorLocked()) {
+      delete sampleAnswers[unitKey(currentSampleId)];
+      delete unsavedSamples[unitKey(currentSampleId)];
+    }
     /* FR-088: the timer is per sample -- moving to the next sample starts a
        fresh measurement rather than carrying the previous one forward. */
     startLeadTimer();
@@ -3028,6 +3091,11 @@
     restoreSample(currentSampleId);
     syncUrlToUnit();
     renderWorkspace();
+    if (currentRole === 'annotator') openedAnswer = answerText();
+    if (lostInput) {
+      hasUnsavedChanges = Object.keys(unsavedSamples).length > 0;
+      showLockToast(true);
+    }
     /* 新的一筆從頭看；左欄捲到看得見目前那一列。 */
     document.getElementById('contentScroll').scrollTop = 0;
     var activeRow = document.querySelector('.sample-item.active');
@@ -3693,7 +3761,7 @@
     /* issue singyichen/label-suite#1247: a click that reaches this handler while the lock owns the
        button (aria-disabled) stays silent; only the shortcut explains it. */
     if (isButtonLockDisabled('wsSaveBtn')) return;
-    if (hasNewerStoredVersion()) return;
+    if (refreshLock(false) || hasNewerStoredVersion()) return;
     var saved = window.LabelSuiteAnnotationWorkspaceData.markSampleSaved(
       currentProfile.id,
       currentRole,
@@ -3703,10 +3771,8 @@
       buildHistorySummary(),
       currentIdentity
     );
-    if (saved === false) {
-      showToast(t(getCurrentSampleLockReason() === 'under_review' ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast'), 'warning');
-      return;
-    }
+    if (saved === false) return;
+    forgetUnsavedAnswer();
     loadedVersion = storedVersion();
     clearUnsaved();
     renderAutosaveStatus();
@@ -3740,7 +3806,7 @@
     /* issue singyichen/label-suite#1247: a click that reaches this handler while the lock owns the
        button (aria-disabled) stays silent; only the shortcut explains it. */
     if (isButtonLockDisabled('wsSubmitBtn')) return;
-    if (hasNewerStoredVersion()) return;
+    if (refreshLock(true) || hasNewerStoredVersion()) return;
     /* 標記員自己補不了的問題（任務設定不完整、項目對缺一邊）：原因已經寫在作業區，帶他過去。 */
     var blocker = document.querySelector('[data-testid="ws-task-incomplete"], [data-testid="ws-pair-missing"]');
     if (blocker) {
@@ -3820,11 +3886,11 @@
     }
     var submitted = window.LabelSuiteAnnotationWorkspaceData.markSampleSubmitted(currentProfile.id, currentRole, currentRunType, currentSampleId, collectAnswerPayload(), buildHistorySummary(), currentIdentity);
     if (submitted === false) {
-      showToast(t(getCurrentSampleLockReason() === 'under_review' ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast'), 'warning');
       state.submitBusy = false;
       if (submitBtnEl) submitBtnEl.disabled = false;
       return;
     }
+    forgetUnsavedAnswer();
     clearUnsaved();
     /* task-detail.html's dry-run status sync (waiting_iaa_confirmation once
        every sample is submitted) reads this key -- see
@@ -3854,6 +3920,10 @@
        buildListReturnUrl() is the single writer FR-081's breadcrumb already
        goes through, so the all-done return lands on the same filtered list
        page the annotator came from rather than an unfiltered page 1. */
+    goToNextUnit();
+  }
+
+  function goToNextUnit() {
     var nextUnit = findNextPendingUnit(buildUnits());
     if (nextUnit) {
       selectSample(nextUnit.recordId);
@@ -4600,7 +4670,7 @@
       /* issue singyichen/label-suite#1247: direct clicks on a greyed-out button stay silent, so the
          shortcut is the one path that explains the lock. */
       if (btn && btn.disabled && (id === 'wsSaveBtn' || id === 'wsSubmitBtn') && isCurrentSampleAnnotatorLocked()) {
-        showToast(t(getCurrentSampleLockReason() === 'under_review' ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast'), 'warning');
+        showLockToast(false);
         return;
       }
       if (btn && !btn.disabled && !btn.classList.contains('hidden')) btn.click();
@@ -8386,7 +8456,7 @@
 
     seedEngineState(currentProfile);
     selectSample(sampleId);
-    if (currentProfile.afterLoad) currentProfile.afterLoad(currentSampleId);
+    if (currentProfile.afterLoad && currentProfile.afterLoad(currentSampleId, collectAnswerPayload()) === true) selectSample(sampleId);
     renderGuidelinePanel();
     setupGuidelineImageModal();
     setupGuidelinePdfModal();
