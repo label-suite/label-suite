@@ -254,8 +254,7 @@
     },
     "reason": {
       "label": "Reason (optional)",
-      "placeholder": "Explain the reason",
-      "visible": "After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers."
+      "placeholder": "Explain the reason"
     },
     "notice": {
       "reset": "The direct correction changed, so the matching review decision was reset — please re-confirm before submitting",
@@ -325,7 +324,6 @@
       "closed": ")",
       "value": "Corrected value: ",
       "reason": "Reason (optional):",
-      "noReason": "No reason given",
       "change": "Edit my decision",
       "cancel": "Cancel, keep original decision"
     }

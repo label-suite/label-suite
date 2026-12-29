@@ -120,7 +120,7 @@ export function SubmittedReviewCard(props: SubmittedReviewCardProps) {
               className="min-w-0 [overflow-wrap:anywhere] whitespace-pre-line"
             >
               {t("review.result.named", { name: output.name })}
-              {reason === "" ? t("review.own.noReason") : reason}
+              {reason === "" ? t("ruling.noReason", { ns: "common" }) : reason}
             </p>
           ))}
         </ResultRows>

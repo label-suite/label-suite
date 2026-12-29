@@ -123,6 +123,9 @@ export const traceIdSample = "3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab";
 /** The longest trace id the screen accepts: 64 letters and digits, no hyphen to break at. */
 export const traceIdLongSample = "0123456789abcdef".repeat(4);
 
+/** The samples of what a ruling is made with: an item, what it says, and what it came to. */
+export const rulingSampleValues = ["open", "misfit", "audience", "leaving", "ruled"] as const;
+
 export type ButtonState = (typeof buttonStateValues)[number];
 export type InputState = (typeof inputStateValues)[number];
 export type TextareaSample = (typeof textareaSampleValues)[number];
@@ -139,6 +142,7 @@ export type EmptySample = (typeof emptySampleValues)[number];
 export type ProgressSample = (typeof progressSampleValues)[number];
 export type BlockedSample = (typeof blockedSampleValues)[number];
 export type TraceIdSample = (typeof traceIdSampleValues)[number];
+export type RulingSample = (typeof rulingSampleValues)[number];
 export type BreadcrumbSample = (typeof breadcrumbSampleValues)[number];
 export type ContentTabsSample = (typeof contentTabsSampleValues)[number];
 export type ListToolbarSample = (typeof listToolbarSampleValues)[number];
@@ -359,6 +363,7 @@ export const gallerySections = [
   "data-table",
   "sort-head",
   "pagination",
+  "ruling",
   "blocked",
   "trace-id",
   "tokens",
