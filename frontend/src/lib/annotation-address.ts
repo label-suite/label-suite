@@ -323,6 +323,45 @@ export function workspaceHref(address: TaskAddress, datasetItemId: string): stri
   return withQuery(ANNOTATION_WORKSPACE_PATH, contextParams(address, datasetItemId));
 }
 
+/** What `getNextReviewUnit` answers, as far as an address needs it. */
+export interface QuickEntry {
+  /** The reviewer's own membership of the task. */
+  reviewerId: string;
+  /** What he can review now. */
+  actionable: {
+    /** Items wait that he has to annotate himself first. */
+    hasBlocked: boolean;
+    /** The unit to go on with; none when there is nothing to review. */
+    next: {
+      /** The item's platform id. */
+      datasetItemId: string;
+      /** The membership of the annotator whose work it is. */
+      annotatorId: string;
+    } | null;
+  };
+}
+
+/**
+ * Where 「快速審核」 leads: the unit to go on with in the workspace, or the task's
+ * list saying why there is none. The list and the dashboard (#736) both use it.
+ *
+ * @param address The task, stage, identities and the four view states.
+ * @param entry What the platform found when the button was pressed.
+ */
+export function reviewEntryHref(address: TaskAddress, entry: QuickEntry): string {
+  const { next, hasBlocked } = entry.actionable;
+  if (next === null) {
+    return noticeHref(address, hasBlocked ? "own_annotation_first" : "no_actionable_review");
+  }
+  const { annotatorId, datasetItemId } = next;
+  return workspaceHref({ ...address, annotatorId, reviewerId: entry.reviewerId }, datasetItemId);
+}
+
+/** The list's URL for a reviewer's task, saying `notice`. */
+function noticeHref(address: TaskAddress, notice: ListNotice): string {
+  return `${listHref(address)}&${new URLSearchParams({ notice }).toString()}`;
+}
+
 /**
  * A workspace URL's query with the role and the stage written in full. Nothing
  * else is judged or taken off: the workspace does not read the list's view
@@ -392,8 +431,7 @@ export function listHrefFromWorkspace(workspaceSearch: URLSearchParams): string 
  * @param notice Why.
  */
 export function listHrefWithNotice(workspaceSearch: URLSearchParams, notice: ListNotice): string {
-  const href = listHrefFromWorkspace(workspaceSearch);
   const address = readTaskAddress(workspaceSearch);
-  if (address?.role !== "reviewer") return href;
-  return `${href}&${new URLSearchParams({ notice }).toString()}`;
+  if (address?.role !== "reviewer") return listHrefFromWorkspace(workspaceSearch);
+  return noticeHref(address, notice);
 }

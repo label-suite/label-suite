@@ -7,9 +7,7 @@
 import type { TFunction } from "i18next";
 
 import type { AnnotationWorkStatsData } from "@/api/generated/label-suite.schemas";
-
-/** The separator between the parts of a summary. */
-export const SUMMARY_SEPARATOR = " · ";
+import { SUMMARY_SEPARATOR } from "@/lib/review-summary";
 
 /** One decimal place, as the rate and the speed are written. */
 function oneDecimal(value: number): string {

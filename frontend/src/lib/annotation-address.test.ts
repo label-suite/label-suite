@@ -18,6 +18,7 @@ import {
   readTaskAddress,
   replaceSample,
   replaceUnit,
+  reviewEntryHref,
   reviewStateFilter,
   tidyListSearch,
   tidyWorkspaceSearch,
@@ -619,5 +620,63 @@ describe("換審核單位時兩個值一起換", () => {
       `task_id=${TASK}&sample_id=item-2&role=reviewer&annotator_id=a-2&reviewer_id=r-1&page=2&from=mail`,
     );
     expect(search.get("annotator_id")).toBe("a-1");
+  });
+});
+
+describe("快速審核的去處", () => {
+  const NEXT = { datasetItemId: ITEM, annotatorId: "a-7" };
+  const listed = (query = "") =>
+    address({ role: "reviewer", runType: "official_run", ...viewOf(query) });
+  const viewOf = (query: string): Partial<TaskAddress> => ({ view: read(query).view });
+
+  it("快速審核帶出五項, with the four view states and no notice", () => {
+    const from = {
+      ...listed("role=reviewer&status=finalized&q=湯頭&limit=50&page=3"),
+      annotatorId: "a-1",
+      reviewerId: "somebody else",
+      notice: "no_actionable_review",
+    } as const;
+
+    const href = reviewEntryHref(from, {
+      reviewerId: "r-1",
+      actionable: { hasBlocked: true, next: NEXT },
+    });
+
+    expect(href.split("?")[0]).toBe(ANNOTATION_WORKSPACE_PATH);
+    expect(Object.fromEntries(queryOf(href))).toEqual({
+      task_id: TASK,
+      sample_id: ITEM,
+      role: "reviewer",
+      run_type: "official_run",
+      annotator_id: "a-7",
+      reviewer_id: "r-1",
+      status: "finalized",
+      q: "湯頭",
+      limit: "50",
+      page: "3",
+    });
+  });
+
+  it.each([
+    [false, "no_actionable_review"],
+    [true, "own_annotation_first"],
+  ])("沒有可處理就導回清單 (blocked: %s), without an item", (hasBlocked, notice) => {
+    const from = { ...listed("role=reviewer&status=pending"), annotatorId: "a-1" };
+
+    const href = reviewEntryHref(from, {
+      reviewerId: "r-1",
+      actionable: { hasBlocked, next: null },
+    });
+
+    expect(href.split("?")[0]).toBe(ANNOTATION_LIST_PATH);
+    const query = queryOf(href);
+    expect(query.get("notice")).toBe(notice);
+    expect(query.has("sample_id")).toBe(false);
+    expect(query.get("status")).toBe("pending");
+    // The identities of the address stay as they were: nothing was opened.
+    expect(query.get("annotator_id")).toBe("a-1");
+    expect(query.has("reviewer_id")).toBe(false);
+    // It is the list's tidy form already, so the page does not write it again.
+    expect(tidyListSearch(query).toString()).toBe(query.toString());
   });
 });
