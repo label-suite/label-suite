@@ -26,6 +26,7 @@ class Case:
         disputed: How many are in dispute; with any, the measured reviewer arbitrates.
         left: How many more annotators have left the task without submitting anything.
         trial: Whether the run they review is a dry run even with one annotator to an item.
+        leads: Whether the measured reviewer leads the task as well.
         large_answers: How many items, from the first, have answers of 5 MiB each.
     """
 
@@ -44,6 +45,7 @@ class Case:
     disputed: int = 0
     left: int = 0
     trial: bool = False
+    leads: bool = False
     large_answers: int = 0
 
 
@@ -66,7 +68,9 @@ CASES = {
     "review-trial": Case(tasks=1, items=200_000, per_item=3, reviewers=10),
     "review-left": Case(tasks=1, items=200_000, per_item=1, reviewers=10, left=5_000),
     "review-large": Case(tasks=1, items=10, per_item=20, reviewers=10, large_answers=3),
-    "send-review": Case(tasks=1, items=200_000, per_item=1, reviewers=10),
-    "send-review-trial": Case(tasks=1, items=200_000, per_item=1, reviewers=10, trial=True),
+    "send-review": Case(tasks=1, items=200_000, per_item=1, reviewers=10, leads=True),
+    "send-review-trial": Case(
+        tasks=1, items=200_000, per_item=1, reviewers=10, leads=True, trial=True
+    ),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

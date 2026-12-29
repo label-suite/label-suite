@@ -22,6 +22,7 @@ import {
   SEND_LIMIT,
   STATES,
   UNIT_LIMIT,
+  countedOf,
   judge,
   roundsOf,
   settingsOf,
@@ -513,14 +514,30 @@ describe("sending a review", () => {
     ]);
   });
 
+  test("whoever else counts the run is measured: the overview and completing the task", () => {
+    const names = (name) => CASES[name]("worked").map((each) => each.name);
+    assert.ok(names(TRIAL).includes("task overview"));
+    assert.ok(names(OFFICIAL).includes("task overview"));
+    assert.ok(names(OFFICIAL).includes("completing, refused"));
+    assert.ok(!names(TRIAL).includes("completing, refused"));
+    assert.deepEqual(problems("lite", slow(OFFICIAL, "completing, refused", 10.1)), [
+      `${OFFICIAL} (worked), completing, refused: 10.10 s, limit 10 s`,
+    ]);
+  });
+
+  test("only the refusal that counts the run is a measurement of completing", () => {
+    assert.equal(countedOf(400, { code: "TASK_CLOSURE_INVALID" }), 200);
+    assert.equal(countedOf(400, { code: "VALIDATION_FAILED" }), 400);
+    assert.equal(countedOf(409, { code: "TASK_LIFECYCLE_CONFLICT" }), 409);
+    assert.equal(countedOf(504, null), 504);
+  });
+
   test("there are 200,000 items, and ten reviewers have 20,000 units each", () => {
+    const amount = "tasks=1, items=200_000, per_item=1, reviewers=10, leads=True";
+    assert.match(AMOUNTS, new RegExp(`"send-review": Case\\(\\s*${amount}\\s*\\)`));
     assert.match(
       AMOUNTS,
-      /"send-review": Case\(tasks=1, items=200_000, per_item=1, reviewers=10\)/,
-    );
-    assert.match(
-      AMOUNTS,
-      /"send-review-trial": Case\(\s*tasks=1, items=200_000, per_item=1, reviewers=10, trial=True\s*\)/,
+      new RegExp(`"send-review-trial": Case\\(\\s*${amount}, trial=True\\s*\\)`),
     );
   });
 });

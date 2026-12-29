@@ -22,7 +22,7 @@ from app.core.auth import Principal
 from app.core.authz import AccessGrant
 from app.core.clock import utc_now
 from app.core.config import DatabaseSettings
-from app.core.db import create_engine
+from app.core.db import constant, create_engine
 from app.core.permissions import PermissionKey
 from app.modules.account.models import AccountSession
 from app.modules.task.answer_revision import review_revision
@@ -78,7 +78,7 @@ async def _pending(db: AsyncSession) -> tuple[Any, Any]:
         select(record.id, record.version, record.answer_payload).where(
             record.run_id == found.run_id,
             record.assignment_id == found.assignment_id,
-            record.status != "abandoned",
+            record.status != constant("abandoned"),
         )
     )
     return found, answer.one()

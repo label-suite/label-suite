@@ -13,7 +13,8 @@
 // of 20 answers of 5 MiB: one of them alone may take 20 s, and the backend at most 700 MB.
 // "send-review" and "send-review-trial" send reviews that settle units, of the official run in 2 s
 // and of a dry run in the time of a read, open a settled one in 2 s, and note how long the task is
-// locked (annotation-review-submission A11).
+// locked (annotation-review-submission A11). There the task's overview is read as well, and the
+// official run is asked to be completed, which is refused once everything was counted.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -295,13 +296,15 @@ export const SEND_LIMIT = 2;
  * first of them. A probe inside the back-end container settles three more, because only there can
  * be told how long the task is locked; that is noted and has no limit.
  */
-function partsOfSending(runType, limit) {
+function partsOfSending(runType, limit, more = []) {
   const thrice = { times: TIMES, worst: true };
   const url = (made) =>
     `/api/v1/tasks/${made[0]}/acting-roles/reviewer/review-workspace-units/${made[1]}?runType=${runType}`;
   return [
     { name: "send", ...thrice, ...(limit && { limit }), review: true, url },
     { name: "unit, settled", ...thrice, limit: SEND_LIMIT, branch: "finalized", url },
+    { name: "task overview", ...thrice, url: ([task]) => `/api/v1/tasks/${task}/task-overview` },
+    ...more.map((part) => ({ ...thrice, ...part })),
     ...Array.from({ length: TIMES }, (_, index) => ({
       name: `locks held, time ${index + 1}`,
       limit: Infinity,
@@ -425,7 +428,14 @@ export const CASES = {
   "review-left": () =>
     readsOfAReviewList({ runType: "official_run", states: PENDING, byOne: 5_000 }),
   "review-large": () => readsOfLargeAnswers(),
-  "send-review": () => partsOfSending("official_run", SEND_LIMIT),
+  "send-review": () =>
+    partsOfSending("official_run", SEND_LIMIT, [
+      {
+        name: "completing, refused",
+        complete: true,
+        url: ([task]) => `/api/v1/tasks/${task}/task-cycle-closures`,
+      },
+    ]),
   "send-review-trial": () => partsOfSending("dry_run"),
 };
 
@@ -611,6 +621,24 @@ async function reviewOnce(stack, headers, url, made) {
   return { status: 200, seconds };
 }
 
+/** The status to judge completing by: it was measured when it was refused for what is left. */
+export function countedOf(status, body) {
+  return status === 400 && body?.code === "TASK_CLOSURE_INVALID" ? 200 : status;
+}
+
+/** Asks for the task to be completed while units are waiting: all is counted, nothing changes. */
+async function completeOnce(stack, headers, url) {
+  const started = performance.now();
+  const response = await fetch(`${stack.base}${url}`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json", Connection: "close" },
+    body: JSON.stringify({ kind: "completed", cycleNo: 1, roundNo: 1, reason: "" }),
+  });
+  const body = await response.json().catch(() => null);
+  const seconds = (performance.now() - started) / 1_000;
+  return { status: countedOf(response.status, body), seconds };
+}
+
 /** Submits marks to the item at `url` and returns the status and the seconds of that alone. */
 async function sendOnce(stack, headers, url, spans) {
   const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
@@ -700,7 +728,8 @@ export async function roundsOf({ fresh, times = 1 }, renew, read) {
 async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
   for (const part of CASES[name](state)) {
-    const { name: read, url, probe, script, times = 1, send, save, review, worst } = part;
+    const { name: read, url, probe, script, times = 1, worst } = part;
+    const { send, save, review, complete } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
     if (probe === "next item" || script) parts = submitOnce(stack, script);
@@ -710,6 +739,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     };
     const once = (round) => {
       if (send) return sendOnce(stack, headers, url(tasks), send(round));
+      if (complete) return completeOnce(stack, headers, url(tasks));
       if (review) return reviewOnce(stack, headers, url(tasks), tasks);
       if (save) return saveOnce(stack, headers, url(tasks), round);
       return readOnce(stack, headers, url(tasks));
