@@ -2039,7 +2039,7 @@
       },
       "ArbitrationItemData": {
         "additionalProperties": false,
-        "description": "One item in dispute.\n\nAttributes:\n    output_type: The output type; to be sent back.\n    item_key: Which item of it; to be sent back and not to be read.\n    is_whole: Whether the output type is one item.\n    annotator: What the annotator has.\n    reviewer: What the reviewer has.\n    reviewer_decision: What the reviewer decided on the output type.\n    reviewer_reason: Why; an empty text without one, ``None`` when he accepted it.",
+        "description": "One item in dispute.\n\nAttributes:\n    output_type: The output type; to be sent back.\n    item_key: Which item of it; to be sent back and not to be read.\n    is_whole: Whether a value here is the whole answer to the output type, which then has no\n        other item: one value, one dimension to score, or not decided.\n    annotator: What the annotator has.\n    reviewer: What the reviewer has.\n    reviewer_decision: What the reviewer decided on the output type.\n    reviewer_reason: Why; an empty text without one, ``None`` when he accepted it.",
         "properties": {
           "annotator": {
             "$ref": "#/components/schemas/DisputeSideData"
@@ -21174,10 +21174,10 @@
         ]
       }
     },
-    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/arbitration": {
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-arbitration": {
       "put": {
         "description": "Rule on every item of a unit in dispute at once; a ruling cannot be changed.\n\nThe unit is settled unless an item is left to the project leader. An item that was not decided\nand choices that do not fit together are all reported at once. The same ruling again changes\nnothing. Only an arbiter who neither annotated nor reviewed the unit is let in, and he has to\nhave submitted his own annotation of the item. A ruling on a unit that somebody ruled on, and\none on a review that has changed since, are refused. The result names the caller's next unit.\nA unit that is not in this stage and a task that cannot be seen are both reported as not found.",
-        "operationId": "updateArbitration",
+        "operationId": "updateReviewArbitration",
         "parameters": [
           {
             "description": "The task ID.",

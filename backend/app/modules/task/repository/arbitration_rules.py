@@ -76,8 +76,9 @@ def can_rule(viewer: ReviewViewer) -> ColumnElement[bool]:
 
 def ruled_by(viewer: ReviewViewer) -> ColumnElement[bool]:
     """Return the condition that his account ruled on the unit, under any membership."""
-    unit = AnnotationReviewUnit
-    return and_(_was_ruled(), unit.ruled_by_membership_id.in_(viewer.membership_ids))
+    ruler = AnnotationReviewUnit.ruled_by_membership_id
+    # The first half says nothing more, but it is the condition of the index on the column.
+    return and_(ruler.is_not(None), ruler.in_(viewer.membership_ids))
 
 
 @dataclass(frozen=True, slots=True)

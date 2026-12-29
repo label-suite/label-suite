@@ -1131,7 +1131,8 @@ export const ArbitrationItemDataReviewerDecision = {
  * Attributes:
  *     output_type: The output type; to be sent back.
  *     item_key: Which item of it; to be sent back and not to be read.
- *     is_whole: Whether the output type is one item.
+ *     is_whole: Whether a value here is the whole answer to the output type, which then has no
+ *         other item: one value, one dimension to score, or not decided.
  *     annotator: What the annotator has.
  *     reviewer: What the reviewer has.
  *     reviewer_decision: What the reviewer decided on the output type.
@@ -6380,15 +6381,15 @@ export const GetReviewWorkspaceUnitRunType = {
   official_run: 'official_run',
 } as const;
 
-export type UpdateArbitrationParams = {
+export type UpdateReviewArbitrationParams = {
   /** The annotation stage. */
-  runType: UpdateArbitrationRunType;
+  runType: UpdateReviewArbitrationRunType;
 };
 
-export type UpdateArbitrationRunType = typeof UpdateArbitrationRunType[keyof typeof UpdateArbitrationRunType];
+export type UpdateReviewArbitrationRunType = typeof UpdateReviewArbitrationRunType[keyof typeof UpdateReviewArbitrationRunType];
 
 
-export const UpdateArbitrationRunType = {
+export const UpdateReviewArbitrationRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;

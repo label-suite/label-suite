@@ -46,7 +46,7 @@ Arbitrations = Annotated[ArbitrationService, Depends(get_arbitration_service)]
 
 
 @router.put(
-    "/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/arbitration",
+    "/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-arbitration",
     openapi_extra=json_body_schema(ReviewArbitrationRequest),
     responses={
         **headers(**{"Cache-Control": NO_STORE_HEADER}),

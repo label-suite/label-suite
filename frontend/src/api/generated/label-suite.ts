@@ -155,10 +155,10 @@ import type {
   UnsubmittedItemPageDataResponse,
   UpdateAnnotationDraftParams,
   UpdateAnnotationSubmissionParams,
-  UpdateArbitrationParams,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
+  UpdateReviewArbitrationParams,
   UpdateReviewDraftParams,
   UpdateReviewSubmissionParams,
   UpdateTaskDatasetBody,
@@ -6373,18 +6373,18 @@ export function useGetReviewWorkspaceUnit<TData = Awaited<ReturnType<typeof getR
  * A unit that is not in this stage and a task that cannot be seen are both reported as not found.
  * @summary Update Review Arbitration
  */
-export const updateArbitration = (
+export const updateReviewArbitration = (
     taskId: string,
     actingRole: 'reviewer',
     unitId: string,
     reviewArbitrationRequest: BodyType<ReviewArbitrationRequest>,
-    params: UpdateArbitrationParams,
+    params: UpdateReviewArbitrationParams,
  options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
 ) => {
 
 
       return apiFetch<ReviewSubmissionDataResponse>(
-      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units/${unitId}/arbitration`, method: 'PUT',
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units/${unitId}/review-arbitration`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: reviewArbitrationRequest,
         params, signal
@@ -6395,13 +6395,13 @@ export const updateArbitration = (
 
 
 
-export const getUpdateArbitrationMutationKey = () => ['updateArbitration'] as const;
+export const getUpdateReviewArbitrationMutationKey = () => ['updateReviewArbitration'] as const;
 
-export const getUpdateArbitrationMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateArbitration>>, TError,UpdateArbitrationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateArbitration>>, TError,UpdateArbitrationMutationVariables, TContext> => {
+export const getUpdateReviewArbitrationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewArbitration>>, TError,UpdateReviewArbitrationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateReviewArbitration>>, TError,UpdateReviewArbitrationMutationVariables, TContext> => {
 
-const mutationKey = getUpdateArbitrationMutationKey();
+const mutationKey = getUpdateReviewArbitrationMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -6411,10 +6411,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateArbitration>>, UpdateArbitrationMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateReviewArbitration>>, UpdateReviewArbitrationMutationVariables> = (props) => {
           const {taskId,actingRole,unitId,data,params} = props ?? {};
 
-          return  updateArbitration(taskId,actingRole,unitId,data,params,requestOptions)
+          return  updateReviewArbitration(taskId,actingRole,unitId,data,params,requestOptions)
         }
 
 
@@ -6424,10 +6424,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type UpdateArbitrationMutationResult = NonNullable<Awaited<ReturnType<typeof updateArbitration>>>
-    export type UpdateArbitrationMutationBody = BodyType<ReviewArbitrationRequest>
-    export type UpdateArbitrationMutationError = ErrorType<ErrorResponse>
-    export type UpdateArbitrationMutationVariables = {taskId: string;actingRole: 'reviewer';unitId: string;data: BodyType<ReviewArbitrationRequest>;params: UpdateArbitrationParams}
+    export type UpdateReviewArbitrationMutationResult = NonNullable<Awaited<ReturnType<typeof updateReviewArbitration>>>
+    export type UpdateReviewArbitrationMutationBody = BodyType<ReviewArbitrationRequest>
+    export type UpdateReviewArbitrationMutationError = ErrorType<ErrorResponse>
+    export type UpdateReviewArbitrationMutationVariables = {taskId: string;actingRole: 'reviewer';unitId: string;data: BodyType<ReviewArbitrationRequest>;params: UpdateReviewArbitrationParams}
 
     /**
  * Rule on every item of a unit in dispute at once; a ruling cannot be changed.
@@ -6440,15 +6440,15 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * A unit that is not in this stage and a task that cannot be seen are both reported as not found.
  * @summary Update Review Arbitration
  */
-export const useUpdateArbitration = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateArbitration>>, TError,UpdateArbitrationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+export const useUpdateReviewArbitration = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewArbitration>>, TError,UpdateReviewArbitrationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateArbitration>>,
+        Awaited<ReturnType<typeof updateReviewArbitration>>,
         TError,
-        UpdateArbitrationMutationVariables,
+        UpdateReviewArbitrationMutationVariables,
         TContext
       > => {
-      return useMutation(getUpdateArbitrationMutationOptions(options), queryClient);
+      return useMutation(getUpdateReviewArbitrationMutationOptions(options), queryClient);
     }
 
 /**

@@ -74,7 +74,7 @@ _PARTS: Mapping[str, str] = {
     UNIT: "review-workspace-units/{unit}",
     DRAFT: "review-workspace-units/{unit}/review-draft",
     SUBMISSION: "review-workspace-units/{unit}/review-submission",
-    ARBITRATION: "review-workspace-units/{unit}/arbitration",
+    ARBITRATION: "review-workspace-units/{unit}/review-arbitration",
     FILE: "review-guideline-files/{group}/{index}",
 }
 

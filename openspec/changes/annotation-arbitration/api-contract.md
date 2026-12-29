@@ -8,14 +8,14 @@
 
 `{base}` 是 `/api/v1/tasks/{taskId}/acting-roles/{actingRole}`。
 
-| Method | Path                                                 | operationId                       | 模組（tag） | 角色                         | 異動                                                            |
-| :----- | :--------------------------------------------------- | :-------------------------------- | :---------- | :--------------------------- | :-------------------------------------------------------------- |
-| PUT    | `{base}/review-workspace-units/{unitId}/arbitration` | `updateReviewArbitration`         | `task`      | 審核員，有這個單位的仲裁資格 | 新增                                                            |
-| GET    | `{base}/review-workspace-units/{unitId}`             | `getReviewWorkspaceUnit`          | `task`      | 不變                         | 多 `arbitration`、`ruling`；`branch`、`route`、`finalCard` 多值 |
-| GET    | `{base}/exception-workspace`                         | `getExceptionWorkspace`（乙）     | `task`      | 專案負責人                   | 新增                                                            |
-| GET    | `{base}/exception-items`                             | `listExceptionItems`（乙）        | `task`      | 專案負責人                   | 新增                                                            |
-| GET    | `{base}/exception-items/{exceptionId}`               | `getExceptionItem`（乙）          | `task`      | 專案負責人                   | 新增                                                            |
-| PUT    | `{base}/exception-items/{exceptionId}/resolution`    | `updateExceptionResolution`（乙） | `task`      | 專案負責人                   | 新增                                                            |
+| Method | Path                                                        | operationId                       | 模組（tag） | 角色                         | 異動                                                            |
+| :----- | :---------------------------------------------------------- | :-------------------------------- | :---------- | :--------------------------- | :-------------------------------------------------------------- |
+| PUT    | `{base}/review-workspace-units/{unitId}/review-arbitration` | `updateReviewArbitration`         | `task`      | 審核員，有這個單位的仲裁資格 | 新增                                                            |
+| GET    | `{base}/review-workspace-units/{unitId}`                    | `getReviewWorkspaceUnit`          | `task`      | 不變                         | 多 `arbitration`、`ruling`；`branch`、`route`、`finalCard` 多值 |
+| GET    | `{base}/exception-workspace`                                | `getExceptionWorkspace`（乙）     | `task`      | 專案負責人                   | 新增                                                            |
+| GET    | `{base}/exception-items`                                    | `listExceptionItems`（乙）        | `task`      | 專案負責人                   | 新增                                                            |
+| GET    | `{base}/exception-items/{exceptionId}`                      | `getExceptionItem`（乙）          | `task`      | 專案負責人                   | 新增                                                            |
+| PUT    | `{base}/exception-items/{exceptionId}/resolution`           | `updateExceptionResolution`（乙） | `task`      | 專案負責人                   | 新增                                                            |
 
 `listReviewWorkspaceUnits` 與審核員清單的 `branch` 同樣多兩個值，其他不變。#1479 的 `getNextReviewUnit` 欄位不變，只是爭議中的單位開始算。
 
@@ -56,7 +56,7 @@
 
 ## updateReviewArbitration
 
-- **Method / Path**：`PUT {base}/review-workspace-units/{unitId}/arbitration`
+- **Method / Path**：`PUT {base}/review-workspace-units/{unitId}/review-arbitration`
 - **模組（tag）**：`task`
 - **角色**：審核員
 
@@ -127,13 +127,13 @@ body（`ReviewArbitrationRequest`），最多 5 MiB：
 
 `ArbitrationData.items[]`，依設定的輸出類型、再依差異的順序：
 
-| 欄位                    | 型別                                   | nullable | 說明                                                   |
-| :---------------------- | :------------------------------------- | :------- | :----------------------------------------------------- |
-| `outputType`、`itemKey` | string                                 | 否       | 送出時原樣送回                                         |
-| `isWhole`               | boolean                                | 否       | 整個輸出類型一項                                       |
-| `annotator`、`reviewer` | `DisputeSideData`                      | 否       | A 與 B                                                 |
-| `reviewerDecision`      | `"accept"` \| `"modify"` \| `"bypass"` | 否       | 決定 B 怎麼寫                                          |
-| `reviewerReason`        | string                                 | 是       | `null`：通過但改過答案，沒有理由那一行；空字串：沒有寫 |
+| 欄位                    | 型別                                   | nullable | 說明                                                                                                                                                                                                                          |
+| :---------------------- | :------------------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outputType`、`itemKey` | string                                 | 否       | 送出時原樣送回                                                                                                                                                                                                                |
+| `isWhole`               | boolean                                | 否       | 這一項的值就是那一種輸出類型的整份答案，所以同一種不會有別的項；標題只寫輸出類型的名稱。單選、自由文本、只有一個維度的評分、任一側「無法判定」與審核員的「無法裁決」是 `true`，其他是 `false`。`itemKey` 長什麼樣子不代表什麼 |
+| `annotator`、`reviewer` | `DisputeSideData`                      | 否       | A 與 B                                                                                                                                                                                                                        |
+| `reviewerDecision`      | `"accept"` \| `"modify"` \| `"bypass"` | 否       | 決定 B 怎麼寫                                                                                                                                                                                                                 |
+| `reviewerReason`        | string                                 | 是       | `null`：通過但改過答案，沒有理由那一行；空字串：沒有寫                                                                                                                                                                        |
 
 `ArbitrationData.agreedRelations[]`：沒有爭議的關係。整個類型一項時，那一種類型的關係都在那一項裡，這裡沒有它。
 
@@ -159,14 +159,14 @@ body（`ReviewArbitrationRequest`），最多 5 MiB：
 
 `RulingData`：
 
-| 欄位                            | 型別                              | nullable | 說明                                                                                     |
-| :------------------------------ | :-------------------------------- | :------- | :--------------------------------------------------------------------------------------- |
-| `pendingCount`                  | integer                           | 否       | 還有幾項等專案負責人處置；大於 0 時橫幅寫「待專案負責人處置」                            |
-| `items[].outputType`、`isWhole` | string、boolean                   | 否       |                                                                                          |
-| `items[].item`                  | 同 `AnswerValue`                  | 是       | 是哪一項。`null`：整個類型，或只有審核員那一側有、沒有被採用，而他不是當事人也沒有裁定它 |
-| `items[].outcome`               | 見上                              | 否       |                                                                                          |
-| `items[].value`                 | `DisputeSideData`                 | 是       | 定案值；`pending`、`excluded` 是 `null`                                                  |
-| `items[].by`                    | `"arbiter"` \| `"exception_pool"` | 否       | 依據；#1259 加 `project_leader`                                                          |
+| 欄位                            | 型別                              | nullable | 說明                                                                                                |
+| :------------------------------ | :-------------------------------- | :------- | :-------------------------------------------------------------------------------------------------- |
+| `pendingCount`                  | integer                           | 否       | 還有幾項等專案負責人處置；大於 0 時橫幅寫「待專案負責人處置」                                       |
+| `items[].outputType`、`isWhole` | string、boolean                   | 否       | `isWhole` 同 `ArbitrationData.items[]`                                                              |
+| `items[].item`                  | 同 `AnswerValue`                  | 是       | 是哪一項。`null`：`isWhole` 是 `true`，或只有審核員那一側有、沒有被採用，而他不是當事人也沒有裁定它 |
+| `items[].outcome`               | 見上                              | 否       |                                                                                                     |
+| `items[].value`                 | `DisputeSideData`                 | 是       | 定案值；`pending`、`excluded` 是 `null`                                                             |
+| `items[].by`                    | `"arbiter"` \| `"exception_pool"` | 否       | 依據；#1259 加 `project_leader`                                                                     |
 
 沒有裁定的理由與裁定的人；人在定稿後的責任鏈裡。`items[].value.relationUses` 在這裡一律是空的：已經沒有東西要預覽。
 

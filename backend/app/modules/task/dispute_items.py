@@ -90,6 +90,9 @@ class DisputeItem:
         reviewer: What the reviewer has.
         decision: What the reviewer decided on the output type.
         reason: Why; ``None`` when he accepted it.
+        is_whole: Whether a value here is the whole answer to the output type, so that there can
+            never be another item of it: it has one value, or one dimension to score, or could not
+            be decided.
     """
 
     output_type: str
@@ -98,11 +101,7 @@ class DisputeItem:
     reviewer: DisputeSide
     decision: Decision
     reason: str | None = field(repr=False)
-
-    @property
-    def is_whole(self) -> bool:
-        """Whether the output type is one item."""
-        return self.item_key == WHOLE
+    is_whole: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,10 +151,12 @@ def _uses(
 class _Sides:
     """The two answers to one output type and the places of the entities each may use.
 
-    Without entities in the task there are none, and then nothing uses any.
+    Without entities in the task there are none, and then nothing uses any. ``has_one_entry`` tells
+    that an answer never has more than one, because there is one dimension to score.
     """
 
     form: AnswerFormat
+    has_one_entry: bool
     annotator: Output
     review: Mapping[str, Any]
     annotators_entities: frozenset[Position]
@@ -201,6 +202,7 @@ class _Sides:
             reviewer=reviewer,
             decision=decision,
             reason=None if decision == "accept" else self.review["reason"],
+            is_whole=self.has_one_entry or diff is None or diff.item_key == WHOLE,
         )
 
     def agreed(self, disputed: Sequence[DiffItem]) -> tuple[RelationUse, ...]:
@@ -242,7 +244,8 @@ def dispute_items(
             form = rules.outputs[source].answer
             both = submitted[source], reviews[source]["answer"]
             entities = _entities(both[0], form), _entities(both[1], form)
-        sides = _Sides(own.answer, submitted[key], reviews[key], *entities)
+        one_entry = own.answer.presentation == "scores" and len(rules.dimensions[key]) == 1
+        sides = _Sides(own.answer, one_entry, submitted[key], reviews[key], *entities)
         if sides.review["decision"] == "bypass":
             items.append(sides.item(None))
             continue

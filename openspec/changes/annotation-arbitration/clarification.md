@@ -23,7 +23,7 @@
 
 ## 決議（Q）
 
-Q1、Q2 由主 session 於 2026-12-29、Q3 於 2026-12-30 依維護者的授權裁定，維護者可覆核。
+Q1、Q2 由主 session 於 2026-12-29、Q3 到 Q7 於 2026-12-30 依維護者的授權裁定，維護者可覆核。
 
 ### Q1. 每一筆「仲裁定案」都存一份完整答案，大的任務會膨脹
 
@@ -46,6 +46,33 @@ Q1、Q2 由主 session 於 2026-12-29、Q3 於 2026-12-30 依維護者的授權�
 - **決議**：先用原生的加欄位，再改存著的定義文字，補上兩個 CHECK 與複合外鍵，並在同一個交易讀完整性與外鍵的檢查結果，做法照 `b7e2c94d1a60`。歷程表沒有別的表指著，照原計畫重建
 - **沒選的**：連草稿與修訂一起重建：多搬兩張表、多重建一組觸發器，結果相同
 - **回修**：`system-design.md`、`design.md` 的 Migration Plan 第 1 項、`tasks.md` 2.1；測試一律帶著審核過的單位升降
+
+### Q4. 送出仲裁的路徑和 operationId 對不起來
+
+- **來源**：實作 `tasks.md` 4.1；`api-contract.md` §updateReviewArbitration；api-agent-rules A1
+- **問題**：operationId 由路徑的最後一段算出來，不准覆寫；`…/arbitration` 只會得到 `updateArbitration`，不是契約寫的 `updateReviewArbitration`
+- **決議**：路徑最後一段改成 `review-arbitration`，和 `review-draft`、`review-submission` 同一種
+- **回修**：`api-contract.md`、`tasks.md` 1.5、router、nginx 與它的兩支測試、常駐文件
+
+### Q5. 只有一個維度的評分算不算「整個輸出類型一項」
+
+- **來源**：實作 `tasks.md` 3.3；`answer_diff` 把一個維度當成一筆，規格 04-02 §爭議項是推導出來的 第 10 條寫整個輸出類型至多一項
+- **問題**：`isWhole` 有兩種讀法：鍵是 `whole`，或那一項的值就是整份答案
+- **決議**：後者。畫面靠它決定標題要不要寫出是哪一項
+- **回修**：`api-contract.md`、`dispute_items.py`、共用的案例檔
+
+### Q6. 「他裁定過的」沒有索引可用
+
+- **來源**：實作 `tasks.md` 3.1；`system-design.md` §花多少 原本寫索引先不多加
+- **問題**：清單與左欄對每一位審核員都要找他裁定過的單位，沒有索引就要走完整次執行
+- **決議**：在本單還沒合併的遷移加一個部分索引：`annotation_review_unit (run_id, ruled_by_membership_id)`，條件是 `ruled_by_membership_id IS NOT NULL`；群組 5 之前由 dba 做
+- **回修**：遷移、`models/review_units.py`、資料表字典、`system-design.md`
+
+### Q7. 例外的列舉值要不要現在就有
+
+- **來源**：實作 `tasks.md` 1.5；`api-contract.md` 列出全部的值，`system-design.md` §甲、乙各留什麼 寫例外的值屬於乙
+- **決議**：照 `api-contract.md`，列舉值與 `excluded` 現在就在契約裡，由 #1517 開始給；接上時契約不必再改
+- **回修**：無
 
 ## 給維護者看過的畫面
 

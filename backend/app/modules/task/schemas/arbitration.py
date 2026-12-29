@@ -77,7 +77,8 @@ class ArbitrationItemData(ResponseModel):
     Attributes:
         output_type: The output type; to be sent back.
         item_key: Which item of it; to be sent back and not to be read.
-        is_whole: Whether the output type is one item.
+        is_whole: Whether a value here is the whole answer to the output type, which then has no
+            other item: one value, one dimension to score, or not decided.
         annotator: What the annotator has.
         reviewer: What the reviewer has.
         reviewer_decision: What the reviewer decided on the output type.
