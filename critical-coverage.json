@@ -114,6 +114,8 @@
         "backend/app/modules/task/answer_settings.py",
         "backend/app/modules/task/answer_names.py",
         "backend/app/modules/task/answer_statistics.py",
+        "backend/app/modules/task/answer_excerpt.py",
+        "backend/app/modules/task/answer_tones.py",
         "backend/app/modules/task/history_visibility.py",
         "backend/app/modules/task/repository/history.py",
         "backend/app/modules/task/service/history_reader.py",

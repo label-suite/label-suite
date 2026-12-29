@@ -14,6 +14,7 @@ from pydantic import Field, model_validator
 
 from app.core.schemas import PaginatedResponse, ResponseModel, Timestamp
 from app.modules.task.answer_formats import Presentation
+from app.modules.task.answer_tones import ScoreTone
 from app.modules.task.schemas.review_workspace import ReviewAnnotatorData
 from app.modules.task.work_states import ReviewUnitState
 
@@ -29,14 +30,10 @@ __all__ = [
     "ReviewListUnitData",
     "ReviewTotalTimeData",
     "ReviewUnitPageData",
-    "ScoreTone",
 ]
 
 ReviewAction = Literal["edit", "arbitrate"]
 """What the reviewer can do with a unit now; both open the same page."""
-
-ScoreTone = Literal["within", "over_one", "over_one_and_half"]
-"""By how many standard deviations a score is off the mean, for the farthest dimension."""
 
 
 class ReviewListResultData(ResponseModel):
