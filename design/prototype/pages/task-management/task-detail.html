@@ -2279,7 +2279,7 @@
 <script src="task-config.dataset.js"></script>
 <script src="task-config.engine.js"></script>
 <script src="task-detail.config.js"></script>
-<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script><script src="task-detail.next-step.js"></script><script src="task-detail.list-controls.js"></script>
+<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script><script src="task-detail.next-step.js"></script><script src="task-detail.review-owners.js"></script><script src="task-detail.list-controls.js"></script>
 <script>
   var I18N = {
     zh: {
@@ -5938,7 +5938,7 @@ function interpolate(template, payload) {
     'taskCategories', 'taskInputTypes', 'outputs', 'fieldRoleMap', 'list_title_field',
     'dialogue_fields', 'prefill_fields', 'itemPairLabels', 'datasetFileName', 'datasetRecords',
     'datasetTotal', 'samplingMode', 'samplingValue', 'targetAgreementOverrides', 'minAnnotators',
-    'isolationEnabled', 'isolationLastActor', 'isolationLastUpdated', 'reviewerIds', 'arbiterIds',
+    'isolationEnabled', 'isolationLastActor', 'isolationLastUpdated', 'reviewerIds', 'arbiterIds', 'reviewerMoves',
     'annotatorGuidelineTextZh', 'annotatorGuidelineTextEn', 'annotatorGuidelineText',
     'annotatorGuidelineFiles', 'guidelineText', 'guidelineFiles', 'forceGuideline',
     'guidelineUploaded', 'updatedAt', 'samplingResetFields', 'configFileName'
@@ -10489,6 +10489,7 @@ function interpolate(template, payload) {
     if (action.type === 'remove') {
       if (target.taskRole === 'annotator') createUnassignedAssignmentsForMember(target, 'unassignedFromRemovedMember');
       if (target.taskRole === 'reviewer') {
+        recordReviewerMove(target, true);
         /* §審核設定 第 16 條（Q73）：被移除的審核員移出審核員與仲裁者兩份名單、不恢復；
            之後再被加回來也要重新勾選。停用則保留在名單裡，重新啟用時恢復勾選。 */
         var removedId = target.id;
@@ -10508,8 +10509,10 @@ function interpolate(template, payload) {
         refreshReviewWorkload();
         target.releasedReviewCount = (Number(target.releasedReviewCount) || 0) + getReviewWorkload(target.id).pending;
       }
+      if (target.taskRole === 'reviewer') recordReviewerMove(target, true);
       target.status = 'disabled';
     } else if (action.type === 'enable') {
+      if (target.taskRole === 'reviewer') recordReviewerMove(target, false);
       target.status = 'active';
     }
     syncPlatformTaskCount(targetEmail, wasActive);
@@ -10930,58 +10933,39 @@ function interpolate(template, payload) {
     return names;
   }, {});
 
-  /* 這一回合每一個審核單位歸誰（規格 04-02 §審核指派）。和成員管理、標記工作區用同一份派法與同一份名單：
-     審過的恆歸審的那個人、不佔輪次（第 3、9 條），試標同一筆的其他單位跟著他（第 10 條）；
-     已停用或已移除的人手上待審的，一筆一筆交給手上待審最少的人（第 3、7 條）。沒有人可以分派的不在裡面。 */
-  function getReviewUnitOwners(submitted, runType) {
-    var wsData = window.LabelSuiteAnnotationWorkspaceData;
-    var activeIds = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
-    var arbiterIds = wsData.taskArbiterRoster(TASK_DATA.taskId);
-    var reviewedBy = {};
-    function keyOf(unit) { return unit.sample_id + '\u0000' + unit.annotator_id; }
-    var units = submitted.map(function(item) {
-      var unit = { sample_id: item.sample.sampleId, annotator_id: item.annotation.annotator };
-      var review = (item.annotation.reviews || [])[0];
-      if (review) reviewedBy[keyOf(unit)] = DEMO_REVIEWER_IDS[review.reviewer] || review.reviewer;
-      return unit;
+  /* 審核員離開或回來時記一筆，成員進度表照著重演誰接手了誰的待審（規格 04-02 §審核指派 第 7、14 條，#1499）。
+     `roster` 是異動之前的審核員，`runs` 是當時已經有的回合；之後才開始的回合不受這一筆影響。 */
+  function recordReviewerMove(member, out) {
+    var roster = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
+    if (out && roster.indexOf(member.id) === -1) return;
+    TASK_DATA.reviewerMoves = (TASK_DATA.reviewerMoves || []).concat({
+      id: member.id, out: out, roster: roster, cycle: getCurrentTrialCycle(), runs: TASK_RUNS.map(function(run) { return run.id; })
     });
-    var owned = [], left = [];
-    wsData.getReviewAssignments(
-      runType, units, wsData.reviewAssignmentRoster(TASK_DATA.reviewerIds, arbiterIds), reviewedBy
-    ).forEach(function(unit) {
-      var reviewer = reviewedBy[keyOf(unit)];
-      if (reviewer) owned.push(Object.assign(unit, { reviewer_id: reviewer, reviewed: true }));
-      else if (activeIds.indexOf(unit.reviewer_id) !== -1) owned.push(unit);
-      else left.push(unit);
-    });
-    /* 待審在正式標記算審核單位，在試標算資料筆數，同一筆的單位一起交給同一位（第 3、5、10 條）；
-       一樣多時照審核設定那份清單由上到下。 */
-    function groupOf(unit) { return runType === 'dry_run' ? unit.sample_id : keyOf(unit); }
-    var waiting = {};
-    var takers = wsData.reviewAssignmentRoster(activeIds, arbiterIds);
-    takers.forEach(function(id) { waiting[id] = {}; });
-    owned.forEach(function(unit) { if (!unit.reviewed && waiting[unit.reviewer_id]) waiting[unit.reviewer_id][groupOf(unit)] = true; });
-    var takerOf = {};
-    left.forEach(function(unit) {
-      var group = groupOf(unit);
-      takerOf[group] = takerOf[group] || takers.reduce(function(best, id) {
-        return best && Object.keys(waiting[best]).length <= Object.keys(waiting[id]).length ? best : id;
-      }, '');
-      if (!takerOf[group]) return;
-      waiting[takerOf[group]][group] = true;
-      owned.push(Object.assign(unit, { reviewer_id: takerOf[group] }));
-    });
-    return owned;
+    persistTaskEdits({ taskData: { reviewerMoves: TASK_DATA.reviewerMoves } });
   }
 
   /* 成員進度表的審核員（#1258 D10，#1499）：只算選中的這一回合，單位是審核單位（一位標記員送出的一筆）。
      沒有單位時是 0；已停用或已移除的人審過才列。審核速度與最後送出時間都還算不出來。 */
-  function getReviewerProgress(submitted, runType) {
+  function getReviewerProgress(submitted, stageId) {
+    var activeIds = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
+    var moves = (TASK_DATA.reviewerMoves || []).filter(function(move) {
+      return move.cycle === getCurrentTrialCycle() && move.runs.indexOf(stageId) !== -1;
+    });
+    var units = submitted.map(function(item) {
+      var review = (item.annotation.reviews || [])[0] || {};
+      return { sampleId: item.sample.sampleId, annotatorId: item.annotation.annotator,
+        reviewer: DEMO_REVIEWER_IDS[review.reviewer] || review.reviewer || '', reviewedAt: review.reviewedAt };
+    });
+    var owners = window.LabelSuiteReviewOwners.trace({
+      runType: stageId === 'official' ? 'official_run' : 'dry_run', units: units,
+      roster: moves.length ? moves[0].roster : activeIds, moves: moves, activeIds: activeIds,
+      arbiterIds: window.LabelSuiteAnnotationWorkspaceData.taskArbiterRoster(TASK_DATA.taskId)
+    });
     var counts = {};
     function countOf(id) { return counts[id] = counts[id] || { completed: 0, pending: 0 }; }
-    getEffectiveReviewerIds(TASK_DATA.reviewerIds).forEach(countOf);
-    getReviewUnitOwners(submitted, runType).forEach(function(unit) {
-      countOf(unit.reviewer_id)[unit.reviewed ? 'completed' : 'pending'] += 1;
+    activeIds.forEach(countOf);
+    units.forEach(function(unit, i) {
+      if (owners[i]) countOf(owners[i])[unit.reviewer ? 'completed' : 'pending'] += 1;
     });
     return Object.keys(counts).map(function(id) {
       return { name: REVIEWER_NAMES[id] || reviewerDisplayName(id), role: 'reviewer', reviewerId: id,
@@ -11013,7 +10997,7 @@ function interpolate(template, payload) {
         qualityInsufficient: done.length < 10, quality: annotatorId === '113450022' ? 'watch' : 'good'
       };
     });
-    members = members.concat(getReviewerProgress(submitted, stageId === 'official' ? 'official_run' : 'dry_run'));
+    members = members.concat(getReviewerProgress(submitted, stageId));
     var speeds = members.filter(function(member) { return member.avgSpeed; }).map(function(member) { return member.avgSpeed; });
     var totalSpeed = speeds.reduce(function(sum, speed) { return sum + speed; }, 0);
     return {

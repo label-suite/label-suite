@@ -6,7 +6,7 @@
 
 `task-management/task-list` 點任務名稱。
 
-載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`empty-state.css`、`content-tabs.css`、`metric.css`、`task-config.css`；腳本 `sidebar.js`、`modal-focus.js`、`span-tagging-export.js`、`task-config.engine.js`、`own-annotation.js`、`task-detail.config.js`、`task-detail.labeling.js`（#1304）、`task-detail.dataset.js` 與 `task-detail.dataset.css`（#1409）、`task-detail.next-step.js` 與 `task-detail.next-step.css`（#1413）、`pages/shared/list-controls.js` 與 `pages/shared/list-controls.css`（#1368）、`task-detail.list-controls.js`（#1432） 等。六個分頁的內容由 `fetchPanelPartial` 從 `task-detail.panels/*.html` 載入（`:5152`–`:5215`）。
+載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`empty-state.css`、`content-tabs.css`、`metric.css`、`task-config.css`；腳本 `sidebar.js`、`modal-focus.js`、`span-tagging-export.js`、`task-config.engine.js`、`own-annotation.js`、`task-detail.config.js`、`task-detail.labeling.js`（#1304）、`task-detail.dataset.js` 與 `task-detail.dataset.css`（#1409）、`task-detail.next-step.js` 與 `task-detail.next-step.css`（#1413）、`task-detail.review-owners.js`（#1499）、`pages/shared/list-controls.js` 與 `pages/shared/list-controls.css`（#1368）、`task-detail.list-controls.js`（#1432） 等。六個分頁的內容由 `fetchPanelPartial` 從 `task-detail.panels/*.html` 載入（`:5152`–`:5215`）。
 
 ## 視圖與元件
 
@@ -32,7 +32,7 @@
 | `#state-task-not-found` | `?task_id=` 給一個不存在的代碼（例：`NOPE`） | [Card](../components/card.md)（`taskNotFound` 是 `.panel`，`:2066`，`role="alert"`）、[Button](../components/button.md)（`.mini-btn.mini-btn-primary` 回任務清單，`:2069`） |
 | `#state-panel-load-failed` | 讓某一個 partial 請求失敗：只有那個分頁留佔位與重試，其他照常（`:5097`–`:5159`） | `.panel` ＋ [Button](../components/button.md)（`.mini-btn`） |
 
-`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:14518`）也沒有對應視圖 → [Toast](../components/toast.md)。
+`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:14502`）也沒有對應視圖 → [Toast](../components/toast.md)。
 
 ## 這一頁專屬的
 
@@ -42,20 +42,20 @@
 | `.panel`（`:123`） | 容器在 `pages/shared/card.css`，和 `dashboard` 共用；本頁只加 `margin-bottom`（#423）→ [Card](../components/card.md)、G-41 |
 | `.toggle-switch` | 用 `task-config.css` 的正典版（40×22、開啟色 `--color-primary`）；本頁的重新定義（42×24、`--color-cta`）已於 #423 刪除 → G-42 |
 | `.skeleton-*`（`:89`–`:111`） | [Skeleton](../components/skeleton.md)：與 showcase 的 pulse 變體逐字相同（`components-showcase.html:439` 起）；其後的 `.admin-tabs-skeleton`（`task-detail.html:112`–`:121`）是本頁專用的分頁列骨架（#763 W5），不屬逐字複製 |
-| `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:14512`）分級，error 只能手動關 → G-39 |
+| `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:14496`）分級，error 只能手動關 → G-39 |
 | `.breadcrumb`（`:49`–`:51`） | 本頁一行式的版本 |
 
 **#1304 與 #1311 加的示範狀態**（交付包還沒有收）：都用 `sim_*` 參數叫出，不帶參數時畫面不變；作用寫在 [`navigation.mdx` §模擬旗標](../../../docs/prototype/navigation.mdx)。
 
 | 狀態 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
-| 匯出記錄表的每一種狀態 | `?task_id=T014&task_role=project_leader&tab=annotation-results&status=completed`（`DEFAULT_EXPORT_HISTORY`，`:3872`）：處理中（筆數「—」，「下載」停用）、匯出失敗兩筆（處理中出錯、超過 1 GB）、可以下載、被撤銷、來源已刪除、驗證未通過、31 天前又被撤銷（只說撤銷）、已過期。除了處理中，按「下載」看各自的原因（`getArExportRefusal`，`:14265`，#1348）；「處理中」的「下載」是 `disabled`，按不動，「檔案還在處理中，目前無法下載」只給繞過頁面要求下載的人（S442）；「已過期」只用 `aria-disabled`，按了仍說得出原因 | [Data Table](../components/data-table.md)、[Badge](../components/badge.md)、[Toast](../components/toast.md) |
+| 匯出記錄表的每一種狀態 | `?task_id=T014&task_role=project_leader&tab=annotation-results&status=completed`（`DEFAULT_EXPORT_HISTORY`，`:3872`）：處理中（筆數「—」，「下載」停用）、匯出失敗兩筆（處理中出錯、超過 1 GB）、可以下載、被撤銷、來源已刪除、驗證未通過、31 天前又被撤銷（只說撤銷）、已過期。除了處理中，按「下載」看各自的原因（`getArExportRefusal`，`:14249`，#1348）；「處理中」的「下載」是 `disabled`，按不動，「檔案還在處理中，目前無法下載」只給繞過頁面要求下載的人（S442）；「已過期」只用 `aria-disabled`，按了仍說得出原因 | [Data Table](../components/data-table.md)、[Badge](../components/badge.md)、[Toast](../components/toast.md) |
 | 還沒接受的邀請 | `?task_id=T014&task_role=project_leader&tab=member-management&sim_invites=1`：最後兩列是「邀請中」與「邀請已過期」，姓名欄是受邀的 Email，接受之後才是姓名（`getMemberDisplayName`，`:9560`，#1348），操作是「移除」與「重寄邀請」（`buildResendButton`，`:9621`；過期由寄出時間算，`isInviteExpired`，`:9553`）。加 `sim_resend=error`、`accepted`、`removed` 看重寄的三種例外，加 `sim_no_mail=1` 看停用與原因。按「移除」先確認，兩種狀態同一句（`memberActionRemoveInviteTpl`，`task-detail.html:2927`、`:3668`；`buildMemberAction` 在 `member.status === 'invited'` 時換上，`:10436`，#1343）：「要移除寄給 {email} 的{角色}邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。」，英文 `Remove the {role} invitation sent to {email}? The link in the email will no longer let them join this task.` | [Button](../components/button.md)（`.mini-btn`，停用時 `aria-disabled`）、[Badge](../components/badge.md)、[Modal](../components/modal.md)（`#memberActionModal`）、[Toast](../components/toast.md) |
 | 固定開啟的「允許無法判定」 | `?task_id=T010&task_role=project_leader&tab=settings&sim_bypass_off=1`，「標記設定」按「編輯」：序列標註、實體辨識、關係識別的開關是開的、不能操作，下方寫原因（`isAlwaysBypass`，`task-detail.labeling.js:13`）；「套用」的內容關掉它時照樣套用，警告提示先寫「已套用」那一句，下一行寫出是哪幾種（`describeKeptBypass`，`task-detail.labeling.js:41`） | [Toggle Switch](../components/toggle-switch.md)、[Toast](../components/toast.md) |
 | 輸出欄位少一筆 | `?task_id=T007&task_role=project_leader&tab=settings&sim_prefill=missing`：「基本資料」的欄位下方寫覆蓋率與「不會用來預填」，「標記設定」的預覽不預填；`sim_prefill=empty` 是空的清單，算有值（`countWithoutValue`，`task-detail.labeling.js:52`） | 欄位預覽的說明（`task-config.css` 的 `.inline-preview-field-note`） |
-| 自己還沒送出的那一筆 | `?task_id=T014&task_role=project_leader&tab=annotation-results&sim_own_pending=dry-02-one-divergent` 展開那一筆：分布統計與其他人的標記值寫「送出後顯示」，沒有審核歷程，上方一句說明；自己的草稿看得到、不著色（`hideOthersAnswers`，`:12676`；分數看 `task_id=T005&status=dry_run_in_progress&sim_own_pending=VA-004`）。「標記進度」的成員細項相同 | `.own-pending-text`（`:996`）、`.own-pending-note`（`:1002`） |
-| 成員進度表的審核員 | `?task_id=T014&task_role=project_leader&tab=annotation-progress`：已完成、待完成、總數與進度條算選中那一回合的審核單位，沒有單位時是 0；平均速度「未知」，最後送出時間、品質旗標與操作是 `—`，沒有「查看細項」。表頭排序和標記員一起排，平均速度分開。已停用或已移除的審核員審過才列，姓名後面接徽章（`getReviewerProgress`，`renderMemberProgressTable`，#1499） | [Data Table](../components/data-table.md) |
-| 自己還沒送出，不能裁定或處置例外 | 負責人裁定：`?task_id=T014&task_role=project_leader&tab=annotation-progress&sim_no_arbiter=1&sim_own_pending=dry-02-one-divergent`；最終例外池：`?task_id=T016&task_role=project_leader&tab=annotation-progress&sim_own_pending=ofm-05-final-exception`。答案與理由寫「送出後顯示」，按鈕停用、原因在旁邊，數字不變（`buildOwnPendingAction`，`:12644`） | [Button](../components/button.md)（`.mini-btn`，`aria-disabled`） |
+| 自己還沒送出的那一筆 | `?task_id=T014&task_role=project_leader&tab=annotation-results&sim_own_pending=dry-02-one-divergent` 展開那一筆：分布統計與其他人的標記值寫「送出後顯示」，沒有審核歷程，上方一句說明；自己的草稿看得到、不著色（`hideOthersAnswers`，`:12660`；分數看 `task_id=T005&status=dry_run_in_progress&sim_own_pending=VA-004`）。「標記進度」的成員細項相同 | `.own-pending-text`（`:996`）、`.own-pending-note`（`:1002`） |
+| 成員進度表的審核員 | `?task_id=T014&task_role=project_leader&tab=annotation-progress`：已完成、待完成、總數與進度條算選中那一回合的審核單位，沒有單位時是 0；平均速度「未知」，最後送出時間、品質旗標與操作是 `—`，沒有「查看細項」。表頭排序和標記員一起排，平均速度分開。已停用或已移除的審核員審過才列，姓名後面接徽章；他手上待審的交給手上待審最少的人，照規格 04-02 §審核指派（`task-detail.review-owners.js`；`getReviewerProgress`，`renderMemberProgressTable`，#1499） | [Data Table](../components/data-table.md) |
+| 自己還沒送出，不能裁定或處置例外 | 負責人裁定：`?task_id=T014&task_role=project_leader&tab=annotation-progress&sim_no_arbiter=1&sim_own_pending=dry-02-one-divergent`；最終例外池：`?task_id=T016&task_role=project_leader&tab=annotation-progress&sim_own_pending=ofm-05-final-exception`。答案與理由寫「送出後顯示」，按鈕停用、原因在旁邊，數字不變（`buildOwnPendingAction`，`:12628`） | [Button](../components/button.md)（`.mini-btn`，`aria-disabled`） |
 | 新檔案的欄位分類與個資審查（#1409） | `?task_id=T011&task_role=project_leader&tab=settings&sim_new_files=1`，「基本資料」按「編輯」：欄位預覽下方多一塊「欄位分類」，只列新檔案；`sim_new_files=2` 多「把這份分類套用到其他檔案」。已匯入的檔案是灰底、寫「已匯入」，新檔案是綠底、寫「新檔案」。沒做完按「儲存」，焦點到第一個有問題的控制項（`task-detail.dataset.js`） | 欄位預覽的表格與型別標記（`task-config.css` 的 `.inline-preview-table`、`.inline-preview-type-badge`）、[Button](../components/button.md)（`.mini-btn`）、[Modal](../components/modal.md) |
 | 上傳中 | `?task_id=T011&task_role=project_leader&tab=settings&sim_new_files=1&sim_upload_wait=1`，分類與審查做完後儲存：標題列下方寫等待說明，桌面靠右、手機靠左，表單與「取消」不能操作 | `.dataset-upload-note` |
 | 還沒有資料集的草稿 | `?task_id=T011&task_role=project_leader&tab=settings&sim_no_dataset=1`，按「編輯」：上傳區上方一則提示；沒有選檔案就儲存，上傳區的框變錯誤色 | `.dsc-alert.is-info` |
@@ -63,7 +63,7 @@
 | 只有 1 位標記員（#1405） | 抽樣設定：`?task_id=T001&task_role=project_leader&tab=settings&section=sampling&sim_min_annotators=1`，數字下方寫說明；按「編輯」，值是 1 時輸入框下方也有，改成別的就收起。「下一步」卡片的提醒列：草稿 `?task_id=T001&task_role=project_leader&sim_min_annotators=1&sim_annotators=1`，等待 IAA 確認 `?task_id=T019&task_role=project_leader&sim_min_annotators=1&sim_annotators=1&sim_iaa=one-annotator`（`isSingleAnnotatorRound`，`task-detail.config.js`） | 一般說明的 `.field-hint` |
 | 未滿足的條件帶你去處理（#1413） | 「下一步」卡片（`nextStepLinkHtml`，`task-detail.next-step.js`）。草稿 `?task_role=project_leader&task_id=T001`：加 `sim_no_dataset=1` 或 `sim_missing_answers=60` 到基本資料，`sim_sampling=all` 到抽樣設定，`sim_annotators=1` 或 `sim_reviewers=none` 到成員管理，`sim_reviewers=unselected` 或 `arbiters` 到審核設定。等待 IAA 確認 `?task_role=project_leader&task_id=T019`：缺人一律到成員管理，`sim_reviewers=unselected` 多一句要移除後重新加入。試標中 `T014`、`T001&status=dry_run_in_progress`（未指派）、正式標記中 `T016` 到標記進度。沒有連結：`T019` 加 `sim_iaa=computing`、`sim_iaa=compute-failed`、`sim_sampling=all`。審核員看不到清單，也沒有連結。640px 以下連結換到下一行 | `.next-step-go` |
 
-十一個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6852`）、`settingsLeave`（`:9809`）、`publishConfirm`（`:7337`）、`saveImpact`（`:7924`）、`memberAction`（`:10468`）、`excludeAssignment`（`:11654`）、`arExport`（`:14196`）、`risk`（`:14560`）、`trialRoundRevision`（`:14613`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
+十一個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6852`）、`settingsLeave`（`:9809`）、`publishConfirm`（`:7337`）、`saveImpact`（`:7924`）、`memberAction`（`:10468`）、`excludeAssignment`（`:11638`）、`arExport`（`:14180`）、`risk`（`:14544`）、`trialRoundRevision`（`:14597`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
 
 ## 業務行為
 
