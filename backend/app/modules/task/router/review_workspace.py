@@ -67,6 +67,7 @@ from app.modules.task.service import (
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES
 from app.modules.task.service.review_drafts import DecisionsError
 from app.modules.task.service.review_submission import (
+    ReviewOutputsError,
     ReviewSubmissionService,
     get_review_submission_service,
 )
@@ -250,7 +251,19 @@ async def update_review_submission(
         limit=ANNOTATION_REQUEST_MAX_BYTES,
         too_large=AnnotationRequestTooLargeError,
     )
-    data = await service.submit(grant, run_type, unit_id, body)
+    try:
+        data = await service.submit(grant, run_type, unit_id, body)
+    except ReviewOutputsError as error:
+        raise invalid_places(
+            [
+                (
+                    ("outputs",) if place is None else ("outputs", place, "outputType"),
+                    code,
+                    ANSWER_PROBLEM_MESSAGES[code],
+                )
+                for place, code in error.problems
+            ]
+        ) from None
     no_store(response, by_language=False)
     return ok(data, request)
 

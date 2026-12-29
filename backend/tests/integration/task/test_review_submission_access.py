@@ -1,22 +1,39 @@
 """What a request that sends a review has to look like, and when that is looked at (spec
-review-submission; api-contract §updateReviewSubmission, §錯誤).
+review-submission; api-contract §updateReviewSubmission, §錯誤), and who may send which unit
+("只有單位歸他的審核員送得出去").
 
 That everybody who is not a reviewer finds nothing, and that a role that is switched off is
 forbidden, is in ``test_review_authorization.py`` with the other operations.
 """
 
 import json
+import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.modules.task.models import TaskReviewerRosterMember
 from tests.factories.tasks import add_task
+from tests.support.annotation_list import exclude_slot
 from tests.support.annotation_writes import label
 from tests.support.browser import Browser
-from tests.support.review_workspace import SUBMISSION, call, review_body, reviewed
+from tests.support.history import add_person, submit_slot
+from tests.support.publications import end_round
+from tests.support.review_sending import ONE, Sender, desk, kept, sender
+from tests.support.review_units import give_unit
+from tests.support.review_workspace import (
+    NOBODYS_UNIT,
+    SUBMISSION,
+    Reviewer,
+    call,
+    decision,
+    review_body,
+    reviewed,
+)
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
 from tests.support.trial_rounds import add_trial_round
@@ -130,3 +147,128 @@ async def test_the_body_is_read_after_the_grant_and_up_to_its_limit(
     assert_status(unsigned, 401, "AUTH_REQUIRED")
     assert_status(forged, 403, "CSRF_FAILED")
     assert_status(closed, 403, "PERMISSION_DENIED")
+
+
+# --- who may send which unit ------------------------------------------------------------
+
+CHANGED = {ONE: {**label("negative"), "decision": "modify", "reason": "CANARY-reason"}}
+CLOSED = (409, "REVIEW_UNIT_NOT_REVIEWABLE")
+MISSING = (404, "NOT_FOUND")
+
+
+async def _off_the_roster(db: AsyncSession, member: uuid.UUID) -> None:
+    roster = TaskReviewerRosterMember
+    await db.execute(delete(roster).where(roster.reviewer_membership_id == member))
+    await db.commit()
+
+
+async def test_everybody_sends_one_once(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一種人送一次. Only the unit's own reviewer is let in, and nobody is told more."""
+    db = account_db
+    floor, jia = await desk(client, db, slots=5, reviewers=4)
+    waiting, his_off, his_again, settled, excluded = floor.slots
+    _, off, again, yi = floor.reviewers
+    away = await sender(client, floor, off)
+    await give_unit(db, his_off, off)
+    await away.sent(his_off, CHANGED)
+    await _off_the_roster(db, off)
+    left = await sender(client, floor, again)
+    await give_unit(db, his_again, again)
+    await left.sent(his_again, CHANGED)
+    account = await floor.user_of(again)
+    assert (await floor.remove(again)).status_code == 204
+    back = Sender(Reviewer(floor, left.who.browser, await floor.join(account), account), left.seen)
+    await jia.sent(settled)
+    await exclude_slot(db, excluded)
+    body = await jia.body(waiting)
+    before = (await kept(db)).written()
+
+    async def told(browser: Browser, unit: object, sent: Any = body, **how: Any) -> Any:
+        response = await call(browser, floor.ready.id, SUBMISSION, unit=unit, content=sent, **how)
+        assert response.json()["data"] is None
+        for word in ("CANARY", "negative", "@example.com", str(jia.who.member)):
+            assert word not in response.text
+        return response.status_code, response.json()["code"]
+
+    other = await sender(client, floor, yi)
+    # The two who had their say send something else than before.
+    theirs = {unit: await who.body(unit) for who, unit in ((away, his_off), (back, his_again))}
+    anew = await jia.body(settled, CHANGED)
+    got = [
+        await told(Browser(client), waiting),
+        await told(floor.annotators[0].browser, waiting),
+        await told(floor.ready.leader, waiting),
+        await told(other.who.browser, waiting),
+        await told(away.who.browser, his_off, theirs[his_off]),
+        await told(back.who.browser, his_again, theirs[his_again]),
+        await told(jia.who.browser, settled, anew),
+        await told(jia.who.browser, waiting, runType="official_run"),
+        await told(jia.who.browser, excluded),
+        await told(jia.who.browser, NOBODYS_UNIT),
+        await told(jia.who.browser, "CANARY-no-unit"),
+    ]
+
+    assert got == [(401, "AUTH_REQUIRED"), MISSING, MISSING, *[CLOSED] * 4, *[MISSING] * 4]
+    assert (await kept(db)).written() == before
+    assert (await jia.sent(waiting))["state"] == "finalized"
+
+
+async def test_only_the_acting_role_decides(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """[06-02-S45] 工作區只依作用角色: a leader's own cell neither opens nor closes it."""
+    floor, jia = await desk(client, account_db)
+    [unit] = floor.slots
+    await add_person(account_db, floor.ready.id, "project_leader", user_id=jia.who.user_id)
+    body = await jia.body(unit)
+    before = (await kept(account_db)).written()
+
+    await set_task_cell(matrix_db, "reviewer", "annotation.review", allowed=False)
+    refused = await jia.send_body(unit, body)
+    assert_status(refused, 403, "PERMISSION_DENIED")
+    assert (await kept(account_db)).written() == before
+    await set_task_cell(matrix_db, "reviewer", "annotation.review", allowed=True)
+    for key in ("annotation.annotate", "task.members.manage"):
+        await set_task_cell(matrix_db, "project_leader", key, allowed=False)
+
+    assert (await jia.send_body(unit, body)).status_code == 200
+
+
+async def test_an_item_that_became_his_to_annotate_meanwhile_is_not_reviewed(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 開著時才輪到自己標就不能送出 (04-02-S388), the platform's part."""
+    floor, jia = await desk(client, account_db)
+    [unit] = floor.slots
+    marks = (await jia.who.unit(unit))["answer"]["outputs"]
+    chosen = decision(ONE, "bypass", reason="CANARY-draft", mark=marks[0]["answerMark"])
+    assert (await jia.who.save(unit, chosen, revision="none")).status_code == 200
+    body = await jia.body(unit, CHANGED)
+    own = await jia.who.owes(unit)
+    before = (await kept(account_db)).written()
+
+    # Whatever else is wrong, this is said first.
+    for sent in (body, body | {"answerRevision": "x"}, body | {"outputs": []}):
+        response = await jia.send_body(unit, sent)
+        assert_status(response, 409, "REVIEW_OWN_ITEM_PENDING")
+        assert "CANARY" not in response.text and "positive" not in response.text
+
+    assert (await kept(account_db)).written() == before
+    await submit_slot(account_db, own)
+    [restored] = (await jia.who.unit(unit))["draft"]["decisions"]
+    assert restored["reason"] == "CANARY-draft"
+
+
+async def test_the_unit_of_a_round_that_ended_takes_no_review(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """It is still shown until the next round, but nothing waits for it any more."""
+    floor, jia = await desk(client, account_db)
+    [unit] = floor.slots
+    await end_round(account_db, floor.ready.id)
+    before = (await kept(account_db)).written()
+
+    assert_status(await jia.send(unit), 409, "REVIEW_SUBMISSION_CONFLICT")
+    assert (await kept(account_db)).written() == before

@@ -1,0 +1,138 @@
+"""The reviews that were sent (repository layer; annotation-review-submission D8).
+
+This is the only file that may import their model, and only sending a review and showing somebody
+his own one or the card of a settled unit may use it (``tests/lint/test_review_readers.py``): a
+decision of a unit in dispute is nobody's business but its author's (Hard Rule 6). A review is
+added and never changed. Nothing commits: the caller owns the transaction.
+"""
+
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, cast
+
+from sqlalchemy import CursorResult, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.task.closing import LockedRun
+from app.modules.task.models import AnnotationReviewUnit, TaskMembership
+from app.modules.task.models.review_revisions import AnnotationReviewRevision
+
+__all__ = ["ReviewRevisionRepository", "RevisionRow", "RevisionValues"]
+
+
+@dataclass(frozen=True, slots=True)
+class RevisionValues:
+    """What a review leaves.
+
+    Attributes:
+        after: How many reviews of the unit were sent before this one.
+        answer_version: The version of the annotation that was reviewed.
+        payload: The decisions and the answers (``review_outcome.ReviewOutcome.payload``).
+        dispute_count: How many items are in dispute; 0 when the unit is settled.
+        settled: Whether the review settles the unit.
+    """
+
+    after: int
+    answer_version: int
+    payload: dict[str, Any] = field(repr=False)
+    dispute_count: int
+    settled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class RevisionRow:
+    """One review as it was sent.
+
+    Attributes:
+        version: Which review of the unit it is, from 1.
+        decision_payload: The decisions and the answers.
+    """
+
+    version: int
+    decision_payload: Mapping[str, Any] = field(repr=False)
+
+
+class ReviewRevisionRepository:
+    """Adds and reads ``annotation_review_submission_revision``; never commits.
+
+    Args:
+        session: The caller's async session.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def record(
+        self, run: LockedRun, assignment_id: uuid.UUID, values: RevisionValues
+    ) -> uuid.UUID:
+        """Add a review of a unit whose lock the caller holds, and move the unit on with it.
+
+        The unit's time and, when the review settles it, the time it was settled at are written in
+        one statement: nobody can see it reviewed and not yet settled.
+
+        Args:
+            run: The proof that the task is locked and the run is in progress.
+            assignment_id: The unit.
+            values: The review.
+
+        Returns:
+            The review.
+
+        Raises:
+            RuntimeError: The unit is not as it was found, so nobody held the lock.
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        row = AnnotationReviewRevision(
+            id=uuid.uuid4(),
+            assignment_id=assignment_id,
+            version=values.after + 1,
+            answer_version=values.answer_version,
+            decision_payload=values.payload,
+            dispute_count=values.dispute_count,
+            submitted_at=run.now,
+        )
+        self._session.add(row)
+        await self._session.flush()
+        unit = AnnotationReviewUnit
+        moved = await self._session.execute(
+            update(unit)
+            .where(
+                unit.assignment_id == assignment_id,
+                unit.run_id == run.run_id,
+                unit.reviewer_membership_id == run.membership_id,
+                unit.review_version == values.after,
+                unit.settled_at.is_(None),
+            )
+            .values(
+                review_version=values.after + 1,
+                reviewed_at=run.now,
+                settled_at=run.now if values.settled else None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if cast("CursorResult[Any]", moved).rowcount != 1:
+            raise RuntimeError("a review unit changed under its lock")
+        return row.id
+
+    async def latest_own(self, assignment_id: uuid.UUID, user_id: uuid.UUID) -> RevisionRow | None:
+        """Return the last review of a unit when this account sent it, else ``None``.
+
+        A unit that was reviewed keeps its reviewer, so whoever it belongs to sent all of its
+        reviews, also under a membership that was removed since.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        sent, unit, member = AnnotationReviewRevision, AnnotationReviewUnit, TaskMembership
+        row = (
+            await self._session.execute(
+                select(sent.version, sent.decision_payload)
+                .join(unit, unit.assignment_id == sent.assignment_id)
+                .join(member, member.id == unit.reviewer_membership_id)
+                .where(sent.assignment_id == assignment_id, member.user_id == user_id)
+                .order_by(sent.version.desc())
+                .limit(1)
+            )
+        ).one_or_none()
+        return None if row is None else RevisionRow(*row)
