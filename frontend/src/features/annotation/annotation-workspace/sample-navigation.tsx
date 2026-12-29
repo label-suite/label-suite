@@ -26,6 +26,8 @@ export interface SampleNavigationProps {
   canGoOn: boolean;
   /** His progress; null while it is not known. */
   progress: SampleProgress | null;
+  /** The progress in other words; they have a line of their own on a phone. */
+  progressText?: string;
   /** Moves one item back or on. */
   onStep: (by: -1 | 1) => void;
   /** The guidelines are shown. */
@@ -59,10 +61,12 @@ interface ProgressSummaryProps {
   text: string;
   /** The text does not fit between the buttons in a narrow desktop layout. */
   long: boolean;
+  /** It stands under the buttons on a phone. */
+  below: boolean;
 }
 
 /** The progress in words above its bar. */
-function ProgressSummary({ progress, text, long }: ProgressSummaryProps) {
+function ProgressSummary({ progress, text, long, below }: ProgressSummaryProps) {
   const { t } = useTranslation("annotationWorkspace");
   return (
     <div
@@ -71,6 +75,7 @@ function ProgressSummary({ progress, text, long }: ProgressSummaryProps) {
         "mx-auto flex max-w-65 min-w-0 flex-1 flex-col gap-(--space-xs)",
         long &&
           "md:@max-[639px]/workspace:order-last md:@max-[639px]/workspace:max-w-none md:@max-[639px]/workspace:basis-full",
+        below && "max-md:order-last max-md:max-w-none max-md:basis-full",
       )}
     >
       {progress === null ? (
@@ -127,6 +132,7 @@ export function SampleNavigation({
   canGoBack,
   canGoOn,
   progress,
+  progressText,
   onStep,
   guideOpen,
   onToggleGuide,
@@ -138,10 +144,12 @@ export function SampleNavigation({
   const text =
     progress === null
       ? ""
-      : t("navigation.progress", {
+      : (progressText ??
+        t("navigation.progress", {
           done: countText(progress.submitted),
           total: countText(progress.total),
-        });
+        }));
+  const below = progressText !== undefined;
   const long = widthOf(text) > SHORT_TEXT;
 
   return (
@@ -151,6 +159,7 @@ export function SampleNavigation({
       className={cn(
         "flex items-center gap-(--space-md) bg-background md:@max-[639px]/workspace:gap-(--space-sm)",
         long && "md:@max-[639px]/workspace:flex-wrap",
+        below && "max-md:flex-wrap",
         className,
       )}
     >
@@ -169,7 +178,7 @@ export function SampleNavigation({
         <ChevronLeft aria-hidden="true" className="size-3.25" />
         {t("navigation.previous")}
       </Button>
-      <ProgressSummary progress={progress} text={text} long={long} />
+      <ProgressSummary progress={progress} text={text} long={long} below={below} />
       <Button
         ref={nextRef}
         type="button"
@@ -177,7 +186,11 @@ export function SampleNavigation({
         size="xs"
         data-testid="ws-next-btn"
         aria-disabled={!canGoOn}
-        className={cn(NAVIGATION_BUTTON, long && "md:@max-[639px]/workspace:ml-auto")}
+        className={cn(
+          NAVIGATION_BUTTON,
+          long && "md:@max-[639px]/workspace:ml-auto",
+          below && "max-md:ml-auto",
+        )}
         onClick={() => {
           onStep(1);
         }}

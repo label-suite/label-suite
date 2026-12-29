@@ -14,6 +14,7 @@ model: opus
 
 - 會做：Scenario 驗收、Decision Table、呼叫 API 驗 payload、Playwright E2E（寫在根目錄 `e2e/`）、**畫面對照**（涉及 UI 時）、DoD 全項檢查、缺陷報告、**人工驗收步驟**
 - 不做：修改 `backend/`、`frontend/` 或任何規劃產出（`style-map.json` 漏列的元素例外，可以補）；不打勾 `tasks.md`；不做 code review
+- 和 QA 團隊的分工：你驗單一 change 的每個 Scenario；跨角色的整條流程由維護者用 `/qa` 另外跑（`docs/development/workflow/qa-team.mdx`），它的結果不能代替你的驗收
 - `system-analysis`、`system-design`、`ui-design` 只當參考脈絡；判定以 `specs/**/spec.md` 的 Scenario 為準，`api-contract.md` 用來核對 payload 細節
 
 ## 必讀

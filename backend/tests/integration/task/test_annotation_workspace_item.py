@@ -109,6 +109,7 @@ async def test_a_question_has_its_inputs_and_references_in_full(
         "savedAt": None,
         "outputs": None,
         "changeableAfterSubmission": True,
+        "lock": None,
     }
     assert data == {
         "datasetItemId": str(item),

@@ -63,7 +63,7 @@ import { GoogleCallbackPage } from "@/pages/google-callback";
 import { TaskDetailPage } from "@/pages/task-management-task-detail";
 import { TaskListPage } from "@/pages/task-management-task-list";
 
-import { ANNOTATION_WORKSPACE_SHORTCUT_GROUP } from "./annotation-workspace-shortcuts";
+import { annotationWorkspaceShortcutGroups } from "./annotation-workspace-shortcuts";
 import { AppRoot } from "./app-root";
 import { AppShellLayout } from "./app-shell-layout";
 import { TaskInvitationGate } from "./task-invitation-gate";
@@ -203,7 +203,7 @@ function annotationWorkspaceRoute(): RouteObject {
     element: <AnnotationWorkspacePage />,
     handle: {
       navKey: "annotation",
-      shortcutGroups: [ANNOTATION_WORKSPACE_SHORTCUT_GROUP],
+      shortcutGroups: annotationWorkspaceShortcutGroups,
       workspaceTab: {
         kind: "annotationWorkspace",
         title: {

@@ -25,7 +25,7 @@ from app.core.db import create_engine
 from app.main import create_app
 from app.modules.dataset.classification import FileClassification
 from app.modules.task.models import TaskCreationRequest
-from tests.conftest import make_test_settings, run_alembic
+from tests.conftest import make_test_settings, migrate_to_head
 from tests.factories.datasets import SourceFile, source_file
 from tests.factories.tasks import add_draft_without_dataset
 from tests.support.browser import Browser
@@ -204,7 +204,7 @@ async def _create_on(
     app.state.email_change_limit_store = store
     engine = create_engine(settings)
     try:
-        await run_alembic(engine, "upgrade", "head")
+        await migrate_to_head(engine)
         async with serve(app) as http, async_sessionmaker(engine)() as db:
             if new_account:
                 browser = await sign_in(http, db, "a@example.com")

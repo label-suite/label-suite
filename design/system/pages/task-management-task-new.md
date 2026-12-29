@@ -1,6 +1,6 @@
 # `task-management/task-new`
 
-> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/03-task-management/02-task-new.mdx`](../../../docs/specs/03-task-management/02-task-new.mdx) ｜檔案 `design/prototype/pages/task-management/task-new.html`（1721 行）＋ `task-config.css`、`task-config.engine.js` ｜交付包 commit `eb9a884`
+> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/03-task-management/02-task-new.mdx`](../../../docs/specs/03-task-management/02-task-new.mdx) ｜檔案 `design/prototype/pages/task-management/task-new.html`（1721 行）＋ `task-config.css`、`task-config.engine.js` ｜交付包 commit `eb9a884`；2026-12-28 照 prototype tree `7188690a80fa` 重驗，畫面沒有變（#1105）
 
 ## 入口
 

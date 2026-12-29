@@ -61,6 +61,9 @@ __all__ = [
     "PublishedVersion",
     "SearchTextRepository",
     "UnusedSearchTextRepository",
+    "is_in_text",
+    "is_sqlite",
+    "prepared_text_has",
 ]
 
 
@@ -103,6 +106,34 @@ class Candidate(NamedTuple):
     submitted_at: datetime | None
     is_prepared: bool
     matches: bool
+
+
+def is_sqlite(session: AsyncSession) -> bool:
+    """Return whether the session's database is SQLite, where some reads are put differently."""
+    return session.get_bind().dialect.name == "sqlite"
+
+
+def is_in_text(
+    session: AsyncSession, text: SQLColumnExpression[str], needle: str
+) -> ColumnElement[bool]:
+    """Return whether a text has the needle in it; no character of it stands for others."""
+    place = func.instr(text, needle) if is_sqlite(session) else func.strpos(text, needle)
+    return place > 0
+
+
+def prepared_text_has(session: AsyncSession, needle: str, words: CountWords) -> ColumnElement[bool]:
+    """Return whether a prepared text, or a count in the words of the page, has the needle in it."""
+    text = TaskItemSearchText
+    counted = cast(text.summary_count, String) + case(
+        (and_(text.summary_count_kind == "items", text.summary_count == 1), words.one_item),
+        (text.summary_count_kind == "items", words.items),
+        (text.summary_count == 1, words.one_field),
+        else_=words.fields,
+    )
+    return or_(
+        is_in_text(session, text.search_text, needle),
+        and_(text.summary_count.is_not(None), is_in_text(session, counted, needle)),
+    )
 
 
 class SearchTextRepository:
@@ -236,18 +267,19 @@ class SearchTextRepository:
         named: ColumnElement[bool]
         has_it: ColumnElement[bool]
         wanted: ColumnElement[bool]
-        if self._is_sqlite:
+        if is_sqlite(self._session):
             compared = self._compared(config_version_id, share, asked)
             found = found.outerjoin(compared, compared.c.item == slot.dataset_item_id)
             named, has_it = compared.c.named, compared.c.has_it
         else:
             found = found.outerjoin(text, prepared_text(config_version_id))
-            named, has_it = text.named_by_id.expression, self._text_has(asked)
+            named = text.named_by_id.expression
+            has_it = prepared_text_has(self._session, asked.needle, asked.words)
         state, place = slot_state(), cast(TaskRunItem.list_position, String)
         matches: ColumnElement[bool] = or_(
             has_it,
             state.in_(asked.states),
-            and_(named.is_(False), self._has(place, asked.needle)),
+            and_(named.is_(False), is_in_text(self._session, place, asked.needle)),
         )
         wanted = or_(matches, submitted_when().is_not(None)) if asked.with_time else matches
         if asked.only is not None:
@@ -285,34 +317,12 @@ class SearchTextRepository:
             select(
                 text.dataset_item_id.label("item"),
                 text.named_by_id.label("named"),
-                self._text_has(asked).label("has_it"),
+                prepared_text_has(self._session, asked.needle, asked.words).label("has_it"),
             )
             .where(row.in_(rows.correlate(None)))
             .cte("compared")
             .prefix_with("MATERIALIZED")
         )
-
-    def _text_has(self, asked: Asked) -> ColumnElement[bool]:
-        """Return whether a text, or a count in the words of the page, has the needle in it."""
-        text, words = TaskItemSearchText, asked.words
-        counted = cast(text.summary_count, String) + case(
-            (and_(text.summary_count_kind == "items", text.summary_count == 1), words.one_item),
-            (text.summary_count_kind == "items", words.items),
-            (text.summary_count == 1, words.one_field),
-            else_=words.fields,
-        )
-        return or_(
-            self._has(text.search_text, asked.needle),
-            and_(text.summary_count.is_not(None), self._has(counted, asked.needle)),
-        )
-
-    @property
-    def _is_sqlite(self) -> bool:
-        return self._session.get_bind().dialect.name == "sqlite"
-
-    def _has(self, text: SQLColumnExpression[str], needle: str) -> ColumnElement[bool]:
-        place = func.instr(text, needle) if self._is_sqlite else func.strpos(text, needle)
-        return place > 0
 
     async def published(self) -> list[PublishedVersion]:
         """Return what the current cycles froze, in a fixed order.

@@ -14,15 +14,21 @@ import { fileURLToPath } from "node:url";
 import {
   CASES,
   DIALOGUE_LIMITS,
+  ITEM_LIMIT,
   LIMITS,
   MARKS,
+  MEMORY_LIMIT,
   NEXT_ITEM_LIMIT,
   STATES,
+  UNIT_LIMIT,
   judge,
+  roundsOf,
+  settingsOf,
   marksOf,
   ofRounds,
   report,
   triplesOf,
+  worstOf,
 } from "../measure-annotation-reads.mjs";
 
 /** The amounts of data the loader knows, as Python writes them. */
@@ -53,6 +59,8 @@ function problems(tier, change) {
           shown: read.shown,
           turns: read.turns,
           marks: read.marks,
+          branch: read.branch,
+          memory: read.memory,
           bytes: read.least ?? 1,
         })),
       ),
@@ -357,6 +365,194 @@ test("the marks lie in the text the loader writes, one in every fourth turn", ()
   });
   assert.ok(sent.every((label, index) => label !== sent[index + 1]));
   assert.match(CONTENTS, /"t\{number:05\} made-up word"/);
+});
+
+describe("the review of a unit", () => {
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+
+  test("a unit has half a second, on both tiers and in both states", () => {
+    assert.equal(UNIT_LIMIT, 0.5);
+    const unit = at("review", "unit");
+    const slow = (measured) => (measured.review[unit].seconds = 0.51);
+
+    assert.deepEqual(problems("lite", slow), ["review (worked), unit: 0.51 s, limit 0.5 s"]);
+    assert.deepEqual(problems("production", slow), ["review (new), unit: 0.51 s, limit 0.5 s"]);
+  });
+
+  test("the frame and both ends of the left column have the limits of any other read", () => {
+    for (const read of ["frame", "frame, the last unit", "first page", "last page"])
+      assert.deepEqual(
+        problems("lite", (measured) => (measured.review[at("review", read)].seconds = 10.5)),
+        [`review (worked), ${read}: 10.50 s, limit 10 s`],
+      );
+  });
+
+  test("each is read three times, and the longest counts", () => {
+    const rounds = [0.1, 0.6, 0.2].map((seconds) => ({ status: 200, seconds }));
+
+    assert.deepEqual(worstOf(rounds), { status: 200, seconds: 0.6, longest: 0.6 });
+    assert.deepEqual(worstOf([rounds[0], { status: 409, seconds: 0 }]), {
+      status: 409,
+      seconds: 0,
+    });
+    for (const name of ["review", "review-arbiter"])
+      for (const read of CASES[name]("worked")) {
+        assert.equal(read.times, 3, read.name);
+        assert.equal(read.worst, true, read.name);
+      }
+  });
+
+  test("the first read of a new process has a new process each time", async () => {
+    const happened = async (part) => {
+      const done = [];
+      const found = await roundsOf(
+        part,
+        () => done.push("restart"),
+        async (round) => done.push(`read ${round}`),
+      );
+      assert.equal(found.length, part.times ?? 1);
+      return done;
+    };
+
+    const [first] = CASES.review("worked");
+    assert.equal(first.fresh, true);
+    assert.deepEqual(await happened(first), [
+      ...["restart", "read 0"],
+      ...["restart", "read 1"],
+      ...["restart", "read 2"],
+    ]);
+    assert.deepEqual(await happened({ times: 2 }), ["read 0", "read 1"]);
+    assert.deepEqual(await happened({ fresh: true }), ["restart", "read 0"]);
+  });
+
+  test("a reviewer has 20,000 units, and an arbiter 900 in dispute besides", () => {
+    assert.match(AMOUNTS, /"review": Case\(tasks=1, items=200_000, .*reviewers=10\)/);
+    assert.match(AMOUNTS, /"review-arbiter": Case\([^)]*settled=100_000, disputed=1_000\s*\)/);
+    const frame = (name) => CASES[name]("new")[at(name, "frame")];
+    assert.deepEqual([frame("review").total, frame("review").submitted], [20_000, 0]);
+    assert.deepEqual(
+      [frame("review-arbiter").total, frame("review-arbiter").submitted],
+      [20_900, 10_100],
+    );
+    assert.deepEqual(
+      problems("lite", (measured) => (measured.review[at("review", "frame")].total = 1)),
+      ["review (worked), frame: 1 rows, expected 20000"],
+    );
+  });
+
+  test("the unit has to be the one that can be reviewed, or ruled on", () => {
+    assert.deepEqual(
+      problems("lite", (measured) => (measured.review[at("review", "unit")].branch = "finalized")),
+      ["review (worked), unit: branch finalized, expected reviewable"],
+    );
+    const [unit] = CASES["review-arbiter"]("new").filter(({ name }) => name === "unit");
+    assert.equal(unit.branch, "arbitration");
+  });
+
+  test("the last page and the last unit are far down the column", () => {
+    const urls = CASES.review("worked").map(({ url }) => url(["T", "U", "I", "A"]));
+    const path = "/api/v1/tasks/T/acting-roles/reviewer/review-workspace";
+
+    for (const url of [
+      `${path}?runType=official_run`,
+      `${path}?runType=official_run&datasetItemId=I&annotatorId=A`,
+      `${path}-units?runType=official_run&limit=50&offset=19950`,
+      `${path}-units/U?runType=official_run`,
+    ])
+      assert.ok(urls.includes(url), url);
+  });
+});
+
+describe("a reviewer's annotation list", () => {
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+  const urls = (name) => CASES[name]("worked").map(({ url }) => url(["T", "U", "I", "A"]));
+  const path = "/api/v1/tasks/T/acting-roles/reviewer";
+
+  test("both ends of the list and every state are read, and every search", () => {
+    const list = `${path}/review-units?runType=official_run&limit=100`;
+    const zone = "timeZone=Asia%2FTaipei";
+    const asked = urls("review-arbiter");
+
+    for (const url of [
+      `${list}&offset=0`,
+      `${list}&offset=20800`,
+      `${list}&offset=0&state=disputed`,
+      `${list}&offset=9800&state=pending`,
+      `${list}&offset=9900&state=finalized`,
+      `${list}&offset=20800&search=MADE-up&${zone}`,
+      `${list}&offset=0&search=Annotator+9&${zone}`,
+      `${path}/review-items/I?runType=official_run`,
+    ])
+      assert.ok(asked.includes(url), url);
+    assert.ok(urls("review-trial").every((url) => url.includes("runType=dry_run")));
+  });
+
+  test("the amounts are those of the design", () => {
+    const amounts = Object.fromEntries(
+      ["review", "review-arbiter", "review-trial", "review-left"].map((name) => [
+        name,
+        CASES[name]("worked")[at(name, "list, first page")].total,
+      ]),
+    );
+
+    assert.deepEqual(amounts, {
+      review: 20_000,
+      "review-arbiter": 20_900,
+      "review-trial": 60_000,
+      "review-left": 20_000,
+    });
+    assert.match(
+      AMOUNTS,
+      /"review-trial": Case\(tasks=1, items=200_000, per_item=3, reviewers=10\)/,
+    );
+    assert.match(AMOUNTS, /"review-left": Case\([^)]*left=5_000\s*\)/);
+    assert.match(AMOUNTS, /"review-large": Case\(tasks=1, items=10, per_item=20, reviewers=10, /);
+  });
+
+  test("each is read three times, and the longest has the limit of any other read", () => {
+    for (const name of ["review", "review-arbiter", "review-trial", "review-left", "review-large"])
+      for (const read of CASES[name]("worked"))
+        assert.deepEqual([read.times, read.worst], [3, true], `${name}, ${read.name}`);
+    const read = "list, search for one annotator";
+    const slow = (measured) => (measured["review-trial"][at("review-trial", read)].seconds = 10.5);
+    assert.deepEqual(problems("lite", slow), [
+      `review-trial (worked), ${read}: 10.50 s, limit 10 s`,
+    ]);
+  });
+
+  test("the largest answers have 20 seconds alone and 700 MB", () => {
+    assert.deepEqual([ITEM_LIMIT, MEMORY_LIMIT], [20, 700]);
+    const [page, item] = CASES["review-large"]("worked").map(({ name }) => name);
+    const breaks = (index, change) =>
+      problems("lite", (measured) => Object.assign(measured["review-large"][index], change));
+
+    assert.deepEqual(breaks(1, { seconds: 20.5 }), [
+      `review-large (worked), ${item}: 20.50 s, limit 20 s`,
+    ]);
+    for (const memory of [701, NaN])
+      assert.deepEqual(breaks(0, { memory }), [
+        `review-large (worked), ${page}: ${memory} MB, limit 700 MB`,
+      ]);
+  });
+});
+
+describe("the plans PostgreSQL may keep", () => {
+  test("they are asked for with a switch and otherwise left to it", () => {
+    assert.match(
+      settingsOf(true),
+      /plan_cache_mode = 'force_generic_plan';\nSELECT pg_reload_conf/,
+    );
+    assert.doesNotMatch(settingsOf(false), /plan_cache_mode/);
+    for (const kept of [true, false]) assert.match(settingsOf(kept), /autovacuum = off/);
+  });
+
+  test("SQLite keeps none, so the switch is refused there", () => {
+    const args = [SCRIPT, "--compose", "docker-compose.yml", "--kept-plans"];
+    const { status, stderr } = spawnSync(process.execPath, args, { encoding: "utf8" });
+
+    assert.equal(status, 2);
+    assert.match(stderr, /PostgreSQL only/);
+  });
 });
 
 describe("the cases", () => {

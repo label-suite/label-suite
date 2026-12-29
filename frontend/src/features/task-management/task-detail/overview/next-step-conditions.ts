@@ -13,7 +13,7 @@ import type {
   TaskPublicationOptionData,
 } from "@/api/generated/label-suite.schemas";
 
-import { reminderTexts } from "./agreement-text";
+import { SINGLE_ANNOTATOR_NOTE, reminderTexts } from "./agreement-text";
 import { completionConditions } from "./completion-conditions";
 import type { ConditionGroup, ConditionItem, ConditionPlace } from "./condition-list";
 import { conditionItem, gap, type Translate } from "./condition-rows";
@@ -160,6 +160,14 @@ function peopleRows(
   ];
 }
 
+/**
+ * Whether the platform says that really one person annotates (single-annotator
+ * design D4); an older one does not say, which counts as no.
+ */
+function saysSingleAnnotator({ publications }: TaskOverviewData): boolean {
+  return publications?.some((each) => each.singleAnnotator) ?? false;
+}
+
 function draftGroups(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
   const option = publicationOption(overview, "dry_run");
   if (option === null) return [];
@@ -177,7 +185,11 @@ function draftGroups(overview: TaskOverviewData, t: Translate): ConditionGroup[]
           id: conditionRowId("iaa-reminder"),
           status: "reminder",
           label: t("overview.conditions.labels.iaaReminder"),
-          value: t("overview.conditions.values.iaaReminder"),
+          value: t(
+            saysSingleAnnotator(overview)
+              ? SINGLE_ANNOTATOR_NOTE.key
+              : "overview.conditions.values.iaaReminder",
+          ),
         },
       ],
     },
@@ -204,7 +216,7 @@ function iaaRows(
 
 function reminderGroup(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
   const latest = latestRound(overview);
-  const texts = latest === null ? [] : reminderTexts(latest);
+  const texts = latest === null ? [] : reminderTexts(latest, saysSingleAnnotator(overview));
   if (texts.length === 0) return [];
   const items = texts.map(({ id, label, value }): ConditionItem => ({
     id: conditionRowId(`reminder-${id}`),

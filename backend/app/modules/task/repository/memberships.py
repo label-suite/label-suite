@@ -4,9 +4,9 @@
 written: the row is ``active`` and its task is not archived. Task-scoped authorization, the
 per-task cell report and the task list's scope all filter through it, so a removed
 membership or an archived task is invisible everywhere at once (task-layer-authz design
-D3). The member list reads one page of memberships and pending invitations together,
-project leaders first; whether an invitation has expired is worked out in that read, from the
-moment the caller gives. Nothing here commits: the caller owns the transaction.
+D3). The member list reads memberships and pending invitations together, in no order: a service
+decides it. Whether an invitation has expired is worked out in that read, from the moment the
+caller gives. Nothing here commits: the caller owns the transaction.
 """
 
 import uuid
@@ -30,13 +30,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.db import UtcDateTime
+from app.core.db import UtcDateTime, constant
 from app.core.permissions import TASK_ROLES, TaskRole
 from app.modules.task.answer_lock_rules import OtherRole
 from app.modules.task.models import Task, TaskMemberInvitation, TaskMembership
 from app.modules.task.repository.invitations import LAST_SENT_AT
 
-__all__ = ["MemberPage", "MemberRow", "TaskMembershipRepository", "active_membership"]
+__all__ = ["MemberRow", "TaskMembershipRepository", "active_membership"]
 
 
 @dataclass(frozen=True)
@@ -64,19 +64,6 @@ class MemberRow:
     last_activity_at: datetime | None
 
 
-@dataclass(frozen=True)
-class MemberPage:
-    """One page of the member list and the whole list's size.
-
-    Attributes:
-        rows: The page's rows, in list order.
-        total: How many rows the whole list has.
-    """
-
-    rows: list[MemberRow]
-    total: int
-
-
 def active_membership(user_id: uuid.UUID) -> ColumnElement[bool]:
     """Return the condition that a ``task_membership`` row is the user's effective one.
 
@@ -98,7 +85,7 @@ def active_membership(user_id: uuid.UUID) -> ColumnElement[bool]:
     )
     return and_(
         TaskMembership.user_id == user_id,
-        TaskMembership.membership_status == "active",
+        TaskMembership.membership_status == constant("active"),
         task_is_open,
     )
 
@@ -140,22 +127,18 @@ class TaskMembershipRepository:
         )
         return [(task_id, role) for task_id, role in result.tuples() if role in TASK_ROLES]
 
-    async def page_members(
-        self, task_id: uuid.UUID, limit: int, offset: int, sent_after: datetime
-    ) -> MemberPage:
-        """Return one page of the task's member list and its total size.
+    async def list_members(self, task_id: uuid.UUID, sent_after: datetime) -> list[MemberRow]:
+        """Return every row of the task's member list, in no particular order.
 
-        Memberships that are not removed and pending invitations, in one ``UNION ALL``:
-        project leaders first, then by when the row began, then by ID.
+        Memberships that are not removed and pending invitations, in one ``UNION ALL``. An
+        invitation says only the Email it was sent to, never whether that has an account.
 
         Args:
             task_id: The task.
-            limit: The page size.
-            offset: The rows to skip.
             sent_after: An invitation last sent at or before this moment has expired.
 
         Raises:
-            sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         memberships = select(
             literal("membership", String).label("kind"),
@@ -166,7 +149,10 @@ class TaskMembershipRepository:
             TaskMembership.membership_status.label("status"),
             TaskMembership.created_at.label("joined_at"),
             TaskMembership.last_activity_at.label("last_activity_at"),
-        ).where(TaskMembership.task_id == task_id, TaskMembership.membership_status != "removed")
+        ).where(
+            TaskMembership.task_id == task_id,
+            TaskMembership.membership_status != constant("removed"),
+        )
         invitations = select(
             literal("invitation", String),
             TaskMemberInvitation.id,
@@ -178,18 +164,8 @@ class TaskMembershipRepository:
             cast(null(), UtcDateTime),
         ).where(TaskMemberInvitation.task_id == task_id)
         members = union_all(memberships, invitations).subquery()
-        total = await self._session.scalar(select(func.count()).select_from(members))
-        result = await self._session.execute(
-            select(members)
-            .order_by(
-                case((members.c.task_role == "project_leader", 0), else_=1),
-                members.c.joined_at,
-                members.c.id,
-            )
-            .limit(limit)
-            .offset(offset)
-        )
-        rows = [
+        result = await self._session.execute(select(members))
+        return [
             MemberRow(
                 kind=row.kind,
                 id=row.id,
@@ -202,7 +178,6 @@ class TaskMembershipRepository:
             )
             for row in result
         ]
-        return MemberPage(rows=rows, total=total or 0)
 
     async def active_count(self, task_id: uuid.UUID, task_role: TaskRole) -> int:
         """Return how many active memberships of ``task_role`` the task has.
@@ -216,7 +191,7 @@ class TaskMembershipRepository:
             .where(
                 TaskMembership.task_id == task_id,
                 TaskMembership.task_role == task_role,
-                TaskMembership.membership_status == "active",
+                TaskMembership.membership_status == constant("active"),
             )
         )
         return count or 0
@@ -272,10 +247,10 @@ class TaskMembershipRepository:
         return [OtherRole(status, changed_at) for status, changed_at in rows]
 
     async def active_ids(self, task_id: uuid.UUID, task_role: TaskRole) -> tuple[uuid.UUID, ...]:
-        """Return the task's active memberships of ``task_role``, in member-list order.
+        """Return the task's active memberships of ``task_role``, in the order of handing out.
 
-        That is by when the membership was created, then by ID, as ``page_members`` orders
-        them. The platform account is not looked at.
+        That is by when the membership was created, then by ID, whatever order anyone looks at
+        the member list in. The platform account is not looked at.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
@@ -285,7 +260,7 @@ class TaskMembershipRepository:
             .where(
                 TaskMembership.task_id == task_id,
                 TaskMembership.task_role == task_role,
-                TaskMembership.membership_status == "active",
+                TaskMembership.membership_status == constant("active"),
             )
             .order_by(TaskMembership.created_at, TaskMembership.id)
         )
@@ -301,7 +276,7 @@ class TaskMembershipRepository:
             select(TaskMembership.user_id).where(
                 TaskMembership.task_id == task_id,
                 TaskMembership.task_role == task_role,
-                TaskMembership.membership_status != "removed",
+                TaskMembership.membership_status != constant("removed"),
             )
         )
         return frozenset(result)
@@ -322,7 +297,7 @@ class TaskMembershipRepository:
             .join(Task, Task.id == TaskMembership.task_id)
             .where(
                 TaskMembership.user_id.in_(list(user_ids)),
-                TaskMembership.membership_status == "active",
+                TaskMembership.membership_status == constant("active"),
                 Task.archived_at.is_(None),
                 Task.status != "completed",
             )
@@ -341,7 +316,7 @@ class TaskMembershipRepository:
             .where(
                 TaskMembership.id == membership_id,
                 TaskMembership.task_id == task_id,
-                TaskMembership.membership_status != "removed",
+                TaskMembership.membership_status != constant("removed"),
             )
             .execution_options(populate_existing=True)
         )

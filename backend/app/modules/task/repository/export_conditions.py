@@ -8,6 +8,7 @@ from datetime import datetime
 
 from sqlalchemy import ColumnElement, and_, exists, func, not_, or_
 
+from app.core.db import constant
 from app.modules.task.export_rules import retention_limit
 from app.modules.task.models import Task, TaskExport, TaskMembership
 
@@ -42,6 +43,6 @@ def export_is_revoked() -> ColumnElement[bool]:
         TaskMembership.task_id == TaskExport.task_id,
         TaskMembership.user_id == TaskExport.requested_by_user_id,
         TaskMembership.task_role == "project_leader",
-        TaskMembership.membership_status == "active",
+        TaskMembership.membership_status == constant("active"),
     )
     return or_(archived.correlate(TaskExport), not_(still_leads.correlate(TaskExport)))

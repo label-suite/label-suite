@@ -198,6 +198,23 @@ EXPECTED_OPERATION_TAGS = {
         "PUT",
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-confirmation",
     ): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}"): [
+        "task"
+    ],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-draft",
+    ): ["task"],
+    (
+        "GET",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}",
+    ): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-units"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-items/{datasetItemId}"): [
+        "task"
+    ],
     ("GET", "/api/v1/tasks/{taskId}/task-export-files/{exportId}"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],

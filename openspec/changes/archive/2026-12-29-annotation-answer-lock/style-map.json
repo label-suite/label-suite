@@ -1,0 +1,400 @@
+{
+  "views": [
+    {
+      "name": "審核中 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T014&sample_id=dry-01-all-agree"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=list-task-picker] >> li:has-text('試標') >> role=link[name=/ 鎖定示範 審核中( [0-9a-f]+)?（標記員）/]"
+          },
+          {
+            "click": "role=table >> role=link >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "鎖定提示，審核中",
+          "prototype": "[data-testid=ws-annotator-finalized-notice]",
+          "frontend": "[data-testid=ws-lock-notice]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的鎖頭，審核中",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> svg",
+          "frontend": "[data-testid=ws-lock-notice] >> svg",
+          "size": true,
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px",
+                "size": "16px 16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的標題，審核中",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的說明，審核中",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角，審核中",
+          "prototype": "#wsAutosaveLabel",
+          "frontend": "[data-testid=ws-autosave-status]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角的鎖頭，審核中",
+          "prototype": ".autosave-lock",
+          "frontend": "[data-testid=ws-autosave-lock]",
+          "size": true
+        }
+      ]
+    },
+    {
+      "name": "審核中 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T014&sample_id=dry-01-all-agree"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=list-task-picker] >> li:has-text('試標') >> role=link[name=/ 鎖定示範 審核中( [0-9a-f]+)?（標記員）/]"
+          },
+          {
+            "click": "role=table >> role=link >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "鎖定提示，審核中（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice]",
+          "frontend": "[data-testid=ws-lock-notice]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的鎖頭，審核中（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> svg",
+          "frontend": "[data-testid=ws-lock-notice] >> svg",
+          "size": true,
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px",
+                "size": "16px 16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的標題，審核中（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的說明，審核中（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角，審核中（手機）",
+          "prototype": "#wsAutosaveLabel",
+          "frontend": "[data-testid=ws-autosave-status]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角的鎖頭，審核中（手機）",
+          "prototype": ".autosave-lock",
+          "frontend": "[data-testid=ws-autosave-lock]",
+          "size": true
+        }
+      ]
+    },
+    {
+      "name": "已定稿 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=official_run&task_id=T016&sample_id=ofm-01-reviewer-corrects-b&annotator_id=kioleemg12"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=list-task-picker] >> li:has-text('正式標記') >> role=link[name=/ 鎖定示範 已定稿( [0-9a-f]+)?（標記員）/]"
+          },
+          {
+            "click": "role=table >> role=link >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "鎖定提示，已定稿",
+          "prototype": "[data-testid=ws-annotator-finalized-notice]",
+          "frontend": "[data-testid=ws-lock-notice]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的鎖頭，已定稿",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> svg",
+          "frontend": "[data-testid=ws-lock-notice] >> svg",
+          "size": true,
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px",
+                "size": "16px 16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的標題，已定稿",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的說明，已定稿",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角，已定稿",
+          "prototype": "#wsAutosaveLabel",
+          "frontend": "[data-testid=ws-autosave-status]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角的鎖頭，已定稿",
+          "prototype": ".autosave-lock",
+          "frontend": "[data-testid=ws-autosave-lock]",
+          "size": true
+        }
+      ]
+    },
+    {
+      "name": "已定稿 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=official_run&task_id=T016&sample_id=ofm-01-reviewer-corrects-b&annotator_id=kioleemg12"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=list-task-picker] >> li:has-text('正式標記') >> role=link[name=/ 鎖定示範 已定稿( [0-9a-f]+)?（標記員）/]"
+          },
+          {
+            "click": "role=table >> role=link >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "鎖定提示，已定稿（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice]",
+          "frontend": "[data-testid=ws-lock-notice]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的鎖頭，已定稿（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> svg",
+          "frontend": "[data-testid=ws-lock-notice] >> svg",
+          "size": true,
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px",
+                "size": "16px 16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的標題，已定稿（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提示的說明，已定稿（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角，已定稿（手機）",
+          "prototype": "#wsAutosaveLabel",
+          "frontend": "[data-testid=ws-autosave-status]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角的鎖頭，已定稿（手機）",
+          "prototype": ".autosave-lock",
+          "frontend": "[data-testid=ws-autosave-lock]",
+          "size": true
+        }
+      ]
+    }
+  ]
+}

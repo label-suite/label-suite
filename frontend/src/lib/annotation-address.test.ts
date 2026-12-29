@@ -9,12 +9,16 @@ import { describe, expect, it } from "vitest";
 import {
   ANNOTATION_WORKSPACE_PATH,
   ANNOTATOR_STATUSES,
+  REVIEW_STATES,
   annotatorStatusFilter,
   listHref,
   listHrefFromWorkspace,
+  listHrefWithNotice,
   readListAddress,
   readTaskAddress,
   replaceSample,
+  replaceUnit,
+  reviewStateFilter,
   tidyListSearch,
   tidyWorkspaceSearch,
   workspaceHref,
@@ -155,7 +159,7 @@ describe("tidyListSearch", () => {
     expect(search.has("notice")).toBe(false);
   });
 
-  it("[reviewer's status is kept for now] leaves the reviewer's status and notice in the URL", () => {
+  it("leaves a review state and the notice in the reviewer's URL", () => {
     const search = tidyListSearch(
       new URLSearchParams(
         `task_id=${TASK}&role=reviewer&status=disputed&notice=no_actionable_review`,
@@ -163,6 +167,19 @@ describe("tidyListSearch", () => {
     );
     expect(search.get("status")).toBe("disputed");
     expect(search.get("notice")).toBe("no_actionable_review");
+  });
+
+  it.each([
+    ["reviewer", "submitted"],
+    ["reviewer", "saved"],
+    ["reviewer", "DISPUTED"],
+    ["annotator", "disputed"],
+    ["annotator", "finalized"],
+  ])("takes a status off that is not the %s's: %s", (role, status) => {
+    const search = tidyListSearch(
+      new URLSearchParams(`task_id=${TASK}&role=${role}&status=${status}&limit=50`),
+    );
+    expect(search.toString()).toBe(`task_id=${TASK}&role=${role}&limit=50&run_type=dry_run`);
   });
 
   it("trims q, drops an empty q, and leaves out defaults and invalid page values", () => {
@@ -214,6 +231,20 @@ describe("annotatorStatusFilter", () => {
       annotatorStatusFilter(read(`task_id=${TASK}&status=pending&role=reviewer`)),
     ).toBeUndefined();
     expect(annotatorStatusFilter(read(`task_id=${TASK}`))).toBeUndefined();
+  });
+});
+
+describe("the reviewer's states", () => {
+  it("lists the three in the order the filter shows them, and sends only the reviewer's", () => {
+    expect(REVIEW_STATES).toEqual(["pending", "disputed", "finalized"]);
+    for (const state of REVIEW_STATES) {
+      expect(reviewStateFilter(read(`task_id=${TASK}&role=reviewer&status=${state}`))).toBe(state);
+    }
+    expect(
+      reviewStateFilter(read(`task_id=${TASK}&role=annotator&status=pending`)),
+    ).toBeUndefined();
+    expect(reviewStateFilter(read(`task_id=${TASK}&role=reviewer&status=saved`))).toBeUndefined();
+    expect(reviewStateFilter(read(`task_id=${TASK}&role=reviewer`))).toBeUndefined();
   });
 });
 
@@ -500,7 +531,16 @@ describe("the list and the workspace round-trip", () => {
 
   const combinations = roles.flatMap((role) =>
     runTypes.flatMap((runType) =>
-      views.flatMap((view) => identities.map((identity) => ({ role, runType, view, ...identity }))),
+      views.flatMap((view) =>
+        identities.map((identity) => ({
+          role,
+          runType,
+          // 「已儲存」 is an annotator's state only.
+          view:
+            role === "reviewer" && view.status === "saved" ? { ...view, status: "disputed" } : view,
+          ...identity,
+        })),
+      ),
     ),
   );
 
@@ -534,5 +574,50 @@ describe("the list and the workspace round-trip", () => {
     for (const change of changes) {
       expect(queryOf(listHref(change)).has("notice")).toBe(false);
     }
+  });
+});
+
+describe("說明記在網址上而且只給審核員", () => {
+  const FIRST = "own_annotation_first";
+  const at = (role: string) =>
+    new URLSearchParams(
+      `task_id=${TASK}&sample_id=${ITEM}&role=${role}&run_type=dry_run&annotator_id=a-1&page=2`,
+    );
+
+  it("goes back to the list with why, and everything else as it was", () => {
+    const back = queryOf(listHrefWithNotice(at("reviewer"), FIRST));
+
+    expect(back.get("notice")).toBe(FIRST);
+    expect(back.get("page")).toBe("2");
+    expect(back.has("sample_id")).toBe(false);
+    expect(readListAddress(back).notice).toBe(FIRST);
+    expect(tidyListSearch(back).get("notice")).toBe(FIRST);
+  });
+
+  it("an annotator's address and one without a task never have it", () => {
+    expect(queryOf(listHrefWithNotice(at("annotator"), FIRST)).has("notice")).toBe(false);
+    expect(queryOf(listHrefWithNotice(new URLSearchParams(), FIRST)).has("notice")).toBe(false);
+    const annotator = new URLSearchParams(`task_id=${TASK}&role=annotator&notice=${FIRST}`);
+    expect(tidyListSearch(annotator).has("notice")).toBe(false);
+  });
+
+  it("goes with every change of the view", () => {
+    const back = queryOf(listHrefWithNotice(at("reviewer"), FIRST));
+
+    expect(writeListSearch(back, { page: 1 }).has("notice")).toBe(false);
+  });
+});
+
+describe("換審核單位時兩個值一起換", () => {
+  it("changes the item and the annotator, and nothing else", () => {
+    const search = new URLSearchParams(
+      `task_id=${TASK}&sample_id=${ITEM}&role=reviewer&annotator_id=a-1&reviewer_id=r-1&page=2&from=mail`,
+    );
+    const next = replaceUnit(search, "item-2", "a-2");
+
+    expect(next.toString()).toBe(
+      `task_id=${TASK}&sample_id=item-2&role=reviewer&annotator_id=a-2&reviewer_id=r-1&page=2&from=mail`,
+    );
+    expect(search.get("annotator_id")).toBe("a-1");
   });
 });

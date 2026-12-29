@@ -13,12 +13,14 @@ import {
   SEARCH_MAX_LENGTH,
   annotatorStatusFilter,
   readListAddress,
+  reviewStateFilter,
   rewriteListOwn,
   tidyListOwn,
   tidyListOwnForWrite,
   type AnnotatorStatus,
   type ListAddress,
   type ListView,
+  type ReviewState,
 } from "@/lib/annotation-address";
 import { useKeywordBox, type KeywordBox } from "@/lib/use-keyword-box";
 import {
@@ -42,10 +44,10 @@ export interface AnnotationListParams extends Pick<
   page: ListPageControl;
   /** The address is in its tidy form, so a read may start. */
   ready: boolean;
-  /** The annotator's applied status, or null for every status. */
-  status: AnnotatorStatus | null;
-  /** Applies a status and goes back to the first page. */
-  setStatus: (status: AnnotatorStatus | null) => void;
+  /** The acting role's applied status, or null for every status. */
+  status: AnnotatorStatus | ReviewState | null;
+  /** Applies one of the acting role's statuses and goes back to the first page. */
+  setStatus: (status: AnnotatorStatus | ReviewState | null) => void;
   /** 「清除篩選」 shows: a status is applied, or the box holds more than blanks. */
   showClear: boolean;
   /** Clears the status, the search and the text still waiting; first page, same page size. */
@@ -78,7 +80,7 @@ export function useAnnotationListParams(): AnnotationListParams {
     },
     [update, keyword, noteWrite],
   );
-  const status = annotatorStatusFilter(address) ?? null;
+  const status = annotatorStatusFilter(address) ?? reviewStateFilter(address) ?? null;
 
   return {
     address,
@@ -104,7 +106,7 @@ export function useAnnotationListParams(): AnnotationListParams {
     keyword,
     status,
     setStatus: useCallback(
-      (next: AnnotatorStatus | null) => {
+      (next: AnnotatorStatus | ReviewState | null) => {
         write({ status: next }, { page: 1 });
       },
       [write],

@@ -51,7 +51,7 @@ export interface CountSource {
 /**
  * The count part: 「第 1 輪 · 試標回合 R2 · 本回合清單 10 筆」 in a dry run, 「共
  * 80 筆資料」 in the official run, and nothing when the count is not known
- * (a reviewer before #776 has no count, and it is never written as 0).
+ * (a reviewer before #1479 has no count, and it is never written as 0).
  *
  * @param task The task's stage, cycle, round and count.
  * @param t The annotation list's translation function.

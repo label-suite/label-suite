@@ -116,6 +116,15 @@ describe("dimensions", () => {
     expect(remove).toHaveClass("absolute");
   });
 
+  it("新增維度和卡片同寬: as wide as the cards, its icon and words at the left", () => {
+    renderSettings({ keys: ["multi_dimension"] });
+
+    const add = screen.getByRole("button", { name: /新增維度/ });
+    expect(add).toHaveClass("w-full", "justify-start", "border-dashed");
+    expect(add).not.toHaveClass("self-start");
+    expect(add).not.toHaveClass("justify-center");
+  });
+
   it("removes and adds dimension cards", async () => {
     const user = userEvent.setup();
     renderSettings({ keys: ["multi_dimension"] });

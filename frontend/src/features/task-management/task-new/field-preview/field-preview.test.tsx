@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { plainClasses } from "@/test/plain-classes";
 
 import { summarizeRecords } from "../dataset/field-profile";
 import { finishAll } from "../dataset/worker-stand-in.test-helper";
@@ -164,6 +165,17 @@ describe("table", () => {
 
     const cell = screen.getAllByText("{source}")[0];
     expect(cell).toHaveAttribute("title", JSON.stringify({ source: "sample" }));
+  });
+
+  it("欄位預覽放得下一句話: a cell is up to 320px wide, then it is cut", async () => {
+    const { upload } = renderStepOne();
+
+    await upload(sample("array"));
+
+    for (const cell of screen.getAllByRole("cell")) {
+      expect(plainClasses(cell, /^max-w-/)).toEqual(["max-w-80"]);
+      expect(cell).toHaveClass("truncate");
+    }
   });
 
   it("cuts a long cell's hover at 600 characters, marks the cut and points to the preview", async () => {

@@ -7,13 +7,9 @@ var DEFAULT_PROGRESS_SORT = 'completed.desc';
 var DEFAULT_RESULTS_SORT = 'completed_at.desc';
 var DEFAULT_WORK_LOG_SORT = 'date.desc';
 
-/* 審核員的數字等 #1229，每一格都是「—」，所以每一欄都沒有值，排在標記員後面。 */
-function getProgressFigure(field) {
-  return function(member) { return member.role === 'reviewer' ? null : member[field]; };
-}
 var PROGRESS_SORT_COLUMNS = [
-  { key: 'completed', th: 'thProgressCompleted', kind: 'number', label: function() { return t('thProgressCompleted'); }, value: getProgressFigure('completed') },
-  { key: 'pending', th: 'thProgressPending', kind: 'number', label: function() { return t('thProgressPending'); }, value: getProgressFigure('pending') },
+  { key: 'completed', th: 'thProgressCompleted', kind: 'number', label: function() { return t('thProgressCompleted'); }, value: function(member) { return member.completed; } },
+  { key: 'pending', th: 'thProgressPending', kind: 'number', label: function() { return t('thProgressPending'); }, value: function(member) { return member.pending; } },
   { key: 'speed', th: 'thProgressSpeed', kind: 'rate', label: function() { return t('thProgressSpeed'); },
     value: function(member) { return member.avgSpeed > 0 ? member.avgSpeed : null; },
     /* 標記速度和審核速度的單位不同，不放在一起比。 */
@@ -54,10 +50,10 @@ function compareText(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 /* ── 標記進度 › 成員進度表 ───────────────────────────────────── */
 function getProgressRoleOrder(member) { return member.role === 'reviewer' ? 1 : 0; }
 
-/* 那一列其他格子寫的字；審核員的數字畫面上是「—」。 */
+/* 那一列其他格子寫的字；審核員的品質旗標畫面上是「—」。 */
 function getShownProgress(member) {
-  if (member.role === 'reviewer') return '';
-  return [member.completed, member.pending, formatProgressSpeed(member.avgSpeed), Date.parse(member.lastSubmitted) ? member.lastSubmitted : '—', getQualityLabel(member)].join('|');
+  return [member.completed, member.pending, formatProgressSpeed(member.avgSpeed), Date.parse(member.lastSubmitted) ? formatSentAt(member.lastSubmitted) : '—',
+    member.role === 'reviewer' ? '—' : getQualityLabel(member)].join('|');
 }
 
 function getSortedProgressMembers(members) {

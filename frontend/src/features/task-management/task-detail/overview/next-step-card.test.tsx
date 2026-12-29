@@ -476,6 +476,33 @@ describe("NextStepCard for a project leader", () => {
   });
 });
 
+describe("NextStepCard of a single annotator", () => {
+  const NOTE = "只有 1 位標記員時，無法計算標記員之間的一致性（IAA）。";
+  const ALONE = { annotators: { required: 1, actual: 1 } };
+
+  it("[03-03-S451] 草稿的提醒說明只有一位標記員, and R1 can be published", () => {
+    renderCard(draftOverview({ publications: [draftOption(ALONE, { singleAnnotator: true })] }));
+
+    expect(card().getByText(NOTE)).toBeInTheDocument();
+    expect(button("新增試標回合 R1")).toBeEnabled();
+  });
+
+  it("[03-03-S452] 一位標記員的回合只提醒算不出來, and the official run can start", () => {
+    renderCard(
+      waitingOverview({
+        publications: [
+          officialOption(ALONE, { singleAnnotator: true }),
+          nextRoundOption(ALONE, { singleAnnotator: true }),
+        ],
+      }),
+    );
+
+    expect(card().getByText(NOTE)).toBeInTheDocument();
+    expect(card().queryByText(/未達/)).not.toBeInTheDocument();
+    expect(button("開始正式標記")).toBeEnabled();
+  });
+});
+
 describe("NextStepCard for a reviewer", () => {
   it("審核員的概覽是唯讀", () => {
     renderCard(asReviewer(draftOverview()));

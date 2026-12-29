@@ -16,7 +16,7 @@ The answers are made up and hold no ground-truth answer (Hard Rule 6).
 import dataclasses
 import json
 import uuid
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -271,7 +271,13 @@ async def add_slot_on(db: AsyncSession, slot_id: uuid.UUID, holder: uuid.UUID | 
     return added.id
 
 
-async def submit_slot(db: AsyncSession, slot_id: uuid.UUID, *, status: str = "submitted") -> None:
+async def submit_slot(
+    db: AsyncSession,
+    slot_id: uuid.UUID,
+    *,
+    status: str = "submitted",
+    outputs: Sequence[dict[str, Any]] = (),
+) -> None:
     """Store a record of the slot by whoever holds it now, without any event, and commit.
 
     A submitted one gets its review unit, which nobody has.
@@ -284,7 +290,7 @@ async def submit_slot(db: AsyncSession, slot_id: uuid.UUID, *, status: str = "su
             run_id=slot.task_run_id,
             assignment_id=slot_id,
             author_membership_id=slot.assignee_membership_id,
-            answer_payload={"outputs": []},
+            answer_payload={"outputs": list(outputs)},
             version=1,
             status=status,
             saved_at=AT,

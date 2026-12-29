@@ -20,9 +20,12 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core.db import constant
 from app.modules.task.models import (
+    AnnotationRecord,
     Task,
     TaskConfigVersion,
+    TaskMembership,
     TaskRun,
     TaskRunCycle,
     TaskSampleSnapshot,
@@ -151,7 +154,7 @@ def read_current_cycle(session: Session, task_id: uuid.UUID) -> CurrentCycle | N
         select(official.c.id)
         .where(
             official.c.task_run_cycle_id == TaskRunCycle.id,
-            official.c.run_type == "official_run",
+            official.c.run_type == constant("official_run"),
         )
         .scalar_subquery()
     )
@@ -233,6 +236,24 @@ class TrialRoundRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         return await self._session.run_sync(read_current_cycle, task_id)
+
+    async def submitter_count(self, run_id: uuid.UUID) -> int:
+        """Return how many people submitted something in the run; it reads no answer.
+
+        Accounts count, not memberships: whoever was removed and joined again is one person,
+        and whoever was deactivated since still submitted.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        found = await self._session.scalar(
+            select(func.count(TaskMembership.user_id.distinct()))
+            .join(AnnotationRecord, AnnotationRecord.author_membership_id == TaskMembership.id)
+            .where(
+                AnnotationRecord.run_id == run_id, AnnotationRecord.status == constant("submitted")
+            )
+        )
+        return found or 0
 
     async def rounds(self, task_id: uuid.UUID) -> list[TrialRoundRow]:
         """Return every trial round of the task, by cycle and then by round.

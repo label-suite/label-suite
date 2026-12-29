@@ -68,7 +68,6 @@ from app.modules.task.repository.listing import (
 )
 from app.modules.task.repository.member_writes import TaskMemberWriteRepository
 from app.modules.task.repository.memberships import (
-    MemberPage,
     MemberRow,
     TaskMembershipRepository,
     active_membership,
@@ -80,7 +79,7 @@ from app.modules.task.repository.publications import (
     RoundValues,
     RunValues,
 )
-from app.modules.task.repository.review_drafts import ReviewDraftRepository
+from app.modules.task.repository.review_drafts import DraftRow, ReviewDraftRepository
 from app.modules.task.repository.review_hand_out import ReviewHandOutRepository
 from app.modules.task.repository.review_units import (
     ReviewLoad,
@@ -169,9 +168,9 @@ __all__ = [
     "IaaRunRow",
     "LIKE_ESCAPE",
     "LatestRound",
-    "MemberPage",
     "MemberRow",
     "GuidelineRow",
+    "DraftRow",
     "ReviewDraftRepository",
     "ReviewHandOutRepository",
     "ReviewLoad",

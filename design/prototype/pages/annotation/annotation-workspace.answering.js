@@ -143,7 +143,7 @@
 
     function isLocked() {
       return getComputedStyle(block).pointerEvents === 'none' ||
-        document.querySelector('[data-testid="ws-annotator-finalized-notice"]') !== null;
+        window.LabelSuiteWorkspaceReadOnly.isOn();
     }
     function range() { return { start: Math.min(anchor, cursor.index), end: Math.max(anchor, cursor.index) }; }
     function draw() {
@@ -208,7 +208,7 @@
         draw();
       }
     });
-    /* 掛進頁面之後才知道勾了「無法判定」或已定稿沒有：按不到的原文不是停留點。 */
+    /* 掛進頁面之後才知道勾了「無法判定」或只能看沒有：按不到的原文不是停留點。 */
     queueMicrotask(function () { if (!isLocked()) block.tabIndex = 0; });
     return entry;
   }

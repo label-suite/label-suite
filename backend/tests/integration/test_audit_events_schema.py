@@ -11,7 +11,7 @@ SQLite reports an auto-incremented ``id`` as ``-1`` inside an insert trigger.
 Audit rows cannot be deleted, so the module shares one engine and calls
 ``reset_audit_schema`` on entry and on exit (design D8). Tests never delete rows: they
 assert on row-count differences or on rows they wrote themselves, and a Scenario that
-needs an empty table resets the schema itself.
+needs an empty table resets the database itself.
 """
 
 import uuid

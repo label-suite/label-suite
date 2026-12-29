@@ -28,7 +28,7 @@ from app.modules.task.models import (
 from app.modules.task.work_states import RunType
 from tests.support.annotation_list import member_of, ok_data
 from tests.support.annotation_work import WHEN, WorkRun, add_record
-from tests.support.annotation_workspace import add_workspace
+from tests.support.annotation_workspace import QUEUE, add_workspace, part_path
 from tests.support.annotation_writes import Action, label, write_body, write_path
 from tests.support.browser import Browser
 from tests.support.publications import ReadyTask
@@ -61,10 +61,13 @@ async def _sending(
     kind: RunType,
     *outputs: dict[str, Any],
     action: Action = "submission",
+    revision: str | None = None,
+    locale: str = "en",
 ) -> Coroutine[Any, Any, httpx.Response]:
     """Return the request that writes an answer to a slot through the real route, not sent yet.
 
-    What it needs of the slot is read here, so several may be sent at the same time.
+    What it needs of the slot is read here, so several may be sent at the same time. It has the
+    ``revision`` of the live answer unless another one is given.
     """
     await db.commit()
     slot = await db.get_one(TaskAnnotationAssignment, slot_id)
@@ -75,15 +78,15 @@ async def _sending(
         )
     )
     stored = found.one_or_none()
-    revision = encode(slot_id, None, 0) if stored is None else encode(slot_id, *stored)
+    current = encode(slot_id, None, 0) if stored is None else encode(slot_id, *stored)
     await db.commit()
     return browser.request(
         "PUT",
         write_path(slot.task_id, slot.dataset_item_id, action),
         csrf=True,
         params={"runType": kind},
-        content=json.dumps(write_body(outputs or (label(),), revision)),
-        headers={"Content-Type": "application/json", "Accept-Language": "en"},
+        content=json.dumps(write_body(outputs or (label(),), revision or current)),
+        headers={"Content-Type": "application/json", "Accept-Language": locale},
     )
 
 
@@ -129,6 +132,18 @@ class Floor:
         """Return the request of ``write``, not sent yet, to overlap it with another."""
         browser = self.holders[slot_id].browser
         return await _sending(self.db, browser, slot_id, self.kind, *outputs, **how)
+
+    async def question(self, slot_id: uuid.UUID, *, locale: str = "en") -> httpx.Response:
+        """Open the item of a slot as whoever holds it."""
+        path = part_path(self.ready.id, f"{QUEUE}/{await self.item_of(slot_id)}")
+        return await self.holders[slot_id].browser.request(
+            "GET", path, params={"runType": self.kind}, headers={"Accept-Language": locale}
+        )
+
+    async def answer(self, slot_id: uuid.UUID) -> dict[str, Any]:
+        """Return the answer that comes with the item of a slot."""
+        answer: dict[str, Any] = ok_data(await self.question(slot_id))["answer"]
+        return answer
 
     async def units(self) -> dict[uuid.UUID, uuid.UUID | None]:
         """Return whose each unit of the task is, as committed now."""
@@ -262,7 +277,7 @@ async def add_floor(
     work = WorkRun(ready.id, run.cycle_id, run.run_id)
     prepared = run.slots[: len(pending)]
     for slot, member, place in zip(prepared, members, pending, strict=False):
-        await add_record(db, work, slot, member, "submitted")
+        await add_record(db, work, slot, member, "submitted", answer="positive")
         await give_unit(db, slot, None if place is None else ready.reviewers[place])
     return Floor(
         db,

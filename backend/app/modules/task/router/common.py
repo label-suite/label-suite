@@ -10,7 +10,7 @@ reader of the two creations that can be sent again.
 
 import asyncio
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -25,6 +25,12 @@ from app.modules.task.errors import TaskSettingsRequestTooLargeError
 from app.modules.task.multipart_form import bounded_chunks, declared_size
 from app.modules.task.request_body import validated_body
 from app.modules.task.schemas import MAX_ANNOTATION_PAGE, TASK_SETTINGS_REQUEST_MAX_BYTES
+from app.modules.task.search_rules import (
+    TIME_ZONE_MAX_LENGTH,
+    Search,
+    known_zone,
+    needle_of,
+)
 from app.modules.task.service import TASK_PUBLISHED
 from app.modules.task.work_states import RunType
 
@@ -34,14 +40,18 @@ __all__ = [
     "IDEMPOTENCY_KEY_HEADER",
     "NO_STORE",
     "NO_STORE_HEADER",
+    "REVIEW_GRANT",
     "VARY_HEADER",
     "WORKSPACE_GRANT",
     "ActingGrant",
     "DetailGrant",
     "Limit",
     "Offset",
+    "ReviewGrant",
+    "ReviewerRolePath",
     "RunTypeQuery",
     "TaskId",
+    "TimeZoneQuery",
     "WorkspaceGrant",
     "headers",
     "idempotency_key",
@@ -49,6 +59,7 @@ __all__ = [
     "locale_of",
     "no_store",
     "read_json_body",
+    "search_of",
 ]
 
 ERROR: dict[str, object] = {"model": ErrorResponse}
@@ -74,13 +85,34 @@ WORKSPACE_GRANT = require_acting_permission(
     acting_role_param="actingRole",
     visible=TASK_PUBLISHED,
 )
-"""What an annotator does with the items of a task. Every other acting role is not found; #1228
-decides how a reviewer gets in."""
+"""What an annotator does with the items of a task. Every other acting role is not found."""
 WorkspaceGrant = Annotated[AccessGrant, Depends(WORKSPACE_GRANT)]
+REVIEW_GRANT = require_acting_permission(
+    {"reviewer": PermissionKey.ANNOTATION_REVIEW},
+    task_id_param="taskId",
+    acting_role_param="actingRole",
+    visible=TASK_PUBLISHED,
+)
+"""What a reviewer does with the review units of a task. Every other acting role is not found."""
+ReviewerRolePath = Annotated[
+    Literal["reviewer"], Path(alias="actingRole", description="The caller's task role to act in.")
+]
+"""The role in the path of whatever only a reviewer of the task asks for."""
+
+ReviewGrant = Annotated[AccessGrant, Depends(REVIEW_GRANT)]
 RunTypeQuery = Annotated[RunType, Query(alias="runType", description="The annotation stage.")]
 Limit = Annotated[int, Query(ge=1, le=MAX_ANNOTATION_PAGE, description="Page size.")]
 Offset = Annotated[int, Query(ge=0, description="Rows to skip.")]
 TaskId = Annotated[uuid.UUID, Path(alias="taskId", description="The task ID.")]
+TimeZoneQuery = Annotated[
+    str | None,
+    Query(
+        alias="timeZone",
+        json_schema_extra={"maxLength": TIME_ZONE_MAX_LENGTH},
+        description="The IANA name of the device's time zone, old names too. Required with "
+        "`search` and ignored without it.",
+    ),
+]
 
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 """The request header naming one creation, the same for every send of it."""
@@ -168,3 +200,28 @@ async def read_json_body[M: RequestModel](
     async for chunk in bounded_chunks(request, limit, too_large=too_large):
         body.extend(chunk)
     return await asyncio.to_thread(validated_body, model, bytes(body))
+
+
+def search_of(typed: str | None, time_zone: str | None) -> Search | None:
+    """Return the search of a request, or ``None`` without one.
+
+    Every list that can be searched takes the same words and the same time zones.
+
+    Raises:
+        RequestValidationError: There is one and the time zone is missing, too long or not known.
+    """
+    needle = needle_of(typed)
+    if needle is None:
+        return None
+    if time_zone is None:
+        raise _time_zone_error("missing", "Field required")
+    if len(time_zone) > TIME_ZONE_MAX_LENGTH:
+        raise _time_zone_error("string_too_long", "Input should have at most 64 characters")
+    zone = known_zone(time_zone)
+    if zone is None:
+        raise _time_zone_error("value_error", "Input should be a known time zone")
+    return Search(needle, zone)
+
+
+def _time_zone_error(kind: str, message: str) -> RequestValidationError:
+    return RequestValidationError([{"type": kind, "loc": ("query", "timeZone"), "msg": message}])

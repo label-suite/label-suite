@@ -31,7 +31,7 @@ import { PAGE_SIZE, type FrameAnswer } from "./workspace-rules";
 const ROLE = "annotator";
 
 /** The reads stay until the tab closes, and every mount reads them again. */
-const READ_ON_MOUNT = {
+export const READ_ON_MOUNT = {
   staleTime: 0,
   refetchOnMount: "always",
   gcTime: Number.POSITIVE_INFINITY,
@@ -60,7 +60,10 @@ interface Reading<Data> {
  * still says that it failed. The copy comes out of the cache, so one that had
  * to go with the role is not there any more.
  */
-function keepingStandIn<Data>(read: Reading<Data>, standIn: () => Data | undefined): Reading<Data> {
+export function keepingStandIn<Data>(
+  read: Reading<Data>,
+  standIn: () => Data | undefined,
+): Reading<Data> {
   const { data, error, isError, isFetching, isPlaceholderData, dataUpdatedAt, refetch } = read;
   const kept = isError && data === undefined ? standIn() : undefined;
   return {
@@ -197,7 +200,10 @@ export function useItemRead({ scope, enabled }: ReadOptions, sample: string) {
     ...READ_ON_MOUNT,
     placeholderData: standIn,
   });
-  return keepingStandIn(read, standIn);
+  return {
+    ...keepingStandIn(read, standIn),
+    isFetchedAfterMount: read.isFetchedAfterMount,
+  };
 }
 
 /**

@@ -22,7 +22,13 @@ from app.core.permissions import TaskRole
 from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.export_files import ExportFileStore
-from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
+from app.modules.task.models import (
+    AnnotationReviewUnit,
+    Task,
+    TaskAnnotationAssignment,
+    TaskMembership,
+)
+from app.modules.task.work_states import RunType
 from tests.factories.accounts import add_user
 from tests.factories.datasets import CANARIES, SourceFile, source_file, stored_items
 from tests.support.browser import Browser
@@ -55,6 +61,7 @@ __all__ = [
     "shape_of",
     "target_of",
     "with_prefill",
+    "write_once_reviewed",
 ]
 
 DOCUMENT: dict[str, Any] = json.loads(
@@ -192,6 +199,22 @@ async def _an_item(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID) -> 
     return (await stored_items(db, version))[0].item_id
 
 
+NO_UNIT = uuid.UUID(int=1228)
+"""A review unit nobody has."""
+
+
+async def _a_unit(db: AsyncSession, task_id: uuid.UUID, item: uuid.UUID) -> uuid.UUID:
+    """Return a unit of the item, or ``NO_UNIT`` while nobody has submitted it."""
+    unit = AnnotationReviewUnit
+    found = await db.scalar(
+        select(unit.assignment_id)
+        .where(unit.task_id == task_id, unit.dataset_item_id == item)
+        .order_by(unit.assignment_id)
+        .limit(1)
+    )
+    return found or NO_UNIT
+
+
 async def target_of(
     db: AsyncSession,
     task: ReadyTask,
@@ -209,6 +232,7 @@ async def target_of(
         db, task.id, f"{uuid.uuid4().hex}@example.com", "annotator", owner_id
     )
     spare = await add_user(db, email=f"{uuid.uuid4().hex}@example.com")
+    item = await _an_item(db, task.id, await user_id_of(db, caller_email))
     return Target(
         db=db,
         owner=task.leader,
@@ -218,8 +242,9 @@ async def target_of(
         member=task.annotators[2],
         invitation=pending.id,
         spare=spare.id,
-        item=await _an_item(db, task.id, await user_id_of(db, caller_email)),
+        item=item,
         export=await add_export(db, ExportOwner(task.id, owner_id), files),
+        unit=await _a_unit(db, task.id, item),
     )
 
 
@@ -270,27 +295,53 @@ CONFIRMING = "updateAnnotationGuidelineConfirmation"
 """What they send once they have read the instructions."""
 
 
-async def read_pages(scan: Scan, target: Target) -> dict[str, Any]:
+async def read_pages(scan: Scan, target: Target, run_type: RunType = "dry_run") -> dict[str, Any]:
     """Read every page of an assigned annotator and return what each has told."""
     pages = [each for each in operations(DOCUMENT) if each.id in PAGES_OF_ANNOTATORS]
-    return {
-        page.id: json.loads(await scan.call(page, target, await CALLS[page.id](target)))["data"]
-        for page in pages
-    }
+    told = {}
+    for page in pages:
+        request = _in_stage(await CALLS[page.id](target), run_type)
+        told[page.id] = json.loads(await scan.call(page, target, request))["data"]
+    return told
 
 
-async def annotate(scan: Scan, target: Target, told: dict[str, Any]) -> None:
+def _in_stage(request: dict[str, Any], run_type: RunType) -> dict[str, Any]:
+    """Return a request that names a stage for this one."""
+    if "runType" in request.get("params", {}):
+        request["params"] = request["params"] | {"runType": run_type}
+    return request
+
+
+async def annotate(
+    scan: Scan, target: Target, told: dict[str, Any], run_type: RunType = "dry_run"
+) -> None:
     """Save and submit the item with the revision and a label the reads have told."""
     [output_type] = told["getAnnotationWorkspace"]["outputTypes"]
     answer = {"paths": [[output_type["settings"]["label_options"][0]["name"]]]}
     revision = told["getAnnotationWorkspaceItem"]["answer"]["revision"]
     known = {operation.id: operation for operation in operations(DOCUMENT)}
     for name in WRITES_OF_ANNOTATORS:
-        request = await CALLS[name](target)
+        request = _in_stage(await CALLS[name](target), run_type)
         request["json"]["revision"] = revision
         request["json"]["outputs"][0]["value"] = answer
         told[name] = json.loads(await scan.call(known[name], target, request))["data"]
         revision = told[name]["revision"]
+
+
+async def write_once_reviewed(
+    scan: Scan, target: Target, told: dict[str, Any], run_type: RunType = "dry_run"
+) -> list[str]:
+    """Send something else for the item both ways; return the code of each answer."""
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    [output_type] = told["getAnnotationWorkspace"]["outputTypes"]
+    codes: list[str] = []
+    for name in WRITES_OF_ANNOTATORS:
+        request = _in_stage(await CALLS[name](target), run_type)
+        request["json"]["revision"] = told["getAnnotationWorkspaceItem"]["answer"]["revision"]
+        other = output_type["settings"]["label_options"][1]["name"]
+        request["json"]["outputs"][0]["value"] = {"paths": [[other]]}
+        codes.append(json.loads(await scan.call(known[name], target, request))["code"])
+    return codes
 
 
 async def read_guideline(scan: Scan, target: Target, told: dict[str, Any]) -> None:

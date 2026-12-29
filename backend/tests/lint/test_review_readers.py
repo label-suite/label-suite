@@ -1,0 +1,178 @@
+"""The review reads the answer under review in one place, and nothing else that is closed to it.
+
+Covers "標記工作區的讀取碰不到作答與整個任務的進度" of the spec backend-code-boundaries (V11, D10).
+It starts from the routes and services of a reviewer's side of the workspace and follows every
+import. An answer comes through ``service/reviewed_answer.py`` alone and is only asked for with one
+unit; a reviewer's own draft is only used with one unit and when it is saved; what anybody has sent
+of a review is not read at all; and the dataset is reached through ``service/item_texts.py`` alone.
+"""
+
+import ast
+from collections.abc import Mapping
+
+import pytest
+
+from tests.support.reader_reach import (
+    imports_dataset,
+    names_in,
+    parsed,
+    program,
+    reachable,
+    takes_a_whole_record,
+)
+
+ENTRIES = (
+    "router/review_workspace.py",
+    "service/review_drafts.py",
+    "service/review_guideline.py",
+    "service/review_viewer.py",
+    "service/review_workspace.py",
+)
+"""Where a reviewer's reads and writes begin."""
+
+COLUMN, ONE_UNIT, SAVE = (
+    "service/review_workspace.py",
+    "service/review_unit_reader.py",
+    "service/review_drafts.py",
+)
+ANSWER_DOOR = "service/reviewed_answer.py"
+"""The one file that may read an answer, and only one that was submitted."""
+BEHIND_THE_ANSWER_DOOR = frozenset({"repository/annotation_work.py"})
+DATASET_DOOR = "service/item_texts.py"
+
+MAY_USE: Mapping[str, frozenset[str]] = {
+    # The door itself, and the one that shows what comes through it.
+    "AnnotationWorkRepository": frozenset({ANSWER_DOOR}),
+    "submitted_record": frozenset({ANSWER_DOOR}),
+    "reviewed_answer": frozenset({ONE_UNIT}),
+    "answer_payload": frozenset({ONE_UNIT}),
+    "ReviewDraftRepository": frozenset({ONE_UNIT, SAVE}),
+    # Nobody: an annotator's own way to his answer, the ways of the scoring and of the history, and
+    # what has been sent of a review, which comes with #1229.
+    "current_record": frozenset(),
+    "own_answer": frozenset(),
+    "AnswerReader": frozenset(),
+    "answer_access": frozenset(),
+    "AnnotationHistoryEvent": frozenset(),
+    "AnnotationReviewRevision": frozenset(),
+    "review_revisions": frozenset(),
+}
+"""Which files may use a name that leads to an answer, a decision or a review."""
+
+
+def problems(path: str, source: str) -> list[str]:
+    """Return what the file ``path`` of the review reaches for although it must not."""
+    tree = parsed(source)
+    names = {name for node in ast.walk(tree) for name in names_in(node)}
+    names |= {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and node.value == "answer_payload"
+    }
+    found = [
+        f"{path}: {name}"
+        for name, allowed in MAY_USE.items()
+        if name in names and path not in allowed
+    ]
+    if takes_a_whole_record(tree):
+        found.append(f"{path}: a whole AnnotationRecord")
+    if path != DATASET_DOOR and any(imports_dataset(node) for node in ast.walk(tree)):
+        found.append(f"{path}: the dataset module")
+    return found
+
+
+def _reached(files: Mapping[str, str]) -> set[str]:
+    return reachable(files, ENTRIES, {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR})
+
+
+def _is_checked(path: str) -> bool:
+    """Whether a file is code that reads: models declare and a package file only passes on."""
+    return not path.startswith("models/") and not path.endswith("__init__.py")
+
+
+def all_problems(files: Mapping[str, str]) -> list[str]:
+    """Return what any file behind the reviewer's side reaches for although it must not."""
+    return [
+        found
+        for path in sorted(_reached(files))
+        if _is_checked(path)
+        for found in problems(path, files[path])
+    ]
+
+
+def test_the_review_reaches_for_nothing_it_must_not() -> None:
+    """Scenario: 審核讀受審的答案只有一處, the program as it is."""
+    assert all_problems(program()) == []
+
+
+def test_the_files_behind_the_review_are_found() -> None:
+    """The check is worth something: it follows the imports to the last reader."""
+    assert _reached(program()) >= {
+        ANSWER_DOOR,
+        DATASET_DOOR,
+        ONE_UNIT,
+        "answer_diff.py",
+        "decision_payload.py",
+        "repository/review_drafts.py",
+        "repository/review_guidelines.py",
+        "repository/review_units.py",
+        "repository/review_viewers.py",
+        "repository/reviewer_share.py",
+        "repository/search_texts.py",
+        "review_branch.py",
+        "review_entities.py",
+        "name_search.py",
+        "service/member_directory.py",
+        "service/review_facts.py",
+        "service/workspace_parts.py",
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "line", "found"),
+    [
+        (
+            COLUMN,
+            "async def units(self): return select(AnnotationRecord.answer_payload)",
+            f"{COLUMN}: answer_payload",
+        ),
+        (COLUMN, "from .reviewed_answer import reviewed_answer", f"{COLUMN}: reviewed_answer"),
+        (
+            SAVE,
+            "from app.modules.task.models import AnnotationReviewRevision",
+            f"{SAVE}: AnnotationReviewRevision",
+        ),
+        (
+            COLUMN,
+            "from app.modules.task.repository import ReviewDraftRepository as Kept",
+            f"{COLUMN}: ReviewDraftRepository",
+        ),
+        (ONE_UNIT, "rows = AnnotationWorkRepository(db)", f"{ONE_UNIT}: AnnotationWorkRepository"),
+        (ONE_UNIT, "row = select(AnnotationRecord)", f"{ONE_UNIT}: a whole AnnotationRecord"),
+        (ONE_UNIT, "import app.modules.dataset.service", f"{ONE_UNIT}: the dataset module"),
+    ],
+)
+def test_every_way_around_is_named(path: str, line: str, found: str) -> None:
+    """Scenario: 審核讀受審的答案只有一處: the file is named, and what it must not use."""
+    files = program()
+    files[path] += f"\n{line}\n"
+
+    assert all_problems(files) == [found]
+
+
+def test_protected_data_read_by_a_neutral_helper_is_found() -> None:
+    """Scenario: 審核讀受審的答案只有一處, two files away."""
+    files = program()
+    files["service/review_viewer.py"] += "\nfrom app.modules.task.service import fetch\n"
+    files["service/__init__.py"] += "\nfrom app.modules.task.service.handy import fetch\n"
+    files["service/handy.py"] = "from app.modules.task.service.deeper import fetch\n"
+    files["service/deeper.py"] = "from app.modules.dataset.repository import private_items\n"
+
+    assert all_problems(files) == ["service/deeper.py: the dataset module"]
+
+
+def test_what_is_behind_the_answer_door_is_found_by_any_other_way() -> None:
+    files = program()
+    files[DATASET_DOOR] += "\nfrom app.modules.task.repository.annotation_work import anything\n"
+
+    assert "repository/annotation_work.py: answer_payload" in all_problems(files)

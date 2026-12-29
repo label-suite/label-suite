@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
 import { BasicInfoCard } from "./basic-info-card";
@@ -184,6 +185,16 @@ describe("TaskNameField", () => {
     expect(input).not.toHaveAttribute("aria-invalid");
     expect(input).toHaveAttribute("placeholder", "例：新聞標題情感分類");
     expect(input).toHaveAccessibleDescription("0 / 100");
+  });
+
+  it("英文的任務名稱例子: ends in classification", async () => {
+    await changeInterfaceLanguage("en");
+    render(<NameHarness />);
+
+    expect(screen.getByRole("textbox", { name: "Task name" })).toHaveAttribute(
+      "placeholder",
+      "Example: News headline sentiment classification",
+    );
   });
 
   it("任務名稱最多 100 字: keeps the first 100 characters of a 101-character paste", async () => {

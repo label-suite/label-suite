@@ -243,6 +243,21 @@ test("parseMapping refuses what it cannot compare instead of skipping it", () =>
   );
 });
 
+test("each step takes its own arguments", () => {
+  const file = { name: "a.json", mimeType: "application/json", text: "[]" };
+  const parsed = (steps) =>
+    parseMapping(mapping({}, { prototype: { url: "pages/p.html", steps } })).views[0].prototype
+      .steps;
+  assert.deepEqual(parsed([{ click: "#a" }, { fill: ["#b", ""] }, { upload: ["#c", file] }]), [
+    { action: "click", selector: "#a", args: [] },
+    { action: "fill", selector: "#b", args: [""] },
+    { action: "upload", selector: "#c", args: [file] },
+  ]);
+  const wrong = [{ fill: "#b" }, { fill: ["#b"] }, { press: ["#b", "a", "b"] }, { click: ["#a"] }];
+  wrong.push({ upload: ["#c", "a.json"] }, { upload: ["#c", { ...file, path: "/etc/hosts" }] });
+  for (const step of wrong) assert.throws(() => parsed([step]), /steps\[0\]/);
+});
+
 test("path names the page the steps end on, without a query", () => {
   const side = (over) => mapping({}, { frontend: { url: "/list", ...over } });
   assert.equal(parseMapping(side({})).views[0].frontend.path, "/list");
@@ -442,6 +457,26 @@ test("refused requests are listed once per origin and do not fail the run", () =
     "refused, not on this machine: https://fonts.example, http://a.test:1, b.test:443",
   );
   assert.equal(exitCode(outcome), 0);
+});
+
+test("the size is compared where the mapping asks for it, as the box the browser draws", () => {
+  const [small, large] = [raw({ box: [16, 16] }), raw({ box: [18, 18] })];
+  assert.deepEqual(compareStyles(small, large), []);
+  assert.deepEqual(compareStyles(small, large, { size: true }), [
+    { property: "size", prototype: "16px 16px", frontend: "18px 18px" },
+  ]);
+  assert.deepEqual(compareStyles(small, raw({ box: [16.02, 16] }), { size: true }), []);
+  assert.equal("size" in describeStyles(small), false);
+  assert.equal(describeStyles(small, { size: true }).size, "16px 16px");
+});
+
+test("size is a switch, and only an element that has it takes an approved size", () => {
+  const exceptions = [{ id: "E-1", properties: { size: "16px 16px" } }];
+  const [view] = parseMapping(mapping({ size: true, exceptions })).views;
+  assert.equal(view.elements[0].size, true);
+  assert.equal(parseMapping(mapping()).views[0].elements[0].size, false);
+  assert.throws(() => parseMapping(mapping({ size: "16px" })), /size must be true or false/);
+  assert.throws(() => parseMapping(mapping({ exceptions })), /size: true/);
 });
 
 test("formatValues prints one row per element, and a second one where dark differs", () => {

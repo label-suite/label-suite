@@ -9,7 +9,8 @@ transaction, in the global lock order ``task`` -> ``task_membership`` ->
 submission committed while the lock was awaited. SQLite emits no ``FOR UPDATE``; its
 database write lock serializes the writers. ``open_annotation_counts`` counts each
 membership's held slots that have no submitted record and were not excluded;
-``current_record`` reads an annotator's own live record of a slot. Writing an answer is in
+``current_record`` reads an annotator's own live record of a slot, ``submitted_record`` what a
+reviewer reviews. Writing an answer is in
 ``annotation_writes``. Nothing here commits: the caller owns the transaction.
 """
 
@@ -23,6 +24,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, CursorResult, Select, and_, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -68,6 +70,23 @@ def _record_status(value: str) -> AnnotationRecordStatus:
     raise ValueError("a stored record status is not one of the three")
 
 
+_RecordColumns = tuple[uuid.UUID, uuid.UUID, str, dict[str, Any], int, datetime, datetime | None]
+"""The columns of ``_record_rows``, in the order of ``AnnotationRecordRow``."""
+
+
+def _record_rows() -> Select[*_RecordColumns]:
+    """Select what ``AnnotationRecordRow`` has of a record."""
+    return select(
+        AnnotationRecord.id,
+        AnnotationRecord.author_membership_id,
+        AnnotationRecord.status,
+        AnnotationRecord.answer_payload,
+        AnnotationRecord.version,
+        AnnotationRecord.saved_at,
+        AnnotationRecord.submitted_at,
+    )
+
+
 def _open_runs(task_id: uuid.UUID) -> Select[uuid.UUID]:
     """The task's runs whose cycle is not closed."""
     return (
@@ -102,7 +121,7 @@ def _submitted() -> ColumnElement[bool]:
         AnnotationRecord.task_id == TaskAnnotationAssignment.task_id,
         AnnotationRecord.run_id == TaskAnnotationAssignment.task_run_id,
         AnnotationRecord.assignment_id == TaskAnnotationAssignment.id,
-        AnnotationRecord.status == "submitted",
+        AnnotationRecord.status == constant("submitted"),
     )
 
 
@@ -169,7 +188,7 @@ class AnnotationWorkRepository:
             .where(
                 AnnotationRecord.task_id == task_id,
                 AnnotationRecord.author_membership_id == membership_id,
-                AnnotationRecord.status == "saved",
+                AnnotationRecord.status == constant("saved"),
                 AnnotationRecord.run_id.in_(_open_runs(task_id)),
             )
             .values(status="abandoned", abandoned_at=at)
@@ -261,33 +280,46 @@ class AnnotationWorkRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        row = (
-            await self._session.execute(
-                select(
-                    AnnotationRecord.id,
-                    AnnotationRecord.author_membership_id,
-                    AnnotationRecord.status,
-                    AnnotationRecord.answer_payload,
-                    AnnotationRecord.version,
-                    AnnotationRecord.saved_at,
-                    AnnotationRecord.submitted_at,
-                )
-                .join(
-                    TaskAnnotationAssignment,
-                    (TaskAnnotationAssignment.task_id == AnnotationRecord.task_id)
-                    & (TaskAnnotationAssignment.task_run_id == AnnotationRecord.run_id)
-                    & (TaskAnnotationAssignment.id == AnnotationRecord.assignment_id),
-                )
-                .where(
-                    AnnotationRecord.task_id == task_id,
-                    AnnotationRecord.run_id == run_id,
-                    AnnotationRecord.assignment_id == assignment_id,
-                    TaskAnnotationAssignment.assignee_membership_id == membership_id,
-                    AnnotationRecord.author_membership_id == membership_id,
-                    AnnotationRecord.status != "abandoned",
-                )
+        return await self._one(
+            _record_rows()
+            .join(
+                TaskAnnotationAssignment,
+                (TaskAnnotationAssignment.task_id == AnnotationRecord.task_id)
+                & (TaskAnnotationAssignment.task_run_id == AnnotationRecord.run_id)
+                & (TaskAnnotationAssignment.id == AnnotationRecord.assignment_id),
             )
-        ).one_or_none()
+            .where(
+                AnnotationRecord.task_id == task_id,
+                AnnotationRecord.run_id == run_id,
+                AnnotationRecord.assignment_id == assignment_id,
+                TaskAnnotationAssignment.assignee_membership_id == membership_id,
+                AnnotationRecord.author_membership_id == membership_id,
+                AnnotationRecord.status != constant("abandoned"),
+            )
+        )
+
+    async def submitted_record(
+        self, run_id: uuid.UUID, assignment_id: uuid.UUID
+    ) -> AnnotationRecordRow | None:
+        """Return what was submitted for a slot last, whoever holds it now.
+
+        Only ``service/reviewed_answer.py`` uses it, for somebody who reviews the slot.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        return await self._one(
+            _record_rows().where(
+                AnnotationRecord.run_id == run_id,
+                AnnotationRecord.assignment_id == assignment_id,
+                AnnotationRecord.status == constant("submitted"),
+                # As in ``review_units``: SQLite needs it to use the index.
+                AnnotationRecord.status != constant("abandoned"),
+            )
+        )
+
+    async def _one(self, statement: Select[*_RecordColumns]) -> AnnotationRecordRow | None:
+        row = (await self._session.execute(statement)).one_or_none()
         if row is None:
             return None
         return AnnotationRecordRow(

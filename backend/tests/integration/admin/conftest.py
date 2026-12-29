@@ -2,9 +2,8 @@
 
 ``role_db`` is a session on the migrated test database with the initial matrix, no
 account and no audit row, restored after the test; ``role_client`` serves the harness
-app on top of it and stops before the reset. Audit rows cannot be deleted and restrict
-deleting the accounts they name, so the reset steps the audit schema down and up again
-(``reset_audit_schema``). Helpers read back what a request left behind.
+app on top of it and stops before the reset (``reset_audit_schema``). Helpers read back
+what a request left behind.
 
 Role settings must refuse a stored matrix that is not trustworthy (spec 06-02
 §讀回的矩陣不合法時; role-settings design D6, D14), including one whose fixed cells were

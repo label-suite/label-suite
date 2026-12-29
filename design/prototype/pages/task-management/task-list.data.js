@@ -381,7 +381,7 @@
   var TASK_EDIT_PROFILE_KEYS = [
     'taskCategories', 'taskInputTypes', 'outputs', 'fieldRoleMap', 'list_title_field',
     'dialogue_fields', 'prefill_fields', 'itemPairLabels', 'datasetFileName', 'datasetRecords',
-    'datasetTotal', 'reviewerIds', 'arbiterIds', 'guidelineFiles', 'forceShowGuideline'
+    'datasetTotal', 'reviewerIds', 'arbiterIds', 'reviewerMoves', 'reviewerAnnotatorIds', 'guidelineFiles', 'forceShowGuideline'
   ];
 
   function pickKeys(source, keys) {

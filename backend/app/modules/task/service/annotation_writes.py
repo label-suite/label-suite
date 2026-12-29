@@ -10,6 +10,9 @@ stand, and write the answer and its event.
   global order: the annotator's role, the caller's other roles, slot, record.
 - Whatever is asked of a table that is not locked is asked in a statement after the lock, because
   PostgreSQL judges it by the snapshot of its statement.
+- Whether a review was sent is such a question: asked after the slot was locked and in a statement
+  of its own (``AnswerLockReader``). Whoever sends one locks the same slot (``lock_for_review``), so
+  only the first of the two stands (annotation-answer-lock D3).
 - Content that is stored already, in the state that is asked for, is the first result again and
   writes nothing: a lost response, a second click and a second window are all answered by it.
 - Every refusal rolls back, the last activity too. An item that is not the caller's is the same
@@ -39,16 +42,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db, read_snapshot
-from app.core.errors import AppError, NotFoundError
+from app.core.errors import NotFoundError
 from app.modules.task.answer_check import CheckedAnswer, SentOutput, answered_item, check_answer
-from app.modules.task.answer_lock_rules import OtherRole
+from app.modules.task.answer_lock_rules import AnswerLock, OtherRole, final_by_role
 from app.modules.task.answer_revision import AnswerRevision, decode, encode
 from app.modules.task.answer_settings import answer_rules
 from app.modules.task.errors import (
     AnnotationAlreadySubmittedError,
     AnnotationInvalidError,
-    AnnotationRoundClosedError,
-    AnnotationSubmissionFinalError,
     AnnotationVersionConflictError,
 )
 from app.modules.task.history_types import HistoryItem, HistoryWrite
@@ -70,15 +71,15 @@ from app.modules.task.repository import (
 from app.modules.task.schemas import AnnotationWriteRequest
 from app.modules.task.service.annotation_events import AllSubmitted, after_all_submitted
 from app.modules.task.service.annotation_tasks import find_granted_task, frozen_settings
-from app.modules.task.service.annotation_workspace import get_output_settings_catalog
 from app.modules.task.service.annotator_work import ShareKey
-from app.modules.task.service.answer_lock import AnswerLock, AnswerLockReader, AnswerTarget
+from app.modules.task.service.answer_lock import LOCK_REFUSALS, AnswerLockReader, LockTarget
 from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.item_texts import AnsweringContent, ItemTextReader
 from app.modules.task.service.problems import answer_error_details
 from app.modules.task.service.review_assignment import ReviewAssignment
 from app.modules.task.service.review_backlog import ReviewRun
 from app.modules.task.service.run_progress_reader import RunningRun, running_run
+from app.modules.task.service.workspace_parts import get_output_settings_catalog
 from app.modules.task.statuses import as_task_status
 from app.modules.task.work_states import RunType
 from app.modules.task.work_timing import work_timing
@@ -102,11 +103,6 @@ type WriteAction = Literal["draft", "submission"]
 
 type _Stored = Literal["saved", "submitted"]
 _WANTED: Mapping[WriteAction, _Stored] = {"draft": "saved", "submission": "submitted"}
-
-_REFUSALS: Mapping[AnswerLock, type[AppError]] = {
-    "round_closed": AnnotationRoundClosedError,
-    "submission_final": AnnotationSubmissionFinalError,
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,7 +218,9 @@ class AnnotationWriteService:
                 is of another slot; why is never told.
             AnnotationInvalidError: The answer does not fit the settings or the item, or is
                 not complete; it has everything that is wrong.
+            AnnotationFinalizedError: The answer is of the official run and settled.
             AnnotationRoundClosedError: The item's run is over.
+            AnnotationInReviewError: A review of the submitted answer was sent.
             AnnotationSubmissionFinalError: The answer was submitted, and the caller has also
                 been reviewing or leading the task since then.
             AnnotationAlreadySubmittedError: A draft of a submitted answer.
@@ -336,7 +334,7 @@ class AnnotationWriteService:
             await self._db.rollback()
             return _Kept(slot, record, is_change=False)
         if lock is not None:
-            raise _REFUSALS[lock]
+            raise LOCK_REFUSALS[lock]
         if action == "draft" and record is not None and record.status == "submitted":
             raise AnnotationAlreadySubmittedError
         if not _is_current(revision, record):
@@ -367,7 +365,17 @@ class AnnotationWriteService:
         if standing.is_excluded or _shown_run(cycle, question.run_type) != slot.run_id:
             raise NotFoundError
         running = running_run(as_task_status(standing.task_status), cycle)
-        return self._locks.reason(AnswerTarget(slot.id, slot.run_id), running, record, others)
+        submitted = record is not None and record.status == "submitted"
+        return await self._locks.reason(
+            self._db,
+            LockTarget(
+                assignment_id=slot.id,
+                run_type=question.run_type,
+                is_running=running is not None and running.id == slot.run_id,
+                is_submitted=submitted,
+                is_final_by_role=record is not None and final_by_role(others, record.submitted_at),
+            ),
+        )
 
     async def _remember(
         self,

@@ -50,6 +50,13 @@ member's and at a given time, and every one not submitted as excluded. ``move-it
 page reassigns or excludes a single item yet. ``lose-guideline-file`` takes one file of the
 annotators' instructions out of the private storage and leaves the database as it is
 (annotation-workspace-instructions task 7.1): the platform has no way to lose a file.
+``add-team`` adds the people of a new task, accounts and memberships, in one run and one
+transaction: starting this script costs about a second, most of it loading the backend, so an
+account at a time made up over half of an annotation journey (#1353). It reads the people as
+JSON on standard input, because their passwords must not be arguments, and names the step that
+failed.
+``give-unit`` hands one review unit to a named reviewer, and ``review-unit`` leaves it disputed or
+finalized as sending a review will (annotation-review-unit task 9.1): nothing can send one yet.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -65,6 +72,8 @@ import json
 import os
 import sys
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -98,6 +107,7 @@ from app.core.audit import AuditEvent
 from app.core.config import DatabaseSettings, WorkerSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
+from app.core.passwords import PasswordHasher
 from app.core.permissions import PERMISSION_REGISTRY
 from app.core.tokens import hash_token, new_opaque_token
 from app.core.upload_storage import UploadDeleteOutcome, UploadStorage
@@ -107,6 +117,7 @@ from app.modules.dataset.service.source import version_item_ids
 from app.modules.task.guideline_attachments import guideline_scope
 from app.modules.task.models import (
     AnnotationRecord,
+    AnnotationReviewRevision,
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
@@ -121,6 +132,7 @@ from app.modules.task.models import (
     TaskTrialIaaResult,
     TaskTrialRound,
 )
+from app.modules.task.repository.review_drafts import ReviewDraftRepository
 
 _STATUSES = [
     "draft",
@@ -391,6 +403,67 @@ async def _add_members(db: AsyncSession, args: argparse.Namespace) -> object:
         )
     await db.commit()
     return {"id": args.task, "members": len(args.member)}
+
+
+@contextmanager
+def _step(name: str) -> Iterator[None]:
+    """End the script with ``name`` when the step fails; the cause never holds a password."""
+    try:
+        yield
+    except SystemExit as error:  # a shared helper's own message, such as an unknown task
+        raise SystemExit(f"add-team failed at: {name}: {error}") from None
+    except Exception as error:
+        raise SystemExit(f"add-team failed at: {name}: {type(error).__name__}: {error}") from None
+
+
+async def _add_team(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add every person on standard input as an active account and a member of the task.
+
+    The input is a JSON list of ``{"email", "name", "role", "password"}``. The accounts are
+    those ``account_db.py add`` makes. Each is hashed before the first write, so the database
+    is not locked meanwhile, and nothing is kept when a step fails.
+    """
+    with _step("reading the people from standard input"):
+        people = [
+            (each["email"], each["name"], each["role"], each["password"])
+            # TypeScript sends UTF-8, which is not the default encoding of Python on Windows.
+            for each in json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        ]
+    with _step(f"finding the task {args.task}"):
+        task = await _task(db, args.task)
+    hashes = []
+    for email, _, role, password in people:
+        with _step(f"hashing the password of the {role} {email}"):
+            hashes.append(await PasswordHasher().hash(password))
+    ids = []
+    for (email, name, role, _), hashed in zip(people, hashes, strict=True):
+        with _step(f"adding the account of the {role} {email}"):
+            user = User(
+                id=uuid.uuid4(),
+                email=normalize_email(email),
+                name=name,
+                hashed_password=hashed,
+                role="user",
+                is_active=True,
+                is_seeder=False,
+            )
+            db.add(user)
+            await db.flush()
+        with _step(f"making {email} a member of the task as {role}"):
+            db.add(
+                TaskMembership(
+                    id=uuid.uuid4(),
+                    task_id=task.id,
+                    user_id=user.id,
+                    task_role=role,
+                    membership_status="active",
+                )
+            )
+            await db.flush()
+        ids.append(str(user.id))
+    with _step("committing the team"):
+        await db.commit()
+    return {"ids": ids}
 
 
 async def _isolation_records(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -719,6 +792,69 @@ async def _exclude_items(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "excluded": len(slots)}
 
 
+async def _unit_and_reviewer(
+    db: AsyncSession, args: argparse.Namespace
+) -> tuple[AnnotationReviewUnit, uuid.UUID]:
+    """Return ``--unit`` of the task and the active reviewer membership of ``--to``."""
+    task = await _task(db, args.task)
+    unit = await db.get(AnnotationReviewUnit, uuid.UUID(args.unit))
+    if unit is None or unit.task_id != task.id:
+        raise SystemExit(f"no review unit in task: {args.unit}")
+    reviewer = await db.scalar(
+        select(TaskMembership.id).where(
+            TaskMembership.task_id == task.id,
+            TaskMembership.user_id == await _user_id(db, args.to),
+            TaskMembership.task_role == "reviewer",
+            TaskMembership.membership_status == "active",
+        )
+    )
+    if reviewer is None:
+        raise SystemExit(f"no active reviewer in task: {args.to}")
+    return unit, reviewer
+
+
+async def _hand_over(db: AsyncSession, unit: AnnotationReviewUnit, reviewer: uuid.UUID) -> None:
+    """Make the unit ``reviewer``'s; the draft of who had it ends, as when the platform does it."""
+    held_by = unit.reviewer_membership_id
+    if held_by is not None and held_by != reviewer:
+        drafts = ReviewDraftRepository(db)
+        await drafts.invalidate(held_by, [unit.assignment_id], datetime.now(UTC))
+    unit.reviewer_membership_id = reviewer
+
+
+async def _give_unit(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Hand ``--unit``, which nobody reviewed yet, to the reviewer ``--to``."""
+    unit, reviewer = await _unit_and_reviewer(db, args)
+    if unit.review_version:
+        raise SystemExit(f"already reviewed: {args.unit}")
+    await _hand_over(db, unit, reviewer)
+    await db.commit()
+    return {"id": args.task, "unit": args.unit, "to": args.to}
+
+
+async def _review_unit(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Leave one review of ``--unit`` by ``--to``, after which it is ``--state``."""
+    unit, reviewer = await _unit_and_reviewer(db, args)
+    if unit.review_version:
+        raise SystemExit(f"already reviewed: {args.unit}")
+    now = datetime.now(UTC)
+    await _hand_over(db, unit, reviewer)
+    unit.review_version = 1
+    unit.reviewed_at = now
+    unit.settled_at = now if args.state == "finalized" else None
+    db.add(
+        AnnotationReviewRevision(
+            assignment_id=unit.assignment_id,
+            version=1,
+            answer_version=1,
+            decision_payload={"outputs": []},
+            submitted_at=now,
+        )
+    )
+    await db.commit()
+    return {"id": args.task, "unit": args.unit, "state": args.state}
+
+
 async def _use_up_pool(db: AsyncSession, task: Task) -> int:
     """Put every item the cycle has not used yet into the latest round's list; return how many."""
     cycle = await db.get_one(TaskRunCycle, task.current_run_cycle_id)
@@ -897,6 +1033,14 @@ def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     declare.set_defaults(run=_declare_prefill)
 
 
+def _add_add_team(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    team = commands.add_parser(
+        "add-team", help="add new accounts as a task's members; JSON on stdin"
+    )
+    team.add_argument("--task", required=True, help="the task's id")
+    team.set_defaults(run=_add_team)
+
+
 def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     members = commands.add_parser("add-members", help="add several members to a task at once")
     members.add_argument("--task", required=True, help="the task's id")
@@ -956,6 +1100,20 @@ def _add_named_items(commands: "argparse._SubParsersAction[argparse.ArgumentPars
         if name == "move-items":
             named.add_argument("--to", help="who gets them; back to the pool when left out")
         named.set_defaults(run=run)
+
+
+def _add_review_units(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    for name, run, text in (
+        ("give-unit", _give_unit, "hand a review unit to a reviewer"),
+        ("review-unit", _review_unit, "leave a review unit disputed or finalized"),
+    ):
+        unit = commands.add_parser(name, help=text)
+        unit.add_argument("--task", required=True, help="the task's id")
+        unit.add_argument("--unit", required=True, help="the review unit's id")
+        unit.add_argument("--to", required=True, help="whose it is from now on, by email")
+        if name == "review-unit":
+            unit.add_argument("--state", choices=("disputed", "finalized"), required=True)
+        unit.set_defaults(run=run)
 
 
 def _add_lose_guideline_file(
@@ -1019,8 +1177,10 @@ def _parser() -> argparse.ArgumentParser:
     _add_set_member(commands)
     _add_set_status(commands)
     _add_add_invitation(commands)
+    _add_add_team(commands)
     _add_trial_rounds(commands)
     _add_named_items(commands)
+    _add_review_units(commands)
     _add_lose_guideline_file(commands)
     return parser
 

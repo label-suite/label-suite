@@ -17,10 +17,10 @@ export interface TitledStepCardProps extends StepCardProps {
   title: string;
 }
 
-/** A step's card with its `h2` title, focusable by script only (`tabIndex=-1`). */
+/** A step's card, framed without a shadow, with its `h2` title, focusable by script only (`tabIndex=-1`). */
 export function StepCard({ title, titleRef, children }: TitledStepCardProps) {
   return (
-    <Card className="gap-(--space-lg) px-(--space-lg)">
+    <Card className="gap-(--space-lg) px-(--space-lg) shadow-none">
       <h2
         ref={titleRef}
         tabIndex={-1}

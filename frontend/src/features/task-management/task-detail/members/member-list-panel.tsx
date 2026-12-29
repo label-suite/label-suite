@@ -7,7 +7,7 @@ import type { TaskMemberData, TaskMemberPageData } from "@/api/generated/label-s
 import { ListPagination } from "@/components/list-pagination";
 import { Card } from "@/components/ui/card";
 import type { ToastNotice } from "@/components/ui/toast";
-import type { PageParams } from "@/lib/use-page-params";
+import { sortValue } from "@/lib/list-sort";
 
 import { MemberActionDialog } from "./member-action-dialog";
 import {
@@ -17,6 +17,7 @@ import {
   type MemberDialogAction,
 } from "./member-action-copy";
 import { MEMBER_CHANGED_KEY } from "./member-errors";
+import { MemberListSorting } from "./member-list-sorting";
 import { MemberListTable } from "./member-list-table";
 import { memberDisplayName, memberRowIds } from "./member-row-access";
 import { useInvitationResend } from "./use-invitation-resend";
@@ -30,9 +31,9 @@ export interface MemberListPanelProps {
   taskId: string;
   /** The page of the list. */
   members: TaskMemberPageData;
-  /** True while another page is on its way. */
+  /** True while another page or order is on its way. */
   paging: boolean;
-  /** The URL's page and page size. */
+  /** The URL's page, page size and order. */
   pages: MemberListParams;
   /** `viewer.canManageMembers`. */
   canManageMembers: boolean;
@@ -131,13 +132,13 @@ function useImpactQuestion({ taskId, actions }: FlowProps, startReport: StartMem
  * row's other button, or to the list's title when the row went away or was
  * found changed on removal; after
  * 「取消」 it goes back to the button that asked. A check still out when the
- * list changes its page is dropped: nobody would see whose dialog opens. A
+ * list changes its page or its order is dropped: nobody would see whose dialog opens. A
  * refusal it answers with is told all the same, and an open dialog stays.
  */
 function useMemberRowFlow(
   props: FlowProps,
   startReport: StartMemberReport,
-  { page, limit }: PageParams,
+  shown: string,
   headingId: string,
 ) {
   const question = useImpactQuestion(props, startReport);
@@ -157,7 +158,7 @@ function useMemberRowFlow(
     if (dropped === null) return;
     checking.current = null;
     setPending((current) => (current === dropped ? null : current));
-  }, [page, limit]);
+  }, [shown]);
 
   const ask = async (
     row: TaskMemberData,
@@ -227,7 +228,8 @@ function useMemberRowFlow(
  * 「目前成員清單」 (ui-design §元件樹 MemberListPanel; spec task-members 「成員
  * 管理分頁由上而下是加入成員、成員清單與審核指派」「停用與移除前先試算影響並
  * 二次確認」; spec task-invitations 「重寄邀請的畫面」): the title and subtitle, the
- * eight-column table, the pagination writing `mm_page` and `mm_limit`, the
+ * eight-column table, sorted from its heads or on a phone from the button
+ * above it, the pagination writing `mm_page` and `mm_limit`, the
  * confirmation of 「停用」 and 「移除」, and 「重寄邀請」, which asks nothing.
  */
 export function MemberListPanel(props: MemberListPanelProps) {
@@ -235,7 +237,9 @@ export function MemberListPanel(props: MemberListPanelProps) {
   const { t } = useTranslation("taskDetail");
   const titleId = useId();
   const startReport = useMemberReport(props);
-  const flow = useMemberRowFlow(props, startReport, pages.params, titleId);
+  // Which rows are shown: another page or order drops a check that is still out.
+  const shown = [pages.params.page, pages.params.limit, sortValue(pages.sort)].join(" ");
+  const flow = useMemberRowFlow(props, startReport, shown, titleId);
   const { resending, onResend } = useInvitationResend({
     resend: props.actions.resend,
     startReport,
@@ -256,38 +260,40 @@ export function MemberListPanel(props: MemberListPanelProps) {
           {t("members.list.subtitle")}
         </p>
       </div>
-      <div className="min-w-0 overflow-hidden rounded-md border border-border">
-        <MemberListTable
-          rows={members.items}
-          busy={paging}
-          canManageMembers={canManageMembers}
-          invitationAvailable={invitationAvailable}
-          pending={flow.pending}
-          resending={resending}
-          onRemove={flow.onRemove}
-          onToggle={flow.onToggle}
-          onResend={onResend}
-        />
-        <ListPagination
-          total={members.total}
-          page={pages.params.page}
-          pageCount={Math.max(1, Math.ceil(members.total / pages.params.limit))}
-          limit={pages.params.limit}
-          onPageChange={pages.setPage}
-          onLimitChange={pages.setLimit}
-          labels={{
-            navigation: t("members.pagination.label"),
-            previous: t("members.pagination.previous"),
-            next: t("members.pagination.next"),
-            pageSize: t("members.pagination.pageSize"),
-          }}
-          showPageSizeLabel
-          formatInfo={({ total, page, pageCount }) =>
-            t("members.pagination.info", { total, page, pages: pageCount })
-          }
-          formatPageSizeOption={(size) => t("members.pagination.pageSizeOption", { size })}
-        />
-      </div>
+      <MemberListSorting sort={pages.sort} onSort={pages.setSort}>
+        <div className="min-w-0 overflow-hidden rounded-md border border-border">
+          <MemberListTable
+            rows={members.items}
+            busy={paging}
+            canManageMembers={canManageMembers}
+            invitationAvailable={invitationAvailable}
+            pending={flow.pending}
+            resending={resending}
+            onRemove={flow.onRemove}
+            onToggle={flow.onToggle}
+            onResend={onResend}
+          />
+          <ListPagination
+            total={members.total}
+            page={pages.params.page}
+            pageCount={Math.max(1, Math.ceil(members.total / pages.params.limit))}
+            limit={pages.params.limit}
+            onPageChange={pages.setPage}
+            onLimitChange={pages.setLimit}
+            labels={{
+              navigation: t("members.pagination.label"),
+              previous: t("members.pagination.previous"),
+              next: t("members.pagination.next"),
+              pageSize: t("members.pagination.pageSize"),
+            }}
+            showPageSizeLabel
+            formatInfo={({ total, page, pageCount }) =>
+              t("members.pagination.info", { total, page, pages: pageCount })
+            }
+            formatPageSizeOption={(size) => t("members.pagination.pageSizeOption", { size })}
+          />
+        </div>
+      </MemberListSorting>
       <MemberActionDialog
         copy={flow.dialog?.copy ?? null}
         confirming={flow.confirming}

@@ -5,8 +5,6 @@ There are two of them, and the second takes its entities from the first, so the 
 gone through as well. Only the two data files are served with more entries; no code is replaced.
 """
 
-import copy
-import json
 from collections.abc import Iterator
 
 import httpx
@@ -15,23 +13,16 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import Task
-from app.modules.task.output_settings import OUTPUT_SETTINGS_FILE, OutputSettingsCatalog
-from app.modules.task.output_types import (
-    CATALOG_FILE,
-    OutputTypeCatalog,
-    get_output_type_catalog,
-)
-from app.modules.task.service.annotation_workspace import get_output_settings_catalog
 from tests.support.annotation_list import set_config
 from tests.support.annotation_writes import Desk, add_desk, output, stored
 from tests.support.frozen_settings import default_fragments
+from tests.support.invented_outputs import LIKE, invented_outputs
 from tests.support.review_units import unit_holder
 from tests.support.task_authz import assert_status
 from tests.support.trial_rounds import add_trial_round, close_current_cycle
 
 pytestmark = pytest.mark.integration
 
-LIKE = {"made_up_marks": "entity_recognition", "made_up_links": "relation_identification"}
 MARKS, LINKS = LIKE
 ANN = {"text": "Ann", "start": 0, "end": 3}
 MET = {"text": "met", "start": 4, "end": 7}
@@ -40,29 +31,9 @@ BOB = {"text": "Bob", "start": 8, "end": 11}
 
 @pytest.fixture
 def invented(app: FastAPI) -> Iterator[None]:
-    """Serve the shipped catalogs with two more output types, like two that are there."""
-    types = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
-    settings = json.loads(OUTPUT_SETTINGS_FILE.read_text(encoding="utf-8"))
-    for number, (key, like) in enumerate(LIKE.items()):
-        for listed in (types, settings["outputTypes"]):
-            [entry] = [copy.deepcopy(each) for each in listed if each["key"] == like]
-            entry["key"] = key
-            if "previewOrder" in entry:
-                entry["previewOrder"] = 900 + number
-            if entry.get("entitySource"):
-                entry["entitySource"]["outputType"] = MARKS
-            listed.append(entry)
-    catalog = OutputTypeCatalog.from_entries(types)
-    declarations = OutputSettingsCatalog.from_data(settings, catalog)
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
-    app.dependency_overrides[get_output_type_catalog] = lambda: catalog
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
-    app.dependency_overrides[get_output_settings_catalog] = lambda: declarations
-    yield
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
-    app.dependency_overrides.pop(get_output_type_catalog, None)
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
-    app.dependency_overrides.pop(get_output_settings_catalog, None)
+    """Serve the shipped catalogs with the two made-up output types."""
+    with invented_outputs(app):
+        yield
 
 
 async def _desk(client: httpx.AsyncClient, db: AsyncSession) -> Desk:

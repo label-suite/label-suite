@@ -133,7 +133,7 @@ def test_the_password_link_operations_follow_the_contract(
     assert "201" not in operation["responses"]
 
 
-OPERATION_COUNT = 87
+OPERATION_COUNT = 94
 """Health, the thirteen sign-in and account-flow operations, the thirteen profile settings,
 the eight user-management operations, the three role-settings operations, the
 dashboard entry access, the four task-list operations, the task creation options,
@@ -142,7 +142,8 @@ dataset (the two reads, the impact check and the replacement), publishing, the t
 task-settings reads, the basic-info impact check and saving the basic info and the label
 settings, the guideline, sampling and review roster sections (five), member management
 (nine), accepting an invitation, the task role summary, the annotation list and the
-annotation workspace (three each), saving and submitting an answer and downloading an export."""
+annotation workspace (three each), saving and submitting an answer, the five operations of a
+reviewer's workspace and downloading an export."""
 
 
 def test_the_api_has_the_expected_number_of_operations(exported: dict[str, Any]) -> None:

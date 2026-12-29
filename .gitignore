@@ -33,3 +33,6 @@ backend/test-results/
 
 # Sample tasks transformed from docs/product/ on every run of `pnpm run sample-tasks` (#1104)
 scripts/sample-tasks/out/
+
+# QA environment (`pnpm run qa`): its own database, uploads, passwords, snapshots and reports (#1489)
+.qa/

@@ -51,6 +51,7 @@ import {
   foldQuestion,
   foldQueue,
   foldScreen,
+  wasRead,
   movesOf,
   refusalOf,
   type FrameRead,
@@ -258,6 +259,15 @@ function useClosed(screen: WorkspaceScreen, tabId: string, tellLost: () => void)
   }, [closed, kind, tabId, tellLost]);
 }
 
+/** Whether the item of the address was read since he came to it; another item starts anew. */
+function useIsRead(item: ItemRead, sample: string): boolean {
+  const [last, setLast] = useState<string | null>(null);
+  const isRead = wasRead(item, last === sample);
+  const now = isRead ? sample : null;
+  if (now !== last) setLast(now);
+  return isRead;
+}
+
 /** Stands in for a page that keeps no answers and shows no notices. */
 const NO_PAGE: WorkspacePage = { tabId: "", notify: () => undefined };
 
@@ -283,6 +293,7 @@ export function useAnnotationWorkspace(page: WorkspacePage = NO_PAGE): Annotatio
   const frame: FrameRead = useFrameRead(options, () => course.sample);
   const enabled = options.enabled && mayBeHis(frame.data, current);
   const item: ItemRead = useItemRead({ ...options, enabled }, current);
+  const isRead = useIsRead(item, current);
   const pages: PageRead[] = useQueueReads(options, pagesOf(stage.range));
 
   const refusal = readable ? refusalOf(stage, frame, [item, ...pages]) : null;
@@ -328,7 +339,7 @@ export function useAnnotationWorkspace(page: WorkspacePage = NO_PAGE): Annotatio
       answer,
       runType: scope.runType,
       sample: current,
-      question: foldQuestion({ stage, answer, sample: current, item, retry: retries.item }),
+      question: foldQuestion({ stage, answer, sample: current, item, isRead, retry: retries.item }),
       queue,
       standing,
       moves: movesOf(course, queue, replace),

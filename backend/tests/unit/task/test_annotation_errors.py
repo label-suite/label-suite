@@ -1,4 +1,5 @@
-"""The refusals of a write of an answer (annotation-submission api-contract §錯誤)."""
+"""The refusals of a write of an answer (annotation-submission and annotation-answer-lock
+api-contract §錯誤) and of a review (annotation-review-unit api-contract §錯誤)."""
 
 import typing
 
@@ -8,11 +9,16 @@ from app.core.errors import AppError
 from app.modules.task.answer_check import AnswerError, AnswerErrorCode
 from app.modules.task.errors import (
     AnnotationAlreadySubmittedError,
+    AnnotationFinalizedError,
+    AnnotationInReviewError,
     AnnotationInvalidError,
     AnnotationRequestTooLargeError,
     AnnotationRoundClosedError,
     AnnotationSubmissionFinalError,
     AnnotationVersionConflictError,
+    ReviewDraftConflictError,
+    ReviewOwnItemPendingError,
+    ReviewUnitNotReviewableError,
 )
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES, answer_error_details
 
@@ -42,6 +48,22 @@ CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
         "This round has ended. You can no longer change or submit.",
     ),
     (
+        AnnotationFinalizedError,
+        409,
+        "ANNOTATION_FINALIZED",
+        "annotation.finalized",
+        "此標記結果已定稿，無法再修改或送出。",
+        "This annotation is finalized and can no longer be edited or submitted.",
+    ),
+    (
+        AnnotationInReviewError,
+        409,
+        "ANNOTATION_IN_REVIEW",
+        "annotation.in_review",
+        "此標記已進入審核，無法再修改或送出。",
+        "This annotation is under review and can no longer be edited or submitted.",
+    ),
+    (
         AnnotationSubmissionFinalError,
         409,
         "ANNOTATION_SUBMISSION_FINAL",
@@ -64,6 +86,31 @@ CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
         "annotation.request_too_large",
         "作答內容超過大小上限，這次沒有存入。",
         "The answer is larger than allowed, so nothing was saved.",
+    ),
+    (
+        ReviewOwnItemPendingError,
+        409,
+        "REVIEW_OWN_ITEM_PENDING",
+        "task.review_own_item_pending",
+        "先送出自己的標記，才能審核這一筆",
+        "Submit your own annotation before reviewing this item",
+    ),
+    (
+        ReviewUnitNotReviewableError,
+        409,
+        "REVIEW_UNIT_NOT_REVIEWABLE",
+        "task.review_unit_not_reviewable",
+        "這個審核單位現在不能審核，決策沒有存下來。",
+        "This review unit can't be reviewed right now, so nothing was saved.",
+    ),
+    (
+        ReviewDraftConflictError,
+        409,
+        "REVIEW_DRAFT_CONFLICT",
+        "task.review_draft_conflict",
+        "這個單位在其他分頁已有較新的決策，這次沒有存下來。請重新載入。",
+        "This unit has newer decisions from another tab, so nothing was saved this time. "
+        "Please reload.",
     ),
 ]
 """Every error with its status, code, message key and message in both languages."""

@@ -9,21 +9,29 @@ module or through its package, nor name the column of the answers or take a whol
 dataset module is reached through ``service/item_texts.py`` alone. One read may give out an answer:
 a question has the caller's own with it, which comes through ``service/own_answer.py`` alone, and
 the frame and the left column may not use that either. The responses themselves are
-held by the two schema tests of the pages and by the isolation tests.
+held by the two schema tests of the pages and by the isolation tests. Of the reviews only
+``service/answer_lock.py`` may ask, and only for two yes or no (annotation-answer-lock).
 
 It follows import statements and does not claim to see an import made at run time or an object
 handed in; that no answer gets out is proved by the isolation tests, with real answers.
 """
 
 import ast
-from collections.abc import Collection, Mapping
-from functools import cache
-from pathlib import Path
+from collections.abc import Mapping
 
 import pytest
 
-MODULE = Path(__file__).resolve().parents[2] / "app" / "modules" / "task"
-TASK = "app.modules.task"
+from tests.support.reader_reach import (
+    MODULE,
+    RECORD,
+    imports_dataset,
+    names_in,
+    parsed,
+    program,
+    reachable,
+    takes_a_whole_record,
+)
+
 ENTRIES = (
     "router/annotation_guideline.py",
     "router/annotation_list.py",
@@ -70,55 +78,48 @@ WHOLE_RUN = frozenset(
 )
 BOTH_GROUPS = frozenset({"TaskSectionRepository", "find_guideline"})
 """What reads the instructions for annotators and for reviewers together."""
-RECORD = "AnnotationRecord"
-
-
-@cache
-def _parsed(source: str) -> ast.Module:
-    """Return the tree of a source; each test looks at the whole module."""
-    return ast.parse(source)
-
-
-def _said(node: ast.AST) -> set[str]:
-    """Return the names a node imports or uses; a module by each of its parts."""
-    if isinstance(node, ast.ImportFrom):
-        named = {part for alias in node.names for part in alias.name.split(".")}
-        return named | set((node.module or "").split("."))
-    if isinstance(node, ast.Import):
-        return {part for alias in node.names for part in alias.name.split(".")}
-    if isinstance(node, ast.Attribute):
-        return {node.attr}
-    if isinstance(node, ast.Name):
-        return {node.id}
-    return set()
-
-
-def _imports_dataset(node: ast.AST) -> bool:
-    if isinstance(node, ast.ImportFrom):
-        module = node.module or ""
-        whole = {f"{module}.{alias.name}" for alias in node.names} | {module}
-    elif isinstance(node, ast.Import):
-        whole = {alias.name for alias in node.names}
-    else:
-        return False
-    return any(name.startswith("app.modules.dataset") for name in whole)
-
-
-def _takes_a_whole_record(tree: ast.Module) -> bool:
-    """Whether the record's model is used otherwise than for one of its columns."""
-    columns = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
-    joined = {
-        id(argument)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr in ("join", "outerjoin")
-        for argument in node.args
+REVIEW = frozenset(
+    {
+        "answer_diff.py",
+        "answer_excerpt.py",
+        "answer_names.py",
+        "answer_statistics.py",
+        "answer_tones.py",
+        "decision_payload.py",
+        "name_search.py",
+        "repository/review_drafts.py",
+        "repository/review_guidelines.py",
+        "repository/review_list_answers.py",
+        "repository/review_viewers.py",
+        "repository/reviewer_search.py",
+        "repository/reviewer_share.py",
+        "review_branch.py",
+        "review_entities.py",
+        "router/review_list.py",
+        "router/review_workspace.py",
+        "schemas/review_list.py",
+        "schemas/review_workspace.py",
+        "service/review_drafts.py",
+        "service/review_guideline.py",
+        "service/review_list.py",
+        "service/review_list_answers.py",
+        "service/review_list_search.py",
+        "service/review_unit_reader.py",
+        "service/review_viewer.py",
+        "service/review_workspace.py",
+        "service/reviewed_answer.py",
     }
-    return any(
-        isinstance(node, ast.Name) and node.id == RECORD and id(node) not in columns | joined
-        for node in ast.walk(tree)
-    )
+)
+"""A reviewer's side of both pages, which has files of its own so that nothing here uses it."""
+
+FACTS = "service/review_facts.py"
+"""What the rest of the program may ask about a review."""
+MAY_ASK: Mapping[str, frozenset[str]] = {
+    "service/answer_lock.py": frozenset({"review_lock"}),
+    "service/history_reader.py": frozenset({"RecordedStandings"}),
+}
+"""Who here may ask, and for what. The first says why the caller's own answer cannot be changed
+and gets two yes or no; the second is for a viewer who acts as a reviewer."""
 
 
 def _columns_of_reviewers(tree: ast.Module) -> set[str]:
@@ -145,13 +146,29 @@ def _uses_own_answer(path: str, tree: ast.Module) -> bool:
             is_method = isinstance(node, ast.AsyncFunctionDef) and node.name == method
             if is_method or isinstance(node, ast.ImportFrom):
                 allowed |= {id(each) for each in ast.walk(node)}
-    return any(OWN_ANSWER in _said(node) for node in ast.walk(tree) if id(node) not in allowed)
+    return any(OWN_ANSWER in names_in(node) for node in ast.walk(tree) if id(node) not in allowed)
+
+
+def _facts(files: Mapping[str, str]) -> frozenset[str]:
+    """Return the names ``FACTS`` gives out, and its own as a module."""
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    made = {node.name for node in parsed(files[FACTS]).body if isinstance(node, kinds)}
+    return frozenset(name for name in made if not name.startswith("_"))
+
+
+def _asks_too_much(path: str, source: str, facts: frozenset[str]) -> list[str]:
+    """Return what a file asks about a review although it must not."""
+    said = {name for node in ast.walk(parsed(source)) for name in names_in(node)}
+    asked = said & facts
+    if path not in MAY_ASK and "review_facts" in said:
+        asked = asked | {"review_facts"}
+    return [f"{path}: the review ({name})" for name in sorted(asked - MAY_ASK.get(path, set()))]
 
 
 def problems(path: str, source: str) -> list[str]:
     """Return what the file ``path`` of the list reaches for although it must not."""
-    tree = _parsed(source)
-    said = {name for node in ast.walk(tree) for name in _said(node)}
+    tree = parsed(source)
+    said = {name for node in ast.walk(tree) for name in names_in(node)}
     allowed = {"answer_payload", "current_record"} if path == ANSWER_DOOR else set()
     found = [f"{path}: answers ({name})" for name in sorted((said & ANSWERS) - allowed)]
     if path != ANSWER_DOOR and _uses_own_answer(path, tree):
@@ -159,86 +176,15 @@ def problems(path: str, source: str) -> list[str]:
     found += [f"{path}: the whole run ({name})" for name in sorted(said & WHOLE_RUN)]
     both = sorted((said & BOTH_GROUPS) | _columns_of_reviewers(tree))
     found += [f"{path}: the reviewers' instructions ({name})" for name in both]
-    if _takes_a_whole_record(tree):
+    if takes_a_whole_record(tree):
         found.append(f"{path}: a whole {RECORD}")
-    if path != DATASET_DOOR and any(_imports_dataset(node) for node in ast.walk(tree)):
+    if path != DATASET_DOOR and any(imports_dataset(node) for node in ast.walk(tree)):
         found.append(f"{path}: the dataset module")
     return found
 
 
-def _program() -> dict[str, str]:
-    """Return every source of the task module by its path in it."""
-    return {path.relative_to(MODULE).as_posix(): path.read_text() for path in MODULE.rglob("*.py")}
-
-
-def _file_of(module: str, files: Mapping[str, str]) -> str | None:
-    """Return the file of a module of the task module, or ``None`` when it is not one."""
-    if module != TASK and not module.startswith(f"{TASK}."):
-        return None
-    path = module.removeprefix(TASK).removeprefix(".").replace(".", "/")
-    found = (f"{path}.py", f"{path}/__init__.py" if path else "__init__.py")
-    return next((each for each in found if each in files), None)
-
-
-def _source_of(node: ast.ImportFrom, path: str) -> str:
-    """Return the module an import names, a relative one seen from the file ``path``."""
-    if node.level == 0:
-        return node.module or ""
-    package = [*TASK.split("."), *path.split("/")[:-1]]
-    parents = package[: len(package) - (node.level - 1)]
-    return ".".join([*parents, *([node.module] if node.module else [])])
-
-
-def _imported(path: str, files: Mapping[str, str], names: Collection[str] | None) -> set[str]:
-    """Return the files ``path`` imports; of a package file only those that give ``names``.
-
-    A package passes on names of all its files, and importing one of them reaches one of those.
-    """
-    reached: set[str] = set()
-    passed_on: set[str] = set()
-    for node in ast.walk(_parsed(files[path])):
-        if isinstance(node, ast.Import):
-            reached |= {found for each in node.names if (found := _file_of(each.name, files))}
-        if not isinstance(node, ast.ImportFrom):
-            continue
-        module = _source_of(node, path)
-        source = _file_of(module, files)
-        taken = [
-            each
-            for each in node.names
-            if names is None or each.name == "*" or (each.asname or each.name) in names
-        ]
-        if source is None or not taken:
-            continue
-        passed_on |= {each.asname or each.name for each in taken}
-        modules = {each.name for each in taken if _file_of(f"{module}.{each.name}", files)}
-        reached |= {str(_file_of(f"{module}.{name}", files)) for name in modules}
-        asked = {each.name for each in taken} - modules
-        if not asked:
-            continue
-        if source.endswith("__init__.py"):
-            reached |= _imported(source, files, None if "*" in asked else asked)
-            if "*" in asked:
-                reached.add(source)
-        else:
-            reached.add(source)
-    # A name the package does not pass on is made in the package file itself.
-    if names is not None and "*" not in passed_on and set(names) - passed_on:
-        reached.add(path)
-    return reached
-
-
-def reachable(files: Mapping[str, str], entries: Collection[str] = ENTRIES) -> set[str]:
-    """Return the entries and every file they import, directly or through others."""
-    found, waiting = set(entries), list(entries)
-    while waiting:
-        path = waiting.pop()
-        fresh = _imported(path, files, None) - found
-        if path == ANSWER_DOOR:
-            fresh -= BEHIND_THE_ANSWER_DOOR
-        found |= fresh
-        waiting += fresh
-    return found
+def _reached(files: Mapping[str, str]) -> set[str]:
+    return reachable(files, ENTRIES, {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR})
 
 
 def all_problems(files: Mapping[str, str]) -> list[str]:
@@ -246,22 +192,61 @@ def all_problems(files: Mapping[str, str]) -> list[str]:
 
     The models declare the columns, and which of them a file names is checked there.
     """
-    return [
-        found
-        for path in sorted(reachable(files))
+    reached, facts = _reached(files), _facts(files)
+    found = [f"{path}: the review" for path in sorted(reached & REVIEW)]
+    for path in sorted(reached - {FACTS}):
+        found += _asks_too_much(path, files[path], facts)
+    return found + [
+        problem
+        for path in sorted(reached)
         if not path.startswith("models/")
-        for found in problems(path, files[path])
+        for problem in problems(path, files[path])
     ]
 
 
 def test_both_pages_reach_for_nothing_they_must_not() -> None:
     """Scenarios: 三種越界都被擋下; 工作區的三種越界都被擋下 (the program as it is)."""
-    assert all_problems(_program()) == []
+    assert all_problems(program()) == []
+
+
+def test_the_lock_of_an_answer_is_reached_and_asks_for_two_facts() -> None:
+    """The exception is worth something: it is behind the read of a question and used there."""
+    files = program()
+
+    assert _reached(files) >= {"service/answer_lock.py", FACTS}
+    assert _facts(files) >= {"find_unit", "lock_unit", "review_lock", "reviewed_by"}
+    assert "review_lock" in files["service/answer_lock.py"]
+
+
+@pytest.mark.parametrize(
+    ("path", "line"),
+    [
+        ("service/answer_lock.py", "from app.modules.task.service.review_facts import {name}"),
+        ("service/answer_lock.py", "told = review_facts.{name}"),
+        ("service/own_answer.py", "from app.modules.task.service.review_facts import {name}"),
+        ("service/annotation_items.py", "from app.modules.task.service import {name} as told"),
+    ],
+)
+def test_the_lock_of_an_answer_gets_two_facts_and_no_more(path: str, line: str) -> None:
+    """Scenario: 標記員的讀取只問得到兩個是非: any other function of the same file."""
+    names = ("find_unit", "lock_unit", "reviewed_by", "RecordedStandings")
+    files = program()
+    files[path] += "".join(f"\n{line.format(name=name)}\n" for name in names)
+
+    assert {f"{path}: the review ({name})" for name in names} <= set(all_problems(files))
+
+
+def test_nothing_else_asks_whether_an_answer_was_reviewed() -> None:
+    """Scenario: 標記員的讀取只問得到兩個是非: the two facts in the frame."""
+    files, frame = program(), "service/annotation_workspace.py"
+    files[frame] += "\nfrom app.modules.task.service.review_facts import review_lock as told\n"
+
+    assert f"{frame}: the review (review_lock)" in all_problems(files)
 
 
 def test_the_files_behind_the_pages_are_found() -> None:
     """The check is worth something: it follows the imports to the last reader."""
-    assert reachable(_program()) >= {
+    assert _reached(program()) >= {
         "annotator_work_rules.py",
         "item_fields.py",
         "item_summary.py",
@@ -295,7 +280,7 @@ def test_the_files_behind_the_pages_are_found() -> None:
 @pytest.mark.parametrize("entry", ENTRIES)
 def test_an_answer_read_by_a_helper_of_a_helper_is_found(entry: str, imported: str) -> None:
     """Scenario: 工作區的三種越界都被擋下, under a neutral name and two files away."""
-    files = _program()
+    files = program()
     files[entry] += f"\n{imported}\n"
     files["service/__init__.py"] += "\nfrom app.modules.task.service.handy import fetch\n"
     files["service/handy.py"] = "from app.modules.task.service.deeper import fetch\n"
@@ -313,7 +298,7 @@ async def fetch(db, task_id, run_id, slot_id, member_id):
 
 
 def test_a_star_brings_the_code_of_the_package_file_too() -> None:
-    files = _program()
+    files = program()
     files["service/annotation_workspace.py"] += "\nfrom ..service import *\n"
     files["service/__init__.py"] += "\nquery = select(AnnotationRecord.answer_payload)\n"
 
@@ -323,7 +308,7 @@ def test_a_star_brings_the_code_of_the_package_file_too() -> None:
 @pytest.mark.parametrize("entry", ["router", "service"])
 def test_the_instructions_do_not_come_through_the_settings(entry: str) -> None:
     """The settings' own reader takes group and version from whoever asks, both groups at once."""
-    files = _program()
+    files = program()
     files[f"{entry}/annotation_guideline.py"] += (
         "\nfrom app.modules.task.service import TaskGuidelineUpdateService\n"
     )
@@ -415,7 +400,7 @@ def test_an_own_answer_is_read_in_one_place_only(path: str, line: str) -> None:
 
 @pytest.mark.parametrize("behind", sorted(BEHIND_THE_ANSWER_DOOR))
 def test_what_is_behind_the_answer_door_is_found_by_any_other_way(behind: str) -> None:
-    files = _program()
+    files = program()
     module = behind.removesuffix(".py").replace("/", ".")
     files["service/item_texts.py"] += f"\nfrom app.modules.task.{module} import anything\n"
 
@@ -430,3 +415,21 @@ query = select(AnnotationRecord.submitted_at).outerjoin(
 """
 
     assert problems("repository/annotator_share.py", source) == []
+
+
+@pytest.mark.parametrize(
+    ("entry", "used"),
+    [
+        *(("service/annotation_workspace.py", used) for used in sorted(REVIEW)),
+        *((entry, "service/reviewed_answer.py") for entry in ENTRIES),
+    ],
+)
+def test_nothing_of_the_review_is_used(entry: str, used: str) -> None:
+    """標記員的讀取也不得用到審核的程式, whichever file of it and by a neutral name in between."""
+    files = program()
+    assert used in files
+    module = used.removesuffix(".py").replace("/", ".")
+    files[entry] += "\nfrom app.modules.task.service.handy import told\n"
+    files["service/handy.py"] = f"from app.modules.task.{module} import anything as told\n"
+
+    assert f"{used}: the review" in all_problems(files)

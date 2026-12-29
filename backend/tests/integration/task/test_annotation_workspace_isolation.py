@@ -93,7 +93,7 @@ async def _question(world: World, item: str) -> dict[str, Any]:
 async def test_a_task_with_a_test_set_reads_like_one_without(
     app: FastAPI, migrated_engine: AsyncEngine
 ) -> None:
-    """[04-02-S313] Scenarios: 哪一個角色都看不出測試集, for (1) an annotator and (4) one who also
+    """Scenarios: 哪一個角色都看不出測試集, for (1) an annotator and (4) one who also
     leads the task; 有沒有測試集的兩個任務讀起來逐字相同; 比對真的抓得到差異."""
     without = annotation_world(
         app, migrated_engine, world_records(with_test_set=False), config=CONFIG

@@ -19,10 +19,10 @@ import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Literal, LiteralString
 
 from fastapi import Request
-from sqlalchemy import DateTime, Engine, MetaData, event, text
+from sqlalchemy import BindParameter, DateTime, Engine, MetaData, event, literal, text
 from sqlalchemy import create_engine as create_sqlalchemy_engine
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
@@ -50,6 +50,7 @@ __all__ = [
     "Base",
     "UtcDateTime",
     "bulk_write",
+    "constant",
     "create_engine",
     "create_sessionmaker",
     "create_sync_engine",
@@ -167,6 +168,19 @@ def dialect_insert(
     if dialect == "postgresql":
         return postgresql_insert(model)
     raise RuntimeError("unsupported_database")
+
+
+def constant(value: LiteralString) -> BindParameter[str]:
+    """Return a word of ours that is written into the statement instead of sent as a parameter.
+
+    The condition of a partial index has to be written so. PostgreSQL may keep one plan for all
+    values of a prepared statement, and that plan cannot use an index whose condition depends on a
+    parameter: it reads the whole table instead, for every row that is looked up.
+
+    Args:
+        value: A word the program spells out, never one that came from outside.
+    """
+    return literal(value, literal_execute=True)
 
 
 class UtcDateTime(TypeDecorator[datetime]):

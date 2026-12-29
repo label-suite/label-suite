@@ -4,7 +4,7 @@
  * 5). The settings come from a file or the platform, so every value is looked
  * at before it is used; one of another shape reads as nothing set.
  */
-import { paintColor } from "./entity-palette";
+import { paintColor, UNLISTED_COLOR } from "./entity-palette";
 
 /** A declared settings field, as far as the controls look at it. */
 export interface AnswerField {
@@ -43,13 +43,13 @@ export function labelsOf(value: unknown): { name: string; color: string | null }
   );
 }
 
-/** The colour to paint for a label of `labels`; the border colour for an unknown one. */
+/** The colour to paint for a label of `labels`; its own grey for an unknown one. */
 export function colorFor(
   labels: readonly { name: string; color: string | null }[],
   name: string,
 ): string {
   const found = labels.find((entry) => entry.name === name);
-  return paintColor(found === undefined ? null : found.color);
+  return found === undefined ? UNLISTED_COLOR : paintColor(found.color);
 }
 
 /** The labels to choose from: the first label field's, a list or a tree's roots. */

@@ -43,7 +43,7 @@ from tests.support.task_list import Role, sign_in, user_id_of
 
 pytestmark = pytest.mark.integration
 
-KEYS = {"revision", "status", "savedAt", "outputs", "changeableAfterSubmission"}
+KEYS = {"revision", "status", "savedAt", "outputs", "changeableAfterSubmission", "lock"}
 
 
 async def _answer(desk: Desk, number: int = 0) -> dict[str, Any]:
@@ -72,10 +72,16 @@ async def test_an_answer_reads_back_as_it_was_written_last(
         "savedAt": None,
         "outputs": None,
         "changeableAfterSubmission": True,
+        "lock": None,
     }
-    assert as_draft == {**draft, "outputs": begun, "changeableAfterSubmission": True}
+    assert as_draft == {**draft, "outputs": begun, "changeableAfterSubmission": True, "lock": None}
     del sent["nextItemId"]
-    assert await _answer(desk) == {**sent, "outputs": done, "changeableAfterSubmission": True}
+    assert await _answer(desk) == {
+        **sent,
+        "outputs": done,
+        "changeableAfterSubmission": True,
+        "lock": None,
+    }
     assert await _answer(desk) == await _answer(desk)
     assert await stored(account_db) == before
 

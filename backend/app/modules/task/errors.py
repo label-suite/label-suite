@@ -9,11 +9,16 @@ from app.core.errors import AppError
 
 __all__ = [
     "AnnotationAlreadySubmittedError",
+    "AnnotationFinalizedError",
+    "AnnotationInReviewError",
     "AnnotationInvalidError",
     "AnnotationRequestTooLargeError",
     "AnnotationRoundClosedError",
     "AnnotationSubmissionFinalError",
     "AnnotationVersionConflictError",
+    "ReviewDraftConflictError",
+    "ReviewOwnItemPendingError",
+    "ReviewUnitNotReviewableError",
     "TaskClosureInvalidError",
     "TaskCreateAccountMismatchError",
     "TaskCreateConflictError",
@@ -345,6 +350,25 @@ class AnnotationRoundClosedError(AppError):
     message_key = "annotation.round_closed"
 
 
+class AnnotationFinalizedError(AppError):
+    """``409``: the answer of the official run is settled; not by whom, when or how."""
+
+    status_code = 409
+    code = "ANNOTATION_FINALIZED"
+    message_key = "annotation.finalized"
+
+
+class AnnotationInReviewError(AppError):
+    """``409``: a review of the answer was sent; not by whom, when or with what result.
+
+    A settled answer of a dry run is refused with it as well, so nobody learns that it is.
+    """
+
+    status_code = 409
+    code = "ANNOTATION_IN_REVIEW"
+    message_key = "annotation.in_review"
+
+
 class AnnotationSubmissionFinalError(AppError):
     """``409``: the answer was submitted and its author also reviews or leads the task.
 
@@ -370,3 +394,30 @@ class AnnotationRequestTooLargeError(AppError):
     status_code = 413
     code = "ANNOTATION_REQUEST_TOO_LARGE"
     message_key = "annotation.request_too_large"
+
+
+class ReviewOwnItemPendingError(AppError):
+    """``409``: the reviewer has to submit his own annotation of the item first.
+
+    It is told before the unit is looked at, and says nothing of it, not even whether there is one.
+    """
+
+    status_code = 409
+    code = "REVIEW_OWN_ITEM_PENDING"
+    message_key = "task.review_own_item_pending"
+
+
+class ReviewUnitNotReviewableError(AppError):
+    """``409``: the unit is not the reviewer's to review now; it does not say why."""
+
+    status_code = 409
+    code = "REVIEW_UNIT_NOT_REVIEWABLE"
+    message_key = "task.review_unit_not_reviewable"
+
+
+class ReviewDraftConflictError(AppError):
+    """``409``: other decisions were saved since the caller read them; they are not told."""
+
+    status_code = 409
+    code = "REVIEW_DRAFT_CONFLICT"
+    message_key = "task.review_draft_conflict"

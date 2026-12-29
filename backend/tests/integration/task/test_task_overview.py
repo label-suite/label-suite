@@ -150,6 +150,7 @@ async def test_a_draft_lists_what_its_first_round_needs(
                 "revisionNotesRequired": False,
                 "arbiterMissing": True,
                 "unselectedReviewerCount": 0,
+                "singleAnnotator": False,
                 "canPublish": False,
                 "conditions": [
                     {"key": "annotators", "met": False, "required": 3, "actual": 2},
@@ -197,6 +198,7 @@ async def test_both_publications_name_the_same_unselected_reviewers_to_the_leade
     assert response.status_code == 200
     assert response.json()["data"]["publications"] is None
     assert "unselectedReviewerCount" not in response.text
+    assert "singleAnnotator" not in response.text
 
 
 async def test_awaiting_confirmation_offers_the_official_run_and_the_next_round(

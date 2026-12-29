@@ -22,11 +22,11 @@ from app.modules.task.models import (
 from app.modules.task.work_states import AnnotationRecordStatus
 from tests.support.annotation_work import made_up
 
-__all__ = ["WHEN", "add_large_records", "all_but", "write_rows"]
+__all__ = ["LARGE_ANSWER", "WHEN", "add_large_records", "all_but", "write_rows"]
 
 WHEN = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 _CHUNK = 10_000
-_ANSWER = made_up("made up " * 70)
+LARGE_ANSWER = made_up("made up " * 70)
 """An answer of about 600 bytes, so that a read that touches it shows."""
 
 
@@ -104,7 +104,7 @@ async def add_large_records(
                 "run_id": run_id,
                 "assignment_id": slot,
                 "author_membership_id": holder,
-                "answer_payload": _ANSWER,
+                "answer_payload": LARGE_ANSWER,
                 "version": 1,
                 "status": status,
                 "saved_at": WHEN,
@@ -144,7 +144,7 @@ async def add_large_records(
                 "actor_task_role": "annotator",
                 "action": "submitted" if status == "submitted" else "draft_saved",
                 "reason": "",
-                "result_snapshot": _ANSWER if status == "submitted" else None,
+                "result_snapshot": LARGE_ANSWER if status == "submitted" else None,
                 "occurred_at": WHEN,
             }
             for slot, task_id, holder, _, _, status in told

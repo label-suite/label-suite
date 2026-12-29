@@ -52,7 +52,38 @@
     reviewer_lin: { name: '林佳蓉' },
     'mandy@labelsuite.io': { name: 'Iris Tsai' },
   };
-  function people(profile) { return Object.assign({}, PEOPLE, profile.people); }
+  function people(profile) {
+    /* 仲裁者自己也標記了（sim_arbiter_annotated）：那位標記員就是陳美玲。 */
+    var annotated = new URLSearchParams(window.location.search).get('sim_arbiter_annotated');
+    return Object.assign({}, PEOPLE, profile.people, annotated ? { [annotated]: { name: '陳美玲' } } : {});
+  }
+  /* 李小華改成和 113450022 同名，陳怡君的帳號已刪除（工作區 `sim_state=namesakes`、標記清單 `sim_people=1`）。 */
+  var NAMESAKES = { kioleemg12: { name: '王小明' }, tony0950127: { deleted: true } };
+  /* 只寫姓名；帳號已刪除，或同一筆（`siblingIds`）還有同名的標記員時才有短碼（規格 04-02 §審核員視角的左欄 第 17 條）。
+     工作區與標記清單共用。回傳 { name, code }。 */
+  function personParts(profile, id, siblingIds, deletedWord) {
+    var everyone = people(profile);
+    var person = everyone[id];
+    if (!person) return { name: String(id), code: '' };
+    if (person.deleted) return { name: deletedWord, code: '#' + accountCode(id) };
+    var hasNamesake = siblingIds.some(function (sibling) {
+      var other = everyone[sibling];
+      return sibling !== id && other && !other.deleted && other.name === person.name;
+    });
+    return { name: person.name, code: hasNamesake ? '#' + accountCode(id) : '' };
+  }
+  /* 短碼由帳號算出來，不另外存，同一個帳號每次都相同；字母不用容易看錯的 0、1、I、L、O。 */
+  function accountCode(id) {
+    var alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    var hash = 2166136261;
+    var code = '';
+    Array.from(String(id)).forEach(function (ch) { hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0; });
+    for (var i = 0; i < 6; i += 1) {
+      hash = Math.imul(hash ^ (hash >>> 13), 1274126177) >>> 0;
+      code += alphabet[hash % alphabet.length];
+    }
+    return code;
+  }
 
   /* ── sim_state：平常走不到的畫面狀態 ──────────────────────────────
      可以用逗號疊加，例如 `sim_state=pair,prefill_skipped`；每一種只對 SIM_ROLES 寫的角色有作用。
@@ -80,6 +111,7 @@
     finalized_excluded: ['reviewer'],
     finalized_custom: ['reviewer'],
     vote_during_edit: ['reviewer'],
+    rejoined: ['reviewer'],
     lead_time_unknown: ['reviewer'],
     draft_not_saved: ['reviewer'],
     draft_newer: ['reviewer'],
@@ -91,6 +123,19 @@
     exception_settled: ['project_leader'],
     exception_changed: ['project_leader'],
     leader_ruled: ['project_leader'],
+    dispute_sources: ['reviewer'],
+    ruled_waiting: ['reviewer'],
+    ruled_meanwhile: ['reviewer'],
+    finalized_meanwhile: ['reviewer'],
+    review_changed: ['reviewer'],
+    review_approved: ['reviewer'],
+    choices_conflict: ['reviewer'],
+    exception_conflict: ['project_leader'],
+    relations_leave: ['reviewer'],
+    relations_follow: ['reviewer'],
+    exception_relation: ['project_leader'],
+    entities_changed: ['project_leader'],
+    bypass_off: ['annotator', 'project_leader'],
   };
 
   function pause() {
@@ -102,9 +147,10 @@
   function annotatedFirstSample(profile, entityCount, tripleCount) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var types = (outputConfig(profile, 'entity_recognition').entities || []).map(function (entity) { return entity.name; });
-    if (!types.length || !outputConfig(profile, 'relation_identification').relation_types) return null;
+    if (!outputConfig(profile, 'relation_identification').relation_types) return null;
     var record = profile.datasetRecords[0];
     var sampleId = data.getRecordId(record, 0);
+    /* 只有關係識別的任務（T008）沒有 types，實體是資料裡既有的。 */
     var lists = Object.keys(record).map(function (col) { return record[col]; }).filter(isPositionedList);
     function halfOpen(slot) { return { text: slot.text, start: slot.start, end: slot.start + slot.text.length }; }
     function named(slot) { return slot.text + ' (' + slot.start + ',' + slot.end + ')'; }
@@ -137,6 +183,21 @@
       });
   }
 
+  function submitOpenAnswer(profile, context, sampleId, answer) {
+    window.LabelSuiteAnnotationWorkspaceData.markSampleSubmitted(
+      profile.id, 'annotator', context.runType, sampleId, answer, '', context.identity);
+    pause();
+  }
+
+  /* 審核員送出開著的這一筆：正式標記全部通過就定稿，試標是審核中。 */
+  function reviewOpenAnswer(profile, context, sampleId, answer) {
+    var decisions = {};
+    profile.outputs.forEach(function (output) { decisions[output.type] = 'approve'; });
+    window.LabelSuiteAnnotationWorkspaceData.markSampleSubmitted(
+      profile.id, 'reviewer', context.runType, sampleId, Object.assign({}, answer, { decisions: decisions }), '',
+      { annotatorId: context.identity.annotatorId, reviewerId: 'reviewer_li' });
+  }
+
   function submitReviewedUnit(profile, context, sampleId, reviewerId, answer, review) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var annotator = { annotatorId: context.identity.annotatorId };
@@ -162,9 +223,9 @@
   }
 
   /* 仲裁者對每個爭議項投一票；choose 回傳 { choice, reason }。 */
-  function voteOnUnit(profile, context, unit, choose) {
+  function voteOnUnit(profile, context, unit, choose, arbiterId) {
     window.LabelSuiteAnnotationWorkspaceData.submitArbitration(
-      profile.id, context.runType, unit.sampleId, { annotatorId: unit.identity.annotatorId, reviewerId: 'reviewer_chen' },
+      profile.id, context.runType, unit.sampleId, { annotatorId: unit.identity.annotatorId, reviewerId: arbiterId || 'reviewer_chen' },
       unit.items.map(function (item, i) {
         var vote = choose(item, i);
         var reviewerValue = item.reviewerValues[Object.keys(item.reviewerValues)[0]];
@@ -173,6 +234,75 @@
           value: vote.choice === 'adopt_a' ? item.annotatorValue : vote.choice === 'adopt_b' ? reviewerValue : null,
         };
       }));
+    pause();
+  }
+
+  /* 第一筆只有一種輸出類型、有兩個爭議項：審核員把前兩個字的範圍多圈一個字，或把最後一個標籤換掉。
+     兩項都留下就不符合作答規則（範圍重疊，或標籤超過最多可選數量）。 */
+  function seedConflictUnit(profile, context) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var record = profile.datasetRecords[0];
+    var output = profile.outputs[0], config = output.config || {};
+    var text = String(record[inputColumn(profile)]);
+    var type = ((config.entities || [])[0] || {}).name;
+    function answer(isChanged) {
+      if (output.type === 'sequence_tagging') {
+        var last = isChanged ? 3 : 2;
+        return { sequence_tagging: { spans: [{ text: text.slice(0, last), start: 0, end: last, label: type }], prefillErrors: [], _seeded: true } };
+      }
+      if (output.type === 'multi_label') {
+        var labels = config.label_options.map(function (option) { return option.name; });
+        var max = Number(config.max_selections);
+        return { multi_label: { selected: labels.slice(0, max - 1).concat(labels[isChanged ? max : max - 1]), _seeded: true } };
+      }
+      return {};
+    }
+    function payload(isChanged) {
+      var end = isChanged ? 3 : 2;
+      return { previewState: answer(isChanged), previewTriples: [],
+        previewEntities: output.type === 'entity_recognition' ? [{ text: text.slice(0, end), start: 0, end: end, type: type }] : [] };
+    }
+    var decisions = {}, reasons = {};
+    decisions[output.type] = 'modify';
+    reasons[output.type] = '';
+    return submitReviewedUnit(profile, context, data.getRecordId(record, 0), 'reviewer_wang', payload(false),
+      Object.assign(payload(true), { decisions: decisions, reasons: reasons }));
+  }
+
+  /* 標記員標了三個實體與兩筆關係；審核員刪掉第二、第三個實體，兩筆關係照舊（`isBypass` 時改成對實體辨識選「無法裁決」）。
+     第一筆關係用到第二個實體，第二筆的客體本來就對不到實體。 */
+  function seedRelationUnit(profile, context, isBypass, annotatorId) {
+    var sample = annotatedFirstSample(profile, 3, 2);
+    if (!sample) return null;
+    var reviewed = { previewState: {}, previewEntities: sample.entities.slice(0, isBypass ? 3 : 1), previewTriples: sample.triples };
+    return submitReviewedUnit(profile, Object.assign({}, context, { identity: { annotatorId: annotatorId || context.identity.annotatorId } }),
+      sample.sampleId, 'reviewer_wang', { previewState: {}, previewEntities: sample.entities, previewTriples: sample.triples },
+      Object.assign(reviewed, {
+        decisions: { entity_recognition: isBypass ? 'bypass' : 'modify', relation_identification: 'approve' },
+        reasons: { entity_recognition: isBypass ? '' : '第三個不是實體。' },
+      }));
+  }
+
+  /* 任務詳情（sim_leader_units=1）：兩個單位等負責人裁定，試標與正式標記都有，只在那一頁的記憶體。 */
+  function seedLeaderUnits(profile) {
+    keepAnswersInMemory(profile.id);
+    ['dry_run', 'official_run'].forEach(function (runType) {
+      /* 沒有關係識別的任務（T002、T006、T007）：一個單位，兩項都留下就合不起來（03-03-S511）。 */
+      if (!annotatedFirstSample(profile, 3, 2)) {
+        seedConflictUnit(profile, { runType: runType, identity: { annotatorId: '113450022' } });
+        return;
+      }
+      seedRelationUnit(profile, { runType: runType, identity: {} }, false, '113450022');
+      seedRelationUnit(profile, { runType: runType, identity: {} }, true, 'kioleemg12');
+    });
+  }
+
+  /* 審核員在別的視窗又送出一次審核。 */
+  function reviewAgain(profile, context, unit, change) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var identity = { annotatorId: unit.identity.annotatorId, reviewerId: 'reviewer_wang' };
+    var review = JSON.parse(JSON.stringify(data.getSubmission(profile.id, 'reviewer', context.runType, unit.sampleId, identity)));
+    data.markSampleSubmitted(profile.id, 'reviewer', context.runType, unit.sampleId, Object.assign(review, change(review)), '', identity);
     pause();
   }
 
@@ -388,6 +518,33 @@
       }, '', context.identity);
     },
 
+    /* 開著的這一筆已經送出，而這一回合已經結束。 */
+    round_closed: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        profile.roundClosed = true;
+        return true;
+      };
+    },
+
+    /* 開著的這一筆已經送出，審核員也送出審核了：打開就是鎖住的樣子，任何一種任務都可以看。 */
+    locked: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        reviewOpenAnswer(profile, context, sampleId, answer);
+        return true;
+      };
+    },
+
+    /* 同上，但是打開之後審核員才送出：改一下再按「送出標記」，或切到別的頁籤再回來，才知道被鎖住。 */
+    locked_while_open: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        window.setTimeout(function () { reviewOpenAnswer(profile, context, sampleId, answer); }, 0);
+        return true;
+      };
+    },
+
     /* 開著這一筆的時候，另一個分頁又存了一次。 */
     version_conflict: function (profile, context) {
       profile.afterLoad = function (sampleId) {
@@ -421,6 +578,108 @@
     /* 爭議中、還沒有仲裁票：實體辨識三項，關係識別因為「無法裁決」整個是一項。
        以 `reviewer_id=reviewer_chen` 開啟是仲裁版面。 */
     dispute_items: function (profile, context) { seedReviewedUnit(profile, context, 'reviewer_wang', 'bypass'); },
+
+    /* 仲裁版面的四種 B：修正有理由、無法裁決有理由、無法裁決沒寫理由、通過但改過答案（04-02-S250）。 */
+    dispute_sources: function (profile, context) {
+      var sample = annotatedFirstSample(profile, 2, 1);
+      if (!sample) return;
+      profile.outputs = profile.outputs.concat([
+        { type: 'single_dim', config: { dimension_name: 'readability', min: 1, max: 5, step: 1 } },
+        { type: 'free_text', config: { max_length: 100 } },
+      ]);
+      function answer(entities, text) {
+        return { previewState: { single_dim: { value: 3, _seeded: true }, free_text: { text: text } },
+          previewEntities: entities, previewTriples: sample.triples };
+      }
+      submitReviewedUnit(profile, context, sample.sampleId, 'reviewer_wang', answer(sample.entities, '左心耳容易產生淤滯。'),
+        Object.assign(answer(sample.entities.slice(0, 1), '左心耳容易產生淤滯，形成血栓。'), {
+          decisions: { entity_recognition: 'modify', relation_identification: 'bypass', single_dim: 'bypass', free_text: 'approve' },
+          reasons: { entity_recognition: '第二個不是獨立的實體。', relation_identification: '原文沒有寫清楚誰造成誰，判斷不出方向。', single_dim: '' },
+        }));
+    },
+
+    /* 已經裁定、還在等專案負責人：採 A、採 B、兩者皆非各一項（04-02-S481）。 */
+    ruled_waiting: function (profile, context) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_wang', 'approve');
+      if (unit) voteOnUnit(profile, context, unit, function (item, i) {
+        return i === 2 ? { choice: 'reject', reason: '兩邊的範圍都不對。' } : { choice: i ? 'adopt_b' : 'adopt_a' };
+      });
+    },
+
+    /* 仲裁版面開著的時候，另一位仲裁者先裁定了：一項兩者皆非，或全部採 A（單位已定稿）。 */
+    ruled_meanwhile: function (profile, context, isFinal) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_wang', 'approve');
+      if (unit) profile.afterLoad = function () {
+        voteOnUnit(profile, context, unit, function (item, i) {
+          return { choice: i === 2 && isFinal !== true ? 'reject' : 'adopt_a' };
+        }, 'reviewer_lin');
+      };
+    },
+    finalized_meanwhile: function (profile, context) { SIM_STATES.ruled_meanwhile(profile, context, true); },
+
+    /* 仲裁版面開著的時候，審核員按「修改我的審核」又送出：單位仍是爭議中，或改成全部通過（已定稿）。 */
+    review_changed: function (profile, context) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_wang', 'approve');
+      if (unit) profile.afterLoad = function () {
+        reviewAgain(profile, context, unit, function () { return { reasons: { entity_recognition: '再看一次，第二個實體的類型標錯。' } }; });
+      };
+    },
+    review_approved: function (profile, context) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_wang', 'approve');
+      if (unit) profile.afterLoad = function () {
+        var answer = window.LabelSuiteAnnotationWorkspaceData.getSubmission(
+          profile.id, 'annotator', context.runType, unit.sampleId, unit.identity);
+        reviewAgain(profile, context, unit, function () {
+          return { previewEntities: answer.previewEntities, reasons: {}, decisions: { entity_recognition: 'approve', relation_identification: 'approve' } };
+        });
+      };
+    },
+
+    /* 兩個爭議項不能都留下（T002 標籤太多，T006、T007 範圍重疊；04-02-S472）。 */
+    choices_conflict: function (profile, context) { seedConflictUnit(profile, context); },
+
+    /* 同上，新的那一項仲裁採 B，舊的那一項落入例外池（04-02-S473）。 */
+    exception_conflict: function (profile, context) {
+      var unit = seedConflictUnit(profile, context);
+      voteOnUnit(profile, context, unit, function (item) {
+        return item.annotatorValue == null ? { choice: 'adopt_b' } : { choice: 'reject', reason: '' };
+      });
+    },
+
+    /* 實體拿掉了，用到它的關係會一起離開；或實體辨識是「無法裁決」，採 B 時關係跟著是「無法判定」（04-02-S472 的 (3)、(4)）。 */
+    relations_leave: function (profile, context) { seedRelationUnit(profile, context, false); },
+    relations_follow: function (profile, context) { seedRelationUnit(profile, context, true); },
+
+    /* 關係識別落入例外池；T008 沒有實體辨識，只有關係那一項：四個實體，兩個沒有爭議，一個仲裁採 B 拿掉了，一個兩者皆非還沒處置（04-02-S478 的 (3)）。 */
+    exception_relation: function (profile, context) {
+      var sample = annotatedFirstSample(profile, 4, 2);
+      if (!sample) return null;
+      var unit = submitReviewedUnit(profile, context, sample.sampleId, 'reviewer_wang',
+        { previewState: {}, previewEntities: sample.entities, previewTriples: sample.triples }, {
+          previewState: {}, previewEntities: sample.entities.slice(0, 2), previewTriples: sample.triples,
+          decisions: { entity_recognition: 'modify', relation_identification: 'bypass' },
+          reasons: { entity_recognition: '後兩個不是實體。', relation_identification: '' },
+        });
+      voteOnUnit(profile, context, unit, function (item, i) {
+        return i === 0 && item.outKey === 'entity_recognition' ? { choice: 'adopt_b' } : { choice: 'reject', reason: '' };
+      });
+      return unit;
+    },
+
+    /* 同上；按下「確認處置」之前，別的視窗以自訂答案收尾實體辨識，裡面只留第一個實體（04-02-S357 的 (2)）。 */
+    entities_changed: function (profile, context) {
+      var unit = SIM_STATES.exception_relation(profile, context);
+      if (!unit) return;
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      document.addEventListener('click', function change(event) {
+        if (!event.target.closest('[data-testid="ws-exception-pool-confirm"]')) return;
+        document.removeEventListener('click', change, true);
+        var first = data.convertSubmissionAnswer('entity_recognition',
+          data.getSubmission(profile.id, 'annotator', context.runType, unit.sampleId, unit.identity)).slice(0, 1);
+        unit.items.filter(function (item) { return item.outKey === 'entity_recognition'; })
+          .forEach(function (item) { settleException(profile, context, unit, 'custom_answer', item, first); });
+      }, true);
+    },
 
     /* 項目對、爭議中：審核員把一筆標記改到第二段同樣的起訖，三元組的客體也跟著改。 */
     pair_dispute: function (profile, context) {
@@ -468,6 +727,12 @@
         /* 等畫面進到編輯之後才投票。 */
         setTimeout(function () { voteOnUnit(profile, context, unit, function () { return { choice: 'reject' }; }); }, 500);
       }, true);
+    },
+
+    /* 被移出名冊又重新加入的審核員：他審過的單位不再歸他。 */
+    rejoined: function (profile, context) {
+      profile.rejoinedReviewer = true;
+      seedReviewedUnit(profile, context, context.identity.reviewerId, 'approve');
     },
 
     /* 標記員的登入狀態因為閒置而失效：有起算時間，算不出耗時。 */
@@ -532,7 +797,7 @@
       window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(profile.id, context.runType, unit.sampleId,
         unit.items.map(function (item) {
           return { annotatorId: unit.identity.annotatorId, itemId: item.outKey + '::' + item.key, choice: 'reject', reason: '' };
-        }), []);
+        }));
     },
 
     /* 選了決策之後沒有存進去，那一行留在操作列上方；瀏覽器回報網路恢復（online 事件）時自動存好。 */
@@ -574,7 +839,7 @@
 
     /* 同一筆有兩位同名的標記員，第三位的帳號已經刪除；要用一筆有三位標記員的任務。 */
     namesakes: function (profile) {
-      profile.people = { kioleemg12: { name: '王小明' }, tony0950127: { deleted: true } };
+      profile.people = NAMESAKES;
     },
 
     /* 標記員的原答案很長：實體與關係是整份預填再加上原文每兩個字一個實體；自由文本是很多行。 */
@@ -678,5 +943,6 @@
     return copy;
   }
 
-  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people };
+  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people,
+    personParts: personParts, accountCode: accountCode, seedLeaderUnits: seedLeaderUnits, NAMESAKES: NAMESAKES };
 })();

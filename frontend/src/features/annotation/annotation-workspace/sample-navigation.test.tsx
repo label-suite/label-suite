@@ -127,3 +127,22 @@ describe("說明區收合按鈕", () => {
     ]);
   });
 });
+
+describe("另一種進度的字", () => {
+  it("says the words it is given, on a line of their own on a phone", () => {
+    render(<SampleNavigation {...props({ progressText: "我已送出審核 3 / 10 個審核單位" })} />);
+
+    expect(screen.getByTestId("ws-progress-text")).toHaveTextContent(
+      "我已送出審核 3 / 10 個審核單位",
+    );
+    expect(screen.queryByText("3 / 10 已送出")).toBeNull();
+    expect(screen.getByTestId("ws-sample-nav")).toHaveClass("max-md:flex-wrap");
+    expect(screen.getByTestId("ws-progress")).toHaveClass("max-md:basis-full");
+  });
+
+  it("an annotator's line stays as it is on a phone", () => {
+    render(<SampleNavigation {...props()} />);
+
+    expect(screen.getByTestId("ws-sample-nav")).not.toHaveClass("max-md:flex-wrap");
+  });
+});

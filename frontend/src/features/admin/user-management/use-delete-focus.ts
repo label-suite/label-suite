@@ -11,7 +11,9 @@
  */
 import { useCallback, useEffect, useRef } from "react";
 
-import { focusIsNowhere, retryButton } from "./list-focus";
+import { focusIsNowhere } from "@/lib/use-sort-focus";
+
+import { retryButton } from "./list-focus";
 import type { UserListState } from "./use-user-list";
 
 /** A closed delete confirmation waiting for the list to be read again. */

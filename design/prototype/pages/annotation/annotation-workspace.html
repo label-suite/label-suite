@@ -398,10 +398,7 @@
     .btn-outline { background: var(--color-white); color: var(--color-ink); border-color: var(--color-border); }
     .btn-outline[aria-pressed="true"] { background: var(--color-primary); color: var(--color-white); border-color: var(--color-primary); }
 
-    /* ── Annotator finalized lock (issue singyichen/label-suite#1247, FR-101 / AC-2.27) ──
-       Generic over every engine-rendered control: chips carry inline
-       cursor/background, hence !important. Selected answer keeps its hue
-       but is desaturated and stays more prominent than unselected ones. */
+    /* ── 鎖定提示（規格 04-02 §作答被鎖住的兩種情況）。作答本身照原來的顏色，見 annotation-workspace.readonly.js。 ── */
     .ws-finalized-notice {
       display: flex; align-items: flex-start; gap: 10px;
       border-color: var(--color-info-border);
@@ -421,9 +418,6 @@
     #annotationPreview select:disabled,
     #annotationPreview textarea:disabled {
       opacity: 0.45; cursor: not-allowed !important; transform: none !important;
-    }
-    #annotationPreview button:disabled[aria-pressed="true"] {
-      opacity: 0.8; filter: saturate(0.5);
     }
 
     /* ── Reviewer mode: row-level direct correction (FR-024L/FR-024L-1) ── */
@@ -1230,6 +1224,14 @@
     .rv-review-reason-label { font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
     .rv-review-reason-hint { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); }
     .rv-review-reason-hint:empty { display: none; }
+    /* 裁定過、只能看的單位（Q120），與合起來不符合作答規則的那一句（Q114）。 */
+    .rv-ruled-note { margin: 0 0 10px; padding: var(--space-sm) 12px; border: 1px solid var(--color-info-border); border-radius: var(--radius-md); background: var(--color-info-bg); color: var(--color-ink); font-size: 13px; }
+    .rv-ruled-item { padding: 10px 0; border-top: 1px solid var(--color-border); font-size: 12px; overflow-wrap: anywhere; }
+    .mini-btn-danger[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--color-error); }
+    .rv-relations-leaving { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--color-ink); overflow-wrap: anywhere; }
+    .rv-relations-leaving:empty { display: none; }
+    .rv-exception-side { margin-bottom: 4px; font-size: 12px; color: var(--color-ink); overflow-wrap: anywhere; }
+    .rv-ruling-conflict { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--color-error); }
 
     .rv-review-reason textarea {
       min-height: 0;
@@ -1559,10 +1561,11 @@
 <script src="../task-management/task-config.yaml.js"></script>
 <script src="../task-management/task-config.dataset.js"></script>
 <script src="../task-management/task-config.engine.js"></script>
+<script src="../shared/review-owners.js"></script>
 <script src="annotation-workspace.data.js"></script>
 <script src="own-annotation.js"></script>
 <script src="annotation-workspace.demo.js"></script>
-<script src="annotation-workspace.answering.js"></script><script src="annotation-workspace.spans.js"></script>
+<script src="annotation-workspace.readonly.js"></script><script src="annotation-workspace.answering.js"></script><script src="annotation-workspace.spans.js"></script>
 <script src="annotation-workspace.config.js"></script>
 <!-- Mirrors the already-rendered, already role-aware breadcrumb (singyichen/label-suite#934) into
      the sr-only <h1> above, so the heading always names the current task/

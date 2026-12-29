@@ -1,0 +1,213 @@
+"""What a reviewer reads and decides in the workspace gives nothing protected away, and what the
+annotator is told after it neither (annotation-review-unit, annotation-answer-lock; Hard Rule 6).
+
+Everything protected in the files is a canary, as in ``test_dataset_leak_scan.py``, which calls
+these endpoints for people who have no review. Here one is assigned to the caller.
+"""
+
+import io
+import json
+import logging
+import tempfile
+import uuid
+from collections.abc import Callable, Iterator
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationAssignment
+from app.modules.task.work_states import RunType
+from tests.factories.datasets import CANARIES
+from tests.support.annotation_list import member_of, set_task
+from tests.support.browser import Browser
+from tests.support.leak_calls import Target
+from tests.support.leak_review import (
+    REVIEWS,
+    owe,
+    read_list,
+    review,
+    review_refused,
+    with_reviewer,
+)
+from tests.support.leak_scan import Scan, Watch, worker_messages
+from tests.support.leak_scene import (
+    annotate,
+    marked_task,
+    plain_task,
+    read_pages,
+    shape_of,
+    target_of,
+    write_once_reviewed,
+)
+from tests.support.publications import published
+from tests.support.review_units import review_unit
+from tests.support.task_list import Role, sign_in
+from tests.support.trial_rounds import add_official_run
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+def watch(
+    app: FastAPI,
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capture_logs: Callable[[Settings], io.StringIO],
+) -> Iterator[Watch]:
+    """Watch the logs, the audit table, the worker's messages and the temporary directory."""
+    spool = tmp_path / "spool"
+    spool.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(spool))
+    log = capture_logs(app.state.settings.model_copy(update={"log_level": "DEBUG"}))
+    caplog.set_level(logging.DEBUG)
+    with worker_messages() as messages:
+        yield Watch(app.state.engine.sync_engine, audit_db, spool, log, caplog, messages)
+
+
+@pytest.fixture
+async def owner(audit_client: httpx.AsyncClient, audit_db: AsyncSession) -> Browser:
+    return await sign_in(audit_client, audit_db, "owner@example.com")
+
+
+async def _settle(scan: Scan, target: Target, member: uuid.UUID, told: dict[str, Any]) -> None:
+    """Settle the unit, which locks the answer for its annotator, and read the list again.
+
+    It says of the answers what it said before, and nothing of the lock.
+    """
+    await review_unit(scan.db, target.unit, member, settled=True)
+    settled = await read_list(scan, target, state="finalized")
+    [row], [before] = (each["listReviewUnits"]["items"] for each in (settled, told))
+    assert (row["state"], before["state"]) == ("finalized", "pending")
+    assert row["review"] == before["review"]
+    assert "lock" not in json.dumps(settled)
+
+
+@pytest.mark.parametrize("talks", [False, True], ids=["a text", "a dialogue"])
+async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    owner: Browser,
+    watch: Watch,
+    talks: bool,
+) -> None:
+    """Scenario: 全部端點的掃描: somebody whose review it is reaches all five, with the keys
+    of a task without a test set. Once he has the item to annotate himself, three are refused, and
+    the refusals and their statements give nothing away either."""
+    http, db = audit_client, audit_db
+    marked, shapes = await marked_task(owner, db, talks=talks, prefilled=True), []
+    for task in (marked, await plain_task(owner, db, talks=talks)):
+        annotator, email = f"a{task.id.hex}@example.com", f"r{task.id.hex}@example.com"
+        writing = await sign_in(http, db, annotator, Role(task.id, "annotator"))
+        reviewing = await sign_in(http, db, email, Role(task.id, "reviewer"))
+        await set_task(db, task.id, min_annotators=4)
+        await published(task)
+        target = await target_of(db, task, annotator)
+        by_annotator = Scan(writing, db, watch.engine)
+        pages = await read_pages(by_annotator, target)
+        await annotate(by_annotator, target, pages)
+        target = await with_reviewer(db, await target_of(db, task, annotator), email)
+
+        scan = Scan(reviewing, db, watch.engine)
+        told = await review(scan, target)
+        await _settle(scan, target, await member_of(db, task.id, email, "reviewer"), told)
+        owing = Scan(reviewing, db, watch.engine)
+        await owe(db, target, email)
+        refused = await review_refused(owing, target)
+
+        assert scan.statuses == dict.fromkeys(REVIEWS, 200)
+        assert (scan.leaks, owing.leaks) == ([], [])
+        assert refused == {
+            "getReviewWorkspace": 409,
+            "listReviewWorkspaceUnits": 200,
+            "getReviewWorkspaceUnit": 409,
+            "updateReviewDraft": 409,
+            "getReviewGuidelineFile": 200,
+            "listReviewUnits": 200,
+            "getReviewItem": 409,
+        }
+        unit = told["getReviewWorkspaceUnit"]
+        assert (unit["branch"], unit["unitId"]) == ("reviewable", str(target.unit))
+        assert unit["fields"] == pages["getAnnotationWorkspaceItem"]["fields"]
+        assert unit["draft"] is not None
+        assert "CANARY" not in json.dumps(told)
+        shapes.append(shape_of(told))
+    assert await watch.leaks() == []
+
+    assert shapes[0] == shapes[1]
+
+
+async def test_a_reviewers_page_that_gives_something_away_is_named(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, owner: Browser, watch: Watch
+) -> None:
+    """The scan is worth something there as well: a protected value in an answer is found."""
+    http, db = audit_client, audit_db
+    task = await marked_task(owner, db, prefilled=True)
+    writing = await sign_in(http, db, "a@example.com", Role(task.id, "annotator"))
+    reviewing = await sign_in(http, db, "r@example.com", Role(task.id, "reviewer"))
+    await set_task(db, task.id, min_annotators=4)
+    await published(task)
+    target = await target_of(db, task, "a@example.com")
+    by_annotator = Scan(writing, db, watch.engine)
+    await annotate(by_annotator, target, await read_pages(by_annotator, target))
+    target = await with_reviewer(db, await target_of(db, task, "a@example.com"), "r@example.com")
+
+    async def give_away(response: httpx.Response) -> None:
+        response.headers["X-Trace"] = CANARIES["answer"]
+
+    http.event_hooks["response"].append(give_away)
+    scan = Scan(reviewing, db, watch.engine)
+    await review(scan, target)
+
+    assert {leak.split(":")[0] for leak in scan.leaks} == set(REVIEWS)
+
+
+async def test_an_annotator_whose_answer_was_reviewed_learns_nothing_more(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, owner: Browser, watch: Watch
+) -> None:
+    """Scenario: 全部端點的掃描: his pages and both refusals, in review and once it is settled."""
+    http, db = audit_client, audit_db
+    task = await marked_task(owner, db, prefilled=True)
+    browser = await sign_in(http, db, "a@example.com", Role(task.id, "annotator"))
+    member = await member_of(db, task.id, "a@example.com")
+    await set_task(db, task.id, min_annotators=4, sampling_value=2)
+    await published(task)
+
+    async def scanned(target: Target, run_type: RunType, *, settled: bool) -> tuple[Any, list[str]]:
+        scan = Scan(browser, db, watch.engine)
+        await annotate(scan, target, await read_pages(scan, target, run_type), run_type)
+        unit = await db.scalar(
+            select(AnnotationReviewUnit.assignment_id).where(
+                AnnotationReviewUnit.dataset_item_id == target.item
+            )
+        )
+        assert unit is not None
+        await review_unit(db, unit, task.reviewers[0], settled=settled)
+        told = await read_pages(scan, target, run_type)
+        codes = await write_once_reviewed(scan, target, told, run_type)
+        assert scan.leaks == []
+        return told["getAnnotationWorkspaceItem"]["answer"]["lock"], codes
+
+    drawn = await target_of(db, task, "a@example.com")
+    assert await scanned(drawn, "dry_run", settled=False) == (
+        "in_review",
+        ["ANNOTATION_IN_REVIEW"] * 2,
+    )
+
+    run = await add_official_run(db, task.id, round_id=uuid.uuid4(), holders=[member])
+    await set_task(db, task.id, status="official_run_in_progress")
+    item = (await db.get_one(TaskAnnotationAssignment, run.slots[0])).dataset_item_id
+    assert await scanned(replace(drawn, item=item), "official_run", settled=True) == (
+        "finalized",
+        ["ANNOTATION_FINALIZED"] * 2,
+    )
+    assert await watch.leaks() == []
