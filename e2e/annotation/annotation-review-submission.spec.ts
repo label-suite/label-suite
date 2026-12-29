@@ -340,7 +340,15 @@ test("[04-01-S242] 送出後清單的那一列跟著變: the state, the button, 
   await decide(page, NAME, "modify");
   await correction(page).getByRole("button", { name: "positive" }).click();
   await decide(page, NAMES["zh-TW"].text, "approve");
+  const sending = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().includes("/review-submission"),
+  );
   await sendButton(page).click();
+  // How long he took is for the machine to say; what the list has to do is add it.
+  const { leadTimeMs } = (await sending).postDataJSON() as { leadTimeMs: number };
+  const seconds = Math.round((59_400 + leadTimeMs) / 1000);
+  const total = `${String(Math.floor(seconds / 60))} 分 ${String(seconds % 60)} 秒`;
+  expect(leadTimeMs).toBeGreaterThan(100);
   await expectUnit(page, second);
 
   await page.getByTestId("entry-breadcrumb").getByRole("link").nth(1).click();
@@ -350,7 +358,7 @@ test("[04-01-S242] 送出後清單的那一列跟著變: the state, the button, 
   await openReviewList(page, task.id);
   await expect(cellOf(row, "state")).toHaveText(/爭議中/);
   await expect(cellOf(row, "activity")).toContainText("審核修正");
-  await expect(cellOf(row, "activity")).toContainText("1 分 0 秒");
+  await expect(cellOf(row, "activity")).toContainText(total);
   await expect(actionOf(row)).toHaveText("編輯");
   await openReviewList(page, task.id, "&status=disputed");
   await expect(reviewRows(page)).toHaveCount(1);

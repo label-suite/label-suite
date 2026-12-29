@@ -1191,7 +1191,7 @@
       "id": "03-03-S197",
       "status": "partial",
       "issue": 740,
-      "note": "#1147 verifies that the round ends by itself once the five conditions are met; the reminder to the project leaders comes with #740. The reviews, arbitrations and exceptions were set by the tests: #1229 and #1350 send their real actions through the same closing runner."
+      "note": "#1229 verifies with reviews really sent that the round ends by itself, once, when two reviewers finish together (test_review_round_end.py); the reminder to the project leaders comes with #740."
     },
     {
       "id": "03-03-S199",
@@ -1203,7 +1203,7 @@
       "id": "03-03-S202",
       "status": "partial",
       "issue": 1517,
-      "note": "#1147 verifies the completion with real slots and with review numbers set by the tests; real reviews come with #1229, real disputes with #1350 and real exceptions with #1517, the last of the three."
+      "note": "#1229 verifies with reviews really sent that a finalized run can be completed and that one in dispute cannot (test_review_round_end.py); disputes settled by arbitration come with #1350 and real exceptions with #1517, the last of the two."
     },
     {
       "id": "03-03-S205",
@@ -3229,9 +3229,9 @@
     },
     {
       "id": "04-02-S216",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Moved from #1228 by a spec change (#1326); no test yet. #1229 verifies that the three answers are kept; #1351 completes it with the history tab."
+      "note": "#1229 verifies that the annotator's answer and every review are kept and that their difference can be computed (test_review_submission.py); #1351 completes it with the history tab."
     },
     {
       "id": "04-02-S221",
@@ -3435,9 +3435,10 @@
     },
     {
       "id": "03-03-S455",
+      "owner": "e2e",
       "status": "partial",
       "issue": 1259,
-      "note": "#1406 verifies (1), and the back end's half of (3): with reviews set by the test the round and the task can be completed. (2), the leader's own ruling on a dispute, waits for #1259; reviewing and completing the task from the screen, the rest of (3), waits for #1229."
+      "note": "e2e owns it: single-annotator.spec.ts lets one person annotate, review and complete the task from the screen, with reviews really sent (3) (#1229). #1406 verifies (1) and that both runs can be completed with one annotator. (2), the leader's own ruling on a dispute, waits for #1259."
     },
     {
       "id": "03-03-S457",
@@ -3534,10 +3535,8 @@
     },
     {
       "id": "04-02-S101",
-      "owner": "integration",
-      "status": "partial",
-      "issue": 1229,
-      "note": "The annotation-answering change (#778) verifies that the answer is the same without word snapping (sequence-control.test.tsx) and the iaa-computing change (#1419) that the agreement takes it as it is (test_iaa_measures_inputs.py), so integration owns it; the comparison of differences goes to #1229."
+      "owner": "unit",
+      "note": "unit owns it: test_answer_diff.py compares the answer as it is stored, without marking or moving it (#1229). The other half, that the agreement takes such an answer as it is, is proven by test_degraded in test_iaa_measures_inputs.py (#1419), which does not carry the ID; sequence-control.test.tsx shows that the answer itself is stored where it was released (#778)."
     },
     {
       "id": "04-02-S113",
@@ -4142,6 +4141,12 @@
       "status": "moved",
       "issue": 1351,
       "note": "Added by a spec change (#1519); no test yet. #1350 verifies what is stored; #1351 completes it with the history tab."
+    },
+    {
+      "id": "04-02-S402",
+      "status": "partial",
+      "issue": 1350,
+      "note": "#1319 verifies the scenario with a round that the test ends (annotation-answer-lock.spec.ts, finishRound); #1350 replaces that helper, so the round there is ended by reviews really sent."
     }
   ]
 }
