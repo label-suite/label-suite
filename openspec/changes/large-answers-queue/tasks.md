@@ -1,0 +1,34 @@
+# Tasks
+
+依據：行為看 `specs/review-unit-list/spec.md`，做法看 [system-design.md](./system-design.md)（sd）、[design.md](./design.md)（D），畫面看 [ui-design.md](./ui-design.md)（ui），欄位看 [api-contract.md](./api-contract.md)。
+
+一條分支、一張 PR，同時只有一位：後端做完才換前端。路徑：`TK/` 是 `backend/app/modules/task/`，`BT/` 是 `backend/tests/`，`IT/` 是 `backend/tests/integration/task/`，`RV/` 是 `frontend/src/features/annotation/annotation-list/review/`。
+
+- **TDD**：先寫會失敗的測試，確認紅燈是因為行為還沒做
+- **兩輪**：`cd backend && uv run pytest -n 2 <檔案>`，與加上 `TEST_DATABASE_URL=postgresql+asyncpg://...` 的同一句，PostgreSQL 那一輪 0 skipped
+- **後端檢查**：`cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app tests/support && uv run lint-imports && uv run pytest -m lint -p no:xdist tests/lint && uv run pytest tests/unit/test_size_limits.py`
+- **前端檢查**：`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend build`
+- 測試不真的等 5 秒或 25 秒：後端由 `ItemPlaces` 的參數給短的時間，前端用假的時鐘
+
+## 1. 後端
+
+- [ ] 1.1 併入最新的 `origin/main`，確認 #1479 在裡面，沒有就停下；Q1 的規格單合併了的話，把 `specs/` 兩個新 Scenario 的名稱與字和規格頁逐字對過，補上編號。`ReviewListService.item`、`ReviewAnswerReader.item`、`review_item_limiter`、`use-deferred-results.ts` 和 sd、ui 寫的不同就停下回報，不自己轉接。驗證：`pnpm check:specs`；`pnpm exec openspec validate large-answers-queue --strict` 通過，沒有「Archive would refuse」 [@backend-developer]
+- [ ] 1.2 位置與期限：新增 `TK/service/item_places.py`（`ItemPlaces`、`ItemPlace`、`ReaderLeftError`，`MAX_CONCURRENT_ITEMS` 搬進來）、`TK/errors.py` 的 `TaskAnnotationAnswersBusyError` 與 `backend/app/i18n/{zh-TW,en}/messages.json`。先寫失敗的 `BT/unit/task/test_item_places.py`：先到先得、等不到、拿到後過了總時間、人走了、`still_wanted` 自己丟例外、使用中丟例外、等待中被取消；每一種之後位置都是空的。驗證：該檔、`BT/unit/task/test_annotation_errors.py`、「後端檢查」（sd §`ItemPlaces`；等 1.1） [@backend-developer]
+- [ ] 1.3 接上 `getReviewItem`：`backend/app/main.py` 的 `app.state.item_places`、`TK/service/review_list.py`、`TK/service/review_list_answers.py` 的 `checkpoint`、`TK/router/review_list.py`（宣告 `503`；人走了回 `499`），`_CLIENT_LEFT` 由 `TK/router/exports.py` 搬到 `TK/router/common.py` 的 `CLIENT_LEFT`。先寫失敗的 `IT/test_review_list_queue.py`：「排不到時先說忙碌」（三個同時的真請求，第一個用閘門停在算的途中，並查連線池）、「到期還沒算完」「忙碌時不說那一筆的事」「排隊時離開」「算到一半離開」（直接叫 service 並換 `still_wanted`，數送出的句子；另一則經 ASGI 送 `http.disconnect`）。`IT/test_review_list_large.py` 只把 `review_item_limiter` 的那一則改成新的欄位，其他斷言不改。把 `503` 加進 `BT/support/leak_calls.py` 要掃的回應。驗證：以上、`IT/test_review_list*.py`、`IT/test_task_export_download*.py` 兩輪；「後端檢查」（等 1.2） [@backend-developer]
+- [ ] 1.4 量測：`scripts/measure-annotation-reads.mjs` 的 `review-large` 加兩項，經公開入口：三個人同時讀同一筆（每一個回答都在 25 秒內，忙碌的照畫面的規則再試，最後都讀到）；一個人讀到一半中斷，接著的人 5 秒內開始（證明 Nginx 與 uvicorn 把離開傳到了）。先在 `scripts/tests/measure-annotation-reads.test.mjs` 以假的數字寫失敗的判斷。只在 GitHub 的機器跑：另開一條拋棄式的分支放臨時的 workflow，不併進來。驗證：`pnpm test:scripts`；兩種資料庫的數字與連結貼進 PR，記憶體仍在 700 MB 內；**離開沒有傳到就停下回報**（等 1.3） [@backend-developer]
+- [ ] 1.5 校正 `docs/diagrams/architecture/backend-modules.mdx`（sd §常駐文件異動）與 `error-codes.mdx`（`api-contract.md` §常駐文件異動），重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm check:specs`；`pnpm api:sync` 後 `git status --porcelain -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出；`pnpm --filter frontend typecheck`（等 1.4） [@backend-developer]
+
+## 2. 前端
+
+- [ ] 2.1 兩頁共用的部分：`frontend/src/lib/busy-retry.ts`、`frontend/src/components/large-answer/`（`busy-note.tsx`、`unread-note.tsx`、`index.ts`）、`frontend/src/lib/i18n/locales/{zh-TW,en}/common.json`。先寫失敗的同名測試，用假的時鐘：第幾次成功、6 次都忙碌、其他錯誤不再試、等的時候中止、`onBusy` 叫幾次；兩個元件的中英文、有沒有按鈕、載入中、樣式是 `neutral-outline` 與 `xs`、沒有 import 任何 feature。驗證：`cd frontend && pnpm exec vitest run src/lib/busy-retry.test.ts src/components/large-answer`；「前端檢查」（ui §給兩頁共用的前端；等 1.5） [@frontend-developer]
+- [ ] 2.2 接上清單：`RV/use-deferred-results.ts`（回每一筆樣本的狀態，取代 `isFailed`）、`RV/use-review-list.ts`、`RV/review-row.tsx`。先改 `RV/use-deferred-results.test.tsx`，舊的「補讀失敗換成清單失敗」改成新的規則，其他斷言不改；加「很多人在讀時只有那一筆寫明」「讀不到時只有那一筆可以重試」（四種來源；**30 秒沒有回應用真的 `apiFetch` 的期限加假的時鐘**）「按重試只重讀那一筆」「換頁就不再試」、同一筆跨兩頁、清單重讀後清掉記錄、重讀後仍 `404` 的那一筆是沒讀到；`RV/review-row.test.tsx` 加兩種狀態與焦點。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`。驗證：`cd frontend && pnpm exec vitest run src/features/annotation/annotation-list src/app/annotation-list-page.reviewer.test.tsx`；`pnpm check:specs`；「前端檢查」（等 2.1） [@frontend-developer]
+- [ ] 2.3 一條旅程：`e2e/annotation/annotation-review-list.spec.ts` 加一則：真的很大的樣本占兩列、另一筆一般大小；攔下補讀回兩次 `503` 再放行，看到第一列的字、沒有按任何東西就換上內容；接著另一筆回 `500`，看到「重試」、按了讀到、焦點在「編輯」。1470 與 390 各看一次版面（ui §版面與控制項對照），英文走一次忙碌的字。驗證：`pnpm --filter e2e exec playwright test annotation/annotation-review-list.spec.ts --repeat-each=3`，與 `annotation/annotation-review-list-layout.spec.ts`（等 2.2） [@frontend-developer]
+
+## 3. 整體檢查
+
+- [ ] 3.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:scenarios --page 04-01`、`pnpm exec openspec validate large-answers-queue --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/`。其餘測試由 PR 的 CI 證明，不靠重跑過關 [@frontend-developer]
+
+## Workflow follow-up
+
+- `acceptance-verifier`：S238 仍通過；Q1 補了規格的話，加兩個新的編號。維護者看過的圖對照 ui 的表；量測的數字貼進 `acceptance.md`。
+- `ops`：確認 #1258 的 1.1 第 (3a) 項寫的名稱和實際交付的相同；`docs/specs/04-annotation/index.mdx` 的 04-01 那一列照實更新。
