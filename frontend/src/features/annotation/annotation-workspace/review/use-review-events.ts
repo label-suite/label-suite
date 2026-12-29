@@ -10,8 +10,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ReviewWorkspaceUnitContentData } from "@/api/generated/label-suite.schemas";
-
 import {
   dropWorkspace,
   frameKey,
@@ -25,21 +23,8 @@ import type { NotifyWorkspace } from "../workspace-notice";
 import { pageOf } from "../workspace-rules";
 import { isFinal, wasRefused } from "../workspace-screen";
 import type { DraftOutcomes } from "./review-model";
-import type {
-  ReviewFrameAnswer,
-  ReviewFrameRead,
-  UnitPageRead,
-  UnitRead,
-  WantedUnit,
-} from "./review-reads";
-import {
-  addressOf,
-  agreesWithFrame,
-  isSameUnit,
-  type UnitPlace,
-  type UnitStanding,
-} from "./review-rules";
-import { loadedUnitPages } from "./review-screen";
+import type { ReviewFrameAnswer, ReviewReads, UnitReading, WantedUnit } from "./review-reads";
+import { addressOf, isSameUnit, type UnitPlace, type UnitStanding } from "./review-rules";
 import type { OpeningNotes } from "./review-snapshot";
 import {
   discardReview,
@@ -52,13 +37,8 @@ import {
   refreshReview,
 } from "./unsaved-reviews";
 import type { ChangeReviewStage, ReviewClosure, ReviewStage } from "./use-review-stage";
-
-/** The three reads. */
-export interface ReviewReads {
-  frame: ReviewFrameRead;
-  unit: UnitRead;
-  pages: readonly UnitPageRead[];
-}
+import type { ReviewPorts } from "./use-review-submit";
+import { useQueueEvents } from "./use-unit-queue-events";
 
 /** What happened, and what to do it with. */
 export interface ReviewEvents {
@@ -180,27 +160,28 @@ function useUnitEvents(events: ReviewEvents) {
   const { taskId, role, runType } = events.scope;
   const { unit, frame } = reads;
   const tell = useOpeningNotice(events.notify);
-  const open = (data: ReviewWorkspaceUnitContentData) => {
+  const open = ({ unit: data, readAt }: UnitReading) => {
     const { data: answer } = frame;
     if (answer === undefined || place === null) return;
     const { outputTypes, itemNames } = answer.frame;
     const { sampleId, annotator, position } = place;
     const item = answerItem(data.fields, itemNames);
     const title = { sampleId, annotator };
-    tell(openReview(key, { unit: data, settings, outputTypes, item, title, position }));
+    tell(openReview(key, { unit: data, readAt, settings, outputTypes, item, title, position }));
   };
-  const latest = useRef({ open, unit });
-  latest.current = { open, unit };
+  const latest = useRef({ open, reading: unit.data });
+  latest.current = { open, reading: unit.data };
   const hasOutputs = (frame.data?.frame.outputTypes.length ?? 0) > 0;
-  const data = closed === null && isFinal(unit) && hasOutputs ? unit.data : undefined;
+  const data = closed === null && isFinal(unit) && hasOutputs ? unit.data?.unit : undefined;
   useEffect(() => {
-    if (data === undefined) return;
-    if (!isOpenReview(key)) latest.current.open(data);
+    const { reading } = latest.current;
+    if (data === undefined || reading === undefined) return;
+    if (!isOpenReview(key)) latest.current.open(reading);
     else if (getReview(key)?.settings === settings) refreshReview(key, data);
     else {
       // The task has other settings now, so the controls of the former ones do not fit.
       leaveReview(key);
-      latest.current.open(data);
+      latest.current.open(reading);
     }
   }, [data, key, settings]);
 
@@ -253,54 +234,16 @@ function useRefusedUnit(events: ReviewEvents): void {
   }, [error, stage.may, change, client, scope, language]);
 }
 
-/** The left column: compared with the frame when both are final, and read again, once, when they do not agree. */
-function useQueueEvents(events: ReviewEvents): void {
-  const { reads, stage, change, closed, standing, reach } = events;
-  const { frame, pages } = reads;
-  const isSettled =
-    closed === null &&
-    isFinal(frame) &&
-    pages.length > 0 &&
-    pages.every((page) => isFinal(page) || wasRefused(page));
-  const isAgreed =
-    isSettled &&
-    frame.data !== undefined &&
-    !pages.some((page) => page.isError) &&
-    agreesWithFrame(frame.data.frame, loadedUnitPages(pages));
-  const version = isSettled
-    ? [frame.data?.serial, ...pages.map((page) => (page.isError ? "-" : page.dataUpdatedAt))].join()
-    : null;
-  const latest = useRef(reads);
-  latest.current = reads;
-  useEffect(() => {
-    if (version === null) return;
-    if (isAgreed) {
-      stage.may.queue = true;
-      return;
-    }
-    if (!stage.may.queue) {
-      change(() => ({ failedQueue: true }));
-      return;
-    }
-    stage.may.queue = false;
-    void latest.current.frame
-      .refetch()
-      .then(() => Promise.all(latest.current.pages.map((page) => page.refetch())));
-  }, [version, isAgreed, stage.may, change]);
-
-  const { before, after } = standing.near;
-  useEffect(() => {
-    if (before) reach("before");
-    if (after) reach("after");
-  }, [before, after, reach]);
-}
-
 /**
  * Runs every event of the workspace.
  *
- * @returns What a refused save does with it; the same object while nothing changes.
+ * @returns What a refused save does with it, the same object while nothing
+ *   changes, and what a review that stands does.
  */
-export function useReviewEvents(events: ReviewEvents): DraftOutcomes {
+export function useReviewEvents(events: ReviewEvents): {
+  outcomes: DraftOutcomes;
+  replace: ReviewPorts["replace"];
+} {
   const close = useClosing(events);
   useFrameEvents(events);
   const opening = useUnitEvents(events);
@@ -310,7 +253,20 @@ export function useReviewEvents(events: ReviewEvents): DraftOutcomes {
   const client = useQueryClient();
   const latest = useRef(events);
   latest.current = events;
-  return useMemo<DraftOutcomes>(
+  const replace = useCallback<ReviewPorts["replace"]>(
+    (unitId, reading) => {
+      const { reads, scope } = latest.current;
+      const queryKey = unitKey(scope, unitId);
+      // Until it was read again nothing is drawn of it: what was read before can be changed.
+      if (reading === null) void client.resetQueries({ queryKey, exact: true });
+      else if (client.getQueryState(queryKey) !== undefined)
+        client.setQueryData<UnitReading>(queryKey, reading);
+      void reads.frame.refetch();
+      for (const page of reads.pages) void page.refetch();
+    },
+    [client],
+  );
+  const outcomes = useMemo<DraftOutcomes>(
     () => ({
       owed: () => {
         close("owed");
@@ -331,11 +287,11 @@ export function useReviewEvents(events: ReviewEvents): DraftOutcomes {
         void reads.unit.refetch().then(() => {
           const { scope, place } = latest.current;
           const queryKey = unitKey(scope, place?.unitId ?? "");
-          const now = client.getQueryState<ReviewWorkspaceUnitContentData>(queryKey);
+          const now = client.getQueryState<UnitReading>(queryKey);
           const isHere = latest.current.key === key && now?.status === "success";
           const data = isHere ? now.data : undefined;
           // Another branch takes everything of it away, here or as soon as it was read.
-          if (data !== undefined && refreshReview(key, data)) return;
+          if (data !== undefined && refreshReview(key, data.unit)) return;
           if (data !== undefined && getReview(key)?.unit.branch !== "reviewable") return;
           // It is his again already; what he held of it before that is gone all the same.
           discardReview(key);
@@ -345,4 +301,5 @@ export function useReviewEvents(events: ReviewEvents): DraftOutcomes {
     }),
     [close, opening, client],
   );
+  return { outcomes, replace };
 }

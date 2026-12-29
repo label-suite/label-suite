@@ -53,6 +53,8 @@ const SEPARATOR = "\u0000";
 let reviews: ReadonlyMap<string, KeptReview> = new Map();
 /** The open unit of each tab, task and stage. */
 const opened = new Map<string, string>();
+/** The units whose review is on its way, of every page: one may have been mounted anew. */
+const sending = new Set<string>();
 const listeners = new Set<() => void>();
 
 function emit(next: ReadonlyMap<string, KeptReview>): void {
@@ -121,10 +123,10 @@ export function refreshReview(key: string, unit: ReviewWorkspaceUnitContentData)
   return true;
 }
 
-/** Changes what one that can be decided holds. */
+/** Changes what one that can be decided holds; while it is being sent, nothing does. */
 function change(key: string, by: (review: KeptReview) => KeptReview): void {
   const review = getReview(key);
-  if (review?.unit.branch !== "reviewable") return;
+  if (review?.unit.branch !== "reviewable" || sending.has(key)) return;
   const next = by(review);
   if (next !== review) put(key, next);
 }
@@ -158,6 +160,30 @@ export function changeCorrection(
   return lost;
 }
 
+/**
+ * The review of a unit goes out now: until {@link endReview} nothing of it can
+ * be changed, no draft of it is saved, and it is not sent a second time.
+ *
+ * @returns The snapshot to send; null when there is none, or one is on its way.
+ */
+export function beginReview(key: string): KeptReview | null {
+  const review = getReview(key);
+  if (review?.unit.branch !== "reviewable" || sending.has(key)) return null;
+  sending.add(key);
+  emit(reviews);
+  return review;
+}
+
+/** What became of it is known; what is left of the unit can be changed and saved again. */
+export function endReview(key: string): void {
+  if (sending.delete(key)) emit(reviews);
+}
+
+/** Whether the review of a unit is on its way. */
+export function isSendingReview(key: string): boolean {
+  return sending.has(key);
+}
+
 /** Its place in the left column has become known, or has changed. */
 export function placeReview(key: string, position: number | null): void {
   const review = getReview(key);
@@ -174,7 +200,7 @@ export function placeReview(key: string, position: number | null): void {
  */
 export function rememberDraft(key: string): SentDraft | null {
   const review = getReview(key);
-  if (review === null || !isWaiting(review)) return null;
+  if (review === null || sending.has(key) || !isWaiting(review)) return null;
   if (review.sent !== null) return review.sent;
   const sent = { revision: review.revision, decisions: bodyOf(review) };
   put(key, { ...review, sent });
@@ -255,7 +281,7 @@ export function hasLosableReviews(tabId?: string): boolean {
 export function unsavedDraftKeys(scope: Omit<ReviewPlace, "unitId">): string[] {
   const prefix = reviewKey({ ...scope, unitId: "" });
   return [...reviews].flatMap(([key, review]) =>
-    key.startsWith(prefix) && isUnsaved(review) ? [key] : [],
+    key.startsWith(prefix) && !sending.has(key) && isUnsaved(review) ? [key] : [],
   );
 }
 

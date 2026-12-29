@@ -6,7 +6,7 @@ import type { AnnotationRunType } from "@/lib/annotation-address";
 import { ActionRow } from "../submission/action-row";
 import { consequenceOf } from "./review-check";
 import type { KeptReview } from "./review-snapshot";
-import { useReview } from "./use-review";
+import { useIsSending, useReview } from "./use-review";
 
 /** Props of {@link ReviewActions}. */
 export interface ReviewActionsProps {
@@ -43,6 +43,7 @@ export function ReviewActions(props: ReviewActionsProps) {
   const { t } = useTranslation("annotationWorkspace");
   const review = useReview(key);
   const consequence = useConsequence(review, runType);
+  const isSending = useIsSending(key);
   if (review?.unit.branch !== "reviewable") return null;
   const { trouble } = review;
   const note =
@@ -54,7 +55,7 @@ export function ReviewActions(props: ReviewActionsProps) {
       // Another unit has a line of its own; only one that changes while it is there is read out.
       key={key}
       state={null}
-      writing={null}
+      writing={isSending ? "submission" : null}
       note={note}
       consequence={consequence}
       submit={{ words: t("review.submit.button"), testId: "ws-review-submit-btn" }}

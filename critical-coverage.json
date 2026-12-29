@@ -153,6 +153,7 @@
         "frontend/src/features/annotation/annotation-workspace/review/review-rules.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-screen.ts",
         "frontend/src/features/annotation/annotation-workspace/review/reviewed-answer.ts",
+        "frontend/src/features/annotation/annotation-workspace/review/send-review.ts",
         "frontend/src/features/annotation/annotation-workspace/review/unsaved-reviews.ts",
         "frontend/src/features/annotation/annotation-workspace/review/use-decision-draft.ts",
         "frontend/src/features/annotation/annotation-workspace/review/use-review-events.ts",

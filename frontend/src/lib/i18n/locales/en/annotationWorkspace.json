@@ -261,7 +261,11 @@
       "lost": "The direct correction was lost on reload, so the matching review decision was reset — please re-confirm before submitting",
       "outdated": "The annotator has changed this answer. Decisions to redo: {{n}}",
       "notSaved": "Your last decision wasn't saved and will be lost if you reload.",
-      "newer": "This unit has newer decisions from another tab, so nothing was saved this time. Please reload."
+      "newer": "This unit has newer decisions from another tab, so nothing was saved this time. Please reload.",
+      "submitted": "Review submitted",
+      "answerChanged": "The annotator has just changed this answer, so your review was not submitted. Reload and read the new answer before you decide.",
+      "elsewhere": "This unit was already submitted in another tab, so nothing was saved this time.",
+      "of": "{{place}}: {{message}}"
     },
     "submit": {
       "region": "Submit review",
@@ -269,7 +273,12 @@
       "undecided": "No decision selected yet",
       "disputed": "Submitting sends this item to the dispute pool for arbitration",
       "finalized": "Submitting finalizes this item as the final answer",
-      "finalizedDryRun": "Submitting finalizes this item as the final answer (a dry run produces no final answer — it only counts toward agreement statistics)"
+      "finalizedDryRun": "Submitting finalizes this item as the final answer (a dry run produces no final answer — it only counts toward agreement statistics)",
+      "blocked": {
+        "undecided": "Please decide on the following output types before submitting: {{list}}",
+        "empty": "The following output types have no answer. Fill in the answer: {{list}}",
+        "unchanged": "The following output types are marked Modify but the answer has not changed. Change the answer or choose another decision: {{list}}"
+      }
     },
     "unsaved": {
       "title": "Discard unsaved review changes?",

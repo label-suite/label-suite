@@ -35,6 +35,7 @@ import { WorkspaceLoadError } from "../workspace-load-error";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { WorkspaceRefusal } from "../workspace-refusal";
 import { ReviewActions } from "./review-actions";
+import { focusBlocked } from "./review-focus";
 import { DECISION_WORDS, type Decision } from "./review-decisions";
 import type { OpenReviewWorkspace, ReviewScreen } from "./review-model";
 import { ReviewUnit } from "./review-unit";
@@ -95,6 +96,8 @@ interface ReviewColumnsProps extends Pick<ReviewWorkspaceViewProps, "sheetSide" 
   buttons: Readonly<Record<SampleShortcut, RefObject<HTMLButtonElement | null>>>;
   /** He left the field of a reason. */
   onReasonDone: () => void;
+  /** 「送出審核」 was pressed. */
+  onSubmit: ReviewWorkspaceModel["submit"];
   /** The question's title, which may get the focus. */
   questionTitle: RefObject<HTMLHeadingElement | null>;
   /** Tells that 「重試」 of a part was pressed. */
@@ -126,21 +129,52 @@ function useProgress(open: OpenReviewWorkspace | null) {
   return { progress: { submitted, total }, progressText };
 }
 
+/** Props of {@link Actions}. */
+interface ActionsProps extends Pick<ReviewColumnsProps, "onSubmit"> {
+  /** What is open. */
+  shown: Pick<OpenReviewWorkspace, "unit" | "runType">;
+  /** 「送出審核」, for the keys that press it. */
+  submitRef: RefObject<HTMLButtonElement | null>;
+  /** The column with the cards, in which the focus goes to what keeps a review from going out. */
+  column: RefObject<HTMLElement | null>;
+}
+
+/** The row at the end of the middle column; a unit that is not there has none. */
+function Actions({ shown: { unit, runType }, submitRef, column, onSubmit }: ActionsProps) {
+  if (unit.kind !== "ready") return null;
+  return (
+    <ReviewActions
+      reviewKey={unit.key}
+      runType={runType}
+      submitRef={submitRef}
+      onSubmit={() => {
+        onSubmit((blocked) => {
+          focusBlocked(column.current, blocked);
+        });
+      }}
+    />
+  );
+}
+
+/** The instructions, as the right column and the drawer show them. */
+function guideOf({ taskName, guidelineGroups: groups }: OpenReviewWorkspace) {
+  return { taskName, instructions: "", files: [], groups };
+}
+
 /**
  * The units, the open one and the guidelines, in the same places as an
  * annotator's columns. Whether the guidelines are open lives here, so moving on
  * never changes it.
  */
 function ReviewColumns(props: ReviewColumnsProps) {
-  const { open, buttons, sheetSide, notify, onReasonDone, questionTitle, onRetry } = props;
+  const { open, buttons, sheetSide, notify, onReasonDone, onSubmit, questionTitle, onRetry } =
+    props;
+  const column = useRef<HTMLDivElement>(null);
   const [guideOpen, setGuideOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const shown = open ?? NOTHING_YET;
   const progress = useProgress(open);
-  const guide =
-    open === null
-      ? null
-      : { taskName: open.taskName, instructions: "", files: [], groups: open.guidelineGroups };
+  const guide = open === null ? null : guideOf(open);
   return (
     <GuidelineLayer
       guidelines={open?.guidelines ?? null}
@@ -160,6 +194,7 @@ function ReviewColumns(props: ReviewColumnsProps) {
             onPick={(unitId) => open?.pick(unitId)}
           />
           <div
+            ref={column}
             data-testid="ws-content-scroll"
             className={cn(CONTENT_PLACE, DRAWER_ROOM[drawerOpen ? "open" : "closed"])}
           >
@@ -189,14 +224,7 @@ function ReviewColumns(props: ReviewColumnsProps) {
               onReasonDone={onReasonDone}
               titleRef={questionTitle}
             />
-            {shown.unit.kind === "ready" ? (
-              <ReviewActions
-                reviewKey={shown.unit.key}
-                runType={shown.runType}
-                submitRef={buttons.submit}
-                onSubmit={() => undefined}
-              />
-            ) : null}
+            <Actions shown={shown} submitRef={buttons.submit} column={column} onSubmit={onSubmit} />
           </div>
           <GuidelineColumn className={GUIDE_PLACE} open={guideOpen} guide={guide} />
         </div>
@@ -268,6 +296,7 @@ export function ReviewWorkspaceView(props: ReviewWorkspaceViewProps) {
           sheetSide={sheetSide}
           notify={notify}
           onReasonDone={model.flush}
+          onSubmit={model.submit}
           questionTitle={question}
           onRetry={ask}
         />

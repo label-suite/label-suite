@@ -17,6 +17,7 @@ import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { OutputAnswer } from "../answering/use-item-answer";
 import { sentAnswer } from "../submission/sent-answer";
 import type { StoredOutput } from "../submission/stored-answer";
+import { leadClock, type LeadClock, type ReadAt } from "../submission/use-lead-time";
 import { formOf, isSameAnswer } from "./answer-diff";
 import { afterEdit, decisionsToSave, type Decisions } from "./review-decisions";
 import { mergedCorrection, startOfCorrection } from "./reviewed-answer";
@@ -33,6 +34,8 @@ export interface UnitTitle {
 export interface ReviewStart {
   /** The unit as it was read. */
   unit: ReviewWorkspaceUnitContentData;
+  /** When it was read; now, when that is left out. */
+  readAt?: ReadAt;
   /** What the task's settings hold, as one string. */
   settings: string;
   /** The task's output types, in order. */
@@ -59,6 +62,8 @@ export type DraftTrouble = "failed" | "refused" | "newer";
 
 /** Everything of one unit; no part of it is ever replaced alone by what is read. */
 export interface KeptReview extends ReviewStart {
+  /** How long he has looked at it; it goes on as long as what he holds of it does. */
+  clock: LeadClock;
   /** What the correction's controls hold. */
   outputs: readonly OutputAnswer[];
   /** The same as it is sent. */
@@ -92,6 +97,10 @@ export interface OpenedReview {
 }
 
 const NO_REVISION = "";
+const justNow = (): ReadAt => ({
+  timestamp: new Date().toISOString(),
+  receivedAt: performance.now(),
+});
 const bodies = new WeakMap<KeptReview, readonly ReviewDecisionRequest[]>();
 
 /** The decisions as the next save would send them. */
@@ -175,6 +184,7 @@ export function begin(start: ReviewStart): OpenedReview {
   );
   const review: KeptReview = {
     ...start,
+    clock: leadClock(start.readAt ?? justNow()),
     ...corrected(start, startOfCorrection(outputTypes, item, unit.answer.outputs)),
     decisions,
     revision: draft?.revision ?? NO_REVISION,
@@ -227,6 +237,7 @@ function merge(kept: KeptReview, start: ReviewStart): OpenedReview {
   const known = isSettled && sent !== null ? sent.decisions : kept.saved;
   const review: KeptReview = {
     ...fresh,
+    clock: kept.clock,
     ...corrected(start, outputs),
     decisions,
     saved: known.filter(({ outputType }) => hasLeft(outputType)),

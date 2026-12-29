@@ -13,11 +13,21 @@ import {
 } from "../answering/use-item-answer";
 import type { NotifyWorkspace } from "../workspace-notice";
 import type { KeptReview } from "./review-snapshot";
-import { changeCorrection, getReview, subscribeUnsavedReviews } from "./unsaved-reviews";
+import {
+  changeCorrection,
+  getReview,
+  isSendingReview,
+  subscribeUnsavedReviews,
+} from "./unsaved-reviews";
 
 /** What is kept of a unit; null while nothing is. */
 export function useReview(key: string): KeptReview | null {
   return useSyncExternalStore(subscribeUnsavedReviews, () => getReview(key));
+}
+
+/** Whether the review of a unit is on its way. */
+export function useIsSending(key: string): boolean {
+  return useSyncExternalStore(subscribeUnsavedReviews, () => isSendingReview(key));
 }
 
 const NOTHING: readonly OutputAnswer[] = [];

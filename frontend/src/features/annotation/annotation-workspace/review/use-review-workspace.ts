@@ -35,6 +35,7 @@ import {
   useUnitPageReads,
   useUnitRead,
   type ReviewFrameAnswer,
+  type ReviewReads,
   type UnitPageRead,
   type WantedUnit,
 } from "./review-reads";
@@ -49,7 +50,8 @@ import {
 import { closureOf, foldReviewScreen, foldUnit, foldUnits } from "./review-screen";
 import { getReview, isOpenReview, reviewKey, subscribeUnsavedReviews } from "./unsaved-reviews";
 import { useDecisionDraft } from "./use-decision-draft";
-import { useReviewEvents, type ReviewReads } from "./use-review-events";
+import { useReviewEvents } from "./use-review-events";
+import { useReviewSubmit, type BlockedReview } from "./use-review-submit";
 import { useReviewStage, type ChangeReviewStage, type ReviewStage } from "./use-review-stage";
 
 /** Everything the page and its view draw from. */
@@ -62,6 +64,8 @@ export interface ReviewWorkspaceModel {
   outcomes: DraftOutcomes;
   /** Saves a reason that is being written at once: he left its field. */
   flush: () => void;
+  /** Sends the review of the open unit, or tells what keeps it and gives that to the caller. */
+  submit: (onBlocked: (blocked: BlockedReview) => void) => void;
 }
 
 /** Stands in for a scope when the address names nothing to read. */
@@ -248,12 +252,17 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
   });
   const standing = unitStanding(queue.kind === "rows" ? queue.rows : NO_ROWS, unitId);
   const snapshot = useSnapshot(page, scope, answer, unitId);
-  const outcomes = useReviewEvents({
+  const { outcomes, replace } = useReviewEvents({
     ...{ scope, language: options.language, ...page, stage, change, reads, closed },
     ...{ wanted, place, ...snapshot, standing, reach, go },
   });
 
   const { flush } = useDecisionDraft({ scope, tabId: page.tabId, key: snapshot.key, outcomes });
+  const submit = useReviewSubmit({
+    ...{ scope, page, key: snapshot.key, isOpen: snapshot.isOpen },
+    outputTypes: (answer?.frame ?? NOTHING_SET).outputTypes,
+    ports: { ...outcomes, replace },
+  });
 
   const recheck = useRecheck(scope, options.language, frame.refetch);
 
@@ -282,5 +291,5 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
     isSettled,
     shown,
   });
-  return { task, screen, outcomes, flush };
+  return { task, screen, outcomes, flush, submit };
 }
