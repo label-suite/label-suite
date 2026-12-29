@@ -86,6 +86,7 @@ REVIEW = frozenset(
         "answer_statistics.py",
         "answer_tones.py",
         "decision_payload.py",
+        "dispute_items.py",
         "name_search.py",
         "repository/arbitration_rules.py",
         "repository/review_drafts.py",

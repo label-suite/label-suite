@@ -31,6 +31,7 @@ __all__ = [
     "entry_value",
     "is_encodable",
     "merge_key",
+    "position",
 ]
 
 type AnswerProblemCode = Literal[
@@ -151,12 +152,20 @@ def _is_relation(item: Any) -> bool:
     )
 
 
+def position(part: Mapping[str, Any]) -> tuple[int | None, int | None, int, int] | None:
+    """Return where a span or a part of a relation is: its text and its range.
+
+    The text is named by its segment or its utterance; ``None`` is returned for a part without a
+    place, whatever its words are.
+    """
+    if "start" not in part:
+        return None
+    return part.get("segment"), part.get("utterance"), part["start"], part["end"]
+
+
 def _place(part: Mapping[str, Any]) -> tuple[Hashable, ...]:
     """Return what tells where a part is: its position, or its text when it has none."""
-    where = (part.get("segment"), part.get("utterance"))
-    if "start" in part:
-        return (*where, part["start"], part["end"])
-    return (*where, part["text"])
+    return position(part) or (part.get("segment"), part.get("utterance"), part["text"])
 
 
 _MERGE_KEYS: Mapping[Presentation, Callable[[Any], tuple[Hashable, ...]]] = {
