@@ -12,7 +12,6 @@ from app.modules.task.service.annotation_guideline import (
 from app.modules.task.service.annotation_items import (
     AnnotationItemService,
     ItemQuery,
-    Search,
     get_annotation_item_service,
 )
 from app.modules.task.service.annotation_tasks import (
@@ -141,6 +140,7 @@ from app.modules.task.service.review_drafts import ReviewDraftService, get_revie
 from app.modules.task.service.review_facts import (
     ReviewLock,
     find_unit,
+    lock_for_review,
     lock_unit,
     review_lock,
     reviewed_by,
@@ -148,6 +148,12 @@ from app.modules.task.service.review_facts import (
 from app.modules.task.service.review_guideline import (
     ReviewGuidelineService,
     get_review_guideline_service,
+)
+from app.modules.task.service.review_list import (
+    MAX_CONCURRENT_ITEMS,
+    ReviewListService,
+    ReviewQuery,
+    get_review_list_service,
 )
 from app.modules.task.service.review_workspace import (
     ReviewWorkspaceService,
@@ -184,6 +190,7 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "MAX_CONCURRENT_ITEMS",
     "MAX_CONCURRENT_VERIFICATIONS",
     "ExportCleanupOutcome",
     "ExportCleanupPolicy",
@@ -203,11 +210,13 @@ __all__ = [
     "WantedUnit",
     "get_review_draft_service",
     "get_review_guideline_service",
+    "get_review_list_service",
     "get_review_workspace_service",
     "ReviewLock",
     "ReviewerWorkRelease",
     "after_reviews_assigned",
     "find_unit",
+    "lock_for_review",
     "lock_unit",
     "review_lock",
     "reviewed_by",
@@ -256,6 +265,8 @@ __all__ = [
     "ItemQuery",
     "PublicationOutcome",
     "PublishedSearchTexts",
+    "ReviewListService",
+    "ReviewQuery",
     "ReviewProgressReader",
     "RunProgressReader",
     "RunStateError",
@@ -314,6 +325,5 @@ __all__ = [
     "REVIEW_STANDINGS",
     "HistoryReader",
     "ReviewStandingSource",
-    "Search",
     "UnusedSearchTexts",
 ]

@@ -32,7 +32,7 @@ from app.modules.task.service.review_backlog import (
     BacklogLimits,
 )
 from app.modules.task.work_states import RunType
-from tests.conftest import make_test_database_settings, make_test_settings, run_alembic
+from tests.conftest import make_test_database_settings, make_test_settings, migrate_to_head
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_work import WHEN, add_record
 from tests.support.annotation_writes import label
@@ -443,7 +443,7 @@ async def lite(tmp_path: Path) -> AsyncIterator[tuple[httpx.AsyncClient, AsyncSe
     app.state.login_failure_store = FakeLoginFailureStore()
     async with serve(app) as http:
         engine: AsyncEngine = app.state.engine
-        await run_alembic(engine, "upgrade", "head")
+        await migrate_to_head(engine)
         async with AsyncSession(engine, expire_on_commit=False) as db:
             yield http, db
 

@@ -9,6 +9,8 @@ from app.core.errors import AppError
 
 __all__ = [
     "AnnotationAlreadySubmittedError",
+    "AnnotationFinalizedError",
+    "AnnotationInReviewError",
     "AnnotationInvalidError",
     "AnnotationRequestTooLargeError",
     "AnnotationRoundClosedError",
@@ -346,6 +348,25 @@ class AnnotationRoundClosedError(AppError):
     status_code = 409
     code = "ANNOTATION_ROUND_CLOSED"
     message_key = "annotation.round_closed"
+
+
+class AnnotationFinalizedError(AppError):
+    """``409``: the answer of the official run is settled; not by whom, when or how."""
+
+    status_code = 409
+    code = "ANNOTATION_FINALIZED"
+    message_key = "annotation.finalized"
+
+
+class AnnotationInReviewError(AppError):
+    """``409``: a review of the answer was sent; not by whom, when or with what result.
+
+    A settled answer of a dry run is refused with it as well, so nobody learns that it is.
+    """
+
+    status_code = 409
+    code = "ANNOTATION_IN_REVIEW"
+    message_key = "annotation.in_review"
 
 
 class AnnotationSubmissionFinalError(AppError):

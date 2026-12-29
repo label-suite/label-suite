@@ -82,3 +82,7 @@ export const ACTION_PLACE =
 /** The box that holds instructions in a window: it scrolls, and the window around it does not. */
 export const GUIDELINE_BOX =
   "min-w-0 overflow-auto rounded-(--radius-md) border border-border bg-background p-(--space-md) text-(length:--text-meta) leading-[1.7] [overflow-wrap:anywhere] text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+/** A button in the banner of a review unit: as small and as round as the badges beside it. */
+export const BANNER_BUTTON =
+  "h-auto gap-1 rounded-full px-2.5 py-0.5 text-(length:--text-label) font-semibold";

@@ -98,9 +98,10 @@ async def test_a_valid_save_stores_all_three_values(
     [
         ({"samplingValue": 100}, [("samplingValue", "out_of_range")]),
         ({"samplingValue": 0}, [("samplingValue", "out_of_range")]),
-        ({"minAnnotators": 1}, [("minAnnotators", "below_minimum")]),
+        ({"minAnnotators": 0}, [("minAnnotators", "below_minimum")]),
+        ({"minAnnotators": -1}, [("minAnnotators", "below_minimum")]),
         (
-            {"samplingValue": 100, "minAnnotators": 1},
+            {"samplingValue": 100, "minAnnotators": 0},
             [("samplingValue", "out_of_range"), ("minAnnotators", "below_minimum")],
         ),
     ],
@@ -111,7 +112,7 @@ async def test_a_value_out_of_its_range_is_refused(
     changes: dict[str, Any],
     expected: list[tuple[str, str]],
 ) -> None:
-    """Scenarios: 抽樣筆數的範圍會擋; 最少標記者數的下限會擋."""
+    """[03-03-S130] Scenarios: 抽樣筆數的範圍會擋; 最少標記者數的下限會擋."""
     leader, task_id = await create_task(client, account_db)
     before = await read_detail(leader, task_id)
 
@@ -121,27 +122,44 @@ async def test_a_value_out_of_its_range_is_refused(
     assert await read_detail(leader, task_id) == before
 
 
-@pytest.mark.parametrize("value", ["5", 5.0, 2**31])
+async def test_one_annotator_can_be_saved(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """[03-03-S130] Scenario: 最少標記者數的下限會擋, the least that is not refused."""
+    leader, task_id = await create_task(client, account_db)
+
+    response = await _save(leader, task_id, minAnnotators=1)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["sampling"]["minAnnotators"] == 1
+    assert (await stored_task(account_db, task_id)).min_annotators == 1
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        *(("samplingValue", value) for value in ("5", 5.0, 2**31)),
+        *(("minAnnotators", value) for value in ("1", 1.5)),
+    ],
+)
 async def test_a_value_that_is_not_a_strict_integer_is_a_validation_failure(
-    client: httpx.AsyncClient, account_db: AsyncSession, value: object
+    client: httpx.AsyncClient, account_db: AsyncSession, field: str, value: object
 ) -> None:
     leader, task_id = await create_task(client, account_db)
 
-    response = await _save(leader, task_id, samplingValue=value)
+    response = await _save(leader, task_id, **{field: value})
 
-    assert assert_status(response, 422, "VALIDATION_FAILED")["errors"][0]["field"] == (
-        "samplingValue"
-    )
+    assert assert_status(response, 422, "VALIDATION_FAILED")["errors"][0]["field"] == field
 
 
 async def test_one_bad_value_writes_nothing_at_all(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """A valid sample with a minimum of 1 stores neither (the sampling half of S91)."""
+    """A valid sample with a minimum of 0 stores neither (the sampling half of S91)."""
     leader, task_id = await create_task(client, account_db)
     before = await read_detail(leader, task_id)
 
-    response = await _save(leader, task_id, samplingValue=20, minAnnotators=1)
+    response = await _save(leader, task_id, samplingValue=20, minAnnotators=0)
 
     assert _problems(response) == [("minAnnotators", "below_minimum")]
     after = await read_detail(leader, task_id)

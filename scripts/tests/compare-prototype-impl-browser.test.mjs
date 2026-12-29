@@ -346,6 +346,22 @@ test("an exception passes with the approved value and fails with any other", asy
   assert.match(formatReport(pill), /^DIFF .*border-radius: 6px -> full \(E-1 approves 8px\)$/m);
 });
 
+test("an icon of another size is a difference where the mapping asks for the size", async (t) => {
+  const icon = (size) => `<svg id="x" width="${size}" height="${size}"></svg>`;
+  const compare = (size, more) =>
+    run(t, {
+      prototype: icon(18),
+      frontend: icon(size),
+      elements: [{ name: "x", prototype: "#x", frontend: "#x", size: true, ...more }],
+    });
+  const approved = { exceptions: [{ id: "E-1", properties: { size: "16px 16px" } }] };
+  const smaller = await compare(16);
+  if (!smaller) return;
+  assert.deepEqual(found(smaller), ["x size: 18px 18px -> 16px 16px"]);
+  assert.equal(exitCode(await compare(16, approved)), 0);
+  assert.equal(exitCode(await compare(20, approved)), 1);
+});
+
 test("a radius with two axes is not the pill its first value looks like", async (t) => {
   const box = (radius) =>
     `<div id="x" style="width:80px;height:26px;border-radius:${radius}">x</div>`;

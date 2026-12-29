@@ -7,11 +7,10 @@ version is filled in, and a step that cannot be done changes nothing.
 
 import uuid
 from collections.abc import AsyncIterator
-from typing import Any
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, inspect, literal_column, select, table, text, update
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -31,6 +30,7 @@ from tests.integration.dataset_rows import (
     write_version,
 )
 from tests.integration.revision_rows import write_rows
+from tests.support.database_state import database_state
 
 pytestmark = pytest.mark.integration
 
@@ -60,40 +60,6 @@ async def engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
         await reset_audit_schema(db_engine)
 
 
-def _definitions(connection: Connection) -> Any:
-    """Return the text of everything the database holds: tables, keys, triggers, comments."""
-    if connection.dialect.name == "sqlite":
-        query = "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
-        return [tuple(row) for row in connection.execute(text(query))]
-    queries = (
-        "SELECT table_name, column_name, data_type, is_nullable, column_default,"
-        " col_description(format('%I', table_name)::regclass, ordinal_position)"
-        " FROM information_schema.columns WHERE table_schema = 'public' ORDER BY 1, 2",
-        "SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid) FROM pg_constraint"
-        " WHERE connamespace = 'public'::regnamespace ORDER BY 1, 2",
-        "SELECT proname, pg_get_functiondef(oid) FROM pg_proc"
-        " WHERE pronamespace = 'public'::regnamespace ORDER BY 1",
-        "SELECT tgname, tgenabled, pg_get_triggerdef(oid) FROM pg_trigger"
-        " WHERE NOT tgisinternal ORDER BY 1",
-        "SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY 1",
-        "SELECT relname, obj_description(oid) FROM pg_class WHERE relkind = 'r'"
-        " AND relnamespace = 'public'::regnamespace ORDER BY 1",
-    )
-    return [[tuple(row) for row in connection.execute(text(query))] for query in queries]
-
-
-async def _state(engine: AsyncEngine) -> tuple[Any, dict[str, list[str]]]:
-    """Return every definition and every row of every table."""
-    async with engine.connect() as conn:
-        definitions = await conn.run_sync(_definitions)
-        names = await conn.run_sync(lambda sync: inspect(sync).get_table_names())
-        rows = {}
-        for name in names:
-            whole: Any = select(literal_column("*")).select_from(table(name))
-            rows[name] = sorted(str(tuple(row)) for row in await conn.execute(whole))
-        return definitions, rows
-
-
 async def _sealed_versions_refuse(engine: AsyncEngine) -> None:
     for statement in (
         update(DatasetVersion).where(DatasetVersion.state == "sealed").values(version_no=9),
@@ -119,10 +85,10 @@ async def test_up_down_and_up_again_with_rows(engine: AsyncEngine) -> None:
         version_no=2,
         parent_version_id=chain.scope.dataset_version_id,
     )
-    before = await _state(engine)
+    before = await database_state(engine)
 
     await run_alembic(engine, "upgrade", REVISION)
-    upgraded = await _state(engine)
+    upgraded = await database_state(engine)
     await _sealed_versions_refuse(engine)
     async with engine.connect() as conn:
         importers = await conn.scalars(select(DatasetVersion.imported_by_user_id))
@@ -130,12 +96,12 @@ async def test_up_down_and_up_again_with_rows(engine: AsyncEngine) -> None:
         states = await conn.scalars(select(DatasetVersion.content_deleted_at))
         assert states.all() == [None, None]
     await run_alembic(engine, "downgrade", BEFORE)
-    downgraded = await _state(engine)
+    downgraded = await database_state(engine)
     await _sealed_versions_refuse(engine)
     await run_alembic(engine, "upgrade", REVISION)
 
     assert downgraded == before
-    assert await _state(engine) == upgraded
+    assert await database_state(engine) == upgraded
     others = {name: rows for name, rows in upgraded[1].items()}
     changed = {"dataset_version", "alembic_version"}
     assert {name for name in others if others[name] != before[1][name]} == changed
@@ -195,12 +161,12 @@ async def test_it_does_not_step_down_over_a_version_without_content(engine: Asyn
         made = await write_replaced(engine, f"gone-{number}@example.test")
         async with engine.begin() as conn:
             await conn.execute(content_deleted(made.old.version_id))
-    before = await _state(engine)
+    before = await database_state(engine)
 
     with pytest.raises(RuntimeError, match=r"2 dataset version\(s\) lost their content"):
         await run_alembic(engine, "downgrade", BEFORE)
 
-    assert await _state(engine) == before
+    assert await database_state(engine) == before
 
 
 async def _respell(engine: AsyncEngine, *, back: bool = False) -> None:
@@ -230,14 +196,14 @@ async def test_a_definition_that_is_not_the_expected_one_is_left_alone(
     user_id = await write_user(engine, "definition@example.test")
     await write_version(engine, user_id, sealed=True)
     await _respell(engine)
-    before = await _state(engine)
+    before = await database_state(engine)
 
     reason = "is not the one revision 671e782c4693 left" if ON_SQLITE else "does not exist"
     with pytest.raises((RuntimeError, DBAPIError), match=reason):
         await run_alembic(engine, "upgrade", REVISION)
 
     await engine.dispose()
-    assert await _state(engine) == before
+    assert await database_state(engine) == before
     if ON_SQLITE:
         async with engine.connect() as conn:
             assert (await conn.exec_driver_sql("PRAGMA integrity_check")).scalar_one() == "ok"

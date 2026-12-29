@@ -143,8 +143,8 @@ const STYLE_COMPARISON = [
 ];
 /** The snapshots the sample task command transforms (scripts/sample-tasks/). */
 const SAMPLE_SNAPSHOTS = ["docs/product/task-configs/", "docs/product/example-data/"];
-/** Checks that the e2e parts ran every test; the e2e job runs it. */
-const E2E_PARTS_CHECK = "scripts/check-e2e-parts.mjs";
+/** Split the e2e journeys into parts and check that the parts ran every test; the e2e jobs run them. */
+const E2E_PARTS = ["scripts/check-e2e-parts.mjs", "scripts/e2e-test-parts.mjs"];
 /** The sample task command, its browser test and fixture; the e2e-checks job runs that test. */
 const SAMPLE_TASKS_BROWSER = [
   "scripts/sample-tasks/",
@@ -161,7 +161,7 @@ const TABLE = {
   backend: BACKEND_GROUP,
   frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
   e2e: {
-    exact: [...CODE_EXACT, ...STYLE_COMPARISON, E2E_PARTS_CHECK],
+    exact: [...CODE_EXACT, ...STYLE_COMPARISON, ...E2E_PARTS],
     prefixes: [...CODE_PREFIXES, DESIGN_TOKENS, "e2e/", ...SAMPLE_TASKS_BROWSER],
   },
   api_contract: {
@@ -179,9 +179,12 @@ const TABLE = {
     exact: [
       "backend/app/modules/task/creation_options.json",
       "backend/app/modules/task/output_types.json",
+      // qa-walk.test.mjs compares the stages of scripts/qa/ with the command that names them.
+      ".claude/commands/qa.md",
     ],
-    // compare-prototype-styles.test.mjs scans the whole prototype for the tokens it uses.
-    prefixes: ["scripts/", "design/prototype/", DESIGN_TOKENS, ...SAMPLE_SNAPSHOTS],
+    // compare-prototype-styles.test.mjs scans the whole prototype for the tokens it uses, and
+    // scripts/qa/ walks the pages with the helpers of e2e/shared/.
+    prefixes: ["scripts/", "design/prototype/", "e2e/shared/", DESIGN_TOKENS, ...SAMPLE_SNAPSHOTS],
   },
   hooks: {
     exact: ["AGENTS.md", "CLAUDE.md"],

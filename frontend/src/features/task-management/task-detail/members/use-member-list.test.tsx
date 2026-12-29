@@ -4,7 +4,7 @@
  * ready, the tab's own failure, a lost permission, and a page past the last.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { createElement, type ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
@@ -35,7 +35,7 @@ function setup(url: string) {
   return renderHook(
     () => {
       const pages = useMemberListParams();
-      return { read: useMemberList(TASK_ID, pages), location: useLocation() };
+      return { pages, read: useMemberList(TASK_ID, pages), location: useLocation() };
     },
     { wrapper },
   );
@@ -109,5 +109,60 @@ describe("useMemberList", () => {
     await waitFor(() => {
       expect(result.current.location.search).toBe(`?task_id=${TASK_ID}&tab=member-management`);
     });
+  });
+
+  it.each([
+    ["", null],
+    ["&mm_sort=name.desc", "name.desc"],
+    ["&mm_sort=review_load.asc", "review_load.asc"],
+    ["&mm_sort=last_active.desc", "last_active.desc"],
+    ["&mm_sort=joined_at.asc", null],
+    ["&mm_sort=status.asc", null],
+  ])("sends the order of %j only when it is valid and not the default", async (query, sent) => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get(memberUrl("task-member-overview"), ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("sort"));
+        return HttpResponse.json(envelope(overviewData()));
+      }),
+    );
+    const { result } = setup(`${BASE}${query}`);
+
+    await waitFor(() => {
+      expect(result.current.read.status).toBe("ready");
+    });
+    expect(asked).toEqual([sent]);
+  });
+
+  it("keeps the old rows until the new order answers", async () => {
+    let answer: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get(memberUrl("task-member-overview"), async ({ request }) => {
+        const sorted = new URL(request.url).searchParams.has("sort");
+        if (sorted) await slow;
+        const name = sorted ? "新的" : "舊的";
+        return HttpResponse.json(envelope(overviewData([leaderRow({ name })])));
+      }),
+    );
+    const { result } = setup(BASE);
+    await waitFor(() => {
+      expect(result.current.read.status).toBe("ready");
+    });
+
+    act(() => {
+      result.current.pages.setSort({ column: "name", direction: "asc" });
+    });
+
+    const shown = () => result.current.read.overview?.members.items.map((row) => row.name);
+    expect(result.current.read).toMatchObject({ status: "ready", paging: true });
+    expect(shown()).toEqual(["舊的"]);
+    answer();
+    await waitFor(() => {
+      expect(shown()).toEqual(["新的"]);
+    });
+    expect(result.current.read.paging).toBe(false);
   });
 });

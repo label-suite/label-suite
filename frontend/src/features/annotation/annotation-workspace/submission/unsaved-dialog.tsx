@@ -28,10 +28,25 @@ function giveBack(before: Element | null): void {
   target?.focus();
 }
 
+/** Other words than the ones for answers nobody saved. */
+export interface UnsavedWords {
+  /** The question. */
+  title: string;
+  /**
+   * What is lost.
+   *
+   * @param n How many items there are, written out.
+   * @param list The named ones.
+   */
+  describe: (n: string, list: string) => string;
+}
+
 /** Props of {@link UnsavedDialog}. */
 export interface UnsavedDialogProps {
   /** What is not saved, in the order of his list; null while nothing is asked. */
   items: readonly UnsavedItem[] | null;
+  /** The words of who asks; an annotator's when they are left out. */
+  words?: UnsavedWords;
   /** 「取消」, Esc or a press beside it: the tab stays, and the focus goes back. */
   onKeep: () => void;
   /** 「放棄變更」: what is not saved goes, and the tab is closed. */
@@ -42,7 +57,7 @@ export interface UnsavedDialogProps {
  * 「放棄還沒儲存的標記？」 (annotation-submission ui-design §確認視窗): names the
  * items, because nothing else on the page tells which ones they are.
  */
-export function UnsavedDialog({ items, onKeep, onDiscard }: UnsavedDialogProps) {
+export function UnsavedDialog({ items, words, onKeep, onDiscard }: UnsavedDialogProps) {
   const { t } = useTranslation("annotationWorkspace");
   const keep = useRef<HTMLButtonElement>(null);
   const before = useRef<Element | null>(null);
@@ -52,8 +67,9 @@ export function UnsavedDialog({ items, onKeep, onDiscard }: UnsavedDialogProps) 
   if (items !== null) shown.current = items;
   const named = shown.current
     .slice(0, MOST_NAMED)
-    .map(({ position }) =>
-      t("unsaved.item", { position: position === null ? "?" : countText(position) }),
+    .map(
+      ({ position, name }) =>
+        name ?? t("unsaved.item", { position: position === null ? "?" : countText(position) }),
     )
     .join(t("unsaved.separator"));
   const count = shown.current.length;
@@ -81,12 +97,13 @@ export function UnsavedDialog({ items, onKeep, onDiscard }: UnsavedDialogProps) 
         }}
       >
         <DialogHeader>
-          <DialogTitle>{t("unsaved.title")}</DialogTitle>
+          <DialogTitle>{words?.title ?? t("unsaved.title")}</DialogTitle>
           <DialogDescription>
-            {t(count === 1 ? "unsaved.descriptionOne" : "unsaved.description", {
-              n: countText(count),
-              list,
-            })}
+            {words?.describe(countText(count), list) ??
+              t(count === 1 ? "unsaved.descriptionOne" : "unsaved.description", {
+                n: countText(count),
+                list,
+              })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

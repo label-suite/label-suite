@@ -52,6 +52,7 @@ import type {
   GetCurrentProfileAvatarParams,
   GetCurrentProfileHeaders,
   GetReviewGuidelineFileParams,
+  GetReviewItemParams,
   GetReviewWorkspaceParams,
   GetReviewWorkspaceUnitParams,
   GetTaskMemberOverviewParams,
@@ -69,6 +70,7 @@ import type {
   ListAnnotationItemsParams,
   ListAnnotationTasksParams,
   ListAnnotationWorkspaceItemsParams,
+  ListReviewUnitsParams,
   ListReviewWorkspaceUnitsParams,
   ListRoleMatrixChangesParams,
   ListTasksParams,
@@ -97,6 +99,8 @@ import type {
   RegistrationVerificationRequest,
   ReviewDraftRequest,
   ReviewDraftSavedDataResponse,
+  ReviewListItemDataResponse,
+  ReviewUnitPageDataResponse,
   ReviewWorkspaceDataResponse,
   ReviewWorkspaceUnitContentDataResponse,
   ReviewWorkspaceUnitDataPageResponse,
@@ -4963,7 +4967,9 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
  * has to fit the task's settings and the item. The same content again changes nothing and
  * returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
- * reported as not found.
+ * reported as not found. A different answer to an item whose review was sent is refused with
+ * ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+ * ``ANNOTATION_FINALIZED``.
  * @summary Update Annotation Draft
  */
 export const updateAnnotationDraft = (
@@ -5029,7 +5035,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * has to fit the task's settings and the item. The same content again changes nothing and
  * returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
- * reported as not found.
+ * reported as not found. A different answer to an item whose review was sent is refused with
+ * ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+ * ``ANNOTATION_FINALIZED``.
  * @summary Update Annotation Draft
  */
 export const useUpdateAnnotationDraft = <TError = ErrorType<ErrorResponse>,
@@ -5051,7 +5059,9 @@ export const useUpdateAnnotationDraft = <TError = ErrorType<ErrorResponse>,
  * submitted answer can be changed and submitted again, except by somebody who also reviews or
  * leads the task. The result names the caller's next item that is not submitted yet. An item
  * that is not the caller's own in this stage and a task that cannot be seen are both reported
- * as not found.
+ * as not found. A different answer to an item whose review was sent is refused with
+ * ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+ * ``ANNOTATION_FINALIZED``.
  * @summary Update Annotation Submission
  */
 export const updateAnnotationSubmission = (
@@ -5118,7 +5128,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * submitted answer can be changed and submitted again, except by somebody who also reviews or
  * leads the task. The result names the caller's next item that is not submitted yet. An item
  * that is not the caller's own in this stage and a task that cannot be seen are both reported
- * as not found.
+ * as not found. A different answer to an item whose review was sent is refused with
+ * ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+ * ``ANNOTATION_FINALIZED``.
  * @summary Update Annotation Submission
  */
 export const useUpdateAnnotationSubmission = <TError = ErrorType<ErrorResponse>,
@@ -5281,6 +5293,315 @@ export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getR
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetReviewGuidelineFileQueryOptions(taskId,actingRole,group,index,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return the answers of one item that were too large for a page of the list.
+ *
+ * It has the statistics of the item and the answers of the caller's own units of it. It is
+ * refused while the caller still has to submit an annotation of the item himself, whether he has
+ * a unit of it or not. An item without a unit of the caller, one of another stage and one that
+ * does not exist are all reported as not found.
+ * @summary Get Review Item
+ */
+export const getReviewItem = (
+    taskId: string,
+    actingRole: 'reviewer',
+    datasetItemId: string,
+    params: GetReviewItemParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewListItemDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-items/${datasetItemId}`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetReviewItemQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    datasetItemId: string,
+    params?: GetReviewItemParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-items/${datasetItemId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReviewItemQueryOptions = <TData = Awaited<ReturnType<typeof getReviewItem>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    datasetItemId: string,
+    params: GetReviewItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewItemQueryKey(taskId,actingRole,datasetItemId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewItem>>> = ({ signal }) => getReviewItem(taskId,actingRole,datasetItemId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && datasetItemId !== null && datasetItemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewItemQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewItem>>>
+export type GetReviewItemQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the answers of one item that were too large for a page of the list.
+ *
+ * It has the statistics of the item and the answers of the caller's own units of it. It is
+ * refused while the caller still has to submit an annotation of the item himself, whether he has
+ * a unit of it or not. An item without a unit of the caller, one of another stage and one that
+ * does not exist are all reported as not found.
+ * @summary Get Review Item
+ */
+export function useGetReviewItem<TData = Awaited<ReturnType<typeof getReviewItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    datasetItemId: string,
+    params: GetReviewItemParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewItem>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the answers of one item that were too large for a page of the list.
+ *
+ * It has the statistics of the item and the answers of the caller's own units of it. It is
+ * refused while the caller still has to submit an annotation of the item himself, whether he has
+ * a unit of it or not. An item without a unit of the caller, one of another stage and one that
+ * does not exist are all reported as not found.
+ * @summary Get Review Item
+ */
+export function useGetReviewItem<TData = Awaited<ReturnType<typeof getReviewItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    datasetItemId: string,
+    params: GetReviewItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewItem>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the answers of one item that were too large for a page of the list.
+ *
+ * It has the statistics of the item and the answers of the caller's own units of it. It is
+ * refused while the caller still has to submit an annotation of the item himself, whether he has
+ * a unit of it or not. An item without a unit of the caller, one of another stage and one that
+ * does not exist are all reported as not found.
+ * @summary Get Review Item
+ */
+export function useGetReviewItem<TData = Awaited<ReturnType<typeof getReviewItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    datasetItemId: string,
+    params: GetReviewItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the answers of one item that were too large for a page of the list.
+ *
+ * It has the statistics of the item and the answers of the caller's own units of it. It is
+ * refused while the caller still has to submit an annotation of the item himself, whether he has
+ * a unit of it or not. An item without a unit of the caller, one of another stage and one that
+ * does not exist are all reported as not found.
+ * @summary Get Review Item
+ */
+export function useGetReviewItem<TData = Awaited<ReturnType<typeof getReviewItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    datasetItemId: string,
+    params: GetReviewItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewItemQueryOptions(taskId,actingRole,datasetItemId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * List the caller's review units of one annotation stage, in the stage's list order.
+ *
+ * A unit is what one annotator submitted for one item; the units of an item stand together. They
+ * are the ones the left column of the review workspace has. The total counts those that match,
+ * and `unitCount` all of them. While the caller still has to submit an annotation of an item
+ * himself, its rows are there without anything that says what others answered: `review` is null.
+ * When the answers of an item are too large for a page, the row says so and they are asked for on
+ * their own. A task that cannot be seen is reported as not found.
+ * @summary List Review Units
+ */
+export const listReviewUnits = (
+    taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewUnitsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewUnitPageDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-units`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListReviewUnitsQueryKey = (taskId: string,
+    actingRole: 'reviewer',
+    params?: ListReviewUnitsParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-units`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListReviewUnitsQueryOptions = <TData = Awaited<ReturnType<typeof listReviewUnits>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewUnitsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewUnits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReviewUnitsQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReviewUnits>>> = ({ signal }) => listReviewUnits(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReviewUnits>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReviewUnitsQueryResult = NonNullable<Awaited<ReturnType<typeof listReviewUnits>>>
+export type ListReviewUnitsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the caller's review units of one annotation stage, in the stage's list order.
+ *
+ * A unit is what one annotator submitted for one item; the units of an item stand together. They
+ * are the ones the left column of the review workspace has. The total counts those that match,
+ * and `unitCount` all of them. While the caller still has to submit an annotation of an item
+ * himself, its rows are there without anything that says what others answered: `review` is null.
+ * When the answers of an item are too large for a page, the row says so and they are asked for on
+ * their own. A task that cannot be seen is reported as not found.
+ * @summary List Review Units
+ */
+export function useListReviewUnits<TData = Awaited<ReturnType<typeof listReviewUnits>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewUnitsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewUnits>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReviewUnits>>,
+          TError,
+          Awaited<ReturnType<typeof listReviewUnits>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's review units of one annotation stage, in the stage's list order.
+ *
+ * A unit is what one annotator submitted for one item; the units of an item stand together. They
+ * are the ones the left column of the review workspace has. The total counts those that match,
+ * and `unitCount` all of them. While the caller still has to submit an annotation of an item
+ * himself, its rows are there without anything that says what others answered: `review` is null.
+ * When the answers of an item are too large for a page, the row says so and they are asked for on
+ * their own. A task that cannot be seen is reported as not found.
+ * @summary List Review Units
+ */
+export function useListReviewUnits<TData = Awaited<ReturnType<typeof listReviewUnits>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewUnitsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewUnits>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReviewUnits>>,
+          TError,
+          Awaited<ReturnType<typeof listReviewUnits>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's review units of one annotation stage, in the stage's list order.
+ *
+ * A unit is what one annotator submitted for one item; the units of an item stand together. They
+ * are the ones the left column of the review workspace has. The total counts those that match,
+ * and `unitCount` all of them. While the caller still has to submit an annotation of an item
+ * himself, its rows are there without anything that says what others answered: `review` is null.
+ * When the answers of an item are too large for a page, the row says so and they are asked for on
+ * their own. A task that cannot be seen is reported as not found.
+ * @summary List Review Units
+ */
+export function useListReviewUnits<TData = Awaited<ReturnType<typeof listReviewUnits>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewUnitsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewUnits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's review units of one annotation stage, in the stage's list order.
+ *
+ * A unit is what one annotator submitted for one item; the units of an item stand together. They
+ * are the ones the left column of the review workspace has. The total counts those that match,
+ * and `unitCount` all of them. While the caller still has to submit an annotation of an item
+ * himself, its rows are there without anything that says what others answered: `review` is null.
+ * When the answers of an item are too large for a page, the row says so and they are asked for on
+ * their own. A task that cannot be seen is reported as not found.
+ * @summary List Review Units
+ */
+export function useListReviewUnits<TData = Awaited<ReturnType<typeof listReviewUnits>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'reviewer',
+    params: ListReviewUnitsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewUnits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReviewUnitsQueryOptions(taskId,actingRole,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -7439,9 +7760,10 @@ export const useCreateTaskMemberInvitationMail = <TError = ErrorType<ErrorRespon
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export const getTaskMemberOverview = (
@@ -7496,9 +7818,10 @@ export type GetTaskMemberOverviewQueryError = ErrorType<ErrorResponse>
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -7516,9 +7839,10 @@ export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTa
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -7536,9 +7860,10 @@ export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTa
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -7550,9 +7875,10 @@ export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTa
  * Return a task's member management tab in one read.
  *
  * Only callers who may manage the task's members get it. One page of the member list
- * (memberships and pending invitations, project leaders first, then by when they
- * joined), the review assignment counts, whether invitations can be sent, and the
- * search limits.
+ * (memberships and pending invitations, project leaders first, then in the order asked
+ * for, by default who joined first), the review assignment counts, whether invitations
+ * can be sent, and the search limits. An invitation is ordered by its Email; a row without
+ * a value in the chosen column comes last in both directions.
  * @summary Get Task Member Overview
  */
 export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(

@@ -8,12 +8,14 @@ What two connections do at the same time is in ``test_review_draft_race.py``.
 
 import json
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import func, select
+from sqlalchemy import Engine, event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import AnnotationHistoryEvent
@@ -148,6 +150,27 @@ async def test_the_order_of_the_settings_is_kept_whatever_was_sent(
     ]
 
 
+@contextmanager
+def _transactions(engine: Engine) -> Iterator[list[list[str]]]:
+    """Collect every statement the engine sends, by the transaction it belongs to."""
+    seen: list[list[str]] = [[]]
+
+    def record(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        seen[-1].append(" ".join(statement.split()))
+
+    def end(_conn: Any) -> None:
+        seen.append([])
+
+    listeners = (("before_cursor_execute", record), ("commit", end), ("rollback", end))
+    for name, listener in listeners:
+        event.listen(engine, name, listener)
+    try:
+        yield seen
+    finally:
+        for name, listener in listeners:
+            event.remove(engine, name, listener)
+
+
 # --- 每一種不能存的單位 -----------------------------------------------------------------
 
 
@@ -253,23 +276,22 @@ async def test_a_refusal_takes_no_lock_and_a_save_begins_with_it(
     await give_unit(account_db, foreign, floor.reviewers[1])
     engine = app.state.engine.sync_engine
 
-    with sent_statements(engine) as refused:
+    with _transactions(engine) as refused:
         await jia.save(foreign, revision=NONE)
-    with sent_statements(engine) as saved:
+    with _transactions(engine) as saved:
         await _saved(jia, mine, decision(ONE), revision=NONE)
 
     def writes(sent: list[str]) -> list[str]:
         return [" ".join(each.split()[:2]) for each in sent if each.startswith(("UPD", "INS"))]
 
-    assert writes(refused) == []
-    assert writes(saved) == ["UPDATE annotation_review_unit", "INSERT INTO"]
+    assert [writes(each) for each in refused] == [[]] * len(refused)
+    [writing] = [each for each in saved if writes(each)]
+    assert writes(writing) == ["UPDATE annotation_review_unit", "INSERT INTO"]
+    assert writing[0].startswith("UPDATE annotation_review_unit SET review_version=")
     # What was read before has to be asked again after the lock.
-    lock = next(at for at, each in enumerate(saved) if each.startswith("UPDATE"))
-    asked = "task_reviewer_roster_member"
-    assert [any(asked in each for each in part) for part in (saved[:lock], saved[lock:])] == [
-        True,
-        True,
-    ]
+    looks = [each for each in saved if any("task_reviewer_roster_member" in one for one in each)]
+    assert len(looks) == 2
+    assert looks[1] is writing
 
 
 # --- 修訂記號 ---------------------------------------------------------------------------

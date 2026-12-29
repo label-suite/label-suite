@@ -78,7 +78,7 @@ class TaskSamplingUpdate(RequestModel):
         revision: The ``revision`` last read.
         sampling_value: Records sampled per round; at least 1 and below the dataset's
             record count (a rule).
-        min_annotators: The fewest annotators per record; at least 2 (a rule).
+        min_annotators: The fewest annotators per record; at least 1 (a rule).
         isolation_enabled: Whether data isolation is on.
         confirm_isolation_off: Whether the caller confirmed turning isolation off; needed
             only for that change.

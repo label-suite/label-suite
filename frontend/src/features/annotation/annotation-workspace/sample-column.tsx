@@ -1,8 +1,7 @@
-import { useId } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { cn } from "@/lib/utils";
-
+import { ListColumn } from "./list-column";
 import { countText } from "./numbers";
 import {
   SampleColumnSkeleton,
@@ -11,7 +10,6 @@ import {
 } from "./sample-column-skeleton";
 import { SampleRow } from "./sample-row";
 import { useRowList } from "./use-row-list";
-import { WorkspaceLoadError } from "./workspace-load-error";
 import type { QueueRows, QueueState } from "./workspace-model";
 
 /** What the rows need besides their data. */
@@ -32,7 +30,9 @@ interface SampleRowsProps extends RowLinks {
 
 /** The rows: one stop of the Tab key, at the current one, and placeholders at an end being read. */
 function SampleRows({ queue, current, hrefOf, onPick }: SampleRowsProps) {
-  const list = useRowList(queue, current);
+  const { rows, reach } = queue;
+  const ids = useMemo(() => rows.map(({ datasetItemId }) => datasetItemId), [rows]);
+  const list = useRowList({ ids, reach }, current);
   const stop = queue.rows.some(({ datasetItemId }) => datasetItemId === current)
     ? current
     : queue.rows.at(0)?.datasetItemId;
@@ -50,7 +50,7 @@ function SampleRows({ queue, current, hrefOf, onPick }: SampleRowsProps) {
         {queue.rows.map((row) => (
           <li key={row.datasetItemId}>
             <SampleRow
-              ref={list.linkRef(row.datasetItemId)}
+              ref={list.rowRef(row.datasetItemId)}
               row={row}
               current={row.datasetItemId === current}
               tabStop={row.datasetItemId === stop}
@@ -82,50 +82,20 @@ export interface SampleColumnProps extends RowLinks {
  */
 export function SampleColumn({ queue, itemCount, className, ...links }: SampleColumnProps) {
   const { t } = useTranslation("annotationWorkspace");
-  const title = useId();
-
   return (
-    <nav
-      aria-labelledby={title}
-      data-testid="ws-sample-column"
-      className={cn(
-        "flex min-h-0 flex-col overflow-hidden border-r border-border bg-card",
-        className,
-      )}
-    >
-      <div
-        data-testid="ws-sample-header"
-        className="flex shrink-0 items-center justify-between gap-(--space-sm) border-b border-border p-(--space-md)"
-      >
-        <h2
-          id={title}
-          data-testid="ws-sample-title"
-          className="text-(length:--text-label) font-bold tracking-wide text-muted-foreground uppercase"
-        >
-          {t("samples.title")}
-        </h2>
-        {itemCount === null ? null : (
-          <span
-            data-testid="ws-sample-count"
-            className="text-(length:--text-label) text-muted-foreground"
-          >
-            {t(itemCount === 1 ? "samples.countOne" : "samples.count", {
+    <ListColumn
+      queue={queue}
+      count={
+        itemCount === null
+          ? null
+          : t(itemCount === 1 ? "samples.countOne" : "samples.count", {
               total: countText(itemCount),
-            })}
-          </span>
-        )}
-      </div>
-      {queue.kind === "loading" ? <SampleColumnSkeleton /> : null}
-      {queue.kind === "failed" ? (
-        <div className="p-(--space-md)">
-          <WorkspaceLoadError
-            title={t("samples.loadError")}
-            onRetry={queue.retry}
-            retrying={queue.retrying}
-          />
-        </div>
-      ) : null}
+            })
+      }
+      skeleton={<SampleColumnSkeleton />}
+      className={className}
+    >
       {queue.kind === "rows" ? <SampleRows queue={queue} {...links} /> : null}
-    </nav>
+    </ListColumn>
   );
 }

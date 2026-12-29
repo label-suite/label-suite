@@ -6,7 +6,13 @@
  */
 import { flushSync } from "react-dom";
 
-import { pruneUnsavedAnswers } from "@/features/annotation";
+import {
+  hasLosableReviews,
+  hasMarkedReviews,
+  hasUnsavedAnswers,
+  pruneUnsavedAnswers,
+  pruneUnsavedReviews,
+} from "@/features/annotation";
 import {
   clearWorkspaceTabs,
   dismissToast,
@@ -23,11 +29,20 @@ import {
 import { clearListFocus } from "@/lib/list-focus";
 import { hasUnsentContent } from "@/lib/unsent-content";
 
+/**
+ * Whether a tab is marked only for a reviewer's decisions the platform already
+ * has (spec 04-02 §決策草稿 第 6 條): they are not sent, but nothing of them is lost.
+ */
+function holdsOnlySavedReviews({ id }: WorkspaceTab): boolean {
+  return hasMarkedReviews(id) && !hasLosableReviews(id) && !hasUnsavedAnswers(id);
+}
+
 /** Whether `tabs`, New Task or a form on the page hold something the previous account had not sent. */
 function anyUnsent(tabs: readonly WorkspaceTab[]): boolean {
   // A creation on its way or done was sent, though New Task's tab is still marked.
   const sent = (tab: WorkspaceTab) => tab.display.kind === "taskNew" && isTaskNewSent();
-  return hasUnsentTaskNew() || hasUnsentContent() || tabs.some((tab) => tab.unsaved && !sent(tab));
+  const isLost = (tab: WorkspaceTab) => tab.unsaved && !sent(tab) && !holdsOnlySavedReviews(tab);
+  return hasUnsentTaskNew() || hasUnsentContent() || tabs.some(isLost);
 }
 
 /** Clears everything of the previous account; true when something unsent was among it. */
@@ -38,6 +53,7 @@ export function dropPreviousAccount(): boolean {
   clearWorkspaceTabs();
   pruneUnsavedWork([]);
   pruneUnsavedAnswers([]);
+  pruneUnsavedReviews([]);
   clearTaskNewDraft();
   clearListFocus();
   // An invitation link the previous account opened is not the new one's to use.

@@ -6,7 +6,7 @@ is known of a unit: whoever is refused for that must not learn whether there is 
 """
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,6 +39,18 @@ class LocatedUnit:
     viewer: ReviewViewer
     unit: ReviewUnitRow
     branch: ReviewBranch
+
+
+def _branch(viewer: ReviewViewer, unit: ReviewUnitRow | None, *, reviewed: bool) -> ReviewBranch:
+    return review_branch(
+        BranchFacts(
+            state=None if unit is None else unit.state,
+            on_roster=viewer.on_roster,
+            can_arbitrate=viewer.can_arbitrate,
+            reviewed=reviewed,
+            is_own=unit is not None and unit.reviewer_membership_id == viewer.membership_id,
+        )
+    )
 
 
 class ReviewViewerReader:
@@ -96,19 +108,27 @@ class ReviewViewerReader:
             RuntimeError: The unit is assigned and reviewed in a way that cannot be.
             Exception: Whatever the read raises, unchanged.
         """
-        reviewed = False
-        if unit is not None and unit.reviewed:
-            by = await reviewed_by(self._db, [unit.assignment_id])
-            reviewed = by.get(unit.assignment_id) == viewer.user_id
-        return review_branch(
-            BranchFacts(
-                state=None if unit is None else unit.state,
-                on_roster=viewer.on_roster,
-                can_arbitrate=viewer.can_arbitrate,
-                reviewed=reviewed,
-                is_own=unit is not None and unit.reviewer_membership_id == viewer.membership_id,
+        if unit is None:
+            return _branch(viewer, None, reviewed=False)
+        return (await self.branches(viewer, [unit]))[unit.assignment_id]
+
+    async def branches(
+        self, viewer: ReviewViewer, units: Sequence[ReviewUnitRow]
+    ) -> Mapping[uuid.UUID, ReviewBranch]:
+        """Return what the reviewer can do with each of some units, with one read at most.
+
+        Raises:
+            RuntimeError: A unit is assigned and reviewed in a way that cannot be.
+            Exception: Whatever the read raises, unchanged.
+        """
+        reviewed = [unit.assignment_id for unit in units if unit.reviewed]
+        by = await reviewed_by(self._db, reviewed) if reviewed else {}
+        return {
+            unit.assignment_id: _branch(
+                viewer, unit, reviewed=by.get(unit.assignment_id) == viewer.user_id
             )
-        )
+            for unit in units
+        }
 
     async def locate(
         self, row: AnnotationTaskRow, run_id: uuid.UUID, user_id: uuid.UUID, unit_id: uuid.UUID

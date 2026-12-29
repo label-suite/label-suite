@@ -2,24 +2,24 @@
 
 ``account_db`` is a session on the same migrated test database the ``client`` app
 uses (both are keyed on ``tmp_path``). PostgreSQL runs share one database, so the
-eight account tables and the avatar orphan scan cursor, which has no foreign key to
+account tables and the avatar orphan scan cursor, which has no foreign key to
 cascade from, are emptied before and after each test; emptying ``users`` lifts the
 Seeder protection triggers for that one delete. The task and dataset tables point at
 ``users`` with ``RESTRICT``, so they are emptied first in the same transaction; emptying the
 dataset tables lifts the triggers that protect sealed versions. ``matrix_db`` rewrites
-the role permission matrix to the registry's initial cells and version 1 before and after
-each test that writes it. ``reset_audit_schema`` empties the
-append-only ``audit_events`` the only way it can be emptied: by stepping its revision
-down and up again.
+the role permission matrix to the registry's initial cells and version 1 before each test
+that writes it, and to what the migrations make after it. ``reset_audit_schema`` brings any
+database to an empty head, the append-only ``audit_events`` included.
 """
 
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import cast
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import delete, exists, insert, inspect, select, update
+from sqlalchemy import delete, exists, func, insert, inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.audit import AuditEvent
@@ -34,6 +34,7 @@ from app.modules.account.models import (
     User,
 )
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
+from app.modules.account.models.deletion_requests import UserDeletionRequest
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
 from app.modules.dataset.models import (
     Dataset,
@@ -70,7 +71,7 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
-from tests.conftest import alembic_config, run_alembic
+from tests.conftest import alembic_config, migrate_to_head
 from tests.support.protected_tables import delete_rows, triggers_lifted
 
 ACCOUNT_MODELS = (
@@ -82,6 +83,7 @@ ACCOUNT_MODELS = (
     AccountRegistrationRequest,
     AccountRefreshToken,
     AccountSession,
+    UserDeletionRequest,
 )
 TASK_MODELS = (
     TaskExportRun,
@@ -113,15 +115,16 @@ TASK_MODELS = (
 )
 SEALED_MODELS = (DatasetItemPrivate, DatasetItem, DatasetImportBatch, DatasetVersion)
 """The tables whose triggers protect sealed versions, children first."""
+CLEARED_MODELS = (*TASK_MODELS, *SEALED_MODELS, Dataset, AuditEvent, *ACCOUNT_MODELS, User)
+"""Every table ``clear_accounts`` empties; the avatar candidates go with their account."""
 
 
 async def clear_accounts(engine: AsyncEngine) -> None:
-    """Delete every row of the task, dataset and eight account tables and the scan cursor.
+    """Delete every row of the task, dataset, audit and account tables.
 
     Everything goes in one transaction. The task tables are emptied first, then the dataset
     tables, because both restrict deleting accounts and a task restricts deleting the version
-    it is bound to. So does the audit record that sealing a dataset leaves behind, which every
-    task created through the API has.
+    it is bound to. So do the audit records, which name the account that acted.
     """
     async with engine.begin() as conn:
         await _delete_tasks_and_datasets(conn)
@@ -133,12 +136,20 @@ async def clear_accounts(engine: AsyncEngine) -> None:
 
 
 async def _delete_audit_events(conn: AsyncConnection) -> None:
-    """Delete the audit records, if the table is there and has any."""
+    """Delete the audit records, if the table is there, and number the next ones from 1.
+
+    SQLite starts again by itself in an empty table. PostgreSQL keeps counting, also after an
+    insert that was rolled back, so its sequence is set back every time.
+    """
     table = AuditEvent.__tablename__
-    present = await conn.run_sync(lambda sync: inspect(sync).has_table(table))
-    if present and await conn.scalar(select(exists(AuditEvent.id))):
+    if not await conn.run_sync(lambda sync: inspect(sync).has_table(table)):
+        return
+    if await conn.scalar(select(exists(AuditEvent.id))):
         async with triggers_lifted(conn, table):
             await conn.execute(delete(AuditEvent))
+    if conn.dialect.name == "postgresql":
+        sequence = func.pg_get_serial_sequence(table, "id")
+        await conn.execute(select(func.setval(sequence, 1, False)))
 
 
 async def _delete_tasks_and_datasets(conn: AsyncConnection) -> None:
@@ -176,22 +187,15 @@ the Seeder protection triggers above it, and no account table."""
 
 
 async def reset_audit_schema(engine: AsyncEngine) -> None:
-    """Leave ``engine`` at head with an empty ``audit_events`` and no account rows.
+    """Leave ``engine`` at head without an account, a task, a dataset or an audit record.
 
-    Audit rows cannot be deleted and restrict deleting the accounts they name, so on a
-    shared PostgreSQL database ``clear_accounts`` would fail once one exists. This steps
-    down to the revision below the audit log (dropping the table and its triggers), clears
-    the accounts while the table is gone, and upgrades to head again. It never goes down
-    to base. The first ``upgrade head`` only brings a new database to head, so the step
-    down has a revision to leave. Datasets go before the step down, because the dataset
-    revision refuses to be taken back while one exists.
+    The database may be new, at head with rows, or at an older revision with rows, as a
+    migration test leaves it. Nothing is stepped down: the rows are deleted, with the triggers
+    that refuse it lifted for that one transaction. The role permission matrix is
+    left alone; a test that changes it uses ``matrix_db``.
     """
-    await run_alembic(engine, "upgrade", "head")
-    async with engine.begin() as conn:
-        await _delete_tasks_and_datasets(conn)
-    await run_alembic(engine, "downgrade", AUDIT_PRIOR_REVISION)
+    await migrate_to_head(engine)
     await clear_accounts(engine)
-    await run_alembic(engine, "upgrade", "head")
 
 
 @pytest.fixture
@@ -230,17 +234,20 @@ def _reviewer_dataset_cells() -> tuple[tuple[str, str], ...]:
     return cast(tuple[tuple[str, str], ...], script.module.REVIEWER_DATASET_CELLS)
 
 
-async def reset_matrix(engine: AsyncEngine) -> None:
-    """Rewrite the two matrix tables to the registry's 62 initial cells and version 1.
+MIGRATED_MATRIX_VERSION = 2
+"""The matrix version of a database migrated to head: the reviewer data fix raised it once."""
+
+
+async def reset_matrix(engine: AsyncEngine, *, version: int = 1) -> None:
+    """Rewrite the two matrix tables to the registry's 62 initial cells and ``version``.
 
     Deletes every row of both tables, inserts the admin-group migration's literal seed
     again and then turns off the cells the reviewer data-fix revision lists, so no
     migration runs and any later revision's tables and rows are left as they are
-    (authz-steps-3-4 design D9). The version stays at 1 on purpose: the reset only
-    restores the registry's initial cells, and 1 is the shared fixture baseline, even
-    though a database migrated to head holds version 2 because the data fix bumped it.
-    That version 2 is checked by the tests that rebuild the matrix with the migrations
-    (sidebar-task-role-disable design D2).
+    (authz-steps-3-4 design D9). The version is 1 unless given, the baseline of the tests that
+    change the matrix, even though a database migrated to head holds
+    ``MIGRATED_MATRIX_VERSION`` (sidebar-task-role-disable design D2). ``changed_matrix``
+    puts that one back for the next test.
     """
     now = datetime.now(UTC)
     m = AdminRolePermission
@@ -259,20 +266,27 @@ async def reset_matrix(engine: AsyncEngine) -> None:
                 .values(allowed=False)
             )
         await conn.execute(
-            insert(AdminRolePermissionVersion), [{"id": 1, "version": 1, "updated_at": now}]
+            insert(AdminRolePermissionVersion), [{"id": 1, "version": version, "updated_at": now}]
         )
+
+
+@asynccontextmanager
+async def changed_matrix(engine: AsyncEngine) -> AsyncIterator[None]:
+    """Give the block the initial matrix at version 1, then leave the one the migrations make."""
+    await reset_matrix(engine)
+    try:
+        yield
+    finally:
+        await reset_matrix(engine, version=MIGRATED_MATRIX_VERSION)
 
 
 @pytest.fixture
 async def matrix_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """Yield the migrated test engine with the initial matrix, and restore it afterwards.
+    """Yield the migrated test engine with the initial matrix at version 1.
 
     Every test that updates, deletes or inserts matrix rows uses this fixture, so a
     PostgreSQL run that shares one database never carries a changed matrix into the
-    next test.
+    next test, which finds the matrix and the version the migrations make.
     """
-    await reset_matrix(migrated_engine)
-    try:
+    async with changed_matrix(migrated_engine):
         yield migrated_engine
-    finally:
-        await reset_matrix(migrated_engine)

@@ -8,9 +8,11 @@ import type {
   AnnotationWorkspaceOutputTypeData,
   GuidelineFileData,
 } from "@/api/generated/label-suite.schemas";
+import type { ApiFetchOptions } from "@/api/mutator";
 import type { AnnotationRunType } from "@/lib/annotation-address";
 
 import type { ItemReading, WorkspaceScope } from "./annotation-workspace-cache";
+import type { GuidelineFile } from "./guideline-files-context";
 
 /** A part that could not be read. */
 export interface PartFailed {
@@ -39,6 +41,11 @@ export type QuestionState =
       itemNames: readonly string[];
       /** Its own read has answered; false for one read ahead or kept from before. */
       confirmed: boolean;
+      /**
+       * It is submitted and was not read since he came to it: a review may have
+       * locked it meanwhile, so it can be looked at and not changed.
+       */
+      isHeld: boolean;
     };
 
 /** Which end of the left column. */
@@ -68,6 +75,22 @@ export interface Rechecked {
   guidelineId: string | null;
 }
 
+/** Where a role reads its files. */
+export interface GuidelineSource {
+  /** Tells a file from every other one of the same version. */
+  placeOf: (file: GuidelineFile) => number | string;
+  /** The address of a file, without the server and the query. */
+  pathOf: (taskId: string, file: GuidelineFile) => string;
+  /** Asks for a file of a version. */
+  read: (
+    { taskId, runType }: WorkspaceScope,
+    file: GuidelineFile,
+    guidelineId: string,
+    options: ApiFetchOptions,
+    signal: AbortSignal,
+  ) => Promise<Blob>;
+}
+
 /** The version of the instructions the workspace is open with, and what its files need. */
 export interface OpenGuidelines {
   /** What the files are read for. */
@@ -80,6 +103,8 @@ export interface OpenGuidelines {
   files: readonly GuidelineFileData[];
   /** He has to confirm that he read this version before he starts. */
   isConfirmationRequired: boolean;
+  /** Where the files are read; an annotator's own place when it is left out. */
+  source?: GuidelineSource;
   /** Reads the frame again, once for all who ask. */
   recheck: () => Promise<Rechecked>;
   /** The platform has closed the annotator's cell: nothing of the task is shown any more. */

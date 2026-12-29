@@ -107,6 +107,7 @@
     finalized_excluded: ['reviewer'],
     finalized_custom: ['reviewer'],
     vote_during_edit: ['reviewer'],
+    rejoined: ['reviewer'],
     lead_time_unknown: ['reviewer'],
     draft_not_saved: ['reviewer'],
     draft_newer: ['reviewer'],
@@ -162,6 +163,21 @@
         decisions: { entity_recognition: 'modify', relation_identification: relationDecision },
         reasons: { entity_recognition: '第二個實體的類型標錯，第三個不是實體。', relation_identification: '' },
       });
+  }
+
+  function submitOpenAnswer(profile, context, sampleId, answer) {
+    window.LabelSuiteAnnotationWorkspaceData.markSampleSubmitted(
+      profile.id, 'annotator', context.runType, sampleId, answer, '', context.identity);
+    pause();
+  }
+
+  /* 審核員送出開著的這一筆：正式標記全部通過就定稿，試標是審核中。 */
+  function reviewOpenAnswer(profile, context, sampleId, answer) {
+    var decisions = {};
+    profile.outputs.forEach(function (output) { decisions[output.type] = 'approve'; });
+    window.LabelSuiteAnnotationWorkspaceData.markSampleSubmitted(
+      profile.id, 'reviewer', context.runType, sampleId, Object.assign({}, answer, { decisions: decisions }), '',
+      { annotatorId: context.identity.annotatorId, reviewerId: 'reviewer_li' });
   }
 
   function submitReviewedUnit(profile, context, sampleId, reviewerId, answer, review) {
@@ -415,6 +431,33 @@
       }, '', context.identity);
     },
 
+    /* 開著的這一筆已經送出，而這一回合已經結束。 */
+    round_closed: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        profile.roundClosed = true;
+        return true;
+      };
+    },
+
+    /* 開著的這一筆已經送出，審核員也送出審核了：打開就是鎖住的樣子，任何一種任務都可以看。 */
+    locked: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        reviewOpenAnswer(profile, context, sampleId, answer);
+        return true;
+      };
+    },
+
+    /* 同上，但是打開之後審核員才送出：改一下再按「送出標記」，或切到別的頁籤再回來，才知道被鎖住。 */
+    locked_while_open: function (profile, context) {
+      profile.afterLoad = function (sampleId, answer) {
+        submitOpenAnswer(profile, context, sampleId, answer);
+        window.setTimeout(function () { reviewOpenAnswer(profile, context, sampleId, answer); }, 0);
+        return true;
+      };
+    },
+
     /* 開著這一筆的時候，另一個分頁又存了一次。 */
     version_conflict: function (profile, context) {
       profile.afterLoad = function (sampleId) {
@@ -495,6 +538,12 @@
         /* 等畫面進到編輯之後才投票。 */
         setTimeout(function () { voteOnUnit(profile, context, unit, function () { return { choice: 'reject' }; }); }, 500);
       }, true);
+    },
+
+    /* 被移出名冊又重新加入的審核員：他審過的單位不再歸他。 */
+    rejoined: function (profile, context) {
+      profile.rejoinedReviewer = true;
+      seedReviewedUnit(profile, context, context.identity.reviewerId, 'approve');
     },
 
     /* 標記員的登入狀態因為閒置而失效：有起算時間，算不出耗時。 */

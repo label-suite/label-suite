@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -33,6 +33,8 @@ export type WorkspaceTrail =
 
 /** Props of {@link WorkspaceBreadcrumb}. */
 export interface WorkspaceBreadcrumbProps {
+  /** The first level; 「標記作業」 when it is left out. */
+  root?: string;
   /** What stands behind the first level. */
   trail: WorkspaceTrail;
   /** The bar, for the page that puts the columns under it. */
@@ -41,14 +43,42 @@ export interface WorkspaceBreadcrumbProps {
   className?: string;
 }
 
+/** Whether there is more of the trail than fits; the name of an annotator can be longer than a phone. */
+function useIsLonger(trail: RefObject<HTMLElement | null>, place: string | null): boolean {
+  const [isLonger, setIsLonger] = useState(false);
+  useLayoutEffect(() => {
+    const element = trail.current;
+    if (element === null) return;
+    const measure = () => {
+      setIsLonger(element.scrollWidth > element.clientWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [trail, place]);
+  return isLonger;
+}
+
 /**
  * The bar at the top of the workspace (annotation-workspace-open ui-design
- * §麵包屑). The place is always whole: when there is no room, only the task's
- * name is cut, and its hover title has all of it.
+ * §麵包屑). The place is always whole: when there is no room, the task's name
+ * is cut, and its hover title has all of it. A place that is longer than the
+ * bar itself is scrolled to, and never widens the page
+ * (annotation-review-unit ui-design §版面與控制項對照).
  */
-export function WorkspaceBreadcrumb({ trail, ref, className }: WorkspaceBreadcrumbProps) {
+export function WorkspaceBreadcrumb({
+  root: given,
+  trail,
+  ref,
+  className,
+}: WorkspaceBreadcrumbProps) {
   const { t } = useTranslation("common");
-  const root = t("annotation.breadcrumb.annotator");
+  const root = given ?? t("annotation.breadcrumb.annotator");
+  const nav = useRef<HTMLElement>(null);
+  const isLonger = useIsLonger(nav, trail.kind === "task" ? trail.place : null);
 
   return (
     <div
@@ -56,7 +86,14 @@ export function WorkspaceBreadcrumb({ trail, ref, className }: WorkspaceBreadcru
       data-testid="ws-crumb-bar"
       className={cn("border-b border-border bg-card px-(--space-md) py-2.5", className)}
     >
-      <Breadcrumb aria-label={t("annotation.breadcrumb.label")} data-testid="entry-breadcrumb">
+      <Breadcrumb
+        ref={nav}
+        aria-label={t("annotation.breadcrumb.label")}
+        data-testid="entry-breadcrumb"
+        tabIndex={isLonger ? 0 : undefined}
+        // The room around it is for the focus rings, which a box that scrolls cuts off.
+        className="-m-1 overflow-x-auto p-1 [scrollbar-width:none] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+      >
         <BreadcrumbList>
           <BreadcrumbItem>
             {trail.kind === "none" ? (
@@ -70,7 +107,7 @@ export function WorkspaceBreadcrumb({ trail, ref, className }: WorkspaceBreadcru
           {trail.kind === "none" ? null : (
             <>
               <BreadcrumbSeparator>›</BreadcrumbSeparator>
-              <BreadcrumbItem className="min-w-0 shrink">
+              <BreadcrumbItem className="min-w-12 shrink">
                 {trail.kind === "loading" ? (
                   <Skeleton className="h-4 w-40" />
                 ) : (

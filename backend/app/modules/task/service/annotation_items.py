@@ -6,14 +6,12 @@ order that depended on the data could tell the test set (Hard Rule 6). How an it
 summed up is decided for the whole dataset by ``ItemTextReader``. What was done with it last comes
 from ``HistoryReader``, which decides what the caller may know: for an annotator only what they
 did themselves. A search goes through ``ItemSearch``, and what is shown of a match is the same.
-A reviewer's page is empty until #776 lists review units.
+A reviewer's page is always empty here: he has a list of his own (``service/review_list.py``).
 """
 
-import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Annotated
-from zoneinfo import ZoneInfo
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +31,7 @@ from app.modules.task.repository import (
 )
 from app.modules.task.repository.search_texts import SearchTextRepository
 from app.modules.task.schemas import AnnotationItemData, AnnotationItemStatus
+from app.modules.task.search_rules import Search
 from app.modules.task.service.annotation_tasks import (
     STATE_OF,
     STATUS_OF,
@@ -41,19 +40,11 @@ from app.modules.task.service.annotation_tasks import (
 )
 from app.modules.task.service.annotator_work import AnnotatorWorkReader, ShareKey
 from app.modules.task.service.history_reader import HistoryReader
-from app.modules.task.service.item_search import ItemSearch, Wanted, report_missing
+from app.modules.task.service.item_search import ItemSearch, Wanted, shows_ids
 from app.modules.task.service.item_texts import ItemTextReader, ListText
 from app.modules.task.work_states import RunType
 
-__all__ = ["AnnotationItemService", "ItemQuery", "Search", "get_annotation_item_service"]
-
-
-@dataclass(frozen=True, slots=True)
-class Search:
-    """What somebody typed, from ``needle_of``, and the time zone of their device."""
-
-    needle: str = field(repr=False)
-    zone: ZoneInfo
+__all__ = ["AnnotationItemService", "ItemQuery", "get_annotation_item_service"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,7 +118,9 @@ class AnnotationItemService:
                 frozen_settings(row),
                 [RunItem(each.item_id, each.position) for each in rows],
                 locale,
-                named=await self._named(row.config_version_id, rows),
+                named=await shows_ids(
+                    self._prepared, row.config_version_id, [each.assignment_id for each in rows]
+                ),
             )
             viewer = await self._history.viewer(row.task_id, grant.principal.user_id, "annotator")
             if viewer is None:
@@ -135,20 +128,6 @@ class AnnotationItemService:
             done = await self._history.activity(viewer, [each.assignment_id for each in rows])
         items = [_item(each, texts[each.item_id], done.get(each.assignment_id)) for each in rows]
         return _page(items, total, limit, offset)
-
-    async def _named(self, config_version_id: uuid.UUID, rows: Sequence[ShareItemRow]) -> bool:
-        """Return whether the page shows its items by their ``id``, all of them or none.
-
-        Items that were not prepared show their place, as if the ``id`` could not be used: the
-        list goes on working, and the log says what to do. Looking at the whole dataset version
-        instead would make the time of this request tell about what others hold (Hard Rule 6).
-        """
-        slots = [each.assignment_id for each in rows]
-        named = (await self._prepared.named_by_id(config_version_id, slots)).values()
-        missing = sum(each is None for each in named)
-        if missing:
-            report_missing(config_version_id, missing)
-        return all(named)
 
     async def _matches(
         self,

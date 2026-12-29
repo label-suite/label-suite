@@ -31,6 +31,7 @@ from app.modules.account.models import (
     User,
 )
 from tests.conftest import run_alembic
+from tests.integration.conftest import reset_audit_schema
 
 pytestmark = pytest.mark.integration
 
@@ -102,13 +103,11 @@ EXPECTED_NAMES: dict[str, dict[str, set[str]]] = {
 @pytest.fixture
 async def account_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
     """Yield the test database at an empty head and leave it at an empty head."""
-    await run_alembic(db_engine, "downgrade", "base")
-    await run_alembic(db_engine, "upgrade", "head")
+    await reset_audit_schema(db_engine)
     try:
         yield db_engine
     finally:
-        await run_alembic(db_engine, "downgrade", "base")
-        await run_alembic(db_engine, "upgrade", "head")
+        await reset_audit_schema(db_engine)
 
 
 def _names(connection: Connection) -> dict[str, dict[str, set[str]]]:

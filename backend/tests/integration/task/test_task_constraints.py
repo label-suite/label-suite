@@ -32,8 +32,7 @@ from app.modules.task.models import (
     TaskGuidelineVersion,
     TaskMembership,
 )
-from tests.conftest import run_alembic
-from tests.integration.conftest import clear_accounts
+from tests.integration.conftest import reset_audit_schema
 
 pytestmark = pytest.mark.integration
 
@@ -43,19 +42,12 @@ DIGEST = "0" * 64
 
 @pytest.fixture
 async def task_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """Yield the test database at an empty head and leave it at an empty head.
-
-    The rows are deleted before the closing ``downgrade base``: the task-creation revision
-    steps down only while ``task`` is empty.
-    """
-    await run_alembic(db_engine, "downgrade", "base")
-    await run_alembic(db_engine, "upgrade", "head")
+    """Yield the test database at an empty head and leave it at an empty head."""
+    await reset_audit_schema(db_engine)
     try:
         yield db_engine
     finally:
-        await clear_accounts(db_engine)
-        await run_alembic(db_engine, "downgrade", "base")
-        await run_alembic(db_engine, "upgrade", "head")
+        await reset_audit_schema(db_engine)
 
 
 def _user() -> dict[str, Any]:

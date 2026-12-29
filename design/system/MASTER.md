@@ -82,7 +82,7 @@
 | [password-eye-toggle.md](components/password-eye-toggle.md) | `components/password-input.tsx` | 無 |
 | [progress-bar.md](components/progress-bar.md) | `components/ui/progress.tsx` | `#progress` |
 | [proto-toggle-bar.md](components/proto-toggle-bar.md) | 未實作 | 無 |
-| [review-status-track.md](components/review-status-track.md) | 未實作 | 無 |
+| [review-status-track.md](components/review-status-track.md) | `features/annotation/annotation-workspace/review/review-status-track.tsx` | 無 |
 | [sheet.md](components/sheet.md) | `components/ui/sheet.tsx` | `#sheet` |
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
 | [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |
@@ -107,9 +107,9 @@
 | [Toggle Switch](components/toggle-switch.md) | §Toggle Switch | 2 | 2 | 0 | 0 | ✅ b1 完成 |
 | [Badge](components/badge.md) | §Semantic State Colors ＋ §Status Badges | 1 | 5 | 1 | 2 | ✅ b1 完成 |
 | [Status Pill](components/status-pill.md) | §Status Pill | 1 | 0 | 1 | 0 | ✅ b1 完成 |
-| [Alert Banner](components/alert-banner.md) | §Error / Alert Banner | 3 | 2 | 0 | 0 | ✅ b1 完成 |
+| [Alert Banner](components/alert-banner.md) | §Error / Alert Banner | 3 | 3 | 0 | 0 | ✅ b1 完成 |
 | [Toast](components/toast.md) | §Toast | 2 | 5 | 1 | 1 | ✅ b1 完成 |
-| [Skeleton](components/skeleton.md) | §Skeleton | 2 | 2 | 0 | 0 | ✅ b1 完成 |
+| [Skeleton](components/skeleton.md) | §Skeleton | 2 | 3 | 0 | 0 | ✅ b1 完成 |
 | [Chip](components/chip.md) | §Chip | 1 | 2 | 0 | 1 | ✅ b1 完成 |
 | [Pagination](components/pagination.md) | §Pagination | 1 | 3 | 1 | 1 | ✅ b1 完成 |
 | [Breadcrumb](components/breadcrumb.md) | §Breadcrumb | 1 | 1 | 2 | 1 | ✅ b1 完成 |
@@ -217,8 +217,8 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 ### b3 接手時要先讀的
 
 1. G-01、G-03、G-28、G-33、G-34 已有裁定，不要重開；G-37～G-45 的待決問題等維護者。
-2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:911`、`:3788`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2445`、`:2515`，`annotation-list.html:2248`）。
-3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4850`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
+2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:917`、`:3856`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2493`、`:2566`，`annotation-list.html:2356`）。
+3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4922`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
 4. **別批的使用關係要保留**（鐵律 5）。
 
 ### b3 的成果
@@ -272,6 +272,14 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 - **需複核的既有裁定：無**。G-63（2026-11-26 裁定以規格為準）同樣適用 `#sim-google-no-account`，結論不變。
 - **沒有做的**：規格側自 `b16b294` 以來還有「規格新增、prototype 沒有跟著改」的改動（#551、#619、#623、#196、#719、#614，見 `handoff/coverage.md` §九 第十四次）。維護者 2026-11-30 裁定留作待辦：不在這一輪逐條核對，改在各功能的 Ready gate 對照規格與 prototype 時處理。
 
+### 1105 的部分重驗（prototype tree `7188690a80fa`）
+
+交付包落後的量太大，這一輪只補原型與產品逐頁比對第一批用到的部分；`handoff/manifest.json` 仍釘在 `a5804ff`，沒有改。受影響的視圖與還沒做的批次見 `handoff/coverage.md` §九「第二十次（未完成）」。
+
+- **畫面規格**：[`task-management/task-list`](pages/task-management-task-list.md) 補上交付包早已收錄、畫面檔沒有列的 5 個視圖；[`task-management/task-new`](pages/task-management-task-new.md) 核對後不變；#1491 只改標記的兩頁，不影響這兩頁。新增任務自己的 HTML、CSS 與 `task-config.engine.js` 從 `a5804ff` 起沒有改過，只有 IAA 指標的名稱（`task-config.data.js`）變了，這一頁不顯示它。
+- **元件規格**：[Date Range Picker](components/date-range-picker.md) 補選取中的預覽與它的 ARIA；[Skeleton](components/skeleton.md)、[Alert Banner](components/alert-banner.md) 追加任務列表；[List Toolbar](components/list-toolbar.md) 的前端現況改成已套用的頁面。
+- **差異**：沒有新增或改動。
+
 ### 全站覆蓋複查
 
 依 [`screen-inventory.md`](screen-inventory.md) 的雙向一致性：
@@ -291,6 +299,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
+| 14 | 2026-12-28 | #1105：部分重驗任務列表與新增任務；Date Range Picker 補選取中的預覽；Skeleton、Alert Banner 追加任務列表；交付包沒有重新釘版本。 |
 | 13 | 2026-12-08 | #978：治理的 token 列加上改 token 的 PR 要跑 `compare-prototype-styles.mjs` 並附差異清單。 |
 | 12 | 2026-12-08 | #967：token 正本搬到 `design/system/tokens/`，`design/prototype/assets/` 留入口檔；行號引用改指正本或入口檔；「怎麼查」的 token 列豁免 `tokens/`；治理的 token 列改寫（視同改畫面、基準檔同 PR 更新、手動重跑交付包）。 |
 | 11 | 2026-12-07 | #970：元件一覽加「規格與實作對照」表（規格檔、React 檔案、展示頁錨點，由 `check-component-reuse.mjs` 核對）；元件數改為 38；新增「治理」一節。 |

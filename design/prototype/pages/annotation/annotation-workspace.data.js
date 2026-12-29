@@ -1827,6 +1827,22 @@
    * computation. free_text has no numeric stats: returns null, and no
    * countable answer returns '', so each caller renders its own localized
    * placeholder. `lang` only picks the wording of the dimension stats. */
+  /* 每個標籤被標了幾次，次數多的在前；評分與自由文字沒有標籤，回傳 null。 */
+  function countReviewLabels(outKey, rows) {
+    if (['single_label', 'multi_label', 'sequence_tagging', 'entity_recognition', 'relation_identification']
+      .indexOf(outKey) === -1) return null;
+    var items = [];
+    var byName = {};
+    rows.forEach(function (row) {
+      if (row.bypass) return;
+      countKeysForRow(outKey, row.answer).forEach(function (name) {
+        if (!byName[name]) items.push(byName[name] = { name: name, count: 0 });
+        byName[name].count += 1;
+      });
+    });
+    return items.sort(function (a, b) { return b.count - a.count; });
+  }
+
   function computeReviewStats(outKey, rows, lang) {
     var effectiveRows = rows.filter(function (row) { return !row.bypass; });
     switch (outKey) {
@@ -1835,16 +1851,9 @@
       case 'sequence_tagging':
       case 'entity_recognition':
       case 'relation_identification': {
-        var counts = {};
-        var order = [];
-        effectiveRows.forEach(function (row) {
-          countKeysForRow(outKey, row.answer).forEach(function (key) {
-            if (!(key in counts)) { counts[key] = 0; order.push(key); }
-            counts[key] += 1;
-          });
-        });
-        order.sort(function (a, b) { return counts[b] - counts[a]; });
-        return order.map(function (key) { return key + '×' + counts[key]; }).join(' · ');
+        return countReviewLabels(outKey, rows).map(function (item) {
+          return item.name + '×' + item.count;
+        }).join(' · ');
       }
       case 'single_dim':
         return dimensionStatsLine('', effectiveRows.map(function (row) { return row.answer; }), lang);
@@ -4359,6 +4368,7 @@
     getReviewerMockRows: getReviewerMockRows,
     getReviewUnitRows: getReviewUnitRows,
     computeReviewStats: computeReviewStats,
+    countReviewLabels: countReviewLabels,
     dimDeviationClass: dimDeviationClass,
     meanStd: meanStd,
     convertSubmissionAnswer: convertSubmissionAnswer,

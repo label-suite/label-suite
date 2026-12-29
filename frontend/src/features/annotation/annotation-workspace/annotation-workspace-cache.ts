@@ -79,6 +79,11 @@ export function itemKey(scope: WorkspaceScope, datasetItemId: string) {
   return [...scopeKey(scope), "item", datasetItemId] as const;
 }
 
+/** The key of one review unit's content, read while it is the unit in the address. */
+export function unitKey(scope: WorkspaceScope, unitId: string) {
+  return [...scopeKey(scope), "unit", unitId] as const;
+}
+
 /**
  * The key of an item read before the reader gets there. It is only ever drawn
  * first: the item is read again under its own key, so what was read ahead is
@@ -94,10 +99,14 @@ export function aheadKey(scope: WorkspaceScope, datasetItemId: string) {
  *
  * @param scope The task, the role and the stage.
  * @param guidelineId The version the file was opened from.
- * @param index Its place among the files.
+ * @param place Its place among the files; with its group where there are two.
  */
-export function guidelineFileKey(scope: WorkspaceScope, guidelineId: string, index: number) {
-  return [...scopeKey(scope), "file", guidelineId, index] as const;
+export function guidelineFileKey(
+  scope: WorkspaceScope,
+  guidelineId: string,
+  place: number | string,
+) {
+  return [...scopeKey(scope), "file", guidelineId, place] as const;
 }
 
 /** Drops the files of every other version that nothing shows any more. */
@@ -240,6 +249,16 @@ export interface ItemReading extends Pick<
 > {
   /** When the platform's answer came, as `performance.now()` gives it. */
   receivedAt: number;
+}
+
+/** What was read of an item last; `reading` itself when the item is not kept any more. */
+export function newestReading(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  reading: ItemReading,
+): ItemReading {
+  const key = itemKey(scope, reading.data.datasetItemId);
+  return client.getQueryData<ItemReading>(key) ?? reading;
 }
 
 /** What a write changed, for the reads that show it. */

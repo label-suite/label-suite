@@ -63,7 +63,10 @@
       "excluded": "已排除",
       "rejected": "審核退回"
     },
+    "ownAnnotationFirst": "先送出自己的標記，才能審核這一筆",
     "reviewDecisions": {
+      "accepted": "通過",
+      "modified": "修正",
       "bypassed": "無法裁決"
     }
   }

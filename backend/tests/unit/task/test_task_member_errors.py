@@ -97,7 +97,7 @@ CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
 
 RULE_MESSAGES: list[tuple[str, str]] = [
     ("unknown_attachment", "Is not an attachment of the current guideline"),
-    ("below_minimum", "Must be at least 2"),
+    ("below_minimum", "Must be at least 1"),
     ("required", "At least one reviewer is required"),
     ("not_assignable", "Is not an active reviewer of this task"),
     ("no_plain_reviewer", "At least one reviewer must not be an arbiter"),

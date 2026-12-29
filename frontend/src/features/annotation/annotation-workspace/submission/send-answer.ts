@@ -19,6 +19,7 @@ import {
   type WorkspaceScope,
 } from "../annotation-workspace-cache";
 import { readItem } from "../workspace-reads";
+import type { ReviewLock } from "./answer-lock";
 import type { AnswerError, AnswerErrorCode } from "./check-sent-answer";
 import type { StoredOutput, StoredStatus } from "./stored-answer";
 import {
@@ -56,6 +57,8 @@ export type WriteResult =
       next: string | null;
     }
   | { kind: WriteRefusal }
+  /** A review was sent meanwhile, so the submitted answer stays as it is. */
+  | { kind: "locked"; lock: ReviewLock }
   | {
       /** The answer does not match the settings or the item; the browser had not seen it. */
       kind: "invalid";
@@ -92,6 +95,11 @@ const REFUSALS: Readonly<Record<string, WriteRefusal>> = {
   ANNOTATION_SUBMISSION_FINAL: "final",
 };
 
+const LOCKS: Readonly<Record<string, ReviewLock>> = {
+  ANNOTATION_FINALIZED: "finalized",
+  ANNOTATION_IN_REVIEW: "in_review",
+};
+
 function isTooLarge(error: unknown): boolean {
   return isApiError(error) && error.status === 413;
 }
@@ -112,6 +120,8 @@ export function resultOf(error: unknown): WriteResult {
       }));
       return { kind: "invalid", errors };
     }
+    const lock = LOCKS[error.code ?? ""];
+    if (lock !== undefined) return { kind: "locked", lock };
     const refusal = REFUSALS[error.code ?? ""];
     if (refusal !== undefined) return { kind: refusal };
   }

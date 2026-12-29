@@ -74,6 +74,8 @@ export type AnnotationListScreen =
       area: ListArea;
       /** 「快速審核」 found nothing to review, and the address says so. */
       noActionable: boolean;
+      /** He was sent back from a unit of an item he has to annotate first, and the address says so. */
+      isOwnFirst: boolean;
     };
 
 /** Everything the page and its view draw from. */
@@ -295,6 +297,7 @@ function foldAnnotationList({
       address: task,
       area,
       noActionable: task.role === "reviewer" && task.notice === "no_actionable_review",
+      isOwnFirst: task.role === "reviewer" && task.notice === "own_annotation_first",
     },
     settled: area.kind !== "skeleton" && !reading,
     actingRole: task.role,

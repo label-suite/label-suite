@@ -138,6 +138,9 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["e2e", "docs/product/example-data/nli.json", "docs/product/README.md"],
     // The e2e job runs the script that compares the parts with the full list.
     ["e2e", "scripts/check-e2e-parts.mjs", "scripts/tests/check-e2e-parts.test.mjs"],
+    ["e2e", "scripts/e2e-test-parts.mjs", "scripts/tests/e2e-test-parts.test.mjs"],
+    // e2e-test-parts.mjs uses its split.
+    ["e2e", "scripts/backend-test-parts.mjs", "scripts/tests/backend-test-parts.test.mjs"],
     // scripts-tests runs the transform's unit test, which reads the snapshots and the catalogs.
     ["scripts", "docs/product/example-data/nli.json", "docs/product/README.md"],
     ["scripts", "docs/product/task-configs/nli.json", "docs/product/story-map.mdx"],

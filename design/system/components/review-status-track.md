@@ -2,7 +2,7 @@
 
 > 正典章節：`MASTER.md` §Review Status Track ｜批次 `b1-shared-account` ｜交付包 commit `b1fd43c`（正典定義在 showcase） ｜未標檔名的行號指 `design/prototype/components-showcase.html`
 >
-> 程式實作：尚未實作
+> 程式實作：`frontend/src/features/annotation/annotation-workspace/review/review-status-track.tsx`
 
 ## 結構
 
@@ -46,7 +46,7 @@
 
 ## 樣式出處
 
-`design/prototype/components-showcase.html:660`–`:724`。shipped 的那一份在 `pages/annotation/annotation-workspace.html:485`，註解寫明是「§Review Status Track -- CSS verbatim」。
+`design/prototype/components-showcase.html:660`–`:724`。shipped 的那一份在 `pages/annotation/annotation-workspace.html:479`，註解寫明是「§Review Status Track -- CSS verbatim」。
 
 ## 可重現樣本
 
@@ -65,6 +65,6 @@
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `components-showcase#state-default` | 差異軌、停在爭議中 |
-| `annotation/annotation-workspace`（`#role-reviewer`、`#state-review-decision`、`#modal-review-flow`） | `annotation-workspace.html:485`–`:506` 的 11 條 `.review-track` 規則與 `components-showcase.html:660`–`:724` **逐字相同**；`annotation-workspace.config.js:6685` 起算繪，節點帶 `aria-current="step"`（`:6695`） |
+| `annotation/annotation-workspace`（`#role-reviewer`、`#state-review-decision`、`#modal-review-flow`） | `annotation-workspace.html:479`–`:500` 的 11 條 `.review-track` 規則與 `components-showcase.html:660`–`:724` **逐字相同**；`annotation-workspace.config.js:6780` 起算繪，節點帶 `aria-current="step"`（`:6790`）。當事審核員改判為全部通過而定稿的走繞行那一條，「仲裁後」不標走過（`wasRevisedToApprove`，#1491） |
 
 b3 已補上並核對（見上表）：那份 verbatim 屬實。

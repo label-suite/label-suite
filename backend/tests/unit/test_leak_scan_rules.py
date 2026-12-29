@@ -148,3 +148,43 @@ def test_the_list_may_select_nothing_else_of_a_file() -> None:
         assert forbidden_statement(_select(f"{BATCH}.{column}"), "listAnnotationItems")
     protected = _select("dataset_item_private.hidden_answer", "dataset_item_private")
     assert forbidden_statement(protected, "listAnnotationItems")
+
+
+REVIEWS = (
+    "getReviewWorkspace",
+    "listReviewWorkspaceUnits",
+    "getReviewWorkspaceUnit",
+    "updateReviewDraft",
+    "getReviewGuidelineFile",
+    "listReviewUnits",
+    "getReviewItem",
+)
+"""What a reviewer does with review units."""
+DRAFT = "annotation_review_draft"
+
+
+@pytest.mark.parametrize("operation", REVIEWS)
+def test_only_reading_a_unit_and_saving_may_select_the_callers_own_draft(operation: str) -> None:
+    """The decisions somebody has sent, and everything of a dataset, stay closed to all of them."""
+    read = _select(f"{DRAFT}.id, {DRAFT}.version, {DRAFT}.decision_payload", DRAFT)
+    of_the_unit = f"{read} WHERE {DRAFT}.assignment_id = ?"
+    own = f"{of_the_unit} AND {DRAFT}.reviewer_membership_id = ? AND {DRAFT}.invalidated_at IS NULL"
+    sent = "annotation_review_submission_revision"
+
+    may = operation in ("getReviewWorkspaceUnit", "updateReviewDraft")
+    assert forbidden_statement(own, operation) is not may
+    assert forbidden_statement(read, operation)
+    assert forbidden_statement(of_the_unit, operation)
+    assert forbidden_statement(_select(f"{sent}.decision_payload", sent), operation)
+    assert forbidden_statement(
+        _select(f"{DRAFT}.decision_payload, {sent}.decision_payload", DRAFT), operation
+    )
+    for column in (MANIFEST, f"{BATCH}.source_name", "dataset_item_private.hidden_answer"):
+        assert forbidden_statement(_select(column), operation)
+    for cast_to_json in (True, False):
+        assert forbidden_statement(_member("public", cast_to_json), operation)
+
+
+@pytest.mark.parametrize("operation", ["", "getAnnotationWorkspaceItem", "getTaskOverview"])
+def test_nobody_else_may_select_a_draft(operation: str) -> None:
+    assert forbidden_statement(_select(f"{DRAFT}.decision_payload", DRAFT), operation)

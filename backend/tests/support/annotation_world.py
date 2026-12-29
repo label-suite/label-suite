@@ -45,6 +45,7 @@ from tests.support.task_list import Role, sign_in, user_id_of
 __all__ = [
     "PEOPLE",
     "RECORDS",
+    "REVIEW_UNITS",
     "SEARCHES",
     "SPARE",
     "STAGES",
@@ -60,6 +61,15 @@ RECORDS = 12
 SPARE = 3
 STAGES = ("dry_run", "official_run")
 STATUSES = (None, "submitted", "saved", "pending")
+REVIEW_UNITS = "review-units"
+LISTS: Mapping[str, tuple[str, tuple[dict[str, str], ...]]] = {
+    "annotator": (ITEMS, ({}, *({"status": each} for each in STATUSES if each))),
+    "reviewer": (
+        REVIEW_UNITS,
+        ({}, *({"state": each} for each in ("pending", "disputed", "finalized"))),
+    ),
+}
+"""The list each role has, and everything it can be filtered by."""
 STATES = (SENT, UNTOUCHED, DRAFT, UNTOUCHED, SENT)
 SEARCHES = (
     *("公開的文字", "公開的文字 7", "ASP-00", "已送出", "2026-12"),
@@ -99,20 +109,19 @@ class World:
     async def told(self, person: str) -> dict[str, bytes]:
         """Return the body of every read the person can do, by what was asked."""
         role = "reviewer" if person == "reviewer" else "annotator"
+        part, filters = LISTS[role]
         browser, bodies = self.people[person], {}
         asked: list[tuple[str, dict[str, Any]]] = [(TASKS, {})]
         for stage in STAGES:
             asked.append((acting_path(self.task_id, role, TASK), {"runType": stage}))
-            for status in STATUSES:
-                query = {"runType": stage} | ({} if status is None else {"status": status})
+            for chosen in filters:
                 for offset in range(0, RECORDS + 5, 5):
-                    page = {**query, "limit": 5, "offset": offset}
-                    asked.append((acting_path(self.task_id, role, ITEMS), page))
-        for status in STATUSES:
-            query = {"runType": "dry_run"} | ({} if status is None else {"status": status})
+                    page = {"runType": stage, **chosen, "limit": 5, "offset": offset}
+                    asked.append((acting_path(self.task_id, role, part), page))
+        for chosen in filters:
             for typed in SEARCHES:
-                page = {**query, "search": typed, "timeZone": "Asia/Taipei", "limit": 5}
-                asked.append((acting_path(self.task_id, role, ITEMS), page))
+                page = {**chosen, "search": typed, "timeZone": "Asia/Taipei", "limit": 5}
+                asked.append((acting_path(self.task_id, role, part), {"runType": "dry_run"} | page))
         for path, params in asked:
             headers = {"Accept-Language": "zh-TW"}
             response = await browser.request("GET", path, params=params, headers=headers)
@@ -236,7 +245,7 @@ async def _annotate(db: AsyncSession, task_id: uuid.UUID) -> None:
         if state is not None:
             assert member is not None
             when = WHEN + timedelta(minutes=position)
-            await add_record(db, work, slot, member, state, at=when)
+            await add_record(db, work, slot, member, state, answer="positive", at=when)
 
 
 def by_split(

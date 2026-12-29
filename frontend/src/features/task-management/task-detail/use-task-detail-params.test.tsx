@@ -76,8 +76,10 @@ describe("tidyTaskDetailSearch", () => {
     expect(tidyTaskDetailSearch(new URLSearchParams(search), LEADER).toString()).toBe(search);
   });
 
-  it("drops member management and its page for a reviewer, but not before the roles are known", () => {
-    const search = new URLSearchParams("task_id=T&tab=member-management&mm_page=2&mm_limit=50&x=1");
+  it("drops member management, its page and its order for a reviewer, but not before the roles are known", () => {
+    const search = new URLSearchParams(
+      "task_id=T&tab=member-management&mm_page=2&mm_limit=50&mm_sort=name.desc&x=1",
+    );
 
     expect(tidyTaskDetailSearch(search, REVIEWER).toString()).toBe("task_id=T&x=1");
     expect(tidyTaskDetailSearch(search, null).toString()).toBe(search.toString());
@@ -146,7 +148,7 @@ describe("useTaskDetailParams", () => {
   });
 
   it("審核員直連成員管理被導回概覽: waits for the roles, then replaces and notifies once", () => {
-    const url = `${DETAIL}?task_id=T&tab=member-management&mm_page=2`;
+    const url = `${DETAIL}?task_id=T&tab=member-management&mm_page=2&mm_sort=name.desc`;
     const view = renderAt(url, null);
 
     expect(view.location()).toBe(url);
@@ -184,6 +186,20 @@ describe("useTaskDetailParams", () => {
     expect(view.result.current.tab).toBe("member-management");
     expect(view.location()).toBe(url);
     expect(view.onReviewerRedirect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the member list's order while another tab is shown, for the way back", () => {
+    const view = renderAt(`${DETAIL}?task_id=T&tab=member-management&mm_sort=name.desc`);
+
+    act(() => {
+      view.result.current.selectTab("overview");
+    });
+    expect(view.location()).toBe(`${DETAIL}?task_id=T&mm_sort=name.desc`);
+    act(() => {
+      view.result.current.selectTab("member-management");
+    });
+
+    expect(view.location()).toBe(`${DETAIL}?task_id=T&mm_sort=name.desc&tab=member-management`);
   });
 
   it("離開設定分頁就不帶區塊: switching from settings drops section", () => {

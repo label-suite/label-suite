@@ -80,7 +80,7 @@
 | `dashboard/dashboard`（`#param-scenario-super-admin-data`、`#param-scenario-project-leader`；點看不了詳情的任務列；邀請連結已失效，`?sim_invite_invalid=1`，#1347） | 本頁的 `.toast*`（右下角，767px 以下在下方主導覽之上，`dashboard.components.css:411`–`:506`）；`TOAST_DURATIONS`（`dashboard.js:64`）：提示 5 秒、錯誤不自動消失、有關閉鈕，符合 UXC-07 → `../design-gaps.md` G-39。錯誤是 `--color-error-bg` 底、`--color-error-border` 框、`--color-ink` 字與 `--color-error` 圖示，和前端相同（`dashboard.components.css:451`，#1442）；提示仍是深色底 |
 | `task-management/task-new`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-new.html:882`）→ G-39 |
 | `task-management/task-detail`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-detail.html:14447`）→ G-39 |
-| `annotation/annotation-workspace`（`#state-submitted-next`；其他操作交付包未列） | 本頁的 `.toast*`（`annotation-workspace.html:1156`–`:1202`，`.toast-container` 帶 `aria-live="polite"`，`:1546`；`#toast` 在 `:1548`）；`TOAST_DURATIONS`（`annotation-workspace.config.js:558`–`:578`）依類型 3000／5000／8000／不自動關，符合 UXC-07 |
+| `annotation/annotation-workspace`（`#state-submitted-next`；其他操作交付包未列） | 本頁的 `.toast*`（`annotation-workspace.html:1150`–`:1196`，`.toast-container` 帶 `aria-live="polite"`，`:1540`；`#toast` 在 `:1542`）；`TOAST_DURATIONS`（`annotation-workspace.config.js:564`–`:584`）依類型 3000／5000／8000／不自動關，符合 UXC-07 |
 | `dataset/dataset-analysis-list#param-invalid-task` | 本頁的 `.toast*`（`dataset-analysis-list.html:171`–`:215`，`aria-live="polite"`，`:337`）；`TOAST_DURATIONS`（`dataset-analysis-list.js:27`）照 UXC-07 |
 
 `profile.html` 用的是它自己 `<style>` 裡的 toast，不是載入正典——全 prototype 沒有 `shared/toast.css`。另有 8 個頁面各自有 `id="toast"`（b2 六個、b3 一個、b4 一個），八個都已核對（見上表）→ `../design-gaps.md` G-10。b4 的 `dataset-analysis-detail` 原本也有 `.toast*` 樣式與 `#toast`，但沒有任何程式顯示它；#423 已刪掉 → G-55。

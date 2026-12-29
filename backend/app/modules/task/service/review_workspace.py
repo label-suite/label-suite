@@ -53,7 +53,7 @@ from app.modules.task.schemas.review_workspace import (
     ReviewWorkspaceUnitData,
 )
 from app.modules.task.service.annotation_tasks import find_granted_task, frozen_settings
-from app.modules.task.service.item_search import report_missing
+from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import AnnotatorName, annotator_names
 from app.modules.task.service.review_unit_reader import ReviewUnitReader
@@ -245,7 +245,9 @@ class ReviewWorkspaceService:
             frozen_settings(row),
             list(items.values()),
             locale,
-            named=await self._is_named(row, [each.assignment_id for each in units]),
+            named=await shows_ids(
+                self._prepared, row.config_version_id, [each.assignment_id for each in units]
+            ),
         )
         samples = {
             item_id: ReviewWorkspaceSampleData(
@@ -383,7 +385,8 @@ class ReviewWorkspaceService:
         else:
             position = await self._shares.position_of(viewer, run_id, unit_id)
         sample_id = await self._texts.label(
-            RunItem(item.item_id, item.position), named=await self._is_named(row, [item.slot_id])
+            RunItem(item.item_id, item.position),
+            named=await shows_ids(self._prepared, row.config_version_id, [item.slot_id]),
         )
         return ReviewCurrentUnitData(
             unit_id=unit_id,
@@ -393,18 +396,6 @@ class ReviewWorkspaceService:
             annotator=annotator,
             position=position,
         )
-
-    async def _is_named(self, row: AnnotationTaskRow, slots: Sequence[uuid.UUID]) -> bool:
-        """Return whether items are called by their ``id``: all of them or none.
-
-        It was decided for the whole dataset version when the task was published. Items that were
-        not prepared show their place, as in the annotation list, and the log says what to do.
-        """
-        named = (await self._prepared.named_by_id(row.config_version_id, slots)).values()
-        missing = sum(each is None for each in named)
-        if missing:
-            report_missing(row.config_version_id, missing)
-        return all(named)
 
 
 def get_review_workspace_service(

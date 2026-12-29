@@ -9,7 +9,7 @@ be searched was never prepared, so looking for it is the same as looking for not
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
@@ -22,7 +22,14 @@ from app.modules.task.repository.search_texts import Asked, SearchTextRepository
 from app.modules.task.repository.slot_states import SlotState
 from app.modules.task.search_rules import PageCut, RowRule
 
-__all__ = ["FoundItems", "ItemSearch", "SearchTextsMissingError", "Wanted", "report_missing"]
+__all__ = [
+    "FoundItems",
+    "ItemSearch",
+    "SearchTextsMissingError",
+    "Wanted",
+    "report_missing",
+    "shows_ids",
+]
 
 FILL_COMMAND = "python -m app.scripts.fill_search_texts"
 
@@ -41,6 +48,31 @@ def report_missing(config_version_id: uuid.UUID, items: int) -> None:
         items,
         FILL_COMMAND,
     )
+
+
+async def shows_ids(
+    texts: SearchTextRepository, config_version_id: uuid.UUID, slots: Collection[uuid.UUID]
+) -> bool:
+    """Return whether a page shows its items by their ``id``: all of them or none.
+
+    It was decided for the whole dataset version when the task was published. Items that were not
+    prepared show their place, as if the ``id`` could not be used: the page goes on working, and
+    the log says what to do. Looking at the whole version instead would make the time of the
+    request tell about what others hold (Hard Rule 6).
+
+    Args:
+        texts: The prepared texts, in the caller's transaction.
+        config_version_id: The settings frozen for the cycle.
+        slots: The slots of the items on the page.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    named = (await texts.named_by_id(config_version_id, slots)).values()
+    missing = sum(each is None for each in named)
+    if missing:
+        report_missing(config_version_id, missing)
+    return all(named)
 
 
 @dataclass(frozen=True, slots=True)

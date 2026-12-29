@@ -87,7 +87,9 @@ async def update_annotation_draft(
     has to fit the task's settings and the item. The same content again changes nothing and
     returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
     item that is not the caller's own in this stage and a task that cannot be seen are both
-    reported as not found.
+    reported as not found. A different answer to an item whose review was sent is refused with
+    ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+    ``ANNOTATION_FINALIZED``.
     """
     written = await service.write(grant, run_type, item_id, await _read(request), "draft")
     no_store(response, by_language=False)
@@ -123,7 +125,9 @@ async def update_annotation_submission(
     submitted answer can be changed and submitted again, except by somebody who also reviews or
     leads the task. The result names the caller's next item that is not submitted yet. An item
     that is not the caller's own in this stage and a task that cannot be seen are both reported
-    as not found.
+    as not found. A different answer to an item whose review was sent is refused with
+    ``ANNOTATION_IN_REVIEW``, and one to a settled item of the official run with
+    ``ANNOTATION_FINALIZED``.
     """
     written = await service.write(grant, run_type, item_id, await _read(request), "submission")
     background.add_task(reviews.clear, written.backlog)

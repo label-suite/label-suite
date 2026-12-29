@@ -35,6 +35,8 @@ export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
 export interface TeamOptions {
   /** How many active annotators; 2 by default, the fewest a new task needs. */
   annotators?: number;
+  /** What the annotators are called, one name for each; numbered names by default. */
+  names?: readonly string[];
   /** Whether the roster has an arbiter beside its one plain reviewer; it does by default. */
   arbiter?: boolean;
 }
@@ -88,12 +90,12 @@ export async function readOverview(page: Page, taskId: string): Promise<TaskOver
 export async function addTeam(
   page: Page,
   taskId: string,
-  { annotators = 2, arbiter = true }: TeamOptions = {},
+  { names, annotators = names?.length ?? 2, arbiter = true }: TeamOptions = {},
 ): Promise<Team> {
   test.slow();
   const team: Team = {
     annotators: Array.from({ length: annotators }, (_, index) =>
-      createAccount({ name: `測試標記員 ${String(index + 1)}` }),
+      createAccount({ name: names?.[index] ?? `測試標記員 ${String(index + 1)}` }),
     ),
     reviewer: createAccount({ name: "測試審核員" }),
     arbiter: arbiter ? createAccount({ name: "測試仲裁者" }) : null,
@@ -106,6 +108,23 @@ export async function addTeam(
   runHelper(["add-members", "--task", taskId, ...members.flatMap((each) => ["--member", each])]);
   await storeRoster(page, taskId, team.arbiter === null ? [] : [team.arbiter]);
   return team;
+}
+
+/**
+ * Makes the draft's project leader, signed in on `page`, its only annotator and its only
+ * reviewer too, so that one person can take the task all the way.
+ */
+export async function addLeaderToTeam(
+  page: Page,
+  taskId: string,
+  leader: TestAccount,
+): Promise<void> {
+  const roles = ["annotator", "reviewer"].flatMap((role) => [
+    "--member",
+    `${leader.email}:${role}`,
+  ]);
+  runHelper(["add-members", "--task", taskId, ...roles]);
+  await storeRoster(page, taskId, []);
 }
 
 /** Puts every reviewer of a draft on the review roster, `arbiters` as the ones who arbitrate. */

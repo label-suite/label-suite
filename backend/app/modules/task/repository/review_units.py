@@ -30,6 +30,7 @@ from app.modules.task.models import (
 from app.modules.task.work_states import ReviewUnitState
 
 __all__ = [
+    "AUTHOR",
     "LIST_POSITION",
     "SLOT_NO",
     "ReviewLoad",
@@ -38,6 +39,7 @@ __all__ = [
     "ReviewUnitRow",
     "ReviewUnitState",
     "UnitStateCounts",
+    "in_state",
     "review_units",
     "unit_state",
 ]
@@ -116,11 +118,30 @@ def _slot_no() -> ColumnElement[int]:
     return own.correlate(unit).scalar_subquery()
 
 
+def _author() -> ColumnElement[uuid.UUID]:
+    """Return who submitted a unit, by membership; every unit was submitted by somebody."""
+    unit = AnnotationReviewUnit
+    return (
+        select(AnnotationRecord.author_membership_id)
+        .where(
+            AnnotationRecord.run_id == unit.run_id,
+            AnnotationRecord.assignment_id == unit.assignment_id,
+            AnnotationRecord.status == "submitted",
+            # Says nothing more, but the index holds the records that are not abandoned, and
+            # SQLite only uses it for a statement that says so.
+            AnnotationRecord.status != "abandoned",
+        )
+        .correlate(unit)
+        .scalar_subquery()
+    )
+
+
 # Units are ordered by these two. They are looked up for each unit by a whole key, and never by a
 # join: of a run PostgreSQL has no statistics of it takes every table for one row, and may then
 # join each unit with all the others (7.1).
 LIST_POSITION = _list_position().label("list_position")
 SLOT_NO = _slot_no().label("slot_no")
+AUTHOR = _author()
 
 
 def _state(unit: type[AnnotationReviewUnit]) -> ColumnElement[ReviewUnitState]:
@@ -130,6 +151,11 @@ def _state(unit: type[AnnotationReviewUnit]) -> ColumnElement[ReviewUnitState]:
         (unit.settled_at.is_(None), "disputed"),
         else_="finalized",
     )
+
+
+def in_state(state: ReviewUnitState) -> ColumnElement[bool]:
+    """Return the condition that a unit is in one state, for a statement about units."""
+    return _state(AnnotationReviewUnit) == state
 
 
 def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewUnitState]:
@@ -147,31 +173,18 @@ def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewU
 
 def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
     unit = AnnotationReviewUnit
-    author = (
-        select(AnnotationRecord.author_membership_id)
-        .where(
-            AnnotationRecord.run_id == unit.run_id,
-            AnnotationRecord.assignment_id == unit.assignment_id,
-            AnnotationRecord.status == "submitted",
-            # Says nothing more, but the index holds the records that are not abandoned, and
-            # SQLite only uses it for a statement that says so.
-            AnnotationRecord.status != "abandoned",
-        )
-        .correlate(unit)
-        .scalar_subquery()
-    )
     return (
         select(
             unit.assignment_id,
             unit.dataset_item_id,
             LIST_POSITION,
             SLOT_NO,
-            author,
+            AUTHOR,
             unit.reviewer_membership_id,
             _state(unit),
             unit.review_version > 0,
         )
-        .where(unit.task_id == task_id, author.is_not(None))
+        .where(unit.task_id == task_id, AUTHOR.is_not(None))
         .order_by(LIST_POSITION, SLOT_NO)
     )
 
@@ -314,6 +327,24 @@ class ReviewUnitRepository:
             )
         )
         return count or 0
+
+    async def lock_slot(self, task_id: uuid.UUID, assignment_id: uuid.UUID) -> bool:
+        """Lock the slot of a unit; return whether the task has it.
+
+        It is ``FOR UPDATE``, as the annotator's own lock of it and that of the history: a weaker
+        one would have to be raised later, with the unit held already. SQLite ignores it, so there
+        the caller has to have written before.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        found = await self._session.scalar(
+            select(slot.id)
+            .where(slot.id == assignment_id, slot.task_id == task_id)
+            .with_for_update()
+        )
+        return found is not None
 
     async def lock(self, task_id: uuid.UUID, assignment_id: uuid.UUID) -> bool:
         """Lock one unit of the task by writing back what is there; return whether it exists.

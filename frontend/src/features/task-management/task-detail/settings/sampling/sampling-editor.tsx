@@ -11,8 +11,14 @@ import { IsolationOffDialog } from "./isolation-off-dialog";
 import type { AgreementRow } from "./agreement-rows";
 import { AgreementThresholdFields } from "./agreement-threshold-fields";
 import { SamplingFieldLabel } from "./sampling-field-label";
-import { SAMPLING_FIELD_IDS, type SamplingErrors, type SamplingValues } from "./sampling-form";
+import {
+  SAMPLING_FIELD_IDS,
+  isSingleAnnotator,
+  type SamplingErrors,
+  type SamplingValues,
+} from "./sampling-form";
 import { SamplingResetTag } from "./sampling-view";
+import { SingleAnnotatorNote } from "./single-annotator-note";
 
 /** Props of {@link SamplingEditor}. */
 export interface SamplingEditorProps {
@@ -31,6 +37,7 @@ export interface SamplingEditorProps {
 }
 
 const HELP_ID = `${SAMPLING_FIELD_IDS.samplingValue}-help`;
+const SINGLE_ANNOTATOR_NOTE_ID = `${SAMPLING_FIELD_IDS.minAnnotators}-note`;
 const ERROR_IDS = {
   samplingValue: `${SAMPLING_FIELD_IDS.samplingValue}-error`,
   minAnnotators: `${SAMPLING_FIELD_IDS.minAnnotators}-error`,
@@ -109,7 +116,7 @@ function SampleCountField({ value, error, resetShown, saving, onChange }: Sample
 interface MinAnnotatorsFieldProps {
   /** The minimum as typed. */
   value: string;
-  /** True when it is below 2 or not a whole number. */
+  /** True when it is below 1 or not a whole number. */
   wrong: boolean;
   /** While the save is out. */
   saving: boolean;
@@ -117,25 +124,36 @@ interface MinAnnotatorsFieldProps {
   onChange: (value: string) => void;
 }
 
-/** 「最少標記者數」 and its message. */
+/**
+ * 「最少標記者數」, the note while it is 1, and its message; never both. The live
+ * region is always there, so the note is heard when it appears, and takes no
+ * room while it is empty.
+ */
 function MinAnnotatorsField({ value, wrong, saving, onChange }: MinAnnotatorsFieldProps) {
   const { t } = useTranslation("taskDetail");
+  const single = !wrong && isSingleAnnotator(value);
+  const noteId = single ? SINGLE_ANNOTATOR_NOTE_ID : undefined;
   return (
     <div className="flex min-w-0 flex-col gap-(--space-sm)">
       <SamplingFieldLabel htmlFor={SAMPLING_FIELD_IDS.minAnnotators}>
         {t("settings.sampling.minAnnotatorsLabel")}
       </SamplingFieldLabel>
-      <Input
-        id={SAMPLING_FIELD_IDS.minAnnotators}
-        inputMode="numeric"
-        value={value}
-        readOnly={saving}
-        aria-invalid={wrong ? true : undefined}
-        aria-describedby={wrong ? ERROR_IDS.minAnnotators : undefined}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
+      <div>
+        <Input
+          id={SAMPLING_FIELD_IDS.minAnnotators}
+          inputMode="numeric"
+          value={value}
+          readOnly={saving}
+          aria-invalid={wrong ? true : undefined}
+          aria-describedby={wrong ? ERROR_IDS.minAnnotators : noteId}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        />
+        <div role="status" className="not-empty:pt-(--space-xs)">
+          {single ? <SingleAnnotatorNote id={SINGLE_ANNOTATOR_NOTE_ID} /> : null}
+        </div>
+      </div>
       <FieldError id={ERROR_IDS.minAnnotators} testId="min-annotators-error" show={wrong}>
         {t("settings.sampling.minAnnotatorsError")}
       </FieldError>

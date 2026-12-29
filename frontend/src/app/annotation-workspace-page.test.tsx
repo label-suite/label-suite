@@ -25,6 +25,7 @@ import {
   workspaceUrl,
   type WorkspaceBackend,
 } from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
+import { reviewBackend } from "@/features/annotation/annotation-workspace/review/review-fixtures.test-helper";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
@@ -137,7 +138,7 @@ describe("打開", () => {
     expect(backend.asked.every(({ url }) => !url.includes("official_run"))).toBe(true);
   });
 
-  it("[04-02-S45] 中欄沒有任務標題卡: neither the task's name nor a language switch beside the question", async () => {
+  it("中欄沒有任務標題卡: neither the task's name nor a language switch beside the question", async () => {
     await open();
 
     const middle = screen.getByTestId("ws-content-scroll");
@@ -209,6 +210,8 @@ describe("進不來就回清單", () => {
   });
 
   it("審核員回到自己的清單: the role stays the reviewer's", async () => {
+    // He has no unit at all.
+    server.use(...reviewBackend(0).handlers);
     openAt(workspaceUrl(1).replace("role=annotator", "role=reviewer"));
 
     await waitFor(() => {

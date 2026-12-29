@@ -6,6 +6,11 @@
 // one write: finding the next item of 200,000 when only the last one is left may take 2 s
 // (annotation-submission D6). The case "dialogue" reads and submits items of 500 and of 20,000 turns
 // (dialogue-answering D5), each three times: the middle one counts, the longest is printed as well.
+// The cases "review" and "review-arbiter" are read as somebody who reviews (annotation-review-unit
+// D9): three times each, and the longest counts. One unit may take 0.5 s. The same reviewers read
+// their annotation list there, and in "review-trial", with three annotators to an item, and in
+// "review-left", with 5,000 annotators who left (reviewer-list-rows A-9). "review-large" has items
+// of 20 answers of 5 MiB: one of them alone may take 20 s, and the backend at most 700 MB.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -237,6 +242,127 @@ function partsOfDialogues(state) {
   ];
 }
 
+/** The most seconds one review unit may take, on either tier (annotation-review-unit D9). */
+export const UNIT_LIMIT = 0.5;
+
+/**
+ * What a reviewer reads of a run of 200,000 items: his units, how many he has reviewed and what he
+ * can do with the last one. The loader gives the task, that unit, its item and its annotator.
+ */
+function readsOfAReview({ total, submitted, branch }) {
+  const run = "runType=official_run";
+  const path = ([task], part) =>
+    `/api/v1/tasks/${task}/acting-roles/reviewer/review-workspace${part}`;
+  const thrice = { times: TIMES, worst: true };
+  const frame = (name, address, more = thrice) => ({
+    name,
+    ...more,
+    total,
+    submitted,
+    url: (made) => `${path(made, "")}?${run}${address(made)}`,
+  });
+  const page = (name, offset) => ({
+    name,
+    ...thrice,
+    total,
+    url: (made) => `${path(made, "-units")}?${run}&limit=${QUEUE_PAGE}&offset=${offset}`,
+  });
+  const unit = (made) => `${path(made, `-units/${made[1]}`)}?${run}`;
+  return [
+    frame("first frame of a new process", () => "", { fresh: true, ...thrice }),
+    frame("frame", () => ""),
+    frame("frame, the last unit", ([, , item, who]) => `&datasetItemId=${item}&annotatorId=${who}`),
+    page("first page", 0),
+    page("last page", total - QUEUE_PAGE),
+    { name: "unit", ...thrice, limit: UNIT_LIMIT, branch, url: unit },
+    ...(branch === "reviewable" ? [{ name: "save", ...thrice, save: true, url: unit }] : []),
+  ];
+}
+
+/** The most seconds the answers of one item may take alone, on either tier (A-9 there). */
+export const ITEM_LIMIT = 20;
+/** The most MB the backend may take while it reads the largest answers. */
+export const MEMORY_LIMIT = 700;
+
+const reviewList = ([task], part) => `/api/v1/tasks/${task}/acting-roles/reviewer/${part}`;
+
+/**
+ * What a reviewer's annotation list reads: both ends of it and of every state that has two pages,
+ * and searches that find everything, one unit, nothing and the units of one annotator.
+ */
+function readsOfAReviewList({ runType, states, byOne }) {
+  const total = states.pending + states.disputed + states.finalized;
+  const read = (name, { found, last = false, fresh = false, ...query }) => ({
+    name: `list, ${name}`,
+    fresh,
+    times: TIMES,
+    worst: true,
+    total: found,
+    url: (made) => {
+      const offset = last ? Math.max(found - PAGE, 0) : 0;
+      const asked = new URLSearchParams({ runType, limit: PAGE, offset, ...query });
+      return `${reviewList(made, "review-units")}?${asked}`;
+    },
+  });
+  const search = (words) => ({ search: words, timeZone: "Asia/Taipei" });
+  return [
+    read("first page of a new process", { found: total, fresh: true }),
+    read("first page", { found: total }),
+    read("last page", { found: total, last: true }),
+    ...Object.entries(states).flatMap(([state, found]) => [
+      read(`first page, ${state}`, { found, state }),
+      ...(found > PAGE ? [read(`last page, ${state}`, { found, state, last: true })] : []),
+    ]),
+    ...SEARCHES.flatMap(({ name, search: words, found, pages }) =>
+      pages.map((last) => {
+        const units = Math.min(found, total);
+        return read(`${last ? "last" : "first"} page, search ${name}`, {
+          found: units,
+          last,
+          ...search(words),
+        });
+      }),
+    ),
+    read("search for one annotator", { found: byOne, ...search("Annotator 9") }),
+    read("search for a code", { found: 0, ...search("#") }),
+    {
+      name: "list, one item alone",
+      times: TIMES,
+      worst: true,
+      limit: ITEM_LIMIT,
+      least: 1,
+      most: LARGE.most,
+      url: (made) => `${reviewList(made, `review-items/${made[2]}`)}?runType=${runType}`,
+    },
+  ];
+}
+
+const PENDING = { pending: 20_000, disputed: 0, finalized: 0 };
+const ARBITER = { pending: 9_900, disputed: 1_000, finalized: 10_000 };
+const TRIAL = { pending: 60_000, disputed: 0, finalized: 0 };
+
+/** A page whose first items have 20 answers of 5 MiB each, and one of those items alone. */
+function readsOfLargeAnswers() {
+  const more = { times: TIMES, worst: true, memory: MEMORY_LIMIT };
+  const run = "runType=dry_run";
+  return [
+    {
+      name: "list, 20 answers of 5 MiB to an item",
+      ...more,
+      total: LARGE_UNITS,
+      url: (made) => `${reviewList(made, "review-units")}?${run}&limit=${PAGE}`,
+    },
+    {
+      name: "list, one item of 20 answers of 5 MiB",
+      ...more,
+      limit: ITEM_LIMIT,
+      url: (made) => `${reviewList(made, `review-items/${made[2]}`)}?${run}`,
+    },
+  ];
+}
+/** Of ten items with 20 answers each every tenth unit is his; the first three items are large. */
+const LARGE_UNITS = 20;
+
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
   official: (state) => readsOfOneTask("official_run", state),
@@ -255,6 +381,18 @@ export const CASES = {
   "prefill-shown": () => readsOfAPrefill(SHOWN, { total: 0, shown: 0 }),
   submit: () => partsOfASubmission(),
   dialogue: (state) => partsOfDialogues(state),
+  review: () => [
+    ...readsOfAReview({ total: 20_000, submitted: 0, branch: "reviewable" }),
+    ...readsOfAReviewList({ runType: "official_run", states: PENDING, byOne: 5_000 }),
+  ],
+  "review-arbiter": () => [
+    ...readsOfAReview({ total: 20_900, submitted: 10_100, branch: "arbitration" }),
+    ...readsOfAReviewList({ runType: "official_run", states: ARBITER, byOne: 5_000 }),
+  ],
+  "review-trial": () => readsOfAReviewList({ runType: "dry_run", states: TRIAL, byOne: 15_000 }),
+  "review-left": () =>
+    readsOfAReviewList({ runType: "official_run", states: PENDING, byOne: 5_000 }),
+  "review-large": () => readsOfLargeAnswers(),
 };
 
 /**
@@ -287,9 +425,13 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
           return [`${what}: ${read.turns} turns, expected ${expected.turns}`];
         if (expected.marks !== undefined && read.marks !== expected.marks)
           return [`${what}: ${read.marks} marks, expected ${expected.marks}`];
+        if (read.branch !== expected.branch)
+          return [`${what}: branch ${read.branch}, expected ${expected.branch}`];
         const { least, most } = expected;
         if (most !== undefined && !(read.bytes >= least && read.bytes <= most))
           return [`${what}: ${read.bytes} bytes, expected ${least} to ${most}`];
+        if (expected.memory !== undefined && !(read.memory <= expected.memory))
+          return [`${what}: ${read.memory} MB, limit ${expected.memory} MB`];
         if (read.seconds > limit)
           return [`${what}: ${read.seconds.toFixed(2)} s, limit ${limit} s`];
         return [];
@@ -371,6 +513,35 @@ export function ofRounds(rounds) {
   return { ...sorted[(sorted.length - 1) / 2], longest: sorted.at(-1).seconds };
 }
 
+/** The longest of some rounds; one that failed is the result. */
+export function worstOf(rounds) {
+  const failed = rounds.find(({ status }) => status !== 200);
+  if (failed !== undefined) return failed;
+  const longest = rounds.toSorted((one, other) => one.seconds - other.seconds).at(-1);
+  return { ...longest, longest: longest.seconds };
+}
+
+/** Saves decisions on the unit at `url`, others each time, and returns the seconds of that alone. */
+async function saveOnce(stack, headers, url, round) {
+  const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
+  const read = await fetch(`${stack.base}${url}`, { headers: all });
+  const { data } = await read.json();
+  const [{ outputType, answerMark }] = data.answer.outputs;
+  const decision = { outputType, answerMark, decision: "bypass", edited: false };
+  const reason = `made up ${data.draft.revision} ${round}`;
+  const started = performance.now();
+  const response = await fetch(`${stack.base}${url.replace("?", "/review-draft?")}`, {
+    method: "PUT",
+    headers: all,
+    body: JSON.stringify({
+      revision: data.draft.revision,
+      decisions: [{ ...decision, reason }],
+    }),
+  });
+  await response.arrayBuffer();
+  return { status: response.status, seconds: (performance.now() - started) / 1_000 };
+}
+
 /** Submits marks to the item at `url` and returns the status and the seconds of that alone. */
 async function sendOnce(stack, headers, url, spans) {
   const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
@@ -408,10 +579,11 @@ async function readOnce(stack, headers, url) {
   return {
     status: 200,
     seconds,
-    total: data.total ?? data.itemCount,
+    total: data.total ?? data.itemCount ?? data.unitCount,
     ...triplesOf(data),
     ...turnsOf(data),
     submitted: data.submittedCount,
+    branch: data.branch,
     bytes: Buffer.byteLength(body),
   };
 }
@@ -441,24 +613,39 @@ function submitOnce(stack) {
   return JSON.parse(output.trim().split("\n").at(-1));
 }
 
+/** Does a read as often as it says; one of a new process gets a new process each time. */
+export async function roundsOf({ fresh, times = 1 }, renew, read) {
+  const rounds = [];
+  for (let round = 0; round < times; round += 1) {
+    if (fresh) renew();
+    rounds.push(await read(round));
+  }
+  return rounds;
+}
+
 /** Does every read of a case in one state and adds the results to `reads`. */
 async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
-  for (const { name: read, fresh, url, probe, times = 1, send } of CASES[name](state)) {
-    if (fresh) restart(stack);
+  for (const part of CASES[name](state)) {
+    const { name: read, url, probe, times = 1, send, save, worst } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
     if (probe === "next item") parts = submitOnce(stack);
-    const rounds = [];
-    for (let round = 0; round < times && !probe; round += 1)
-      rounds.push(
-        send
-          ? await sendOnce(stack, headers, url(tasks), send(round))
-          : await readOnce(stack, headers, url(tasks)),
-      );
-    const found = probe ? { status: 200, seconds: parts[probe] } : ofRounds(rounds);
-    reads.push({ state, name: read, ...found });
-    const memory = stack.memoryMb().toFixed(0);
+    const renew = () => {
+      restart(stack);
+      stack.resetMemory();
+    };
+    const once = (round) => {
+      if (send) return sendOnce(stack, headers, url(tasks), send(round));
+      if (save) return saveOnce(stack, headers, url(tasks), round);
+      return readOnce(stack, headers, url(tasks));
+    };
+    const rounds = probe ? [] : await roundsOf(part, renew, once);
+    const found = probe
+      ? { status: 200, seconds: parts[probe] }
+      : (worst ? worstOf : ofRounds)(rounds);
+    const memory = Number(stack.memoryMb().toFixed(0));
+    reads.push({ state, name: read, memory, ...found });
     const { status, seconds, longest, total, turns, bytes } = reads.at(-1);
     const time =
       times > 1 ? `${seconds.toFixed(2)} (longest ${longest?.toFixed(2)})` : seconds.toFixed(2);

@@ -1,0 +1,152 @@
+"""How the database would answer a statement of the application (annotation-review-unit D9)."""
+
+import json
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from sqlalchemy import Connection, Engine, event, text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+__all__ = [
+    "LARGE",
+    "Asked",
+    "asked_of",
+    "read_whole",
+    "rows_visited",
+    "visits_of",
+    "whole_tables",
+]
+
+LARGE = frozenset(
+    {
+        "annotation_record",
+        "annotation_review_draft",
+        "annotation_review_unit",
+        "dataset_item",
+        "task_annotation_assignment",
+        "task_annotation_exclusion",
+        "task_item_search_text",
+        "task_run_item",
+    }
+)
+"""The tables that grow with the items and the annotations."""
+
+type Asked = tuple[str, Any]
+"""A statement and its values."""
+
+
+@contextmanager
+def asked_of(engine: Engine) -> Iterator[list[Asked]]:
+    """Collect every statement that reads or changes rows, with its values."""
+    seen: list[Asked] = []
+
+    def record(_conn: Any, _cursor: Any, statement: str, values: Any, *_: Any) -> None:
+        if statement.startswith(("SELECT", "UPDATE")):
+            seen.append((statement, values))
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+_NAMED = re.compile(rf"\b({'|'.join(sorted(LARGE))}) AS \"?(\w+)")
+
+_NEVER_COUNTED = text(
+    "UPDATE pg_class SET relpages = 0, reltuples = -1 "
+    "WHERE relname = ANY(:names) AND relnamespace = 'public'::regnamespace"
+)
+
+
+def whole_tables(conn: Connection, asked: Asked, *, choosing_freely: bool = False) -> set[str]:
+    """Return the large tables the database would read from end to end for a statement.
+
+    Going through a whole index counts as well. SQLite calls a table by the name the statement
+    gives it, so that is looked up; it says only ``SCAN`` when nothing narrows what it reads.
+
+    Args:
+        conn: A connection like the one that sent it; rolled back.
+        asked: The statement.
+        choosing_freely: PostgreSQL only: whether it plans as it does in production. Otherwise it
+            avoids reading a whole table, which it prefers for every small one, and does not know
+            that these are small, which depends on whether something has counted them.
+    """
+    statement, values = asked
+    named = {alias: table for table, alias in _NAMED.findall(statement)}
+    try:
+        if conn.dialect.name == "sqlite":
+            rows = conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", values)
+            steps = [str(row[-1]).split() for row in rows]
+            return {named.get(step[1], step[1]) for step in steps if step[0] == "SCAN"} & LARGE
+        if not choosing_freely:
+            conn.execute(text("SET LOCAL enable_seqscan = off"))
+            conn.execute(_NEVER_COUNTED, {"names": list(LARGE)})
+        found = conn.exec_driver_sql(f"EXPLAIN (FORMAT JSON) {statement}", values).scalar_one()
+    finally:
+        conn.rollback()
+    plan = json.loads(found) if isinstance(found, str) else found
+    return set(_scanned(plan[0]["Plan"])) & LARGE
+
+
+def _is_bitmap_narrowed(step: dict[str, Any]) -> bool:
+    """Whether every index a bitmap is made of is asked for something."""
+    return "Index Cond" in step or (
+        bool(step.get("Plans")) and all(map(_is_bitmap_narrowed, step["Plans"]))
+    )
+
+
+def _scanned(plan: dict[str, Any]) -> Iterator[str]:
+    # A bitmap of an index is made by the steps below the one that names the table.
+    below = plan.get("Plans", ()) if plan["Node Type"] == "Bitmap Heap Scan" else ()
+    is_narrowed = "Index Cond" in plan or (bool(below) and all(map(_is_bitmap_narrowed, below)))
+    if "Relation Name" in plan and "Scan" in plan["Node Type"] and not is_narrowed:
+        yield plan["Relation Name"]
+    for each in plan.get("Plans", ()):
+        yield from _scanned(each)
+
+
+def rows_visited(conn: Connection, asked: Asked) -> float:
+    """Return how many rows of ``LARGE`` PostgreSQL looks at for a ``SELECT``, by running it."""
+    statement, values = asked
+    try:
+        found = conn.exec_driver_sql(
+            f"EXPLAIN (ANALYZE, FORMAT JSON) {statement}", values
+        ).scalar_one()
+    finally:
+        conn.rollback()
+    plan = json.loads(found) if isinstance(found, str) else found
+    return _visited(plan[0]["Plan"])
+
+
+def _visited(plan: dict[str, Any]) -> float:
+    here = 0.0
+    if plan.get("Relation Name") in LARGE:
+        looked = plan["Actual Rows"] + plan.get("Rows Removed by Filter", 0)
+        here = (looked + plan.get("Rows Removed by Index Recheck", 0)) * plan["Actual Loops"]
+    return here + sum(_visited(each) for each in plan.get("Plans", ()))
+
+
+async def visits_of(engine: AsyncEngine, asked: list[Asked]) -> list[float]:
+    """Return how many rows each ``SELECT`` looks at; SQLite does not count them."""
+    if engine.dialect.name == "sqlite":
+        return []
+    async with engine.connect() as conn:
+        return [
+            await conn.run_sync(rows_visited, each) for each in asked if each[0].startswith("SEL")
+        ]
+
+
+async def read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
+    """Return the tables a statement reads from end to end, as the database plans by itself."""
+
+    def whole(conn: Any, each: Asked) -> set[str]:
+        return whole_tables(conn, each, choosing_freely=True)
+
+    found: set[str] = set()
+    async with engine.connect() as conn:
+        for each in asked:
+            found |= await conn.run_sync(whole, each)
+    return found
