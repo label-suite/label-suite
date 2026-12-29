@@ -9,7 +9,8 @@
   'use strict';
 
   /* `units` 每一個是 { sampleId, annotatorId, reviewer, reviewedAt }，沒有審過的 `reviewer` 是空的。
-     `roster` 是派的時候的審核員清單（照審核設定的順序），`moves` 是之後的異動 { id, out }，`activeIds` 是現在的。
+     `roster` 是派的時候的審核員清單（照審核設定的順序），`moves` 是之後的異動 { id, out, arbiterIds }，
+     仲裁者用每一筆當時的那份；`activeIds` 與 `arbiterIds` 是現在的。
      回傳和 `units` 一樣長的清單：審過的是審的那個人，其餘是現在歸誰，沒有人接手是空字串。 */
   function trace(input) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
@@ -26,10 +27,12 @@
       stuckAt[group] = String(unit.reviewedAt || '');
     });
 
+    var moves = input.moves || [];
+    var arbiterIds = (moves[0] && moves[0].arbiterIds) || input.arbiterIds;
     var present = input.roster.slice();
     var order = input.roster.slice();
     function takers() {
-      return data.reviewAssignmentRoster(order.filter(function (id) { return present.indexOf(id) !== -1; }), input.arbiterIds);
+      return data.reviewAssignmentRoster(order.filter(function (id) { return present.indexOf(id) !== -1; }), arbiterIds);
     }
 
     var sticky = {};
@@ -75,7 +78,11 @@
       groups.filter(function (group) { return !ownerOf[group]; }).forEach(give);
     }
 
-    (input.moves || []).forEach(function (move) { (move.out ? leave : join)(move.id); });
+    moves.forEach(function (move) {
+      arbiterIds = move.arbiterIds || input.arbiterIds;
+      (move.out ? leave : join)(move.id);
+    });
+    arbiterIds = input.arbiterIds;
     /* 沒有記下來的異動（例如從審核設定改的名單），最後對齊現在的樣子。 */
     present.concat(Object.keys(ownerOf).map(function (group) { return ownerOf[group]; })).forEach(function (id) {
       if (id && input.activeIds.indexOf(id) === -1) leave(id);

@@ -10934,12 +10934,13 @@ function interpolate(template, payload) {
   }, {});
 
   /* 審核員離開或回來時記一筆，成員進度表照著重演誰接手了誰的待審（規格 04-02 §審核指派 第 7、14 條，#1499）。
-     `roster` 是異動之前的審核員，`runs` 是當時已經有的回合；之後才開始的回合不受這一筆影響。 */
+     `roster` 與 `arbiterIds` 是異動之前的審核員與仲裁者，`runs` 是當時已經有的回合；之後才開始的回合不受這一筆影響。
+     沒被勾為審核員的人本來就不接單位，不記。 */
   function recordReviewerMove(member, out) {
-    var roster = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
-    if (out && roster.indexOf(member.id) === -1) return;
+    if ((TASK_DATA.reviewerIds || []).indexOf(member.id) === -1) return;
     TASK_DATA.reviewerMoves = (TASK_DATA.reviewerMoves || []).concat({
-      id: member.id, out: out, roster: roster, cycle: getCurrentTrialCycle(), runs: TASK_RUNS.map(function(run) { return run.id; })
+      id: member.id, out: out, roster: getEffectiveReviewerIds(TASK_DATA.reviewerIds),
+      arbiterIds: (TASK_DATA.arbiterIds || []).slice(), cycle: getCurrentTrialCycle(), runs: TASK_RUNS.map(function(run) { return run.id; })
     });
     persistTaskEdits({ taskData: { reviewerMoves: TASK_DATA.reviewerMoves } });
   }
@@ -10959,7 +10960,7 @@ function interpolate(template, payload) {
     var owners = window.LabelSuiteReviewOwners.trace({
       runType: stageId === 'official' ? 'official_run' : 'dry_run', units: units,
       roster: moves.length ? moves[0].roster : activeIds, moves: moves, activeIds: activeIds,
-      arbiterIds: window.LabelSuiteAnnotationWorkspaceData.taskArbiterRoster(TASK_DATA.taskId)
+      arbiterIds: TASK_DATA.arbiterIds || []
     });
     var counts = {};
     function countOf(id) { return counts[id] = counts[id] || { completed: 0, pending: 0 }; }
