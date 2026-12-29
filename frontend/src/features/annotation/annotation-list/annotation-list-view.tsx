@@ -255,7 +255,9 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
         <Refusal screen={screen} focus={focusRefusal} />
       ) : null}
       {screen.kind === "loading" ? <TaskInfoCardSkeleton /> : null}
-      {screen.kind === "task" ? <TaskInfoCard task={screen.task} address={screen.address} /> : null}
+      {screen.kind === "task" ? (
+        <TaskInfoCard task={screen.task} address={screen.address} review={screen.review} />
+      ) : null}
       {filters ? <ListControls params={params} screen={screen} onClear={clear} /> : null}
       {screen.kind === "loading" ? (
         <AnnotationListCard

@@ -12,7 +12,7 @@ export interface TaskSummaryLayoutProps {
   badges: ReactNode;
   /** The card's one action. */
   action: ReactNode;
-  /** The progress bar along the bottom. */
+  /** The progress bar along the bottom; nothing leaves the row and its space out. */
   progress: ReactNode;
 }
 
@@ -49,7 +49,7 @@ export function TaskSummaryLayout({
           <div className="basis-full @4xl:basis-auto">{action}</div>
         </div>
       </div>
-      <div className="mt-2.5">{progress}</div>
+      {progress === null ? null : <div className="mt-2.5">{progress}</div>}
     </>
   );
 }

@@ -11,6 +11,8 @@ import {
   getListAnnotationItemsQueryKey,
   getListAnnotationTasksQueryKey,
   getListReviewUnitsQueryKey,
+  getGetReviewSummaryQueryKey,
+  getListUnsubmittedItemsQueryKey,
 } from "@/api/generated/label-suite";
 
 import { dropAnnotationListReads, releaseAnnotationListCaches } from "./annotation-list-cache";
@@ -64,6 +66,11 @@ describe("a reviewer's list", () => {
         [...getGetReviewItemQueryKey(task, "reviewer", "item-1", dry), { language: "zh-TW" }],
         1,
       );
+      client.setQueryData(getGetReviewSummaryQueryKey(task, "reviewer", dry), 1);
+      client.setQueryData(
+        getListUnsubmittedItemsQueryKey(task, "reviewer", { ...dry, limit: 20 }),
+        1,
+      );
     }
     // The workspace has its own rules for its own reads.
     client.setQueryData([`/api/v1/tasks/${B}/acting-roles/reviewer/review-workspace-units`], 1);
@@ -78,6 +85,8 @@ describe("a reviewer's list", () => {
     expect(held(client)).toEqual([
       `/tasks/${A}/acting-roles/reviewer/review-units`,
       `/tasks/${A}/acting-roles/reviewer/review-items/item-1`,
+      `/tasks/${A}/acting-roles/reviewer/review-summary`,
+      `/tasks/${A}/acting-roles/reviewer/unsubmitted-items`,
       `/tasks/${B}/acting-roles/reviewer/review-workspace-units`,
     ]);
   });
@@ -100,7 +109,7 @@ describe("a reviewer's list", () => {
     dropAnnotationListReads(client, A);
 
     expect(held(client).filter((url) => url.includes(A))).toEqual([]);
-    expect(held(client).filter((url) => url.includes(B))).toHaveLength(3);
+    expect(held(client).filter((url) => url.includes(B))).toHaveLength(5);
   });
 });
 

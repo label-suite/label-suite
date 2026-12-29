@@ -141,7 +141,7 @@ describe("挑任務的分頁", () => {
     expect(view.navigation()).toBe("PUSH");
   });
 
-  it("writes the work stats of an annotator's card, and leaves a reviewer's card without a summary or a read bar", async () => {
+  it("兼任兩種角色的卡分得出來: the annotator's work stats and bar, and a reviewer's card without a number or a bar", async () => {
     server.use(
       tasksHandler(() =>
         HttpResponse.json(
@@ -160,7 +160,13 @@ describe("挑任務的分頁", () => {
       await screen.findByText("完成率 40.0% · 今日完成 3 筆 · 平均速度 2.5 分/筆"),
     ).toBeVisible();
     expect(screen.getAllByText(/完成率/)).toHaveLength(1);
-    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+    // Not even an empty bar that screen readers skip: it would look like 0% (reviewer-list-summary W4).
+    const cards = [/（標記員）$/, /（審核員）$/].map((name) =>
+      screen.getByRole("link", { name }).closest<HTMLElement>("[data-slot='card']"),
+    );
+    const bars = cards.map((card) => card?.querySelectorAll("[data-slot='progress']").length);
+    expect(bars).toEqual([1, 0]);
+    expect(cards[1]).not.toHaveTextContent(/\d/);
   });
 
   it("gives 「進入」 the prototype's 138px at least", async () => {

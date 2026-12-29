@@ -42,7 +42,10 @@ import {
   taskOption,
   tasksPageHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
-import { unitsPageHandler } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
+import {
+  reviewSummaryDataHandler,
+  unitsPageHandler,
+} from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import {
   workspaceBackend,
   workspaceUrl,
@@ -573,6 +576,7 @@ describe("在標記模組裡點標記作業沿用目前的任務 (annotation-lis
         }),
       ),
       unitsPageHandler({ items: [] }),
+      reviewSummaryDataHandler(),
     );
     await openPage(view, ["reviewer"]);
 
@@ -594,6 +598,7 @@ describe("在標記模組裡點標記作業沿用目前的任務 (annotation-lis
         }),
       ),
       unitsPageHandler({ items: [] }),
+      reviewSummaryDataHandler(),
     );
     const user = userEvent.setup();
     const current = await openPage(view, ["reviewer"]);

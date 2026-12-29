@@ -10,9 +10,11 @@ import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react
 
 import { createQueryClient } from "@/app/query-client";
 import { clearListFocus } from "@/lib/list-focus";
-import { afterEach } from "vitest";
+import { server } from "@/test/msw-server";
+import { afterEach, beforeEach } from "vitest";
 
 import { AnnotationListView } from "./annotation-list-view";
+import { reviewSummaryDataHandler } from "./review/review-fixtures.test-helper";
 import { useAnnotationList } from "./use-annotation-list";
 
 /** The list's own path. */
@@ -37,6 +39,11 @@ export interface RenderAnnotationListOptions {
   /** The query cache; a new one by default. */
   client?: QueryClient;
 }
+
+beforeEach(() => {
+  // A reviewer's card always reads the summary; a test that looks at it brings its own.
+  server.use(reviewSummaryDataHandler());
+});
 
 afterEach(() => {
   clearListFocus();

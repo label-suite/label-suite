@@ -14,6 +14,9 @@ import type {
   ReviewListResultData,
   ReviewListStatisticsData,
   ReviewListUnitData,
+  ReviewSummaryAgreementData,
+  ReviewSummaryData,
+  ReviewSummaryDataResponse,
   ReviewUnitPageDataResponse,
 } from "@/api/generated/label-suite.schemas";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
@@ -34,6 +37,9 @@ export const UNITS_URL = `${BASE}/review-units`;
 
 /** GET of what one item's rows leave out. */
 export const REVIEW_ITEM_URL = `${BASE}/review-items/:datasetItemId`;
+
+/** GET of the summary of a task's reviews. */
+export const SUMMARY_URL = `${BASE}/review-summary`;
 
 /** The task as a reviewer sees it: no numbers and nothing to go on with. */
 export const REVIEWER_TASK = taskData({
@@ -92,6 +98,8 @@ export function content(overrides: Partial<ReviewListContentData> = {}): ReviewL
   };
 }
 
+type Answer = Parameters<typeof counting>[1];
+
 let units = 0;
 
 /** One row of the reviewer's list. */
@@ -116,6 +124,58 @@ export function unit(overrides: Partial<ReviewListUnitData> = {}): ReviewListUni
 /** The run a page is of unless a test says otherwise. */
 export const RUN_ID = "b8a4f3d2-6c17-4e95-8f20-3d7e1c5a9b46";
 
+/** The run of another round. */
+export const OTHER_RUN_ID = "c9b5a4e3-7d28-4fa6-9031-4e8f2d6b0c57";
+
+/** How far a task's reviews are: one unit waits, one is in dispute and two are settled. */
+export function reviewSummary(overrides: Partial<ReviewSummaryData> = {}): ReviewSummaryData {
+  return {
+    runType: "dry_run",
+    cycleNo: 1,
+    roundNo: 2,
+    runId: RUN_ID,
+    itemCount: 100,
+    unitCount: 4,
+    pendingCount: 1,
+    disputedCount: 1,
+    coverageRate: 75,
+    isCompleted: false,
+    unsubmittedItemCount: 0,
+    agreement: null,
+    ...overrides,
+  };
+}
+
+/** A summary's agreement of one value. */
+export function agreementOf(value: number): ReviewSummaryAgreementData {
+  return { kind: "value", value, metCount: null, thresholdCount: null };
+}
+
+/** A success envelope for a summary. */
+export function reviewSummaryBody(
+  overrides: Partial<ReviewSummaryData> = {},
+): ReviewSummaryDataResponse {
+  return { ...ENVELOPE, data: reviewSummary(overrides) };
+}
+
+/** Answers GET of the summary with `answer(request, n, params)`. */
+export function reviewSummaryHandler(answer: Answer): Counting {
+  return counting(SUMMARY_URL, answer);
+}
+
+/** Answers GET of the summary with one fixed answer, of the stage it was asked for. */
+export function reviewSummaryDataHandler(overrides: Partial<ReviewSummaryData> = {}): Counting {
+  return reviewSummaryHandler((request) =>
+    HttpResponse.json(
+      reviewSummaryBody(
+        new URL(request.url).searchParams.get("runType") === "official_run"
+          ? { runType: "official_run", cycleNo: null, roundNo: null, ...overrides }
+          : overrides,
+      ),
+    ),
+  );
+}
+
 /** A success envelope for one page; `unitCount` is the total when left out. */
 export function unitsBody({
   unitCount,
@@ -128,8 +188,6 @@ export function unitsBody({
   const page = pageOf(shape);
   return { ...ENVELOPE, data: { ...page, unitCount: unitCount ?? page.total, runId } };
 }
-
-type Answer = Parameters<typeof counting>[1];
 
 /** Answers GET of the reviewer's list with `answer(request, n, params)`. */
 export function unitsHandler(answer: Answer): Counting {
