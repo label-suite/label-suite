@@ -2,9 +2,11 @@
 
 結論：**通過**（待維護者確認 1 筆：W1）
 
-每一則 Scenario、16 條驗收標準與 issue 移交的項目都有證據，沒有找到缺陷。合併前還差 `tasks.md` 3.1、5.3、6.1、6.2（合進 `main`、審查與 CI）；目前沒有開 PR，所以沒有任何 CI 結果。
+每一則 Scenario、16 條驗收標準與 issue 移交的項目都有證據，沒有找到缺陷。合併前還差 CI 全綠；PR #1500 的 CI 還在跑，這份報告沒有它的結果。
 
-驗收版本 `83b7ddb47`，2026-12-28。它疊在 #1228 的分支上。
+驗收版本 `c589a13a5`，2026-12-29（已合進 `main`，含 #1228）。完整的一輪在 `83b7ddb47`，2026-12-28；鎖定的後端程式之後沒有改過，API、並行與隔離沒有重跑。
+
+`c589a13a5` 再查了一次：和原型比對、兩種鎖打開時與開著時的提示、停用的兩顆按鈕與它們的說明、快捷鍵、回合結束的那一行，以及五種寬度的版面，中英文、Chromium 與 WebKit 都相符。
 
 ### 怎麼驗的
 
@@ -53,7 +55,7 @@
 | 鎖住時仍看得出當初的作答                                                                     | 選到的顏色和可以改時相同；八種輸出類型都看得到自己的作答，沒有能用的控制項，沒有變淡；對話串兩種顯示照樣能切，不能圈選與刪除                                                                   | 通過 |
 | 開著時被鎖住會說明                                                                           | 見下表                                                                                                                                                                                         | 通過 |
 | `annotation-workspace` 快捷鍵                                                                | 兩組鍵各按多次：只有一則通知，色調正確，沒有寫入；滑鼠按停用的按鈕沒有反應；`Alt` 加方向鍵照常                                                                                                 | 通過 |
-| `annotation-saving` 儲存狀態、一行說明                                                       | 左下角是鎖頭加一句，沒有圓點與時間；按鈕上方沒有那一行；Chromium 的無障礙樹裡，兩顆按鈕的說明是提示的標題加說明                                                                                | 通過 |
+| `annotation-saving` 儲存狀態、一行說明                                                       | 左下角是鎖頭加一句，沒有圓點與時間；按鈕上方沒有那一行；兩顆按鈕的說明分別指到提示的標題與說明，每個識別碼在頁面上恰好一個，Chromium 的無障礙樹裡也是這兩句                                    | 通過 |
 | `annotation-submission`、`annotation-workspace-access`                                       | `lock` 的四種值；`answer` 恰有六個欄位為測試                                                                                                                                                   | 通過 |
 | `backend-code-boundaries`                                                                    | 架構檢查通過（測試）                                                                                                                                                                           | 通過 |
 
@@ -125,40 +127,69 @@ issue 移交的項目：
 
 ### 畫面對照
 
-| 區塊                 | 來源       | 寬度                      | 狀態           | 實際                                                                                   | 結果                 |
-| :------------------- | :--------- | :------------------------ | :------------- | :------------------------------------------------------------------------------------- | :------------------- |
-| 鎖定提示             | T014、T016 | 1470、1024、768、390、375 | 審核中、已定稿 | 和題目卡左右緣相同；鎖頭、標題、說明，沒有按鈕；不必捲就看得到整段，不截斷；黃色、藍色 | 相符                 |
-| 鎖定提示的大小       | 同上       | 1440、390                 | 同上           | 圓角 8px、內距 12px 16px、說明 14px、標題 600；原型 12px、24px、13px、700              | 待維護者確認（W1）   |
-| 標記卡               | 同上       | 1470、390                 | 同上           | 選到的顏色不變、看得出是哪一個；點了沒有反應                                           | 相符（規格第 5 條）  |
-| 操作列               | 同上       | 1470、1024、768、390、375 | 同上           | 鎖頭加一句；兩顆同一列、停用、不超出；上方沒有那一行                                   | 相符                 |
-| 左下角的字，深色     | 同上       | 1440、390                 | 同上           | `rgb(156 163 175)`；原型 `rgb(161 161 170)`                                            | 已核可例外（E1）     |
-| 通知，按快捷鍵       | T016       | 1470                      | 已定稿         | 資訊色；原型提醒色                                                                     | 已核可例外（E2）     |
-| 通知，改到一半被鎖住 | 原型沒有   | 1470                      | 兩種鎖         | 一則、兩句；作答換回送出的                                                             | 相符（規格第 17 條） |
-| 回合已結束           | 原型沒有   | 1470                      | 打開、開著時   | 上方一行，兩顆停用，沒有鎖定提示                                                       | 相符（規格第 14 條） |
+| 區塊                 | 來源       | 寬度                      | 狀態           | 實際                                                                                       | 結果                 |
+| :------------------- | :--------- | :------------------------ | :------------- | :----------------------------------------------------------------------------------------- | :------------------- |
+| 鎖定提示             | T014、T016 | 1470、1024、768、390、375 | 審核中、已定稿 | 和題目卡左右緣相同；鎖頭、標題、說明，沒有按鈕；不必捲就看得到整段，不截斷；黃色、藍色     | 相符                 |
+| 鎖定提示的大小       | 同上       | 1440、390                 | 同上           | 圓角 8px、內距 12px 16px、說明 14px、標題 600、鎖頭 16px；原型 12px、24px、13px、700、18px | 待維護者確認（W1）   |
+| 標記卡               | 同上       | 1470、390                 | 同上           | 選到的顏色不變、看得出是哪一個；點了沒有反應                                               | 相符（規格第 5 條）  |
+| 操作列               | 同上       | 1470、1024、768、390、375 | 同上           | 鎖頭加一句；兩顆同一列、停用、不超出；上方沒有那一行                                       | 相符                 |
+| 左下角的字，深色     | 同上       | 1440、390                 | 同上           | `rgb(156 163 175)`；原型 `rgb(161 161 170)`                                                | 已核可例外（E1）     |
+| 通知，按快捷鍵       | T016       | 1470                      | 已定稿         | 資訊色；原型提醒色                                                                         | 已核可例外（E2）     |
+| 通知，改到一半被鎖住 | 原型沒有   | 1470                      | 兩種鎖         | 一則、兩句；作答換回送出的                                                                 | 相符（規格第 17 條） |
+| 回合已結束           | 原型沒有   | 1470                      | 打開、開著時   | 上方一行，兩顆停用，沒有鎖定提示                                                           | 相符（規格第 14 條） |
 
 版面在淺色與深色、中文與英文、兩個瀏覽器各量一次。
 
 `COMPARE_EMAIL=… COMPARE_PASSWORD=… node scripts/compare-prototype-impl.mjs openspec/changes/annotation-answer-lock/style-map.json --frontend http://localhost:5418`，結束碼 0：
 
 ```text
-W1（四個畫面都相同，淺色與深色）
-EXCEPTION W1 鎖定提示 border-radius: 12px -> 8px
-EXCEPTION W1 鎖定提示 font-size: 16px -> 14px
-EXCEPTION W1 鎖定提示 padding: 24px -> 12px 16px
-EXCEPTION W1 提示的標題 font-weight: 700 -> 600
-EXCEPTION W1 提示的說明 font-size: 13px -> 14px
-EXCEPTION E1 左下角 [light] color: no difference
-EXCEPTION E1 左下角 [dark] color: rgb(161 161 170) -> rgb(156 163 175)
-TOTAL: 20 element(s), 0 difference(s), 0 data colour(s), 28 exception(s), 0 error(s)
+compare-prototype-impl: openspec/changes/annotation-answer-lock/style-map.json, design/prototype -> http://localhost:5418
+EXCEPTION W1 審核中 1440 › 鎖定提示，審核中 [light, dark] border-radius: 12px -> 8px
+EXCEPTION W1 審核中 1440 › 鎖定提示，審核中 [light, dark] font-size: 16px -> 14px
+EXCEPTION W1 審核中 1440 › 鎖定提示，審核中 [light, dark] padding: 24px -> 12px 16px
+EXCEPTION W1 審核中 1440 › 提示的鎖頭，審核中 [light, dark] font-size: 16px -> 14px
+EXCEPTION W1 審核中 1440 › 提示的鎖頭，審核中 [light, dark] size: 18px 18px -> 16px 16px
+EXCEPTION W1 審核中 1440 › 提示的標題，審核中 [light, dark] font-weight: 700 -> 600
+EXCEPTION W1 審核中 1440 › 提示的說明，審核中 [light, dark] font-size: 13px -> 14px
+EXCEPTION E1 審核中 1440 › 左下角，審核中 [light] color: no difference
+EXCEPTION E1 審核中 1440 › 左下角，審核中 [dark] color: rgb(161 161 170) -> rgb(156 163 175)
+EXCEPTION W1 審核中 390 › 鎖定提示，審核中（手機） [light, dark] border-radius: 12px -> 8px
+EXCEPTION W1 審核中 390 › 鎖定提示，審核中（手機） [light, dark] font-size: 16px -> 14px
+EXCEPTION W1 審核中 390 › 鎖定提示，審核中（手機） [light, dark] padding: 24px -> 12px 16px
+EXCEPTION W1 審核中 390 › 提示的鎖頭，審核中（手機） [light, dark] font-size: 16px -> 14px
+EXCEPTION W1 審核中 390 › 提示的鎖頭，審核中（手機） [light, dark] size: 18px 18px -> 16px 16px
+EXCEPTION W1 審核中 390 › 提示的標題，審核中（手機） [light, dark] font-weight: 700 -> 600
+EXCEPTION W1 審核中 390 › 提示的說明，審核中（手機） [light, dark] font-size: 13px -> 14px
+EXCEPTION E1 審核中 390 › 左下角，審核中（手機） [light] color: no difference
+EXCEPTION E1 審核中 390 › 左下角，審核中（手機） [dark] color: rgb(161 161 170) -> rgb(156 163 175)
+EXCEPTION W1 已定稿 1440 › 鎖定提示，已定稿 [light, dark] border-radius: 12px -> 8px
+EXCEPTION W1 已定稿 1440 › 鎖定提示，已定稿 [light, dark] font-size: 16px -> 14px
+EXCEPTION W1 已定稿 1440 › 鎖定提示，已定稿 [light, dark] padding: 24px -> 12px 16px
+EXCEPTION W1 已定稿 1440 › 提示的鎖頭，已定稿 [light, dark] font-size: 16px -> 14px
+EXCEPTION W1 已定稿 1440 › 提示的鎖頭，已定稿 [light, dark] size: 18px 18px -> 16px 16px
+EXCEPTION W1 已定稿 1440 › 提示的標題，已定稿 [light, dark] font-weight: 700 -> 600
+EXCEPTION W1 已定稿 1440 › 提示的說明，已定稿 [light, dark] font-size: 13px -> 14px
+EXCEPTION E1 已定稿 1440 › 左下角，已定稿 [light] color: no difference
+EXCEPTION E1 已定稿 1440 › 左下角，已定稿 [dark] color: rgb(161 161 170) -> rgb(156 163 175)
+EXCEPTION W1 已定稿 390 › 鎖定提示，已定稿（手機） [light, dark] border-radius: 12px -> 8px
+EXCEPTION W1 已定稿 390 › 鎖定提示，已定稿（手機） [light, dark] font-size: 16px -> 14px
+EXCEPTION W1 已定稿 390 › 鎖定提示，已定稿（手機） [light, dark] padding: 24px -> 12px 16px
+EXCEPTION W1 已定稿 390 › 提示的鎖頭，已定稿（手機） [light, dark] font-size: 16px -> 14px
+EXCEPTION W1 已定稿 390 › 提示的鎖頭，已定稿（手機） [light, dark] size: 18px 18px -> 16px 16px
+EXCEPTION W1 已定稿 390 › 提示的標題，已定稿（手機） [light, dark] font-weight: 700 -> 600
+EXCEPTION W1 已定稿 390 › 提示的說明，已定稿（手機） [light, dark] font-size: 13px -> 14px
+EXCEPTION E1 已定稿 390 › 左下角，已定稿（手機） [light] color: no difference
+EXCEPTION E1 已定稿 390 › 左下角，已定稿（手機） [dark] color: rgb(161 161 170) -> rgb(156 163 175)
+refused, not on this machine: https://fonts.googleapis.com
+not compared: text content, DATA (colours that come with the task), EXCEPTION (rows of ui-design.md)
+TOTAL: 24 element(s), 0 difference(s), 0 data colour(s), 36 exception(s), 0 error(s)
 ```
-
-（28 行例外是上面 7 種各在四個畫面，合併列出。）
 
 ### 待維護者確認
 
-| 出處與編號   | 區塊                     | 與原型的差異                                                          | 量測值（原型／實作，淺色與深色相同）                         |
-| :----------- | :----------------------- | :-------------------------------------------------------------------- | :----------------------------------------------------------- |
-| ui-design W1 | 鎖定提示，審核中與已定稿 | 用全站共用的說明框，不是原型的題目卡大小。主 session 核可，2026-12-28 | 圓角 12／8px，內距 24／12 16px，標題 700／600，說明 13／14px |
+| 出處與編號   | 區塊                     | 與原型的差異                                                          | 量測值（原型／實作，淺色與深色相同）                                        |
+| :----------- | :----------------------- | :-------------------------------------------------------------------- | :-------------------------------------------------------------------------- |
+| ui-design W1 | 鎖定提示，審核中與已定稿 | 用全站共用的說明框，不是原型的題目卡大小。主 session 核可，2026-12-28 | 圓角 12／8px，內距 24／12 16px，標題 700／600，說明 13／14px，鎖頭 18／16px |
 
 ### Hard Rule 必驗項
 
@@ -202,7 +233,7 @@ TOTAL: 20 element(s), 0 difference(s), 0 data colour(s), 28 exception(s), 0 erro
 ### 觀察
 
 - **送出審核會讓標記員的任務卡換位置**：任務清單依任務的更新時間排，送出審核會更新它。兩張卡時量到先後對調，兩種資料庫都一樣；卡片的內容不變。已寫在 #1229，由它決定。
-- **按鈕的說明在較舊的無障礙規則下只有標題**：提示有 `aria-labelledby`，用它當說明時，Chromium 給標題加說明，測試工具的演算法只算出標題。沒有用真的讀螢幕確認 Safari 與 Firefox。把標題與說明的識別碼分別列進 `aria-describedby` 就不會有差別。
+- **按鈕的說明已改成分別指到標題與說明**：第一輪時測試工具的演算法只算出標題，現在兩句都算得出來。沒有用真的讀螢幕確認 Safari 與 Firefox。
 - **等重新讀到的那段時間，操作列上方還是「這一筆已經送出。要修改的話……」**，那時不能改；讀到之後就換掉。只在讀取慢的時候看得到。
 - **回合結束時留著的字仍算沒存**：關頁籤會問。照 #1317 的做法。
 
