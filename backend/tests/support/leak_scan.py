@@ -67,9 +67,13 @@ _FORBIDDEN = re.compile(
     + _BATCH
     + r"|classification_manifest|content_digests|review_\w+)"
     r"|\bdecision_payload\b"
+    r"|annotation_final_answer|INTO annotation_arbitration_vote|annotation_arbitration_vote AS"
+    r"|annotation_arbitration_vote\.(?:output_key|item_\w+|reason|ruled_\w+|review_\w+"
+    r"|choice(?! = 'neither'))"
 )
 """``decision_payload`` is refused by its name alone, whatever the table is called in the statement:
-what may be done with it is said as whole statements below."""
+what may be done with it is said as whole statements below. The same goes for the final answers and
+the votes, but how many items were left to the project leader may be counted."""
 
 _PUBLIC_LIST = re.compile(
     r"CAST\((?:CAST\()?replace\(replace\(CAST\(dataset_import_batch\.classification_manifest"
@@ -131,6 +135,34 @@ _SENDS_REVIEW = re.compile(
 )
 """What adds a review; no value comes back, so nothing may follow."""
 
+_LAST_REVIEW, _VOTES, _FINAL_ANSWER = (
+    re.compile(rf"^{statement.replace(':t', table).replace(':v', _BOUND)}$")
+    for table, statement in (
+        (
+            _SENT,
+            r"SELECT :t\.id, :t\.version, :t\.decision_payload FROM :t"
+            r" WHERE :t\.assignment_id = :v ORDER BY :t\.version DESC LIMIT :v(?: OFFSET :v)?",
+        ),
+        (
+            "annotation_arbitration_vote",
+            r"SELECT :t\.id, :t\.output_key, :t\.item_key, :t\.choice, :t\.reason FROM :t"
+            r" WHERE :t\.assignment_id = :v ORDER BY :t\.item_no",
+        ),
+        (
+            "annotation_final_answer",
+            r"SELECT :t\.assignment_id, :t\.payload FROM :t WHERE :t\.assignment_id IN \(:v\)",
+        ),
+    )
+)
+"""What is in dispute in one unit, how it was ruled on and the answer it ended with, each whole:
+without the unit it does not match (#1350). Who may see any of it is shown by
+``test_arbitration_isolation.py``; the reason of a ruling is only compared with one sent again."""
+_RULES_ON_IT = re.compile(
+    r"^INSERT INTO annotation_(?:arbitration_vote|final_answer) \([\w, ]+\)"
+    r" VALUES \(:v(?:, :v)*\)$".replace(":v", _BOUND)
+)
+"""What a ruling adds; no value comes back, so nothing may follow."""
+
 _REPLACING = tuple(
     re.compile(rf"^{statement.replace(':v', _BOUND)}$")
     for statement in (
@@ -170,9 +202,10 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
     "createTaskPublication": (_PUBLIC_LIST,),
-    "getReviewWorkspaceUnit": (_OWN_DRAFT, _OWN_REVIEW),
+    "getReviewWorkspaceUnit": (_OWN_DRAFT, _OWN_REVIEW, _LAST_REVIEW, _VOTES, _FINAL_ANSWER),
     "updateReviewDraft": (_OWN_DRAFT, *_SAVES_DRAFT),
     "updateReviewSubmission": (_OWN_REVIEW, _SENDS_REVIEW),
+    "updateReviewArbitration": (_LAST_REVIEW, _VOTES, _RULES_ON_IT),
     # The whole statements first: the others take a part out, after which they match no more.
     "updateTaskDataset": (*_REPLACING, _PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE),
 }
@@ -181,8 +214,9 @@ or use while editing a draft and, only for ``getTaskDataset``, the name and size
 (spec 05-03-S68, #1200). A change of the files needs the sizes for the limit of them all, and
 a publication has to know whether the items' ``id`` is public in every file, because it prepares
 how the annotation list names them and what it is searched by (#1338). A reviewer reads and saves
-his own unsent decisions (#1228), and sends them and gets back what he sent (#1229); none
-of his operations may select anything of a dataset."""
+his own unsent decisions (#1228), and sends them and gets back what he sent (#1229); an
+arbiter reads both sides of a unit in dispute and rules on it (#1350). None of their operations
+may select anything of a dataset."""
 
 _NAMES_RECORDS = frozenset({"updateTaskBasicInfo", "updateTaskDataset"})
 _DECLARED = re.compile(r"payload\.dataset\.files\.\d+(?=\.|$)")
