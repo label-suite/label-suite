@@ -1,6 +1,6 @@
 """Who gets what of a review unit, cell by cell (api-contract §誰拿到什麼).
 
-One row is one kind of caller and one column one of the five operations. Each cell says the status
+One row is one kind of caller and one column one of the six operations. Each cell says the status
 and, where something is given, exactly which keys have a value; nothing here is a sample.
 """
 
@@ -22,17 +22,22 @@ from tests.support.annotation_writes import label
 from tests.support.browser import Browser
 from tests.support.history import Person, add_person, membership_status
 from tests.support.review_floor import Floor, add_floor
-from tests.support.review_units import give_unit, review_unit
+from tests.support.review_sending import really_review
+from tests.support.review_units import give_unit
 from tests.support.review_workspace import (
     DRAFT,
     FILE,
     FRAME,
+    NOT_REVIEWED,
+    SUBMISSION,
     UNIT,
     UNITS,
     as_reviewer,
     call,
     decision,
     draft_body,
+    review_body,
+    reviewed,
 )
 from tests.support.task_create import PDF
 from tests.support.task_list import Role, sign_in
@@ -66,35 +71,41 @@ type Got = tuple[int, object]
 
 @dataclass(frozen=True)
 class _Row:
-    """What one kind of caller gets of the five operations."""
+    """What one kind of caller gets of the six operations."""
 
     frame: Got
     column: Got
     unit: Got
     save: Got
+    send: Got
     files: Got
 
 
 def _all(status: int, code: str) -> _Row:
-    return _Row(*[(status, code)] * 5)
+    return _Row(*[(status, code)] * 6)
 
 
-def _reviewer(unit: Got, save: Got, *, listed: str | None, frame: Got = (200, FRAME_KEYS)) -> _Row:
+def _reviewer(
+    unit: Got, save: Got, send: Got, *, listed: str | None, frame: Got = (200, FRAME_KEYS)
+) -> _Row:
     """Return the row of somebody who reviews in the task.
 
     Args:
         unit: What reading the unit gives.
         save: What saving a draft gives.
+        send: What sending a review of what was read gives.
         listed: The state of the unit in his left column, with ``blocked`` behind it when it
             waits for his own annotation; ``None`` when it is not in there.
         frame: What opening the unit's address gives.
     """
-    return _Row(frame, (200, listed), unit, save, (200, 2))
+    return _Row(frame, (200, listed), unit, save, send, (200, 2))
 
 
 CLOSED: Got = (409, "REVIEW_UNIT_NOT_REVIEWABLE")
 OWN: Got = (409, "REVIEW_OWN_ITEM_PENDING")
 READS: Got = (200, LOOKS)
+SAVED: Got = (200, frozenset({"revision"}))
+SENT: Got = (200, frozenset({"state", "actionable"}))
 MATRIX: Mapping[str, _Row] = {
     "not signed in": _all(401, "AUTH_REQUIRED"),
     "an annotator": _all(404, "NOT_FOUND"),
@@ -103,30 +114,28 @@ MATRIX: Mapping[str, _Row] = {
     "without a role in the task": _all(404, "NOT_FOUND"),
     "a disabled reviewer": _all(404, "NOT_FOUND"),
     "a removed reviewer": _all(404, "NOT_FOUND"),
-    "its reviewer": _reviewer((200, DECIDES), (200, frozenset({"revision"})), listed="pending"),
-    "a reviewer who leads too": _reviewer(
-        (200, DECIDES), (200, frozenset({"revision"})), listed="pending"
-    ),
-    "another reviewer": _reviewer(READS, CLOSED, listed=None),
-    "a reviewer, nobody took it": _reviewer(READS, CLOSED, listed=None),
-    "not on the roster": _reviewer(READS, CLOSED, listed=None),
-    "its reviewer, in dispute": _reviewer((200, CHANGES), CLOSED, listed="disputed"),
-    "an arbiter, in dispute": _reviewer(READS, CLOSED, listed="disputed"),
-    "another reviewer, in dispute": _reviewer(READS, CLOSED, listed=None),
-    "its reviewer, finalized": _reviewer((200, SETTLED), CLOSED, listed="finalized"),
-    "its reviewer, his own is open": _reviewer(OWN, OWN, listed="pending blocked", frame=OWN),
-    "an arbiter, his own is open": _reviewer(OWN, OWN, listed="disputed blocked", frame=OWN),
+    "its reviewer": _reviewer((200, DECIDES), SAVED, SENT, listed="pending"),
+    "a reviewer who leads too": _reviewer((200, DECIDES), SAVED, SENT, listed="pending"),
+    "another reviewer": _reviewer(READS, CLOSED, CLOSED, listed=None),
+    "a reviewer, nobody took it": _reviewer(READS, CLOSED, CLOSED, listed=None),
+    "not on the roster": _reviewer(READS, CLOSED, CLOSED, listed=None),
+    "its reviewer, in dispute": _reviewer((200, CHANGES), CLOSED, SENT, listed="disputed"),
+    "an arbiter, in dispute": _reviewer(READS, CLOSED, CLOSED, listed="disputed"),
+    "another reviewer, in dispute": _reviewer(READS, CLOSED, CLOSED, listed=None),
+    "its reviewer, finalized": _reviewer((200, SETTLED), CLOSED, CLOSED, listed="finalized"),
+    "its reviewer, his own is open": _reviewer(OWN, OWN, OWN, listed="pending blocked", frame=OWN),
+    "an arbiter, his own is open": _reviewer(OWN, OWN, OWN, listed="disputed blocked", frame=OWN),
 }
 
 
 async def _set_unit(floor: Floor, kind: str) -> None:
     """Leave the unit as the row has it."""
-    [slot], jia = floor.slots, floor.reviewers[0]
+    slot, jia = floor.slots[0], floor.reviewers[0]
     await give_unit(floor.db, slot, None if "nobody" in kind else jia)
     if "in dispute" in kind or kind == "an arbiter, his own is open":
-        await review_unit(floor.db, slot, jia)
+        await really_review(floor, slot, jia)
     if "finalized" in kind:
-        await review_unit(floor.db, slot, jia, settled=True)
+        await really_review(floor, slot, jia, settled=True)
 
 
 async def _outsider(client: httpx.AsyncClient, floor: Floor, kind: str) -> Browser:
@@ -179,8 +188,8 @@ def _keys(data: Mapping[str, Any]) -> frozenset[str]:
 
 
 async def _gets(floor: Floor, browser: Browser, version: str) -> _Row:
-    """Send the five operations and say what each gave."""
-    [slot], task_id = floor.slots, floor.ready.id
+    """Send the six operations and say what each gave; the review is sent last."""
+    slot, task_id = floor.slots[0], floor.ready.id
     item, writer = await floor.item_of(slot), floor.annotators[0].member
 
     async def ask(operation: str, **how: Any) -> httpx.Response:
@@ -203,11 +212,20 @@ async def _gets(floor: Floor, browser: Browser, version: str) -> _Row:
     ]
     read = [each.content for each in files if each.status_code == 200]
     assert read in ([], CONTENTS)
+    seen = (await ask(UNIT)).json()["data"]
+    # Whoever cannot read the unit is refused whatever he names. A settled one tells no number any
+    # more; the window that was open before knows it.
+    versions: tuple[str, ...] = ()
+    if seen:
+        none_told = "1" if seen["state"] == "finalized" else NOT_REVIEWED
+        versions = (seen["answer"]["revision"], seen["reviewRevision"] or none_told)
+    review = review_body([reviewed(chosen="bypass", reason="new")], *versions)
     return _Row(
         frame=given(await ask(FRAME, datasetItemId=str(item), annotatorId=str(writer)), frozenset),
         column=given(await ask(UNITS), listed),
         unit=given(await ask(UNIT), _keys),
         save=given(await ask(DRAFT, content=draft_body([decision()])), frozenset),
+        send=given(await ask(SUBMISSION, content=review), frozenset),
         files=(200, len(read)) if read else _refused(files[0]),
     )
 
@@ -247,7 +265,7 @@ async def test_every_cell_of_the_table(
     client: httpx.AsyncClient, account_db: AsyncSession, tmp_path: Path, kind: str
 ) -> None:
     """The whole table, a row at a time; only the one cell that says so writes anything."""
-    floor = await add_floor(client, account_db, reviewers=2, arbiters=1, slots=1, kind="dry_run")
+    floor = await add_floor(client, account_db, reviewers=2, arbiters=1, slots=2, kind="dry_run")
     version = await _with_files(account_db, floor, tmp_path / "uploads")
     assert (await floor.write(floor.slots[0], label())).status_code == 200
     await _set_unit(floor, kind)

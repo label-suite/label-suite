@@ -4,8 +4,12 @@ The reviewer of ``annotation_world`` gets units of every kind by their place in 
 two worlds may only differ in what the protected half of their datasets says (Hard Rule 6).
 """
 
+import re
 import uuid
+from collections.abc import Mapping
+from typing import Any
 
+import httpx
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,12 +25,70 @@ from tests.factories.tasks import add_membership
 from tests.support.annotation_list import member_of
 from tests.support.annotation_world import World
 from tests.support.history import add_slot_on
+from tests.support.leak_scan import said
 from tests.support.review_units import give_unit, review_unit
+from tests.support.review_workspace import call
 from tests.support.task_list import user_id_of
 
-__all__ = ["REVIEWER_MAIL", "set_up_review", "units_of_run"]
+__all__ = ["REVIEWER_MAIL", "Asking", "set_up_review", "units_of_run"]
 
 REVIEWER_MAIL = "reviewer@example.com"
+
+
+_REVISION = re.compile(r'"revision":"(?:[0-9a-f]{64}|[0-9a-f]{32}:\d+)"')
+_TIME = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z")
+
+
+class Asking:
+    """Asks as one person of a ``World`` and keeps what he is told, without what is random.
+
+    Args:
+        world: The world.
+        names: What is random by the name it is told as (``set_up_review``).
+        who: The person, one of ``world.people``.
+        times: Whether times are random too, because something is sent on the way.
+
+    Attributes:
+        told: Everything he was told, by what was asked.
+    """
+
+    def __init__(
+        self, world: World, names: Mapping[str, str], who: str = "reviewer", *, times: bool = False
+    ) -> None:
+        self._world, self._names, self._who, self._times = world, names, who, times
+        self.told: dict[str, str] = {}
+
+    def _plain(self, response: httpx.Response) -> str:
+        body = response.json()
+        text = said(response)
+        for value in (str(self._world.task_id), body["timestamp"], body["traceId"]):
+            text = text.replace(value, "-")
+        for value, name in self._names.items():
+            text = text.replace(value, name)
+        text = re.sub(r'"guidelineId":"[0-9a-f-]{36}"', '"guidelineId":"-"', text)
+        text = _REVISION.sub('"revision":"-"', text)
+        return _TIME.sub("@", text) if self._times else text
+
+    async def ask(self, operation: str, *, note: str = "", **how: Any) -> httpx.Response:
+        """Send an operation and keep the answer; ``how`` is that of ``call``.
+
+        ``note`` tells apart what is asked twice, or with something random.
+        """
+        response = await call(self._world.people[self._who], self._world.task_id, operation, **how)
+        named = {
+            name: self._names.get(str(value), value)
+            for name, value in how.items()
+            if name != "content"
+        }
+        body = how.get("content")
+        if isinstance(body, dict):  # Its revision is random.
+            named["sent"] = body.get("decisions") or note
+        elif body is not None:
+            named["size"] = len(body)
+        key = " ".join(filter(None, (operation, note, str(named))))
+        assert key not in self.told
+        self.told[key] = self._plain(response)
+        return response
 
 
 async def units_of_run(db: AsyncSession) -> list[tuple[uuid.UUID, uuid.UUID, int]]:

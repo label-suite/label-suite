@@ -7,7 +7,6 @@ that the comparison would notice.
 """
 
 import io
-import json
 import logging
 import re
 import uuid
@@ -25,73 +24,15 @@ from app.core.config import Settings
 from app.modules.task.work_states import RunType
 from tests.factories.datasets import SourceFile, source_file
 from tests.factories.tasks import add_membership
-from tests.support.annotation_list import acting_path, ok_data, set_task
-from tests.support.annotation_workspace import FRAME, QUEUE
+from tests.support.annotation_list import ok_data, set_task
 from tests.support.annotation_writes import ACTIONS, label
+from tests.support.annotator_told import LOCALES, Change, Told, read_everything, rewritten, visit
 from tests.support.history import Person, add_event
-from tests.support.leak_scan import forbidden_statement, said, sent_statements
+from tests.support.leak_scan import forbidden_statement, sent_statements
 from tests.support.review_floor import Floor, add_floor
 from tests.support.review_units import REVIEWED_AT, add_review_draft, give_unit, review_unit
 
 pytestmark = pytest.mark.integration
-
-LOCALES = ("zh-TW", "en")
-_RANDOM = re.compile(r"[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}")
-_TIME = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z")
-
-type Change = Callable[[Floor, uuid.UUID], Awaitable[None]]
-
-
-class Told:
-    """Everything one annotator was told, whole and as it is compared."""
-
-    def __init__(self) -> None:
-        self.whole: list[str] = []
-
-    def keep(self, response: httpx.Response) -> httpx.Response:
-        self.whole.append(said(response))
-        return response
-
-    def alike(self) -> list[str]:
-        """Return the answers without identifiers and times."""
-        return [_TIME.sub("@", _RANDOM.sub("-", each)) for each in self.whole]
-
-
-async def _read(floor: Floor, slot: uuid.UUID, told: Told, locale: str) -> None:
-    """Open the item and everything else in which its state could show."""
-    told.keep(await floor.question(slot, locale=locale))
-    browser, task_id = floor.holders[slot].browser, floor.ready.id
-    for part in (FRAME, QUEUE, "annotation-items", "annotation-task"):
-        told.keep(
-            await browser.request(
-                "GET",
-                acting_path(task_id, "annotator", part),
-                params={"runType": floor.kind},
-                headers={"Accept-Language": locale},
-            )
-        )
-    told.keep(
-        await browser.request(
-            "GET", "/api/v1/annotation-tasks", headers={"Accept-Language": locale}
-        )
-    )
-
-
-async def _visit(floor: Floor, slot: uuid.UUID, change: Change) -> Told:
-    """Do everything there is to do with a submitted item once ``change`` was made to its unit."""
-    told = Told()
-    told.keep(await floor.question(slot))
-    told.keep(await floor.write(slot, action="draft"))
-    ok_data(told.keep(await floor.write(slot, label())))
-    await change(floor, slot)
-    for locale, name in zip(LOCALES, ("neutral", "negative"), strict=True):
-        await _read(floor, slot, told, locale)
-        for action in ACTIONS:
-            told.keep(await floor.write(slot, label(name), action=action, locale=locale))
-        told.keep(await floor.write(slot, label(), locale=locale))
-        await _read(floor, slot, told, locale)
-    return told
-
 
 # --- 送出審核之前 -----------------------------------------------------------------------
 
@@ -135,7 +76,7 @@ async def test_before_a_review_is_sent_nothing_shows_that_there_is_a_reviewer(
         floor = await add_floor(
             client, account_db, kind="dry_run", reviewers=reviewers, slots=2, name=f"n{number}-"
         )
-        seen = await _visit(floor, floor.slots[0], change)
+        seen = await visit(floor, floor.slots[0], change)
         told[what] = seen.alike()
         everything = "".join(seen.whole)
         assert "CANARY" not in everything
@@ -189,7 +130,7 @@ async def _told_of(
 ) -> tuple[Floor, Told]:
     """Return what the annotator of a task of the dry run is told after ``change``."""
     floor = await add_floor(client, db, kind="dry_run", reviewers=2, slots=2, name=name)
-    return floor, await _visit(floor, floor.slots[0], change)
+    return floor, await visit(floor, floor.slots[0], change)
 
 
 async def test_a_reviewed_answer_of_a_dry_run_says_the_same_whatever_was_decided(
@@ -220,23 +161,16 @@ async def test_a_reviewed_answer_of_a_dry_run_says_the_same_whatever_was_decided
     assert "CANARY" not in log.getvalue() + records
 
 
-def _rewritten(response: httpx.Response, change: Callable[[dict[str, Any]], None]) -> None:
-    """Let a response that was read say something else."""
-    body = response.json()
-    change(body)
-    response._content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
-
-
 async def _one_field_more(response: httpx.Response) -> None:
     """Say of a settled item that it is; the first task is the one in dispute."""
     if "annotation-workspace-items/" in response.url.path and response.request.method == "GET":
-        _rewritten(response, lambda body: body["data"]["answer"].update(settled=True))
+        rewritten(response, lambda body: body["data"]["answer"].update(settled=True))
 
 
 async def _when_it_was_reviewed(response: httpx.Response) -> None:
     """Say in the refusal on which day the review was sent."""
     if response.status_code == 409:
-        _rewritten(response, lambda body: body.update(message=f"{body['message']} (12/23)"))
+        rewritten(response, lambda body: body.update(message=f"{body['message']} (12/23)"))
 
 
 @pytest.mark.parametrize("give_away", [_one_field_more, _when_it_was_reviewed])
@@ -286,7 +220,7 @@ async def _every_refusal(floor: Floor) -> Told:
 
     async def refused() -> None:
         for locale, slot, action in product(LOCALES, floor.slots, ACTIONS):
-            await _read(floor, slot, told, locale)
+            await read_everything(floor, slot, told, locale)
             how: dict[str, Any] = {"action": action, "locale": locale}
             if slot == pending and action == "submission":
                 # With the current revision this one would be taken.

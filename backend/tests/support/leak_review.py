@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import TaskReviewerRosterMember, TaskRun
+from app.modules.task.work_states import RunType
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import member_of
 from tests.support.history import add_slot_on
@@ -18,16 +19,18 @@ from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import Scan
 from tests.support.leak_scene import DOCUMENT, NO_UNIT
 from tests.support.review_units import give_unit
+from tests.support.review_workspace import review_body
 from tests.support.task_create import PDF
 from tests.support.task_list import user_id_of
 
-__all__ = ["REVIEWS", "owe", "read_list", "review", "review_refused", "with_reviewer"]
+__all__ = ["REVIEWS", "owe", "read_list", "review", "review_refused", "send", "with_reviewer"]
 
 REVIEWS = (
     "getReviewWorkspace",
     "listReviewWorkspaceUnits",
     "getReviewWorkspaceUnit",
     "updateReviewDraft",
+    "updateReviewSubmission",
     "getReviewGuidelineFile",
     "listReviewUnits",
     "getReviewItem",
@@ -39,7 +42,7 @@ async def with_reviewer(db: AsyncSession, target: Target, email: str) -> Target:
     """Put the account on the roster and give it the unit of the target's item."""
     assert target.unit != NO_UNIT
     member = await member_of(db, target.task_id, email, "reviewer")
-    db.add(
+    await db.merge(
         TaskReviewerRosterMember(
             task_id=target.task_id,
             reviewer_membership_id=member,
@@ -89,6 +92,31 @@ async def review(scan: Scan, target: Target) -> dict[str, Any]:
     assert told.pop("getReviewGuidelineFile").encode() == PDF
     assert len(told["getReviewWorkspaceUnit"]["draft"]["decisions"]) == 1
     return told
+
+
+async def send(
+    scan: Scan, target: Target, *, settled: bool, run_type: RunType = "dry_run"
+) -> dict[str, Any]:
+    """Send a review through the real route and open the unit again; return what both told.
+
+    Args:
+        scan: The scan of the unit's reviewer.
+        target: The unit.
+        settled: Whether everything is accepted; otherwise the unit is left in dispute.
+        run_type: The stage of the unit.
+    """
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    opened = {"params": {"runType": run_type}}
+    read, sent = known["getReviewWorkspaceUnit"], known["updateReviewSubmission"]
+    unit = json.loads(await scan.call(read, target, opened))["data"]
+    decided = {"decision": "accept" if settled else "bypass", "reason": "Made up."}
+    kept = ("outputType", "value", "bypassed", "bypassReason")
+    outputs = [{name: each[name] for name in kept} | decided for each in unit["answer"]["outputs"]]
+    body = review_body(outputs, unit["answer"]["revision"], unit["reviewRevision"])
+    told = json.loads(await scan.call(sent, target, opened | {"json": body}))["data"]
+    assert told["state"] == ("finalized" if settled else "disputed")
+    again = json.loads(await scan.call(read, target, opened))["data"]
+    return {"updateReviewSubmission": told, "getReviewWorkspaceUnit": again}
 
 
 async def read_list(scan: Scan, target: Target, **params: str) -> dict[str, Any]:

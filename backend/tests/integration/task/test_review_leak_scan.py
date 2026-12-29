@@ -34,6 +34,7 @@ from tests.support.leak_review import (
     read_list,
     review,
     review_refused,
+    send,
     with_reviewer,
 )
 from tests.support.leak_scan import Scan, Watch, worker_messages
@@ -47,7 +48,6 @@ from tests.support.leak_scene import (
     write_once_reviewed,
 )
 from tests.support.publications import published
-from tests.support.review_units import review_unit
 from tests.support.task_list import Role, sign_in
 from tests.support.trial_rounds import add_official_run
 
@@ -79,17 +79,27 @@ async def owner(audit_client: httpx.AsyncClient, audit_db: AsyncSession) -> Brow
     return await sign_in(audit_client, audit_db, "owner@example.com")
 
 
-async def _settle(scan: Scan, target: Target, member: uuid.UUID, told: dict[str, Any]) -> None:
-    """Settle the unit, which locks the answer for its annotator, and read the list again.
+async def _settle(scan: Scan, target: Target, told: dict[str, Any]) -> list[dict[str, Any]]:
+    """Leave the unit in dispute, then settle it, and read everything of it after both reviews.
 
-    It says of the answers what it said before, and nothing of the lock.
+    The list says of the answers what it said before, and nothing of the lock.
     """
-    await review_unit(scan.db, target.unit, member, settled=True)
-    settled = await read_list(scan, target, state="finalized")
-    [row], [before] = (each["listReviewUnits"]["items"] for each in (settled, told))
-    assert (row["state"], before["state"]) == ("finalized", "pending")
-    assert row["review"] == before["review"]
-    assert "lock" not in json.dumps(settled)
+    [before] = told["listReviewUnits"]["items"]
+    assert before["state"] == "pending"
+    everything = []
+    for state in ("disputed", "finalized"):
+        sent = await send(scan, target, settled=state == "finalized")
+        listed = await read_list(scan, target, state=state)
+        [row] = listed["listReviewUnits"]["items"]
+        # The time the review took is new; the answers are not.
+        time = {"totalTime": before["review"]["totalTime"]}
+        assert (row["state"], row["review"] | time) == (state, before["review"])
+        assert "lock" not in json.dumps(listed)
+        everything.append(sent | listed)
+    disputed, finalized = (each["getReviewWorkspaceUnit"] for each in everything)
+    assert disputed["review"] is not None
+    assert finalized["finalCard"] is not None
+    return everything
 
 
 @pytest.mark.parametrize("talks", [False, True], ids=["a text", "a dialogue"])
@@ -100,8 +110,8 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
     watch: Watch,
     talks: bool,
 ) -> None:
-    """Scenario: 全部端點的掃描: somebody whose review it is reaches all five, with the keys
-    of a task without a test set. Once he has the item to annotate himself, three are refused, and
+    """Scenario: 全部端點的掃描: somebody whose review it is reaches every one, with the keys
+    of a task without a test set. Once he has the item to annotate himself, four are refused, and
     the refusals and their statements give nothing away either."""
     http, db = audit_client, audit_db
     marked, shapes = await marked_task(owner, db, talks=talks, prefilled=True), []
@@ -119,7 +129,7 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
 
         scan = Scan(reviewing, db, watch.engine)
         told = await review(scan, target)
-        await _settle(scan, target, await member_of(db, task.id, email, "reviewer"), told)
+        settled = await _settle(scan, target, told)
         owing = Scan(reviewing, db, watch.engine)
         await owe(db, target, email)
         refused = await review_refused(owing, target)
@@ -131,6 +141,7 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
             "listReviewWorkspaceUnits": 200,
             "getReviewWorkspaceUnit": 409,
             "updateReviewDraft": 409,
+            "updateReviewSubmission": 409,
             "getReviewGuidelineFile": 200,
             "listReviewUnits": 200,
             "getReviewItem": 409,
@@ -139,8 +150,8 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
         assert (unit["branch"], unit["unitId"]) == ("reviewable", str(target.unit))
         assert unit["fields"] == pages["getAnnotationWorkspaceItem"]["fields"]
         assert unit["draft"] is not None
-        assert "CANARY" not in json.dumps(told)
-        shapes.append(shape_of(told))
+        assert "CANARY" not in json.dumps([told, settled])
+        shapes.append(shape_of([told, settled]))
     assert await watch.leaks() == []
 
     assert shapes[0] == shapes[1]
@@ -167,6 +178,7 @@ async def test_a_reviewers_page_that_gives_something_away_is_named(
     http.event_hooks["response"].append(give_away)
     scan = Scan(reviewing, db, watch.engine)
     await review(scan, target)
+    await send(scan, target, settled=False)
 
     assert {leak.split(":")[0] for leak in scan.leaks} == set(REVIEWS)
 
@@ -179,6 +191,8 @@ async def test_an_annotator_whose_answer_was_reviewed_learns_nothing_more(
     task = await marked_task(owner, db, prefilled=True)
     browser = await sign_in(http, db, "a@example.com", Role(task.id, "annotator"))
     member = await member_of(db, task.id, "a@example.com")
+    by_reviewer = await sign_in(http, db, "r@example.com", Role(task.id, "reviewer"))
+    reviewing = Scan(by_reviewer, db, watch.engine)
     await set_task(db, task.id, min_annotators=4, sampling_value=2)
     await published(task)
 
@@ -191,10 +205,11 @@ async def test_an_annotator_whose_answer_was_reviewed_learns_nothing_more(
             )
         )
         assert unit is not None
-        await review_unit(db, unit, task.reviewers[0], settled=settled)
+        target = await with_reviewer(db, replace(target, unit=unit), "r@example.com")
+        await send(reviewing, target, settled=settled, run_type=run_type)
         told = await read_pages(scan, target, run_type)
         codes = await write_once_reviewed(scan, target, told, run_type)
-        assert scan.leaks == []
+        assert (scan.leaks, reviewing.leaks) == ([], [])
         return told["getAnnotationWorkspaceItem"]["answer"]["lock"], codes
 
     drawn = await target_of(db, task, "a@example.com")
