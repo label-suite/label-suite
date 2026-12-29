@@ -20,6 +20,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     Task,
@@ -153,7 +154,7 @@ def read_current_cycle(session: Session, task_id: uuid.UUID) -> CurrentCycle | N
         select(official.c.id)
         .where(
             official.c.task_run_cycle_id == TaskRunCycle.id,
-            official.c.run_type == "official_run",
+            official.c.run_type == constant("official_run"),
         )
         .scalar_subquery()
     )
@@ -248,7 +249,9 @@ class TrialRoundRepository:
         found = await self._session.scalar(
             select(func.count(TaskMembership.user_id.distinct()))
             .join(AnnotationRecord, AnnotationRecord.author_membership_id == TaskMembership.id)
-            .where(AnnotationRecord.run_id == run_id, AnnotationRecord.status == "submitted")
+            .where(
+                AnnotationRecord.run_id == run_id, AnnotationRecord.status == constant("submitted")
+            )
         )
         return found or 0
 

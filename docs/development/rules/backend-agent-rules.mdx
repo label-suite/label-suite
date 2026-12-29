@@ -102,11 +102,12 @@ API 一個請求一個 session、worker 一個 task 一個同步 session，用�
 | :--- | :--- |
 | **適用路徑** | `backend/app/**`、`backend/tests/**` |
 | **禁止** | 拼接 SQL 字串；用 `text()` 包一段手寫 SQL 來繞過 ORM |
-| **正例** | 查詢、寫入與測試的資料準備都用 SQLAlchemy 的 model 與 select／insert 構造 |
+| **正例** | 查詢、寫入與測試的資料準備都用 SQLAlchemy 的 model 與 select／insert 構造；partial index 的條件用 `app.core.db.constant` 直接寫進句子，不當參數送，因為 PostgreSQL 替所有值共用一份計畫時用不到條件是參數的索引 |
 | **例外** | **三種**：(1) Alembic migration 裡的 DDL；(2) schema API 表達不了的 DDL（partial index、extension、RLS 之類）；(3) **migration 內的資料遷移（DML）**。三者都要在該 migration 的 docstring 寫明為什麼只能這樣寫；第 (3) 項另外要寫明**影響的列數量級、能不能重跑、以及怎麼回復**，資料遷移需個別說明，不把 migration 變成任意 SQL 逃生門 |
 
 :::note{title="B5 的反例與檢查方式" collapsible}
 - **反例**：`session.execute(text(f"SELECT * FROM tasks WHERE id = '{task_id}'"))`
+- **partial index 的條件**：`backend/tests/lint/test_partial_index_conditions.py` 從 model 讀出每一個帶字的條件，看得出是哪個欄位、又直接和字串比較的那一句把它當參數送就失敗。**看不到的**：變數、包在 `literal(...)` 之類呼叫裡的字，與經 `__table__.c` 取的 `status` 這種許多表都有的欄位；這些靠大量資料的測試以共用的計畫量走過的列
 - **檢查方式**：**待建置**。可用「`app/` 底下不得 import `text`」的靜態檢查，migration 目錄排除。import-linter 只能擋整個套件，擋不了 `text` 這種名稱，所以不能用它補這一條（見 [B12](#b12-單一入口) 的尚未檢查）
 :::
 
@@ -411,6 +412,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-29 | partial index 的條件直接寫進句子，不當參數送（[B5](#b5-資料存取一律走-sqlalchemy)） | — | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-22 | 試標 IAA 的補償與重查：送不進佇列就立即記為算失敗，滿一小時沒結束的由每日工作記為算失敗；task 重查工作狀態、回合、執行與設定版本，不重查觸發者的角色（[B4](#b4-交易的擁有層)、[B9](#b9-celery-的界線)） | —（B4 的補償只寫了狀態欄留在「待派送」；B9 的重新查權限沒有說明系統對回合做的計算） | [#767](https://github.com/label-suite/label-suite/issues/767)；iaa-calculation-interface clarification Q3、SD-2 |
 | 2026-12-14 | B2 的型別檢查範圍加 `tests/support`；B6、B7 的測試指令改為 `-m "not redis and not lint"`；B16 的架構檢查移到 `backend/tests/lint/` 並只在 `backend-sqlite` 的架構 lint 步驟執行，列鎖的 session 判準來自 `is_core_session`，G6 依作用域擋任何在類別作用域綁定或從類別外設定撤銷方法的寫法，豁免只限 `session.py` 的模組頂層類別（[B16](#b16-帳號寫入先經入口)） | 型別檢查只涵蓋 `app`；兩個資料庫輪都跑架構檢查，檢查放在 `backend/tests/unit/` | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
 | 2026-12-11 | B16 的 G1 與 G2 補上 SQLAlchemy 子模組別名（`from sqlalchemy import sql as sa`）與 service、router、`tasks.py` 的 `self._session.add`／`add_all`／`delete`／`merge`；G3 寫明可信來源只依方法名稱比對，同名方法分不出來，由執行時的 `ensure_held` 與 seal 拒絕（[B16](#b16-帳號寫入先經入口)） | G2 只涵蓋直接呼叫 `update`／`delete`／`insert`，G3 沒有說明名稱比對的限制 | [#1017](https://github.com/label-suite/label-suite/issues/1017)（Codex 第八次審查） |

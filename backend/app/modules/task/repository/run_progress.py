@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import CursorResult, and_, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -90,7 +91,7 @@ class RunProgressRepository:
                     AnnotationRecord.task_id == slot.task_id,
                     AnnotationRecord.run_id == slot.task_run_id,
                     AnnotationRecord.assignment_id == slot.id,
-                    AnnotationRecord.status == "submitted",
+                    AnnotationRecord.status == constant("submitted"),
                 ),
             )
             .where(slot.task_id == task_id, slot.task_run_id == run_id)

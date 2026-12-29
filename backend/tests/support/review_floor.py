@@ -277,7 +277,7 @@ async def add_floor(
     work = WorkRun(ready.id, run.cycle_id, run.run_id)
     prepared = run.slots[: len(pending)]
     for slot, member, place in zip(prepared, members, pending, strict=False):
-        await add_record(db, work, slot, member, "submitted")
+        await add_record(db, work, slot, member, "submitted", answer="positive")
         await give_unit(db, slot, None if place is None else ready.reviewers[place])
     return Floor(
         db,

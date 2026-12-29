@@ -10,7 +10,6 @@ There is no parameter for whose items are read: they are always the caller's.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
-from fastapi.exceptions import RequestValidationError
 from pydantic import StringConstraints
 
 from app.core.auth import Principal, get_current_principal
@@ -25,9 +24,11 @@ from app.modules.task.router.common import (
     Offset,
     RunTypeQuery,
     TaskId,
+    TimeZoneQuery,
     headers,
     locale_of,
     no_store,
+    search_of,
 )
 from app.modules.task.schemas import (
     ActingRole,
@@ -36,17 +37,11 @@ from app.modules.task.schemas import (
     AnnotationTaskData,
     AnnotationTaskOptionData,
 )
-from app.modules.task.search_rules import (
-    SEARCH_MAX_LENGTH,
-    TIME_ZONE_MAX_LENGTH,
-    known_zone,
-    needle_of,
-)
+from app.modules.task.search_rules import SEARCH_MAX_LENGTH
 from app.modules.task.service import (
     AnnotationItemService,
     AnnotationTaskService,
     ItemQuery,
-    Search,
     get_annotation_item_service,
     get_annotation_task_service,
 )
@@ -63,29 +58,6 @@ ActingRolePath = Annotated[
 ]
 
 _BY_LANGUAGE = {"Cache-Control": NO_STORE_HEADER, "Vary": VARY_HEADER}
-
-
-def _search(typed: str | None, time_zone: str | None) -> Search | None:
-    """Return the search of a request, or ``None`` without one.
-
-    Raises:
-        RequestValidationError: There is one and the time zone is missing, too long or not known.
-    """
-    needle = needle_of(typed)
-    if needle is None:
-        return None
-    if time_zone is None:
-        raise _time_zone_error("missing", "Field required")
-    if len(time_zone) > TIME_ZONE_MAX_LENGTH:
-        raise _time_zone_error("string_too_long", "Input should have at most 64 characters")
-    zone = known_zone(time_zone)
-    if zone is None:
-        raise _time_zone_error("value_error", "Input should be a known time zone")
-    return Search(needle, zone)
-
-
-def _time_zone_error(kind: str, message: str) -> RequestValidationError:
-    return RequestValidationError([{"type": kind, "loc": ("query", "timeZone"), "msg": message}])
 
 
 @router.get(
@@ -159,15 +131,7 @@ async def list_annotation_items(
             "input column. Blanks around them do not count; only blanks are no search."
         ),
     ] = None,
-    time_zone: Annotated[
-        str | None,
-        Query(
-            alias="timeZone",
-            json_schema_extra={"maxLength": TIME_ZONE_MAX_LENGTH},
-            description="The IANA name of the device's time zone, old names too. Required with "
-            "`search` and ignored without it.",
-        ),
-    ] = None,
+    time_zone: TimeZoneQuery = None,
     limit: Limit = 20,
     offset: Offset = 0,
 ) -> ApiResponse[PaginatedResponse[AnnotationItemData]]:
@@ -180,7 +144,7 @@ async def list_annotation_items(
     device's clock, the summary and every input column. It must hold together with the status and
     changes nothing of the order.
     """
-    query = ItemQuery(status, _search(search, time_zone))
+    query = ItemQuery(status, search_of(search, time_zone))
     page = await service.list(grant, run_type, query, limit, offset, locale_of(request))
     no_store(response, by_language=True)
     return ok(page, request)

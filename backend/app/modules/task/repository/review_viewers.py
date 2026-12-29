@@ -13,6 +13,7 @@ from sqlalchemy import ScalarSelect, Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -27,7 +28,9 @@ __all__ = [
     "ItemSlot",
     "ReviewViewerRepository",
     "ReviewerMembership",
+    "listed_slots",
     "own_open_slots",
+    "of_submission",
 ]
 
 
@@ -78,11 +81,11 @@ class ItemAnnotator:
     submitted: bool
 
 
-def _submitted(column: InstrumentedAttribute[uuid.UUID]) -> ScalarSelect[uuid.UUID]:
+def of_submission[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
     """Return a column of the submitted record of a slot; ``NULL`` when nobody submitted it.
 
-    It is looked up for each slot instead of joined, see ``_slots``. Who only has to know whether
-    there is one asks for the ID, so that the statement does not read whose it is.
+    It is looked up for each slot instead of joined, see ``listed_slots``. Who only has to know
+    whether there is one asks for the ID, so that the statement does not read whose it is.
     """
     slot = TaskAnnotationAssignment
     return (
@@ -90,16 +93,16 @@ def _submitted(column: InstrumentedAttribute[uuid.UUID]) -> ScalarSelect[uuid.UU
         .where(
             AnnotationRecord.run_id == slot.task_run_id,
             AnnotationRecord.assignment_id == slot.id,
-            AnnotationRecord.status == "submitted",
+            AnnotationRecord.status == constant("submitted"),
             # As in ``review_units``: SQLite needs it to use the index.
-            AnnotationRecord.status != "abandoned",
+            AnnotationRecord.status != constant("abandoned"),
         )
         .correlate(slot)
         .scalar_subquery()
     )
 
 
-def _slots() -> Select[uuid.UUID, uuid.UUID, int]:
+def listed_slots() -> Select[uuid.UUID, uuid.UUID, int]:
     """Select the slots that were not excluded, with the place of their item.
 
     The place is looked up for each slot instead of joined: while its statistics do not know the
@@ -114,6 +117,7 @@ def _slots() -> Select[uuid.UUID, uuid.UUID, int]:
         )
         .correlate(slot)
         .scalar_subquery()
+        .label("place")
     )
     return (
         select(slot.id, slot.dataset_item_id, place)
@@ -138,7 +142,7 @@ def own_open_slots(run_id: uuid.UUID, user_id: uuid.UUID) -> Select[uuid.UUID]:
             slot.task_run_id == run_id,
             member.user_id == user_id,
             TaskAnnotationExclusion.id.is_(None),
-            _submitted(AnnotationRecord.id).is_(None),
+            of_submission(AnnotationRecord.id).is_(None),
         )
     )
 
@@ -209,7 +213,7 @@ class ReviewViewerRepository:
         """
         slot = TaskAnnotationAssignment
         query = (
-            _slots()
+            listed_slots()
             .where(slot.task_run_id == run_id, slot.dataset_item_id == item_id)
             .order_by(slot.slot_no)
         )
@@ -226,7 +230,7 @@ class ReviewViewerRepository:
         """
         # Found by its own key alone: with the run in the condition, PostgreSQL may take an index
         # that begins with the run and go through all of its slots.
-        found = _slots().add_columns(TaskAnnotationAssignment.task_run_id)
+        found = listed_slots().add_columns(TaskAnnotationAssignment.task_run_id)
         row = (
             await self._session.execute(found.where(TaskAnnotationAssignment.id == slot_id))
         ).one_or_none()
@@ -242,10 +246,15 @@ class ReviewViewerRepository:
         """
         slot, member = TaskAnnotationAssignment, TaskMembership
         whose = func.coalesce(
-            _submitted(AnnotationRecord.author_membership_id), slot.assignee_membership_id
+            of_submission(AnnotationRecord.author_membership_id), slot.assignee_membership_id
         )
         rows = await self._session.execute(
-            select(slot.id, member.id, member.user_id, _submitted(AnnotationRecord.id).is_not(None))
+            select(
+                slot.id,
+                member.id,
+                member.user_id,
+                of_submission(AnnotationRecord.id).is_not(None),
+            )
             .select_from(slot)
             .outerjoin(member, member.id == whose)
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
@@ -277,7 +286,7 @@ class ReviewViewerRepository:
         rows = await self._session.execute(
             select(slot.dataset_item_id, member.id, member.user_id)
             .select_from(slot)
-            .outerjoin(member, member.id == _submitted(AnnotationRecord.author_membership_id))
+            .outerjoin(member, member.id == of_submission(AnnotationRecord.author_membership_id))
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
             .where(
                 slot.task_run_id == run_id,

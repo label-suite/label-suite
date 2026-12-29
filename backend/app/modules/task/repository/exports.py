@@ -25,7 +25,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app.core.db import dialect_insert
+from app.core.db import constant, dialect_insert
 from app.core.permissions import TASK_ROLES, TaskRole
 from app.modules.task.export_rules import (
     OVERDUE,
@@ -259,7 +259,7 @@ class AsyncTaskExportRepository:
                     Task.id == task_id,
                     Task.archived_at.is_not(None),
                     TaskMembership.user_id == user_id,
-                    TaskMembership.membership_status == "active",
+                    TaskMembership.membership_status == constant("active"),
                 )
             )
         )

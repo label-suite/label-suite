@@ -12,6 +12,7 @@ from datetime import datetime
 from sqlalchemy import Text, and_, cast, select
 from sqlalchemy.orm import Session
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -124,8 +125,8 @@ class IaaAnswerRepository:
                 and_(
                     record.run_id == slot.task_run_id,
                     record.assignment_id == slot.id,
-                    record.status != "abandoned",
-                    record.status == "submitted",
+                    record.status != constant("abandoned"),
+                    record.status == constant("submitted"),
                     excluded.id.is_(None),
                 ),
             )

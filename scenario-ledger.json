@@ -2474,12 +2474,6 @@
       "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
     },
     {
-      "id": "04-01-S196",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
       "id": "04-01-S197",
       "status": "moved",
       "issue": 1479,
@@ -2490,48 +2484,6 @@
       "status": "moved",
       "issue": 1479,
       "note": "Added by a spec change (#1214); no test yet. #1479 builds the reviewer's task summary and quick review."
-    },
-    {
-      "id": "04-01-S199",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S200",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S201",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S202",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S203",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S204",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S206",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1214); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-02-S359",
@@ -3035,18 +2987,6 @@
       "note": "Both layers fully verify the Then; e2e owns it because the applied file is saved and the platform then holds the switch on; the component test checks the same in both languages."
     },
     {
-      "id": "04-01-S109",
-      "status": "partial",
-      "issue": 1478,
-      "note": "The annotator-list-view change (#1338) verifies the name and the neutral tone of both actions (history-action-pill.test.tsx); a reviewer who sees 「審核退回」 in the list goes to #1478."
-    },
-    {
-      "id": "04-01-S110",
-      "status": "partial",
-      "issue": 1478,
-      "note": "The annotator-list-view change (#1338) verifies that the word is the review decision's own (history-actions.test.ts); a reviewer who sees it in the list goes to #1478."
-    },
-    {
       "id": "03-03-S394",
       "status": "moved",
       "issue": 1258,
@@ -3081,18 +3021,6 @@
       "status": "moved",
       "issue": 1258,
       "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
-    },
-    {
-      "id": "04-01-S217",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1294); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S132",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S158",
@@ -3331,9 +3259,9 @@
     },
     {
       "id": "04-01-S177",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1326); no test yet. #1478 builds the rows of the reviewer's list."
+      "status": "partial",
+      "issue": 1351,
+      "note": "The reviewer-list-rows change (#1478) verifies that a reviewer who left the roster still sees the units he reviewed (test_review_list.py); that he can open their history goes to #1351."
     },
     {
       "id": "04-01-S164",
@@ -3948,21 +3876,15 @@
     },
     {
       "id": "04-01-S191",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
+      "status": "partial",
+      "issue": 1258,
+      "note": "The reviewer-list-rows change (#1478) verifies the numbers of the list and the calculation both pages share (test_review_list_answers.py); the task detail page's side goes to #1258."
     },
     {
       "id": "04-01-S225",
       "status": "moved",
       "issue": 1479,
       "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
-    },
-    {
-      "id": "04-01-S226",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-01-S227",
@@ -3983,46 +3905,16 @@
       "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
-      "id": "04-01-S230",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S231",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
       "id": "04-01-S232",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list; real arbitration comes with #1350."
+      "status": "partial",
+      "issue": 1350,
+      "note": "The reviewer-list-rows change (#1478) verifies (1) and (2) (test_review_list_activity.py); (3), a unit he ruled on that is not assigned to him, goes to #1350."
     },
     {
       "id": "04-01-S233",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S234",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S235",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-02-S469",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list and checks them against the workspace."
+      "status": "partial",
+      "issue": 1350,
+      "note": "The reviewer-list-rows change (#1478) verifies three of the four kinds and the unit that is in none (test_review_list.py); the fourth, a unit he ruled on, goes to #1350."
     },
     {
       "id": "02-01-S116",
@@ -4031,45 +3923,9 @@
       "note": "Added by a spec change (#1477); no test yet. #736 builds the reviewer's block of the dashboard."
     },
     {
-      "id": "04-01-S152",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S174",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1477); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
       "id": "03-03-S473",
       "owner": "integration",
       "note": "The integration test compares the answers for an invited Email with and without an account word for word in all eight orders; integration owns it because the Then is about what the platform sends. The e2e test verifies that the invitation stands where its Email belongs."
-    },
-    {
-      "id": "04-01-S154",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S236",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S237",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S238",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Added by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
     },
     {
       "id": "04-02-S470",
@@ -4082,24 +3938,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Added by a spec change (#1490); no test yet. #1229 builds the card of one's own review."
-    },
-    {
-      "id": "04-01-S60",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S149",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
-    },
-    {
-      "id": "04-01-S150",
-      "status": "moved",
-      "issue": 1478,
-      "note": "Rewritten by a spec change (#1490); no test yet. #1478 builds the rows of the reviewer's list."
     }
   ]
 }

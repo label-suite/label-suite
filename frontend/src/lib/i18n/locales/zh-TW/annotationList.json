@@ -87,6 +87,45 @@
     "collapse": "收合",
     "collapseName": "收合：{{id}}"
   },
+  "review": {
+    "toolbar": {
+      "statusFilter": "依審核狀態篩選",
+      "allStatuses": "全部審核狀態",
+      "search": "搜尋 ID、標記員、審核狀態、完成時間與資料內容"
+    },
+    "columns": {
+      "annotator": "標記員",
+      "state": "審核狀態",
+      "result": "標記結果",
+      "distribution": "標記分布統計"
+    },
+    "notes": {
+      "disputed": "未定稿",
+      "finalized": "已鎖定"
+    },
+    "arbitrate": "仲裁",
+    "editName": "編輯 {{id}} {{name}}",
+    "arbitrateName": "仲裁 {{id}} {{name}}",
+    "hidden": "送出後顯示",
+    "none": "（無）",
+    "tones": {
+      "within": "偏差在 1 個標準差以內",
+      "over_one": "偏差超過 1 個標準差",
+      "over_one_and_half": "偏差超過 1.5 個標準差"
+    },
+    "distribution": {
+      "named": "{{name}}：",
+      "scores": "平均 {{mean}}、標準差 {{std}}，±1.5 標準差範圍 {{lower}}~{{upper}}",
+      "text": "自由文本任務——請並列比對各標記員結果",
+      "more": "還有其他標籤"
+    },
+    "totalTime": {
+      "name": "累計耗時",
+      "minutes": "{{m}} 分 {{s}} 秒",
+      "seconds": "{{s}} 秒",
+      "unknown": "未知"
+    }
+  },
   "empty": {
     "none": "目前尚無資料。",
     "filtered": "找不到符合條件的資料。",

@@ -27,6 +27,7 @@ import {
   taskHandler,
   tasksHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
+import { unitsPageHandler } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { listHrefFromWorkspace, readTaskAddress, workspaceHref } from "@/lib/annotation-address";
 import { changeInterfaceLanguage } from "@/lib/i18n";
@@ -308,22 +309,22 @@ describe("審核員與快速審核", () => {
     resumeDatasetItemId: null,
   });
 
-  it("審核員打開清單: no table, 「目前尚無資料。」 and a 「快速審核」 button that can be pressed", async () => {
-    server.use(taskDataHandler(reviewerTask), itemsPageHandler({ items: [] }));
+  it("審核員打開清單: the heads, 「目前尚無資料。」 and a 「快速審核」 button that can be pressed", async () => {
+    server.use(taskDataHandler(reviewerTask), unitsPageHandler({ items: [] }));
     openAt(REVIEWER_URL);
 
     expect(await screen.findByRole("button", { name: "快速審核" })).toBeVisible();
-    expect(await screen.findByText("目前尚無資料。")).toBeVisible();
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(await screen.findAllByText("目前尚無資料。")).not.toHaveLength(0);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(9);
     expect(screen.queryByRole("navigation", { name: "分頁" })).toBeNull();
     expect(screen.getByText("請先選擇要審查的資料筆次，再進入審核作業頁。")).toBeVisible();
   });
 
   it("快速審核沒有可處理的單位: the notice replaces the empty words, focus stays, and the address says so", async () => {
-    server.use(taskDataHandler(reviewerTask), itemsPageHandler({ items: [] }));
+    server.use(taskDataHandler(reviewerTask), unitsPageHandler({ items: [] }));
     openAt(REVIEWER_URL);
     const user = userEvent.setup();
-    await screen.findByText("目前尚無資料。");
+    await screen.findAllByText("目前尚無資料。");
 
     await user.click(await screen.findByRole("button", { name: "快速審核" }));
 
@@ -344,7 +345,7 @@ describe("審核員與快速審核", () => {
   });
 
   it("沒有可處理的說明記在網址上: opening the address with it shows it without taking focus", async () => {
-    server.use(taskDataHandler(reviewerTask), itemsPageHandler({ items: [] }));
+    server.use(taskDataHandler(reviewerTask), unitsPageHandler({ items: [] }));
     openAt(`${REVIEWER_URL}&notice=no_actionable_review`);
 
     expect(await screen.findByText("這個任務沒有待你處理的審核")).toBeVisible();
@@ -379,7 +380,7 @@ describe("先送出自己的標記", () => {
           resumeDatasetItemId: null,
         }),
       ),
-      itemsPageHandler({ items: [] }),
+      unitsPageHandler({ items: [] }),
     );
     openAt(`${REVIEWER_URL}&notice=own_annotation_first`);
 
@@ -396,7 +397,11 @@ describe("先送出自己的標記", () => {
     ["an annotator's address", `${TASK_URL}&notice=own_annotation_first`],
     ["a notice nobody knows", `${REVIEWER_URL}&notice=another`],
   ])("%s has none, and drops it", async (_what, url) => {
-    server.use(taskDataHandler(taskData()), itemsPageHandler({ items: [itemData()] }));
+    server.use(
+      taskDataHandler(taskData()),
+      itemsPageHandler({ items: [itemData()] }),
+      unitsPageHandler({ items: [] }),
+    );
     openAt(url);
 
     await waitFor(() => {
@@ -418,7 +423,7 @@ describe("快速審核的朗讀", () => {
           resumeDatasetItemId: null,
         }),
       ),
-      itemsPageHandler({ items: [] }),
+      unitsPageHandler({ items: [] }),
     );
     openAt(`${REVIEWER_URL}&notice=no_actionable_review`);
 

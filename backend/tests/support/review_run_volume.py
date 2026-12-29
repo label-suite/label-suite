@@ -1,9 +1,9 @@
-"""An official run that many annotators have submitted and many reviewers share (#1228, D9).
+"""A run that many annotators have submitted and many reviewers share (#1228, D9).
 
 For the plans of ``test_review_volume.py`` and for ``annotation_volume.py``, which loads it to be
-measured. Each item has one slot. The rows are written in bulk the way submitting and, for units
-that are settled or in dispute, sending a review leave them. The content is made up and holds no
-ground-truth answer (Hard Rule 6).
+measured. Each item has one slot unless more are asked for. The rows are written in bulk the way
+submitting and, for units that are settled or in dispute, sending a review leave them. The content
+is made up and holds no ground-truth answer (Hard Rule 6).
 """
 
 import uuid
@@ -12,27 +12,40 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import delete, select, text, update
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.modules.account.models import User
 from app.modules.task.models import (
     AnnotationRecord,
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
+    TaskConfigVersion,
+    TaskMembership,
     TaskReviewerRosterMember,
     TaskRun,
     TaskRunItem,
 )
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
+from app.modules.task.work_states import RunType
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership
 from tests.support.annotation_volume import add_large_task
-from tests.support.large_records import LARGE_ANSWER, WHEN, write_rows
+from tests.support.annotation_work import made_up
+from tests.support.frozen_settings import default_fragments
+from tests.support.large_contents import RELATIONS
+from tests.support.large_records import WHEN, write_rows
+from tests.support.review_reader_memory import large_answer
 from tests.support.trial_rounds import add_official_run, add_trial_round
 
-__all__ = ["ANNOTATORS", "LargeReview", "add_large_review"]
+__all__ = ["ANNOTATORS", "LargeReview", "add_large_review", "clear_large_review"]
 
 ANNOTATORS = 40
+
+SENT = made_up("positive")
+SENT["outputs"][0]["value"]["paths"] *= 45
+"""An answer of about 600 bytes, so that a read that touches it shows, with a label there is."""
 
 
 @dataclass(frozen=True)
@@ -41,7 +54,8 @@ class LargeReview:
 
     Attributes:
         task_id: The task.
-        run_id: Its official run.
+        run_id: Its run.
+        run_type: The stage of it.
         reviewer: The membership of the measured reviewer.
         unit_id: The unit to open: the last one that is assigned to him, or the last one that is
             in dispute and somebody else's when he arbitrates.
@@ -51,6 +65,7 @@ class LargeReview:
 
     task_id: uuid.UUID
     run_id: uuid.UUID
+    run_type: RunType
     reviewer: uuid.UUID
     unit_id: uuid.UUID
     item_id: uuid.UUID
@@ -65,6 +80,7 @@ class LargeReview:
 @dataclass(frozen=True)
 class _Unit:
     slot: uuid.UUID
+    slot_no: int
     item: uuid.UUID
     annotator: uuid.UUID
     reviewer: uuid.UUID
@@ -108,6 +124,10 @@ async def add_large_review(
     reviewers: int,
     settled: int = 0,
     disputed: int = 0,
+    per_item: int = 1,
+    trial: bool = False,
+    left: int = 0,
+    large: int = 0,
 ) -> LargeReview:
     """Write and commit a run of ``items`` submitted items that ``reviewers`` share in turn.
 
@@ -118,9 +138,16 @@ async def add_large_review(
         reviewers: How many reviewers there are, all on the roster.
         settled: How many units, from the first, are finalized.
         disputed: How many after those are in dispute; with any, the measured one arbitrates.
+        per_item: How many annotators submitted each item.
+        trial: Whether it is a dry run instead of the official one.
+        left: How many more annotators there were, who submitted nothing and are removed.
+        large: How many items, from the first, have answers of 5 MiB each; the unit to open is one
+            of the first then, and the task asks for relations.
     """
     first = await add_user(db, email=f"{uuid.uuid4().hex}@example.com", name="Annotator 0")
     task = await add_large_task(db, first.id, items=items)
+    if large:
+        await _ask_for_relations(db, task.task_id)
     annotators, team = await _people(db, task.task_id, task.member_id, user_id, reviewers)
     db.add_all(
         TaskReviewerRosterMember(
@@ -131,27 +158,87 @@ async def add_large_review(
         )
         for place, member in enumerate(team)
     )
-    ended = await add_trial_round(db, task.task_id, ended=True, holders=())
-    run = await add_official_run(db, task.task_id, round_id=ended.round_id, holders=())
-    await db.execute(
-        update(Task).where(Task.id == task.task_id).values(status="official_run_in_progress")
-    )
+    await _add_former(db, task.task_id, left)
+    run = await add_trial_round(db, task.task_id, ended=not trial, holders=(), per_item=per_item)
+    if not trial:
+        run = await add_official_run(db, task.task_id, round_id=run.round_id, holders=())
+        await db.execute(
+            update(Task).where(Task.id == task.task_id).values(status="official_run_in_progress")
+        )
     await db.execute(update(TaskRun).where(TaskRun.id == run.run_id).values(item_count=items))
     units = [
         _Unit(
             uuid.uuid4(),
-            item,
+            place % per_item + 1,
+            task.items[place // per_item],
             annotators[place % len(annotators)],
             team[place % len(team)],
             *_reviewed(place, settled, disputed),
         )
-        for place, item in enumerate(task.items)
+        for place in range(items * per_item)
     ]
-    await _write(db, task.task_id, run.run_id, run.cycle_id, units)
+    await _write(db, task.task_id, run.run_id, run.cycle_id, units, large * per_item)
     theirs = [each for each in units if each.reviewed_at and not each.settled_at]
     mine = [each for each in units if each.reviewer == team[-1] and not each.reviewed_at]
     last = [each for each in theirs if each.reviewer != team[-1]][-1] if disputed else mine[-1]
-    return LargeReview(task.task_id, run.run_id, team[-1], last.slot, last.item, last.annotator)
+    last = mine[0] if large else last
+    run_type: RunType = "dry_run" if trial else "official_run"
+    return LargeReview(
+        task.task_id, run.run_id, run_type, team[-1], last.slot, last.item, last.annotator
+    )
+
+
+def _record(unit: _Unit, own: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
+    """Return the row of a submitted answer; ``own`` names the task and the run."""
+    return own | {
+        "id": uuid.uuid4(),
+        "assignment_id": unit.slot,
+        "author_membership_id": unit.annotator,
+        "answer_payload": answer,
+        "version": 1,
+        "status": "submitted",
+        "saved_at": WHEN,
+        "submitted_at": WHEN,
+    }
+
+
+async def _ask_for_relations(db: AsyncSession, task_id: uuid.UUID) -> None:
+    """Change what the task asks for before it has a run; what is searched stays the same."""
+    version_id = select(Task.current_config_version_id).where(Task.id == task_id)
+    version = await db.get_one(TaskConfigVersion, await db.scalar(version_id))
+    settings = {"outputs": [RELATIONS], "output_configs": default_fragments(RELATIONS)}
+    version.config_payload = {**version.config_payload, **settings}
+    await db.commit()
+
+
+async def _add_former(db: AsyncSession, task_id: uuid.UUID, count: int) -> None:
+    """Add annotators who left the task without submitting anything."""
+    ids = [uuid.uuid4() for _ in range(count)]
+
+    def accounts() -> Iterator[dict[str, Any]]:
+        for number, user_id in enumerate(ids):
+            name = f"Annotator {number % ANNOTATORS}"
+            yield {
+                "id": user_id,
+                "email": f"{user_id.hex}@example.com",
+                "name": name,
+                "role": "user",
+                "is_active": True,
+            }
+
+    def members() -> Iterator[dict[str, Any]]:
+        for user_id in ids:
+            yield {
+                "id": uuid.uuid4(),
+                "task_id": task_id,
+                "user_id": user_id,
+                "task_role": "annotator",
+                "membership_status": "removed",
+            }
+
+    await write_rows(db, User, accounts())
+    await write_rows(db, TaskMembership, members())
+    await db.commit()
 
 
 async def _write(
@@ -160,15 +247,20 @@ async def _write(
     run_id: uuid.UUID,
     cycle_id: uuid.UUID,
     units: list[_Unit],
+    large: int,
 ) -> None:
-    """Write the list, the slots, the records and the units, in the order their keys need."""
+    """Write the list, the slots, the records and the units, in the order their keys need.
+
+    The first ``large`` records get an answer of 5 MiB and are written one by one, because each
+    takes a hundred MB until the database has it.
+    """
     own = {"task_id": task_id, "run_id": run_id}
 
     def listed() -> Iterator[dict[str, Any]]:
-        for position, each in enumerate(units, start=1):
+        for position, item in enumerate(dict.fromkeys(each.item for each in units), start=1):
             yield {
                 "task_run_id": run_id,
-                "dataset_item_id": each.item,
+                "dataset_item_id": item,
                 "task_run_cycle_id": cycle_id,
                 "list_position": position,
             }
@@ -180,23 +272,10 @@ async def _write(
                 "task_id": task_id,
                 "task_run_id": run_id,
                 "dataset_item_id": each.item,
-                "slot_no": 1,
+                "slot_no": each.slot_no,
                 "assignee_membership_id": each.annotator,
                 "created_at": WHEN,
                 "updated_at": WHEN,
-            }
-
-    def records() -> Iterator[dict[str, Any]]:
-        for each in units:
-            yield own | {
-                "id": uuid.uuid4(),
-                "assignment_id": each.slot,
-                "author_membership_id": each.annotator,
-                "answer_payload": LARGE_ANSWER,
-                "version": 1,
-                "status": "submitted",
-                "saved_at": WHEN,
-                "submitted_at": WHEN,
             }
 
     def reviews() -> Iterator[dict[str, Any]]:
@@ -213,8 +292,29 @@ async def _write(
     for model, rows in (
         (TaskRunItem, listed()),
         (TaskAnnotationAssignment, slots()),
-        (AnnotationRecord, records()),
+        (AnnotationRecord, (_record(each, own, SENT) for each in units[large:])),
         (AnnotationReviewUnit, reviews()),
     ):
         await write_rows(db, model, rows)
         await db.commit()
+    for number, each in enumerate(units[:large]):
+        output = {"kind": RELATIONS, "value": large_answer(number)}
+        answer = {"outputs": [output | {"bypassed": False, "bypass_reason": ""}]}
+        await write_rows(db, AnnotationRecord, iter([_record(each, own, answer)]))
+        await db.commit()
+
+
+async def clear_large_review(db: AsyncSession, engine: AsyncEngine, run_id: uuid.UUID) -> None:
+    """Take the large run's rows away, so that emptying the database does not take minutes.
+
+    For each slot that is deleted PostgreSQL looks for its records, and without this it would pass
+    all those that were deleted a moment ago.
+    """
+    for model in (AnnotationReviewDraft, AnnotationReviewUnit, AnnotationRecord):
+        await db.execute(delete(model).where(model.run_id == run_id))
+    await db.commit()
+    if engine.dialect.name == "postgresql":
+        async with engine.connect() as conn:
+            alone = await conn.execution_options(isolation_level="AUTOCOMMIT")
+            for name in ("annotation_review_draft", "annotation_review_unit", "annotation_record"):
+                await alone.execute(text(f"VACUUM {name}"))

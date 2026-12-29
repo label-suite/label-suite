@@ -29,6 +29,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.dataset.models import Dataset, DatasetImportBatch, DatasetItem, DatasetVersion
 from app.modules.dataset.repository.json_text import JsonText
 
@@ -149,7 +150,8 @@ class DatasetDraftRepository:
         has_draft = await self._db.scalar(
             select(
                 exists().where(
-                    DatasetVersion.dataset_id == dataset_id, DatasetVersion.state == "draft"
+                    DatasetVersion.dataset_id == dataset_id,
+                    DatasetVersion.state == constant("draft"),
                 )
             )
         )

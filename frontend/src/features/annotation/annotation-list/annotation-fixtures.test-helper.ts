@@ -47,7 +47,8 @@ export const SINGLE_LABEL: OutputTypeOption = {
 /** A second output type. */
 export const FREE_TEXT: OutputTypeOption = { key: "free_text", name: "自由文字", group: "pairs" };
 
-const ENVELOPE = {
+/** What every success envelope holds beside its data. */
+export const ENVELOPE = {
   success: true,
   code: "OK",
   message: "Success",
@@ -126,7 +127,13 @@ export interface PageShape<Item> {
   offset?: number;
 }
 
-function pageOf<Item>({ items, total = items.length, limit = 20, offset = 0 }: PageShape<Item>) {
+/** The page fields around `items`. */
+export function pageOf<Item>({
+  items,
+  total = items.length,
+  limit = 20,
+  offset = 0,
+}: PageShape<Item>) {
   const hasMore = offset + limit < total;
   return {
     items,
@@ -191,7 +198,8 @@ export function denied(): Response {
 /** A handler with the URLs it was asked and how many requests it answered. */
 export type Counting = HttpHandler & { count: () => number; urls: () => URL[] };
 
-function counting(
+/** Answers GET of `url` and counts what it was asked. */
+export function counting(
   url: string,
   answer: (
     request: Request,

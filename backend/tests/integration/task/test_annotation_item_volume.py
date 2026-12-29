@@ -22,12 +22,14 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
 )
 from app.modules.task.repository.search_texts import SearchTextRepository
+from tests.conftest import TEST_DATABASE_URL
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ITEMS, TASK, acting_path, ok_data
 from tests.support.annotation_volume import LargeTask, add_large_run, add_large_task
 from tests.support.large_records import WHEN, write_rows
 from tests.support.leak_scan import sent_statements
+from tests.support.query_plans import asked_of, visits_of
 from tests.support.task_list import sign_in, user_id_of
 
 pytestmark = pytest.mark.integration
@@ -248,3 +250,25 @@ async def test_deleting_texts_never_goes_through_the_others(
 
     [(statement, parameters)] = seen
     assert await _work(migrated_engine, statement, parameters[0]) <= 1
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(TEST_DATABASE_URL is None, reason="needs TEST_DATABASE_URL (PostgreSQL)")
+async def test_no_kept_plan_goes_through_the_run_for_each_item(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """PostgreSQL may keep one plan for every value of a statement, and that has to do as well."""
+    engine: AsyncEngine = app.state.engine
+    caller = await sign_in(client, account_db, CALLER)
+    other = await add_user(account_db, email="other@example.com", plain=None)
+    task = await add_large_task(account_db, await user_id_of(account_db, CALLER), items=2_000)
+    await add_large_run(account_db, task, per_item=1, others=[other.id], mine=200)
+    await _statistics(engine, collected=True)
+
+    for part, more in ASKED:
+        with asked_of(engine.sync_engine) as asked:
+            params = {"runType": "dry_run", **more}
+            path = acting_path(task.task_id, "annotator", part)
+            ok_data(await caller.request("GET", path, params=params))
+        visits = await visits_of(engine, asked, generic=True)
+        assert 0 < max(visits) <= 3 * 2_000, (part, more, sorted(visits)[-3:])

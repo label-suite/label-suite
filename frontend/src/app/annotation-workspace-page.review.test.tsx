@@ -10,11 +10,11 @@ import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  itemsPageHandler,
   taskBody,
   taskData,
   taskHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
+import { unitsPageHandler } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import {
   ENTITY,
   FREE_TEXT,
@@ -67,7 +67,7 @@ beforeEach(() => {
         ),
       ),
     ),
-    itemsPageHandler({ items: [] }),
+    unitsPageHandler({ items: [] }),
   );
 });
 afterEach(() => {

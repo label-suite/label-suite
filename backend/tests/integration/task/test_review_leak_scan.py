@@ -28,19 +28,22 @@ from tests.factories.datasets import CANARIES
 from tests.support.annotation_list import member_of, set_task
 from tests.support.browser import Browser
 from tests.support.leak_calls import Target
-from tests.support.leak_scan import Scan, Watch, worker_messages
-from tests.support.leak_scene import (
+from tests.support.leak_review import (
     REVIEWS,
-    annotate,
-    marked_task,
     owe,
-    plain_task,
-    read_pages,
+    read_list,
     review,
     review_refused,
+    with_reviewer,
+)
+from tests.support.leak_scan import Scan, Watch, worker_messages
+from tests.support.leak_scene import (
+    annotate,
+    marked_task,
+    plain_task,
+    read_pages,
     shape_of,
     target_of,
-    with_reviewer,
     write_once_reviewed,
 )
 from tests.support.publications import published
@@ -76,6 +79,19 @@ async def owner(audit_client: httpx.AsyncClient, audit_db: AsyncSession) -> Brow
     return await sign_in(audit_client, audit_db, "owner@example.com")
 
 
+async def _settle(scan: Scan, target: Target, member: uuid.UUID, told: dict[str, Any]) -> None:
+    """Settle the unit, which locks the answer for its annotator, and read the list again.
+
+    It says of the answers what it said before, and nothing of the lock.
+    """
+    await review_unit(scan.db, target.unit, member, settled=True)
+    settled = await read_list(scan, target, state="finalized")
+    [row], [before] = (each["listReviewUnits"]["items"] for each in (settled, told))
+    assert (row["state"], before["state"]) == ("finalized", "pending")
+    assert row["review"] == before["review"]
+    assert "lock" not in json.dumps(settled)
+
+
 @pytest.mark.parametrize("talks", [False, True], ids=["a text", "a dialogue"])
 async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
     audit_client: httpx.AsyncClient,
@@ -103,12 +119,12 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
 
         scan = Scan(reviewing, db, watch.engine)
         told = await review(scan, target)
+        await _settle(scan, target, await member_of(db, task.id, email, "reviewer"), told)
         owing = Scan(reviewing, db, watch.engine)
         await owe(db, target, email)
         refused = await review_refused(owing, target)
 
-        assert set(scan.statuses) == set(owing.statuses) == set(REVIEWS)
-        assert set(scan.statuses.values()) == {200}
+        assert scan.statuses == dict.fromkeys(REVIEWS, 200)
         assert (scan.leaks, owing.leaks) == ([], [])
         assert refused == {
             "getReviewWorkspace": 409,
@@ -116,6 +132,8 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
             "getReviewWorkspaceUnit": 409,
             "updateReviewDraft": 409,
             "getReviewGuidelineFile": 200,
+            "listReviewUnits": 200,
+            "getReviewItem": 409,
         }
         unit = told["getReviewWorkspaceUnit"]
         assert (unit["branch"], unit["unitId"]) == ("reviewable", str(target.unit))

@@ -8,16 +8,14 @@ measured by hand with ``scripts/measure-annotation-reads.mjs``; here is what mak
 
 import uuid
 from collections.abc import Awaitable, Callable
-from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.models import (
-    AnnotationRecord,
     AnnotationReviewUnit,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
@@ -26,8 +24,8 @@ from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ok_data
 from tests.support.browser import Browser
-from tests.support.query_plans import Asked, asked_of, rows_visited, whole_tables
-from tests.support.review_run_volume import LargeReview, add_large_review
+from tests.support.query_plans import Asked, asked_of, read_whole, visits_of
+from tests.support.review_run_volume import LargeReview, add_large_review, clear_large_review
 from tests.support.review_workspace import (
     DRAFT,
     FRAME,
@@ -89,45 +87,6 @@ async def _asked(engine: AsyncEngine, browser: Browser, run: LargeReview, use: U
     return list(asked)
 
 
-async def _visits(engine: AsyncEngine, asked: list[Asked]) -> list[float]:
-    """Return how many rows each ``SELECT`` looks at; SQLite does not count them."""
-    if engine.dialect.name == "sqlite":
-        return []
-    async with engine.connect() as conn:
-        return [
-            await conn.run_sync(rows_visited, each) for each in asked if each[0].startswith("SEL")
-        ]
-
-
-async def _read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
-    """Return the tables a statement reads from end to end, as the database plans by itself."""
-
-    def whole(conn: Any, each: Asked) -> set[str]:
-        return whole_tables(conn, each, choosing_freely=True)
-
-    found: set[str] = set()
-    async with engine.connect() as conn:
-        for each in asked:
-            found |= await conn.run_sync(whole, each)
-    return found
-
-
-async def _clear(db: AsyncSession, engine: AsyncEngine, run_id: uuid.UUID) -> None:
-    """Take the large run's rows away, so that emptying the database does not take minutes.
-
-    For each slot that is deleted PostgreSQL looks for its records, and without this it would pass
-    all those that were deleted a moment ago.
-    """
-    for model in (AnnotationReviewDraft, AnnotationReviewUnit, AnnotationRecord):
-        await db.execute(delete(model).where(model.run_id == run_id))
-    await db.commit()
-    if engine.dialect.name == "postgresql":
-        async with engine.connect() as conn:
-            alone = await conn.execution_options(isolation_level="AUTOCOMMIT")
-            for name in ("annotation_review_draft", "annotation_review_unit", "annotation_record"):
-                await alone.execute(text(f"VACUUM {name}"))
-
-
 async def test_a_unit_costs_the_same_among_twenty_items_and_two_hundred_thousand(
     client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
 ) -> None:
@@ -144,7 +103,7 @@ async def test_a_unit_costs_the_same_among_twenty_items_and_two_hundred_thousand
         account_db, await user_id_of(account_db, "small@example.com"), items=SMALL, reviewers=10
     )
     usual = {name: await _asked(engine, small_who, small, use) for name, use in NARROW.items()}
-    rows = {name: await _visits(engine, asked) for name, asked in usual.items()}
+    rows = {name: await visits_of(engine, asked) for name, asked in usual.items()}
     large = await add_large_review(
         account_db, await user_id_of(account_db, "large@example.com"), items=LARGE, reviewers=10
     )
@@ -158,17 +117,17 @@ async def test_a_unit_costs_the_same_among_twenty_items_and_two_hundred_thousand
                 again = with_statistics and name == "save"
                 if not again:  # The second save changes a draft and the first one adds it.
                     assert [each[0] for each in asked] == [each[0] for each in usual[name]]
-                visits = await _visits(engine, asked)
+                visits = await visits_of(engine, asked)
                 assert sum(visits) <= sum(rows[name]) + SPARE, (
                     name,
                     sorted(visits)[-3:],
                 )
-                assert await _read_whole(engine, asked) <= TINY
+                assert await read_whole(engine, asked) <= TINY
             for use in WIDE.values():
                 asked = await _asked(engine, large_who, large, use)
-                assert "annotation_review_unit" not in await _read_whole(engine, asked)
+                assert "annotation_review_unit" not in await read_whole(engine, asked)
     finally:
-        await _clear(account_db, engine, large.run_id)
+        await clear_large_review(account_db, engine, large.run_id)
 
 
 async def _held_himself(db: AsyncSession, run: LargeReview, user_id: uuid.UUID) -> None:
@@ -197,7 +156,8 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
     """A run counts as almost empty until PostgreSQL has looked again, which can take long.
 
     It then takes any index that begins with the run to be as good as the whole key, and a join to
-    be as good as looking one row up. Neither may be left to it. SQLite counts no rows.
+    be as good as looking one row up. Neither may be left to it, nor whether it keeps one plan for
+    every value of a statement. SQLite counts no rows.
     """
     engine: AsyncEngine = app.state.engine
     await sign_in(client, account_db, "before@example.com")
@@ -211,9 +171,9 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
     run = await add_large_review(account_db, after, items=UNKNOWN, reviewers=10)
     await _held_himself(account_db, run, after)
 
-    for name, use in NARROW.items():
-        visits = await _visits(engine, await _asked(engine, who, run, use))
-        assert max(visits, default=0) < 100, (name, sorted(visits)[-3:])
-    for name, use in WIDE.items():
-        visits = await _visits(engine, await _asked(engine, who, run, use))
-        assert max(visits, default=0) <= PASSES * UNKNOWN, (name, sorted(visits)[-3:])
+    bounds = dict.fromkeys(NARROW, 100) | dict.fromkeys(WIDE, PASSES * UNKNOWN)
+    for name, use in (NARROW | WIDE).items():
+        asked = await _asked(engine, who, run, use)
+        for generic in (False, True):
+            visits = await visits_of(engine, asked, generic=generic)
+            assert max(visits, default=0) <= bounds[name], (name, generic, sorted(visits)[-3:])

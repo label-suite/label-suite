@@ -43,7 +43,7 @@ describe("historyActionLook", () => {
     expect(new Set(tones).size).toBe(ACTIONS.length);
   });
 
-  it("[04-01-S110] 無法裁決的文案同源: the word is the review decision's own, in both languages", async () => {
+  it("無法裁決的文案同源: the word is the review decision's own, in both languages", async () => {
     const key = "annotation.reviewDecisions.bypassed";
     expect(historyActionLook("bypassed").labelKey).toBe(key);
     for (const language of ["zh-TW", "en"] as const) {

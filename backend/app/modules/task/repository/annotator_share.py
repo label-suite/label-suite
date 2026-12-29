@@ -14,6 +14,7 @@ from itertools import batched
 from sqlalchemy import ColumnElement, ScalarSelect, Select, and_, case, func, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.task.annotator_work_rules import ShareCounts, ShareKey, StateCounts
 from app.modules.task.models import (
     AnnotationRecord,
@@ -161,7 +162,7 @@ def slot_is_named(config_version_id: uuid.UUID) -> ScalarSelect[bool]:
 
 def submitted_when() -> ColumnElement[datetime | None]:
     """Return when a slot was submitted first, ``NULL`` unless it is, after ``join_slot_state``."""
-    return case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at))
+    return case((AnnotationRecord.status == constant("submitted"), AnnotationRecord.submitted_at))
 
 
 def _places(share: ShareKey) -> Select[uuid.UUID, int]:
@@ -206,7 +207,7 @@ class AnnotatorShareRepository:
         today = case(
             (
                 and_(
-                    AnnotationRecord.status == "submitted",
+                    AnnotationRecord.status == constant("submitted"),
                     AnnotationRecord.submitted_at >= today_from,
                 ),
                 1,

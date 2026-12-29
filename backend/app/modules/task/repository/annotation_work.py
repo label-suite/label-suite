@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, CursorResult, Select, and_, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -120,7 +121,7 @@ def _submitted() -> ColumnElement[bool]:
         AnnotationRecord.task_id == TaskAnnotationAssignment.task_id,
         AnnotationRecord.run_id == TaskAnnotationAssignment.task_run_id,
         AnnotationRecord.assignment_id == TaskAnnotationAssignment.id,
-        AnnotationRecord.status == "submitted",
+        AnnotationRecord.status == constant("submitted"),
     )
 
 
@@ -187,7 +188,7 @@ class AnnotationWorkRepository:
             .where(
                 AnnotationRecord.task_id == task_id,
                 AnnotationRecord.author_membership_id == membership_id,
-                AnnotationRecord.status == "saved",
+                AnnotationRecord.status == constant("saved"),
                 AnnotationRecord.run_id.in_(_open_runs(task_id)),
             )
             .values(status="abandoned", abandoned_at=at)
@@ -293,7 +294,7 @@ class AnnotationWorkRepository:
                 AnnotationRecord.assignment_id == assignment_id,
                 TaskAnnotationAssignment.assignee_membership_id == membership_id,
                 AnnotationRecord.author_membership_id == membership_id,
-                AnnotationRecord.status != "abandoned",
+                AnnotationRecord.status != constant("abandoned"),
             )
         )
 
@@ -311,9 +312,9 @@ class AnnotationWorkRepository:
             _record_rows().where(
                 AnnotationRecord.run_id == run_id,
                 AnnotationRecord.assignment_id == assignment_id,
-                AnnotationRecord.status == "submitted",
+                AnnotationRecord.status == constant("submitted"),
                 # As in ``review_units``: SQLite needs it to use the index.
-                AnnotationRecord.status != "abandoned",
+                AnnotationRecord.status != constant("abandoned"),
             )
         )
 
