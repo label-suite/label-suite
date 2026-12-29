@@ -61,7 +61,9 @@ from app.modules.task.service.annotation_tasks import (
 )
 from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
+from app.modules.task.service.review_actionable import ReviewActionableReader
 from app.modules.task.service.review_progress import require_every_unit
+from app.modules.task.service.review_viewer import ReviewViewerReader
 from app.modules.task.work_states import RunType
 
 __all__ = [
@@ -193,6 +195,8 @@ class ReviewSummaryService:
         self._items = UnsubmittedItemRepository(db)
         self._prepared = SearchTextRepository(db)
         self._texts = ItemTextReader(db)
+        self._viewers = ReviewViewerReader(db)
+        self._actionable = ReviewActionableReader(db)
 
     async def summary(self, grant: AccessGrant, run_type: RunType) -> ReviewSummaryData:
         """Return how far the reviews of a stage are, whoever does them.
@@ -273,14 +277,28 @@ class ReviewSummaryService:
             run_id=run_id,
         )
 
-    async def next_unit(self, grant: AccessGrant, _run_type: RunType) -> ReviewQuickEntryData:
-        """Return the first unit of a stage the caller can review now."""
+    async def next_unit(self, grant: AccessGrant, run_type: RunType) -> ReviewQuickEntryData:
+        """Return the first unit of a stage the caller can review now, whatever his list shows.
+
+        Args:
+            grant: The grant of a reviewer.
+            run_type: The stage; without a run there is nothing to review.
+
+        Raises:
+            NotFoundError: The task or the role cannot be seen any more.
+            ValueError: The grant names no task or no acting role.
+            Exception: Whatever a read raises, unchanged.
+        """
+        actionable = ReviewActionableData(count=0, has_blocked=False, next=None)
         async with read_snapshot(self._db):
             row = await find_granted_task(self._tasks, grant)
-        return ReviewQuickEntryData(
-            reviewer_id=row.membership_id,
-            actionable=ReviewActionableData(count=0, has_blocked=False, next=None),
-        )
+            run_id = row.run_id(run_type)
+            if run_id is not None:
+                viewer = await self._viewers.viewer(
+                    row.task_id, grant.principal.user_id, row.membership_id
+                )
+                actionable = await self._actionable.read(viewer, row.task_id, run_id)
+        return ReviewQuickEntryData(reviewer_id=row.membership_id, actionable=actionable)
 
 
 def get_review_summary_service(

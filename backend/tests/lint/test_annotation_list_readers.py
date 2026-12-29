@@ -106,6 +106,7 @@ REVIEW = frozenset(
         "schemas/review_submission.py",
         "schemas/review_summary.py",
         "schemas/review_workspace.py",
+        "service/review_actionable.py",
         "service/review_drafts.py",
         "service/review_events.py",
         "service/review_guideline.py",

@@ -55,12 +55,10 @@ from app.modules.task.repository import (
     ReviewUnitRow,
 )
 from app.modules.task.repository.review_revisions import ReviewRevisionRepository, RevisionValues
-from app.modules.task.repository.reviewer_share import ReviewerShareRepository
 from app.modules.task.review_outcome import ReviewOutcome, SentDecision, review_outcome
 from app.modules.task.schemas.review_submission import (
     ReviewActionableData,
     ReviewedOutputRequest,
-    ReviewNextUnitData,
     ReviewSubmissionData,
     ReviewSubmissionRequest,
 )
@@ -71,6 +69,7 @@ from app.modules.task.service.closing_actions import (
 )
 from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.item_texts import AnsweringContent, ItemTextReader
+from app.modules.task.service.review_actionable import ReviewActionableReader
 from app.modules.task.service.review_events import AllReviewed, after_all_reviewed
 from app.modules.task.service.review_facts import find_unit, lock_for_review
 from app.modules.task.service.review_problems import review_problem_details
@@ -187,7 +186,7 @@ class ReviewSubmissionService:
         self._tasks = AnnotationTaskRepository(db)
         self._viewers = ReviewViewerReader(db)
         self._revisions = ReviewRevisionRepository(db)
-        self._shares = ReviewerShareRepository(db)
+        self._left = ReviewActionableReader(db)
 
     async def submit(
         self, grant: AccessGrant, run_type: RunType, unit_id: str, request: ReviewSubmissionRequest
@@ -409,21 +408,8 @@ class ReviewSubmissionService:
 
     async def _actionable(self, found: _Unit) -> ReviewActionableData:
         """Return where the reviewer can go on, as committed by now."""
-        viewer = found.located.viewer
         async with read_snapshot(self._db):
-            left = await self._shares.remaining(viewer, found.run_id)
-            following = await self._shares.next_actionable(viewer, found.row.task_id, found.run_id)
-        return ReviewActionableData(
-            count=left.count,
-            has_blocked=left.has_blocked,
-            next=None
-            if following is None
-            else ReviewNextUnitData(
-                unit_id=following.assignment_id,
-                dataset_item_id=following.dataset_item_id,
-                annotator_id=following.annotator_membership_id,
-            ),
-        )
+            return await self._left.read(found.located.viewer, found.row.task_id, found.run_id)
 
     async def _tell(self, found: _Unit) -> None:
         """Tell that nothing is left; the review is stored whatever becomes of it."""
