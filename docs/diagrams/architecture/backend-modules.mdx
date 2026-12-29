@@ -4339,24 +4339,107 @@ sequenceDiagram
   P->>DB: COMMIT
 ```
 
-### 04-01 審核員的清單（規劃中）
+### 04-01 審核員的清單
 
 審核員的標記清單一列是一個審核單位。有自己的端點、schema 與 service，標記員的回應與它的靜態檢查不因此放寬。
 
-- **哪些列**：只用 `ReviewerShareRepository` 的條件，分頁、計數與搜尋都從它出發，所以和工作區左欄相同；順序只用 `review_units`。
-- **自己還沒送出的那幾筆**：先由 `own_open_items` 扣掉，再去讀作答；那幾列裝答案的那一格整個是空值。
-- **作答只有一個出口**：`service/review_list_answers.py` 一份一份串流讀已送出的作答，寫成最多 40 個字元、算進統計之後丟掉。一頁最多讀 8 MiB，沒有讀完的樣本標出來，由第二個端點一次補一筆，不給只算了一部分的統計。
-- **標記分布統計**：純函式 `answer_statistics.py` 與 `answer_names.py`，任務詳情的標記結果用同一份；著色的門檻兩頁不同，這一頁的在 `answer_tones.py`。只看登錄的呈現方式，不看輸出類型的名稱。
-- **搜尋**：備妥的字和標記員共用；姓名與短碼先在程式裡比出是哪幾位標記員，再以作者查；短碼只在那一列看得到時才算。標記結果與統計不比對。
+- **哪些列**：只用 `ReviewerShareRepository` 的條件，分頁、計數與搜尋都從它出發（`share_of`、`within_share`），所以和工作區左欄相同；順序只用 `review_units`。
+- **自己還沒送出的那幾筆**：先由 `own_open_items` 扣掉，再去讀作答；那幾列裝答案的那一格 `review` 整個是空值，回應與查詢都不隨別人的答案改變。
+- **作答只有一個出口**：`service/review_list_answers.py` 照清單順序一份一份解析已送出的作答，寫成最多 40 個字元、算進統計之後丟掉。每 16 個名額一句：短的作答一起送來，超過 65,536 個字元的輪到時才單獨讀。一頁送來的原文滿 8 MiB 就不再讀，沒有讀完的樣本標 `answersDeferred`，不給只算了一部分的統計；由 `getReviewItem` 一次補一筆，同一個行程一次只算一筆（`app.state.review_item_limiter`），等的人不占連線。
+- **存著的作答壞了**：回 `500`，log 只有名額的識別碼。
+- **標記分布統計**：純函式 `answer_statistics.py` 與 `answer_names.py` 給任務詳情的標記結果共用；著色的門檻兩頁不同，這一頁的在 `answer_tones.py`。只看登錄的呈現方式，不看輸出類型的名稱。每一筆關係只留 10 位元組的摘要，讀完才分份數；要列出的那幾個才去找文字。
+- **搜尋**：備妥的字和標記員共用；姓名與短碼先在程式裡比出是哪幾位標記員，再以作者查，只讀送出過他這幾個單位的帳號；短碼只在那一列看得到時才算。標記結果與統計不比對。
 - **最後動作與累計耗時**：只問 `HistoryReader.activity`，給不給耗時由歷程決定。
 - **統計還不認得這次執行時**：每一句都以完整的鍵逐個查，不寫成合併。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router/review_list.py` | `listReviewUnits`、`getReviewItem` |
+| Router | `router/review_list.py` | `listReviewUnits`、`getReviewItem`；搜尋與作用角色的參數在 `router/common.py`，和其他清單共用 |
+| Schema | `schemas/review_list.py` | 一列、`review` 那一格、統計與補一筆；欄位逐一列出 |
 | Service | `service/review_list.py`、`service/review_list_search.py`、`service/review_list_answers.py` | 一頁與補一筆；搜尋；作答的出口 |
 | 純函式 | `answer_excerpt.py`、`answer_tones.py`、`answer_names.py`、`answer_statistics.py` | 四十個字元；著色；名稱；統計 |
 | Repository | `repository/reviewer_share.py`、`repository/reviewer_search.py`、`repository/review_list_answers.py` | 我的單位；其中符合搜尋的；已送出的名額與作答 |
+
+```mermaid
+classDiagram
+  direction LR
+  class ReviewListService {
+    <<service>>
+    +list(grant, run_type, query, limit, offset, locale) ReviewUnitPageData
+    +item(grant, run_type, item_id) ReviewListItemData
+  }
+  class ReviewUnitSearch {
+    <<service>>
+    +find(viewer, row, run_id, wanted, limit, offset) FoundUnits
+  }
+  class ReviewAnswerReader {
+    <<service>>
+    +slots(run_id, item_ids) list~SubmittedSlot~
+    +page(run_id, config, slots, shown) Mapping~UUID, ItemAnswers~
+    +item(run_id, config, slots, shown) ItemAnswers
+  }
+  class ReviewViewerReader {
+    <<service>>
+    +own_open_items(run_id, user_id, item_ids) frozenset~UUID~
+    +branches(viewer, units) Mapping~UUID, ReviewBranch~
+  }
+  class HistoryReader {
+    <<service>>
+    +activity(viewer, assignment_ids) Mapping~UUID, UnitActivity~
+  }
+  class ReviewerShareRepository {
+    <<repository>>
+    +page(viewer, task_id, run_id, limit, offset, state) list~ReviewUnitRow~
+    +count(viewer, run_id, state) int
+    +of_item(viewer, task_id, run_id, item_id) list~ReviewUnitRow~
+  }
+  class ReviewerSearchRepository {
+    <<repository>>
+    +authors(viewer, run_id) dict~UUID, UUID~
+    +co_submitters(viewer, run_id, authors) dict~UUID, UUID~
+    +candidates(viewer, run_id, config_version_id, asked) Sequence~UnitCandidate~
+  }
+  class ReviewListAnswerRepository {
+    <<repository>>
+    +slots(run_id, item_ids) list~SubmittedSlot~
+    +submitted_answers(run_id, slot_ids) AsyncGenerator~StoredAnswer~
+  }
+  class OutputTally {
+    <<純函式>>
+    +add(value, bypassed)
+    +result(most_relations) OutputStatistics
+  }
+  ReviewListService --> ReviewerShareRepository
+  ReviewListService --> ReviewUnitSearch
+  ReviewListService --> ReviewViewerReader
+  ReviewListService --> HistoryReader
+  ReviewListService --> ReviewAnswerReader
+  ReviewUnitSearch --> ReviewerSearchRepository
+  ReviewerSearchRepository ..> ReviewerShareRepository : share_of
+  ReviewAnswerReader --> ReviewListAnswerRepository
+  ReviewAnswerReader --> OutputTally
+```
+
+#### 自己還沒送出的那幾筆不讀作答
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as ReviewListService
+  participant A as ReviewAnswerReader
+  participant DB
+  C->>S: 階段、狀態、搜尋、頁次
+  S->>DB: 他的單位共幾個、這一頁是哪幾個
+  S->>DB: 這幾筆誰送出過、什麼時候（沒有內容）
+  S->>DB: 姓名、摘要、動作、最後動作與耗時
+  S->>DB: 這幾筆裡他自己還沒送出的
+  S->>A: 扣掉之後的名額
+  loop 送來的原文不到 8 MiB
+    A->>DB: 接下來的已送出作答
+  end
+  A-->>S: 讀完的樣本的答案與統計，其他的標記要另外讀
+  S-->>C: 一頁；自己還沒送出的列沒有 review
+```
 
 ### 04-02 標記工作區
 
@@ -4700,7 +4783,7 @@ classDiagram
 
 ### 標記歷程
 
-`annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有自己的端點：存草稿與送出已在自己的交易裡呼叫寫入函式，審核、仲裁與例外收尾由各自的功能照同樣的方式接上；還沒有頁面經讀取出口取得資料。
+`annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有自己的端點：存草稿與送出已在自己的交易裡呼叫寫入函式，審核、仲裁與例外收尾由各自的功能照同樣的方式接上。經讀取出口取得資料的是兩種標記清單的最後動作，與審核員那一種的累計耗時。
 
 - **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；五種形狀的例子在 `backend/tests/contracts/answer_value_cases.json`。只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對輸出類型、順序與評分的維度。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，同內容重送時不呼叫；審核員送出之前改過再送，多寫一筆「已送出」。耗時不合理時由呼叫端改記成未知，不擋作答。
 - **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event, *, use)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、他自己有沒有還沒送出的同一筆標記、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。名額「已送出」看的是作答紀錄，所以送出之後才被排除的名額，歷程照樣看得到。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；操作紀錄與清單的規則不變。清單（`use="activity"`）和操作紀錄只有兩處不同：標記員只算自己的動作；審核員自己還沒送出同一筆的標記時，歷程是空的，清單仍有動作與時間、沒有累計。
@@ -6714,7 +6797,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-28 | 審核員的清單（規劃，待實作後依程式校正）：自己的兩個端點；先扣掉自己還沒送出的那幾筆才讀作答；標記分布統計是任務模組共用的純函式，理由是兩頁的數字要相同（[§04-01 審核員的清單（規劃中）](#04-01-審核員的清單規劃中)） | 審核員的清單是空的一頁 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
+| 2026-12-29 | 審核員的清單已落地並依實作校正：分層與先扣掉自己還沒送出的順序和規劃相同；作答不用資料庫的串流而改成短的一起讀、長的單獨讀，理由是驅動程式的轉接層一次向游標要 50 列，一頁的上限因此沒有作用；關係的摘要改成 10 位元組、讀完才數，理由是放在字典裡 20 份比 2 份多約 230 MB（[§04-01 審核員的清單](#04-01-審核員的清單)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；還沒有頁面經歷程的讀取出口取得資料 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
+| 2026-12-28 | 審核員的清單（規劃，待實作後依程式校正）：自己的兩個端點；先扣掉自己還沒送出的那幾筆才讀作答；標記分布統計是任務模組共用的純函式，理由是兩頁的數字要相同（[§04-01 審核員的清單](#04-01-審核員的清單)） | 審核員的清單是空的一頁 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-28 | 審核開始後的作答鎖定已落地並依實作校正：先後、什麼時候問與送出審核的接點和規劃相同；每一個原因的錯誤放在 `answer_lock.py`；鎖順序寫成一張表，理由是分散在各節的說明看不出會不會繞成一圈（[§審核開始後的作答鎖定](#審核開始後的作答鎖定)、[§已知限制](#已知限制)） | 規劃列的「規劃中」 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
 | 2026-12-28 | 審核開始後的作答鎖定的規劃修訂：先後改由 `first_lock` 排，只收是非，讀取的靜態檢查才不必放寬；多 `lock_for_review` 給送出審核用（[§審核開始後的作答鎖定](#審核開始後的作答鎖定)） | 2026-12-23 的規劃列裡的 `answer_lock` 函式 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
 | 2026-12-28 | 開啟與審核一個單位已落地並依實作校正：流程與拒絕的順序和規劃相同；一個單位的內容另成 `review_unit_reader.py`；短碼在 `account` 的 `account_codes.py`，和刪除短碼共用字元；查詢不寫成合併，理由是統計不認得新的執行時 PostgreSQL 會每一個單位走一遍整次執行（[§04-02 開啟與審核一個單位](#04-02-開啟與審核一個單位)） | 同日規劃列的「規劃中」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |

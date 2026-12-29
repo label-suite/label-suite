@@ -6,7 +6,7 @@ order that depended on the data could tell the test set (Hard Rule 6). How an it
 summed up is decided for the whole dataset by ``ItemTextReader``. What was done with it last comes
 from ``HistoryReader``, which decides what the caller may know: for an annotator only what they
 did themselves. A search goes through ``ItemSearch``, and what is shown of a match is the same.
-A reviewer's page is empty until #776 lists review units.
+A reviewer's page is always empty here: he has a list of his own (``service/review_list.py``).
 """
 
 from collections.abc import Sequence

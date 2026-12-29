@@ -204,7 +204,7 @@ updatedAt: '2026-12-28'
 
 | 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 | 哪些端點 |
 | :--- | :--- | :--- | :--- | :--- |
-| `REVIEW_OWN_ITEM_PENDING` | 409 | `task.review_own_item_pending` | `service/review_viewer.py`（讀單位與存草稿共用）、`service/review_workspace.py`（外框）：自己也被指派標記同一筆，還沒送出；先於單位的狀態，不附題目、答案或姓名 | `getReviewWorkspace`、`getReviewWorkspaceUnit`、`updateReviewDraft`；規劃中：`getReviewItem` |
+| `REVIEW_OWN_ITEM_PENDING` | 409 | `task.review_own_item_pending` | `service/review_viewer.py`（讀單位與存草稿共用）、`service/review_workspace.py`（外框）、`service/review_list.py`（清單補讀一筆，先於那一筆有沒有他的單位）：自己也被指派標記同一筆，還沒送出；先於單位的狀態，不附題目、答案或姓名 | `getReviewWorkspace`、`getReviewWorkspaceUnit`、`updateReviewDraft`、`getReviewItem` |
 | `REVIEW_UNIT_NOT_REVIEWABLE` | 409 | `task.review_unit_not_reviewable` | `service/review_drafts.py`：單位不歸他、他不在名冊上，或不是待審；不說是哪一種 | `updateReviewDraft` |
 | `REVIEW_DRAFT_CONFLICT` | 409 | `task.review_draft_conflict` | `service/review_drafts.py`：另一個視窗存過較新的決策；不附那一份 | `updateReviewDraft` |
 
@@ -269,6 +269,7 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-29 | 審核員清單的補讀已落地並依實作校正：`REVIEW_OWN_ITEM_PENDING` 的碼、HTTP 狀態、訊息鍵與先後和規劃相同，沒有新的碼（[§task 的審核工作區](#task-的審核工作區)） | 規劃列的「規劃中」 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-28 | 審核員清單的補讀沿用 `REVIEW_OWN_ITEM_PENDING`（規劃，待實作後依程式校正），沒有新的碼（[§task 的審核工作區](#task-的審核工作區)） | 無 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-28 | 審核開始後的作答鎖定已落地並依實作校正：兩個 `409` 的碼、HTTP 狀態、訊息鍵與先後和規劃相同，併進 [§task 的標記作答](#task-的標記作答) | 規劃列與規劃中的小節 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
 | 2026-12-28 | 審核工作區的三個 `409` 已落地並依實作校正：碼、HTTP 狀態、訊息鍵與端點和規劃相同；自己還沒送出的那一個由 `service/review_viewer.py` 判斷，讀單位與存草稿共用（[§task 的審核工作區](#task-的審核工作區)） | 同日規劃列的「規劃中」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
