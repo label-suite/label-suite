@@ -28,6 +28,9 @@ class Case:
         trial: Whether the run they review is a dry run even with one annotator to an item.
         leads: Whether the measured reviewer leads the task as well.
         large_answers: How many items, from the first, have answers of 5 MiB each.
+        open_items: How many items, from the last, nobody has submitted.
+        excluded: How many items, from the first, have none but excluded slots.
+        elsewhere: How many slots of another task are excluded, three to an item.
     """
 
     tasks: int
@@ -47,6 +50,9 @@ class Case:
     trial: bool = False
     leads: bool = False
     large_answers: int = 0
+    open_items: int = 0
+    excluded: int = 0
+    elsewhere: int = 0
 
 
 CASES = {
@@ -71,6 +77,18 @@ CASES = {
     "send-review": Case(tasks=1, items=200_000, per_item=1, reviewers=10, leads=True),
     "send-review-trial": Case(
         tasks=1, items=200_000, per_item=1, reviewers=10, leads=True, trial=True
+    ),
+    "summary-new": Case(tasks=1, items=200_000, per_item=1, reviewers=10, open_items=200_000),
+    "summary-late": Case(tasks=1, items=200_000, per_item=1, reviewers=10, open_items=20),
+    "summary-done": Case(tasks=1, items=200_000, per_item=1, reviewers=10, settled=200_000),
+    "summary-trial-new": Case(tasks=1, items=200_000, per_item=3, reviewers=10, open_items=200_000),
+    "summary-trial-late": Case(tasks=1, items=200_000, per_item=3, reviewers=10, open_items=20),
+    "summary-trial-done": Case(tasks=1, items=200_000, per_item=3, reviewers=10, settled=600_000),
+    "summary-excluded": Case(
+        tasks=1, items=200_000, per_item=1, reviewers=10, open_items=20, excluded=100_000
+    ),
+    "summary-elsewhere": Case(
+        tasks=1, items=200_000, per_item=1, reviewers=10, open_items=20, elsewhere=600_000
     ),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

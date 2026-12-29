@@ -15,6 +15,10 @@
 // and of a dry run in the time of a read, open a settled one in 2 s, and note how long the task is
 // locked (annotation-review-submission A11). There the task's overview is read as well, and the
 // official run is asked to be completed, which is refused once everything was counted.
+// The "summary-" cases read what a reviewer is told of the whole task (reviewer-list-summary, "花多
+// 少"): right after a publication, with twenty items left and once everything is settled, for the
+// official run and for a dry run of 600,000 slots, and with very many excluded slots in this run or
+// in another task. Nobody works on those any more; "worked" has statistics and nothing else.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -398,6 +402,69 @@ function readsOfLargeAnswers() {
 /** Of ten items with 20 answers each every tenth unit is his; the first three items are large. */
 const LARGE_UNITS = 20;
 
+/**
+ * What a reviewer is told of the whole task: the summary, both ends of the items nobody submitted
+ * and the unit to go on with. The numbers have to be right, or the wrong data was measured. The
+ * three counts are also timed one by one inside the back-end container; those are only noted.
+ */
+function readsOfASummary(runType, { units, pending, open, next }) {
+  const thrice = { times: TIMES, worst: true };
+  const url = (part, more = "") => {
+    return (made) => `${reviewList(made, part)}?runType=${runType}${more}`;
+  };
+  const summary = {
+    ...thrice,
+    total: MINE,
+    summary: [units, pending, open, open === 0 && pending === 0].join("/"),
+    url: url("review-summary"),
+  };
+  const entries = (name, offset) => ({
+    name: `entries, ${name}`,
+    ...thrice,
+    total: open,
+    url: url("unsubmitted-items", `&limit=${PAGE}&offset=${offset}`),
+  });
+  const alone = ["slot counts", "unit counts", "item counts"];
+  return [
+    { name: "summary of a new process", fresh: true, ...summary },
+    { name: "summary", ...summary },
+    entries("first page", 0),
+    entries("last page", Math.max(open - PAGE, 0)),
+    { name: "next unit", ...thrice, total: next, url: url("next-review-unit") },
+    ...alone.map((probe, index) => ({
+      name: `${probe} alone`,
+      limit: Infinity,
+      probe,
+      ...(index === 0 && { script: "summary_probe.py" }),
+    })),
+  ];
+}
+
+const LEFT = 20;
+/** The three moments of a run whose items have so many slots; a tenth of the units is his. */
+const summaries = (runType, slots) => ({
+  new: () => readsOfASummary(runType, { units: 0, pending: 0, open: MINE, next: 0 }),
+  late: () => {
+    const units = (MINE - LEFT) * slots;
+    return readsOfASummary(runType, { units, pending: units, open: LEFT, next: units / 10 });
+  },
+  done: () => readsOfASummary(runType, { units: MINE * slots, pending: 0, open: 0, next: 0 }),
+});
+const OF_THE_OFFICIAL_RUN = summaries("official_run", 1);
+const OF_A_DRY_RUN = summaries("dry_run", 3);
+
+/** The cases nobody works on after they were loaded: what is there is what is measured. */
+const AS_LOADED = new Set([
+  "summary-new",
+  "summary-late",
+  "summary-done",
+  "summary-trial-new",
+  "summary-trial-late",
+  "summary-trial-done",
+  "summary-excluded",
+  "summary-elsewhere",
+]);
+
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
   official: (state) => readsOfOneTask("official_run", state),
@@ -437,6 +504,17 @@ export const CASES = {
       },
     ]),
   "send-review-trial": () => partsOfSending("dry_run"),
+  "summary-new": OF_THE_OFFICIAL_RUN.new,
+  "summary-late": OF_THE_OFFICIAL_RUN.late,
+  "summary-done": OF_THE_OFFICIAL_RUN.done,
+  "summary-trial-new": OF_A_DRY_RUN.new,
+  "summary-trial-late": OF_A_DRY_RUN.late,
+  "summary-trial-done": OF_A_DRY_RUN.done,
+  "summary-excluded": () => {
+    const units = MINE / 2 - LEFT;
+    return readsOfASummary("official_run", { units, pending: units, open: LEFT, next: units / 10 });
+  },
+  "summary-elsewhere": OF_THE_OFFICIAL_RUN.late,
 };
 
 /**
@@ -471,6 +549,8 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
           return [`${what}: ${read.marks} marks, expected ${expected.marks}`];
         if (read.branch !== expected.branch)
           return [`${what}: branch ${read.branch}, expected ${expected.branch}`];
+        if (read.summary !== expected.summary)
+          return [`${what}: ${read.summary}, expected ${expected.summary}`];
         const { least, most } = expected;
         if (most !== undefined && !(read.bytes >= least && read.bytes <= most))
           return [`${what}: ${read.bytes} bytes, expected ${least} to ${most}`];
@@ -663,6 +743,13 @@ async function sendOnce(stack, headers, url, spans) {
   return { status: response.status, seconds };
 }
 
+/** The units, the pending ones, the items nobody submitted and "completed" of a summary. */
+export function summaryOf(data) {
+  if (data.coverageRate === undefined) return undefined;
+  const { unitCount, pendingCount, unsubmittedItemCount, isCompleted } = data;
+  return [unitCount, pendingCount, unsubmittedItemCount, isCompleted].join("/");
+}
+
 async function readOnce(stack, headers, url) {
   const started = performance.now();
   // A kept connection would lead to the stack of the case before, which is gone.
@@ -676,7 +763,8 @@ async function readOnce(stack, headers, url) {
   return {
     status: 200,
     seconds,
-    total: data.total ?? data.itemCount ?? data.unitCount,
+    total: data.total ?? data.itemCount ?? data.unitCount ?? data.actionable?.count,
+    summary: summaryOf(data),
     ...triplesOf(data),
     ...turnsOf(data),
     submitted: data.submittedCount,
@@ -699,7 +787,7 @@ async function measureCase(stack, name, keptPlans) {
   const tasks = load(stack, name, email);
   const reads = [];
   if (production) await readAll(stack, name, headers, tasks, reads, "new");
-  load(stack, "records", email);
+  if (!AS_LOADED.has(name)) load(stack, "records", email);
   if (production) sql(stack, "ANALYZE;\n");
   await readAll(stack, name, headers, tasks, reads, "worked");
   return reads;

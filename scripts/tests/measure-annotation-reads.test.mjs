@@ -26,6 +26,7 @@ import {
   judge,
   roundsOf,
   settingsOf,
+  summaryOf,
   marksOf,
   ofRounds,
   report,
@@ -62,6 +63,7 @@ function problems(tier, change) {
           turns: read.turns,
           marks: read.marks,
           branch: read.branch,
+          summary: read.summary,
           memory: read.memory,
           bytes: read.least ?? 1,
         })),
@@ -713,6 +715,106 @@ describe("the cases of the workspace", () => {
       assert.ok(urls.some((url) => url.includes(`annotation-workspace-items/${item}?`)));
     for (const offset of [3, 53])
       assert.ok(urls.some((url) => url.endsWith(`limit=50&offset=${offset}`)));
+  });
+});
+
+describe("what a reviewer is told of a whole task", () => {
+  const names = Object.keys(CASES).filter((name) => name.startsWith("summary-"));
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+
+  test("three moments of both stages, and the exclusions of this run and of another task", () => {
+    assert.deepEqual(names, [
+      "summary-new",
+      "summary-late",
+      "summary-done",
+      "summary-trial-new",
+      "summary-trial-late",
+      "summary-trial-done",
+      "summary-excluded",
+      "summary-elsewhere",
+    ]);
+    for (const amount of [
+      "per_item=1, reviewers=10, open_items=200_000",
+      "per_item=1, reviewers=10, open_items=20)",
+      "per_item=1, reviewers=10, settled=200_000",
+      "per_item=3, reviewers=10, open_items=200_000",
+      "per_item=3, reviewers=10, open_items=20)",
+      "per_item=3, reviewers=10, settled=600_000",
+      "open_items=20, excluded=100_000",
+      "open_items=20, elsewhere=600_000",
+    ])
+      assert.ok(AMOUNTS.includes(amount), amount);
+  });
+
+  test("each read has the limit of its tier, three times, and the longest counts", () => {
+    for (const name of names)
+      for (const read of ["summary", "entries, first page", "entries, last page", "next unit"]) {
+        const slow = (measured) => (measured[name][at(name, read)].seconds = 10.01);
+
+        assert.deepEqual(problems("lite", slow), [
+          `${name} (worked), ${read}: 10.01 s, limit 10 s`,
+        ]);
+        const { times, worst } = CASES[name]("worked")[at(name, read)];
+        assert.deepEqual([times, worst], [3, true]);
+      }
+    const first = CASES["summary-late"]("worked")[0];
+    assert.deepEqual([first.name, first.fresh], ["summary of a new process", true]);
+  });
+
+  test("the numbers have to be those of the case", () => {
+    const expected = (name) => CASES[name]("worked")[at(name, "summary")].summary;
+
+    assert.deepEqual(names.map(expected), [
+      "0/0/200000/false",
+      "199980/199980/20/false",
+      "200000/0/0/true",
+      "0/0/200000/false",
+      "599940/599940/20/false",
+      "600000/0/0/true",
+      "99980/99980/20/false",
+      "199980/199980/20/false",
+    ]);
+    assert.deepEqual(
+      problems("lite", (measured) => {
+        measured["summary-done"][at("summary-done", "summary")].summary = "200000/0/0/false";
+      }),
+      ["summary-done (worked), summary: 200000/0/0/false, expected 200000/0/0/true"],
+    );
+    assert.deepEqual(
+      problems("lite", (measured) => (measured["summary-excluded"].at(4).total = 19_998)),
+      ["summary-excluded (worked), next unit: 19998 rows, expected 9998"],
+    );
+  });
+
+  test("the summary is told by its own numbers and nothing else by them", () => {
+    const data = { unitCount: 4, pendingCount: 1, unsubmittedItemCount: 96, isCompleted: false };
+
+    assert.equal(summaryOf({ ...data, coverageRate: 75 }), "4/1/96/false");
+    assert.equal(summaryOf({ total: 4, unitCount: 4 }), undefined);
+  });
+
+  test("the three counts are noted alone, from one run of the probe", () => {
+    for (const name of names) {
+      const alone = CASES[name]("worked").filter(({ probe }) => probe);
+
+      assert.deepEqual(
+        alone.map(({ probe, script, limit }) => [probe, script, limit]),
+        [
+          ["slot counts", "summary_probe.py", Infinity],
+          ["unit counts", undefined, Infinity],
+          ["item counts", undefined, Infinity],
+        ],
+      );
+    }
+  });
+
+  test("both ends of the entries are read, and the stage is the one of the case", () => {
+    const urls = CASES["summary-trial-new"]("new").map(({ url }) => url?.(["T"]));
+
+    assert.ok(urls[1].endsWith("/acting-roles/reviewer/review-summary?runType=dry_run"));
+    assert.ok(urls[2].endsWith("/unsubmitted-items?runType=dry_run&limit=100&offset=0"));
+    assert.ok(urls[3].endsWith("/unsubmitted-items?runType=dry_run&limit=100&offset=199900"));
+    assert.ok(urls[4].endsWith("/next-review-unit?runType=dry_run"));
   });
 });
 
