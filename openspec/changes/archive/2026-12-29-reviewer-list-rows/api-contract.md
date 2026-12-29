@@ -23,7 +23,7 @@
 
 ## 共用契約
 
-- envelope、cookie 身分、`Cache-Control: private, no-store`、分頁、`404` 的寫法同 `listReviewWorkspaceUnits`；語言照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)，成功的 `Content-Language` 是 `en`
+- envelope、cookie 身分、`Cache-Control: private, no-store`、分頁、`404` 的寫法同 `listReviewWorkspaceUnits`；語言照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)，成功的 `Content-Language` 是 `en`
 - `listReviewUnits` 帶 `Vary: Accept-Language`：摘要的「N 筆資料」與搜尋比對的字依語言
 - 沒有審核員的參數：永遠是登入的那一位。送了沒宣告的 query 參數會被忽略
 - 使用者寫的字原樣給，畫面一律當純文字
@@ -65,7 +65,7 @@
 
 ### Response
 
-分頁照 [A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)，另加：
+分頁照 [A3](../../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)，另加：
 
 | 欄位        | 型別    | nullable | 說明                                                                              |
 | :---------- | :------ | :------- | :-------------------------------------------------------------------------------- |
