@@ -2670,7 +2670,7 @@
      "name": "dispute_count",
      "type": "integer",
      "required": "required",
-     "note": "本次有幾個爭議項（規劃中）；預設 0；定稿時是 0。項目每次推導、不存"
+     "note": "本次有幾個爭議項；預設 0；定稿時是 0。項目每次推導、不存"
     },
     {
      "name": "submitted_at",
@@ -2679,7 +2679,7 @@
      "note": "本次提交時間"
     }
    ],
-   "description": "**已落地**：Alembic revision `e5a8c1d74f20`\n\n**每次正式提交一份完整快照。`decision_payload` 是已提交決策的唯一權威紀錄。**\n\n**這張表沒有自己的條文，而那是對的**：整節沒有指回 `docs/specs/` 的連結，欄位的「規格來源」欄寫的是設計理由而不是規格引用——因為它的結構是從別頁的規則推出來的。它和不持有業務資料的那三頁規格同類，不另找依據也不硬補一條（[盤點總帳 D11](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。"
+   "description": "**已落地**：Alembic revision `e5a8c1d74f20`、Alembic revision `9c1e5b7a3d42`（`dispute_count`）\n\n**每次正式提交一份完整快照。`decision_payload` 是已提交決策的唯一權威紀錄。**\n\n**這張表沒有自己的條文，而那是對的**：整節沒有指回 `docs/specs/` 的連結，欄位的「規格來源」欄寫的是設計理由而不是規格引用——因為它的結構是從別頁的規則推出來的。它和不持有業務資料的那三頁規格同類，不另找依據也不硬補一條（[盤點總帳 D11](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。"
   },
   {
    "name": "annotation_review_decision",

@@ -1516,7 +1516,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_review_submission_revision` — 不可變的修訂快照
 
-**已落地**：Alembic revision `e5a8c1d74f20`
+**已落地**：Alembic revision `e5a8c1d74f20`、Alembic revision `9c1e5b7a3d42`（`dispute_count`）
 
 **每次正式提交一份完整快照。`decision_payload` 是已提交決策的唯一權威紀錄。**
 
@@ -1529,10 +1529,10 @@ import PluginView from '@/components/PluginView.astro';
 | `version` | 第幾次送出 | `integer` | NOT NULL | CHECK `>= 1`；等於單位當次的 `review_version` | — |
 | `answer_version` | 審的是哪一版答案 | `integer` | NOT NULL | CHECK `>= 1`；`annotation_record.version` | 送出那一刻的版本，答案鎖住之後不再變 |
 | `decision_payload` | 本次全部輸出的決策、修正值、理由與答案有沒有改過的快照 | `json` | NOT NULL | — | **仲裁票參照投票時所見的這一份**，避免後續改判把來源改掉 |
-| `dispute_count` | 本次有幾個爭議項（規劃中） | `integer` | NOT NULL，預設 0 | 應用層：定稿時是 0，爭議中時大於 0 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#爭議項是推導出來的不是存起來的) 第 3 條：項目每次推導、不存，個數可以記 |
+| `dispute_count` | 本次有幾個爭議項 | `integer` | NOT NULL，預設 0 | 應用層：定稿時是 0，爭議中時大於 0 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#爭議項是推導出來的不是存起來的) 第 3 條：項目每次推導、不存，個數可以記 |
 | `submitted_at` | 本次提交時間 | `timestamptz` | NOT NULL | — | — |
 
-**`decision_payload` 的結構**（規劃中，還沒有功能寫入）：頂層只有 `outputs[]`，每一種輸出類型一項，依設定的順序：
+**`decision_payload` 的結構**（由 `updateReviewSubmission` 寫入）：頂層只有 `outputs[]`，每一種輸出類型一項，依設定的順序：
 
 | 鍵 | 內容 |
 | :--- | :--- |
@@ -1890,6 +1890,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-29 | `annotation_review_submission_revision.dispute_count` 已落地並依實作校正：Alembic revision `9c1e5b7a3d42`（接在 `b7e2c94d1a60` 之後）只加這一欄，預設 0；兩種資料庫都是原生的加一欄，不重建表，只能追加的觸發器不變；存著任何一份審核時拒絕降版，理由是再升版時個數會靜靜變成 0 | 同一欄規劃列的「規劃」 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-28 | 送出審核（規劃，待以 Alembic 落地後校正）：審核的修訂加 `dispute_count`，並定出 `decision_payload` 的結構；有任何修訂時拒絕降版；ER 同步 | 爭議池只能逐筆重算；欄 439 → 440、本專案新增欄位 31 → 32，單欄 FK 與限制條數不變 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-28 | `annotation_review_draft.decision_payload` 的結構已落地並依實作校正：五個鍵和規劃相同，由存決策草稿寫入 | 同日規劃列的「規劃」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-28 | `annotation_review_draft.decision_payload` 定出結構（規劃，待寫入的功能落地後校正）：每一種輸出類型記決策、理由、有沒有改過修正內容與答案的指紋；表、欄、索引與限制都不變 | 只寫「逐輸出決策與理由」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |

@@ -40,7 +40,7 @@
 
 ## 2. 遷移
 
-- [ ] 2.1 新增 Alembic revision，接在當時唯一的 head 之後：`annotation_review_submission_revision` 加 `dispute_count`（不可為空、伺服器預設 0、有說明），有任何修訂時拒絕降版；`TK/models/review_revisions.py` 同步。先寫失敗的 `BT/integration/test_review_dispute_count_migration.py`：「升到最新後有個數」「有審核內容時拒絕降版」，並確認觸發器仍擋下修改與刪除。依實作校正資料表字典與 ER，標記已落地與 Alembic revision，拿掉「規劃」。驗證：該檔與 `BT/integration/test_review_unit_migration.py`、`test_migrations.py`、`IT/test_review_revision_append_only.py` 兩輪；`pnpm check:er`；`pnpm check:specs`；「後端檢查」（D7、A10；等 1.3） [@dba]
+- [x] 2.1 新增 Alembic revision，接在當時唯一的 head 之後：`annotation_review_submission_revision` 加 `dispute_count`（不可為空、伺服器預設 0、有說明），有任何修訂時拒絕降版；`TK/models/review_revisions.py` 同步。先寫失敗的 `BT/integration/test_review_dispute_count_migration.py`：「升到最新後有個數」「有審核內容時拒絕降版」，並確認觸發器仍擋下修改與刪除。依實作校正資料表字典與 ER，標記已落地與 Alembic revision，拿掉「規劃」。驗證：該檔與 `BT/integration/test_review_unit_migration.py`、`test_migrations.py`、`IT/test_review_revision_append_only.py` 兩輪；`pnpm check:er`；`pnpm check:specs`；「後端檢查」（D7、A10；等 1.3） [@dba]
 
 ## 3. 後端：規則與鎖
 
