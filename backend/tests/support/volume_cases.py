@@ -24,6 +24,8 @@ class Case:
             submitted; the measured account is one of them (``review_run_volume.add_large_review``).
         settled: How many of those are finalized.
         disputed: How many are in dispute; with any, the measured reviewer arbitrates.
+        left: How many more annotators have left the task without submitting anything.
+        large_answers: How many items, from the first, have answers of 5 MiB each.
     """
 
     tasks: int
@@ -39,6 +41,8 @@ class Case:
     reviewers: int = 0
     settled: int = 0
     disputed: int = 0
+    left: int = 0
+    large_answers: int = 0
 
 
 CASES = {
@@ -57,5 +61,8 @@ CASES = {
     "review-arbiter": Case(
         tasks=1, items=200_000, per_item=1, reviewers=10, settled=100_000, disputed=1_000
     ),
+    "review-trial": Case(tasks=1, items=200_000, per_item=3, reviewers=10),
+    "review-left": Case(tasks=1, items=200_000, per_item=1, reviewers=10, left=5_000),
+    "review-large": Case(tasks=1, items=10, per_item=20, reviewers=10, large_answers=3),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

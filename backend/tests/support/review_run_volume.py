@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.account.models import User
@@ -21,6 +21,7 @@ from app.modules.task.models import (
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
+    TaskConfigVersion,
     TaskMembership,
     TaskReviewerRosterMember,
     TaskRun,
@@ -30,13 +31,11 @@ from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.work_states import RunType
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership
-from tests.support.annotation_list import set_config
 from tests.support.annotation_volume import add_large_task
 from tests.support.annotation_work import made_up
 from tests.support.frozen_settings import default_fragments
 from tests.support.large_contents import RELATIONS
 from tests.support.large_records import WHEN, write_rows
-from tests.support.review_list import stored
 from tests.support.review_reader_memory import large_answer
 from tests.support.trial_rounds import add_official_run, add_trial_round
 
@@ -148,8 +147,7 @@ async def add_large_review(
     first = await add_user(db, email=f"{uuid.uuid4().hex}@example.com", name="Annotator 0")
     task = await add_large_task(db, first.id, items=items)
     if large:
-        settings = {"outputs": [RELATIONS], "output_configs": default_fragments(RELATIONS)}
-        await set_config(db, task.task_id, **settings)
+        await _ask_for_relations(db, task.task_id)
     annotators, team = await _people(db, task.task_id, task.member_id, user_id, reviewers)
     db.add_all(
         TaskReviewerRosterMember(
@@ -204,6 +202,15 @@ def _record(unit: _Unit, own: dict[str, Any], answer: dict[str, Any]) -> dict[st
     }
 
 
+async def _ask_for_relations(db: AsyncSession, task_id: uuid.UUID) -> None:
+    """Change what the task asks for before it has a run; what is searched stays the same."""
+    version_id = select(Task.current_config_version_id).where(Task.id == task_id)
+    version = await db.get_one(TaskConfigVersion, await db.scalar(version_id))
+    settings = {"outputs": [RELATIONS], "output_configs": default_fragments(RELATIONS)}
+    version.config_payload = {**version.config_payload, **settings}
+    await db.commit()
+
+
 async def _add_former(db: AsyncSession, task_id: uuid.UUID, count: int) -> None:
     """Add annotators who left the task without submitting anything."""
     ids = [uuid.uuid4() for _ in range(count)]
@@ -211,7 +218,13 @@ async def _add_former(db: AsyncSession, task_id: uuid.UUID, count: int) -> None:
     def accounts() -> Iterator[dict[str, Any]]:
         for number, user_id in enumerate(ids):
             name = f"Annotator {number % ANNOTATORS}"
-            yield {"id": user_id, "email": f"{user_id.hex}@example.com", "name": name}
+            yield {
+                "id": user_id,
+                "email": f"{user_id.hex}@example.com",
+                "name": name,
+                "role": "user",
+                "is_active": True,
+            }
 
     def members() -> Iterator[dict[str, Any]]:
         for user_id in ids:
@@ -285,7 +298,8 @@ async def _write(
         await write_rows(db, model, rows)
         await db.commit()
     for number, each in enumerate(units[:large]):
-        answer = {"outputs": [stored(RELATIONS, large_answer(number))]}
+        output = {"kind": RELATIONS, "value": large_answer(number)}
+        answer = {"outputs": [output | {"bypassed": False, "bypass_reason": ""}]}
         await write_rows(db, AnnotationRecord, iter([_record(each, own, answer)]))
         await db.commit()
 

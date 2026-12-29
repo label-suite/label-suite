@@ -14,8 +14,10 @@ import { fileURLToPath } from "node:url";
 import {
   CASES,
   DIALOGUE_LIMITS,
+  ITEM_LIMIT,
   LIMITS,
   MARKS,
+  MEMORY_LIMIT,
   NEXT_ITEM_LIMIT,
   STATES,
   UNIT_LIMIT,
@@ -57,6 +59,7 @@ function problems(tier, change) {
           turns: read.turns,
           marks: read.marks,
           branch: read.branch,
+          memory: read.memory,
           bytes: read.least ?? 1,
         })),
       ),
@@ -456,6 +459,79 @@ describe("the review of a unit", () => {
       `${path}-units/U?runType=official_run`,
     ])
       assert.ok(urls.includes(url), url);
+  });
+});
+
+describe("a reviewer's annotation list", () => {
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+  const urls = (name) => CASES[name]("worked").map(({ url }) => url(["T", "U", "I", "A"]));
+  const path = "/api/v1/tasks/T/acting-roles/reviewer";
+
+  test("both ends of the list and every state are read, and every search", () => {
+    const list = `${path}/review-units?runType=official_run&limit=100`;
+    const zone = "timeZone=Asia%2FTaipei";
+    const asked = urls("review-arbiter");
+
+    for (const url of [
+      `${list}&offset=0`,
+      `${list}&offset=20800`,
+      `${list}&offset=0&state=disputed`,
+      `${list}&offset=9800&state=pending`,
+      `${list}&offset=9900&state=finalized`,
+      `${list}&offset=20800&search=MADE-up&${zone}`,
+      `${list}&offset=0&search=Annotator+9&${zone}`,
+      `${path}/review-items/I?runType=official_run`,
+    ])
+      assert.ok(asked.includes(url), url);
+    assert.ok(urls("review-trial").every((url) => url.includes("runType=dry_run")));
+  });
+
+  test("the amounts are those of the design", () => {
+    const amounts = Object.fromEntries(
+      ["review", "review-arbiter", "review-trial", "review-left"].map((name) => [
+        name,
+        CASES[name]("worked")[at(name, "list, first page")].total,
+      ]),
+    );
+
+    assert.deepEqual(amounts, {
+      review: 20_000,
+      "review-arbiter": 20_900,
+      "review-trial": 60_000,
+      "review-left": 20_000,
+    });
+    assert.match(
+      AMOUNTS,
+      /"review-trial": Case\(tasks=1, items=200_000, per_item=3, reviewers=10\)/,
+    );
+    assert.match(AMOUNTS, /"review-left": Case\([^)]*left=5_000\s*\)/);
+    assert.match(AMOUNTS, /"review-large": Case\(tasks=1, items=10, per_item=20, reviewers=10, /);
+  });
+
+  test("each is read three times, and the longest has the limit of any other read", () => {
+    for (const name of ["review", "review-arbiter", "review-trial", "review-left", "review-large"])
+      for (const read of CASES[name]("worked"))
+        assert.deepEqual([read.times, read.worst], [3, true], `${name}, ${read.name}`);
+    const read = "list, search for one annotator";
+    const slow = (measured) => (measured["review-trial"][at("review-trial", read)].seconds = 10.5);
+    assert.deepEqual(problems("lite", slow), [
+      `review-trial (worked), ${read}: 10.50 s, limit 10 s`,
+    ]);
+  });
+
+  test("the largest answers have 20 seconds alone and 700 MB", () => {
+    assert.deepEqual([ITEM_LIMIT, MEMORY_LIMIT], [20, 700]);
+    const [page, item] = CASES["review-large"]("worked").map(({ name }) => name);
+    const breaks = (index, change) =>
+      problems("lite", (measured) => Object.assign(measured["review-large"][index], change));
+
+    assert.deepEqual(breaks(1, { seconds: 20.5 }), [
+      `review-large (worked), ${item}: 20.50 s, limit 20 s`,
+    ]);
+    for (const memory of [701, NaN])
+      assert.deepEqual(breaks(0, { memory }), [
+        `review-large (worked), ${page}: ${memory} MB, limit 700 MB`,
+      ]);
   });
 });
 

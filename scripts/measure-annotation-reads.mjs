@@ -7,7 +7,10 @@
 // (annotation-submission D6). The case "dialogue" reads and submits items of 500 and of 20,000 turns
 // (dialogue-answering D5), each three times: the middle one counts, the longest is printed as well.
 // The cases "review" and "review-arbiter" are read as somebody who reviews (annotation-review-unit
-// D9): three times each, and the longest counts. One unit may take 0.5 s.
+// D9): three times each, and the longest counts. One unit may take 0.5 s. The same reviewers read
+// their annotation list there, and in "review-trial", with three annotators to an item, and in
+// "review-left", with 5,000 annotators who left (reviewer-list-rows A-9). "review-large" has items
+// of 20 answers of 5 MiB: one of them alone may take 20 s, and the backend at most 700 MB.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -276,6 +279,90 @@ function readsOfAReview({ total, submitted, branch }) {
   ];
 }
 
+/** The most seconds the answers of one item may take alone, on either tier (A-9 there). */
+export const ITEM_LIMIT = 20;
+/** The most MB the backend may take while it reads the largest answers. */
+export const MEMORY_LIMIT = 700;
+
+const reviewList = ([task], part) => `/api/v1/tasks/${task}/acting-roles/reviewer/${part}`;
+
+/**
+ * What a reviewer's annotation list reads: both ends of it and of every state that has two pages,
+ * and searches that find everything, one unit, nothing and the units of one annotator.
+ */
+function readsOfAReviewList({ runType, states, byOne }) {
+  const total = states.pending + states.disputed + states.finalized;
+  const read = (name, { found, last = false, fresh = false, ...query }) => ({
+    name: `list, ${name}`,
+    fresh,
+    times: TIMES,
+    worst: true,
+    total: found,
+    url: (made) => {
+      const offset = last ? Math.max(found - PAGE, 0) : 0;
+      const asked = new URLSearchParams({ runType, limit: PAGE, offset, ...query });
+      return `${reviewList(made, "review-units")}?${asked}`;
+    },
+  });
+  const search = (words) => ({ search: words, timeZone: "Asia/Taipei" });
+  return [
+    read("first page of a new process", { found: total, fresh: true }),
+    read("first page", { found: total }),
+    read("last page", { found: total, last: true }),
+    ...Object.entries(states).flatMap(([state, found]) => [
+      read(`first page, ${state}`, { found, state }),
+      ...(found > PAGE ? [read(`last page, ${state}`, { found, state, last: true })] : []),
+    ]),
+    ...SEARCHES.flatMap(({ name, search: words, found, pages }) =>
+      pages.map((last) => {
+        const units = Math.min(found, total);
+        return read(`${last ? "last" : "first"} page, search ${name}`, {
+          found: units,
+          last,
+          ...search(words),
+        });
+      }),
+    ),
+    read("search for one annotator", { found: byOne, ...search("Annotator 9") }),
+    read("search for a code", { found: 0, ...search("#") }),
+    {
+      name: "list, one item alone",
+      times: TIMES,
+      worst: true,
+      limit: ITEM_LIMIT,
+      least: 1,
+      most: LARGE.most,
+      url: (made) => `${reviewList(made, `review-items/${made[2]}`)}?runType=${runType}`,
+    },
+  ];
+}
+
+const PENDING = { pending: 20_000, disputed: 0, finalized: 0 };
+const ARBITER = { pending: 9_900, disputed: 1_000, finalized: 10_000 };
+const TRIAL = { pending: 60_000, disputed: 0, finalized: 0 };
+
+/** A page whose first items have 20 answers of 5 MiB each, and one of those items alone. */
+function readsOfLargeAnswers() {
+  const more = { times: TIMES, worst: true, memory: MEMORY_LIMIT };
+  const run = "runType=dry_run";
+  return [
+    {
+      name: "list, 20 answers of 5 MiB to an item",
+      ...more,
+      total: LARGE_UNITS,
+      url: (made) => `${reviewList(made, "review-units")}?${run}&limit=${PAGE}`,
+    },
+    {
+      name: "list, one item of 20 answers of 5 MiB",
+      ...more,
+      limit: ITEM_LIMIT,
+      url: (made) => `${reviewList(made, `review-items/${made[2]}`)}?${run}`,
+    },
+  ];
+}
+/** Of ten items with 20 answers each every tenth unit is his; the first three items are large. */
+const LARGE_UNITS = 20;
+
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
   official: (state) => readsOfOneTask("official_run", state),
@@ -294,9 +381,18 @@ export const CASES = {
   "prefill-shown": () => readsOfAPrefill(SHOWN, { total: 0, shown: 0 }),
   submit: () => partsOfASubmission(),
   dialogue: (state) => partsOfDialogues(state),
-  review: () => readsOfAReview({ total: 20_000, submitted: 0, branch: "reviewable" }),
-  "review-arbiter": () =>
-    readsOfAReview({ total: 20_900, submitted: 10_100, branch: "arbitration" }),
+  review: () => [
+    ...readsOfAReview({ total: 20_000, submitted: 0, branch: "reviewable" }),
+    ...readsOfAReviewList({ runType: "official_run", states: PENDING, byOne: 5_000 }),
+  ],
+  "review-arbiter": () => [
+    ...readsOfAReview({ total: 20_900, submitted: 10_100, branch: "arbitration" }),
+    ...readsOfAReviewList({ runType: "official_run", states: ARBITER, byOne: 5_000 }),
+  ],
+  "review-trial": () => readsOfAReviewList({ runType: "dry_run", states: TRIAL, byOne: 15_000 }),
+  "review-left": () =>
+    readsOfAReviewList({ runType: "official_run", states: PENDING, byOne: 5_000 }),
+  "review-large": () => readsOfLargeAnswers(),
 };
 
 /**
@@ -334,6 +430,8 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
         const { least, most } = expected;
         if (most !== undefined && !(read.bytes >= least && read.bytes <= most))
           return [`${what}: ${read.bytes} bytes, expected ${least} to ${most}`];
+        if (expected.memory !== undefined && !(read.memory <= expected.memory))
+          return [`${what}: ${read.memory} MB, limit ${expected.memory} MB`];
         if (read.seconds > limit)
           return [`${what}: ${read.seconds.toFixed(2)} s, limit ${limit} s`];
         return [];
@@ -546,8 +644,8 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     const found = probe
       ? { status: 200, seconds: parts[probe] }
       : (worst ? worstOf : ofRounds)(rounds);
-    reads.push({ state, name: read, ...found });
-    const memory = stack.memoryMb().toFixed(0);
+    const memory = Number(stack.memoryMb().toFixed(0));
+    reads.push({ state, name: read, memory, ...found });
     const { status, seconds, longest, total, turns, bytes } = reads.at(-1);
     const time =
       times > 1 ? `${seconds.toFixed(2)} (longest ${longest?.toFixed(2)})` : seconds.toFixed(2);
