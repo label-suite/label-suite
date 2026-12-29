@@ -41,8 +41,10 @@ const LONG_NAME = "歐陽亞歷山德麗娜-Alexandrina-Montgomery";
 const LONG_RELATION = "is_the_chairperson_of_the_board_of_directors_of";
 const LONG_SUMMARY = `${SENTENCE}，`.repeat(8);
 
-/** The page of the journey that answers a read itself, and what holds its answers back. */
-let open: { page: Page; answers: Gate } | null = null;
+/** The reviewer of a journey that answers a read itself, or null. */
+let person: Awaited<ReturnType<typeof reviewTask>> | null = null;
+/** What holds the answers of an item back until the journey is over. */
+let answers: Gate | null = null;
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, member("審核清單版面負責人"));
@@ -50,9 +52,9 @@ test.beforeEach(async ({ page }) => {
 
 // A route.fetch interceptor must finish before the page closes, also when an assertion threw.
 test.afterEach(async () => {
-  open?.answers.open();
-  if (open !== null) await open.page.unrouteAll({ behavior: "wait" });
-  open = null;
+  answers?.open();
+  if (person !== null) await person.page.unrouteAll({ behavior: "wait" });
+  person = answers = null;
 });
 
 /** Changes the page of units that the list receives; the answers of an item stay on the way. */
@@ -60,8 +62,8 @@ async function changeList(
   page: Page,
   change: (items: ReviewUnitPageData["items"]) => void,
 ): Promise<void> {
-  open = { page, answers: gate() };
-  const { opened } = open.answers;
+  answers = gate();
+  const { opened } = answers;
   await page.route("**/review-units?**", async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { data: ReviewUnitPageData };
@@ -183,7 +185,7 @@ test("九欄在桌面放得下: names, states, two dimensions, a deferred item a
   browser,
   page: leader,
 }) => {
-  const { page, task, team, units } = await reviewTask(browser, leader, {
+  person = await reviewTask(browser, leader, {
     name: "九欄的版面",
     outputs: [OUTPUTS.multiDimension],
     items: 3,
@@ -202,11 +204,12 @@ test("九欄在桌面放得下: names, states, two dimensions, a deferred item a
       },
     ],
   });
+  const { page, task, team, units } = person;
   expect(units).toHaveLength(12);
   markDeleted(team.annotators[2]!.email);
   reviewUnit(task.id, unitAt(units, 1).unitId, team.reviewer, "disputed");
   reviewUnit(task.id, unitAt(units, 2).unitId, team.reviewer, "finalized");
-  await changeList(page, (items) => {
+  await changeList(person.page, (items) => {
     items[0]!.lastAction = "adjudicated";
     items[1]!.lastAction = "modified";
     items[2]!.lastAction = "exception_resolved";
@@ -286,14 +289,15 @@ test("很大的答案不擋住清單: a row whose answers follow later is about 
   browser,
   page: leader,
 }) => {
-  const { page, task, units } = await reviewTask(browser, leader, {
+  person = await reviewTask(browser, leader, {
     name: "補讀中的版面",
     outputs: [OUTPUTS.singleLabel],
     items: 2,
     records: questions(3, () => ({ message: LONG_SUMMARY })),
   });
+  const { page, task, units } = person;
   expect(units).toHaveLength(4);
-  await changeList(page, (items) => {
+  await changeList(person.page, (items) => {
     defer(items.slice(2));
   });
   await openReviewList(page, task.id);
