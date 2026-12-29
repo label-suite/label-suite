@@ -48,16 +48,16 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 
 | 模組 | 負責的規格頁 | 表 | 現況 |
 | :--- | :--- | ---: | :--- |
-| `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 10 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`user_deletion_request` 10 張 |
+| `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 11 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request` 11 張 |
 | `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 部分有程式，見 [§dashboard](#dashboard)：只有讀取「建立新任務」「檢視任務列表」兩格的一個端點；任務角色摘要與任務列未實作 |
-| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 29 | 部分有程式，見 [§task](#task)：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_member_invitation_trace`、`task_creation_request` 八張表與標記作業資料的九張表（發布與執行、標記紀錄、背景評分工作，見 [§標記作業資料](#標記作業資料)）、試標 IAA 的結果表 `task_trial_iaa_result` 與背景計算（見 [§試標 IAA 計算](#試標-iaa-計算)）、排除紀錄表 `task_annotation_exclusion`、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限、第二步每一種輸出類型的設定宣告、階層標籤樹的上限、範本、資料集帶入的形狀、實體來源與項目對名稱的退回值），以及整份設定的檢查；03-02 的建立任務端點（建立前重驗、保存兩組說明與附件、24 小時內的重送保證）；03-03 的任務詳情、設定分頁五個區塊、成員管理與邀請、接受邀請與任務角色彙總（見 [§03-03 成員管理](#03-03-成員管理)）、發布與概覽（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)），以及推進任務狀態與結案（見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)）；標記員停用或移除時的交接處理器與讀真實資料的標記作業數（見 [§標記作業資料](#標記作業資料)）；其餘 9 張表與 03、04 的其他功能未實作 |
+| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 31 | 部分有程式，見 [§task](#task)：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_member_invitation_trace`、`task_creation_request` 八張表與標記作業資料的九張表（發布與執行、標記紀錄、背景評分工作，見 [§標記作業資料](#標記作業資料)）、試標 IAA 的結果表 `task_trial_iaa_result` 與背景計算（見 [§試標 IAA 計算](#試標-iaa-計算)）、排除紀錄表 `task_annotation_exclusion`、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限、第二步每一種輸出類型的設定宣告、階層標籤樹的上限、範本、資料集帶入的形狀、實體來源與項目對名稱的退回值），以及整份設定的檢查；03-02 的建立任務端點（建立前重驗、保存兩組說明與附件、24 小時內的重送保證）；03-03 的任務詳情、設定分頁五個區塊、成員管理與邀請、接受邀請與任務角色彙總（見 [§03-03 成員管理](#03-03-成員管理)）、發布與概覽（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)），以及推進任務狀態與結案（見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)）；標記員停用或移除時的交接處理器與讀真實資料的標記作業數（見 [§標記作業資料](#標記作業資料)）；其餘 3 張表與 03、04 的其他功能未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 見 [§dataset](#dataset)：五張表、匯入、定版、草稿、來源資訊、每日清理、發布的來源與缺答案的位置、只給背景計分用的讀取；沒有自己的端點。05-01、05-02 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：`admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄；`ai_runs`、`ai_run_events` 未實作 |
 | `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；model 與寫入見 [§稽核紀錄](#稽核紀錄) |
 
 `health` 不變、沒有表。07 共用介面不設後端模組：07-01、07-02 不持有業務資料（[字典 §逐欄要記的九項](./data-table-dictionary.mdx#逐欄要記的九項)），07-03 是前端畫面；07-04 通知事件沒有表，見 [§待決](#待決) 第 1 列。
 
-### 51 張表的歸屬
+### 52 張表的歸屬
 
 字典的九個分組照下表併進模組；每張表只屬一個模組。
 
@@ -66,7 +66,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | `account` | 11 | `account` |
 | `admin` | 5 | `admin` 4 張；`audit_events` 放 `app/core/` |
 | `dataset` | 5 | `dataset` |
-| `task`、`run`、`annotation`、`review`、`export`、`work` | 30 | `task` |
+| `task`、`run`、`annotation`、`review`、`export`、`work` | 31 | `task` |
 
 本節和[候選資料表字典 §九個領域分組](./data-table-dictionary.mdx#九個領域分組)說法不同的三處，以本節為準，字典的分組文字不跟著改：
 
@@ -74,7 +74,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 - `run` 組字典寫「03 加 04」，03 與 04 同在 `task`，不必再分
 - `admin` 組字典對應「06 系統管理」；06-01 的程式放 `account`，它讀寫的 `users`、`account_password_token` 本來就在 `account` 組，`admin` 組的表不變
 
-:::note{title="逐表對照（51 張）" collapsible}
+:::note{title="逐表對照（52 張）" collapsible}
 
 | # | 表 | 字典分組 | 模組 |
 | ---: | :--- | :--- | :--- |
@@ -127,6 +127,9 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 48 | `task_guideline_confirmation` | task | task |
 | 49 | `task_member_invitation_trace` | task | task |
 | 50 | `task_item_search_text` | run | task |
+| 51 | `account_avatar_reclaim_candidate` | account | account |
+| 52 | `account_avatar_orphan_scan_cursor` | account | account |
+| 53 | `annotation_final_answer` | review | task |
 
 `user_deletion_request` 歸 `account`，由帳號刪除寫入；`ai_runs`、`ai_run_events` 兩張在字典是「提案」，歸屬未決，見 [§待決](#待決) 第 2 列；表中先照字典的分組放。
 
@@ -2085,7 +2088,7 @@ sequenceDiagram
 
 ## task
 
-任務管理的後端。目前有任務組的八張表與授權用的任務成員身分：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_member_invitation_trace`、`task_creation_request`，讀生效中任務角色的 `TaskRoleReader`，03-01 任務列表的四個端點（見 [§03-01 任務列表](#03-01-任務列表)），03-02 新增任務的建立選項與建立任務兩個端點（見 [§03-02 新增任務](#03-02-新增任務)），03-03 任務詳情讀標頭、呼叫者的任務角色與可做操作的一個端點（見 [§03-03 任務詳情](#03-03-任務詳情)），03-03 設定分頁讀設定、讀設定選項、試算影響、儲存基本資料與儲存標記設定的五個端點（見 [§03-03 調整任務設定](#03-03-調整任務設定)），標記說明、抽樣設定與審核設定的五個端點（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)），以及成員管理九個端點與接受邀請、任務角色彙總兩個不帶任務的端點（見 [§03-03 成員管理](#03-03-成員管理)），發布與概覽的兩個端點（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)），推進任務狀態與結案的兩個端點（見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)）；其餘 03、04 端點與 10 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。`app.main` 的 `_mount_modules` 以 `include_router(task_router, tags=["task"])` 把 `router/` 套件組出的 `router` 掛進 `/api/v1`，`OPENAPI_TAGS` 的 `task` 排在 `dashboard` 與 `admin` 之間，說明涵蓋任務列表、建立任務、任務詳情、任務設定、任務成員與邀請，以及封存草稿任務。本模組有兩處跨模組呼叫，都是呼叫 `account` service 的公開函式，以 `import app.modules.account.service as account_service` 取用，independence 契約各加一條 `ignore_imports`（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)）：`service/settings.py` 讀建立者與資料隔離最後一次異動的操作者目前的姓名（`account_service.actor_names`，`app.modules.task.service.settings -> app.modules.account.service`）；`service/member_directory.py` 是成員管理與審核名冊取帳號的唯一出口（`search_member_accounts`、`member_accounts`、`member_account_by_email`，`app.modules.task.service.member_directory -> app.modules.account.service`）。其餘對 `users` 只以資料庫層的 FK 參照。
+任務管理的後端。目前有任務組的八張表與授權用的任務成員身分：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_member_invitation_trace`、`task_creation_request`，讀生效中任務角色的 `TaskRoleReader`，03-01 任務列表的四個端點（見 [§03-01 任務列表](#03-01-任務列表)），03-02 新增任務的建立選項與建立任務兩個端點（見 [§03-02 新增任務](#03-02-新增任務)），03-03 任務詳情讀標頭、呼叫者的任務角色與可做操作的一個端點（見 [§03-03 任務詳情](#03-03-任務詳情)），03-03 設定分頁讀設定、讀設定選項、試算影響、儲存基本資料與儲存標記設定的五個端點（見 [§03-03 調整任務設定](#03-03-調整任務設定)），標記說明、抽樣設定與審核設定的五個端點（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)），以及成員管理九個端點與接受邀請、任務角色彙總兩個不帶任務的端點（見 [§03-03 成員管理](#03-03-成員管理)），發布與概覽的兩個端點（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)），推進任務狀態與結案的兩個端點（見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)）；其餘 03、04 端點與 3 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。`app.main` 的 `_mount_modules` 以 `include_router(task_router, tags=["task"])` 把 `router/` 套件組出的 `router` 掛進 `/api/v1`，`OPENAPI_TAGS` 的 `task` 排在 `dashboard` 與 `admin` 之間，說明涵蓋任務列表、建立任務、任務詳情、任務設定、任務成員與邀請，以及封存草稿任務。本模組有兩處跨模組呼叫，都是呼叫 `account` service 的公開函式，以 `import app.modules.account.service as account_service` 取用，independence 契約各加一條 `ignore_imports`（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)）：`service/settings.py` 讀建立者與資料隔離最後一次異動的操作者目前的姓名（`account_service.actor_names`，`app.modules.task.service.settings -> app.modules.account.service`）；`service/member_directory.py` 是成員管理與審核名冊取帳號的唯一出口（`search_member_accounts`、`member_accounts`、`member_account_by_email`，`app.modules.task.service.member_directory -> app.modules.account.service`）。其餘對 `users` 只以資料庫層的 FK 參照。
 
 「生效中」只認 `membership_status = 'active'`，而且任務沒有封存：邀請中、已停用、已移除（`removed`）與不是成員的人，以及已封存任務的每一位成員，都讀不到任何角色；系統角色也不隱含任務角色。已封存的任務因此在每個任務範圍的操作與回報裡都與不存在相同，之後的復原封存要走平台層的授權，不能用任務範圍的授權。單一任務與一批任務走同一個查詢，有效成員的條件 `active_membership` 只寫在 repository 一處，本模組其他要篩「自己參與的任務」的查詢也用它，所以授權第 2 步與之後的列表對「有效成員」只有一種認定。每次都從資料庫讀，不快取、只讀、不 commit。
 
@@ -4874,11 +4877,93 @@ classDiagram
 
 其餘七個 model 的欄位見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七，表與表的 FK 見[候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)。
 
+### 04-02 仲裁
+
+（規劃，待實作後依程式校正）爭議中的單位由仲裁者逐項選一邊，一次送出整個單位；沒有兩者皆非時當場定稿。最終例外池的處置與負責人裁定不在這一節。
+
+- **誰能裁只有一處**：`repository/arbitration_rules.py` 的 SQL 條件，對單位的一列。左欄、清單的動作、開啟的畫面、下一個可處理的與送出都問它，Python 不再判斷一次。看帳號：審過或標記過這個單位的人，換了成員資格也不能裁。
+- **爭議項是推導的**：純函式 `dispute_items.py` 由標記員送出的答案與最近一次審核算出來，不存；個數等於那一次審核記下的個數。
+- **一條路**：`ArbitrationService.submit`，在 `ClosingActionRunner.run` 裡成立，和送出審核相同。拒絕先於任何鎖；鎖住任務之後、問執行還在不在進行之前，先分出重送、已經有人裁定與審核改過；鎖住單位之後同一組函式再問一次。
+- **上鎖的順序**：任務 → 自己的成員資格 → 名額與單位（`lock_for_review`）→ 票、單位、最後的答案、歷程。
+- **寫票只有 `RulingWriter`**：拿著鎖才能呼叫，誰能裁由呼叫的人先判斷。票存選擇與理由，不存值；單位記什麼時候、誰裁定。
+- **最後的答案在定稿那一刻算一次**：純函式 `final_answer.py`，連同一起不列入的關係與連帶「無法判定」的類型存進 `annotation_final_answer`。沒有經過仲裁的單位不存，最後的答案就是最近一次審核的那一份。瀏覽器的預覽和它跑同一份 `backend/tests/contracts/final_answer_cases.json`。
+- **有票之後不能改判**：送出審核自己先拒絕，資料庫的觸發器再擋一次。
+- **讀票與最後的答案只經 `repository/rulings.py`**，只給寫裁定、讀裁定的結果與定稿卡用。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/arbitration.py` | `updateReviewArbitration`；項目缺、重複或不認得是 `422` |
+| Service | `service/arbitration.py`、`service/ruling_writer.py`、`service/unit_rulings.py` | 送出仲裁；拿著鎖寫票、定稿與歷程；一個單位的爭議項與裁定的結果 |
+| 純函式 | `dispute_items.py`、`final_answer.py` | 見上 |
+| Repository | `repository/arbitration_rules.py`、`repository/rulings.py` | 誰能裁；票與最後的答案 |
+| Models | `models/rulings.py` | `AnnotationArbitrationVote`、`AnnotationFinalAnswer` |
+
+```mermaid
+classDiagram
+  direction LR
+  class ArbitrationService {
+    <<service>>
+  }
+  class ClosingActionRunner {
+    <<service>>
+  }
+  class RulingWriter {
+    <<service>>
+  }
+  class UnitRulingReader {
+    <<service>>
+  }
+  class RulingRepository {
+    <<repository>>
+  }
+  class arbitration_rules {
+    <<repository 模組層函式>>
+  }
+  class dispute_items {
+    <<純函式>>
+  }
+  class final_answer {
+    <<純函式>>
+  }
+  ArbitrationService --> ClosingActionRunner
+  ArbitrationService --> UnitRulingReader
+  ArbitrationService --> RulingWriter
+  ArbitrationService ..> arbitration_rules
+  UnitRulingReader --> RulingRepository
+  UnitRulingReader ..> dispute_items
+  RulingWriter --> RulingRepository
+  RulingWriter ..> final_answer
+```
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as ArbitrationService
+  participant R as ClosingActionRunner
+  participant W as RulingWriter
+  participant DB
+  C->>S: 每一項的選擇、理由、審核的記號
+  S->>DB: 只讀：每一種拒絕
+  alt 不能送出
+    S-->>C: 拒絕，沒有拿任何鎖
+  end
+  S->>R: run
+  R->>DB: 鎖住任務；重送、已經有人裁定、審核改過
+  R->>DB: 成員資格、名額、單位；再問一次
+  R->>W: write
+  W->>DB: 票、單位、最後的答案、歷程
+  opt 試標的最後一件事
+    R->>DB: 結束回合
+  end
+  R->>DB: COMMIT
+  S-->>C: 狀態與下一個可處理的單位
+```
+
 ### 標記歷程
 
 `annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有自己的端點：存草稿、送出與送出審核已在自己的交易裡呼叫寫入函式，仲裁與例外收尾由各自的功能照同樣的方式接上。經讀取出口取得資料的是兩種標記清單的最後動作，審核員那一種的累計耗時，與已定稿單位的定稿卡。
 
-- **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；五種形狀的例子在 `backend/tests/contracts/answer_value_cases.json`。只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對輸出類型、順序與評分的維度。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，同內容重送時不呼叫；審核員送出之前改過再送，多寫一筆「已送出」。耗時不合理時由呼叫端改記成未知，不擋作答。
+- **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；五種形狀的例子在 `backend/tests/contracts/answer_value_cases.json`。只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對輸出類型、順序與評分的維度。一次送出裡的仲裁定案（規劃）每一種改變過的輸出類型恰好最後一筆改變答案的帶快照，採標記員與兩者皆非不帶。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，同內容重送時不呼叫；審核員送出之前改過再送，多寫一筆「已送出」。耗時不合理時由呼叫端改記成未知，不擋作答。
 - **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event, *, use)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、他自己有沒有還沒送出的同一筆標記、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。名額「已送出」看的是作答紀錄，所以送出之後才被排除的名額，歷程照樣看得到。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；操作紀錄與清單的規則不變。清單（`use="activity"`）和操作紀錄只有兩處不同：標記員只算自己的動作；審核員自己還沒送出同一筆的標記時，歷程是空的，清單仍有動作與時間、沒有累計。定稿卡（`use="settled"`）只在單位已定稿時看得到內容，沒有累計耗時。
 - **讀取**：`service/history_reader.py` 的 `HistoryReader`。`viewer(...)` 自己查有效的成員資格，查不到回 `None`；`timeline(viewer, assignment_id)` 讀一筆資料在同一次執行裡的事件；`activity(viewer, assignment_ids)` 一次讀一頁至多 100 個名額的最後動作、最後活動時間與累計耗時（累計只給這個單位自己的審核員），並把同一筆資料的其他名額算進判斷，用的事實和 `timeline` 一樣。先只讀不含內容的欄位、判完級別，才讀看得到內容的那幾筆的快照與理由，所以看不到的內容不離開資料庫。回傳型別分三層，看不到的欄位在型別上就不存在，不以空值代替；看得到內容的才另有來源識別與只在那一次回應有效、以帳號為準的操作者序號，端點不輸出這兩項。
 - **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，它是 `service/review_facts.py` 的 `RecordedStandings`：`is_settled` 回答單位定稿了沒有，單位歸檢視者，或他的帳號送出過它的審核，一次查完全部名額。仲裁、裁定與例外還沒有來源，一律當成不成立；那些功能只改這個實作，`HistoryReader` 與判斷規則不動。
@@ -5182,6 +5267,7 @@ sequenceDiagram
 | 標記員存草稿、改過再送 | — | 1 自己的，2 自己的其他角色 | 3 | — | — | — |
 | 標記員第一次送出 | — | 1、2 | 3 | 4 | 5 新增自己的，再分派 | — |
 | 審核員送出審核 | 1 | 2 自己的 | 3 | 不拿 | 4 | 5 |
+| 仲裁者送出仲裁（規劃） | 1 | 2 自己的 | 3 | 不拿 | 4 | 5 票、最後的答案 |
 | 審核員存決策草稿 | — | — | — | — | 1，第一句 | 2 |
 | 背景與每日的分派 | — | — | — | 1 | 2 只有沒有人接手的 | — |
 | 停用、移除標記員 | 1 | 2 那一位 | 3 他的全部，依 `id` | — | — | — |
@@ -6976,6 +7062,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-30 | 仲裁（規劃，待實作後依程式校正）：誰能裁只有一處 SQL 條件；票存選擇，最後的答案定稿時算一次並存下，理由是匯出與回饋不必重算；拒絕先於任何鎖（[§04-02 仲裁](#04-02-仲裁)）。表的歸屬補上 `annotation_final_answer` 與漏列的兩張頭像的表 | 爭議中的單位沒有人能裁定；51 張表只列了 49 張 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-29 | 審核員的任務摘要與快速審核已落地並依實作校正：分層與先數名額再數單位的順序和規劃相同；一頁的編號改成一次讀，理由是逐筆讀時一頁最多 100 句（[§04-01 審核員的任務摘要與快速審核](#04-01-審核員的任務摘要與快速審核)） | 規劃列的「規劃中」；單位的個數含被排除的 | [#1479](https://github.com/label-suite/label-suite/issues/1479) |
 | 2026-12-29 | 審核員的任務摘要與快速審核（規劃，待實作後依程式校正）：審核員自己的三個端點；單位的個數、完成的判斷與「可處理」都用既有的那一份，理由是清單、工作區與儀表板要說同一個數（[§04-01 審核員的任務摘要與快速審核](#04-01-審核員的任務摘要與快速審核)） | 審核員的任務資訊卡沒有數字 | [#1479](https://github.com/label-suite/label-suite/issues/1479) |
 | 2026-12-29 | 送出審核與定稿已落地並依實作校正：一條路、先拒絕才上鎖與上鎖的順序和規劃相同；補上選「無法裁決」時不檢查答案、沒做完的代碼另成一個檔案，理由是標記員的讀取不能碰到審核（[§04-02 送出審核與定稿](#04-02-送出審核與定稿)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；審核單位的次數與定稿時間沒有人寫 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |

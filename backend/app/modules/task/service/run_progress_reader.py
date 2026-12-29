@@ -2,8 +2,8 @@
 
 The overview, the completion check and completing the task all count through
 ``RunProgressReader``. What the reviews have left open comes from ``REVIEW_PROGRESS``, the way
-member management reads ``TASK_WORKLOAD``: it is ``RecordedReviews`` over the review units, and
-whoever changes where the numbers come from (#1350) replaces that one object alone.
+member management reads ``TASK_WORKLOAD``: it is ``RecordedReviews`` over the review units and the
+rulings, and whoever changes where the numbers come from replaces that one object alone.
 """
 
 import uuid

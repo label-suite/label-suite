@@ -224,6 +224,20 @@ updatedAt: '2026-12-28'
 - 先後：自己還沒送出、不歸他、輸出類型缺少或重複（`422`）、答案改過、別的視窗送過、已定稿、內容有問題。全部的拒絕先於任何鎖，鎖住之後再查一次。
 - 內容和最近一次送出的相同時不是錯誤，是原本的 `200`，已定稿之後也一樣。
 
+### task 的仲裁
+
+（規劃，待實作後依程式校正）都由 `updateReviewArbitration` 回，拒絕時什麼都沒有寫入。先後是 `REVIEW_OWN_ITEM_PENDING`、`ARBITRATION_NOT_ALLOWED`、`ARBITRATION_ALREADY_RULED`、`ARBITRATION_REVIEW_CHANGED`、`422`、`ARBITRATION_INVALID`，都在拿鎖之前判斷，鎖住之後再查一次。
+
+| 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 |
+| :--- | :--- | :--- | :--- |
+| `ARBITRATION_NOT_ALLOWED` | 409 | `task.arbitration_not_allowed` | `service/arbitration.py`：沒有這個單位的仲裁資格；不說是哪一種 |
+| `ARBITRATION_ALREADY_RULED` | 409 | `task.arbitration_already_ruled` | `service/arbitration.py`：已經有人裁定，或自己在別的視窗裁定過不同的內容；那一次讓回合結束也是這個碼 |
+| `ARBITRATION_REVIEW_CHANGED` | 409 | `task.arbitration_review_changed` | `service/arbitration.py`：審核員改過審核，含單位因此定稿、回合因此結束 |
+| `ARBITRATION_INVALID` | 400 | `task.arbitration_invalid` | `service/arbitration.py`：還沒裁定（`ruling_required`）、選的範圍互相重疊（`overlap`）、標籤太多（`too_many`）；`errors` 一次列出全部，位置只有第幾項，沒有鍵 |
+| `ARBITRATION_CONFLICT` | 409 | `task.arbitration_conflict` | `service/closing_actions.py`：那一次執行不再進行，或資料庫放棄了同時的寫入 |
+
+- 另外回 `REVIEW_OWN_ITEM_PENDING`，與內容超過 5 MiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）；也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`（項目不是恰好那幾項、理由超過 500 字）。
+
 ### 換資料集
 
 沒有新的錯誤碼：`updateTaskDataset`、`createTaskDatasetImpact`、`getTaskDataset` 與 `getTaskLabelPreview` 只回既有的碼。
@@ -283,6 +297,7 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-30 | 仲裁（規劃，待實作後依程式校正）：五個新的碼；已經有人裁定與審核改過各有自己的碼，理由是畫面要做的事不同（[§task 的仲裁](#task-的仲裁)） | 無 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-29 | 送出審核已落地並依實作校正：三個碼、HTTP 狀態與訊息鍵和規劃相同；補上拒絕的先後與每一個在哪裡產生（[§task 的送出審核](#task-的送出審核)） | 規劃列的「規劃中」 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-29 | 審核員清單的補讀已落地並依實作校正：`REVIEW_OWN_ITEM_PENDING` 的碼、HTTP 狀態、訊息鍵與先後和規劃相同，沒有新的碼（[§task 的審核工作區](#task-的審核工作區)） | 規劃列的「規劃中」 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-28 | 送出審核（規劃，待實作後依程式校正）：三個新的碼；沒做完是 `400`，看著舊答案與別的視窗送過是 `409`（[§task 的送出審核](#task-的送出審核)） | 無 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
