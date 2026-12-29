@@ -267,7 +267,8 @@ async def add_floor(
     held = [team[n % len(team)] for count in (len(pending), slots) for n in range(count)]
     members = [annotator.member for annotator in held]
     if kind == "dry_run":
-        run = await add_trial_round(db, ready.id, holders=members)
+        count = max(len(members), 1)
+        run = await add_trial_round(db, ready.id, holders=members, item_count=count)
     else:
         trial = await add_trial_round(db, ready.id, ended=True, iaa_status="done")
         run = await add_official_run(db, ready.id, holders=members, round_id=trial.round_id)

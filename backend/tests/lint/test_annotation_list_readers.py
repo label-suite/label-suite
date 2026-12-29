@@ -94,6 +94,7 @@ REVIEW = frozenset(
         "repository/review_viewers.py",
         "repository/reviewer_search.py",
         "repository/reviewer_share.py",
+        "repository/unsubmitted_items.py",
         "review_branch.py",
         "review_entities.py",
         "review_outcome.py",

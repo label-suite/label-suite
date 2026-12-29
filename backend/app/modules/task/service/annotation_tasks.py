@@ -48,6 +48,7 @@ __all__ = [
     "get_annotation_task_service",
     "output_types_of",
     "shown_round",
+    "stage_now",
 ]
 
 STATE_OF: Mapping[AnnotationItemStatus, SlotState] = {
@@ -125,7 +126,7 @@ def _share(row: AnnotationTaskRow, run_type: RunType) -> ShareKey | None:
     return ShareKey(row.membership_id, run_id)
 
 
-def _stage_now(row: AnnotationTaskRow) -> RunType:
+def stage_now(row: AnnotationTaskRow) -> RunType:
     """Return the stage the task is in; a task that is a draft again goes on with a dry run."""
     return stage_of(as_task_status(row.status)) or "dry_run"
 
@@ -187,7 +188,7 @@ class AnnotationTaskService:
         now = self._clock()
         async with read_snapshot(self._db):
             page = await self._tasks.page(principal.user_id, roles, limit, offset)
-            shares = [_share(row, _stage_now(row)) for row in page.rows]
+            shares = [_share(row, stage_now(row)) for row in page.rows]
             work = await self._work.read([each for each in shares if each is not None], now=now)
         return PaginatedResponse[AnnotationTaskOptionData](
             items=[
@@ -195,7 +196,7 @@ class AnnotationTaskService:
                     task_id=row.task_id,
                     task_name=row.name,
                     acting_role=cast(ActingRole, row.role),
-                    run_type=_stage_now(row),
+                    run_type=stage_now(row),
                     output_types=output_types_of(row, self._catalog, locale),
                     work_stats=None if share is None else _stats(work[share].stats),
                 )
