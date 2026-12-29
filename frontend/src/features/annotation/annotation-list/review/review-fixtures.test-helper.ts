@@ -14,6 +14,7 @@ import type {
   ReviewListResultData,
   ReviewListStatisticsData,
   ReviewListUnitData,
+  ReviewQuickEntryDataResponse,
   ReviewSummaryAgreementData,
   ReviewSummaryData,
   ReviewSummaryDataResponse,
@@ -45,6 +46,9 @@ export const SUMMARY_URL = `${BASE}/review-summary`;
 
 /** GET of the items nobody has submitted yet. */
 export const UNSUBMITTED_URL = `${BASE}/unsubmitted-items`;
+
+/** GET of the unit 「快速審核」 opens. */
+export const NEXT_UNIT_URL = `${BASE}/next-review-unit`;
 
 /** The task as a reviewer sees it: no numbers and nothing to go on with. */
 export const REVIEWER_TASK = taskData({
@@ -210,6 +214,27 @@ export function unsubmittedPage(request: Request, total: number, runId = RUN_ID)
 /** Answers GET of the items nobody has submitted yet with `answer(request, n, params)`. */
 export function unsubmittedHandler(answer: Answer): Counting {
   return counting(UNSUBMITTED_URL, answer);
+}
+
+/** The reviewer's own membership of the task. */
+export const REVIEWER_ID = "7c9b1f0e-4a52-4d3b-9f61-2e8d5a7c0b14";
+
+/** A success envelope for 「快速審核」: the unit of item `n`, or none. */
+export function nextUnitBody(n: number | null, hasBlocked = false): ReviewQuickEntryDataResponse {
+  const next =
+    n === null
+      ? null
+      : { unitId: `unit-${String(n)}`, datasetItemId: itemId(n), annotatorId: "a-7" };
+  const count = next === null ? 0 : 1;
+  return {
+    ...ENVELOPE,
+    data: { reviewerId: REVIEWER_ID, actionable: { count, hasBlocked, next } },
+  };
+}
+
+/** Answers GET of the unit 「快速審核」 opens with `answer(request, n, params)`. */
+export function nextUnitHandler(answer: Answer): Counting {
+  return counting(NEXT_UNIT_URL, answer);
 }
 
 /** A success envelope for one page; `unitCount` is the total when left out. */

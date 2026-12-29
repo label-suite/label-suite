@@ -4,6 +4,7 @@
  * status badge and the quick entry, for an annotator and for a reviewer. The
  * numbers are the backend's and are only written out.
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigationType } from "react-router";
@@ -36,15 +37,17 @@ function renderCard(
   const address = readTaskAddress(search);
   if (address === null) throw new Error("the fixture names a task");
   return render(
-    <MemoryRouter initialEntries={[`/annotation/annotation-list?${search.toString()}`]}>
-      <TaskInfoCard
-        task={task}
-        address={address}
-        review={summary && { summary, unsubmitted: { kind: "reading" } }}
-        notify={() => undefined}
-      />
-      <Where />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[`/annotation/annotation-list?${search.toString()}`]}>
+        <TaskInfoCard
+          task={task}
+          address={address}
+          review={summary && { summary, unsubmitted: { kind: "reading" } }}
+          notify={() => undefined}
+        />
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -308,17 +311,6 @@ describe("審核員的卡", () => {
     const button = screen.getByRole("button", { name: "快速審核" });
     expect(button).not.toHaveAttribute("aria-disabled");
     expect(screen.queryByRole("link", { name: "快速審核" })).toBeNull();
-  });
-
-  it("pressing it adds the notice to the address by replacing, and focus stays on the button", async () => {
-    renderCard(taskData({ ...reviewer }), "&page=1");
-    const user = userEvent.setup();
-    const button = screen.getByRole("button", { name: "快速審核" });
-
-    await user.click(button);
-
-    expect(screen.getByTestId("where")).toHaveTextContent(/^REPLACE .*notice=no_actionable_review/);
-    expect(button).toHaveFocus();
   });
 
   it("names the card's region 任務資訊 and the task's name as its heading", () => {

@@ -1,6 +1,6 @@
 import { useCallback, useId, useRef, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 
 import type { AnnotationTaskData } from "@/api/generated/label-suite.schemas";
 import { OutputTypeTags } from "@/components/output-type-tags";
@@ -11,11 +11,10 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
-import { useRequestListFocus, useRestoreListFocus } from "@/lib/list-focus";
+import { useRestoreListFocus } from "@/lib/list-focus";
 import { coverageText, groupedCount, reviewSummaryText } from "@/lib/review-summary";
 
 import type { NotifyWorkspace } from "../annotation-workspace/workspace-notice";
-import { useFocusDestinations } from "./focus-destination";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import {
   isInfoCardTarget,
@@ -23,72 +22,55 @@ import {
   RETRY_TITLE_TARGET,
   TITLE_TARGET,
 } from "./pagination-focus";
+import { useQuickReview } from "./review/use-quick-review";
 import { UnsubmittedNote } from "./review/unsubmitted-note";
 import type { ReviewProgress } from "./review/use-review-progress";
 import { TASK_ACTION_WIDTH, TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { countText, joinSummary, workStatsText } from "./work-summary";
 
-/** What the quick entry needs. */
-interface QuickEntryProps {
+/** Props of {@link TaskInfoCard}. */
+export interface TaskInfoCardProps {
   /** The task as the acting role sees it in the stage. */
   task: AnnotationTaskData;
-  /** What the address says; the link into the workspace carries its view. */
+  /** What the address says; the links into the workspace carry its view. */
   address: TaskAddress;
-}
-
-/** Props of {@link TaskInfoCard}. */
-export interface TaskInfoCardProps extends QuickEntryProps {
   /** The reviews of the whole task; null for an annotator. */
   review: ReviewProgress | null;
   /** Shows a notice. */
   notify: NotifyWorkspace;
 }
 
-/** Adds `notice` to the address by replacing, so it is not a history entry of its own. */
-function useQuickReview(): () => void {
-  const [, setSearch] = useSearchParams();
-  return () => {
-    setSearch(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        next.set("notice", "no_actionable_review");
-        return next;
-      },
-      { replace: true },
-    );
-  };
+/** Props of {@link QuickEntry}. */
+interface QuickEntryProps extends Omit<TaskInfoCardProps, "review"> {
+  /** 「快速審核」, for the focus. */
+  quickRef: RefObject<HTMLButtonElement | null>;
+}
+
+/** 「快速審核」: always there to press, and busy while the next unit is looked for. */
+function QuickReviewButton({ address, notify, quickRef }: Omit<QuickEntryProps, "task">) {
+  const { t } = useTranslation("annotationList");
+  const { isBusy, press } = useQuickReview({ address, notify, button: quickRef });
+  return (
+    <Button
+      ref={quickRef}
+      type="button"
+      variant="cta"
+      size="md"
+      className={TASK_ACTION_WIDTH}
+      loading={isBusy}
+      onClick={press}
+    >
+      {t("quick.review")}
+    </Button>
+  );
 }
 
 /** The quick entry: a link with a target, a disabled button without, 「快速審核」 for a reviewer. */
-function QuickEntry({
-  task,
-  address,
-  quickRef,
-}: QuickEntryProps & { quickRef: RefObject<HTMLButtonElement | null> }) {
+function QuickEntry({ task, ...rest }: QuickEntryProps) {
   const { t } = useTranslation("annotationList");
   const reason = useId();
-  const quickReview = useQuickReview();
-  const request = useRequestListFocus(LIST_FOCUS_KEY);
-  const where = useFocusDestinations();
 
-  if (task.actingRole === "reviewer") {
-    return (
-      <Button
-        ref={quickRef}
-        type="button"
-        variant="cta"
-        size="md"
-        className={TASK_ACTION_WIDTH}
-        onClick={() => {
-          // Once the page shows the address this leads to, the focus comes back to this button.
-          request(QUICK_REVIEW_TARGET, { to: where.withNotice() });
-          quickReview();
-        }}
-      >
-        {t("quick.review")}
-      </Button>
-    );
-  }
+  if (task.actingRole === "reviewer") return <QuickReviewButton {...rest} />;
   if (task.resumeDatasetItemId === null) {
     return (
       <>
@@ -112,7 +94,7 @@ function QuickEntry({
   return (
     <Button asChild variant="cta" size="md" className={TASK_ACTION_WIDTH}>
       <Link
-        to={workspaceHref(address, task.resumeDatasetItemId)}
+        to={workspaceHref(rest.address, task.resumeDatasetItemId)}
         data-testid="list-quick-continue-btn"
       >
         {t("quick.continue")}
@@ -244,7 +226,7 @@ export function TaskInfoCard({ task, address, review, notify }: TaskInfoCardProp
               </Badge>
             </div>
           }
-          action={<QuickEntry task={task} address={address} quickRef={quick} />}
+          action={<QuickEntry task={task} address={address} notify={notify} quickRef={quick} />}
           note={
             review === null || unsubmittedCount === 0 ? null : (
               <UnsubmittedNote
