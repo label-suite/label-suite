@@ -263,10 +263,13 @@
       "notSaved": "Your last decision wasn't saved and will be lost if you reload.",
       "newer": "This unit has newer decisions from another tab, so nothing was saved this time. Please reload."
     },
-    "action": {
-      "region": "State of the review decisions",
-      "draft": "Your decisions are saved as a draft. You can't submit the review yet.",
-      "closed": "You can't submit the review yet."
+    "submit": {
+      "region": "Submit review",
+      "button": "Submit review",
+      "undecided": "No decision selected yet",
+      "disputed": "Submitting sends this item to the dispute pool for arbitration",
+      "finalized": "Submitting finalizes this item as the final answer",
+      "finalizedDryRun": "Submitting finalizes this item as the final answer (a dry run produces no final answer — it only counts toward agreement statistics)"
     },
     "unsaved": {
       "title": "Discard unsaved review changes?",

@@ -44,3 +44,24 @@ it("without a way to press there is no button, only its own sentence and the lin
   expect(screen.getByRole("status")).toHaveTextContent("沒有存下來");
   expect(screen.getByTestId("ws-action-words")).toHaveTextContent("目前不能送出");
 });
+
+it("a consequence stands left of the button, which has words of its own and is described by it", async () => {
+  const onPress = vi.fn();
+  render(
+    <ActionRow
+      state={null}
+      writing={null}
+      note="沒有存下來"
+      consequence="送出後即定稿"
+      submit={{ words: "送出審核", testId: "ws-review-submit-btn" }}
+      onPress={onPress}
+    />,
+  );
+
+  const button = screen.getByRole("button", { name: "送出審核" });
+  expect(button).toBe(screen.getByTestId("ws-review-submit-btn"));
+  expect(button).toHaveAccessibleDescription("送出後即定稿 沒有存下來");
+  expect(button.previousElementSibling).toHaveTextContent("送出後即定稿");
+  await userEvent.click(button);
+  expect(onPress).toHaveBeenCalledExactlyOnceWith("submission");
+});

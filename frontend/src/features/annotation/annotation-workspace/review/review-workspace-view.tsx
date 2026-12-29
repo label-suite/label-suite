@@ -189,7 +189,14 @@ function ReviewColumns(props: ReviewColumnsProps) {
               onReasonDone={onReasonDone}
               titleRef={questionTitle}
             />
-            {shown.unit.kind === "ready" ? <ReviewActions reviewKey={shown.unit.key} /> : null}
+            {shown.unit.kind === "ready" ? (
+              <ReviewActions
+                reviewKey={shown.unit.key}
+                runType={shown.runType}
+                submitRef={buttons.submit}
+                onSubmit={() => undefined}
+              />
+            ) : null}
           </div>
           <GuidelineColumn className={GUIDE_PLACE} open={guideOpen} guide={guide} />
         </div>
@@ -221,9 +228,10 @@ export function ReviewWorkspaceView(props: ReviewWorkspaceViewProps) {
   const question = useRef<HTMLHeadingElement>(null);
   const previous = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  // A reviewer has neither button, so their keys only keep the browser from its own action.
+  const submit = useRef<HTMLButtonElement>(null);
+  // A reviewer has no draft to save, so its key only keeps the browser from its own action.
   const none = useRef<HTMLButtonElement>(null);
-  const buttons = { previous, next, save: none, submit: none };
+  const buttons = { previous, next, save: none, submit };
   const { root: crumb, trail, place, heading } = useReviewWords(screen, model.task);
   const attention = attentionOf(screen);
   const words = useArrival(attention, place);

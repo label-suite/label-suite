@@ -146,6 +146,7 @@
         "frontend/src/features/annotation/annotation-workspace/answering/read-prefill.ts",
         "frontend/src/features/annotation/annotation-workspace/answering/undrawn-marks.ts",
         "frontend/src/features/annotation/annotation-workspace/review/draft-saver.ts",
+        "frontend/src/features/annotation/annotation-workspace/review/review-check.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-decisions.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-snapshot.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-reads.ts",
