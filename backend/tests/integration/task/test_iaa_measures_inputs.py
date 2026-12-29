@@ -10,12 +10,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import Engine, event, update
+from sqlalchemy import Engine, event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery, worker_session
 from app.modules.dataset.models import DatasetItem
-from app.modules.task.models import TaskAnnotationAssignment, TaskMembership
+from app.modules.task.answer_diff import compare
+from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment, TaskMembership
+from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from tests.conftest import make_test_database_settings
 from tests.support.history import Person, add_event, add_person
 from tests.support.iaa import RoundState, round_state, worker_app
@@ -154,15 +156,41 @@ async def test_excluded_work(worker: LabelSuiteCelery, account_db: AsyncSession)
 
 
 async def test_degraded(worker: LabelSuiteCelery, account_db: AsyncSession) -> None:
-    """Scenario: 降級者的答案照常納入計算: no boundary is moved for anybody."""
-    item = {
-        "a": Sent({ENTITY: spans((0, 4, "PER"))}),
-        "b": Sent({ENTITY: spans((0, 5, "PER"))}),
-    }
+    """[04-02-S101] 降級者的答案照常納入計算: in the agreement and in the comparison.
 
-    entry = await _entry(worker, account_db, [item, item], outputs=(ENTITY,))
+    Without word boundaries to snap to, "a" ended inside the word that "b" marked whole. Both
+    count, nothing is moved or marked, and the difference is the place itself.
+    """
+    inside, whole = spans((0, 4, "PER")), spans((0, 5, "PER"))
+    item = {"a": Sent({ENTITY: inside}), "b": Sent({ENTITY: whole})}
+    made = await add_answered_round(account_db, [item, item], outputs=(ENTITY,))
 
-    assert (entry["value"], entry["annotator_count"]) == (0.0, 2)
+    entry = only(await computed(worker, account_db, made))
+
+    assert (entry["value"], entry["annotator_count"], entry["item_count"]) == (0.0, 2, 2)
+    stored = {}
+    for name, sent in (("a", inside), ("b", whole)):
+        payload = await account_db.scalar(
+            select(AnnotationRecord.answer_payload)
+            .where(AnnotationRecord.id == made.records[0, name])
+            .execution_options(populate_existing=True)
+        )
+        assert payload is not None
+        [stored[name]] = payload["outputs"]
+        assert stored[name] == {
+            "kind": ENTITY,
+            "value": sent,
+            "bypassed": False,
+            "bypass_reason": "",
+        }
+    form = OUTPUT_TYPE_CATALOG.answer_format(ENTITY)
+    assert compare(stored["a"], stored["a"], form).same
+    assert [
+        (each.before, each.after) for each in compare(stored["a"], stored["b"], form).items
+    ] == [
+        (inside["spans"][0], None),
+        (None, whole["spans"][0]),
+    ]
 
 
 async def test_an_item_of_the_exception_pool_counts(

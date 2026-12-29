@@ -258,7 +258,7 @@ def test_a_score_counts_in_the_mark_and_not_how_it_is_written() -> None:
 
 @pytest.mark.parametrize("label", ["B-ORG", "company"])
 def test_a_boundary_inside_a_word_is_compared_like_any_other(label: str) -> None:
-    """[04-02-S101] 降級者的答案照常納入計算: the place is taken as it is stored.
+    """Scenario: 降級者的答案照常納入計算: the place is taken as it is stored.
 
     Without word boundaries to snap to, a span can end inside a word. Left alone it is no
     difference; moved to the end of the word it is the old one taken away and the new one added.

@@ -3401,8 +3401,8 @@
     },
     {
       "id": "04-02-S101",
-      "owner": "unit",
-      "note": "unit owns it: test_answer_diff.py compares the answer as it is stored, without marking or moving it (#1229). The other half, that the agreement takes such an answer as it is, is proven by test_degraded in test_iaa_measures_inputs.py (#1419), which does not carry the ID; sequence-control.test.tsx shows that the answer itself is stored where it was released (#778)."
+      "owner": "integration",
+      "note": "integration owns it: test_degraded in test_iaa_measures_inputs.py takes an answer that ends inside a word through the agreement and through the comparison, stored as it was sent (#1419, #1229); sequence-control.test.tsx shows that the answer itself is stored where it was released (#778)."
     },
     {
       "id": "04-02-S113",

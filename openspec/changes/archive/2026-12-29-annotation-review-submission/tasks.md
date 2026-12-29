@@ -102,7 +102,7 @@
 
 | 在哪裡驗 | task | 檔案                                                        | 編號                                      | 條數 |
 | :------- | :--- | :---------------------------------------------------------- | :---------------------------------------- | ---: |
-| 後端     | 3.1  | `BT/unit/task/test_answer_diff.py`                          | S101＊                                    |    1 |
+| 後端     | 3.1  | `IT/test_iaa_measures_inputs.py`                            | S101＊                                    |    1 |
 | 後端     | 4.1  | `IT/test_review_submission.py`                              | S177、S212、S216△、S221                   |    4 |
 | 後端     | 4.1  | `IT/test_review_submission_access.py`                       | 06-02-S45                                 |    1 |
 | 後端     | 3.3  | `IT/test_review_actionable.py`                              | S185                                      |    1 |
