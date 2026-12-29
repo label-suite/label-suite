@@ -2,7 +2,9 @@
 
 change `annotation-arbitration`（issue #1350）的系統設計。需求見 `system-analysis.md`，端點見 `api-contract.md`。以 main `8897edc1f` 與 #1229 的分支（`e44652db7`）對過；#1479 的規劃在它之前上線。
 
-`T` 是 `backend/app/modules/task/`。標「乙」的屬於最終例外池；要切成兩張時，那些移到後一張。
+`T` 是 `backend/app/modules/task/`。
+
+**範圍**（2026-12-29，`clarification.md` Q2）：本單只做仲裁（甲）。標「乙」的是最終例外池，**留在這裡給 [#1517](https://github.com/label-suite/label-suite/issues/1517) 帶走**，本單不做；`specs/`、`design.md`、`tasks.md` 只寫甲。
 
 ## 決定
 
@@ -179,7 +181,7 @@ classDiagram
 
 - 每一項一筆 `adjudicated`，來源指向它的票；起算時間與耗時只在第一筆
 - **順序**：先是採用的，依項目的順序；**兩者皆非最後**。同一次送出的時間相同，最後寫的就是最後一件事，和 #1229 `d89df052e` 的道理相同
-- 快照只放在這一次裡每一種輸出類型的最後一筆；其他的從票看得出是哪一項、選了哪一邊（待決 T1）
+- 快照：每一種輸出類型只有這一次裡**最後一筆改變答案的**才帶，內容是這一次之後的完整作答。採標記員與兩者皆非不改變答案，不帶；從票看得出是哪一項、選了哪一邊
 - 定稿時一起不列入的關係不另立事件；讀的人從最後的答案取（§操作紀錄裡的每一筆事件 第 10 條）
 
 ### 四、同時發生
@@ -361,7 +363,7 @@ sequenceDiagram
 | `annotation_exception_resolution`（乙） | 新建：`id`、`task_id`、`run_id`、`assignment_id`、`vote_id`、`batch_no`、`action`、`reason`、`custom_answer`、`resolved_by_membership_id`、`resolved_at`。唯一 `(assignment_id, batch_no, vote_id)`。`custom_answer` 只在自訂答案有值。只新增，觸發器同上                                                                                  |
 | `annotation_final_answer`               | 新建：`assignment_id`（PK，指向單位）、`payload`、`settled_at`。只新增                                                                                                                                                                                                                                                                     |
 | `annotation_review_unit`                | 加 `ruled_at`、`ruled_by_membership_id`（複合 FK 到成員資格）；CHECK 兩個同時有值，而且有值時審核過                                                                                                                                                                                                                                        |
-| `annotation_history_event`              | CHECK `snapshot_for_answer_changes` 拿掉 `adjudicated`（待決 T1）                                                                                                                                                                                                                                                                          |
+| `annotation_history_event`              | CHECK `snapshot_for_answer_changes` 拿掉 `adjudicated`；`record_history` 改成檢查同一次裡每一種改變過的輸出類型恰有一份                                                                                                                                                                                                                    |
 
 - 外鍵指向單位，不指向名額（#1327）
 - 一個 migration 接在 #1229 的 `9c1e5b7a3d42` 之後，不補舊資料：沒有任何裁定過的單位
@@ -396,7 +398,14 @@ sequenceDiagram
 
 ## 待決
 
-| #   | 問題                                                                                                                                                                    | 建議                                                                                                                                                                                                  | 影響                                                              |
-| :-- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- |
-| T1  | 每一項的歷程事件都存整份答案嗎？現在資料庫的 CHECK 要求 `adjudicated` 一定有快照。一個單位有 N 項、答案有 N 筆時就是 N 平方：五百項、每份 40 KB 是 20 MB，五千項約 2 GB | **每一次送出、每一種輸出類型只在最後一筆存**；放寬 CHECK。每一項的結果從票看得出來。代價是 SQLite 要重建歷程表；04-02 §操作紀錄裡的每一筆事件 第 9 條「快照裡那一項維持裁定前的樣子」改成「沒有快照」 | migration、`record_history` 的檢查、#1351 怎麼顯示                |
-| T2  | 切成兩張嗎                                                                                                                                                              | **切**，在最終例外池（`system-analysis.md` §要不要切成兩張）                                                                                                                                          | 派工；`annotation_exception_resolution` 與三個 service 移到後一張 |
+沒有。兩題由主 session 2026-12-29 裁定（`clarification.md` Q1、Q2）：快照一次送出、每一種輸出類型只存一份；切成兩張，本單是甲。
+
+## 甲、乙各留什麼
+
+| 東西                                 | 甲（本單）                                         | 乙（#1517）                                         |
+| :----------------------------------- | :------------------------------------------------- | :-------------------------------------------------- |
+| 表                                   | 票、最後的答案、單位兩欄、歷程的 CHECK             | `annotation_exception_resolution`，另一個 migration |
+| `final_answer.py`、`final-answer.ts` | 採 A、採 B、合不合得起來、關係跟著實體             | 加排除與自訂答案兩種結果                            |
+| 待處置的項數                         | 選了兩者皆非的票數。甲的裁定一成立就會有，不能寫 0 | 扣掉已經收尾的                                      |
+| `ruling`、`finalCard`、`route`       | 仲裁的值                                           | 例外的值                                            |
+| 歷程的可見範圍                       | `arbitrates`、`arbitrated`                         | `rules`                                             |
