@@ -268,15 +268,18 @@ test("第二步: five steps in a row, the files side by side on a desktop and st
   await expect(items).toHaveCount(5);
   for (const viewport of [DESKTOP, TABLET, PHONE]) {
     await page.setViewportSize(viewport);
-    const tops = new Set<number>();
-    for (const item of await items.all()) tops.add(Math.round((await boxOf(item)).y));
-    expect(tops.size).toBe(1);
-    await expectNoSideScroll(page);
-    const [a, b] = [await boxOf(first), await boxOf(second)];
-    if (viewport === PHONE) {
-      expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
-      expect(a.width).toBeCloseTo(b.width, 0);
-    } else expect(b.y).toBeCloseTo(a.y, 0);
+    // A new window width moves the page a moment later, maybe between two measurements.
+    await expect(async () => {
+      const tops = new Set<number>();
+      for (const item of await items.all()) tops.add(Math.round((await boxOf(item)).y));
+      expect(tops.size).toBe(1);
+      await expectNoSideScroll(page);
+      const [a, b] = [await boxOf(first), await boxOf(second)];
+      if (viewport === PHONE) {
+        expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+        expect(a.width).toBeCloseTo(b.width, 0);
+      } else expect(b.y).toBeCloseTo(a.y, 0);
+    }).toPass({ timeout: 5_000 });
   }
   await expect(first).toHaveCSS("border-top-color", await token(page, "--color-primary"));
   await expect(action(page, "下一步")).toBeDisabled();
