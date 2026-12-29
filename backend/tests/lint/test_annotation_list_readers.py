@@ -90,24 +90,31 @@ REVIEW = frozenset(
         "repository/review_drafts.py",
         "repository/review_guidelines.py",
         "repository/review_list_answers.py",
+        "repository/review_revisions.py",
         "repository/review_viewers.py",
         "repository/reviewer_search.py",
         "repository/reviewer_share.py",
         "review_branch.py",
         "review_entities.py",
+        "review_outcome.py",
         "router/review_list.py",
         "router/review_workspace.py",
         "schemas/review_list.py",
+        "schemas/review_submission.py",
         "schemas/review_workspace.py",
         "service/review_drafts.py",
+        "service/review_events.py",
         "service/review_guideline.py",
         "service/review_list.py",
         "service/review_list_answers.py",
         "service/review_list_search.py",
+        "service/review_problems.py",
+        "service/review_submission.py",
         "service/review_unit_reader.py",
         "service/review_viewer.py",
         "service/review_workspace.py",
         "service/reviewed_answer.py",
+        "service/sent_review.py",
     }
 )
 """A reviewer's side of both pages, which has files of its own so that nothing here uses it."""
@@ -234,6 +241,17 @@ def test_the_lock_of_an_answer_gets_two_facts_and_no_more(path: str, line: str) 
     files[path] += "".join(f"\n{line.format(name=name)}\n" for name in names)
 
     assert {f"{path}: the review ({name})" for name in names} <= set(all_problems(files))
+
+
+def test_what_a_reviewer_sent_is_found_two_files_away() -> None:
+    """Scenario: 讀送出過的審核內容只有兩處, a read of an annotator through a neutral name."""
+    files = program()
+    files["service/annotation_items.py"] += "\nfrom app.modules.task.service.handy import x\n"
+    files["service/handy.py"] = (
+        "from app.modules.task.repository.review_revisions import ReviewRevisionRepository\n"
+    )
+
+    assert "repository/review_revisions.py: the review" in all_problems(files)
 
 
 def test_nothing_else_asks_whether_an_answer_was_reviewed() -> None:

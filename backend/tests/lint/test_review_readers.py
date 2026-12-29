@@ -39,6 +39,8 @@ COLUMN, ONE_UNIT, SAVE, SEND = (
     "service/review_drafts.py",
     "service/review_submission.py",
 )
+FRAME = "service/review_viewer.py"
+"""Who the caller is, which the frame is made of."""
 ANSWER_DOOR = "service/reviewed_answer.py"
 """The one file that may read an answer, and only one that was submitted."""
 DOORS: Mapping[str, frozenset[str]] = {
@@ -177,6 +179,23 @@ def test_every_way_around_is_named(path: str, line: str, found: str) -> None:
     files[path] += f"\n{line}\n"
 
     assert all_problems(files) == [found]
+
+
+@pytest.mark.parametrize("path", [COLUMN, FRAME, SAVE], ids=["the column", "the frame", "saving"])
+@pytest.mark.parametrize("behind", [False, True], ids=["itself", "through a neutral file"])
+def test_what_was_sent_is_read_in_two_places(path: str, behind: bool) -> None:
+    """Scenario: 讀送出過的審核內容只有兩處. That of an annotator's read is in
+    ``test_annotation_list_readers.py``."""
+    line = "from app.modules.task.repository.review_revisions import ReviewRevisionRepository\n"
+    files, reads = program(), "service/handy.py" if behind else path
+    if behind:
+        files[path] += "\nfrom app.modules.task.service.handy import last\n"
+    files[reads] = f"{files.get(reads, '')}\n{line}"
+
+    assert set(all_problems(files)) == {
+        f"{reads}: ReviewRevisionRepository",
+        f"{reads}: review_revisions",
+    }
 
 
 def test_protected_data_read_by_a_neutral_helper_is_found() -> None:
