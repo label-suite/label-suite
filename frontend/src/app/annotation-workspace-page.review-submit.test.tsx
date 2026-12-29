@@ -487,6 +487,9 @@ describe("送出之後", () => {
     // Shown at once, before anything of the frame or the column was read again.
     expect(progress()).toContain("我已送出審核 1 / 6 個審核單位");
     expect(units().getAllByText("已定稿")).toHaveLength(1);
+    const final = within(screen.getByTestId("ws-review-finalized-card"));
+    expect(final.getByRole("heading", { name: "審核已定稿" })).toHaveFocus();
+    expect(final.getByText("本任務你還有 5 個可處理的審核單位。")).toBeVisible();
     expect(currentUrl()).toBe(url);
     expect(crumb()).toBe("審核單位 s-1 · 標記員1");
     expect(screen.queryByTestId("ws-review-card")).toBeNull();

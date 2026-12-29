@@ -216,10 +216,11 @@
       "close": "Close flow and current status",
       "description": "Shows this review unit’s current stage and possible routes.",
       "pending": "This unit is pending review; its next route has not been determined.",
-      "approved": "This unit was finalized directly through “Review approved”.",
+      "direct": "This unit was finalized directly through “Review approved”.",
       "disputed": "This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.",
       "arbitration": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.",
-      "exception": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition."
+      "exception": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.",
+      "revised": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything."
     },
     "track": {
       "label": "Review unit status",
@@ -297,6 +298,24 @@
       "annotator": "For annotators",
       "reviewer": "For reviewers"
     },
-    "shortcuts": "Review"
+    "shortcuts": "Review",
+    "final": {
+      "title": "Review finalized",
+      "note": "This review unit is finalized; results are read-only.",
+      "remaining": "You have {{n}} actionable review units left on this task.",
+      "back": "Back to review list"
+    },
+    "result": {
+      "named": "{{name}}: ",
+      "original": "Annotator original:",
+      "final": "Final result:",
+      "conflicts": "Conflict history:"
+    },
+    "chain": {
+      "annotator": "Annotated A",
+      "reviewer": "Reviewed B ({{decision}})",
+      "then": "then ",
+      "colon": ": "
+    }
   }
 }

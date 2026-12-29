@@ -1,0 +1,299 @@
+/**
+ * The card of a settled unit (spec 04-02 §定稿結果卡, §定稿卡上的剩餘可處理量與歸零
+ * 去向; annotation-review-submission ui-design §定稿卡): what stands in it and in
+ * which order, its one way out, and who did what to an item that was in dispute.
+ */
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type {
+  ReviewConflictData,
+  ReviewFinalCardData,
+  ReviewWorkspaceUnitContentData,
+} from "@/api/generated/label-suite.schemas";
+import { changeInterfaceLanguage } from "@/lib/i18n";
+
+import { FREE_TEXT, MULTI, SINGLE } from "../answering/answering-fixtures.test-helper";
+import { REVIEW_KEY, openUnit } from "./review-harness.test-helper";
+import { ReviewUnit } from "./review-unit";
+import { reviewed } from "./review-unit-data.test-helper";
+import { pruneUnsavedReviews } from "./unsaved-reviews";
+
+const TYPES = [SINGLE, MULTI, FREE_TEXT];
+const ANSWERS = [
+  reviewed(SINGLE, { paths: [["negative"]] }),
+  reviewed(MULTI, { paths: [["emotion", "joy"]] }),
+  reviewed(FREE_TEXT, { text: "CANARY-原來的回答" }),
+];
+const URL =
+  "/annotation/annotation-workspace?task_id=T1&sample_id=i-1&role=reviewer&run_type=dry_run&annotator_id=a-1&status=pending&page=2";
+
+const step = (more: Partial<ReviewConflictData["steps"][number]>) => ({
+  role: "reviewer" as const,
+  name: "李小華",
+  deletedCode: null,
+  at: "2026-12-23T05:00:00.000Z",
+  decision: "modify" as const,
+  ...more,
+});
+const FIRST = step({
+  role: "annotator",
+  name: "王小明",
+  at: "2026-12-23T03:12:00.000Z",
+  decision: null,
+});
+const CONFLICT: ReviewConflictData = {
+  outputType: SINGLE.key,
+  item: { paths: [["positive"]] },
+  steps: [FIRST, step({}), step({ decision: "accept", at: "2026-12-23T05:20:00.000Z" })],
+};
+
+beforeEach(() => {
+  pruneUnsavedReviews([]);
+});
+afterEach(async () => {
+  await changeInterfaceLanguage("zh-TW");
+});
+
+let at = "";
+function Where() {
+  at = useLocation().pathname;
+  return null;
+}
+function show(
+  card: { conflicts?: ReviewFinalCardData["conflicts"]; count?: number; hasBlocked?: boolean } = {},
+  more: Partial<ReviewWorkspaceUnitContentData> = {},
+) {
+  const { conflicts = [], count = 3, hasBlocked = false } = card;
+  openUnit(TYPES, ANSWERS, {
+    branch: "finalized",
+    state: "finalized",
+    draft: null,
+    route: conflicts.length > 0 ? "revised" : "direct",
+    finalCard: { conflicts, remaining: { count, hasBlocked } },
+    ...more,
+  });
+  return render(
+    <MemoryRouter initialEntries={[URL]}>
+      <Where />
+      <ReviewUnit
+        unit={{ kind: "ready", key: REVIEW_KEY }}
+        outputTypes={TYPES}
+        itemNames={[]}
+        runType="dry_run"
+        roundNo={2}
+        sheetSide="right"
+        notify={vi.fn()}
+        onReasonDone={() => undefined}
+      />
+    </MemoryRouter>,
+  );
+}
+
+const card = () => screen.getByRole("region", { name: /審核已定稿|Review finalized/ });
+const remaining = () => within(card()).getByTestId("ws-finalized-remaining");
+const chains = () => within(card()).queryAllByTestId("ws-finalized-trace-row");
+/** Whether one stands before another on the page. */
+const isBefore = (one: HTMLElement, other: HTMLElement) =>
+  (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+describe("定稿卡", () => {
+  it("[04-02-S206] 已定稿改渲染唯讀卡: text alone, under the question", () => {
+    show();
+
+    expect(screen.queryByTestId("ws-review-card")).toBeNull();
+    expect(screen.queryByTestId("ws-readonly-answers")).toBeNull();
+    expect(within(card()).queryAllByRole("button")).toEqual([]);
+    expect(within(card()).queryAllByRole("textbox")).toEqual([]);
+    expect(within(card()).getByRole("heading", { level: 3, name: "審核已定稿" })).toBeVisible();
+    expect(card()).toHaveTextContent("此審核單位已定稿，結果為唯讀。");
+    expect(isBefore(screen.getByTestId("ws-question-card"), card())).toBe(true);
+  });
+
+  it("[04-02-S184] 定稿卡有剩餘量: after the sentence, before the first value", () => {
+    show();
+
+    const values = within(card()).getAllByTestId("ws-result-value");
+    expect(isBefore(within(card()).getByTestId("ws-review-finalized-note"), remaining())).toBe(
+      true,
+    );
+    expect(isBefore(remaining(), values[0] ?? document.body)).toBe(true);
+  });
+
+  it("[04-02-S339] 直通定稿的卡只有最終結果, every output type under its name", () => {
+    show();
+
+    const final = within(card()).getByTestId("ws-finalized-result");
+    expect(within(final).getByTestId("ws-result-label")).toHaveTextContent("最終結果：");
+    expect(
+      within(final)
+        .getAllByTestId("ws-result-value")
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      "單一標籤：negative",
+      expect.stringContaining("："),
+      expect.stringContaining("CANARY-原來的回答"),
+    ]);
+    expect(card()).not.toHaveTextContent(/標記員原答案|定稿依據|衝突歷程/);
+    expect(chains()).toEqual([]);
+  });
+});
+
+describe("剩餘量", () => {
+  it("[04-02-S186] 剩餘量大於 0 沒有連結", () => {
+    show({ count: 3 });
+
+    expect(remaining().textContent).toBe("本任務你還有 3 個可處理的審核單位。");
+    expect(within(card()).queryAllByRole("link")).toEqual([]);
+  });
+
+  it("a large number is written with its separators, and in English", async () => {
+    await changeInterfaceLanguage("en");
+    show({ count: 1234 });
+
+    expect(remaining().textContent).toBe(
+      "You have 1,234 actionable review units left on this task.",
+    );
+  });
+
+  it.each([
+    [
+      "zh-TW",
+      "回到審核清單",
+      "這個任務沒有待你處理的審核",
+      "你在這個任務的審核工作都完成了。有新的標記送出或你取得仲裁資格時，這裡會再出現。",
+    ],
+    ["en", "Back to review list", null, null],
+  ] as const)(
+    "[04-02-S187] 剩餘量為 0 有回清單連結: (1) nothing is left (%s)",
+    async (language, link, title, message) => {
+      await changeInterfaceLanguage(language);
+      show({ count: 0 });
+
+      const way = within(remaining()).getByRole("link", { name: link });
+      expect(way.getAttribute("href")).toBe(
+        "/annotation/annotation-list?task_id=T1&role=reviewer&run_type=dry_run&annotator_id=a-1&status=pending&page=2&notice=no_actionable_review",
+      );
+      const told = within(remaining()).getByTestId("ws-finalized-remaining-title");
+      expect(told).toBeVisible();
+      if (title !== null) expect(told).toHaveTextContent(title);
+      if (message !== null)
+        expect(within(remaining()).getByTestId("ws-finalized-remaining-message")).toHaveTextContent(
+          message,
+        );
+    },
+  );
+
+  it.each([
+    ["zh-TW", "回到審核清單", "先送出自己的標記，才能審核這一筆"],
+    ["en", "Back to review list", "Submit your own annotation before reviewing this item"],
+  ] as const)(
+    "[04-02-S187] 剩餘量為 0 有回清單連結: (2) only his own item is left (%s)",
+    async (language, link, message) => {
+      await changeInterfaceLanguage(language);
+      show({ count: 0, hasBlocked: true });
+
+      expect(within(remaining()).getByRole("link", { name: link })).toHaveAttribute(
+        "href",
+        expect.stringContaining("notice=own_annotation_first"),
+      );
+      expect(within(remaining()).queryByTestId("ws-finalized-remaining-title")).toBeNull();
+      expect(within(remaining()).getByTestId("ws-finalized-remaining-message")).toHaveTextContent(
+        message,
+      );
+    },
+  );
+
+  it("[04-02-S188] 剩餘量為 0 不自動跳走", async () => {
+    show({ count: 0 });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(at).toBe("/annotation/annotation-workspace");
+    expect(card()).toBeVisible();
+  });
+
+  it("[04-02-S189] 定稿卡只有一個出口", () => {
+    show({ count: 0, conflicts: [CONFLICT] });
+
+    expect(within(card()).getAllByRole("link")).toHaveLength(1);
+    expect(within(card()).queryAllByRole("button")).toEqual([]);
+    expect(card()).not.toHaveTextContent(/下一個|儀表板/);
+  });
+});
+
+describe("衝突歷程", () => {
+  it("[04-02-S233] 定稿卡的微型歷程: one line for the item that was in dispute, and none for the others", () => {
+    show({ conflicts: [CONFLICT] });
+
+    expect(chains()).toHaveLength(1);
+    expect(chains()[0]).toHaveTextContent(
+      "單一標籤 · positive：標記 A ➔ 之後審核 B（修正） ➔ 之後審核 B（通過）",
+      { normalizeWhitespace: true },
+    );
+    const labels = within(card()).getAllByTestId("ws-result-label");
+    expect(labels.map(({ textContent }) => textContent)).toEqual([
+      "標記員原答案：",
+      "最終結果：",
+      "衝突歷程：",
+    ]);
+    expect(card()).not.toHaveTextContent("定稿依據");
+  });
+
+  it.each(["hover", "focus", "press"])("[04-02-S234] 責任鏈展開: %s", async (way) => {
+    show({ conflicts: [CONFLICT] });
+    const [chain] = chains();
+    if (chain === undefined) throw new Error("no chain");
+    if (way === "hover") await userEvent.hover(chain);
+    else if (way === "press") await userEvent.click(chain);
+    else await userEvent.tab();
+    if (way === "focus") {
+      while (document.activeElement !== chain) await userEvent.tab();
+    }
+
+    const told = await screen.findByRole("tooltip");
+    expect(told).toHaveTextContent(/標記員 · 王小明 · 2026-12-23 \d\d:12/);
+    expect(told).toHaveTextContent(/審核員 · 李小華 · 2026-12-23 \d\d:00/);
+    expect(told).toHaveTextContent(/審核員 · 李小華 · 2026-12-23 \d\d:20/);
+    expect(chain).toHaveAccessibleDescription(told.textContent);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    });
+  });
+
+  it("a deleted account has its code, and nobody has an account name", async () => {
+    show({
+      conflicts: [
+        {
+          ...CONFLICT,
+          steps: [step({ role: "annotator", name: null, deletedCode: "7F3K", decision: null })],
+        },
+      ],
+    });
+    await userEvent.hover(chains()[0] ?? document.body);
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("7F3K");
+  });
+
+  it("沒有說是哪一項時只寫輸出類型的名稱", () => {
+    show({ conflicts: [{ ...CONFLICT, item: null }] });
+
+    expect(chains()[0]?.textContent).toMatch(/^單一標籤：標記 A/);
+  });
+
+  it("in English", async () => {
+    await changeInterfaceLanguage("en");
+    show({ conflicts: [CONFLICT] });
+
+    expect(card()).toHaveTextContent("This review unit is finalized; results are read-only.");
+    expect(chains()[0]).toHaveTextContent("Annotated A");
+    expect(chains()[0]).toHaveTextContent("Reviewed B (Modify)");
+    expect(
+      within(card())
+        .getAllByTestId("ws-result-label")
+        .map(({ textContent }) => textContent.trim()),
+    ).toEqual(["Annotator original:", "Final result:", "Conflict history:"]);
+  });
+});

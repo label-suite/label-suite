@@ -193,7 +193,7 @@ describe("六個分支", () => {
     expect(document.body).not.toHaveTextContent(/無法送出審核決策|最終結果|送出仲裁/);
   });
 
-  it("[04-02-S206] 已定稿改渲染唯讀卡: nothing in it can be answered", () => {
+  it("nothing of a finalized unit can be answered", () => {
     show("finalized");
 
     expectOnlyToBeRead();

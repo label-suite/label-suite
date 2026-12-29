@@ -15,6 +15,7 @@ import { QuestionSkeleton } from "../question-skeleton";
 import { WorkspaceLoadError } from "../workspace-load-error";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { AnswerText } from "./answer-text";
+import { FinalCard } from "./final-card";
 import { ReviewCards } from "./review-cards";
 import type { UnitState } from "./review-model";
 import type { KeptReview } from "./review-snapshot";
@@ -43,6 +44,8 @@ export interface ReviewUnitProps {
   onReasonDone: () => void;
   /** The question's title, for the page that places the focus. */
   titleRef?: RefObject<HTMLHeadingElement | null>;
+  /** The title of what a review came to, which gets the focus before the question's. */
+  resultRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 /** Props of {@link CannotReview}. */
@@ -121,13 +124,15 @@ function OpenUnit(props: ReviewUnitProps & { reviewKey: string }) {
   const blocked = useRef<HTMLHeadingElement>(null);
   const ownTitle = useRef<HTMLHeadingElement>(null);
   const title = props.titleRef ?? ownTitle;
-  useBranchFocus(key, review?.unit.branch, [blocked, title]);
+  const ownResult = useRef<HTMLHeadingElement>(null);
+  const result = props.resultRef ?? ownResult;
+  useBranchFocus(key, review?.unit.branch, [blocked, result, title]);
   if (review === null) return null;
-  const { branch, state, fields, answer } = review.unit;
+  const { branch, state, fields, answer, route, finalCard } = review.unit;
   const isReviewable = branch === "reviewable";
   return (
     <>
-      <UnitContext {...{ runType, roundNo, state, isReviewable, sheetSide }} />
+      <UnitContext {...{ runType, roundNo, state, route, isReviewable, sheetSide }} />
       {isReviewable ? (
         <ReviewCards
           // Another version of the answer is another review: no control keeps what it was doing.
@@ -146,7 +151,11 @@ function OpenUnit(props: ReviewUnitProps & { reviewKey: string }) {
             <CannotReview branch={branch} titleRef={blocked} />
           ) : null}
           <QuestionCard fields={fields} itemNames={itemNames} titleRef={title} />
-          <ReadOnlyAnswers review={review} outputTypes={outputTypes} />
+          {finalCard === null ? (
+            <ReadOnlyAnswers review={review} outputTypes={outputTypes} />
+          ) : (
+            <FinalCard {...{ review, outputTypes }} card={finalCard} titleRef={result} />
+          )}
         </>
       )}
     </>

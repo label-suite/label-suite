@@ -17,7 +17,7 @@ export const REVIEW_KEY = reviewKey({
 
 /** What {@link openUnit} may change. */
 export interface UnitOptions extends Partial<
-  Pick<ReviewStart["unit"], "branch" | "state" | "entities" | "draft">
+  Omit<ReviewStart["unit"], "fields" | "answer" | "unitId" | "datasetItemId">
 > {
   /** The item's fields; one sentence by default. */
   fields?: ItemFieldData[];
