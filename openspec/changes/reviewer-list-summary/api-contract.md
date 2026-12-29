@@ -1,6 +1,6 @@
 # API Contract
 
-三個新的端點，都是讀取；沒有改既有的，沒有 BREAKING。設計與理由見 `system-design.md`。標「#1229」的 schema 由那一張建，本單直接用。
+三個新的端點，都是讀取；既有的 `listReviewUnits` 多一個欄位 `runId`。沒有 BREAKING。設計與理由見 `system-design.md`。標「#1229」的 schema 由那一張建，本單直接用。
 
 ## 端點總覽
 
@@ -10,7 +10,9 @@
 | GET    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/unsubmitted-items` | `listUnsubmittedItems` | `task`      | 同上                         | 新增 |
 | GET    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/next-review-unit`  | `getNextReviewUnit`    | `task`      | 同上                         | 新增 |
 
-`getAnnotationTask` 對審核員的 `itemCount`、`workStats`、`resumeDatasetItemId` 仍然是 `null`；卡片的數字改讀 `getReviewSummary`。
+`listReviewUnits`（#1478）的一頁多 `runId`，其他不變，見 [§是不是同一次執行](#是不是同一次執行)。
+
+`getAnnotationTask` 對審核員的 `itemCount`、`workStats`、`resumeDatasetItemId` 仍然是 `null`；卡片的數字與輪次、回合都改讀 `getReviewSummary`，審核員的卡片不用它的 `cycleNo`、`roundNo`。
 
 ## 常駐文件異動
 
@@ -37,6 +39,19 @@
 | path  | `actingRole` | `"reviewer"`                    | 是   | 其他值 `404`   |
 | query | `runType`    | `"dry_run"` \| `"official_run"` | 是   | 不合法 `422`   |
 
+### 是不是同一次執行
+
+每個端點各有自己的快照，兩個請求之間可能發布了新的回合或退回草稿。所以說明「哪一次執行」的資料一律和數字在同一個回應裡，畫面也能比對：
+
+| 回應                   | 欄位                                     | 說明                                                                               |
+| :--------------------- | :--------------------------------------- | :--------------------------------------------------------------------------------- |
+| `getReviewSummary`     | `runType`、`cycleNo`、`roundNo`、`runId` | 卡片的輪次、回合與數字都由這一個回應畫                                             |
+| `listUnsubmittedItems` | `runId`                                  | 和摘要的不同時，入口不能放在那一句後面                                             |
+| `listReviewUnits`      | `runId`                                  | 和摘要的不同時，列不能放在那張卡下面                                               |
+| `getNextReviewUnit`    | 沒有                                     | 按下去才讀、直接開那一個單位，不和卡片的數字並排；開了之後由工作區照當時的執行處理 |
+
+`runId` 是這個階段目前那一次執行，沒有時是 `null`。畫面怎麼做見 `ui-design.md` §兩個回應不是同一次執行。
+
 ## getReviewSummary
 
 - **Method / Path**：`GET …/review-summary`
@@ -51,16 +66,20 @@
 
 `ReviewSummaryData`；這個階段在目前這一輪沒有執行時，個數都是 0：
 
-| 欄位                   | 型別                         | nullable | 說明                                                                              |
-| :--------------------- | :--------------------------- | :------- | :-------------------------------------------------------------------------------- |
-| `itemCount`            | integer                      | 否       | 這次執行的全部樣本，不是他的，也不是單位數                                        |
-| `unitCount`            | integer                      | 否       | 全部審核單位；摘要的分母                                                          |
-| `pendingCount`         | integer                      | 否       | 待審                                                                              |
-| `disputedCount`        | integer                      | 否       | 爭議中                                                                            |
-| `coverageRate`         | number                       | 否       | 0 到 100，小數一位；還有待審時最多 99.9；沒有單位時 0。只給進度條與儀表板的標題用 |
-| `isCompleted`          | boolean                      | 否       | 徽章是不是「已完成」                                                              |
-| `unsubmittedItemCount` | integer                      | 否       | 還沒有任何人送出的樣本；全部被排除的不算                                          |
-| `agreement`            | `ReviewSummaryAgreementData` | 是       | `null`：沒有任何一種輸出類型適用，整段不寫                                        |
+| 欄位                   | 型別                            | nullable | 說明                                                                              |
+| :--------------------- | :------------------------------ | :------- | :-------------------------------------------------------------------------------- |
+| `runType`              | `"dry_run"` \| `"official_run"` | 否       | 數字是哪一個標記階段的                                                            |
+| `cycleNo`              | integer                         | 是       | 輪次；退回草稿時是下一輪。正式標記是 `null`。算法同 `getAnnotationTask`           |
+| `roundNo`              | integer                         | 是       | 那一輪最新的試標回合，還沒有時是 1。正式標記是 `null`                             |
+| `runId`                | string（UUID）                  | 是       | 這個階段目前那一次執行；沒有時 `null`，個數都是 0                                 |
+| `itemCount`            | integer                         | 否       | 這次執行的全部樣本，不是他的，也不是單位數                                        |
+| `unitCount`            | integer                         | 否       | 全部審核單位；摘要的分母                                                          |
+| `pendingCount`         | integer                         | 否       | 待審                                                                              |
+| `disputedCount`        | integer                         | 否       | 爭議中                                                                            |
+| `coverageRate`         | number                          | 否       | 0 到 100，小數一位；還有待審時最多 99.9；沒有單位時 0。只給進度條與儀表板的標題用 |
+| `isCompleted`          | boolean                         | 否       | 徽章是不是「已完成」                                                              |
+| `unsubmittedItemCount` | integer                         | 否       | 還沒有任何人送出的樣本；全部被排除的不算                                          |
+| `agreement`            | `ReviewSummaryAgreementData`    | 是       | `null`：沒有任何一種輸出類型適用，整段不寫                                        |
 
 「已離開待審」是 `unitCount − pendingCount`，畫面相減，不另外給。「未定稿」規格不准寫在畫面上，所以不給。
 
@@ -74,6 +93,10 @@
 
 ```json
 {
+  "runType": "dry_run",
+  "cycleNo": 1,
+  "roundNo": 2,
+  "runId": "b8a4f3d2-6c17-4e95-8f20-3d7e1c5a9b46",
   "itemCount": 100,
   "unitCount": 4,
   "pendingCount": 1,
@@ -96,10 +119,10 @@
 
 ### 錯誤
 
-| HTTP               | 觸發條件                                                                       |
-| :----------------- | :----------------------------------------------------------------------------- |
-| 401、403、404、422 | 見 §共用契約                                                                   |
-| 500                | `INTERNAL_ERROR`：已送出的名額沒有單位，或回合缺了發布時凍結的門檻；不說缺什麼 |
+| HTTP               | 觸發條件                                                                                                                      |
+| :----------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| 401、403、404、422 | 見 §共用契約                                                                                                                  |
+| 500                | `INTERNAL_ERROR`：已送出的名額比審核單位多，不論剩下的單位是 0 個、還有待審或全部定稿；或回合缺了發布時凍結的門檻；不說缺什麼 |
 
 ## listUnsubmittedItems
 
@@ -113,7 +136,7 @@
 
 ### Response
 
-分頁照 [A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)；`total` 等於同一刻的 `unsubmittedItemCount`。`items[]` 是 `UnsubmittedItemData`：
+分頁照 [A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)；`total` 等於同一刻的 `unsubmittedItemCount`。另有 `runId`（string（UUID），nullable）：這一頁是哪一次執行的。`items[]` 是 `UnsubmittedItemData`：
 
 | 欄位            | 型別           | nullable | 說明                             |
 | :-------------- | :------------- | :------- | :------------------------------- |
@@ -121,6 +144,8 @@
 | `sampleId`      | string         | 否       | 顯示的編號，和清單的 ID 欄同一種 |
 
 兩頁之間有人送出時，後一頁可能跳過一筆；重讀就補回來。
+
+這個端點不檢查有沒有缺審核單位：缺了的時候 `getReviewSummary` 已經是 `500`，畫面不會去讀入口。
 
 ### 欄位遮蔽
 

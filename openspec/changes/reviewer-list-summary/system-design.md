@@ -9,10 +9,11 @@
 | S1  | 摘要、說明列與快速審核是審核員自己的三個端點；`getAnnotationTask` 與 `listAnnotationTasks` 不變                                                    | 在 `getAnnotationTask` 加欄位：它是標記員那一側的入口，靜態檢查不准它碰到整次執行的進度與審核。放寬檢查只為了少一個請求不值得 |
 | S2  | 「可處理」只用 #1229 的 `remaining`、`next_actionable`；組成回應的那一段由 `review_submission.py` 搬到 `ReviewActionableReader`，三個呼叫端共用    | 各自組一次：count、hasBlocked 與 next 要在同一個快照，寫兩份遲早不一致                                                        |
 | S3  | 單位的個數只用 `ReviewUnitRepository.state_counts`，回合完成的判斷也用它；覆蓋率與未定稿由純函式 `review_summary_rules.py` 算                      | 為摘要另寫一句：#1147 的完成條件與這裡會說不同的數                                                                            |
-| S4  | 「每一筆都送出了」只用 `RunProgressRepository.slot_counts`，而且**單位全部定稿時才問**                                                             | 另寫一個條件：和試標完成、結案的判斷不同。每次都問：60 萬個名額時 SQLite 要幾秒，而平常答案用不到                             |
+| S4  | 「每一筆都送出了」只用 `RunProgressRepository.slot_counts`，**每次都讀**：同一個結果也用來確認每一份已送出的都有審核單位                           | 單位全部定稿才問：比較省，但缺了單位時看不出來，可能誤寫「已完成」。另寫一句只數已送出的：完成的判斷會有第二份條件            |
 | S5  | 尚未送出的筆數用減的：執行的筆數 − 有單位的樣本 − 全部被排除的樣本                                                                                 | 逐筆問有沒有人送出：剛發布時 20 萬筆都要問一次                                                                                |
 | S6  | IAA 用 `round_agreement`；多一個純函式把一輪的回合變成摘要要的那一種                                                                               | 在前端判斷：儀表板要再寫一次                                                                                                  |
 | S7  | 最貴的那一句（單位的個數）一次收好幾次執行；端點只給一次。`ReviewSummaryReader` 收好幾個任務，回合與名額仍逐任務讀，要不要合成一句由 #736 量過再定 | 先只寫一次執行的：#736 的任務列會逐任務數整次執行                                                                             |
+| S8  | 輪次、回合與執行識別由摘要自己回，和數字同一個快照；清單與入口的一頁也回執行識別，畫面比得出來                                                     | 用 `getAnnotationTask` 的輪次、回合：兩個請求之間發布了新的回合，R2 的數字會寫成 R1 的                                        |
 
 ## 分層與類別
 
@@ -22,6 +23,9 @@
 | Schema     | `TK/schemas/review_summary.py`                                                                                                                                                                                                                          | 新增 | 見 `api-contract.md`                                                                                                        |
 | Service    | `TK/service/review_summary.py`                                                                                                                                                                                                                          | 新增 | `ReviewSummaryReader`：好幾個任務的個數、完成與 IAA，**儀表板也用它**；`ReviewSummaryService`：一個端點一個 `read_snapshot` |
 | Service    | `TK/service/review_actionable.py`                                                                                                                                                                                                                       | 新增 | `ReviewActionableReader`：`remaining` 加 `next_actionable`，由呼叫端的快照讀                                                |
+| Service    | `TK/service/review_progress.py`                                                                                                                                                                                                                         | 修改 | 「單位比已送出的少就失敗」由 `RecordedReviews.counts` 抽成一個函式 `require_every_unit`，兩個呼叫端共用；行為不變           |
+| Service    | `TK/service/review_list.py`、`TK/schemas/review_list.py`（#1478）                                                                                                                                                                                       | 修改 | 一頁多回 `runId`，同一個快照裡本來就有                                                                                      |
+| Service    | `TK/service/annotation_tasks.py`                                                                                                                                                                                                                        | 修改 | 「顯示第幾輪、第幾個回合」抽成共用的函式，摘要用同一個；回應不變                                                            |
 | Service    | `TK/service/review_submission.py`（#1229）                                                                                                                                                                                                              | 修改 | `_actionable` 改呼叫上面那一個，回應不變                                                                                    |
 | 純函式     | `TK/review_summary_rules.py`                                                                                                                                                                                                                            | 新增 | 四項計數、覆蓋率、已完成、IAA 的哪一種；不讀資料庫                                                                          |
 | Repository | `TK/repository/unsubmitted_items.py`                                                                                                                                                                                                                    | 新增 | 沒有人送出的樣本：筆數與一頁                                                                                                |
@@ -101,11 +105,28 @@ classDiagram
 - 回合完成、結案與成員進度讀的是同一句，結果跟著對；它們的斷言不改，另加一則「已送出而後排除」的
 - 一次可以收好幾次執行，`GROUP BY` 執行與狀態
 
+## 缺了審核單位
+
+一份已送出的標記沒有審核單位時，數字一定是錯的，所以整個摘要是 `500`，不寫一個少算的數。檢查在 `ReviewSummaryReader`，每次讀都做，不看單位剩幾個：
+
+1. `slot_counts`：已送出、未送出、未指派各幾個（被排除的都不算）
+2. `state_counts`：待審、爭議中、已定稿各幾個（被排除的都不算）
+3. `require_every_unit(units, submitted)`：三種狀態的合計比已送出的少就丟 `LookupError`。這是 `service/review_progress.py` 裡回合完成檢查已經在用的那一條，抽出來共用，不另寫
+4. 通過了才算覆蓋率與「已完成」
+
+| 情況（各缺一個單位） | 只看單位會說         | 現在  |
+| :------------------- | :------------------- | :---- |
+| 剩 0 個單位          | 沒有任何單位、進行中 | `500` |
+| 剩下的還有待審       | 分母少 1             | `500` |
+| 剩下的全部定稿       | **已完成**           | `500` |
+
+先名額、後單位，順序同 `RunProgressReader`，兩句在同一個 `read_snapshot`。這個階段沒有執行時兩句都不問。
+
+**代價**：每次讀摘要都走一次整次執行的名額，不再只有全部定稿時才走。最慢的那一次沒有變慢（全部定稿時本來就要走），平常的讀取變得和它一樣。數字見 [§花多少](#花多少)。
+
 ## 徽章「已完成」
 
-`review_summary_rules.is_completed(counts, slots)`：單位大於 0、待審與爭議中都是 0，**而且** `slot_counts` 的 `unassigned + unsubmitted` 是 0。前兩件不成立就不問名額。被排除的名額 `slot_counts` 本來就不算。
-
-讀取的先後同 `RunProgressReader`：先名額、後單位；兩句在同一個 `read_snapshot`，不會各看到一半。
+`review_summary_rules.is_completed(units, slots)`：單位大於 0、待審與爭議中都是 0，而且 `slots` 的 `unassigned + unsubmitted` 是 0。`slots` 就是上面第 1 步的結果，不另外問。
 
 ## 覆蓋率
 
@@ -125,13 +146,17 @@ classDiagram
 
 ## 尚未送出的樣本
 
-**筆數**是三個數相減，每一個都只走索引的一段：
+**筆數**是三個數相減，每一個都從這次執行出發：
 
-| 數                                 | 從哪裡                                                            |
-| :--------------------------------- | :---------------------------------------------------------------- |
-| 這次執行的筆數                     | `task_run.item_count`                                             |
-| 有單位的樣本                       | `annotation_review_unit` 不重複的 `dataset_item_id`，扣掉被排除的 |
-| 沒有單位、而且名額全部被排除的樣本 | 從 `task_annotation_exclusion` 出發，它很小                       |
+| 數                   | 從哪裡                                                                                                    |
+| :------------------- | :-------------------------------------------------------------------------------------------------------- |
+| 這次執行的筆數       | `task_run.item_count`                                                                                     |
+| 有單位的樣本         | `annotation_review_unit` 以 `run_id` 找，不重複的 `dataset_item_id`，扣掉被排除的                         |
+| 名額全部被排除的樣本 | `task_annotation_assignment` 以 `task_run_id` 找，照 `dataset_item_id` 分組，留下「沒被排除的名額是 0」的 |
+
+後兩項不會重複：名額全部被排除的樣本，不會有沒被排除的單位。
+
+**排除表怎麼限制在這一次執行**：`task_annotation_exclusion` 收著所有任務的排除，而且只有 `assignment_id`，沒有執行可以篩選，所以**不從它出發，也不和它合併**。由這次執行的名額（或單位）逐一以 `assignment_id` 的唯一鍵去查，寫成相關的純量子查詢（數有幾列，和 `reviewer_share.py` 的 `_owed` 同一種寫法）：`EXISTS` 會被 PostgreSQL 改成合併，可能整張讀進來。查的次數是這次執行的名額數，別的任務排除得再多也不變。`state_counts` 的「沒有被排除」用同一種寫法；`reviewer_share.py` 匯入的就是它，#1229 與 #1478 的量測與計畫測試要重跑。`slot_counts` 是既有的合併，PostgreSQL 有可能把整張排除表讀進來；本單不改它，走過的列超過這次執行的三倍就停下回報。
 
 **一頁**照 `task_run_item.list_position` 走，逐筆以相關子查詢問「沒有沒被排除的單位」與「還有沒被排除的名額」，不寫成合併。回傳識別碼、位置與一個名額（問用不用 `id` 命名要用）；編號由既有的 `shows_ids` 與 `ItemTextReader.label` 決定，和清單、左欄相同。
 
@@ -145,15 +170,17 @@ classDiagram
 
 ## 花多少
 
-| 讀取           | 跟什麼一起變大                                         |
-| :------------- | :----------------------------------------------------- |
-| 摘要           | 整次執行的單位數（索引裡數一次）；全部定稿時再加名額數 |
-| 尚未送出的筆數 | 整次執行的單位數                                       |
-| 尚未送出的一頁 | 前面有幾筆已經送出：剛開始很快，快做完時最慢           |
-| 快速審核       | 他自己待審的單位數                                     |
+| 讀取           | 跟什麼一起變大                                                                                       |
+| :------------- | :--------------------------------------------------------------------------------------------------- |
+| 摘要           | 整次執行的名額數與單位數，每次都各走一次；本單的句子不隨別的任務的排除變大，`slot_counts` 由測試確認 |
+| 尚未送出的筆數 | 整次執行的單位數與名額數；不隨別的任務的排除變大                                                     |
+| 尚未送出的一頁 | 前面有幾筆已經送出：剛開始很快，快做完時最慢                                                         |
+| 快速審核       | 他自己待審的單位數                                                                                   |
 
 - 上限：每一次讀取 PostgreSQL 5 秒、SQLite 10 秒，和清單相同
 - **只在 GitHub 的機器上量**，不在開發者的電腦：沿用 `scripts/measure-annotation-reads.mjs` 與 #1478 加的三種資料（20 萬筆、50 位成員；仲裁者；試標每筆 3 位、60 萬個名額），加三種讀取與三個時間點：剛發布一筆都沒送出、送到只剩最後 20 筆、全部送出而且定稿
+- **排除很多時**另量兩種資料：這次執行有一半的樣本名額全部被排除；別的任務有 60 萬筆排除、這次執行一筆都沒有。兩種都以一般的計畫與通用的計畫量
+- `slot_counts` 改成每次都讀，所以三個時間點的摘要都含它；它自己的時間另外記一欄，看得出多花多少
 - 每一句以一般的計畫與通用的計畫（`force_generic_plan`）各看一次，照 `BT/support/query_plans.py`；`IT/test_review_summary_volume.py` 比走過的列，不比秒數，PostgreSQL 那一輪不略過任何一則
 - **部分索引的條件用 `app.core.db.constant` 寫進句子**（backend-agent-rules B5），不當參數送
 - **名額的紀錄由名額自己去查**，照 #1229（`70f6bb1b0`）改好的 `slot_counts`：合併不比 `task_id`，執行以 `func.coalesce` 比對，並寫出「不是已放棄」讓索引用得上。本單新寫、把名額與紀錄合併的句子照同一個寫法；`slot_counts` 只用，不再改
@@ -174,12 +201,11 @@ sequenceDiagram
   Router->>Service: summary(grant, runType)
   Service->>Repository: 任務、角色與這個階段的執行
   Repository->>DB: 同一個快照
+  Service->>Repository: slot_counts(這次執行)
+  Repository->>DB: 已送出、未送出、未指派各幾個
   Service->>Repository: state_counts(這次執行)
   Repository->>DB: 待審、爭議中、已定稿各幾個
-  opt 單位大於 0 而且全部已定稿
-    Service->>Repository: slot_counts
-    Repository->>DB: 還有沒有沒送出的名額
-  end
+  Note over Service: 單位比已送出的少就是 500
   Service->>Repository: rounds(任務)
   Repository->>DB: 這一輪的回合與存著的 IAA
   Note over Service: 純函式算覆蓋率、徽章、IAA 的哪一種

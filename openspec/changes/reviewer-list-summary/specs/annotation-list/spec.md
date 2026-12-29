@@ -4,7 +4,7 @@
 
 ### Requirement: 審核員的任務資訊卡寫整個任務的審核進度
 
-審核員的任務資訊卡 SHALL 有審核員的任務摘要、任務狀態徽章、進度條與尚未送出的說明列，照 `review-task-summary`；它下面的清單照 `review-unit-list`。摘要讀不到時 SHALL 和卡片讀不到相同，MUST NOT 寫 0 或留著舊的數字。
+審核員的任務資訊卡 SHALL 有審核員的任務摘要、任務狀態徽章、進度條與尚未送出的說明列，照 `review-task-summary`；它下面的清單照 `review-unit-list`。數字、輪次、回合與清單筆數 SHALL 由摘要那一次讀取給。摘要讀不到時 SHALL 和卡片讀不到相同，MUST NOT 寫 0 或留著舊的數字。
 
 來源：規格 04-01 §任務資訊卡 第 2、7、13、16 條；`ui-design.md` §畫面狀態。
 
