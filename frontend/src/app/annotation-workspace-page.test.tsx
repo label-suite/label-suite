@@ -19,6 +19,10 @@ import {
   itemData,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import {
+  reviewSummaryDataHandler,
+  unitsPageHandler,
+} from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
+import {
   TASK_ID,
   idOf,
   workspaceBackend,
@@ -211,7 +215,11 @@ describe("進不來就回清單", () => {
 
   it("審核員回到自己的清單: the role stays the reviewer's", async () => {
     // He has no unit at all.
-    server.use(...reviewBackend(0).handlers);
+    server.use(
+      ...reviewBackend(0).handlers,
+      unitsPageHandler({ items: [] }),
+      reviewSummaryDataHandler(),
+    );
     openAt(workspaceUrl(1).replace("role=annotator", "role=reviewer"));
 
     await waitFor(() => {

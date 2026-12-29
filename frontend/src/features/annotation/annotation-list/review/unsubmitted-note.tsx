@@ -126,7 +126,7 @@ export function UnsubmittedNote({ count, unsubmitted, address, notify }: Unsubmi
         <Button
           type="button"
           variant="outline"
-          className="flex"
+          className="flex font-semibold"
           loading={unsubmitted.isReading}
           data-testid="list-not-submitted-more"
           onClick={() => {
