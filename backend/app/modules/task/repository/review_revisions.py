@@ -138,6 +138,8 @@ class ReviewRevisionRepository:
                 unit.reviewer_membership_id == run.membership_id,
                 unit.review_version == values.after,
                 unit.settled_at.is_(None),
+                # A review that was ruled on is not changed; a trigger refuses it as well.
+                unit.ruled_at.is_(None),
             )
             .values(
                 review_version=values.after + 1,

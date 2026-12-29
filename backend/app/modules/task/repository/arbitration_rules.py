@@ -87,13 +87,11 @@ class RulingFacts:
 
     Attributes:
         is_party: Whether he is no arbiter, or reviewed or annotated the unit himself.
-        is_ruled: Whether somebody ruled on it.
-        ruled_by_him: Whether that was his account.
+        ruled_by_him: Whether his account ruled on it.
         review_version: How many reviews of the unit were sent.
     """
 
     is_party: bool
-    is_ruled: bool
     ruled_by_him: bool
     review_version: int
 
@@ -109,12 +107,12 @@ async def ruling_facts(
     """
     unit = AnnotationReviewUnit
     row = await session.execute(
-        select(
-            not_(not_a_party(viewer)), _was_ruled(), ruled_by(viewer), unit.review_version
-        ).where(unit.assignment_id == assignment_id)
+        select(not_(not_a_party(viewer)), ruled_by(viewer), unit.review_version).where(
+            unit.assignment_id == assignment_id
+        )
     )
-    is_party, is_ruled, by_him, version = row.one()
-    return RulingFacts(bool(is_party), bool(is_ruled), bool(by_him), version)
+    is_party, by_him, version = row.one()
+    return RulingFacts(bool(is_party), bool(by_him), version)
 
 
 async def dispute_standings(

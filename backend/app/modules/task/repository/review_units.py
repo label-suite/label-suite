@@ -62,7 +62,7 @@ __all__ = [
 ]
 
 ReviewUnitColumns = tuple[
-    uuid.UUID, uuid.UUID, int, int, uuid.UUID, uuid.UUID | None, ReviewUnitState, bool
+    uuid.UUID, uuid.UUID, int, int, uuid.UUID, uuid.UUID | None, ReviewUnitState, bool, bool
 ]
 """The columns of ``review_units``, in the order of ``ReviewUnitRow``'s fields."""
 
@@ -80,6 +80,7 @@ class ReviewUnitRow:
         reviewer_membership_id: Whose review it is; ``None`` when nobody took it.
         state: How far it is.
         reviewed: Whether a review was sent.
+        ruled: Whether somebody ruled on it.
     """
 
     assignment_id: uuid.UUID
@@ -90,6 +91,7 @@ class ReviewUnitRow:
     reviewer_membership_id: uuid.UUID | None
     state: ReviewUnitState
     reviewed: bool
+    ruled: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,6 +247,7 @@ def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
             unit.reviewer_membership_id,
             _state(unit),
             unit.review_version > 0,
+            unit.ruled_at.is_not(None),
         )
         .where(unit.task_id == task_id, AUTHOR.is_not(None))
         .order_by(LIST_POSITION, SLOT_NO)

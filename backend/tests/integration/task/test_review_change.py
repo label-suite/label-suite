@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import TaskReviewerRosterMember
 from tests.support.annotation_writes import label, output
+from tests.support.arbitration import ruled
 from tests.support.review_floor import Floor
 from tests.support.review_sending import ONE, TWO, Sender, desk, kept
 from tests.support.review_workspace import Reviewer
+from tests.support.ruling import court
 from tests.support.task_authz import assert_status
 from tests.support.task_members import overview
 
@@ -110,6 +112,31 @@ async def test_a_request_from_before_the_last_change_is_refused(
     for body in (old, first):
         assert_status(await jia.send_body(unit, body), 409, "REVIEW_SUBMISSION_CONFLICT")
 
+    assert (await kept(account_db)).written() == before
+
+
+@pytest.mark.parametrize("choice", ["reviewer", "neither"], ids=["settled", "in dispute"])
+async def test_nobody_changes_a_review_that_was_ruled_on(
+    client: httpx.AsyncClient, account_db: AsyncSession, choice: str
+) -> None:
+    """Scenario: 有票之後改判被拒絕 (04-02-S365): with what the page sends and from an old window;
+    what he sent last is still no change."""
+    where = await court(client, account_db)
+    [unit], jia = where.floor.slots, where.jia
+    same = await jia.body(unit, ONE_ITEM)
+    await jia.sent(unit, ONE_ITEM)
+    other = await jia.body(unit, {ONE: {"decision": "bypass", "reason": "CANARY"}})
+    await where.settle(unit, ruled(choice=choice))
+    before = (await kept(account_db)).written()
+
+    for body in (other, other | {"reviewRevision": "0"}, await jia.body(unit)):
+        response = await jia.send_body(unit, body)
+        assert_status(response, 409, "REVIEW_UNIT_NOT_REVIEWABLE")
+        assert "CANARY" not in response.text
+    again = await jia.send_body(unit, same)
+
+    assert again.status_code == 200, again.text
+    assert again.json()["data"]["state"] == ("finalized" if choice == "reviewer" else "disputed")
     assert (await kept(account_db)).written() == before
 
 

@@ -21,6 +21,7 @@ from app.modules.task.models import (
     AnnotationReviewUnit,
     Task,
     TaskMembership,
+    TaskTrialRound,
 )
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
@@ -50,6 +51,7 @@ __all__ = [
     "floor_of",
     "kept",
     "really_review",
+    "running_of",
     "sender",
 ]
 
@@ -127,6 +129,16 @@ async def floor_of(db: AsyncSession, running: RunningTask) -> Floor:
     """
     await set_config(db, running.id, output_configs=default_fragments(ONE))
     return Floor(db, running.ready, running.kind, running.work, (), running.slots, ())
+
+
+async def running_of(db: AsyncSession, floor: Floor) -> RunningTask:
+    """Return the floor's run as the shared checks of closing actions take it."""
+    rounds = select(TaskTrialRound.id).where(
+        TaskTrialRound.task_run_cycle_id == floor.work.cycle_id
+    )
+    [round_id] = await db.scalars(rounds)
+    await db.commit()
+    return RunningTask(floor.ready, floor.kind, round_id, floor.work, floor.slots)
 
 
 async def really_review(

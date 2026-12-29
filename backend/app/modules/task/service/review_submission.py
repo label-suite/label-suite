@@ -14,6 +14,8 @@ From then on neither the run, the task nor a membership is locked, and nothing i
 
 - The same content again is the first result again and writes nothing, also when the unit is
   settled and the run is over by now. Any other content needs to have seen the last review.
+- Once somebody has ruled on the unit its review is not changed any more; the page reads the unit
+  again. A trigger of the database refuses it too, for a program that knows no ruling.
 - The annotator's record is not touched: he could tell from it when a review was sent.
 - Where to go on is looked for after the commit, when no lock is held any more. When that fails the
   review is stored all the same, and sending it again finds it.
@@ -266,9 +268,11 @@ class ReviewSubmissionService:
         """Raise unless another review of the unit can be sent by somebody who has seen the last.
 
         Raises:
+            ReviewUnitNotReviewableError: Somebody ruled on the unit, or it is settled.
             ReviewSubmissionConflictError: There is a review he has not seen.
-            ReviewUnitNotReviewableError: The unit is settled.
         """
+        if found.located.unit.ruled:
+            raise ReviewUnitNotReviewableError
         if not _seen(request, found.located.unit, after):
             raise ReviewSubmissionConflictError
         if found.located.branch not in ("reviewable", "own_dispute"):
@@ -320,12 +324,20 @@ class ReviewSubmissionService:
             return await self._write(locked, grant, run_type, unit_id, request, outcome)
 
         async def replay(_membership_id: uuid.UUID) -> Replayed[_Sent] | None:
-            """Answer the second of two windows that sent the same at the same time."""
-            last = await self._revisions.latest_own(unit_id, grant.principal.user_id)
-            if last is None or last.decision_payload != outcome.payload:
-                return None
+            """Answer the second of two windows that sent the same at the same time.
+
+            A ruling may have ended the round meanwhile. It needs the task's lock as well, so
+            whoever comes after one is told here that there is one, and not that the round is over.
+            """
             unit = await find_unit(self._db, found.row.task_id, unit_id)
-            return None if unit is None else Replayed(_state(unit))
+            last = await self._revisions.latest_own(unit_id, grant.principal.user_id)
+            if unit is None:
+                return None
+            if last is not None and last.decision_payload == outcome.payload:
+                return Replayed(_state(unit))
+            if unit.ruled:
+                raise ReviewUnitNotReviewableError
+            return None
 
         action = ClosingAction(
             task_id=found.row.task_id,

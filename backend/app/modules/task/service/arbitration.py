@@ -313,7 +313,7 @@ class ArbitrationService:
             return _Unit(row, run_id, located, _state(unit))
         if facts.is_party:
             raise ArbitrationNotAllowedError
-        if facts.is_ruled:
+        if unit.ruled:
             raise ArbitrationAlreadyRuledError
         if unit.state != "disputed" or not has_seen:
             raise ArbitrationReviewChangedError
