@@ -319,7 +319,7 @@ async def test_the_quality_must_be_computed(
 async def test_every_open_condition_is_named_at_once(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, reviews: FixedReviews
 ) -> None:
-    """[03-03-S205] 結案被擋要逐項列原因. Real disputes are #1350."""
+    """Scenario: 結案被擋要逐項列原因; real disputes are in ``test_arbitration_numbers.py``."""
     task = await add_running_task(audit_client, audit_db, kind="official_run", held=2)
     await submit(audit_db, task, 0)
     await submit(audit_db, task, 1)

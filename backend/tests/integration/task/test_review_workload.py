@@ -47,8 +47,13 @@ async def _running_again(db: AsyncSession, task: ReadyTask) -> None:
     await db.commit()
 
 
-async def _numbers(task: ReadyTask, reviewer: uuid.UUID) -> tuple[dict[str, Any], int]:
-    """Return the reviewer's load and the unassigned reviews; all three places must agree."""
+async def _numbers(
+    task: ReadyTask, reviewer: uuid.UUID, *, disputed: int = 0
+) -> tuple[dict[str, Any], int]:
+    """Return the reviewer's load and the unassigned reviews; all three places must agree.
+
+    ``disputed`` is how many items wait for an arbiter; none was left to the leader.
+    """
     data = await overview(task.leader, task.id)
     (row,) = (r for r in data["members"]["items"] if r["id"] == str(reviewer))
     assigned = data["reviewAssignments"]
@@ -57,7 +62,7 @@ async def _numbers(task: ReadyTask, reviewer: uuid.UUID) -> tuple[dict[str, Any]
     load: dict[str, Any] = row["reviewLoad"]
     assert {key: mine[key] for key in load} == load
     assert impact.json()["data"]["pendingReviews"] == load["pending"]
-    assert (assigned["disputesPending"], assigned["exceptionsPending"]) == (0, 0)
+    assert (assigned["disputesPending"], assigned["exceptionsPending"]) == (disputed, 0)
     return load, assigned["unassignedReviews"]
 
 
@@ -85,8 +90,10 @@ async def test_the_load_is_the_reviews_since_the_task_was_last_a_draft(
         await give_unit(db, slot, reviewer)
     await give_unit(db, slots[4], other)
 
-    assert await _numbers(task, reviewer) == ({"assigned": 5, "pending": 2, "completed": 3}, 2)
-    assert await _numbers(task, other) == ({"assigned": 1, "pending": 1, "completed": 0}, 2)
+    mine = await _numbers(task, reviewer, disputed=1)
+    theirs = await _numbers(task, other, disputed=1)
+    assert mine == ({"assigned": 5, "pending": 2, "completed": 3}, 2)
+    assert theirs == ({"assigned": 1, "pending": 1, "completed": 0}, 2)
 
 
 async def test_the_load_stays_when_the_cycle_is_completed_and_goes_with_a_draft(

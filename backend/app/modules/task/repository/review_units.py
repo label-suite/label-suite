@@ -360,7 +360,7 @@ class ReviewUnitRepository:
         """
         unit = AnnotationReviewUnit
         reviewed = case((unit.review_version > 0, 1), else_=0)
-        runs = await self._current_runs(task_id)
+        runs = await self.current_runs(task_id)
         rows = await self._session.execute(
             select(unit.reviewer_membership_id, func.count(), func.sum(reviewed))
             .where(
@@ -382,7 +382,7 @@ class ReviewUnitRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         unit = AnnotationReviewUnit
-        runs = await self._current_runs(task_id)
+        runs = await self.current_runs(task_id)
         count = await self._session.scalar(
             select(func.count())
             .select_from(unit)
@@ -431,12 +431,15 @@ class ReviewUnitRepository:
         )
         return cast("CursorResult[Any]", found).rowcount == 1
 
-    async def _current_runs(self, task_id: uuid.UUID) -> Sequence[uuid.UUID]:
+    async def current_runs(self, task_id: uuid.UUID) -> Sequence[uuid.UUID]:
         """Return the runs of the cycle the task points at.
 
         Not the open one: completing a task closes its cycle and keeps pointing at it, and its
         reviewers' work must still be there to see. They are read on their own, because within
         the statement about the units PostgreSQL may go through the units of every task.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         found = await self._session.scalars(
             select(TaskRun.id)

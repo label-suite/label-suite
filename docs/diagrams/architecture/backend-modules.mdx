@@ -5045,7 +5045,7 @@ classDiagram
 - **交接**：只動他待審的單位，那些單位的決策草稿同時失效；送出過審核的單位不換人。
 - **狀態只有一段運算式**：`repository/review_units.py` 的 `unit_state`，值是 `pending`、`disputed`、`finalized`，沒有單位時是空的。定稿記在 `settled_at`，由造成定稿的那個動作寫一次。列舉與排序也只有同一個檔案的 `review_units`。
 - **關於單位的句子不接表**：清單位置、名額編號與作者，每個單位各自以完整的鍵去查（清單位置經過週期，因為另一個鍵會讓資料庫走完整份清單）；負荷與未指派先讀出那一輪的執行再數。PostgreSQL 還沒有統計過新的執行時，每張表都當成只有一列，接表會變成逐列比對。`tests/integration/task/test_review_assignment_statistics.py` 在這個狀態下逐句數走過的列。
-- **數字**：`REVIEW_PROGRESS` 是 `RecordedReviews`，`RecordedWorkload` 的待審、已完成與未指派都由這張表數，範圍是任務指著的那一輪；待仲裁與例外是 0。
+- **數字**：`REVIEW_PROGRESS` 是 `RecordedReviews`，`RecordedWorkload` 的待審、已完成與未指派都由這張表數，範圍是任務指著的那一輪；待仲裁是還沒有人裁定的爭議單位最近一次審核記下的項數，例外是裁定為兩者皆非的票，兩邊用同一個來源。
 - **隔離**：不讀標準答案、切分與作答內容。決策草稿只有本人讀得到：model 只准 `repository/review_drafts.py` import，它的每一個公開方法都必填 `reviewer_membership_id`（`tests/lint/test_review_draft_access.py`）。標記員送出的回應看不出有沒有審核員；洩漏掃描在標記員的每一個頁面找審核員的識別碼。log 只有人數。
 - **鎖一個單位**：`lock_unit` 是把 `review_version` 寫回原值的 `UPDATE`，因為 SQLite 忽略 `SELECT … FOR UPDATE`，兩個視窗會讀到同一個版本。鎖住單位之後新增的列，外鍵只能指向單位，或者先鎖名額。
 
@@ -7041,7 +7041,6 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
 | 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskLeaderCondition`（`TASK_LEADER_ONLY` 掛在發布與推進任務的三個寫入端點）與 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask`、概覽、發布、推進任務的兩個、設定分頁的十個端點與成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
-| 待仲裁與最終例外的數字 | `REVIEW_PROGRESS` 的例外與 `TASK_WORKLOAD` 的待仲裁、例外是 0（[§審核的指派與單位狀態](#審核的指派與單位狀態)）：仲裁與例外的資料還沒有寫入者 | 仲裁的 change 在同一處補上數字 |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 設定密碼信寄出後寫入失敗 | 新增帳號與重發設定密碼信先當場寄、後寫資料庫；寄出之後寫入失敗（同時有人新增同一個 Email、資料庫故障）時，收件人拿到一條不存在的連結，打開只看到「連結無法使用」，回應是 `409` 或 `500` | 接受：寄不出就不建立帳號是規格要求，交易開著時寄信違反 [B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |

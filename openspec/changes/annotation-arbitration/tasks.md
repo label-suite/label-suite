@@ -63,7 +63,7 @@
 - [x] 4.2 重送、改判被擋與任務時間：`arbitration.py` 的 `replay`，在問執行還在不在進行之前分出重送、已經有人裁定與審核改過；`TK/service/review_submission.py` 的 `replay` 與 `_check_open` 與 `TK/repository/review_revisions.py` 的 `record` 加「還沒有票」。先寫失敗的 `IT/test_arbitration_replay.py`：「裁定重送不多寫」（`assert_last_action_replays`，試標與正式標記）；`IT/test_review_change.py` 加「有票之後改判被拒絕」；`IT/test_closing_action_task_time.py` 加仲裁一則。驗證：以上兩輪；「後端檢查」（D4；等 4.1） [@backend-developer]
 - [x] 4.3 讀單位：`TK/service/review_unit_reader.py` 給 `arbitration` 與 `ruling`。先寫失敗的 `IT/test_arbitration_read.py`：`[04-02-S246]`、`[04-02-S253]`（兩種狀態；讀的人看不到沒被採用的值與理由）、`[04-02-S255]`、案例檔的每一例經真的端點讀到的 `arbitration` 逐欄相同、S481 三種人拿到的欄位（`ruling` 裡的 `relationUses` 一律是空的）；`IT/test_review_workspace_unit.py` 的「每一種畫面拿得到的」照 delta 改；`IT/test_review_list_actions.py`：`[04-01-S239]`；`IT/test_review_list.py`：`[04-01-S233]`、「裁定過的單位一直留在清單」；`IT/test_review_list_activity.py`：`[04-01-S232]`。驗證：以上、`IT/test_review_workspace_units.py` 兩輪；「後端檢查」（ac；等 4.2） [@backend-developer]
 - [x] 4.4 定稿卡：`TK/service/sent_review.py`、`TK/conflict_chain.py` 給結果、依據、不列入的關係、路線與仲裁的步驟。先寫失敗的 `BT/unit/task/test_conflict_chain.py`（仲裁兩邊、審核員刪掉與加入的項、裁定的人看得到兩邊）；`IT/test_review_final_card.py`：四個欄位、`direct` 與 `revised` 的結果和現在相同、沒有理由、別的審核員看不到沒被採用的值。驗證：以上兩輪；「後端檢查」（D6；等 4.3） [@backend-developer]
-- [ ] 4.5 數字與回合：`TK/service/review_progress.py` 的 `RecordedReviews.counts`（兩者皆非的票數；現在固定是 0）、`TK/service/workload.py`（待仲裁與待處置），查詢都在 `TK/repository/rulings.py` 與 `review_units.py`。先寫失敗的 `IT/test_arbitration_numbers.py`：`[03-03-S188]`、`[03-03-S199]`、`[03-03-S205]`、`[04-02-S254]`、`[03-03-S253]`（#1258 已合併時連標記進度的端點；沒有合併時照 1.1 的決定移過去）、被排除的不算、退回草稿後的舊一輪不算；`IT/test_arbitration_round_end.py`：「最後一個爭議讓回合結束」（`assert_two_last_actions_complete_once`，真的端點）、`assert_review_counts_hold`、裁定成兩者皆非時不結束。編號從原來的檔案移過來。驗證：以上、`IT/test_review_workload.py`、`test_review_progress.py`、`test_round_completion.py` 兩輪；契約零差異；「後端檢查」（sd §數字；等 4.4） [@backend-developer]
+- [x] 4.5 數字與回合：`TK/service/review_progress.py` 的 `RecordedReviews.counts`（兩者皆非的票數；現在固定是 0）、`TK/service/workload.py`（待仲裁與待處置），查詢都在 `TK/repository/rulings.py` 與 `review_units.py`。先寫失敗的 `IT/test_arbitration_numbers.py`：`[03-03-S188]`、`[03-03-S199]`、`[03-03-S205]`、`[04-02-S254]`、`[03-03-S253]`（#1258 已合併時連標記進度的端點；沒有合併時照 1.1 的決定移過去）、被排除的不算、退回草稿後的舊一輪不算；`IT/test_arbitration_round_end.py`：「最後一個爭議讓回合結束」（`assert_two_last_actions_complete_once`，真的端點）、`assert_review_counts_hold`、裁定成兩者皆非時不結束。編號從原來的檔案移過來。驗證：以上、`IT/test_review_workload.py`、`test_review_progress.py`、`test_round_completion.py` 兩輪；契約零差異；「後端檢查」（sd §數字；等 4.4） [@backend-developer]
 
 ## 5. 後端：證明、量測與文件
 
@@ -104,30 +104,30 @@
 - [ ] 10.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-01,04-02,03-03,06-02`、`pnpm exec openspec validate annotation-arbitration --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外：`04-annotation`、`03-task-management`、`06-admin`）、`design/prototype/`、`design/system/tokens/`。群組 9 的改動交主 session 以 `codex exec` 看過 [@backend-developer]
 - [ ] 10.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
 
-## 45 條的主責測試
+## 44 條的主責測試
 
 沒有寫規格編號的是 04-02；△ 是只驗一部分的，另一半見後面。
 
-| 在哪裡驗 | task | 檔案                                                        | 編號                                   | 條數 |
-| :------- | :--- | :---------------------------------------------------------- | :------------------------------------- | ---: |
-| 後端     | 3.2  | `IT/test_review_actionable.py`                              | 04-01-S159                             |    1 |
-| 後端     | 3.3  | `BT/unit/task/test_dispute_items.py`                        | S245、S247、S248、S299、S303、S369     |    6 |
-| 後端     | 3.4  | `BT/unit/task/test_final_answer.py`                         | S304                                   |    1 |
-| 後端     | 4.1  | `IT/test_arbitration.py`                                    | S251△、S359△、S360△、S484△             |    4 |
-| 後端     | 4.1  | `IT/test_arbitration_access.py`                             | 06-02-S39                              |    1 |
-| 後端     | 4.3  | `IT/test_arbitration_read.py`                               | S246、S253、S255△                      |    3 |
-| 後端     | 4.3  | `IT/test_review_list*.py`                                   | 04-01-S232、04-01-S233、04-01-S239     |    3 |
-| 後端     | 4.5  | `IT/test_arbitration_numbers.py`                            | S254、03-03-S188△、S199△、S205△、S253△ |    5 |
-| 前端     | 7.2  | `RA/arbitration-card.test.tsx`                              | S236、S249、S250、S428、S480△          |    5 |
-| 前端     | 7.3  | `APP/annotation-workspace-page.arbitration.test.tsx`        | S252、S472△、S474、S475、S482          |    5 |
-| 前端     | 7.3  | `APP/annotation-list-page.review*.test.tsx`                 | 04-01-S240                             |    1 |
-| 前端     | 7.4  | `APP/annotation-workspace-page.review-unsaved.test.tsx`     | S476△、S477△                           |    2 |
-| 前端     | 7.5  | `RA/ruled-card.test.tsx`                                    | S481、S483△                            |    2 |
-| 前端     | 7.5  | `RV/submitted-review-card.test.tsx`、`review-unit.test.tsx` | S365、04-01-S241                       |    2 |
-| 前端     | 7.6  | `RV/final-card.test.tsx`                                    | S338                                   |    1 |
-| 前端     | 7.7  | 角色設定、審核設定的測試                                    | 06-02-S86、03-03-S144                  |    2 |
-| E2E      | 9.2  | `e2e/annotation/annotation-answer-lock.spec.ts`             | S402                                   |    1 |
-| 合計     |      |                                                             |                                        |   45 |
+| 在哪裡驗 | task | 檔案                                                        | 編號                                                 | 條數 |
+| :------- | :--- | :---------------------------------------------------------- | :--------------------------------------------------- | ---: |
+| 後端     | 3.2  | `IT/test_review_actionable.py`                              | 04-01-S159                                           |    1 |
+| 後端     | 3.3  | `BT/unit/task/test_dispute_items.py`                        | S245、S247、S248、S299、S303、S369                   |    6 |
+| 後端     | 3.4  | `BT/unit/task/test_final_answer.py`                         | S304                                                 |    1 |
+| 後端     | 4.1  | `IT/test_arbitration.py`                                    | S251△、S359△、S360△、S484△                           |    4 |
+| 後端     | 4.1  | `IT/test_arbitration_access.py`                             | 06-02-S39                                            |    1 |
+| 後端     | 4.3  | `IT/test_arbitration_read.py`                               | S246、S253、S255△                                    |    3 |
+| 後端     | 4.3  | `IT/test_review_list*.py`                                   | 04-01-S232、04-01-S233、04-01-S239                   |    3 |
+| 後端     | 4.5  | `IT/test_arbitration_numbers.py`                            | S254、03-03-S188△、S199△、S205△（S253△ 由 #1258 接） |    4 |
+| 前端     | 7.2  | `RA/arbitration-card.test.tsx`                              | S236、S249、S250、S428、S480△                        |    5 |
+| 前端     | 7.3  | `APP/annotation-workspace-page.arbitration.test.tsx`        | S252、S472△、S474、S475、S482                        |    5 |
+| 前端     | 7.3  | `APP/annotation-list-page.review*.test.tsx`                 | 04-01-S240                                           |    1 |
+| 前端     | 7.4  | `APP/annotation-workspace-page.review-unsaved.test.tsx`     | S476△、S477△                                         |    2 |
+| 前端     | 7.5  | `RA/ruled-card.test.tsx`                                    | S481、S483△                                          |    2 |
+| 前端     | 7.5  | `RV/submitted-review-card.test.tsx`、`review-unit.test.tsx` | S365、04-01-S241                                     |    2 |
+| 前端     | 7.6  | `RV/final-card.test.tsx`                                    | S338                                                 |    1 |
+| 前端     | 7.7  | 角色設定、審核設定的測試                                    | 06-02-S86、03-03-S144                                |    2 |
+| E2E      | 9.2  | `e2e/annotation/annotation-answer-lock.spec.ts`             | S402                                                 |    1 |
+| 合計     |      |                                                             |                                                      |   44 |
 
 另一半：S251 (2)、S476 (2)、S477 (2)、S480 (2)、S483 (3)(4)、03-03-S188、S199、S205、S253 裡處置之後的例外數字 → #1517；S255、S359、S360、S484 在操作紀錄頁籤上看到的 → #1351；S472 (3)(4) 操作紀錄的那一列 → #1351。
 

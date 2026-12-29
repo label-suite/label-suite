@@ -2,8 +2,10 @@
 
 This is the only file that may import their models, and only ruling on a unit, showing what became
 of one and the card of a settled unit may use it (``tests/lint/test_review_readers.py``): what an
-arbiter decided and why is nobody else's business (Hard Rule 6). Both are added and never changed.
-Nothing commits: the caller owns the transaction.
+arbiter decided and why is nobody else's business (Hard Rule 6). How many items were left to the
+project leader is a number, which ``RulingCounts`` gives to the progress of a run and of a task.
+Votes and final answers are added and never changed. Nothing commits: the caller owns the
+transaction.
 """
 
 import hashlib
@@ -12,15 +14,17 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy import CursorResult, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.task.closing import LockedRun
-from app.modules.task.models import AnnotationReviewUnit
+from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationExclusion
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
+from app.modules.task.repository.review_units import beside_exclusions
 from app.modules.task.work_states import ArbitrationChoice
 
-__all__ = ["RulingRepository", "VoteRow", "VoteValues"]
+__all__ = ["RulingCounts", "RulingRepository", "VoteRow", "VoteValues"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,3 +201,37 @@ class RulingRepository:
             )
         )
         return {assignment_id: payload for assignment_id, payload in rows}
+
+
+class RulingCounts:
+    """Counts votes and gives nothing else of them, for whoever may not read a ruling.
+
+    Args:
+        session: The caller's async session.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def open_exceptions(self, run_ids: Collection[uuid.UUID]) -> int:
+        """Return how many items of some runs were left to the project leader.
+
+        Every one of them is still open: nothing settles one yet (#1517). Excluded units do not
+        count, and the exclusions are gone through once (``beside_exclusions``).
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        vote = AnnotationArbitrationVote
+        if not run_ids:
+            return 0
+        left = (
+            select(vote.assignment_id)
+            .where(vote.run_id.in_(run_ids), vote.choice == constant("neither"))
+            .subquery("votes")
+        )
+        counted = case((TaskAnnotationExclusion.id.is_(None), left.c.assignment_id))
+        found = await self._session.scalar(
+            select(func.count(counted)).select_from(beside_exclusions(left, left.c.assignment_id))
+        )
+        return found or 0

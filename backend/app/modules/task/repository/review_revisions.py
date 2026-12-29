@@ -8,17 +8,18 @@ added and never changed. Nothing commits: the caller owns the transaction.
 """
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy import CursorResult, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.closing import LockedRun
-from app.modules.task.models import AnnotationReviewUnit, TaskMembership
+from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationExclusion, TaskMembership
 from app.modules.task.models.review_revisions import AnnotationReviewRevision
+from app.modules.task.repository.review_units import beside_exclusions, in_state
 
 __all__ = [
     "ReviewRevisionRepository",
@@ -191,6 +192,38 @@ class ReviewRevisionRepository:
             .limit(1)
         )
         return SentRevision(*row.one())
+
+    async def items_to_rule_on(self, run_ids: Collection[uuid.UUID]) -> int:
+        """Return how many items are in dispute in the units of some runs nobody has ruled on.
+
+        It is the number each last review was stored with. Excluded units do not count. The number
+        is looked up for each unit by the whole key of its last review, and the exclusions are gone
+        through once (``beside_exclusions``).
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        unit, sent = AnnotationReviewUnit, AnnotationReviewRevision
+        if not run_ids:
+            return 0
+        items = (
+            select(sent.dispute_count)
+            .where(sent.assignment_id == unit.assignment_id, sent.version == unit.review_version)
+            .correlate(unit)
+            .scalar_subquery()
+        )
+        waiting = (
+            select(unit.assignment_id, items.label("items"))
+            .where(unit.run_id.in_(run_ids), in_state("disputed"), unit.ruled_at.is_(None))
+            .subquery("units")
+        )
+        counted = case((TaskAnnotationExclusion.id.is_(None), waiting.c["items"]))
+        found = await self._session.scalar(
+            select(func.sum(counted)).select_from(
+                beside_exclusions(waiting, waiting.c.assignment_id)
+            )
+        )
+        return found or 0
 
     async def standing(self, assignment_id: uuid.UUID) -> UnitStanding:
         """Return how a unit was reviewed; it is there.
