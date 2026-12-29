@@ -9,7 +9,6 @@ did themselves. A search goes through ``ItemSearch``, and what is shown of a mat
 A reviewer's page is empty until #776 lists review units.
 """
 
-import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated
@@ -41,7 +40,7 @@ from app.modules.task.service.annotation_tasks import (
 )
 from app.modules.task.service.annotator_work import AnnotatorWorkReader, ShareKey
 from app.modules.task.service.history_reader import HistoryReader
-from app.modules.task.service.item_search import ItemSearch, Wanted, report_missing
+from app.modules.task.service.item_search import ItemSearch, Wanted, shows_ids
 from app.modules.task.service.item_texts import ItemTextReader, ListText
 from app.modules.task.work_states import RunType
 
@@ -119,7 +118,9 @@ class AnnotationItemService:
                 frozen_settings(row),
                 [RunItem(each.item_id, each.position) for each in rows],
                 locale,
-                named=await self._named(row.config_version_id, rows),
+                named=await shows_ids(
+                    self._prepared, row.config_version_id, [each.assignment_id for each in rows]
+                ),
             )
             viewer = await self._history.viewer(row.task_id, grant.principal.user_id, "annotator")
             if viewer is None:
@@ -127,20 +128,6 @@ class AnnotationItemService:
             done = await self._history.activity(viewer, [each.assignment_id for each in rows])
         items = [_item(each, texts[each.item_id], done.get(each.assignment_id)) for each in rows]
         return _page(items, total, limit, offset)
-
-    async def _named(self, config_version_id: uuid.UUID, rows: Sequence[ShareItemRow]) -> bool:
-        """Return whether the page shows its items by their ``id``, all of them or none.
-
-        Items that were not prepared show their place, as if the ``id`` could not be used: the
-        list goes on working, and the log says what to do. Looking at the whole dataset version
-        instead would make the time of this request tell about what others hold (Hard Rule 6).
-        """
-        slots = [each.assignment_id for each in rows]
-        named = (await self._prepared.named_by_id(config_version_id, slots)).values()
-        missing = sum(each is None for each in named)
-        if missing:
-            report_missing(config_version_id, missing)
-        return all(named)
 
     async def _matches(
         self,

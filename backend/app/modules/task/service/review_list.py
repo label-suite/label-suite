@@ -1,8 +1,14 @@
 """A reviewer's annotation list, with one row for each of his review units.
 
-Spec 04-01 §審核員視圖的清單; reviewer-list-rows system-design §一頁怎麼組.
+Spec 04-01 §審核員視圖的清單; reviewer-list-rows system-design §一頁怎麼組. A page is one
+``read_snapshot``, and how many statements it takes depends on neither the run nor the page. Which
+units are his is said by ``ReviewerShareRepository`` alone, as for the workspace's left column, and
+what he can do with one by ``ReviewViewerReader`` alone. Nothing here tells whom a unit belongs to,
+who reviewed it or that somebody has not submitted yet (Hard Rule 6), and nothing is written.
 """
 
+import uuid
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated
@@ -11,14 +17,29 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authz import AccessGrant
-from app.core.db import get_db
+from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
+from app.modules.task.item_summary import RunItem
+from app.modules.task.repository import (
+    AnnotationTaskRepository,
+    AnnotationTaskRow,
+    ReviewUnitRow,
+)
+from app.modules.task.repository.reviewer_share import ReviewerShareRepository
+from app.modules.task.repository.search_texts import SearchTextRepository
 from app.modules.task.schemas.review_list import (
     ReviewListItemData,
     ReviewListUnitData,
     ReviewUnitPageData,
 )
+from app.modules.task.schemas.review_workspace import ReviewAnnotatorData
 from app.modules.task.search_rules import Search
+from app.modules.task.service.annotation_tasks import find_granted_task, frozen_settings
+from app.modules.task.service.item_search import shows_ids
+from app.modules.task.service.item_texts import ItemTextReader
+from app.modules.task.service.member_directory import annotator_names
+from app.modules.task.service.review_list_answers import ReviewAnswerReader
+from app.modules.task.service.review_viewer import ReviewViewer, ReviewViewerReader
 from app.modules.task.work_states import ReviewUnitState, RunType
 
 __all__ = ["ReviewListService", "ReviewQuery", "get_review_list_service"]
@@ -46,6 +67,12 @@ class ReviewListService:
 
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
+        self._tasks = AnnotationTaskRepository(db)
+        self._viewers = ReviewViewerReader(db)
+        self._shares = ReviewerShareRepository(db)
+        self._answers = ReviewAnswerReader(db)
+        self._texts = ItemTextReader(db)
+        self._prepared = SearchTextRepository(db)
 
     async def list(
         self,
@@ -56,9 +83,92 @@ class ReviewListService:
         offset: int,
         locale: str,
     ) -> ReviewUnitPageData:
-        """Return one page of the caller's review units, in the stage's list order."""
+        """Return one page of the caller's review units, in the stage's list order.
+
+        Args:
+            grant: The grant of a reviewer.
+            run_type: The stage; empty when it has not started.
+            query: Which of them.
+            limit: The page size, at most 100.
+            offset: How many matches to skip; past the end the page is empty.
+            locale: The request's language, for the counts in a summary.
+
+        Raises:
+            NotFoundError: The task or the role cannot be seen any more.
+            RuntimeError: A unit is assigned and reviewed in a way that cannot be.
+            ValueError: The grant names no task or no acting role.
+            Exception: Whatever a read raises, unchanged.
+        """
+        unit_count = total = 0
         rows: Sequence[ReviewListUnitData] = ()
-        return ReviewUnitPageData(items=[*rows], total=0, limit=limit, offset=offset, unit_count=0)
+        async with read_snapshot(self._db):
+            row = await find_granted_task(self._tasks, grant)
+            run_id = row.run_id(run_type)
+            if run_id is not None:
+                viewer = await self._viewers.viewer(
+                    row.task_id, grant.principal.user_id, row.membership_id
+                )
+                unit_count = total = await self._shares.count(viewer, run_id, None)
+                if unit_count and query.state is not None:
+                    total = await self._shares.count(viewer, run_id, query.state)
+                if offset < total:
+                    units = await self._shares.page(
+                        viewer, row.task_id, run_id, limit, offset, query.state
+                    )
+                    rows = await self._rows(row, run_id, viewer, units, locale)
+        return ReviewUnitPageData(
+            items=[*rows], total=total, limit=limit, offset=offset, unit_count=unit_count
+        )
+
+    async def _rows(
+        self,
+        row: AnnotationTaskRow,
+        run_id: uuid.UUID,
+        viewer: ReviewViewer,
+        units: Sequence[ReviewUnitRow],
+        locale: str,
+    ) -> Sequence[ReviewListUnitData]:
+        """Return the rows of a page."""
+        items = {
+            each.dataset_item_id: RunItem(each.dataset_item_id, each.list_position)
+            for each in units
+        }
+        slots = await self._answers.slots(run_id, items)
+        people: defaultdict[uuid.UUID, dict[uuid.UUID, uuid.UUID]] = defaultdict(dict)
+        for slot in slots:
+            people[slot.item_id][slot.membership_id] = slot.user_id
+        names = await annotator_names(self._db, people)
+        submitted_at = {slot.slot_id: slot.submitted_at for slot in slots}
+        unit_ids = [each.assignment_id for each in units]
+        texts = await self._texts.list_summaries(
+            frozen_settings(row),
+            [*items.values()],
+            locale,
+            named=await shows_ids(self._prepared, row.config_version_id, unit_ids),
+        )
+        branches = await self._viewers.branches(viewer, units)
+        rows = list[ReviewListUnitData]()
+        for each in units:
+            named = names[each.dataset_item_id, each.annotator_membership_id]
+            text = texts[each.dataset_item_id]
+            rows.append(
+                ReviewListUnitData(
+                    unit_id=each.assignment_id,
+                    dataset_item_id=each.dataset_item_id,
+                    sample_id=text.label,
+                    summary=text.summary,
+                    annotator=ReviewAnnotatorData(
+                        annotator_id=each.annotator_membership_id, name=named.name, code=named.code
+                    ),
+                    state=each.state,
+                    action="arbitrate" if branches[each.assignment_id] == "arbitration" else "edit",
+                    submitted_at=submitted_at[each.assignment_id],
+                    last_action=None,
+                    last_activity_at=None,
+                    review=None,
+                )
+            )
+        return rows
 
     async def item(self, grant: AccessGrant, run_type: RunType, item_id: str) -> ReviewListItemData:
         """Return the answers of one item.

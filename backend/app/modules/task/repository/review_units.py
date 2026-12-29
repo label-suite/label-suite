@@ -38,6 +38,7 @@ __all__ = [
     "ReviewUnitRow",
     "ReviewUnitState",
     "UnitStateCounts",
+    "in_state",
     "review_units",
     "unit_state",
 ]
@@ -130,6 +131,11 @@ def _state(unit: type[AnnotationReviewUnit]) -> ColumnElement[ReviewUnitState]:
         (unit.settled_at.is_(None), "disputed"),
         else_="finalized",
     )
+
+
+def in_state(state: ReviewUnitState) -> ColumnElement[bool]:
+    """Return the condition that a unit is in one state, for a statement about units."""
+    return _state(AnnotationReviewUnit) == state
 
 
 def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewUnitState]:

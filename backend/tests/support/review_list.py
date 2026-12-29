@@ -1,15 +1,33 @@
 """Reading a reviewer's list through the real routes (spec 04-01, #1478)."""
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import httpx
+from sqlalchemy import delete, update
 
-from tests.support.annotation_list import acting_path
+from app.modules.task.models import TaskReviewerRosterMember
+from tests.support.annotation_list import acting_path, ok_data
 from tests.support.browser import Browser
+from tests.support.history import add_person, add_slot_on, submit_slot
+from tests.support.review_floor import Floor
+from tests.support.review_units import give_unit
+from tests.support.review_workspace import Reviewer
 
-__all__ = ["ITEM", "OPERATIONS", "UNITS", "ZONE", "ask"]
+__all__ = [
+    "ITEM",
+    "OPERATIONS",
+    "UNITS",
+    "ZONE",
+    "another",
+    "ask",
+    "leave_the_roster",
+    "listed",
+    "make_arbiter",
+    "units_of",
+    "whole_list",
+]
 
 UNITS = "listReviewUnits"
 ITEM = "getReviewItem"
@@ -38,3 +56,72 @@ async def ask(
         params={name: value for name, value in query.items() if value is not None},
         headers={"Accept-Language": locale},
     )
+
+
+async def listed(who: Reviewer, **how: Any) -> dict[str, Any]:
+    """Return a page of a reviewer's list for his floor's stage; ``how`` is that of ``ask``."""
+    how = {"runType": who.floor.kind} | how
+    return ok_data(await ask(who.browser, who.floor.ready.id, **how))
+
+
+async def whole_list(who: Reviewer, *, limit: int = 20, **how: Any) -> list[dict[str, Any]]:
+    """Return the rows of every page, one after the other; the totals have to agree."""
+    rows: list[dict[str, Any]] = []
+    while True:
+        page = await listed(who, limit=limit, offset=len(rows), **how)
+        rows += page["items"]
+        if not page["hasMore"]:
+            assert page["total"] == len(rows)
+            return rows
+
+
+def units_of(rows: list[dict[str, Any]]) -> list[uuid.UUID]:
+    """Return the units of some rows."""
+    return [uuid.UUID(row["unitId"]) for row in rows]
+
+
+async def another(
+    floor: Floor,
+    slot: uuid.UUID,
+    name: str,
+    reviewer: uuid.UUID | None,
+    *,
+    status: str = "submitted",
+    outputs: Sequence[dict[str, Any]] = (),
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """Let somebody else answer the item of ``slot`` too; return the slot and the membership.
+
+    Args:
+        floor: The run.
+        slot: A slot of the item.
+        name: What the annotator is called.
+        reviewer: Whose the unit is, or ``None`` for nobody's; without a submission there is none.
+        status: How far the annotation is.
+        outputs: What was answered, as it is stored.
+    """
+    person = await add_person(floor.db, floor.ready.id, "annotator", name)
+    added = await add_slot_on(floor.db, slot, person.membership_id)
+    await submit_slot(floor.db, added, status=status, outputs=outputs)
+    if status == "submitted":
+        await give_unit(floor.db, added, reviewer)
+    return added, person.membership_id
+
+
+async def leave_the_roster(floor: Floor, member: uuid.UUID) -> None:
+    """Take a reviewer off the roster, as the settings do; he stays a member."""
+    roster = TaskReviewerRosterMember
+    await floor.db.execute(delete(roster).where(roster.reviewer_membership_id == member))
+    await floor.db.commit()
+
+
+async def make_arbiter(floor: Floor, member: uuid.UUID) -> None:
+    """Let a reviewer who is on the roster arbitrate from now on."""
+    roster = TaskReviewerRosterMember
+    changed = await floor.db.execute(
+        update(roster)
+        .where(roster.reviewer_membership_id == member)
+        .values(can_arbitrate=True)
+        .returning(roster.reviewer_membership_id)
+    )
+    assert changed.scalars().all() == [member]
+    await floor.db.commit()

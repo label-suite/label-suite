@@ -28,6 +28,7 @@ __all__ = [
     "ReviewViewerRepository",
     "ReviewerMembership",
     "own_open_slots",
+    "of_submission",
 ]
 
 
@@ -78,7 +79,7 @@ class ItemAnnotator:
     submitted: bool
 
 
-def _submitted(column: InstrumentedAttribute[uuid.UUID]) -> ScalarSelect[uuid.UUID]:
+def of_submission[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
     """Return a column of the submitted record of a slot; ``NULL`` when nobody submitted it.
 
     It is looked up for each slot instead of joined, see ``_slots``. Who only has to know whether
@@ -138,7 +139,7 @@ def own_open_slots(run_id: uuid.UUID, user_id: uuid.UUID) -> Select[uuid.UUID]:
             slot.task_run_id == run_id,
             member.user_id == user_id,
             TaskAnnotationExclusion.id.is_(None),
-            _submitted(AnnotationRecord.id).is_(None),
+            of_submission(AnnotationRecord.id).is_(None),
         )
     )
 
@@ -242,10 +243,15 @@ class ReviewViewerRepository:
         """
         slot, member = TaskAnnotationAssignment, TaskMembership
         whose = func.coalesce(
-            _submitted(AnnotationRecord.author_membership_id), slot.assignee_membership_id
+            of_submission(AnnotationRecord.author_membership_id), slot.assignee_membership_id
         )
         rows = await self._session.execute(
-            select(slot.id, member.id, member.user_id, _submitted(AnnotationRecord.id).is_not(None))
+            select(
+                slot.id,
+                member.id,
+                member.user_id,
+                of_submission(AnnotationRecord.id).is_not(None),
+            )
             .select_from(slot)
             .outerjoin(member, member.id == whose)
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
@@ -277,7 +283,7 @@ class ReviewViewerRepository:
         rows = await self._session.execute(
             select(slot.dataset_item_id, member.id, member.user_id)
             .select_from(slot)
-            .outerjoin(member, member.id == _submitted(AnnotationRecord.author_membership_id))
+            .outerjoin(member, member.id == of_submission(AnnotationRecord.author_membership_id))
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
             .where(
                 slot.task_run_id == run_id,

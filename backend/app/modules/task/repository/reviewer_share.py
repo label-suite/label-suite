@@ -1,7 +1,8 @@
 """Which review units of a run are one reviewer's (repository layer; annotation-review-unit).
 
 ``_parts`` is the only place that says it, and the page, a position, the counts and the number per
-item all go by it, so that they never disagree; the reviewer's list of #1478 is to use it as well.
+item all go by it, so that they never disagree; the reviewer's list goes by it too, and so does
+its search with ``within_share``.
 A reviewer has the units
 
 1. assigned to him now,
@@ -16,7 +17,7 @@ None of this reads an answer or a review.
 """
 
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, Select, and_, case, exists, func, or_, select, union_all
@@ -31,14 +32,15 @@ from app.modules.task.models import (
 from app.modules.task.repository.review_units import (
     LIST_POSITION,
     SLOT_NO,
-    ReviewUnitColumns,
     ReviewUnitRow,
+    ReviewUnitState,
+    in_state,
     review_units,
 )
 from app.modules.task.repository.review_viewers import own_open_slots
 from app.modules.task.review_branch import ReviewViewer
 
-__all__ = ["ReviewerShareRepository", "ShareCounts"]
+__all__ = ["ReviewerShareRepository", "ShareCounts", "within_share"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,12 +73,19 @@ def _parts(viewer: ReviewViewer) -> list[ColumnElement[bool]]:
     return [and_(part, ~is_excluded.correlate(unit)) for part in parts]
 
 
-def _together(parts: Sequence[Select[*ReviewUnitColumns]]) -> Select[*ReviewUnitColumns]:
-    """Return the statement of all parts in the order ``review_units`` lists units in."""
+def within_share[*Columns](viewer: ReviewViewer, units: Select[*Columns]) -> Select[*Columns]:
+    """Return those of some units that are the reviewer's, in the order of the run's list.
+
+    Args:
+        viewer: The reviewer.
+        units: A statement about ``AnnotationReviewUnit`` that names the run and selects
+            ``LIST_POSITION`` and ``SLOT_NO``.
+    """
+    parts = [units.where(part) for part in _parts(viewer)]
     if len(parts) == 1:
-        return parts[0]
-    units = union_all(*(part.order_by(None) for part in parts)).subquery("units")
-    return select(units).order_by(units.c[LIST_POSITION.name], units.c[SLOT_NO.name])
+        return parts[0].order_by(None).order_by(LIST_POSITION, SLOT_NO)
+    share = union_all(*(part.order_by(None) for part in parts)).subquery("units")
+    return select(share).order_by(share.c[LIST_POSITION.name], share.c[SLOT_NO.name])
 
 
 class ReviewerShareRepository:
@@ -98,6 +107,7 @@ class ReviewerShareRepository:
         run_id: uuid.UUID,
         limit: int,
         offset: int,
+        state: ReviewUnitState | None = None,
     ) -> list[ReviewUnitRow]:
         """Return one page of the reviewer's units in list order, the units of an item together.
 
@@ -107,9 +117,12 @@ class ReviewerShareRepository:
             run_id: The run.
             limit: The page size.
             offset: How many units to skip; past the end the page is empty.
+            state: Only the units in this state, or ``None`` for all of them.
         """
         units = review_units(task_id, run_id)
-        share = _together([units.where(part) for part in _parts(viewer)])
+        if state is not None:
+            units = units.where(in_state(state))
+        share = within_share(viewer, units)
         rows = await self._session.execute(share.limit(limit).offset(offset))
         return [ReviewUnitRow(*row) for row in rows]
 
@@ -163,9 +176,21 @@ class ReviewerShareRepository:
         units = review_units(task_id, run_id).where(owed == 0)
         if item_id is not None:
             units = units.where(unit.dataset_item_id == item_id)
-        share = _together([units.where(part) for part in _parts(viewer)])
+        share = within_share(viewer, units)
         row = (await self._session.execute(share.limit(1))).one_or_none()
         return None if row is None else ReviewUnitRow(*row).assignment_id
+
+    async def count(
+        self, viewer: ReviewViewer, run_id: uuid.UUID, state: ReviewUnitState | None
+    ) -> int:
+        """Return how many units the reviewer has in one state, or in all of them."""
+        counted = select(func.count().label("units")).where(AnnotationReviewUnit.run_id == run_id)
+        if state is not None:
+            counted = counted.where(in_state(state))
+        found = await self._session.scalars(
+            union_all(*(counted.where(part) for part in _parts(viewer)))
+        )
+        return sum(found)
 
     async def counts(self, viewer: ReviewViewer, run_id: uuid.UUID) -> ShareCounts:
         """Return how many units the reviewer has and of how many his account sent a review."""
