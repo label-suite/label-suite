@@ -87,6 +87,45 @@
     "collapse": "Collapse",
     "collapseName": "Collapse: {{id}}"
   },
+  "review": {
+    "toolbar": {
+      "statusFilter": "Filter by review status",
+      "allStatuses": "All review statuses",
+      "search": "Search by ID, annotator, review status, completion time or content"
+    },
+    "columns": {
+      "annotator": "Annotator",
+      "state": "Review Status",
+      "result": "Annotation Result",
+      "distribution": "Label Distribution"
+    },
+    "notes": {
+      "disputed": "not finalized",
+      "finalized": "locked"
+    },
+    "arbitrate": "Arbitrate",
+    "editName": "Edit {{id}} {{name}}",
+    "arbitrateName": "Arbitrate {{id}} {{name}}",
+    "hidden": "Shown after you submit",
+    "none": "(none)",
+    "tones": {
+      "within": "Within 1 SD of the mean",
+      "over_one": "More than 1 SD from the mean",
+      "over_one_and_half": "More than 1.5 SD from the mean"
+    },
+    "distribution": {
+      "named": "{{name}}: {{text}}",
+      "scores": "mean {{mean}}, SD {{std}}, ±1.5 SD range {{lower}}~{{upper}}",
+      "text": "Free-text task — compare annotator answers side by side",
+      "more": "More labels not shown"
+    },
+    "totalTime": {
+      "name": "Total time",
+      "minutes": "{{m}}m {{s}}s",
+      "seconds": "{{s}}s",
+      "unknown": "Unknown"
+    }
+  },
   "empty": {
     "none": "No data yet.",
     "filtered": "No matching data.",

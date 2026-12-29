@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   ANNOTATION_WORKSPACE_PATH,
   ANNOTATOR_STATUSES,
+  REVIEW_STATES,
   annotatorStatusFilter,
   listHref,
   listHrefFromWorkspace,
@@ -17,6 +18,7 @@ import {
   readTaskAddress,
   replaceSample,
   replaceUnit,
+  reviewStateFilter,
   tidyListSearch,
   tidyWorkspaceSearch,
   workspaceHref,
@@ -157,7 +159,7 @@ describe("tidyListSearch", () => {
     expect(search.has("notice")).toBe(false);
   });
 
-  it("[reviewer's status is kept for now] leaves the reviewer's status and notice in the URL", () => {
+  it("leaves a review state and the notice in the reviewer's URL", () => {
     const search = tidyListSearch(
       new URLSearchParams(
         `task_id=${TASK}&role=reviewer&status=disputed&notice=no_actionable_review`,
@@ -165,6 +167,19 @@ describe("tidyListSearch", () => {
     );
     expect(search.get("status")).toBe("disputed");
     expect(search.get("notice")).toBe("no_actionable_review");
+  });
+
+  it.each([
+    ["reviewer", "submitted"],
+    ["reviewer", "saved"],
+    ["reviewer", "DISPUTED"],
+    ["annotator", "disputed"],
+    ["annotator", "finalized"],
+  ])("takes a status off that is not the %s's: %s", (role, status) => {
+    const search = tidyListSearch(
+      new URLSearchParams(`task_id=${TASK}&role=${role}&status=${status}&limit=50`),
+    );
+    expect(search.toString()).toBe(`task_id=${TASK}&role=${role}&limit=50&run_type=dry_run`);
   });
 
   it("trims q, drops an empty q, and leaves out defaults and invalid page values", () => {
@@ -216,6 +231,20 @@ describe("annotatorStatusFilter", () => {
       annotatorStatusFilter(read(`task_id=${TASK}&status=pending&role=reviewer`)),
     ).toBeUndefined();
     expect(annotatorStatusFilter(read(`task_id=${TASK}`))).toBeUndefined();
+  });
+});
+
+describe("the reviewer's states", () => {
+  it("lists the three in the order the filter shows them, and sends only the reviewer's", () => {
+    expect(REVIEW_STATES).toEqual(["pending", "disputed", "finalized"]);
+    for (const state of REVIEW_STATES) {
+      expect(reviewStateFilter(read(`task_id=${TASK}&role=reviewer&status=${state}`))).toBe(state);
+    }
+    expect(
+      reviewStateFilter(read(`task_id=${TASK}&role=annotator&status=pending`)),
+    ).toBeUndefined();
+    expect(reviewStateFilter(read(`task_id=${TASK}&role=reviewer&status=saved`))).toBeUndefined();
+    expect(reviewStateFilter(read(`task_id=${TASK}&role=reviewer`))).toBeUndefined();
   });
 });
 
@@ -502,7 +531,16 @@ describe("the list and the workspace round-trip", () => {
 
   const combinations = roles.flatMap((role) =>
     runTypes.flatMap((runType) =>
-      views.flatMap((view) => identities.map((identity) => ({ role, runType, view, ...identity }))),
+      views.flatMap((view) =>
+        identities.map((identity) => ({
+          role,
+          runType,
+          // 「已儲存」 is an annotator's state only.
+          view:
+            role === "reviewer" && view.status === "saved" ? { ...view, status: "disputed" } : view,
+          ...identity,
+        })),
+      ),
     ),
   );
 
