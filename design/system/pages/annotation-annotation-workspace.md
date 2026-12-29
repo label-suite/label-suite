@@ -1,12 +1,12 @@
 # `annotation/annotation-workspace`
 
-> 批次 `b3-annotation-review` ｜規格 [`docs/specs/04-annotation/02-annotation-workspace.mdx`](../../../docs/specs/04-annotation/02-annotation-workspace.mdx) ｜檔案 `design/prototype/pages/annotation/annotation-workspace.html`（1589 行）＋ `annotation-workspace.config.js`（8479 行）、`annotation-workspace.spans.js`、`annotation-workspace.demo.js`、`task-config.engine.js` ｜交付包 commit `eb9a884`
+> 批次 `b3-annotation-review` ｜規格 [`docs/specs/04-annotation/02-annotation-workspace.mdx`](../../../docs/specs/04-annotation/02-annotation-workspace.mdx) ｜檔案 `design/prototype/pages/annotation/annotation-workspace.html`（1590 行）＋ `annotation-workspace.config.js`（8479 行）、`annotation-workspace.spans.js`、`annotation-workspace.demo.js`、`task-config.engine.js` ｜交付包 commit `eb9a884`
 
 ## 入口
 
 `annotation/annotation-list` 點一列（帶 `task_id`、`sample_id`、`role`、`run_type`，解析在 `annotation-workspace.config.js:8388`–`:8399`）。
 
-載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`empty-state.css`、`content-tabs.css`、`input.css`、`task-management/task-config.css`；腳本 `sidebar.js`、`annotation-history.js`、`modal-focus.js`（`:1300`）、`theme.js`、`analytics.js`、`task-list.data.js`、`task-detail.data.js`、`task-config.data.js`、`task-config.yaml.js`、`task-config.dataset.js`、`task-config.engine.js`（`:1555`）、`annotation-workspace.data.js`、`own-annotation.js`（自己還沒送出標記的單位先不能審，和標記清單共用）、`annotation-workspace.demo.js`（示範的操作指引、`sim_state`）、`annotation-workspace.readonly.js`（只能看的作答，#1501）、`annotation-workspace.spans.js`（原文的圈選區）、`annotation-workspace.config.js`。
+載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`empty-state.css`、`content-tabs.css`、`input.css`、`task-management/task-config.css`；腳本 `sidebar.js`、`annotation-history.js`、`modal-focus.js`（`:1300`）、`theme.js`、`analytics.js`、`task-list.data.js`、`task-detail.data.js`、`task-config.data.js`、`task-config.yaml.js`、`task-config.dataset.js`、`task-config.engine.js`（`:1555`）、`pages/shared/review-owners.js`（每個審核單位歸哪一位審核員，標記清單、儀表板與任務詳情共用，#1508）、`annotation-workspace.data.js`、`own-annotation.js`（自己還沒送出標記的單位先不能審，和標記清單共用）、`annotation-workspace.demo.js`（示範的操作指引、`sim_state`）、`annotation-workspace.readonly.js`（只能看的作答，#1501）、`annotation-workspace.spans.js`（原文的圈選區）、`annotation-workspace.config.js`。
 
 網址沒帶 `sample_id` 就不載入作業區：標記員與審核員導回標記清單，專案負責人導回任務詳情的最終例外池（`sampleId`，`annotation-workspace.config.js:8412`；`buildExceptionPoolUrl`，`:2001`）。專案負責人的麵包屑第 2 層連到同一處。
 
