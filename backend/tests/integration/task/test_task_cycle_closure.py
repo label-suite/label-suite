@@ -3,7 +3,7 @@
 "結案被擋時一次列出全部原因").
 
 Real login and the real route. The work of a run is rows; what the reviews have left is set by
-replacing ``REVIEW_PROGRESS``, because no review can be sent yet (#1229).
+replacing ``REVIEW_PROGRESS``. Real reviews are in ``test_review_round_end.py``.
 """
 
 import json

@@ -1,7 +1,7 @@
 """Who reviews what an annotator submits (spec review-assignment; design D1, D2, D11).
 
-Everything is submitted through the real route. The reviews somebody already has are prepared,
-until one can be sent (#1229). The trial's rules are in ``test_review_assignment_trial.py``.
+Everything is submitted and reviewed through the real routes. The trial's rules are in
+``test_review_assignment_trial.py``.
 """
 
 from collections import Counter
@@ -18,7 +18,8 @@ from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import label, stored
 from tests.support.failing_writes import writes_of
 from tests.support.review_floor import add_floor
-from tests.support.review_units import review_unit, units_of_other_items
+from tests.support.review_sending import really_review
+from tests.support.review_units import units_of_other_items
 from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
@@ -61,7 +62,7 @@ async def test_a_new_unit_goes_to_whoever_has_the_least_pending(
     """[04-02-S421] Scenario: 新的給待審最少的人."""
     floor = await add_floor(client, account_db, pending=[*pending, *[JIA] * sent])
     for slot in floor.prepared[len(pending) :]:
-        await review_unit(account_db, slot, floor.reviewers[JIA], settled=True)
+        await really_review(floor, slot, floor.reviewers[JIA], settled=True)
     before = await floor.units()
 
     await floor.submit(0)
@@ -93,7 +94,7 @@ async def test_a_changed_submission_keeps_its_reviewer(
     floor = await add_floor(client, account_db, kind=kind, reviewers=2, pending=[JIA])
     await floor.submit(0)
     assert await floor.given(*floor.prepared, floor.slots[0]) == [JIA, YI]
-    await review_unit(account_db, floor.prepared[0], floor.reviewers[JIA], settled=True)
+    await really_review(floor, floor.prepared[0], floor.reviewers[JIA], settled=True)
     before = await floor.units()
 
     ok_data(await floor.write(floor.slots[0], label("negative")))

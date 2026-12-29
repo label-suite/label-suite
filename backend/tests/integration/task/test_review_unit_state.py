@@ -1,7 +1,6 @@
 """What state a review unit is in and who may know what of it (spec review-unit-state).
 
-One expression answers for a single unit, for a filter and for the totals. The reviews are
-prepared, until one can be sent (#1229).
+One expression answers for a single unit, for a filter and for the totals.
 """
 
 import uuid
@@ -26,7 +25,8 @@ from tests.factories.tasks import add_membership
 from tests.support.annotation_work import add_record
 from tests.support.closing import RunningTask, add_running_task, submit
 from tests.support.history import add_slot_on
-from tests.support.review_units import add_review_draft, give_unit, review_unit
+from tests.support.review_sending import floor_of, really_review
+from tests.support.review_units import add_review_draft, give_unit
 
 pytestmark = pytest.mark.integration
 
@@ -48,8 +48,9 @@ async def _six(client: httpx.AsyncClient, db: AsyncSession) -> tuple[RunningTask
     for slot in range(2, 6):
         await submit(db, task, slot)
     await give_unit(db, task.slots[3], reviewer)
-    await review_unit(db, task.slots[4], reviewer)
-    await review_unit(db, task.slots[5], reviewer, times=2, settled=True)
+    floor = await floor_of(db, task)
+    await really_review(floor, task.slots[4], reviewer)
+    await really_review(floor, task.slots[5], reviewer, times=2, settled=True)
     return task, reviewer
 
 

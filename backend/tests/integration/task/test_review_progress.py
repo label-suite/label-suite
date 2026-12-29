@@ -1,6 +1,6 @@
 """What the review units leave open of a run (spec review-unit-state "完成檢查數真的審核單位").
 
-``REVIEW_PROGRESS`` over real units. The reviews are prepared, until one can be sent (#1229).
+``REVIEW_PROGRESS`` over real units.
 """
 
 from collections.abc import Iterator
@@ -27,7 +27,8 @@ from tests.support.closing import (
 from tests.support.iaa import worker_app
 from tests.support.lifecycle import closure, send_closure
 from tests.support.publications import overview_path
-from tests.support.review_units import give_unit, review_unit
+from tests.support.review_sending import floor_of, really_review
+from tests.support.review_units import give_unit
 from tests.support.task_authz import assert_status
 from tests.support.trial_rounds import add_result
 
@@ -57,9 +58,9 @@ async def test_the_counts_are_those_of_the_units(
     for number in range(5):
         await submit(db, task, number)
     await give_unit(db, task.slots[0], reviewer)
-    await review_unit(db, task.slots[2], reviewer)
+    await really_review(await floor_of(db, task), task.slots[2], reviewer)
     for number in (3, 4):
-        await review_unit(db, task.slots[number], reviewer, settled=True)
+        await really_review(await floor_of(db, task), task.slots[number], reviewer, settled=True)
 
     left = await assert_review_counts_hold(
         REVIEW_PROGRESS, db, task.id, task.work.run_id, open_dispute=True
@@ -128,7 +129,8 @@ async def test_finished_reviews_end_the_round(
 ) -> None:
     task = await add_running_task(audit_client, audit_db, held=1, unassigned=1)
     await submit(audit_db, task, 0)
-    await review_unit(audit_db, task.slots[0], task.ready.reviewers[0], settled=True)
+    floor = await floor_of(audit_db, task)
+    await really_review(floor, task.slots[0], task.ready.reviewers[0], settled=True)
     leader = await Closer.of(migrated_engine, celery_app, task, reviews=REVIEW_PROGRESS)
 
     await leader.exclude(1)

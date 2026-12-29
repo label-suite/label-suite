@@ -2,7 +2,8 @@
 等待 IAA 確認", "任一條件沒滿足就維持試標中", "讀不到的數字不當成零", "整個回合都被排除時照常完成").
 
 The last action goes through the real ``ClosingActionRunner``. The slots, the submissions and
-the exclusions are rows; what the reviews have left is set by the test until #1229 records it.
+the exclusions are rows; what the reviews have left is set by the test. Real reviews are
+in ``test_review_round_end.py``.
 """
 
 import uuid
@@ -92,7 +93,7 @@ async def test_the_last_open_condition_ends_the_round(
 ) -> None:
     """試標五條都滿足才自動轉: each of the five once as the last one.
 
-    The reminder to the project leaders is #740; real reviews are #1229 and #781.
+    The reminder to the project leaders is #740; real reviews are in ``test_review_round_end.py``.
     """
     task = await add_running_task(audit_client, audit_db, held=2, unassigned=1)
     await submit(audit_db, task, 0)

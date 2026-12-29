@@ -23,8 +23,10 @@ from app.modules.task.models import (
     TaskMembership,
 )
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
-from tests.support.annotation_list import ok_data
+from tests.support.annotation_list import ok_data, set_config
 from tests.support.annotation_writes import label, output
+from tests.support.closing import RunningTask
+from tests.support.frozen_settings import default_fragments
 from tests.support.review_floor import Floor, add_floor
 from tests.support.review_units import give_unit
 from tests.support.review_workspace import (
@@ -35,7 +37,20 @@ from tests.support.review_workspace import (
     review_body,
 )
 
-__all__ = ["MANY", "ONE", "TEXT", "THREE", "TWO", "Kept", "Sender", "desk", "kept", "sender"]
+__all__ = [
+    "MANY",
+    "ONE",
+    "TEXT",
+    "THREE",
+    "TWO",
+    "Kept",
+    "Sender",
+    "desk",
+    "floor_of",
+    "kept",
+    "really_review",
+    "sender",
+]
 
 ONE, TWO, TEXT = "single_label", "multi_label", "free_text"
 THREE = (ONE, TWO, TEXT)
@@ -102,6 +117,37 @@ class Sender:
 async def sender(client: httpx.AsyncClient, floor: Floor, member: uuid.UUID) -> Sender:
     """Sign a reviewer of the floor in, to send reviews."""
     return Sender(await as_reviewer(client, floor, member))
+
+
+async def floor_of(db: AsyncSession, running: RunningTask) -> Floor:
+    """Return a run of the closing-action tests as a floor, to send its reviews.
+
+    Those tasks are written without the settings of their output types, which a review needs.
+    """
+    await set_config(db, running.id, output_configs=default_fragments(ONE))
+    return Floor(db, running.ready, running.kind, running.work, (), running.slots, ())
+
+
+async def really_review(
+    floor: Floor, slot: uuid.UUID, member: uuid.UUID, *, settled: bool = False, times: int = 1
+) -> None:
+    """Hand a unit to a reviewer on the roster and send his reviews of it through the real route.
+
+    Args:
+        floor: The floor with the run of ``floor.kind`` in progress.
+        slot: The submitted slot.
+        member: The reviewer.
+        settled: Whether the last review accepts everything; the others leave a dispute.
+        times: How many reviews he sends.
+    """
+    await give_unit(floor.db, slot, member)
+    who = await sender(floor.ready.leader.client, floor, member)
+    kinds = [each["outputType"] for each in (await who.who.unit(slot))["answer"]["outputs"]]
+    for number in range(1, times + 1):
+        reason = {"decision": "bypass", "reason": f"review {number}"}
+        accepts = settled and number == times
+        await who.sent(slot, {} if accepts else dict.fromkeys(kinds, reason))
+    await floor.db.rollback()
 
 
 async def desk(
