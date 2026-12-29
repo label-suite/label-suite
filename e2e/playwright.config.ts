@@ -26,12 +26,13 @@
  *   (CELERY_TASK_ALWAYS_EAGER=true), so no Redis or worker is needed (REDIS_URL
  *   points at a closed port so no counter reaches a real Redis); compose
  *   mode starts no backend and passes no such value (email-celery-worker D12).
+ *   The three web servers are described in shared/app-servers.ts, which the QA
+ *   environment (scripts/qa/) starts too, on addresses of its own.
  * - The backend computes trial-round IAA with the stand-in
  *   (IAA_STAND_IN_ENABLED=true), so a trial round can finish computing; compose
  *   mode passes no such value (iaa-calculation-interface design D4).
- * - A task gets its dataset through the real import (shared/task_db.py
- *   `add-dataset`, or a create request that carries one); the backend has no
- *   dataset stand-in to switch on.
+ * - A task gets its dataset through the real import, with the create request
+ *   that carries it; the backend has no dataset stand-in to switch on.
  * - The backend runs on a SQLite file under the Playwright output directory,
  *   which Playwright clears before it starts the web servers, so every run
  *   migrates a fresh database.
@@ -71,8 +72,9 @@
  */
 import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 
+import { appServers } from "./shared/app-servers.ts";
 import type { MailStubOptions } from "./shared/fixtures/index.ts";
-import { BACKEND_DIR, E2E_DIR, OUTPUT_DIR, SQLITE_PATH } from "./shared/run-paths.ts";
+import { OUTPUT_DIR, SQLITE_PATH } from "./shared/run-paths.ts";
 
 const DEFAULT_BASE_URL = "http://localhost:5173";
 const DEFAULT_API_URL = "http://localhost:8000";
@@ -141,14 +143,6 @@ function readUrl(name: string, fallback?: string): URL {
     throw new Error(`${name} must be an absolute http:// or https:// URL.`);
   }
   return url;
-}
-
-/** Returns the URL's port, or the scheme's default port when none is given. */
-function portOf(url: URL): string {
-  if (url.port !== "") {
-    return url.port;
-  }
-  return url.protocol === "https:" ? "443" : "80";
 }
 
 /** Whether to target a running public entry point instead of dev servers. */
@@ -245,59 +239,26 @@ function devServerConfig(): Config {
         dependencies: ["matrix-ceiling"],
       },
     ],
-    webServer: [
-      {
-        name: "mail-stub",
-        cwd: E2E_DIR,
-        command: `node shared/mail-stub/server.ts --host ${MAIL_STUB_URL.hostname} --port ${portOf(MAIL_STUB_URL)}`,
-        url: `${MAIL_STUB_URL.origin}/health`,
-        reuseExistingServer: !isCI,
-        timeout: 30_000,
-        gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
-      },
-      {
-        name: "backend",
-        cwd: BACKEND_DIR,
-        command: `uv run alembic upgrade head && uv run uvicorn app.main:create_app --factory --host ${apiUrl.hostname} --port ${portOf(apiUrl)}`,
-        url: `${apiUrl.origin}/api/v1/health`,
-        env: {
-          CORS_ALLOWED_ORIGINS: baseUrl.origin,
-          SQLITE_PATH,
-          // Background work runs in the backend process: no Redis, no worker.
-          // Fixed here, never read from the root .env (e2e-testing spec).
-          CELERY_TASK_ALWAYS_EAGER: "true",
-          // No real IAA algorithm exists yet: the stand-in lets a trial round finish.
-          IAA_STAND_IN_ENABLED: "true",
-          // Without this the backend falls back to redis://localhost:6379, this
-          // machine's real Redis, and reuseExistingServer makes that certain
-          // locally. A closed port sends the login lockout, current-password and
-          // email-change counters down their fail-open path.
-          REDIS_URL: "redis://127.0.0.1:1",
-          // A mail service and Google sign-in, both configured (design D14).
-          RESEND_API_KEY: PLACEHOLDER,
-          MAIL_FROM: "Label Suite <no-reply@example.com>",
-          RESEND_API_BASE_URL: MAIL_STUB_URL.origin,
-          PUBLIC_BASE_URL: baseUrl.origin,
-          GOOGLE_CLIENT_ID: PLACEHOLDER,
-          GOOGLE_CLIENT_SECRET: PLACEHOLDER,
-          GOOGLE_REDIRECT_URI: `${baseUrl.origin}/account/google/callback`,
-        },
-        reuseExistingServer: !isCI,
-        timeout: 120_000,
-        gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
-      },
-      {
-        name: "frontend",
-        command: `pnpm --filter frontend dev --host ${baseUrl.hostname} --port ${portOf(baseUrl)}`,
-        url: baseUrl.origin,
-        env: {
-          VITE_API_BASE_URL: apiUrl.origin,
-        },
-        reuseExistingServer: !isCI,
-        timeout: 120_000,
-        gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
-      },
-    ],
+    webServer: appServers({
+      baseUrl,
+      apiUrl,
+      mailStubUrl: MAIL_STUB_URL,
+      // A closed port: without it the backend falls back to this machine's real
+      // Redis, and reuseExistingServer makes that certain locally. It sends the
+      // login lockout, current-password and email-change counters down their
+      // fail-open path.
+      redisUrl: "redis://127.0.0.1:1",
+      sqlitePath: SQLITE_PATH,
+      // The journeys end a round by themselves; the stand-in lets it finish.
+      iaaStandIn: true,
+      placeholder: PLACEHOLDER,
+      googleSignIn: true,
+    }).map((server) => ({
+      ...server,
+      reuseExistingServer: !isCI,
+      timeout: server.name === "mail-stub" ? 30_000 : 120_000,
+      gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5_000 },
+    })),
   };
 }
 

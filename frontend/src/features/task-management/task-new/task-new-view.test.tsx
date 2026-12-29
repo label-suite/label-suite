@@ -1,6 +1,6 @@
 /**
  * The whole New Task body (ui-design §元件樹 TaskNewView, §離開確認視窗; spec
- * task-creation 「四個步驟的操作列與第三步骨架」「進入新增任務時先確認權限再顯示精靈」
+ * task-creation 「各步驟的操作列」「進入新增任務時先確認權限再顯示五個步驟」
  * 「建立選項讀取失敗時顯示可重試的面板」「取消與關閉頁籤共用離開確認」). The page
  * layer (tab marks, the blocked screen, leaving) is group 5's.
  */
@@ -27,6 +27,7 @@ import {
   optionsErrorResponse,
   optionsHandler,
 } from "./task-new-fixtures.test-helper";
+import { passClassification } from "./task-new-host.test-helper";
 import { TaskNewView } from "./task-new-view";
 import { useTaskNew } from "./use-task-new";
 
@@ -79,6 +80,11 @@ function renderView(onLeave = vi.fn()) {
   return { user, upload, onLeave };
 }
 
+const currentStep = () =>
+  within(screen.getByRole("list", { name: "建立步驟" }))
+    .getAllByRole("listitem")
+    .find((step) => step.getAttribute("aria-current") === "step");
+
 beforeEach(() => {
   resetTaskNewDraft();
 });
@@ -120,7 +126,7 @@ describe("TaskNewView", () => {
     expect(await screen.findByRole("textbox", { name: "任務名稱" })).toHaveValue("");
   });
 
-  it("[03-02-S01][03-02-S02] lands on a blank step one with Cancel and a disabled Next", async () => {
+  it("[03-02-S02] lands on a blank step one with Cancel and a disabled Next", async () => {
     server.use(optionsHandler());
     renderView();
 
@@ -130,7 +136,7 @@ describe("TaskNewView", () => {
     expect(screen.getByTestId("step-one-banner")).toHaveTextContent("");
   });
 
-  it("[03-02-S04][03-02-S05] goes to step two and back with everything kept", async () => {
+  it("[03-02-S04] 第一步之後是欄位分類: on to the label settings and back with everything kept", async () => {
     server.use(optionsHandler());
     const { user, upload } = renderView();
     await user.type(await screen.findByRole("textbox", { name: "任務名稱" }), "情感分類");
@@ -144,15 +150,19 @@ describe("TaskNewView", () => {
 
     await user.click(screen.getByRole("button", { name: "下一步" }));
 
-    const stepTwo = screen.getByRole("heading", { level: 2, name: "標記設定檔" });
-    expect(stepTwo).toHaveFocus();
+    expect(screen.getByRole("heading", { level: 2, name: "欄位分類" })).toHaveFocus();
+    expect(currentStep()).toHaveTextContent("欄位分類");
+    expect(screen.getByRole("button", { name: "下一步" })).toBeDisabled();
+
+    await passClassification(user);
+
+    expect(screen.getByRole("heading", { level: 2, name: "標記設定檔" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "下一步" })).toBeEnabled();
     expect(screen.queryByRole("textbox", { name: "任務名稱" })).toBeNull();
-    const steps = within(screen.getByRole("list", { name: "建立步驟" })).getAllByRole("listitem");
-    expect(steps.find((step) => step.getAttribute("aria-current") === "step")).toHaveTextContent(
-      "標記設定檔",
-    );
+    expect(currentStep()).toHaveTextContent("標記設定檔");
 
+    await user.click(screen.getByRole("button", { name: "上一步" }));
+    expect(screen.getByRole("combobox", { name: "turns 的分類" })).toHaveValue("public");
     await user.click(screen.getByRole("button", { name: "上一步" }));
 
     expect(screen.getByRole("heading", { level: 2, name: "基本資料" })).toHaveFocus();
@@ -164,7 +174,38 @@ describe("TaskNewView", () => {
     expect(screen.getByRole("checkbox", { name: "分類" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "單一標籤" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "單一項目" })).toHaveAttribute("aria-checked", "true");
-    expect(getTaskNewDraft().step).toBe(1);
+    expect(getTaskNewDraft().step).toBe("basicInfo");
+  });
+
+  it("a file without records under the chosen source holds Next and is named", async () => {
+    server.use(optionsHandler());
+    const { user, upload } = renderView();
+    await user.type(await screen.findByRole("textbox", { name: "任務名稱" }), "情感分類");
+    const rows = [1, 2, 3].map((id) => ({ id, text: "t" }));
+    await upload(new File([JSON.stringify({ train: rows, dev: rows })], "a.json"));
+    await upload(new File([JSON.stringify({ train: rows })], "b.json"));
+    await user.click(screen.getByRole("checkbox", { name: "分類" }));
+    await user.click(screen.getByRole("radio", { name: "單一標籤" }));
+    await user.click(screen.getByRole("radio", { name: "單一項目" }));
+    expect(screen.getByRole("button", { name: "下一步" })).toBeEnabled();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "資料列來源" }), "dev · 3 筆");
+    await act(async () => {
+      await finishAll(standIns);
+    });
+
+    expect(screen.getByTestId("step-one-banner")).toHaveTextContent(
+      "「b.json」在目前的資料列來源下取不出紀錄，請移除它，或換一個資料列來源。",
+    );
+    expect(screen.getByRole("button", { name: "下一步" })).toBeDisabled();
+
+    const row = screen
+      .getAllByTestId("dataset-file-row")
+      .find((entry) => entry.textContent.includes("b.json"));
+    if (row === undefined) throw new Error("no row for b.json");
+    await user.click(within(row).getByRole("button", { name: "移除檔案" }));
+
+    expect(screen.getByRole("button", { name: "下一步" })).toBeEnabled();
   });
 
   it("選繼續編輯留在原處: focus on 繼續編輯, Esc and a click outside keep editing, focus returns", async () => {

@@ -1827,6 +1827,22 @@
    * computation. free_text has no numeric stats: returns null, and no
    * countable answer returns '', so each caller renders its own localized
    * placeholder. `lang` only picks the wording of the dimension stats. */
+  /* 每個標籤被標了幾次，次數多的在前；評分與自由文字沒有標籤，回傳 null。 */
+  function countReviewLabels(outKey, rows) {
+    if (['single_label', 'multi_label', 'sequence_tagging', 'entity_recognition', 'relation_identification']
+      .indexOf(outKey) === -1) return null;
+    var items = [];
+    var byName = {};
+    rows.forEach(function (row) {
+      if (row.bypass) return;
+      countKeysForRow(outKey, row.answer).forEach(function (name) {
+        if (!byName[name]) items.push(byName[name] = { name: name, count: 0 });
+        byName[name].count += 1;
+      });
+    });
+    return items.sort(function (a, b) { return b.count - a.count; });
+  }
+
   function computeReviewStats(outKey, rows, lang) {
     var effectiveRows = rows.filter(function (row) { return !row.bypass; });
     switch (outKey) {
@@ -1835,16 +1851,9 @@
       case 'sequence_tagging':
       case 'entity_recognition':
       case 'relation_identification': {
-        var counts = {};
-        var order = [];
-        effectiveRows.forEach(function (row) {
-          countKeysForRow(outKey, row.answer).forEach(function (key) {
-            if (!(key in counts)) { counts[key] = 0; order.push(key); }
-            counts[key] += 1;
-          });
-        });
-        order.sort(function (a, b) { return counts[b] - counts[a]; });
-        return order.map(function (key) { return key + '×' + counts[key]; }).join(' · ');
+        return countReviewLabels(outKey, rows).map(function (item) {
+          return item.name + '×' + item.count;
+        }).join(' · ');
       }
       case 'single_dim':
         return dimensionStatsLine('', effectiveRows.map(function (row) { return row.answer; }), lang);
@@ -2669,116 +2678,6 @@
     return getStickyReviewers(taskId, runType)[stickyUnitKey(sampleId, annotatorId)] || null;
   }
 
-  /* issue singyichen/label-suite#596 (FR-093): the ONLY flow difference between run_types is
-   * assignment granularity -- there is no manual-assignment mode, so this
-   * is the sole, deterministic derivation both the workspace and the
-   * list view (group 4) must agree on. Round-robins over `reviewerIds` in
-   * the order `units` is given:
-   *
-   *   official_run (per_unit): one unit = one sample, spread 1-for-1
-   *     across the roster. Any two reviewers' counts differ by at most 1
-   *     by construction (ceil vs floor of unitCount / rosterCount) --
-   *     no post-hoc balancing pass is needed.
-   *   dry_run (per_sample): round-robins over DISTINCT sample_ids
-   *     instead of units, so every unit sharing a sample_id inherits
-   *     that sample's reviewer and one reviewer sees every annotator's
-   *     answer for that sample together.
-   *
-   * `unit.annotator_id` is never consulted for eligibility: FR-093 states
-   * a reviewer is NOT excluded from assignment merely for being the
-   * unit's own annotator (that non-participant restriction applies only
-   * to arbiters, FR-060). Determinism follows from using only the input
-   * arrays' order -- no randomness, no wall-clock read -- so the same
-   * `(runType, units, reviewerIds)` always yields the same assignment.
-   *
-   * issue singyichen/label-suite#824 (design.md D2) adds an OPTIONAL fourth argument, the
-   * `getStickyReviewers()` lookup: a unit found in it keeps its submitter
-   * whatever the roster now looks like, and the positional deal walks only
-   * the units left over. Optional, and the function stays pure, because
-   * that purity is what lets callers feed it synthetic units without first
-   * staging storage; reading the lookup is taskReviewAssignments()' job.
-   * Omit it and the behavior is the pre-singyichen/label-suite#824 one, verbatim. */
-  function getReviewAssignments(runType, units, reviewerIds, stickyByUnit) {
-    /* Sorted before anything else because assignment is positional -- the
-       dry_run branch keys on a sample's first appearance and official_run
-       walks the array with a fixed stride. Left in caller order, the list
-       page and the workspace would each derive their own assignment from
-       whatever order they happened to build `units` in, and a reviewer
-       would see one set of units in the list and another in the
-       workspace. Sorting here makes the assignment a property of the
-       units themselves, so every caller agrees without having to know
-       it is under an ordering obligation. */
-    var list = (Array.isArray(units) ? units : []).slice().sort(function (a, b) {
-      return a.sample_id === b.sample_id
-        ? String(a.annotator_id).localeCompare(String(b.annotator_id))
-        : String(a.sample_id).localeCompare(String(b.sample_id));
-    });
-    var roster = Array.isArray(reviewerIds) ? reviewerIds : [];
-    var sticky = stickyByUnit || {};
-    /* No early return on an empty roster: a unit whose reviewer already
-       submitted keeps that reviewer even when nobody is checked any more
-       (singyichen/label-suite#824 symptom 2 -- otherwise emptying the roster erases the record of
-       who reviewed what). Units with nobody to deal to are simply dropped,
-       which is the same [] the old early return produced. */
-    if (runType === 'dry_run') {
-      /* per_sample granularity outranks per-unit stickiness (FR-093 本版
-         修訂 3): one stuck unit takes its whole sample with it, so a sample
-         is never split between two reviewers. */
-      var sampleOrder = [];
-      var seenSample = Object.create(null);
-      var stickyBySample = Object.create(null);
-      list.forEach(function (unit) {
-        if (!seenSample[unit.sample_id]) {
-          seenSample[unit.sample_id] = true;
-          sampleOrder.push(unit.sample_id);
-        }
-        if (stickyBySample[unit.sample_id]) return;
-        var sampleStickyId = sticky[stickyUnitKey(unit.sample_id, unit.annotator_id)];
-        if (sampleStickyId) stickyBySample[unit.sample_id] = sampleStickyId;
-      });
-      var reviewerBySample = Object.create(null);
-      var dealtSamples = 0;
-      sampleOrder.forEach(function (sampleId) {
-        if (stickyBySample[sampleId]) {
-          reviewerBySample[sampleId] = stickyBySample[sampleId];
-          return;
-        }
-        if (!roster.length) return;
-        reviewerBySample[sampleId] = roster[dealtSamples % roster.length];
-        dealtSamples += 1;
-      });
-      return list
-        .filter(function (unit) { return !!reviewerBySample[unit.sample_id]; })
-        .map(function (unit) {
-          return {
-            sample_id: unit.sample_id,
-            annotator_id: unit.annotator_id,
-            reviewer_id: reviewerBySample[unit.sample_id],
-          };
-        });
-    }
-    var assignments = [];
-    var dealtUnits = 0;
-    list.forEach(function (unit) {
-      var reviewerId = sticky[stickyUnitKey(unit.sample_id, unit.annotator_id)];
-      if (!reviewerId) {
-        if (!roster.length) return;
-        /* The stride counts only units being dealt, so FR-093 本版修訂 2's
-           "任兩位審核員的分派筆數差距 MUST NOT 超過 1" is measured over the
-           待分配池 rather than over a list whose stuck members would
-           otherwise push the rotation off by their own count. */
-        reviewerId = roster[dealtUnits % roster.length];
-        dealtUnits += 1;
-      }
-      assignments.push({
-        sample_id: unit.sample_id,
-        annotator_id: unit.annotator_id,
-        reviewer_id: reviewerId,
-      });
-    });
-    return assignments;
-  }
-
   /* issue singyichen/label-suite#596: the roster that decides assignment lives HERE, not at any
    * call site -- callers only ever need "which units is THIS reviewer
    * assigned", never the roster itself, so the source can change in one
@@ -2789,10 +2688,13 @@
    * for tasks that seed no reviewer_ids -- dropping it would leave every
    * such task with no assignable reviewer instead of today's demo cast. */
   function taskReviewerRoster(taskId) {
-    var profile = findTaskDetailProfile(taskId);
-    return (profile && profile.reviewerIds && profile.reviewerIds.length)
-      ? profile.reviewerIds.slice()
+    var profile = findTaskDetailProfile(taskId) || {};
+    var moves = profile.reviewerMoves || [];
+    /* 有異動紀錄時，空的名單就是大家都離開了，不退回示範名單。 */
+    var ids = profile.reviewerIds && (profile.reviewerIds.length || moves.length)
+      ? profile.reviewerIds
       : REVIEWER_ROSTER.map(function (r) { return r.id; });
+    return global.LabelSuiteReviewOwners.stillIn(ids, moves);
   }
 
   /* issue singyichen/label-suite#868 / singyichen/label-suite#1146 (FR-060): arbiter eligibility belongs only to the
@@ -2808,17 +2710,6 @@
     return profile.arbiterIds.filter(function (id) { return known.indexOf(id) >= 0; });
   }
 
-  /* issue singyichen/label-suite#868 (FR-093): every designated arbiter is reserved from NEW
-     review assignment. Preserve reviewer order because the positional deal
-     depends on it; do not silently keep one arbiter in the pool when more
-     than one was designated. */
-  function reviewAssignmentRoster(reviewerIds, arbiterIds) {
-    var reserved = Array.isArray(arbiterIds) ? arbiterIds : [];
-    return (Array.isArray(reviewerIds) ? reviewerIds : []).filter(function (reviewerId) {
-      return reserved.indexOf(reviewerId) === -1;
-    });
-  }
-
   /* issue singyichen/label-suite#824 (FR-093 本版修訂 4): the read-only gate's membership test.
      Lives here, beside the roster the assignment itself is dealt from, so
      the workspace cannot answer "is this reviewer on the roster" from a
@@ -2827,12 +2718,45 @@
     return taskReviewerRoster(taskId).indexOf(reviewerId) >= 0;
   }
 
-  /* issue singyichen/label-suite#824 (design.md D3): the one entry point that combines the task's
-     roster with its sticky lookup. Callers that have a taskId go through
-     here; getReviewAssignments() stays the pure rule underneath. */
+  /* 一個審核單位什麼時候送出、誰審的、第一次什麼時候審（規格 04-02 §審核指派 第 1、9 條）。改過再送不算新的一次，
+     所以看歷程裡的第一次。示範的標記員列一開始就在，`arrivedAt` 是空字串。 */
+  function getReviewUnitTimes(taskId, runType, sampleId, annotatorId) {
+    var isSeeded = getReviewerMockRows(taskId, sampleId).some(function (row) { return row.annotator === annotatorId; });
+    var reviewerId = getStickyReviewers(taskId, runType)[stickyUnitKey(sampleId, annotatorId)] || '';
+    var review = reviewerId && readSampleEntry(
+      taskId, 'reviewer', runType, sampleId, { annotatorId: annotatorId, reviewerId: reviewerId });
+    var decision = ((review && review.history) || []).filter(function (event) { return REVIEW_DECISION_EVENT_ACTIONS[event.action]; })[0];
+    return {
+      sampleId: String(sampleId),
+      annotatorId: annotatorId,
+      arrivedAt: isSeeded ? '' : getSampleFirstSubmittedAt(taskId, runType, sampleId, annotatorId),
+      reviewer: reviewerId,
+      reviewedAt: (decision && decision.at) || (review && review.submittedAt) || '',
+    };
+  }
+
+  /* 標記員第一次送出的時間；改過再送出一次也不變（規格 04-02 §儲存草稿與提交 第 8 條）。 */
+  function getSampleFirstSubmittedAt(taskId, runType, sampleId, annotatorId) {
+    var entry = readSampleEntry(taskId, 'annotator', runType, sampleId, { annotatorId: annotatorId });
+    var event = ((entry && entry.history) || []).filter(function (item) { return item.action === 'submitted'; })[0];
+    return entryStatus(entry) === 'submitted' ? (event && event.at) || entry.submittedAt || '' : '';
+  }
+
+  /* 這個任務每一個審核單位歸誰；沒有人接手的不在裡面。規則只寫在 shared/review-owners.js。
+     `units` 要給全部的單位：誰手上有幾筆會影響下一筆給誰。 */
   function taskReviewAssignments(taskId, runType, units) {
-    var roster = reviewAssignmentRoster(taskReviewerRoster(taskId), taskArbiterRoster(taskId));
-    return getReviewAssignments(runType, units, roster, getStickyReviewers(taskId, runType));
+    var profile = findTaskDetailProfile(taskId) || {};
+    var stageId = runType === 'official_run' ? 'official' : 'r' + currentTrialRound(taskId);
+    var owners = global.LabelSuiteReviewOwners.trace({
+      runType: runType,
+      units: units.map(function (unit) { return getReviewUnitTimes(taskId, runType, unit.sample_id, unit.annotator_id); }),
+      moves: global.LabelSuiteReviewOwners.movesOf(profile.reviewerMoves, currentTrialCycle(taskId), stageId),
+      activeIds: taskReviewerRoster(taskId),
+      arbiterIds: taskArbiterRoster(taskId),
+    });
+    return units.map(function (unit, i) {
+      return { sample_id: unit.sample_id, annotator_id: unit.annotator_id, reviewer_id: owners[i] };
+    }).filter(function (assignment) { return !!assignment.reviewer_id; });
   }
 
   function getAssignedReviewUnits(taskId, runType, reviewerId, units) {
@@ -3548,66 +3472,6 @@
     return result;
   }
 
-  /* issue singyichen/label-suite#761: 014's 審核指派 table used to read a hand-seeded per-reviewer
-     workload, so it could not satisfy 014 AC-1.6 ("Overview 調整
-     `reviewer_ids` 勾選並儲存後，負荷分布即時反映") or SC-034 ("與成員清單
-     「審核負荷」欄即時一致") -- a static seed cannot react to anything. The
-     numbers live here, beside the assignment rule that produces them, for
-     the same reason computeReviewSummary() does (issue singyichen/label-suite#501): the table and
-     the workspace must never disagree about who owns which unit.
-
-     `reviewerIds` is the task's STORED `reviewer_ids`, deliberately NOT
-     pre-filtered to active members. FR-005j requires that removing or
-     disabling a reviewer who still holds 待審 work returns that `pending`
-     to the unassigned pool while `done` stays as historical stats -- which
-     only works if their units are still attributed to them first and then
-     split by liveness. Pre-filtering would instead silently re-deal their
-     work to whoever is left, and the unassigned pool would never move.
-
-     A unit counts as `done` for its assigned reviewer once that reviewer's
-     submission exists, which is exactly what takes the unit past `pending`
-     -- `disputed` means reviewed-and-escalated, not unreviewed. */
-  function computeReviewWorkload(taskId, runType, reviewerIds, activeReviewerIds) {
-    var units = listReviewUnits(taskId, runType);
-    var statusByUnit = {};
-    units.forEach(function (unit) {
-      statusByUnit[unit.sampleId + '::' + unit.annotatorId] = unit.status;
-    });
-    /* getReviewAssignments() sorts its input before dealing, so the result
-       cannot be zipped back by index -- join on the unit identity instead. */
-    /* issue singyichen/label-suite#824: the sticky lookup is passed in, but `reviewerIds` stays
-       the caller's STORED roster (see above) -- the two consumers share the
-       fact of who already reviewed what, not a roster. Swapping in
-       taskReviewerRoster() here would re-deal a departed reviewer's units
-       before the liveness split below ever sees them, and the unassigned
-       pool FR-005j requires would never move. */
-    var assignmentRoster = reviewAssignmentRoster(reviewerIds, taskArbiterRoster(taskId));
-    var assignments = getReviewAssignments(runType, units.map(function (unit) {
-      return { sample_id: unit.sampleId, annotator_id: unit.annotatorId };
-    }), assignmentRoster, getStickyReviewers(taskId, runType));
-    var active = Array.isArray(activeReviewerIds) ? activeReviewerIds : [];
-    var byReviewer = {};
-    /* An empty roster leaves getReviewAssignments() with nothing to deal,
-       so every unit it dropped is unassigned by definition. */
-    var unassigned = units.length - assignments.length;
-    assignments.forEach(function (assignment) {
-      var status = statusByUnit[assignment.sample_id + '::' + assignment.annotator_id];
-      var reviewed = status === REVIEW_UNIT_STATUS.DISPUTED
-        || status === REVIEW_UNIT_STATUS.FINALIZED;
-      if (!byReviewer[assignment.reviewer_id]) {
-        byReviewer[assignment.reviewer_id] = { pending: 0, done: 0 };
-      }
-      if (reviewed) {
-        byReviewer[assignment.reviewer_id].done += 1;
-      } else if (active.indexOf(assignment.reviewer_id) < 0) {
-        unassigned += 1;
-      } else {
-        byReviewer[assignment.reviewer_id].pending += 1;
-      }
-    });
-    return { byReviewer: byReviewer, unassigned: unassigned };
-  }
-
   /* Issue singyichen/label-suite#449 keeps the enumeration in listReviewUnits() and leaves this
      the projection the counters need, so the summary and the quick-review
      target can never disagree about which units exist. */
@@ -3620,7 +3484,8 @@
    *   pending     = units nobody has reviewed yet
    *   disputed    = units sitting in the dispute pool
    *   unfinalized = total - finalized (pending units included: not final)
-   *   coveragePct = round((total - pending) / total * 100), 0 when total = 0
+   *   coveragePct = (total - pending) / total * 100 to one decimal, at most
+   *                 99.9 while a unit is pending, 0 when total = 0 (04-01 Q62)
    * 審核覆蓋率 is the share of units past 待審, NOT a completion rate
    * (issue singyichen/label-suite#310): a unit past MY review can still be approved-but-short-of-
    * quorum, modified or disputed, so 100% coverage must never be rendered
@@ -3631,7 +3496,10 @@
    * illustrative summary. The condition is the presence of data, never a
    * task id (Generalization-First). */
   function computeReviewSummary(taskId, runType) {
-    var statuses = listReviewUnitStatuses(taskId, runType);
+    return summarizeReviewStatuses(listReviewUnitStatuses(taskId, runType));
+  }
+
+  function summarizeReviewStatuses(statuses) {
     var counts = { pending: 0, approved: 0, modified: 0, disputed: 0, finalized: 0 };
     var derivable = false;
     statuses.forEach(function (status) {
@@ -3648,7 +3516,8 @@
       disputed: counts.disputed,
       finalized: counts.finalized,
       unfinalized: total - counts.finalized,
-      coveragePct: total === 0 ? 0 : Math.round(((total - counts.pending) / total) * 100),
+      coveragePct: total === 0 ? 0 :
+        Math.min(counts.pending ? 99.9 : 100, Math.round(((total - counts.pending) / total) * 1000) / 10),
       derivable: derivable,
     };
   }
@@ -3685,6 +3554,7 @@
       pending: '待審 {n} 個',
       disputed: '爭議中 {n} 個',
       iaa: 'IAA {n}',
+      iaaPassed: 'IAA {n}/{total} 達標',
       iaaNotComputable: 'IAA 無法計算',
     },
     en: {
@@ -3692,7 +3562,8 @@
       pending: '{n} pending',
       disputed: '{n} disputed',
       iaa: 'IAA {n}',
-      iaaNotComputable: 'IAA Not computable',
+      iaaPassed: 'IAA {n}/{total} passed',
+      iaaNotComputable: 'IAA unavailable',
     },
   };
 
@@ -3709,11 +3580,13 @@
       if (summary.pending > 0) push('pending', summary.pending);
       if (summary.disputed > 0) push('disputed', summary.disputed);
       /* IAA is tri-state (dataset-017 FR-039.4): a number renders at the
-         2-decimal precision used everywhere else; `null` means the caller
+         2-decimal precision used everywhere else, and a task with several
+         output types passes { passed, total } (04-01 Q61); `null` means the caller
          ran the derivation and it came back not computable, which must be
          stated rather than silently dropped; `undefined` means this task
          carries no IAA in its summary at all, so nothing is appended. */
       if (iaa === null) push('iaaNotComputable', '');
+      else if (iaa && iaa.total) push('iaaPassed', iaa.passed, iaa.total);
       else if (iaa !== undefined) push('iaa', Number(iaa).toFixed(2));
       result[lang] = parts.join(' · ');
     });
@@ -3774,11 +3647,7 @@
      never disagree. */
   function listActionableReviewUnits(taskId, runType, reviewerId) {
     var units = listReviewUnits(taskId, runType);
-    /* The FULL enumeration goes in: getReviewAssignments() is positional --
-       official_run walks the sorted list with a fixed stride and dry_run
-       keys on a sample's first appearance -- so handing it a pre-filtered
-       subset would shift every reviewer's share and make the workspace
-       disagree with the list page about who owns what. */
+    /* 要給全部的單位：誰手上有幾筆會影響下一筆給誰（taskReviewAssignments）。 */
     var assignedKeys = {};
     getAssignedReviewUnits(taskId, runType, reviewerId, units.map(function (unit) {
       return { sample_id: unit.sampleId, annotator_id: unit.annotatorId };
@@ -4104,7 +3973,8 @@
      * timestamp reflecting true submit -> review -> arbitration causal
      * order. Never used outside this seeder: real user actions keep writing
      * their own real-time stamps via appendHistoryEvent/markSampleSubmitted. */
-    var seedEventClockMs = Date.now();
+    /* 從五分鐘前開始，種下的時間才不會比使用者接著做的事還晚（review-owners.js 照時間重演）。 */
+    var seedEventClockMs = Date.now() - 5 * 60 * 1000;
     function nextSeedEventAt() {
       seedEventClockMs += 1000;
       return new Date(seedEventClockMs).toISOString();
@@ -4350,6 +4220,7 @@
     getReviewerMockRows: getReviewerMockRows,
     getReviewUnitRows: getReviewUnitRows,
     computeReviewStats: computeReviewStats,
+    countReviewLabels: countReviewLabels,
     dimDeviationClass: dimDeviationClass,
     meanStd: meanStd,
     convertSubmissionAnswer: convertSubmissionAnswer,
@@ -4362,17 +4233,17 @@
     getReviewUnitStatus: getReviewUnitStatus,
     getAnnotatorLockReason: getAnnotatorLockReason,
     getReviewUnitLane: getReviewUnitLane,
-    getReviewAssignments: getReviewAssignments,
+    getReviewUnitTimes: getReviewUnitTimes,
+    getSampleFirstSubmittedAt: getSampleFirstSubmittedAt,
     getStickyReviewers: getStickyReviewers,
     getStickyReviewerId: getStickyReviewerId,
     taskReviewerRoster: taskReviewerRoster,
     taskArbiterRoster: taskArbiterRoster,
-    reviewAssignmentRoster: reviewAssignmentRoster,
     taskReviewAssignments: taskReviewAssignments,
     isRosterReviewer: isRosterReviewer,
     getAssignedReviewUnits: getAssignedReviewUnits,
     computeReviewSummary: computeReviewSummary,
-    computeReviewWorkload: computeReviewWorkload,
+    summarizeReviewStatuses: summarizeReviewStatuses,
     formatReviewSummary: formatReviewSummary,
     listRunItems: listRunItems,
     listReviewUnits: listReviewUnits,

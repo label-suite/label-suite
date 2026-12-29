@@ -140,7 +140,7 @@ describe("SamplingEditor", () => {
       "每回合抽樣筆數要是 1 以上的整數。",
     );
     expect(count).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByTestId("min-annotators-error")).toHaveTextContent("最少標記者數需 >= 2。");
+    expect(screen.getByTestId("min-annotators-error")).toHaveTextContent("最少標記者數需 >= 1。");
 
     await user.type(count, "1");
 

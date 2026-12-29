@@ -18,8 +18,11 @@ from typing import Any, get_args
 
 from app.core.i18n import SUPPORTED_LOCALES
 from app.modules.task.output_settings_parts import (
+    check_answer_rules,
     check_entity_sources,
     check_template,
+    default_settings,
+    read_always_on,
     read_entity_source,
     read_prefill,
     read_template,
@@ -105,33 +108,6 @@ _CHECKS: Mapping[str, tuple[Any, str]] = {
 
 class OutputSettingsError(Exception):
     """The settings declaration breaks a rule; the message names every problem found."""
-
-
-def default_settings(
-    entry: OutputSettingsEntry, common: tuple[FieldEntry, ...], locale: str
-) -> dict[str, Any]:
-    """Return the default settings fragment of one output type in ``locale``.
-
-    Args:
-        entry: The output type's declaration.
-        common: The shared fields, added after its own.
-        locale: A supported language; it picks the default of ``text`` fields.
-
-    Returns:
-        A fresh fragment; a ``dimension`` field spreads into its four keys.
-
-    Raises:
-        KeyError: ``locale`` is not supported.
-    """
-    settings: dict[str, Any] = {}
-    for field in (*entry.fields, *common):
-        value = field.default_for(locale)
-        if field.kind == "dimension":
-            keys = field.constraints["dimensionKeys"]
-            settings.update({keys[part]: value[part] for part in DIMENSION_PARTS})
-        else:
-            settings[field.key] = value
-    return settings
 
 
 class _Reader:
@@ -301,6 +277,9 @@ class _Reader:
             fields=fields,
             rejected_keys=rejected,
             retired_keys=retired,
+            always_on_keys=read_always_on(
+                where, raw.get("alwaysOnKeys"), (*fields, *common), template, self.problems
+            ),
             template=template,
             prefill=read_prefill(where, raw.get("prefill"), fields, self.problems),
             entity_source=read_entity_source(where, raw.get("entitySource"), self.problems),
@@ -388,8 +367,8 @@ class OutputSettingsCatalog:
                 of the wrong type; a field key repeats or is a shared, rejected or retired
                 key; a text misses a supported language; two preview orders tie; a
                 default or template fails ``validate_output_settings`` in some language;
-                or a ``prefill`` or ``entitySource`` breaks a rule of
-                ``output_settings_parts``. The message names every problem found.
+                or ``alwaysOnKeys``, ``prefill``, ``entitySource`` or an answer rule breaks
+                a rule of ``output_settings_parts``. The message names every problem found.
         """
         if not isinstance(data, Mapping):
             raise OutputSettingsError("the output settings are not an object")
@@ -411,6 +390,7 @@ class OutputSettingsCatalog:
                 reader.defaults(entry, common)
                 check_template(entry, common, reader.problems)
         check_entity_sources(built, shared, set(catalog.keys()), reader.problems)
+        check_answer_rules(built, catalog, reader.problems)
         if reader.problems or common is None:
             raise OutputSettingsError("; ".join(reader.problems))
         return cls(built, common)
@@ -444,6 +424,27 @@ class OutputSettingsCatalog:
     def common_fields(self) -> tuple[FieldEntry, ...]:
         """Return the shared fields every output type ends with, in order."""
         return self._common
+
+    def keep_always_on(self, output_configs: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the fragments with every switch that cannot be turned off turned on.
+
+        Whoever reads a stored ``output_configs`` for such a switch comes through here,
+        because an old version may still hold it as off.
+
+        Args:
+            output_configs: Settings fragments by output type; not changed.
+
+        Returns:
+            The same output types in the same order. A fragment is a new one when its output
+            type declares such a switch; any other, and that of an output type without a
+            declaration, is the one given.
+        """
+        return {
+            key: {**config, **dict.fromkeys(entry.always_on_keys, True)}
+            if (entry := self._entries.get(key)) is not None and entry.always_on_keys
+            else config
+            for key, config in output_configs.items()
+        }
 
 
 OUTPUT_SETTINGS_CATALOG = OutputSettingsCatalog.load(OUTPUT_SETTINGS_FILE, OUTPUT_TYPE_CATALOG)

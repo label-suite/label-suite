@@ -35,7 +35,7 @@ import {
   type OverviewSend,
   type PublishWork,
 } from "./publish-store";
-import { readTaskAndOverview, recheckSession } from "./read-together";
+import { isSignedOut, readTaskAndOverview } from "./read-together";
 
 /** How one send ended, with the overview read again after it. */
 export type ActionResult<T> =
@@ -96,7 +96,7 @@ export function useOverviewAction(key: string, taskId: string): OverviewActionRu
     } catch (error) {
       let failure = classifyActionFailure(error);
       if (isAuthError(error)) {
-        if (!(await recheckSession(queryClient))) return SESSION_OVER;
+        if (isSignedOut(queryClient)) return SESSION_OVER;
         // Still signed in: access is not lost, so it can be pressed again with all that was typed.
         failure = { kind: "unknown", traceId: traceIdOf(error) };
       }

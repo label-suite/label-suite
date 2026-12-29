@@ -23,12 +23,14 @@ __all__ = [
     "MIN_RECORDS",
     "PREPROCESSING_VERSION",
     "SPLIT_SPELLINGS",
+    "is_answer",
     "is_missing",
     "record_path",
 ]
 
-PREPROCESSING_VERSION = "dataset-reader/1"
-"""Stored with every batch: which reading rules produced its items."""
+PREPROCESSING_VERSION = "dataset-reader/2"
+"""Stored with every batch: which reading rules produced its items. Under ``/1`` an empty list
+in an answer column was no answer (#1325)."""
 
 MAX_FILES = 10
 MAX_FILE_BYTES = 200 * 1024 * 1024
@@ -75,6 +77,15 @@ def is_missing(value: object) -> bool:
     if isinstance(value, str):
         return not value.strip(JS_WHITESPACE)
     return isinstance(value, list | dict) and not value
+
+
+def is_answer(value: object) -> bool:
+    """Return whether the value of an answer column is a ground-truth answer.
+
+    Everything that is not missing is one, and so is an empty list: it says that there is
+    nothing to annotate in the record (spec 05-03 Q30). An empty object stays missing.
+    """
+    return isinstance(value, list) or not is_missing(value)
 
 
 def record_path(source: Sequence[str | int]) -> str:

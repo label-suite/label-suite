@@ -14,6 +14,7 @@ import { after, before, describe, test } from "node:test";
 
 import {
   BACKEND_GROUP,
+  BACKEND_RECORD_INPUTS,
   OUTPUTS,
   matchOutputs,
   touchesCompose,
@@ -137,6 +138,9 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["e2e", "docs/product/example-data/nli.json", "docs/product/README.md"],
     // The e2e job runs the script that compares the parts with the full list.
     ["e2e", "scripts/check-e2e-parts.mjs", "scripts/tests/check-e2e-parts.test.mjs"],
+    ["e2e", "scripts/e2e-test-parts.mjs", "scripts/tests/e2e-test-parts.test.mjs"],
+    // e2e-test-parts.mjs uses its split.
+    ["e2e", "scripts/backend-test-parts.mjs", "scripts/tests/backend-test-parts.test.mjs"],
     // scripts-tests runs the transform's unit test, which reads the snapshots and the catalogs.
     ["scripts", "docs/product/example-data/nli.json", "docs/product/README.md"],
     ["scripts", "docs/product/task-configs/nli.json", "docs/product/story-map.mdx"],
@@ -159,6 +163,9 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["backend", "scripts/check-junit-skips.mjs", "scripts/dev.mjs"],
     // Splits the backend tests into parts and checks that every test ran (issue #1168).
     ["backend", "scripts/backend-test-parts.mjs", "scripts/tests/backend-test-parts.test.mjs"],
+    // The license statements and the table of strokes are compared by backend unit tests (#1370).
+    ["backend", "NOTICE", "LICENSE"],
+    ["backend", "scripts/build-han-strokes.py", "scripts/check-specs.mjs"],
     ["frontend", "scripts/check-coverage.mjs", "scripts/check-specs.mjs"],
     ["docs_site", "docs/index.mdx", "backend/app/main.py"],
     ["docs_site", ".notecraft/components/x.tsx", "scripts/check-specs.mjs"],
@@ -169,8 +176,17 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["hooks", "AGENTS.md", "README.md"],
     ["hooks", ".claude/settings.json", "openspec/config.yaml"],
     ["hooks", ".codex/hooks.json", ".notecraft/components/x.tsx"],
+    ["hooks", ".agents/skills/x/SKILL.md", "CHANGELOG.md"],
     ["hooks", ".semgrep/rules.yml", "CHANGELOG.md"],
     ["hooks", "e2e/x.spec.ts", "design/system/MASTER.md"],
+    // macOS runs only for the files that hold the checkers and their tests (issue #1353).
+    ["hooks_macos", "scripts/check-specs.mjs", "docs/index.mdx"],
+    ["hooks_macos", ".claude/settings.json", "openspec/config.yaml"],
+    ["hooks_macos", ".codex/hooks.json", ".notecraft/components/x.tsx"],
+    ["hooks_macos", ".agents/skills/x/SKILL.md", "design/system/MASTER.md"],
+    ["hooks_macos", ".semgrep/rules.yml", "CHANGELOG.md"],
+    ["hooks_macos", "AGENTS.md", "README.md"],
+    ["hooks_macos", "CLAUDE.md", "docs/development/architecture.mdx"],
     ["compose", "docker-compose.yml", "e2e/system-health/dev-health.spec.ts"],
   ];
 
@@ -200,8 +216,34 @@ describe("matchOutputs: one positive and one negative example per output", () =>
       docs_site: true,
       scripts: false,
       hooks: true,
+      hooks_macos: false,
       compose: false,
     });
+  });
+
+  // Issue #1353: macOS runners are scarce and the suites only test the checkers.
+  test("a back-end and front-end change runs hooks on ubuntu and Windows, not macOS", () => {
+    const outputs = matchOutputs(["backend/app/main.py", "frontend/src/main.tsx", "e2e/x.spec.ts"]);
+    assert.equal(outputs.hooks, true);
+    assert.equal(outputs.hooks_macos, false);
+  });
+
+  test("a tool file of any prefix turns hooks_macos on together with hooks", () => {
+    for (const path of ["scripts/dev.mjs", ".claude/agents/ops.md", ".codex/hooks.json"]) {
+      const outputs = matchOutputs([path]);
+      assert.equal(outputs.hooks, true, path);
+      assert.equal(outputs.hooks_macos, true, path);
+    }
+  });
+
+  test("a change to .agents/ alone runs hooks and hooks_macos, so all three systems", () => {
+    const outputs = matchOutputs([".agents/skills/x/SKILL.md"]);
+    assert.equal(outputs.hooks, true);
+    assert.equal(outputs.hooks_macos, true);
+  });
+
+  test("the workflow file turns hooks_macos on, through the global trigger", () => {
+    assert.equal(matchOutputs([".github/workflows/ci.yml"]).hooks_macos, true);
   });
 
   // Issue #1039 item 2: backend-sqlite, backend-postgres and backend-redis read `backend`.
@@ -235,6 +277,13 @@ describe("matchOutputs: one positive and one negative example per output", () =>
 
   test("the root .gitignore runs the backend jobs (ruff respects it)", () => {
     assert.equal(matchOutputs([".gitignore"]).backend, true);
+  });
+
+  // tests/lint/test_answer_isolation_paths.py reads it, so a pull request that only changes the
+  // list must not reuse the pass record of a run with another list (issue #1279).
+  test("the critical-path list is an input of the backend tests", () => {
+    assert.equal(BACKEND_RECORD_INPUTS.exact.includes("critical-coverage.json"), true);
+    assert.equal(matchOutputs(["critical-coverage.json"]).backend, true);
   });
 
   // None of these exist today. ruff, mypy, pytest and uv look for them in the parent

@@ -220,7 +220,7 @@ describe("generated profile avatar operations", () => {
         return new HttpResponse(bytes, { headers: { "Content-Type": "image/png" } });
       }),
     );
-    const blob = await getCurrentProfileAvatar({ v: version });
+    const blob = await getCurrentProfileAvatar({ v: version }, { fileTypes: ["image/png"] });
     expect(requestedVersion).toBe(version);
     expect(blob.type).toBe("image/png");
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);

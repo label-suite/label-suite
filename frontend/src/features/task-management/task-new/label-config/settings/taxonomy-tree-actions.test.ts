@@ -6,8 +6,10 @@ import type { TFunction } from "i18next";
 import type { KeyboardEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { TreeNode } from "@/components/answer-controls/answer-settings";
+
 import { deleteNow, rowActions } from "./taxonomy-tree-actions";
-import { newLeaf, type TreeNode } from "./taxonomy-tree-model";
+import { newLeaf } from "./taxonomy-tree-model";
 import { visiblePaths } from "./taxonomy-tree-nav";
 import type { TaxonomyTreeState } from "./use-taxonomy-tree";
 

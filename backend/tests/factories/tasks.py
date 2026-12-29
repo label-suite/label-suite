@@ -124,6 +124,39 @@ async def add_task(
     return task
 
 
+OLD_DRAFT_CONFIG: dict[str, Any] = {
+    "categories": ["classification"],
+    "input_type": "single_item",
+    "outputs": ["single_label"],
+    "output_configs": {
+        "single_label": {
+            "label_options": [
+                {"name": "positive", "color": "#10B981"},
+                {"name": "negative", "color": "#EF4444"},
+            ],
+            "allow_bypass": True,
+        }
+    },
+    "field_role_map": {"text": "input", "label": "output"},
+    "list_title": None,
+    "thread_field_map": None,
+    "row_source": [],
+    "dataset_record_count": 100,
+}
+"""What the New Task page stored before it sent a dataset: a declared count and no order."""
+
+
+async def add_draft_without_dataset(db: AsyncSession, leader_id: uuid.UUID) -> Task:
+    """Insert and commit a draft from before a task had a dataset, led by its creator.
+
+    Only for the tests of such old drafts: every other task has a dataset, because the API
+    refuses to create one without.
+    """
+    task = await add_task(db, created_by=leader_id, config=OLD_DRAFT_CONFIG, sampling_value=12)
+    await add_membership(db, task_id=task.id, user_id=leader_id, task_role="project_leader")
+    return task
+
+
 async def add_membership(
     db: AsyncSession,
     *,

@@ -2,10 +2,11 @@
  * The sampling section's view (spec task-settings 「抽樣設定的檢視」「基本資料
  * 重設的抽樣筆數標到下一次儲存抽樣設定」; ui-design §元件樹 SamplingView, E1, W11).
  */
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { TaskSamplingData } from "@/api/generated/label-suite.schemas";
+import { i18n } from "@/lib/i18n";
 
 import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
 import { settingsData, thresholdsData } from "../settings-fixtures.test-helper";
@@ -123,6 +124,42 @@ describe("SamplingView", () => {
     renderView({ samplingValue: 5 });
 
     expect(screen.queryByTestId("sampling-small-sample-note")).not.toBeInTheDocument();
+  });
+
+  describe.each([
+    ["zh-TW", "最少標記者數", "只有 1 位標記員時，無法計算標記員之間的一致性（IAA）。"],
+    [
+      "en",
+      "Minimum annotators",
+      "With only 1 annotator, agreement between annotators (IAA) can't be computed.",
+    ],
+  ])("[03-03-S450] 檢視時存著 1 才有說明 (%s)", (language, label, note) => {
+    beforeEach(() => i18n.changeLanguage(language));
+    afterEach(() => i18n.changeLanguage("zh-TW"));
+
+    /** The value of the row of the minimum annotators. */
+    function minimumRow() {
+      const row = screen.getByText(label).closest<HTMLElement>("[data-testid='settings-row']");
+      if (row === null) throw new Error("no row for the minimum annotators");
+      return within(row).getByTestId("settings-row-value");
+    }
+
+    it("shows the number alone for the default of 2", () => {
+      renderView();
+
+      expect(minimumRow()).toHaveTextContent(/^2$/);
+      expect(screen.queryByText(note)).not.toBeInTheDocument();
+    });
+
+    it.each([[["single_label"]], [["free_text"]]])(
+      "explains 1 under the number for %j",
+      (types) => {
+        renderView({ minAnnotators: 1 }, false, types);
+
+        expect(minimumRow()).toHaveTextContent(`1${note}`);
+        expect(within(minimumRow()).getByText(note)).toBeInTheDocument();
+      },
+    );
   });
 
   it("shows the last isolation change with its actor, time and both values", () => {

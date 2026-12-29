@@ -36,7 +36,7 @@ export type SamplingValueError = "invalid" | "outOfRange";
 export interface SamplingErrors {
   /** The sample count's message. */
   samplingValue: SamplingValueError | null;
-  /** True when the minimum annotators is not a whole number of 2 or more. */
+  /** True when the minimum annotators is not a whole number of 1 or more. */
   minAnnotators: boolean;
   /** The output types whose target threshold is not a number from 0 to 1, in order. */
   thresholds: readonly string[];
@@ -59,7 +59,7 @@ export const SAMPLING_FIELD_IDS = {
 /** The largest whole number the API takes (32-bit); anything above it is out of range. */
 const INT32_LIMIT = 2_147_483_648;
 const WHOLE_NUMBER = /^\d+$/;
-const MIN_ANNOTATORS = 2;
+const MIN_ANNOTATORS = 1;
 /** Digits with at most one point and at least one digit: no sign, no exponent (design D5). */
 const PLAIN_DECIMAL = /^(\d+(\.\d*)?|\.\d+)$/;
 
@@ -96,6 +96,12 @@ function minAnnotatorsWrong(raw: string): boolean {
   if (!WHOLE_NUMBER.test(raw)) return true;
   const value = Number(raw);
   return value < MIN_ANNOTATORS || value >= INT32_LIMIT;
+}
+
+/** True when the minimum as typed is 1, so the task may have a single annotator. */
+export function isSingleAnnotator(raw: string): boolean {
+  const text = raw.trim();
+  return WHOLE_NUMBER.test(text) && Number(text) === 1;
 }
 
 /** True when the stored settings say the sample count was reset to its default. */

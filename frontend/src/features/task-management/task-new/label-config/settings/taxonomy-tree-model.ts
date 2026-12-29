@@ -7,6 +7,7 @@
  * it a branch and removes its colour (S109).
  */
 import type { LabelTreeField } from "@/api/generated/label-suite.schemas";
+import { type NodePath, type TreeNode, walk } from "@/components/answer-controls/answer-settings";
 
 import { validateLabelTree } from "../label-tree-rules";
 import {
@@ -14,47 +15,6 @@ import {
   type SettingsPath,
   type SettingsProblemCode,
 } from "../validate-label-config";
-
-/** One node as the editor reads and writes it. */
-export interface TreeNode {
-  /** The stable id. */
-  id: string;
-  /** The display name as typed. */
-  name: string;
-  /** The colour; null for a branch. */
-  color: string | null;
-  /** The children, in order. */
-  children: TreeNode[];
-}
-
-/** Where a node is: its index on each level from the roots. */
-export type NodePath = readonly number[];
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** The tree in `value`; anything that is not a node list is read as empty. */
-export function readTree(value: unknown): TreeNode[] {
-  if (!Array.isArray(value)) return [];
-  return value.map((item: unknown) => {
-    const node = isRecord(item) ? item : {};
-    return {
-      id: typeof node.id === "string" ? node.id : "",
-      name: typeof node.name === "string" ? node.name : "",
-      color: typeof node.color === "string" ? node.color : null,
-      children: readTree(node.children),
-    };
-  });
-}
-
-/** Every node in pre-order, with its path. */
-export function walk(tree: readonly TreeNode[], prefix: NodePath = []): [NodePath, TreeNode][] {
-  return tree.flatMap((node, index): [NodePath, TreeNode][] => {
-    const path = [...prefix, index];
-    return [[path, node], ...walk(node.children, path)];
-  });
-}
 
 /** How many nodes the tree has. */
 export function countNodes(tree: readonly TreeNode[]): number {

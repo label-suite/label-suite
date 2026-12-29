@@ -2,13 +2,20 @@
  * The failed-read banner shared by the two audit drawers (admin-review-refactors
  * design D-2): the admin area's sentence, the trace id line and 「重試」.
  */
-import { render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/api/api-error";
+import { createQueryClient } from "@/app/query-client";
+import { server } from "@/test/msw-server";
+import { SESSION_REFRESH_URL, sessionCreatedResponse } from "@/test/session-fixtures";
+import { ACCOUNT_CHANGES_URL, MEMBER_ROW, userErrorResponse } from "@/test/user-fixtures";
 
 import { AuditLogReadFailed } from "./audit-log-read-failed";
+import { AuditLogSheet } from "./audit-log-sheet";
 
 describe("AuditLogReadFailed", () => {
   it("shows the unavailable sentence and the trace id of the error", () => {
@@ -34,5 +41,30 @@ describe("AuditLogReadFailed", () => {
     await userEvent.click(screen.getByRole("button", { name: "重試" }));
 
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AuditLogSheet", () => {
+  it("shows the banner in the open panel on a 401 while the sign-in is still good", async () => {
+    server.use(
+      http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()),
+      http.get(ACCOUNT_CHANGES_URL, () => userErrorResponse("AUTH_REQUIRED", 401)),
+    );
+    const onAccessLost = vi.fn();
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuditLogSheet
+          target={MEMBER_ROW}
+          side="right"
+          onClose={vi.fn()}
+          onAccessLost={onAccessLost}
+          returnFocus={null}
+        />
+      </QueryClientProvider>,
+    );
+
+    const panel = screen.getByRole("dialog");
+    expect(await within(panel).findByRole("button", { name: "重試" })).toBeInTheDocument();
+    expect(onAccessLost).not.toHaveBeenCalled();
   });
 });

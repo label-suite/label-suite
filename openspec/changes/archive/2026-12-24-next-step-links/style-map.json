@@ -1,0 +1,42 @@
+{
+  "views": [
+    {
+      "name": "next step card, link to review settings, desktop",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&sim_reviewers=unselected"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [{ "click": "main >> role=link[name='[驗收] 審核員未勾選']" }],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "next step link",
+          "prototype": ".next-step-go >> nth=0",
+          "frontend": "[data-testid=condition-link] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "next step card, link to review settings, phone",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&sim_reviewers=unselected"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [{ "click": "main >> role=link[name='[驗收] 審核員未勾選']" }],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "next step link on a phone",
+          "prototype": ".next-step-go >> nth=0",
+          "frontend": "[data-testid=condition-link] >> nth=0"
+        }
+      ]
+    }
+  ]
+}

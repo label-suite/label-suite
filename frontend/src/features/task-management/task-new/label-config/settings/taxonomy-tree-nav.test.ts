@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { newLeaf, type TreeNode } from "./taxonomy-tree-model";
+import type { TreeNode } from "@/components/answer-controls/answer-settings";
+
+import { newLeaf } from "./taxonomy-tree-model";
 import {
   ADD_ROOT,
   focusAfterDelete,

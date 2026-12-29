@@ -8,12 +8,13 @@ constraint. The data is made up and holds no ground-truth answer (Hard Rule 6).
 
 import hashlib
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
 from app.modules.task.models import MembershipStatus, TaskMemberInvitation, TaskMembership
 from tests.factories.accounts import add_user
@@ -21,6 +22,7 @@ from tests.support.browser import Browser
 
 __all__ = [
     "MEMBER_KEYS",
+    "MEMBER_SORTS",
     "OVERVIEW_KEYS",
     "add_invitation",
     "add_member",
@@ -31,6 +33,7 @@ __all__ = [
     "memberships_path",
     "overview",
     "overview_path",
+    "resend_path",
     "search_path",
     "status_path",
 ]
@@ -58,6 +61,19 @@ MEMBER_KEYS = {
     "lastActiveLeader",
 }
 """The keys of one member row."""
+
+
+MEMBER_SORTS = (
+    "name.asc",
+    "name.desc",
+    "review_load.asc",
+    "review_load.desc",
+    "joined_at.asc",
+    "joined_at.desc",
+    "last_active.asc",
+    "last_active.desc",
+)
+"""Every order the member list can be asked for, as the contract writes it."""
 
 
 def overview_path(task_id: uuid.UUID | str) -> str:
@@ -98,6 +114,11 @@ def invitations_path(task_id: uuid.UUID | str) -> str:
 def invitation_path(task_id: uuid.UUID | str, invitation_id: uuid.UUID | str) -> str:
     """The path of ``deleteTaskMemberInvitation``."""
     return f"/api/v1/tasks/{task_id}/task-member-invitations/{invitation_id}"
+
+
+def resend_path(task_id: uuid.UUID | str, invitation_id: uuid.UUID | str) -> str:
+    """The path of ``createTaskMemberInvitationMail``."""
+    return f"{invitation_path(task_id, invitation_id)}/task-member-invitation-mails"
 
 
 async def add_member(
@@ -147,8 +168,12 @@ async def add_invitation(
     invited_by: uuid.UUID,
     *,
     token: str | None = None,
+    sent_ago: timedelta = timedelta(0),
 ) -> TaskMemberInvitation:
-    """Write one pending invitation; its token is ``token`` or a fresh one, stored hashed."""
+    """Write one pending invitation, sent ``sent_ago`` before now.
+
+    Its token is ``token`` or a fresh one, stored hashed.
+    """
     raw = token or uuid.uuid4().hex
     invitation = TaskMemberInvitation(
         id=uuid.uuid4(),
@@ -157,13 +182,14 @@ async def add_invitation(
         task_role=role,
         token_hash=hashlib.sha256(raw.encode()).hexdigest(),
         invited_by_user_id=invited_by,
+        created_at=utc_now() - sent_ago,
     )
     db.add(invitation)
     await db.commit()
     return invitation
 
 
-async def overview(browser: Browser, task_id: uuid.UUID, **params: int) -> dict[str, Any]:
+async def overview(browser: Browser, task_id: uuid.UUID, **params: str | int) -> dict[str, Any]:
     """Read the member overview and return ``data``; the read must succeed."""
     response = await browser.request("GET", overview_path(task_id), params=params)
     assert response.status_code == 200, response.text

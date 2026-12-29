@@ -2,7 +2,7 @@
  * The step-one conditions of the current draft (task-new-basics design D7):
  * the bridge from the draft store and the creation options to
  * `evaluateStepOne`, shared by the view, the banner and the field preview.
- * Step three's condition is the sample count against the dataset's total
+ * The startup settings' condition is the sample count against the dataset's total
  * (design D6).
  */
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
@@ -11,7 +11,7 @@ import { currentRoles, type TaskNewDraft } from "./draft-transitions";
 import { checkSampling, type SamplingCheck } from "./startup/startup-rules";
 import { evaluateStepOne, type StepOneConditions } from "./step-one-conditions";
 
-/** Step three's condition. */
+/** The startup settings' condition. */
 export interface StepThreeCondition {
   /** What the sample count as typed amounts to. */
   result: SamplingCheck;
@@ -40,6 +40,7 @@ export function draftConditions(
     files: { ready, reading: draft.files.length - ready },
     hasSource: draft.sourcePath !== null,
     profile: draft.dataset.profile,
+    filesWithoutRecords: draft.dataset.filesWithoutRecords,
     roles: currentRoles(draft).roles,
     minRecords: options.limits.datasetMinRecords,
   });

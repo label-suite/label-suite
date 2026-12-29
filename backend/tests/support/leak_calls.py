@@ -14,11 +14,17 @@ To register a new endpoint (#1200 and later):
    the ``Target`` and returns the keyword arguments of ``Browser.request`` (``json``,
    ``params``, ``files``, ``headers``). Make it a request that succeeds for a project leader: a
    refused one shows much less of what the endpoint can say.
-3. A new path parameter gets a value in ``Target.path``.
+3. A new path parameter gets a value in ``Target.path``; one operation that needs another value
+   gets it in ``PATHS``.
 4. An endpoint of a task goes into ``LEADER_DOES`` too, so that the scan notices when its call
    stops succeeding.
-5. Never add an exception to what the scan looks for. The only one is the refused publication
-   (spec 05-03 Q21), and it is decided there.
+5. Add no exception to what the scan looks for. The ones there are belong to single operations
+   and are decided in ``leak_scan``, each with a counter-example that is still caught: creating
+   a task and changing its files write the protected half, the refused publication asks which
+   answers are missing (spec 05-03 Q21), and ``getTaskDataset`` tells the name and size of the
+   source files (spec 05-03-S68). Reading and saving the basic info of a draft also have to know
+   which columns are public, and ``listAnnotationItems`` and ``createTaskPublication`` whether
+   ``id`` is one.
 """
 
 import re
@@ -56,6 +62,9 @@ class Target:
         member: The membership of an annotator nobody needs.
         invitation: A pending invitation of the task.
         spare: An account without any part in the task.
+        item: An item of the task, one of the caller's own when they have any.
+        export: An export of the task.
+        unit: The slot of a review unit of ``item``, or of nobody's when there is none.
     """
 
     db: AsyncSession
@@ -66,6 +75,9 @@ class Target:
     member: uuid.UUID
     invitation: uuid.UUID
     spare: uuid.UUID
+    item: uuid.UUID
+    export: uuid.UUID
+    unit: uuid.UUID
 
     @property
     def path(self) -> dict[str, str]:
@@ -78,6 +90,10 @@ class Target:
             "invitationId": str(self.invitation),
             "membershipId": str(self.member),
             "userId": str(self.spare),
+            "actingRole": "annotator",
+            "datasetItemId": str(self.item),
+            "exportId": str(self.export),
+            "unitId": str(self.unit),
         }
 
     async def settings(self) -> dict[str, Any]:
@@ -99,7 +115,21 @@ class Operation:
 
     def url(self, target: Target) -> str:
         """Return the path with every parameter filled in; ``KeyError`` names a new one."""
-        return re.sub(r"\{(\w+)\}", lambda name: target.path[name.group(1)], self.path)
+        values = {**target.path, **PATHS.get(self.id, {})}
+        return re.sub(r"\{(\w+)\}", lambda name: values[name.group(1)], self.path)
+
+
+_AS_REVIEWER = {"actingRole": "reviewer"}
+PATHS: Mapping[str, Mapping[str, str]] = {
+    "getReviewWorkspace": _AS_REVIEWER,
+    "listReviewWorkspaceUnits": _AS_REVIEWER,
+    "getReviewWorkspaceUnit": _AS_REVIEWER,
+    "updateReviewDraft": _AS_REVIEWER,
+    "getReviewGuidelineFile": _AS_REVIEWER,
+    "listReviewUnits": _AS_REVIEWER,
+    "getReviewItem": _AS_REVIEWER,
+}
+"""The path parameters single operations need another value of than ``Target.path`` has."""
 
 
 def operations(document: Mapping[str, Any]) -> list[Operation]:
@@ -135,7 +165,8 @@ def _query(**params: str | int) -> Build:
     return build
 
 
-_KEPT = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
+_CHOICES = ("name", "categories", "inputType", "outputTypes")
+_KEPT = ("revision", *_CHOICES, "fieldRoles", "listTitle", "threadFields")
 
 
 async def _basic_info(target: Target) -> Request:
@@ -147,6 +178,34 @@ async def _basic_info(target: Target) -> Request:
 async def _basic_info_impact(target: Target) -> Request:
     stored = await target.settings()
     return {"json": {key: stored[key] for key in _KEPT}}
+
+
+async def _dataset(target: Target) -> Request:
+    """Replace the dataset by a marked file, with the basic info as stored."""
+    stored = await target.settings()
+    files, roles = canary_request()
+    kept = {key: stored[key] for key in _CHOICES}
+    fields = {
+        **kept,
+        "fieldRoles": roles,
+        "listTitle": None,
+        "threadFields": None,
+        "rowSource": [],
+        "dataset": {"keptSources": [], **dataset_fields(files)},
+        "acknowledgeResets": True,
+    }
+    return {
+        "files": form_parts(fields, dataset_parts(files)),
+        "headers": {"X-Expected-Revision": stored["revision"]},
+    }
+
+
+async def _dataset_impact(target: Target) -> Request:
+    stored = await target.settings()
+    kept = {key: stored[key] for key in (*_CHOICES, "revision", "fieldRoles")}
+    change = {"keptSources": [], "newFileCount": 1, "newRecordCount": 3, "newByteSize": 4096}
+    rest: Request = {"listTitle": None, "threadFields": None, "rowSource": [], "dataset": change}
+    return {"json": {**kept, **rest}}
 
 
 async def _label_config(target: Target) -> Request:
@@ -207,6 +266,48 @@ async def _sign_in(target: Target) -> Request:
     return {"json": {"email": target.caller_email, "password": PLAIN}}
 
 
+async def _answer(_target: Target) -> Request:
+    """Answer the item with a revision nobody has, so that a stranger is refused."""
+    output = {"value": {"paths": [["CANARY"]]}, "bypassed": False, "bypassReason": ""}
+    return {
+        "params": {"runType": "dry_run"},
+        "json": {
+            "revision": f"{uuid.UUID(int=1317).hex}:-:0",
+            "startedAt": "2026-12-24T01:00:00.000Z",
+            "leadTimeMs": 1000,
+            "outputs": [{"outputType": "single_label", **output}],
+        },
+    }
+
+
+GUIDELINE = uuid.UUID(int=1280)
+"""A guideline version nobody has, for somebody without a round to look at."""
+
+
+async def _guideline_file(target: Target) -> Request:
+    return {"params": {"runType": "dry_run", "guidelineId": str(GUIDELINE)}}
+
+
+async def _confirmation(target: Target) -> Request:
+    return {"json": {"runType": "dry_run", "guidelineId": str(GUIDELINE)}}
+
+
+async def _review_frame(target: Target) -> Request:
+    return {"params": {"runType": "dry_run", "datasetItemId": str(target.item)}}
+
+
+async def _decisions(_target: Target) -> Request:
+    """Save a decision with a revision nobody has."""
+    decided = {"outputType": "single_label", "decision": "bypass", "reason": "CANARY"}
+    return {
+        "params": {"runType": "dry_run"},
+        "json": {
+            "revision": "none",
+            "decisions": [decided | {"edited": False, "answerMark": "a" * 64}],
+        },
+    }
+
+
 _token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
 _google = _json(code="not-a-code", state="not-a-state")
 
@@ -228,13 +329,29 @@ CALLS: Mapping[str, Build] = {
     "getTask": nothing,
     "getTaskOverview": nothing,
     "getTaskDatasetLineage": nothing,
+    "getTaskDataset": nothing,
+    "getTaskLabelPreview": nothing,
     "getTaskSettingsDetail": nothing,
     "getTaskSettingsOptions": nothing,
     "getTaskGuidelineAttachment": nothing,
+    "getTaskExportFile": nothing,
     "getTaskReviewRoster": nothing,
     "getTaskMemberOverview": nothing,
     "getTaskMemberSearch": _query(keyword="example", taskRole="annotator"),
     "getTaskMembershipImpact": nothing,
+    "listAnnotationTasks": _query(limit=100),
+    "getAnnotationTask": _query(runType="dry_run"),
+    "listAnnotationItems": _query(runType="dry_run", search="Pending", timeZone="Asia/Taipei"),
+    "getAnnotationWorkspace": _query(runType="dry_run"),
+    "listAnnotationWorkspaceItems": _query(runType="dry_run"),
+    "getAnnotationWorkspaceItem": _query(runType="dry_run"),
+    "getAnnotationGuidelineFile": _guideline_file,
+    "getReviewWorkspace": _review_frame,
+    "listReviewWorkspaceUnits": _query(runType="dry_run"),
+    "getReviewWorkspaceUnit": _query(runType="dry_run"),
+    "getReviewGuidelineFile": _guideline_file,
+    "listReviewUnits": _query(runType="dry_run", search="Pending", timeZone="Asia/Taipei"),
+    "getReviewItem": _query(runType="dry_run"),
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,
@@ -245,6 +362,8 @@ CALLS: Mapping[str, Build] = {
     "createTaskBasicInfoImpact": _basic_info_impact,
     "updateTaskBasicInfo": _basic_info,
     "updateTaskLabelConfig": _label_config,
+    "createTaskDatasetImpact": _dataset_impact,
+    "updateTaskDataset": _dataset,
     "updateTaskSampling": _sampling,
     "updateTaskGuideline": _guideline,
     "updateTaskReviewRoster": _roster,
@@ -252,10 +371,18 @@ CALLS: Mapping[str, Build] = {
     "updateTaskMembershipStatus": _json(status="disabled"),
     "deleteTaskMembership": nothing,
     "createTaskMemberInvitation": _json(email="invited@example.com", taskRole="annotator"),
+    # Refused with 409: the scan runs without a mail service, like the invitation above.
+    "createTaskMemberInvitationMail": nothing,
     "deleteTaskMemberInvitation": nothing,
     "createTaskInvitationAcceptance": _token,
     "createTaskPublication": _publication,
     "createTaskIaaRetry": _retry,
+    # An annotator's answer, once there is something to answer.
+    "updateAnnotationDraft": _answer,
+    "updateAnnotationSubmission": _answer,
+    "updateAnnotationGuidelineConfirmation": _confirmation,
+    # A reviewer's decisions, once somebody has submitted something.
+    "updateReviewDraft": _decisions,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),
@@ -296,16 +423,22 @@ LEADER_DOES = frozenset(
         "getTask",
         "getTaskOverview",
         "getTaskDatasetLineage",
+        "getTaskDataset",
+        "getTaskLabelPreview",
         "getTaskSettingsDetail",
         "getTaskSettingsOptions",
         "getTaskGuidelineAttachment",
+        "getTaskExportFile",
         "getTaskReviewRoster",
         "getTaskMemberOverview",
         "getTaskMemberSearch",
         "getTaskMembershipImpact",
+        "listAnnotationTasks",
         "createTask",
         "createTaskBasicInfoImpact",
+        "createTaskDatasetImpact",
         "updateTaskBasicInfo",
+        "updateTaskDataset",
         "updateTaskLabelConfig",
         "updateTaskSampling",
         "updateTaskGuideline",

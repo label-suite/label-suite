@@ -10,6 +10,7 @@ implementations; none of them replaces an object this project imports.
   anyone not listed has none, which is also how a disabled or invited member looks.
 - ``RefusingCondition`` and ``PassingCondition``: a step-4 condition of any kind that
   always raises a new instance of the given error, or always passes; both record their calls.
+- ``HidingCondition``: a condition that says "not found" for the tasks a test hides.
 """
 
 from collections.abc import Callable, Mapping
@@ -19,13 +20,14 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authz import AccessContext, Authorizer, ConditionKind, MatrixLookup
-from app.core.errors import AppError
+from app.core.errors import AppError, NotFoundError
 from app.core.permissions import PermissionKey, PermissionLayer, TaskRole, applicable_cells
 from app.modules.admin.service.matrix_provider import AdminPermissionMatrixProvider
 
 __all__ = [
     "FakePermissionMatrixProvider",
     "FakeTaskMembershipReader",
+    "HidingCondition",
     "PassingCondition",
     "RefusingCondition",
     "matrix_authorizer",
@@ -119,6 +121,24 @@ class RefusingCondition:
         """Record the call and refuse with a new error."""
         self.calls.append(context)
         raise self.error()
+
+
+@dataclass
+class HidingCondition:
+    """A step-4 condition that hides some tasks.
+
+    Attributes:
+        kind: The condition kind it stands in for.
+        hidden: The tasks that cannot be seen now.
+    """
+
+    kind: ConditionKind
+    hidden: set[UUID] = field(default_factory=set)
+
+    async def check(self, context: AccessContext, db: AsyncSession) -> None:
+        """Refuse with "not found" when the task is hidden."""
+        if context.task_id in self.hidden:
+            raise NotFoundError
 
 
 @dataclass

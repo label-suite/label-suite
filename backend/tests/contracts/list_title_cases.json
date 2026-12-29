@@ -1,0 +1,160 @@
+{
+  "about": [
+    "What one record is called in a list: the summary of the annotator's list and the automatic title of the New Task page's preview (issue #1338).",
+    "backend/tests/unit/task/test_item_summary.py runs every case, and so does list-title.test.ts in the frontend.",
+    "roles are the columns of the dataset in their order, each with its role; an empty role is a column that is not used. No list title is chosen. thread is the confirmed dialogue column with its members, or null.",
+    "record is the record as the file has it, a text, so that a number keeps its spelling.",
+    "expected is the text in each language before anything is cut. null means that no input gives a text, and the row is called by its id or its position.",
+    "browser is only given when the page differs, which it does only for the spelling of a number: a browser does not keep it."
+  ],
+  "cases": [
+    {
+      "name": "the first input with a text",
+      "roles": { "review": "input", "note": "input" },
+      "thread": null,
+      "record": "{\"note\": \"second\", \"review\": \"湯頭很濃，但等了四十分鐘。\"}",
+      "expected": { "zh-TW": "湯頭很濃，但等了四十分鐘。", "en": "湯頭很濃，但等了四十分鐘。" }
+    },
+    {
+      "name": "blank inputs give way to the next one",
+      "roles": { "review": "input", "extra": "input", "note": "input" },
+      "thread": null,
+      "record": "{\"review\": \" \\n \", \"extra\": null, \"note\": \" kept as it is \"}",
+      "expected": { "zh-TW": " kept as it is ", "en": " kept as it is " }
+    },
+    {
+      "name": "only inputs are read",
+      "roles": { "gold": "output", "source": "evidence", "memo": "", "review": "input" },
+      "thread": null,
+      "record": "{\"gold\": \"CANARY-output\", \"source\": \"CANARY-evidence\", \"memo\": \"CANARY-unused\", \"review\": \"\"}",
+      "expected": null
+    },
+    {
+      "name": "a whole number",
+      "roles": { "score": "input" },
+      "thread": null,
+      "record": "{\"score\": -42}",
+      "expected": { "zh-TW": "-42", "en": "-42" }
+    },
+    {
+      "name": "zero is a text",
+      "roles": { "score": "input", "note": "input" },
+      "thread": null,
+      "record": "{\"score\": 0, \"note\": \"second\"}",
+      "expected": { "zh-TW": "0", "en": "0" }
+    },
+    {
+      "name": "a number in the spelling of the file",
+      "roles": { "score": "input" },
+      "thread": null,
+      "record": "{\"score\": 1.50}",
+      "expected": { "zh-TW": "1.50", "en": "1.50" },
+      "browser": { "zh-TW": "1.5", "en": "1.5" }
+    },
+    {
+      "name": "false is a text",
+      "roles": { "flag": "input", "note": "input" },
+      "thread": null,
+      "record": "{\"flag\": false, \"note\": \"second\"}",
+      "expected": { "zh-TW": "false", "en": "false" }
+    },
+    {
+      "name": "five objects without a dialogue",
+      "roles": { "parts": "input" },
+      "thread": null,
+      "record": "{\"parts\": [{\"text\": \"CANARY-1\"}, {\"text\": \"b\"}, {\"text\": \"c\"}, {\"text\": \"d\"}, {\"text\": \"e\"}]}",
+      "expected": { "zh-TW": "5 筆資料", "en": "5 items" }
+    },
+    {
+      "name": "a list of one text",
+      "roles": { "parts": "input" },
+      "thread": null,
+      "record": "{\"parts\": [\"CANARY-1\"]}",
+      "expected": { "zh-TW": "1 筆資料", "en": "1 item" }
+    },
+    {
+      "name": "an object with three keys",
+      "roles": { "parts": "input" },
+      "thread": null,
+      "record": "{\"parts\": {\"text\": \"CANARY-1\", \"b\": null, \"c\": [1]}}",
+      "expected": { "zh-TW": "3 個欄位", "en": "3 fields" }
+    },
+    {
+      "name": "an object with one key",
+      "roles": { "parts": "input" },
+      "thread": null,
+      "record": "{\"parts\": {\"text\": \"CANARY-1\"}}",
+      "expected": { "zh-TW": "1 個欄位", "en": "1 field" }
+    },
+    {
+      "name": "an empty list and an empty object give nothing",
+      "roles": { "parts": "input", "more": "input" },
+      "thread": null,
+      "record": "{\"parts\": [], \"more\": {}}",
+      "expected": null
+    },
+    {
+      "name": "the first turn with its speaker",
+      "roles": { "talk": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": "who" },
+      "record": "{\"talk\": [{\"who\": \"王小明\", \"say\": \"你好\"}, {\"who\": \"店員\", \"say\": \"歡迎\"}]}",
+      "expected": { "zh-TW": "王小明：你好", "en": "王小明: 你好" }
+    },
+    {
+      "name": "a speaker that is a number",
+      "roles": { "talk": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": "who" },
+      "record": "{\"talk\": [{\"who\": 2, \"say\": \"hello\"}]}",
+      "expected": { "zh-TW": "2：hello", "en": "2: hello" }
+    },
+    {
+      "name": "a blank speaker has no prefix",
+      "roles": { "talk": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": "who" },
+      "record": "{\"talk\": [{\"who\": \"  \", \"say\": \"hello\"}, {\"who\": \"A\", \"say\": \"you\"}]}",
+      "expected": { "zh-TW": "hello", "en": "hello" }
+    },
+    {
+      "name": "a turn without a speaker has no prefix",
+      "roles": { "talk": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": "who" },
+      "record": "{\"talk\": [{\"say\": \"hello\"}]}",
+      "expected": { "zh-TW": "hello", "en": "hello" }
+    },
+    {
+      "name": "nobody guesses a speaker from the name of a member or from an at sign",
+      "roles": { "talk": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": null },
+      "record": "{\"talk\": [{\"speaker\": \"CANARY-speaker\", \"say\": \"@王小明 在嗎\"}]}",
+      "expected": { "zh-TW": "@王小明 在嗎", "en": "@王小明 在嗎" }
+    },
+    {
+      "name": "a blank first turn gives way to the next input",
+      "roles": { "talk": "input", "note": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": "who" },
+      "record": "{\"talk\": [{\"who\": \"A\", \"say\": \" \"}, {\"who\": \"B\", \"say\": \"later\"}], \"note\": \"a note\"}",
+      "expected": { "zh-TW": "a note", "en": "a note" }
+    },
+    {
+      "name": "a turn without a text makes the dialogue a list",
+      "roles": { "talk": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": "who" },
+      "record": "{\"talk\": [{\"who\": \"A\", \"say\": \"hello\"}, {\"who\": \"B\", \"say\": 7}]}",
+      "expected": { "zh-TW": "2 筆資料", "en": "2 items" }
+    },
+    {
+      "name": "a dialogue column that is one text",
+      "roles": { "talk": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": "who" },
+      "record": "{\"talk\": \"想改訂位時間\"}",
+      "expected": { "zh-TW": "想改訂位時間", "en": "想改訂位時間" }
+    },
+    {
+      "name": "a dialogue column of another shape gives nothing",
+      "roles": { "talk": "input" },
+      "thread": { "column": "talk", "text": "say", "speaker": "who" },
+      "record": "{\"talk\": {\"say\": \"CANARY-whole\"}}",
+      "expected": null
+    }
+  ]
+}

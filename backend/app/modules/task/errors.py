@@ -8,12 +8,31 @@ name. The task list and the New Task page show their own text for each code and 
 from app.core.errors import AppError
 
 __all__ = [
+    "AnnotationAlreadySubmittedError",
+    "AnnotationFinalizedError",
+    "AnnotationInReviewError",
+    "AnnotationInvalidError",
+    "AnnotationRequestTooLargeError",
+    "AnnotationRoundClosedError",
+    "AnnotationSubmissionFinalError",
+    "AnnotationVersionConflictError",
+    "ReviewDraftConflictError",
+    "ReviewOwnItemPendingError",
+    "ReviewUnitNotReviewableError",
     "TaskClosureInvalidError",
     "TaskCreateAccountMismatchError",
     "TaskCreateConflictError",
     "TaskCreateInvalidError",
     "TaskCreateRequestTooLargeError",
     "TaskDeleteForbiddenError",
+    "TaskExportConflictError",
+    "TaskExportDamagedError",
+    "TaskExportExpiredError",
+    "TaskExportFailedError",
+    "TaskExportNotReadyError",
+    "TaskExportRevokedError",
+    "TaskExportSourceDeletedError",
+    "TaskExportTooLargeError",
     "TaskGuidelineLockedError",
     "TaskIsolationOffUnconfirmedError",
     "TaskLastLeaderError",
@@ -237,3 +256,168 @@ class TaskLifecycleStateChangedError(AppError):
     status_code = 409
     code = "TASK_LIFECYCLE_STATE_CHANGED"
     message_key = "task.lifecycle_state_changed"
+
+
+class TaskExportConflictError(AppError):
+    """``409``: the retry key was used before with other content; nothing was exported again."""
+
+    status_code = 409
+    code = "TASK_EXPORT_CONFLICT"
+    message_key = "task.export_conflict"
+
+
+class TaskExportRevokedError(AppError):
+    """``409``: whoever exported leads the task no longer, or the task is archived."""
+
+    status_code = 409
+    code = "TASK_EXPORT_REVOKED"
+    message_key = "task.export_revoked"
+
+
+class TaskExportSourceDeletedError(AppError):
+    """``409``: the source of the export was deleted."""
+
+    status_code = 409
+    code = "TASK_EXPORT_SOURCE_DELETED"
+    message_key = "task.export_source_deleted"
+
+
+class TaskExportExpiredError(AppError):
+    """``409``: its 30 days are over."""
+
+    status_code = 409
+    code = "TASK_EXPORT_EXPIRED"
+    message_key = "task.export_expired"
+
+
+class TaskExportNotReadyError(AppError):
+    """``409``: the file is still being made."""
+
+    status_code = 409
+    code = "TASK_EXPORT_NOT_READY"
+    message_key = "task.export_not_ready"
+
+
+class TaskExportTooLargeError(AppError):
+    """``409``: there is no file, because it would have been over 1 GB."""
+
+    status_code = 409
+    code = "TASK_EXPORT_TOO_LARGE"
+    message_key = "task.export_too_large"
+
+
+class TaskExportFailedError(AppError):
+    """``409``: the export failed or took longer than an hour."""
+
+    status_code = 409
+    code = "TASK_EXPORT_FAILED"
+    message_key = "task.export_failed"
+
+
+class TaskExportDamagedError(AppError):
+    """``409``: the file is gone or is not the one that was stored; which is not told."""
+
+    status_code = 409
+    code = "TASK_EXPORT_DAMAGED"
+    message_key = "task.export_damaged"
+
+
+class AnnotationInvalidError(AppError):
+    """``400``: the answer does not fit the settings or the item, or is not complete.
+
+    ``errors`` names the place and the code of everything that is wrong and nothing that anyone
+    wrote.
+    """
+
+    status_code = 400
+    code = "ANNOTATION_INVALID"
+    message_key = "annotation.invalid"
+
+
+class AnnotationVersionConflictError(AppError):
+    """``409``: the item was answered since the caller read it; what was stored is not told."""
+
+    status_code = 409
+    code = "ANNOTATION_VERSION_CONFLICT"
+    message_key = "annotation.version_conflict"
+
+
+class AnnotationRoundClosedError(AppError):
+    """``409``: the run the item belongs to is over and there is no newer one yet."""
+
+    status_code = 409
+    code = "ANNOTATION_ROUND_CLOSED"
+    message_key = "annotation.round_closed"
+
+
+class AnnotationFinalizedError(AppError):
+    """``409``: the answer of the official run is settled; not by whom, when or how."""
+
+    status_code = 409
+    code = "ANNOTATION_FINALIZED"
+    message_key = "annotation.finalized"
+
+
+class AnnotationInReviewError(AppError):
+    """``409``: a review of the answer was sent; not by whom, when or with what result.
+
+    A settled answer of a dry run is refused with it as well, so nobody learns that it is.
+    """
+
+    status_code = 409
+    code = "ANNOTATION_IN_REVIEW"
+    message_key = "annotation.in_review"
+
+
+class AnnotationSubmissionFinalError(AppError):
+    """``409``: the answer was submitted and its author also reviews or leads the task.
+
+    It says neither which role it is nor whether anybody else has answered or reviewed.
+    """
+
+    status_code = 409
+    code = "ANNOTATION_SUBMISSION_FINAL"
+    message_key = "annotation.submission_final"
+
+
+class AnnotationAlreadySubmittedError(AppError):
+    """``409``: a draft of an answer that was submitted already."""
+
+    status_code = 409
+    code = "ANNOTATION_ALREADY_SUBMITTED"
+    message_key = "annotation.already_submitted"
+
+
+class AnnotationRequestTooLargeError(AppError):
+    """``413``: the answer is over its limit; reading stopped there."""
+
+    status_code = 413
+    code = "ANNOTATION_REQUEST_TOO_LARGE"
+    message_key = "annotation.request_too_large"
+
+
+class ReviewOwnItemPendingError(AppError):
+    """``409``: the reviewer has to submit his own annotation of the item first.
+
+    It is told before the unit is looked at, and says nothing of it, not even whether there is one.
+    """
+
+    status_code = 409
+    code = "REVIEW_OWN_ITEM_PENDING"
+    message_key = "task.review_own_item_pending"
+
+
+class ReviewUnitNotReviewableError(AppError):
+    """``409``: the unit is not the reviewer's to review now; it does not say why."""
+
+    status_code = 409
+    code = "REVIEW_UNIT_NOT_REVIEWABLE"
+    message_key = "task.review_unit_not_reviewable"
+
+
+class ReviewDraftConflictError(AppError):
+    """``409``: other decisions were saved since the caller read them; they are not told."""
+
+    status_code = 409
+    code = "REVIEW_DRAFT_CONFLICT"
+    message_key = "task.review_draft_conflict"

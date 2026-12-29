@@ -33,11 +33,12 @@ from app.modules.task.models import (
     TaskConfigVersion,
     TaskGuidelineVersion,
     TaskMemberInvitation,
+    TaskMemberInvitationTrace,
     TaskMembership,
     TaskReviewerRosterMember,
 )
 from tests.conftest import run_alembic
-from tests.integration.conftest import clear_accounts
+from tests.integration.conftest import reset_audit_schema
 
 pytestmark = pytest.mark.integration
 
@@ -63,14 +64,11 @@ _TASK_BEFORE = table(
 @pytest.fixture
 async def task_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
     """Yield the test database at an empty head and leave it at an empty head."""
-    await run_alembic(db_engine, "downgrade", "base")
-    await run_alembic(db_engine, "upgrade", "head")
+    await reset_audit_schema(db_engine)
     try:
         yield db_engine
     finally:
-        await clear_accounts(db_engine)
-        await run_alembic(db_engine, "downgrade", "base")
-        await run_alembic(db_engine, "upgrade", "head")
+        await reset_audit_schema(db_engine)
 
 
 def _user() -> dict[str, Any]:
@@ -193,12 +191,14 @@ async def test_a_new_task_takes_two_annotators_and_no_reset_keys_from_the_server
     assert tuple(row) == (2, [])
 
 
-async def test_a_minimum_of_one_annotator_is_rejected(task_engine: AsyncEngine) -> None:
+async def test_a_minimum_of_one_annotator_is_the_least(task_engine: AsyncEngine) -> None:
     user_id, _ = await _seed(task_engine)
 
+    async with task_engine.begin() as conn:
+        await _write_task(conn, user_id, min_annotators=1)
     with pytest.raises(DBAPIError, match="ck_task_min_annotators_minimum"):
         async with task_engine.begin() as conn:
-            await _write_task(conn, user_id, min_annotators=1)
+            await _write_task(conn, user_id, min_annotators=0)
 
 
 async def test_an_existing_task_reads_two_annotators_after_the_upgrade(
@@ -316,3 +316,30 @@ async def test_an_invitation_cannot_offer_the_project_leader_role(
                 insert(TaskMemberInvitation),
                 [_invitation(task_id, user_id, task_role="project_leader")],
             )
+
+
+async def test_a_trace_keeps_one_row_per_link_with_an_allowed_role_and_outcome(
+    task_engine: AsyncEngine,
+) -> None:
+    """The trace table of ``c3f1a9d07e52``: its key, its two CHECKs and its task."""
+    _, task_id = await _seed(task_engine)
+    row = {
+        "token_hash": "b" * 64,
+        "task_id": task_id,
+        "task_role": "reviewer",
+        "outcome": "resent",
+    }
+
+    async def write(**overrides: Any) -> None:
+        async with task_engine.begin() as conn:
+            await conn.execute(insert(TaskMemberInvitationTrace), [row | overrides])
+
+    with pytest.raises(DBAPIError, match="ck_task_member_invitation_trace_task_role_allowed"):
+        await write(task_role="project_leader")
+    with pytest.raises(DBAPIError, match="ck_task_member_invitation_trace_outcome_allowed"):
+        await write(outcome="expired")
+    with pytest.raises(IntegrityError):
+        await write(task_id=uuid.uuid4())
+    await write()
+    with pytest.raises(IntegrityError):
+        await write(outcome="removed")

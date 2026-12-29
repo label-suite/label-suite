@@ -9,12 +9,25 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { ErrorDetail } from "@/api/generated/label-suite.schemas";
+
+import type { DatasetErrorContext } from "../../dataset-classification/dataset-error-text";
 import type { ConfigProblem } from "../label-config/validate-task-config";
 import { createSliceStore } from "../slice-store";
 
-/** The five ways a create attempt can fail on screen (ui-design §資料來源 錯誤對照). */
+/** The ways a create attempt can fail on screen (ui-design §資料來源 錯誤對照; #1200 §錯誤碼對到畫面上的字). */
 export type CreateTaskErrorKind =
-  "accountMismatch" | "permissionDenied" | "conflict" | "configInvalid" | "failed";
+  "permissionDenied" | "conflict" | "configInvalid" | "refused" | "tooLarge" | "failed";
+
+/** What the platform refused, and what was sent, to say it in the page's own words. */
+export interface CreateRefusal {
+  /** The problems, by position. */
+  errors: readonly ErrorDetail[];
+  /** What the positions point into. */
+  context: DatasetErrorContext;
+  /** The dataset's total and the largest sample count, as this page counted them. */
+  sampling: { total: number; max: number };
+}
 
 /** Where the create attempt is. */
 export type CreateAttemptPhase = "idle" | "submitting" | "succeeded";
@@ -27,10 +40,14 @@ export interface CreateAttempt {
   expectedAccountId: string | null;
   /** Idle, sending, or done. */
   phase: CreateAttemptPhase;
+  /** While sending: the request has left, and the platform has not refused it for its account. */
+  sent: boolean;
   /** The last failure's kind; null after a success or a new press. */
   lastError: CreateTaskErrorKind | null;
   /** For `configInvalid`, the first problem of the whole config; null otherwise. */
   lastProblem: ConfigProblem | null;
+  /** For `refused`, what the platform refused; null otherwise. */
+  lastRefusal: CreateRefusal | null;
   /** The created task's ID, once it succeeded. */
   createdTaskId: string | null;
 }
@@ -47,8 +64,10 @@ const INITIAL: CreateAttempt = {
   key: null,
   expectedAccountId: null,
   phase: "idle",
+  sent: false,
   lastError: null,
   lastProblem: null,
+  lastRefusal: null,
   createdTaskId: null,
 };
 
@@ -84,35 +103,57 @@ export function beginCreateAttempt(
     ...current,
     key,
     phase: "submitting",
+    sent: false,
     lastError: null,
     lastProblem: null,
+    lastRefusal: null,
   }));
   return { key, expectedAccountId: store.get().expectedAccountId };
 }
 
 /**
  * The send failed, or the config failed before sending (`configInvalid`, with
- * its first problem); a conflict drops the key so the next press is a new
- * creation.
+ * its first problem), or the platform refused what was sent (`refused`, with
+ * its problems); a conflict drops the key so the next press is a new creation.
  */
 export function failCreateAttempt(
   kind: CreateTaskErrorKind,
   problem: ConfigProblem | null = null,
+  refusal: CreateRefusal | null = null,
 ): void {
   store.set((current) => ({
     ...current,
     key: kind === "conflict" ? null : current.key,
     phase: "idle",
+    sent: false,
     lastError: kind,
     lastProblem: problem,
+    lastRefusal: refusal,
   }));
 }
 
-/** Takes the last failure's sentence away, as leaving step four does. */
+/** Takes the last failure's sentence away, as leaving the guidelines does. */
 export function dismissCreateError(): void {
   store.set((current) =>
-    current.lastError === null ? current : { ...current, lastError: null, lastProblem: null },
+    current.lastError === null
+      ? current
+      : { ...current, lastError: null, lastProblem: null, lastRefusal: null },
   );
+}
+
+/** The request has left, or, with false, was refused as another account's and so sent nothing. */
+export function markCreateSent(sent: boolean): void {
+  store.set((current) =>
+    current.phase === "submitting" && current.sent !== sent ? { ...current, sent } : current,
+  );
+}
+
+/**
+ * The session the attempt was sent in is over: it is idle again without an
+ * outcome. The key and the expected account stay with the content they belong to.
+ */
+export function releaseCreateAttempt(): void {
+  store.set(({ key, expectedAccountId }) => ({ ...INITIAL, key, expectedAccountId }));
 }
 
 /** The task was created. */
@@ -122,6 +163,7 @@ export function succeedCreateAttempt(taskId: string): void {
     phase: "succeeded",
     lastError: null,
     lastProblem: null,
+    lastRefusal: null,
     createdTaskId: taskId,
   }));
 }

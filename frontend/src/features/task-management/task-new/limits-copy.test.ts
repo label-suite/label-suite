@@ -24,6 +24,15 @@ function backendConstant(source: string, name: string): number {
     .reduce((product, factor) => product * factor, 1);
 }
 
+/** The dataset limits the copy takes from `limits` instead of spelling them out. */
+const DATASET_LIMITS = [
+  ["files", "datasetFilesMaxCount"],
+  ["totalSize", "datasetTotalMaxBytes"],
+  ["records", "datasetMaxRecords"],
+  ["columnLimit", "datasetMaxColumns"],
+  ["recordSize", "datasetRecordMaxBytes"],
+] as const;
+
 const maxBytes = backendConstant(source, "DATASET_FILE_MAX_BYTES");
 const minRecords = backendConstant(source, "DATASET_MIN_RECORDS");
 const maxMegabytes = maxBytes / (1024 * 1024);
@@ -44,6 +53,13 @@ describe("the fixed limit copy matches the backend's limits", () => {
   it("spells the minimum record count as the backend's datasetMinRecords", () => {
     expect(zhTW.conditions.tooFewRecords).toContain(`至少要 ${String(minRecords)} 筆`);
     expect(en.conditions.tooFewRecords).toContain(`at least ${String(minRecords)} records`);
+  });
+
+  it.each(DATASET_LIMITS)("takes the %s limit from the options, in both languages", (key) => {
+    for (const copy of [zhTW.dataset.blocked, en.dataset.blocked]) {
+      expect(copy[key]).toContain("{{max}}");
+      expect(copy[key].replaceAll(/\{\{\w+\}\}/g, "")).not.toMatch(/\d/);
+    }
   });
 
   it("uses the same limits in the test fixtures as the backend", () => {

@@ -41,11 +41,12 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.output_types import OutputTypeCatalog
-from tests.conftest import run_alembic
+from tests.conftest import migrate_to_head
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
 from tests.support.annotation_work import add_run
 from tests.support.mail import CLOSED_PORT_REDIS_URL
+from tests.support.output_entries import LABELS_ANSWER
 
 __all__ = [
     "ENDED",
@@ -300,7 +301,8 @@ def scripted_selector(
                 "key": key,
                 "group": "single",
                 "name": {"zh-TW": "名稱", "en": "Name"},
-                "iaa_metric": None,
+                "iaa_metric": {"name": {"zh-TW": "指標", "en": "Metric"}},
+                **LABELS_ANSWER,
                 "iaa_calculator": "scripted",
             }
             for key in keys
@@ -409,7 +411,7 @@ async def lite_engine(tmp_path: Path) -> AsyncIterator[tuple[AsyncEngine, Databa
     database = DatabaseSettings(database_url=None, sqlite_path=tmp_path / "iaa.db")
     engine = create_engine(database)
     try:
-        await run_alembic(engine, "upgrade", "head")
+        await migrate_to_head(engine)
         yield engine, database
     finally:
         await engine.dispose()

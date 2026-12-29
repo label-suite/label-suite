@@ -43,7 +43,8 @@ const isAlive = (pid) => {
   }
 };
 
-async function waitFor(predicate, what, timeoutMs = 5000) {
+/** Waits for a state; the limit only ends a wait for one that never comes. */
+async function waitFor(predicate, what, timeoutMs = 30_000) {
   const start = Date.now();
   while (!predicate()) {
     if (Date.now() - start > timeoutMs) throw new Error(`timed out waiting for ${what}`);
@@ -51,6 +52,7 @@ async function waitFor(predicate, what, timeoutMs = 5000) {
   }
 }
 
+const isWritten = (file) => existsSync(file) && readFileSync(file, "utf8") !== "";
 const readPid = (file) => Number(readFileSync(file, "utf8"));
 
 describe("supervise", () => {
@@ -63,7 +65,7 @@ describe("supervise", () => {
         {
           name: "backend",
           command: process.execPath,
-          args: [FAKE, backendPid, "--exit", "3", "300"],
+          args: [FAKE, backendPid, "--exit", "3", frontendPid, grandchildPid],
           cwd: dir,
         },
         {
@@ -89,7 +91,7 @@ describe("supervise", () => {
         {
           name: "frontend",
           command: process.execPath,
-          args: [FAKE, frontendPid, "--exit", "0", "300"],
+          args: [FAKE, frontendPid, "--exit", "0", backendPid],
           cwd: dir,
         },
       ],
@@ -111,7 +113,8 @@ describe("supervise", () => {
     );
     assert.notEqual(code, 0);
     assert.match(lines.join(""), /backend/);
-    if (existsSync(frontendPid))
+    // It may have been ended before it wrote its pid, and then there is nothing to see.
+    if (isWritten(frontendPid))
       await waitFor(() => !isAlive(readPid(frontendPid)), "the frontend to end");
   });
 });
@@ -131,10 +134,7 @@ for (const [signal, expected] of [
       const pids = ["backend.pid", "frontend.pid", "grandchild.pid"].map((name) => join(dir, name));
       const dev = spawn(process.execPath, [HARNESS, ...pids], { stdio: "ignore" });
       const exited = new Promise((resolve) => dev.on("exit", (code) => resolve(code)));
-      await waitFor(
-        () => pids.every((file) => existsSync(file) && readFileSync(file, "utf8") !== ""),
-        "all pids",
-      );
+      await waitFor(() => pids.every(isWritten), "all pids");
       dev.kill(signal);
       assert.equal(await exited, expected);
       for (const file of pids) await waitFor(() => !isAlive(readPid(file)), `${file} to end`);

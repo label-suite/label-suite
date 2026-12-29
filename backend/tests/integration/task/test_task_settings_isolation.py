@@ -140,6 +140,7 @@ async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(
         "inputType": before["inputType"],
         "outputTypes": before["outputTypes"],
         "fieldRoles": before["fieldRoles"],
+        "listTitle": before["listTitle"],
         "threadFields": None,
     }
     label_config = {
@@ -212,7 +213,7 @@ async def test_an_annotator_never_learns_a_target_or_effective_threshold(
     assert all(word in control.text for word in words)
     before = control.json()["data"]
     names = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles")
-    draft = {name: before[name] for name in (*names, "threadFields")}
+    draft = {name: before[name] for name in (*names, "listTitle", "threadFields")}
     annotator = await sign_in(client, account_db, "n@example.com", Role(task_id, "annotator"))
 
     responses = [

@@ -187,6 +187,8 @@ function restyledDialogParts(files: Readonly<Record<string, string>>): string[] 
   const found: string[] = [];
   for (const [path, source] of Object.entries(files)) {
     if (TEST_FILE.test(path)) continue;
+    // A tag name stands in the source literally, so a file naming no part has no element to read: skip the parse.
+    if (!Object.keys(LOOK).some((part) => source.includes(part))) continue;
     const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const visit = (node: ts.Node): void => {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {

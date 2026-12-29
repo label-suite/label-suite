@@ -168,7 +168,15 @@ async def test_a_reset_mark_shows_on_its_own_output_type(
 
 
 async def _basic_info(leader: Browser, task_id: uuid.UUID, detail: Any) -> httpx.Response:
-    names = ("revision", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
+    names = (
+        "revision",
+        "categories",
+        "inputType",
+        "outputTypes",
+        "fieldRoles",
+        "threadFields",
+        "listTitle",
+    )
     body = {name: detail[name] for name in names}
     body |= {"name": "Renamed", "acknowledgeResets": False}
     return await send(leader, "PUT", basic_info_path(task_id), body)

@@ -9,7 +9,12 @@ import { dirname } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Linting with types reads the whole project first, and whichever test comes
+// first pays for it: seconds here, more than 30 on a busy CI machine. The limit
+// only ends a run that hangs.
+vi.setConfig({ testTimeout: 180_000 });
 
 const FRONTEND_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const RULE = "react-refresh/only-export-components";
@@ -41,7 +46,7 @@ describe("eslint.config.js fast-refresh rule", () => {
         .map(({ line, message }) => `${filePath}:${String(line)} ${message}`),
     );
     expect(warnings).toEqual([]);
-  }, 30_000);
+  });
 });
 
 /**
@@ -87,7 +92,7 @@ describe("eslint.config.js layer classification", () => {
     const errors = await lintReal("src/pages/boundary-probe.tsx", "..");
 
     expect(errors.filter((e) => e.startsWith("boundaries/"))).not.toEqual([]);
-  }, 30_000);
+  });
 
   it("still reports the same import inside a page folder", async () => {
     const errors = await lintReal("src/pages/dev-health/boundary-probe.tsx", "../..");
@@ -98,7 +103,7 @@ describe("eslint.config.js layer classification", () => {
     expect(errors).toEqual([
       expect.stringContaining("pages may only import a feature through its index.ts"),
     ]);
-  }, 30_000);
+  });
 });
 
 /**
@@ -154,7 +159,7 @@ describe("lint zero-warning gate", () => {
     } finally {
       await rm(absolute, { force: true });
     }
-  }, 30_000);
+  });
 });
 
 /**
@@ -201,26 +206,18 @@ describe("eslint.config.js react-router-dom restriction", () => {
     ["a page test file", "src/pages/dev-health/router-import-probe.test.tsx"],
   ] as const;
 
-  it.each(PROBES)(
-    "rejects react-router-dom in %s",
-    async (_label, path) => {
-      const errors = await restrictedErrors(path, OLD_PACKAGE);
+  it.each(PROBES)("rejects react-router-dom in %s", async (_label, path) => {
+    const errors = await restrictedErrors(path, OLD_PACKAGE);
 
-      expect(errors).toEqual([expect.stringContaining("react-router")]);
-      expect(errors[0]).toContain("react-router-dom");
-    },
-    30_000,
-  );
+    expect(errors).toEqual([expect.stringContaining("react-router")]);
+    expect(errors[0]).toContain("react-router-dom");
+  });
 
-  it.each(PROBES)(
-    "accepts react-router and react-router/dom in %s",
-    async (_label, path) => {
-      const errors = await restrictedErrors(path, NEW_PACKAGES);
+  it.each(PROBES)("accepts react-router and react-router/dom in %s", async (_label, path) => {
+    const errors = await restrictedErrors(path, NEW_PACKAGES);
 
-      expect(errors).toEqual([]);
-    },
-    30_000,
-  );
+    expect(errors).toEqual([]);
+  });
 
   it("rejects react-router-dom in the day.js entry file too", async () => {
     const eslint = new ESLint({ cwd: FRONTEND_ROOT });

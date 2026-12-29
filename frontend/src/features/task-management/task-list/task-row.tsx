@@ -1,14 +1,15 @@
 import { useId, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { OutputTypeOption, TaskListItem } from "@/api/generated/label-suite.schemas";
+import { OutputTypeTags } from "@/components/output-type-tags";
+import { RunStageBadge } from "@/components/run-stage-badge";
 import { DataTableCell, DataTableRow } from "@/components/ui/data-table";
 import { formatLocalDate } from "@/lib/date";
 import { taskDetailHref } from "@/lib/route-paths";
 
 import { isBrowserClick } from "./detail-link";
-import { OutputTypeTags } from "./output-type-tags";
-import { RunStageBadge } from "./run-stage-badge";
 import { TaskRowActions } from "./task-row-actions";
 import { TaskStatusBadge } from "./task-status-badge";
 
@@ -33,7 +34,14 @@ export interface TaskRowProps {
  * does not change with the language (Q1).
  */
 export function TaskRow({ task, catalog, onOpen, onDelete }: TaskRowProps) {
+  const { t } = useTranslation("taskList");
+  const { t: tCommon } = useTranslation("common");
   const nameId = useId();
+  const tags = task.outputTypes.map((key) => ({
+    key,
+    name: catalog.get(key)?.name,
+    group: catalog.get(key)?.group,
+  }));
   const follow = (event: MouseEvent<HTMLAnchorElement>) => {
     if (isBrowserClick(event)) return;
     event.preventDefault();
@@ -56,10 +64,22 @@ export function TaskRow({ task, catalog, onOpen, onDelete }: TaskRowProps) {
         </Link>
       </DataTableCell>
       <DataTableCell className="w-70 max-w-70 whitespace-normal">
-        <OutputTypeTags keys={task.outputTypes} catalog={catalog} />
+        <OutputTypeTags
+          tags={tags}
+          label={tCommon("outputTypes.label", {
+            names: tags.map((tag) => tag.name ?? tag.key).join(tCommon("outputTypes.separator")),
+          })}
+        />
       </DataTableCell>
       <DataTableCell>
-        <RunStageBadge stage={task.annotationStage} />
+        <RunStageBadge
+          stage={task.annotationStage}
+          label={
+            task.annotationStage === null
+              ? t("stages.none")
+              : tCommon(`runStage.${task.annotationStage}`)
+          }
+        />
       </DataTableCell>
       <DataTableCell>
         <TaskStatusBadge status={task.status} />

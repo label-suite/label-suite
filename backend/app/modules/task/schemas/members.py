@@ -15,10 +15,12 @@ from app.core.permissions import TaskRole
 from app.core.schemas import RequestModel, ResponseModel, Timestamp
 
 __all__ = [
+    "DEFAULT_MEMBER_LIST_SORT",
     "MEMBER_SEARCH_LIMIT",
     "MEMBER_SEARCH_MIN_LENGTH",
     "AssignableRole",
     "MemberKind",
+    "MemberListSort",
     "MemberStatus",
     "MemberToggle",
     "TaskMemberSearchItemData",
@@ -47,8 +49,24 @@ AssignableRole = Literal["reviewer", "annotator"]
 MemberKind = Literal["membership", "invitation"]
 """Whether a member row is a membership or a pending invitation."""
 
-MemberStatus = Literal["active", "disabled", "invited"]
-"""A member row's status as the member list shows it."""
+MemberStatus = Literal["active", "disabled", "invited", "invitation_expired"]
+"""A member row's status as the member list shows it; the last two are of an invitation not
+accepted yet, last sent less than 7 days ago or longer."""
+
+MemberListSort = Literal[
+    "name.asc",
+    "name.desc",
+    "review_load.asc",
+    "review_load.desc",
+    "joined_at.asc",
+    "joined_at.desc",
+    "last_active.asc",
+    "last_active.desc",
+]
+"""What the member list can be ordered by: one column and its direction."""
+
+DEFAULT_MEMBER_LIST_SORT: MemberListSort = "joined_at.asc"
+"""The order when none is asked for: who joined first comes first."""
 
 MemberToggle = Literal["active", "disabled"]
 """The statuses a project leader can set on a membership."""
@@ -78,9 +96,10 @@ class TaskMemberData(ResponseModel):
         deleted_code: The deleted account's code; ``None`` otherwise.
         email: The account's or the invited Email; ``None`` for a deleted account.
         task_role: The task role.
-        status: ``active``, ``disabled`` or ``invited``.
+        status: ``active`` or ``disabled``; ``invited`` or ``invitation_expired`` for an
+            invitation, judged when the platform reads it.
         review_load: A reviewer's load; ``None`` for every other row.
-        joined_at: When the membership began, or when the invitation was sent (UTC).
+        joined_at: When the membership began, or when the invitation was first sent (UTC).
         last_activity_at: When the member last worked in the task; ``None`` before.
         last_active_leader: Whether this is the task's last active project leader.
     """
@@ -206,8 +225,8 @@ class TaskMembershipImpactData(ResponseModel):
         pending_reviews: The member's reviews not yet done.
         annotator_shortfall: The row is an active annotator, and fewer active annotators
             than the minimum would remain.
-        reviewer_shortfall: The row is an active reviewer on the roster who does not
-            arbitrate, and no such reviewer would remain.
+        reviewer_shortfall: The row is an active reviewer, and nobody else could be given a
+            review: on the roster, not arbitrating, active, and with an account that can be used.
     """
 
     open_annotations: int

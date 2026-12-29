@@ -135,6 +135,7 @@ class DatasetSealingService:
         )
         if reason is not None:
             raise DatasetNotSealableError(reason)
+        assert version.digest_salt is not None, "a draft always has a salt"  # noqa: S101
         digest = version_digest(self._key, version.digest_salt, [_facts(b) for b in batches])
         await versions.seal(version_id, digest, context.now)
         item_count = sum(batch.item_count for batch in batches)
@@ -188,6 +189,10 @@ class DatasetSealingService:
         # The digest of all the names was taken from the file, so a column that went missing
         # from the classification shows without a look at the protected rows.
         if digests["columns"] != columns_digest(stored.columns.names()):
+            return "classification"
+        # A file from before the facts were counted has none, and one without records no column.
+        facts = batch.public_column_facts
+        if facts is not None and batch.item_count and set(facts) != set(stored.columns.public):
             return "classification"
         if batch.review_outcome not in REVIEW_OUTCOMES:
             return "review"

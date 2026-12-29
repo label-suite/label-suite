@@ -30,7 +30,7 @@
 
 ### 「工作頁籤」與「Content Tabs」是兩個東西
 
-`sidebar.css:1075` 與 `sidebar.js:868` 都引用「MASTER.md 的 terminology note」來區分這兩者。本節就是那一節，內容由那兩處註解與程式碼反推：
+`sidebar.css:1075` 與 `sidebar.js:879` 都引用「MASTER.md 的 terminology note」來區分這兩者。本節就是那一節，內容由那兩處註解與程式碼反推：
 
 | 名稱 | 是什麼 | 元件 |
 | :--- | :--- | :--- |
@@ -61,7 +61,7 @@
 | [auth-card.md](components/auth-card.md) | `features/auth/auth-card.tsx` | 無 |
 | [auth-navbar.md](components/auth-navbar.md) | `features/auth/auth-layout.tsx` | 無 |
 | [avatar.md](components/avatar.md) | 未實作 | 無 |
-| [badge.md](components/badge.md) | `components/ui/badge.tsx` | `#badge` |
+| [badge.md](components/badge.md) | `components/ui/badge.tsx`、`components/output-type-tags.tsx`、`components/run-stage-badge.tsx`、`components/task-role-badge.tsx` | `#badge` |
 | [brand-mark.md](components/brand-mark.md) | `components/brand-mark.tsx` | 無 |
 | [breadcrumb.md](components/breadcrumb.md) | `components/ui/breadcrumb.tsx` | `#breadcrumb` |
 | [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |
@@ -82,12 +82,12 @@
 | [password-eye-toggle.md](components/password-eye-toggle.md) | `components/password-input.tsx` | 無 |
 | [progress-bar.md](components/progress-bar.md) | `components/ui/progress.tsx` | `#progress` |
 | [proto-toggle-bar.md](components/proto-toggle-bar.md) | 未實作 | 無 |
-| [review-status-track.md](components/review-status-track.md) | 未實作 | 無 |
+| [review-status-track.md](components/review-status-track.md) | `features/annotation/annotation-workspace/review/review-status-track.tsx` | 無 |
 | [sheet.md](components/sheet.md) | `components/ui/sheet.tsx` | `#sheet` |
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
 | [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |
 | [state-panel.md](components/state-panel.md) | `features/auth/state-panel.tsx` | 無 |
-| [status-pill.md](components/status-pill.md) | 未實作 | 無 |
+| [status-pill.md](components/status-pill.md) | `components/ui/status-pill.tsx` | `#status-pill` |
 | [step-indicator.md](components/step-indicator.md) | 未實作 | 無 |
 | [theme-toggle.md](components/theme-toggle.md) | `components/theme-toggle.tsx` | 無 |
 | [toast.md](components/toast.md) | `components/ui/toast.tsx` | `#toast` |
@@ -98,7 +98,7 @@
 
 ### 正典區塊定義的（20）
 
-來源是 `design/prototype/components-showcase.html:141`–`:981` 的「MASTER.md canonical component CSS」。
+來源是 `design/prototype/components-showcase.html:142`–`:982` 的「MASTER.md canonical component CSS」。
 
 | 元件 | 正典章節 | b1 | b2 | b3 | b4 | 狀態 |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
@@ -107,9 +107,9 @@
 | [Toggle Switch](components/toggle-switch.md) | §Toggle Switch | 2 | 2 | 0 | 0 | ✅ b1 完成 |
 | [Badge](components/badge.md) | §Semantic State Colors ＋ §Status Badges | 1 | 5 | 1 | 2 | ✅ b1 完成 |
 | [Status Pill](components/status-pill.md) | §Status Pill | 1 | 0 | 1 | 0 | ✅ b1 完成 |
-| [Alert Banner](components/alert-banner.md) | §Error / Alert Banner | 3 | 2 | 0 | 0 | ✅ b1 完成 |
+| [Alert Banner](components/alert-banner.md) | §Error / Alert Banner | 3 | 3 | 0 | 0 | ✅ b1 完成 |
 | [Toast](components/toast.md) | §Toast | 2 | 5 | 1 | 1 | ✅ b1 完成 |
-| [Skeleton](components/skeleton.md) | §Skeleton | 2 | 2 | 0 | 0 | ✅ b1 完成 |
+| [Skeleton](components/skeleton.md) | §Skeleton | 2 | 3 | 0 | 0 | ✅ b1 完成 |
 | [Chip](components/chip.md) | §Chip | 1 | 2 | 0 | 1 | ✅ b1 完成 |
 | [Pagination](components/pagination.md) | §Pagination | 1 | 3 | 1 | 1 | ✅ b1 完成 |
 | [Breadcrumb](components/breadcrumb.md) | §Breadcrumb | 1 | 1 | 2 | 1 | ✅ b1 完成 |
@@ -121,19 +121,19 @@
 | [Metric KPI Tile](components/metric.md) | §Metric KPI Tile | 1 | 2 | 0 | 1 | ✅ b1 完成 |
 | [State Panel](components/state-panel.md) | §State Panel | 5 | 0 | 0 | 0 | ✅ b1 完成 |
 | [Avatar](components/avatar.md) | §Avatar | 2 | 0 | 0 | 0 | ✅ b1 完成 |
-| [Date Range Picker](components/date-range-picker.md) | 無（`shared/` 自己是來源） | 1 | 1 | 0 | 0 | ✅ b1 完成 |
+| [Date Range Picker](components/date-range-picker.md) | 無（`shared/` 自己是來源） | 1 | 0 | 0 | 0 | ✅ b1 完成；#1432 起沒有產品頁面使用 |
 
 ### 共用 CSS 定義、但沒有進正典區塊的（5）
 
-這五個在 `components-showcase.html` 上**看不到**，b1 沒有使用畫面（[`design-gaps.md`](design-gaps.md) G-21）；b2 補上了樣本。
+前三個在 `components-showcase.html` 上**看不到**，b1 沒有使用畫面（[`design-gaps.md`](design-gaps.md) G-21）；b2 補上了樣本。List Toolbar 的篩選按鈕與 Data Table 的排序表頭從 #1368 起在 showcase 有樣本（`#comp-listfilter`，`components-showcase.html:1410`；`#comp-sorthead`，`components-showcase.html:1463`）。
 
 | 元件 | 來源 | b1 | b2 | b3 | b4 | 狀態 |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
 | [Empty State](components/empty-state.md) | `shared/empty-state.css`（經 `sidebar.css` 的 `@import` 散佈） | 0 | 6 | 2 | 2 | ✅ b2 補上樣本 |
 | [Desktop Content Tabs](components/content-tabs.md) | `shared/content-tabs.css` | 0 | 3 | 1 | 1 | ✅ b2 補上樣本 |
 | [Modal](components/modal.md) | `shared/modal.css` ＋ `shared/modal-focus.js` | 0 | 5 | 2 | 0 | ✅ b2 補上樣本 |
-| [List Toolbar](components/list-toolbar.md) | `shared/list-page.css:1`–`:47` | 0 | 2 | 1 | 1 | ✅ b2 補上樣本 |
-| [Data Table](components/data-table.md) | `shared/list-page.css:49`–`:72` | 0 | 4 | 1 | 2 | ✅ b2 補上樣本 |
+| [List Toolbar](components/list-toolbar.md) | `shared/list-controls.css` ＋ `shared/list-controls.js`（篩選按鈕，#1368）；`shared/list-page.css:1`–`:47`（原生下拉） | 1 | 3 | 1 | 1 | ✅ b2 補上樣本 |
+| [Data Table](components/data-table.md) | `shared/list-page.css:49`–`:72`；排序在 `shared/list-controls.css:66`–`:72` ＋ `shared/list-controls.js`（#1368） | 1 | 4 | 1 | 2 | ✅ b2 補上樣本 |
 
 ### 外殼與帳號頁自己長出來的（9）
 
@@ -217,8 +217,8 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 ### b3 接手時要先讀的
 
 1. G-01、G-03、G-28、G-33、G-34 已有裁定，不要重開；G-37～G-45 的待決問題等維護者。
-2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:859`、`:3636`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2364`、`:2417`，`annotation-list.html:2248`）。
-3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4532`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
+2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:917`、`:3856`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2493`、`:2566`，`annotation-list.html:2357`）。
+3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4922`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
 4. **別批的使用關係要保留**（鐵律 5）。
 
 ### b3 的成果
@@ -227,7 +227,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 - 畫面規格 **2 份**，涵蓋交付包 b3 的全部 22 個視圖；其中 `annotation/annotation-list#state-loading` 與 `annotation/annotation-workspace#state-task-goal-and-instruction` 是交付包列為**無法重現**的視圖，畫面檔照實寫明，追蹤在 label-suite/label-suite#187。
 - 跨元件約定新寫 **2 條**（UXC-04／05），共 9 條寫完；UXC-03、07、09 加上 b3 的核對。
 - 差異新增 **6 筆**（G-46～G-51），共 48 筆：原型與規格差異 20、缺狀態證據 8、待重新設計 20。G-02、G-04、G-10、G-13、G-22、G-23、G-24、G-36、G-37、G-41、G-43 追加了 b3 的核對結果，過去的裁定不動。
-- `annotation-workspace` 的五個對話框都接了 `modal-focus.js`，但指引閘門按 Esc 就能略過（G-46，#423 已修正）。
+- `annotation-workspace` 的六個對話框都接了 `modal-focus.js`，但指引閘門按 Esc 就能略過（G-46，#423 已修正）。
 
 ### b4 接手時要先讀的
 
@@ -256,7 +256,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 同一次重跑點名 b1～b3 的 prototype 沒有動、但視圖指向的規格頁改過。逐條核對後只記差異，不改畫面：
 
 - **b1**（#558，`01-account/04-profile.mdx`）：新增 **2 筆**——G-58 換 Email 的驗證連結失效面板、G-59 連結 Google 帳號時取消或不通過的狀態，原型都沒有。
-- **b2**：新增 **1 筆**——G-60 沒有設定寄信服務的狀態與「信未寄出」標記（`06-admin/01-user-management.mdx`）。#551 的另外兩項與原型一致：側欄「系統管理」次選單已有「角色設定」（`pages/shared/sidebar.js:855`–`:856`），「只能查看的系統管理員」這種被刪掉的狀態原型本來就沒有。#434 的刪除確認點遮罩不關閉與原型一致，記在 G-45 的複核。
+- **b2**：新增 **1 筆**——G-60 沒有設定寄信服務的狀態與「信未寄出」標記（`06-admin/01-user-management.mdx`）。#551 的另外兩項與原型一致：側欄「系統管理」次選單已有「角色設定」（`pages/shared/sidebar.js:866`–`:867`），「只能查看的系統管理員」這種被刪掉的狀態原型本來就沒有。#434 的刪除確認點遮罩不關閉與原型一致，記在 G-45 的複核。
 - **b3**（#434，`04-annotation/02-annotation-workspace.mdx`）：指引閘門的兩個出口、Esc 與點遮罩不關、初始焦點在確認，與原型一致，記在 G-46 的複核；沒有新差異。
 - `07-shared/*` 只改來源說明與一條不洩漏存在的規則，沒有改畫面該有的東西（`handoff/coverage.md` §九 第十三次），不另記。
 
@@ -271,6 +271,14 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 - **差異新增 1 筆**：G-69（帳號頁兩個部署設定狀態原型叫不出來），共 **66 筆**（G-01～G-69，扣掉撤回的 G-16、G-32、G-35）。G-10、G-40、G-51、G-60、G-61、G-63 加補記；G-10 的說明卡與 G-69 已由維護者裁定（2026-11-30）；G-61 的交付包缺口已由這次重跑補上。
 - **需複核的既有裁定：無**。G-63（2026-11-26 裁定以規格為準）同樣適用 `#sim-google-no-account`，結論不變。
 - **沒有做的**：規格側自 `b16b294` 以來還有「規格新增、prototype 沒有跟著改」的改動（#551、#619、#623、#196、#719、#614，見 `handoff/coverage.md` §九 第十四次）。維護者 2026-11-30 裁定留作待辦：不在這一輪逐條核對，改在各功能的 Ready gate 對照規格與 prototype 時處理。
+
+### 1105 的部分重驗（prototype tree `7188690a80fa`）
+
+交付包落後的量太大，這一輪只補原型與產品逐頁比對第一批用到的部分；`handoff/manifest.json` 仍釘在 `a5804ff`，沒有改。受影響的視圖與還沒做的批次見 `handoff/coverage.md` §九「第二十次（未完成）」。
+
+- **畫面規格**：[`task-management/task-list`](pages/task-management-task-list.md) 補上交付包早已收錄、畫面檔沒有列的 5 個視圖；[`task-management/task-new`](pages/task-management-task-new.md) 核對後不變；#1491 只改標記的兩頁，不影響這兩頁。新增任務自己的 HTML、CSS 與 `task-config.engine.js` 從 `a5804ff` 起沒有改過，只有 IAA 指標的名稱（`task-config.data.js`）變了，這一頁不顯示它。
+- **元件規格**：[Date Range Picker](components/date-range-picker.md) 補選取中的預覽與它的 ARIA；[Skeleton](components/skeleton.md)、[Alert Banner](components/alert-banner.md) 追加任務列表；[List Toolbar](components/list-toolbar.md) 的前端現況改成已套用的頁面。
+- **差異**：沒有新增或改動。
 
 ### 全站覆蓋複查
 
@@ -291,6 +299,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
+| 14 | 2026-12-28 | #1105：部分重驗任務列表與新增任務；Date Range Picker 補選取中的預覽；Skeleton、Alert Banner 追加任務列表；交付包沒有重新釘版本。 |
 | 13 | 2026-12-08 | #978：治理的 token 列加上改 token 的 PR 要跑 `compare-prototype-styles.mjs` 並附差異清單。 |
 | 12 | 2026-12-08 | #967：token 正本搬到 `design/system/tokens/`，`design/prototype/assets/` 留入口檔；行號引用改指正本或入口檔；「怎麼查」的 token 列豁免 `tokens/`；治理的 token 列改寫（視同改畫面、基準檔同 PR 更新、手動重跑交付包）。 |
 | 11 | 2026-12-07 | #970：元件一覽加「規格與實作對照」表（規格檔、React 檔案、展示頁錨點，由 `check-component-reuse.mjs` 核對）；元件數改為 38；新增「治理」一節。 |

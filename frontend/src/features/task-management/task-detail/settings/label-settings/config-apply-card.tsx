@@ -11,6 +11,7 @@ import type { ToastNotice } from "@/components/ui/toast";
 
 import { parseConfigText, type ConfigFormat } from "../../../task-new/label-config/config-document";
 import type { ConfigValues } from "../../../task-new/label-config/config-document";
+import { bypassFixedNotice } from "../../../task-new/label-config/config-tools/bypass-fixed-notice";
 import {
   useConfigErrorText,
   type NamedOutputType,
@@ -191,7 +192,11 @@ export function ConfigApplyCard(props: ConfigApplyCardProps) {
       return;
     }
     props.onApply(now.values);
-    success(t("settings.labeling.applied"));
+    notify({
+      ...bypassFixedNotice(now.keptOn, props.types, tn),
+      message: t("settings.labeling.applied"),
+      placement: PLACEMENT,
+    });
   };
 
   return (

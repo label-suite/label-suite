@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { colorFor, labelsOf } from "@/components/answer-controls/answer-settings";
+import { type SourceText, textAt } from "@/components/answer-controls/source-text";
 import { i18n } from "@/lib/i18n";
 
 import {
@@ -14,13 +16,10 @@ import {
 } from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
 import {
-  colorFor,
   labelOptions,
-  labelsOf,
   previewItems,
   snapUnitOf,
   sourceItems,
-  type SourceText,
   spanFieldKeys,
 } from "./preview-source";
 
@@ -163,6 +162,26 @@ describe("sourceItems: an item pair", () => {
       { kind: "text", text: "" },
       { kind: "text", text: "小明" },
     ]);
+  });
+});
+
+describe("textAt", () => {
+  it("cuts a range given in characters out of its own text", () => {
+    const items = sourceItems(
+      {
+        record: previewRecord(
+          { premise: "\u{1F600}好", hypothesis: "\u{1F44D}\u{1F3FD}今天天氣很好" },
+          { premise: "input", hypothesis: "input" },
+        ),
+        inputFieldCount: 2,
+        itemNames: [],
+      },
+      "範例",
+      T,
+    );
+
+    expect(textAt(items, { segment: 0, start: 1, end: 2 })).toBe("好");
+    expect(textAt(items, { segment: 1, start: 4, end: 6 })).toBe("天氣");
   });
 });
 

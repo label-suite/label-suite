@@ -1,0 +1,145 @@
+/**
+ * MSW fixtures for a reviewer's list (reviewer-list-rows api-contract.md),
+ * built with the generated types. Every name and answer is made up and marked
+ * `CANARY-` where it is more than a word of the spec; nothing here is a
+ * standard answer, a split or test set data (Hard Rule 6).
+ */
+import { HttpResponse } from "msw";
+
+import type {
+  ReviewAnnotatorData,
+  ReviewListContentData,
+  ReviewListItemData,
+  ReviewListItemDataResponse,
+  ReviewListResultData,
+  ReviewListStatisticsData,
+  ReviewListUnitData,
+  ReviewUnitPageDataResponse,
+} from "@/api/generated/label-suite.schemas";
+import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
+
+import {
+  ENVELOPE,
+  counting,
+  pageOf,
+  taskData,
+  type Counting,
+  type PageShape,
+} from "../annotation-fixtures.test-helper";
+
+const BASE = `${TEST_API_BASE_URL}/api/v1/tasks/:taskId/acting-roles/:actingRole`;
+
+/** GET of one page of the reviewer's list. */
+export const UNITS_URL = `${BASE}/review-units`;
+
+/** GET of what one item's rows leave out. */
+export const REVIEW_ITEM_URL = `${BASE}/review-items/:datasetItemId`;
+
+/** The task as a reviewer sees it: no numbers and nothing to go on with. */
+export const REVIEWER_TASK = taskData({
+  actingRole: "reviewer",
+  itemCount: null,
+  workStats: null,
+  resumeDatasetItemId: null,
+});
+
+/** An item's id made from a number. */
+export function itemId(n: number): string {
+  return `d0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+}
+
+/** An annotator; the id is made from the name. */
+export function annotator(name: string | null, code: string | null = null): ReviewAnnotatorData {
+  return { annotatorId: `membership-of-${name ?? "nobody"}${code ?? ""}`, name, code };
+}
+
+/** One answer of one output type; a single label by default. */
+export function result(overrides: Partial<ReviewListResultData> = {}): ReviewListResultData {
+  return {
+    outputType: "single_label",
+    lines: [["正面"]],
+    bypassed: false,
+    tone: null,
+    ...overrides,
+  };
+}
+
+/** The statistics of one output type; two labels by default. */
+export function statistics(
+  overrides: Partial<ReviewListStatisticsData> = {},
+): ReviewListStatisticsData {
+  return {
+    outputType: "single_label",
+    presentation: "labels",
+    counts: [
+      { name: "正面", count: 2 },
+      { name: "負面", count: 1 },
+    ],
+    hasMore: false,
+    dimensions: [],
+    ...overrides,
+  };
+}
+
+/** What the reviewer may see of the answers. */
+export function content(overrides: Partial<ReviewListContentData> = {}): ReviewListContentData {
+  return {
+    answersDeferred: false,
+    results: [result()],
+    statistics: [statistics()],
+    totalTime: { state: "measured", leadTimeMs: 45_000 },
+    ...overrides,
+  };
+}
+
+let units = 0;
+
+/** One row of the reviewer's list. */
+export function unit(overrides: Partial<ReviewListUnitData> = {}): ReviewListUnitData {
+  units += 1;
+  return {
+    unitId: `e0000000-0000-4000-8000-${String(units).padStart(12, "0")}`,
+    datasetItemId: itemId(1),
+    sampleId: "absa-001",
+    summary: "CANARY-摘要一",
+    annotator: annotator("王小明"),
+    state: "pending",
+    action: "edit",
+    submittedAt: "2026-12-22T02:00:00.000Z",
+    lastAction: "submitted",
+    lastActivityAt: "2026-12-22T02:00:00.000Z",
+    review: content(),
+    ...overrides,
+  };
+}
+
+/** A success envelope for one page; `unitCount` is the total when left out. */
+export function unitsBody({
+  unitCount,
+  ...shape
+}: PageShape<ReviewListUnitData> & { unitCount?: number }): ReviewUnitPageDataResponse {
+  const page = pageOf(shape);
+  return { ...ENVELOPE, data: { ...page, unitCount: unitCount ?? page.total } };
+}
+
+type Answer = Parameters<typeof counting>[1];
+
+/** Answers GET of the reviewer's list with `answer(request, n, params)`. */
+export function unitsHandler(answer: Answer): Counting {
+  return counting(UNITS_URL, answer);
+}
+
+/** Answers GET of the reviewer's list with one fixed page. */
+export function unitsPageHandler(shape: Parameters<typeof unitsBody>[0]): Counting {
+  return unitsHandler(() => HttpResponse.json(unitsBody(shape)));
+}
+
+/** A success envelope for what one item's rows leave out. */
+export function reviewItemBody(data: ReviewListItemData): ReviewListItemDataResponse {
+  return { ...ENVELOPE, data };
+}
+
+/** Answers GET of one item with `answer(request, n, params)`. */
+export function reviewItemHandler(answer: Answer): Counting {
+  return counting(REVIEW_ITEM_URL, answer);
+}

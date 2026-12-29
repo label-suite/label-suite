@@ -13,8 +13,10 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
-from app.modules.account.repository import MemberRow, UserRepository
+from app.modules.account.repository import MemberRow, UserRepository, usable_account_ids
+from app.modules.account.service.account_codes import code_of
 
 __all__ = [
     "MAX_MEMBER_ACCOUNT_IDS",
@@ -22,6 +24,7 @@ __all__ = [
     "member_account_by_email",
     "member_accounts",
     "search_member_accounts",
+    "usable_accounts",
 ]
 
 
@@ -46,6 +49,14 @@ class MemberAccount:
     email: str | None
     is_active: bool
     deleted_code: str | None
+
+    @property
+    def code(self) -> str:
+        """Six characters to tell it from another account of the same name; not stored.
+
+        Those of a deleted account are its deletion code.
+        """
+        return code_of(self.id) if self.deleted_code is None else self.deleted_code
 
 
 def _account(row: MemberRow) -> MemberAccount:
@@ -88,6 +99,22 @@ async def member_accounts(
         return MappingProxyType({})
     rows = await UserRepository(db).member_rows(user_ids)
     return MappingProxyType({row.id: _account(row) for row in rows})
+
+
+def usable_accounts(db: Session, user_ids: Collection[uuid.UUID]) -> frozenset[uuid.UUID]:
+    """Return which of ``user_ids`` can sign in: neither disabled nor deleted.
+
+    It takes a sync session because background work decides by it too; a request passes it to
+    ``AsyncSession.run_sync``. One query is sent whoever is asked about, nobody included.
+
+    Args:
+        db: The caller's sync session; only read.
+        user_ids: The accounts.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; passed on unchanged.
+    """
+    return usable_account_ids(db, user_ids)
 
 
 async def member_account_by_email(db: AsyncSession, normalized_email: str) -> MemberAccount | None:

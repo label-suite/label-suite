@@ -38,46 +38,46 @@
     };
   }
 
-  /* issue singyichen/label-suite#489/singyichen/label-suite#491/#501: a reviewer summary's IAA is DERIVED
-   * (computeIaaAlpha in annotation-workspace.data.js), never a figure typed
-   * next to the prose that reports it. The three states stay distinct all
-   * the way to formatReviewSummary:
+  /* The IAA at the end of a reviewer's summary (規格 04-01 §每個數字都要寫出計數主體與分母 第 49 條、02-01 第 13 條):
+   * the latest computed round of the current trial cycle, read from the same
+   * trialRounds, thresholds and counting as task-detail.html getRoundAgreement().
    *
-   *   number     -- alpha came out; rendered at 2 decimals
-   *   null       -- alpha is defined for this task and could not be derived
-   *                 from its data; 「IAA 無法計算」 says so rather than
-   *                 letting 0.00 be misread as total disagreement (singyichen/label-suite#491)
-   *   undefined  -- nominal alpha is not defined for ANY of this task's
-   *                 output types, so the summary says nothing about IAA.
-   *                 Claiming it "could not be computed" would assert a
-   *                 measurement was attempted (dataset-017 FR-039.4).
-   *
-   * Which output type to measure over is read from the task's own outputs[]
-   * rather than seeded per task: computeIaaAlpha answers
-   * `unsupported_output_type` for the ones it does not cover, so the
-   * whitelist stays in the data layer and this never needs a per-task
-   * branch (Generalization-First). Both scripts load before this one on
-   * every page that includes it (dashboard.html, annotation-list.html); the
-   * guards below only protect against one being absent entirely. */
-  function demoIaaValue(taskId, runType) {
-    var workspaceData = global.LabelSuiteAnnotationWorkspaceData;
-    var taskData = global.LabelSuiteTaskListData;
-    if (!workspaceData || !workspaceData.computeIaaAlpha || !taskData) return undefined;
-    var task = null;
-    (taskData.tasks || []).forEach(function (candidate) {
-      if (candidate.id === taskId) task = candidate;
-    });
-    if (!task || !Array.isArray(task.outputTypes)) return undefined;
+   *   number            -- the task has one output type: its agreement
+   *   { passed, total } -- several output types: how many of those with a
+   *                        threshold reached it
+   *   null              -- no computed round yet, or no value came out
+   *   undefined         -- no output type of the task has this measure */
+  function demoIaaValue(taskId, status) {
+    var registry = global.OUTPUT_TYPE_IAA_REGISTRY;
+    var task = (global.LabelSuiteTaskListData.tasks || []).filter(function (item) { return item.id === taskId; })[0];
+    var detail = global.LabelSuiteTaskDetailData.profiles[taskId];
+    if (!task || !detail) return undefined;
+    var measured = task.outputTypes.filter(function (type) { return registry[type] && !registry[type].notApplicable; });
+    if (!measured.length) return undefined;
 
-    var defined = task.outputTypes
-      .map(function (outKey) { return workspaceData.computeIaaAlpha(taskId, runType, outKey); })
-      .filter(function (result) { return result.reason !== 'unsupported_output_type'; });
-    if (!defined.length) return undefined;
-    var computed = null;
-    defined.forEach(function (result) {
-      if (computed === null && result.computable) computed = result;
-    });
-    return computed ? computed.alpha : null;
+    var cycle = Number(detail.trialCycle) || 1;
+    var rounds = (detail.trialRounds || []).filter(function (round) { return (Number(round.cycle) || 1) === cycle; });
+    /* The last round of the cycle is still running while the task is on trial. */
+    if (status === 'dry_run_in_progress') rounds = rounds.slice(0, -1);
+    rounds = rounds.filter(function (round) { return (round.iaaComputationStatus || 'done') === 'done'; });
+    var latest = rounds[rounds.length - 1];
+    if (!latest) return null;
+
+    var overrides = detail.targetAgreementOverrides || {};
+    var outputs = (latest.outputs || task.outputTypes.map(function (type) {
+      return { type: type, agreement: latest.agreement };
+    })).filter(function (out) { return measured.indexOf(out.type) !== -1; });
+    if (task.outputTypes.length === 1) return Number.isFinite(outputs[0].agreement) ? outputs[0].agreement : null;
+    var withTarget = outputs.map(function (out) {
+      var target = out.target !== undefined ? out.target
+        : Number.isFinite(overrides[out.type]) ? overrides[out.type] : registry[out.type].defaultThreshold;
+      return { agreement: out.agreement, target: target };
+    }).filter(function (out) { return Number.isFinite(out.target); });
+    if (!withTarget.length) return undefined;
+    return {
+      passed: withTarget.filter(function (out) { return Number.isFinite(out.agreement) && out.agreement >= out.target; }).length,
+      total: withTarget.length,
+    };
   }
 
   /*
@@ -260,7 +260,7 @@
        that count is an identity with 待審 + 爭議中). Every seeded summary here names its subject and its
        denominator unit (issue singyichen/label-suite#452). reviewer_chen
        is T014's and T015's only can_arbitrate reviewer (FR-060), so
-       reviewAssignmentRoster() reserves them out of every new assignment on
+       shared/review-owners.js reserves them out of every new assignment on
        those two tasks -- entering as chen would hide every pending and
        finalized unit behind the one dispute chen may arbitrate (issue
        singyichen/label-suite#1003). T014 and T015 instead enter as an ordinary reviewer who
@@ -309,12 +309,38 @@
     },
   ];
 
+  /* PROTOTYPE-ONLY（#1480）：`sim_iaa_summary` 把有三種輸出類型的 T013 換成試標中，儀表板與標記清單都認。
+     `several` 是 R1 算完、兩種達標，R2 還在進行；`new_cycle` 是退回草稿後的新一輪，還沒有算完的回合（04-01-S229）。 */
+  (function applyDemoRounds() {
+    var demo = new URLSearchParams(global.location.search).get('sim_iaa_summary');
+    if (demo !== 'several' && demo !== 'new_cycle') return;
+    var newCycle = demo === 'new_cycle';
+    var detail = global.LabelSuiteTaskDetailData.profiles.T013;
+    detail.trialCycle = newCycle ? 2 : 1;
+    detail.trialRounds = [
+      { cycle: 1, round: 1, iaaComputationStatus: 'done', outputs: [
+        { type: 'entity_recognition', agreement: 0.86 },
+        { type: 'relation_identification', agreement: 0.78 },
+        { type: 'multi_dim', agreement: 0.71 },
+      ] },
+      newCycle ? { cycle: 2, round: 1 } : { cycle: 1, round: 2 },
+    ];
+    detail.materializedRuns = { dry_run: { round: newCycle ? 1 : 2, total: detail.datasetRecords.length } };
+    assignments.forEach(function (assignment) {
+      if (assignment.exampleTaskId !== 'T013') return;
+      [assignment.annotator, assignment.reviewer].forEach(function (work) {
+        work.runType = 'dry_run';
+        work.status = 'dry_run_in_progress';
+      });
+    });
+  })();
+
   /* issue singyichen/label-suite#501: the reviewer seeds' one derived field, applied here rather
      than passed into reviewWorkItem() so the rule is stated once instead of
      repeating each task's own id seventeen times. Read at load time, like
      every other seed on this page. */
   assignments.forEach(function (assignment) {
-    assignment.reviewer.iaa = demoIaaValue(assignment.exampleTaskId, assignment.reviewer.runType);
+    assignment.reviewer.iaa = demoIaaValue(assignment.exampleTaskId, assignment.reviewer.status);
   });
 
   /* Shared export: annotation-list.html reads the same seeds so its task

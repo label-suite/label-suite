@@ -10,7 +10,13 @@ describe("FieldRoleList", () => {
     const onChange = vi.fn();
     render(
       <FieldRoleList
-        roles={{ text: "input", source: "evidence" }}
+        order={["text", "source"]}
+        roles={
+          new Map([
+            ["text", "input" as const],
+            ["source", "evidence" as const],
+          ])
+        }
         firstSelectId="first"
         error={null}
         onChange={onChange}
@@ -34,10 +40,36 @@ describe("FieldRoleList", () => {
     expect(onChange).toHaveBeenCalledWith("source", "output");
   });
 
+  it("欄位的順序照來源檔: follows the stored order, not the object's own keys", () => {
+    render(
+      <FieldRoleList
+        order={["2", "1"]}
+        roles={
+          new Map([
+            ["2", "input" as const],
+            ["1", "evidence" as const],
+          ])
+        }
+        firstSelectId="first"
+        error={null}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole("combobox").map((select) => select.ariaLabel)).toEqual([
+      "角色：2",
+      "角色：1",
+    ]);
+    expect(document.getElementById("first")).toBe(
+      screen.getByRole("combobox", { name: "角色：2" }),
+    );
+  });
+
   it("shows its message under the table and describes the table with it", () => {
     render(
       <FieldRoleList
-        roles={{ text: "input" }}
+        order={["text"]}
+        roles={new Map([["text", "input" as const]])}
         firstSelectId="first"
         error="錯誤說明"
         onChange={vi.fn()}

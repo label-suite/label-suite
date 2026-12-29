@@ -37,9 +37,14 @@ jobs:
     # The hook checkers are shell, and shell is where a script passes on the
     # machine it was written on and fails on the other one. Both platforms run
     # the same suites against the same pinned constants, so a divergence is a
-    # red job rather than something a reader has to notice. macOS is in the
-    # matrix because this repository is public and its runner minutes are
-    # free; the cross-platform requirement is issue #111's, not a nicety.
+    # red job rather than something a reader has to notice. macOS joins the
+    # matrix only when `hooks_macos` is true, that is when a file below
+    # scripts/, .claude/, .codex/, .agents/ or .semgrep/, AGENTS.md or
+    # CLAUDE.md changed (or `changes` itself failed): the suites test the
+    # checkers, which change only with those files, so for any other change a
+    # macOS run repeats what ubuntu proved. GitHub often has no macOS machine
+    # to give, and the maintainer allows merging without it (2026-12-22). The
+    # cross-platform requirement is issue #111's, not a nicety.
     # Windows runs the same suites under Git Bash (#830). It is not a required
     # check (maintainer decision, 2026-11-28): it reports, it does not gate.
     name: hooks (${{ matrix.os }})
@@ -48,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON((needs.changes.result != 'success' || needs.changes.outputs.hooks_macos == 'true') && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # Windows steps default to PowerShell; every step here is bash.
     defaults:
@@ -376,32 +381,38 @@ jobs:
   # The three backend jobs read the `backend` output of `changes` (every file the
   # backend tests read); frontend, coverage and e2e read wider outputs, so a
   # frontend-only pull request skips only the backend jobs and a docs-only one
-  # skips them all. GitHub reports a job skipped by its `if` as passing. Each job writes its own coverage data file and the coverage job
-  # combines them. upload-artifact v4.4.0 and later skip hidden files by default, and
-  # .coverage.* is hidden, so the uploads set include-hidden-files and fail when
-  # the file is missing instead of silently uploading nothing.
+  # skips them all. GitHub reports a job skipped by its `if` as passing.
+  #
+  # Only the PostgreSQL parts and backend-redis measure coverage: measuring branches made the tests
+  # take about 2.5 times as long, so the SQLite round runs every test without it (#1353). Each
+  # measuring job writes its own coverage data file and the coverage job combines them.
+  # upload-artifact v4.4.0 and later skip hidden files by default, and .coverage.* is hidden, so
+  # the uploads set include-hidden-files and fail when the file is missing instead of silently
+  # uploading nothing.
   #
   # Each backend job also keeps a pass record (issue #1039): an actions/cache entry keyed by the
   # job and the hash of its inputs, saved only after every check of the job passed, holding the
-  # job's coverage data. A run whose inputs hash to a saved record skips the checks, uploads the
-  # stored coverage data and succeeds, so the required check stays green and coverage still
-  # combines measured files only. Why a record cannot be forged is in agent-hook-contract §H7.
+  # files the job hands on: its coverage data when it measures, its JUnit report in a database round.
+  # A run whose inputs hash to a saved record skips the checks, uploads the stored files and
+  # succeeds, so the required check stays green and coverage still combines measured files only.
+  # Why a record cannot be forged is in agent-hook-contract §H7.
   #
-  # Each database round is split into three parallel parts by test file, and the job with the
-  # round's name judges them (#1168): scripts/backend-test-parts.mjs computes the split and
-  # checks that the parts together ran every test once. One part's failure does not cancel the
-  # others.
+  # Each database round is split into parallel parts by test file, and the job with the round's
+  # name judges them (#1168). PostgreSQL measures coverage and so takes far longer: it gets six
+  # parts and SQLite two, which ends both at about the same time (#1353).
+  # scripts/backend-test-parts.mjs computes the split and checks that the parts together ran every
+  # test once. One part's failure does not cancel the others.
   backend-sqlite-parts:
     name: backend-sqlite (${{ matrix.part }})
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
-    # The slowest part takes about 13 min on a slow runner.
-    timeout-minutes: 30
+    # Of four parts, one took 18 to 40 min on 2026-12-28, depending on the machine (#1353).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     defaults:
       run:
         working-directory: backend
@@ -429,9 +440,9 @@ jobs:
 
       # The pass record (issue #1039): the hash covers every input of this job, read from the
       # merge commit CI checked out (scripts/ci-backend-inputs.mjs). When the same inputs already
-      # passed, the job skips its checks and reuses that run's coverage data and JUnit report,
-      # so it still reports success and coverage still measures the backend. Each part has its
-      # own record under its own job name, so it can never stand in for another part.
+      # passed, the job skips its checks and reuses that run's JUnit report, so it still
+      # reports success and backend-sqlite still counts its tests. Each part has its own record
+      # under its own job name, so it can never stand in for another part.
       - name: Hash the inputs of the tests
         id: inputs
         env:
@@ -448,7 +459,6 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            backend/.coverage.sqlite.${{ matrix.part }}
             backend/test-results/junit-sqlite.xml
             backend/.ci-pass-record.json
           key: backend-pass-backend-sqlite-${{ matrix.part }}-${{ steps.inputs.outputs.hash }}
@@ -478,26 +488,26 @@ jobs:
         run: uv run lint-imports
 
       # The architecture lint (tests/lint, marked lint) reads source only, so it runs
-      # once here, in one process and without coverage; both database rounds skip it.
+      # once here, in one process; both database rounds skip it.
       - name: Check the architecture lint
         if: matrix.part == 1 && steps.record.outputs.cache-hit != 'true'
         run: uv run pytest -m lint -p no:xdist tests/lint
 
       - name: Select the test files of this part
         if: steps.record.outputs.cache-hit != 'true'
-        run: mkdir -p test-results && node ../scripts/backend-test-parts.mjs select ${{ matrix.part }} 3 test-results/part-files.txt
+        run: mkdir -p test-results && node ../scripts/backend-test-parts.mjs select ${{ matrix.part }} 2 test-results/part-files.txt
 
       # TEST_DATABASE_URL is deliberately not set: this is the SQLite round, and
       # tests marked postgres skip here. Tests marked redis run in backend-redis;
       # tests marked lint ran in the architecture lint step above.
+      # No coverage here: only the PostgreSQL round measures it (#1353).
       - name: Test on SQLite
         if: steps.record.outputs.cache-hit != 'true'
         env:
-          COVERAGE_FILE: .coverage.sqlite.${{ matrix.part }}
-          # Prints the 30 slowest phases for #936. The command is the one in check.mjs, plus
-          # the files of this part.
+          # Prints the 30 slowest phases for #936. The command is the one in check.mjs without its
+          # coverage options, plus the files of this part.
           PYTEST_ADDOPTS: --durations=30
-        run: uv run pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml @test-results/part-files.txt
+        run: uv run pytest -n auto -m "not redis and not lint" --junitxml=test-results/junit-sqlite.xml @test-results/part-files.txt
 
       # Reports how many tests skipped; it never fails on a skip, because the
       # postgres-marked tests are meant to skip in this round.
@@ -519,18 +529,9 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            backend/.coverage.sqlite.${{ matrix.part }}
             backend/test-results/junit-sqlite.xml
             backend/.ci-pass-record.json
           key: backend-pass-backend-sqlite-${{ matrix.part }}-${{ steps.inputs.outputs.hash }}
-
-      - name: Upload the coverage data
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-backend-sqlite-${{ matrix.part }}
-          path: backend/.coverage.sqlite.${{ matrix.part }}
-          include-hidden-files: true
-          if-no-files-found: error
 
       # Tells backend-sqlite which tests this part ran, and keeps the timings (#936) even when
       # the test step fails. After a hit it is the report saved with the pass record.
@@ -599,12 +600,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
-    # The slowest part takes about 13 min on a slow runner.
-    timeout-minutes: 30
+    # Of four parts, one took 18 to 40 min on 2026-12-28, depending on the machine (#1353).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: backend
@@ -679,7 +680,7 @@ jobs:
 
       - name: Select the test files of this part
         if: steps.record.outputs.cache-hit != 'true'
-        run: mkdir -p test-results && node ../scripts/backend-test-parts.mjs select ${{ matrix.part }} 3 test-results/part-files.txt
+        run: mkdir -p test-results && node ../scripts/backend-test-parts.mjs select ${{ matrix.part }} 6 test-results/part-files.txt
 
       - name: Test on PostgreSQL
         if: steps.record.outputs.cache-hit != 'true'
@@ -909,7 +910,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The suite took 14 to 15 minutes on 2026-12-24; the limit only ends a run that hangs.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -953,7 +955,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Installing Chromium takes 20 to 30 s and took 12.5 min on 2026-12-23 (#1353).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -985,6 +988,11 @@ jobs:
       - name: Prototype and frontend comparison browser tests
         run: node --test scripts/tests/compare-prototype-impl-browser.test.mjs
 
+      # The comparison of whole pages, on fixture pages. A real batch starts its own
+      # backend and is run by hand (prototype-comparison.mdx).
+      - name: Page comparison browser tests
+        run: node --test scripts/tests/compare-prototype-pages-browser.test.mjs
+
       # The sample task command (#1104) against a fake app, in the same Chromium.
       # Its opt-in test against a real stack is left out of CI.
       - name: Sample task browser tests
@@ -1005,9 +1013,11 @@ jobs:
           retention-days: 1
 
   # Each part is its own machine, so it has its own backend and SQLite file. The
-  # shards name the chromium project alone, because --shard splits only the
-  # projects named on the command line and runs their dependencies in full. The
-  # matrix projects change the global permission matrix and run one after
+  # chromium journeys are split over six parts by spec file and measured time
+  # (scripts/e2e-test-parts.mjs, #1353): --shard counts tests, and put every
+  # annotation journey in one part. A list of files limits only the project named
+  # on the command line; its dependencies run in full, so setup runs in every part.
+  # The matrix projects change the global permission matrix and run one after
   # another: they are a part of their own, which starts at the last of them and
   # so runs the earlier ones first. One part's failure does not cancel the others.
   e2e-parts:
@@ -1015,23 +1025,36 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
-    # The slowest part takes about 13 min on a slow runner, and runner speed
-    # varies up to 1.83x (#1122).
-    timeout-minutes: 25
+    # Four parts took 21, 25, 21 and about 30 min on 2026-12-24, and more
+    # journeys are coming (#1353), so the journeys run in six parts. Runner speed
+    # varies up to 1.83x (#1122). Installing Chromium takes 20 to 30 s and took
+    # 12.5 min on 2026-12-23. A part took 14 to 38 min on 2026-12-28.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - part: 1
-            select: --project=chromium --shard=1/4
+            project: chromium
+            split: 1 6
           - part: 2
-            select: --project=chromium --shard=2/4
+            project: chromium
+            split: 2 6
           - part: 3
-            select: --project=chromium --shard=3/4
+            project: chromium
+            split: 3 6
           - part: 4
-            select: --project=chromium --shard=4/4
+            project: chromium
+            split: 4 6
+          - part: 5
+            project: chromium
+            split: 5 6
+          - part: 6
+            project: chromium
+            split: 6 6
           - part: matrix
-            select: --project=matrix-corrupt
+            project: matrix-corrupt
+            split: 1 1
             without_chromium: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1054,11 +1077,22 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter e2e exec playwright install --with-deps chromium
 
+      # Read from the config itself, so its lists of ignored files are not repeated here.
+      - name: Select the spec files of this part
+        env:
+          E2E_WITHOUT_CHROMIUM: ${{ matrix.without_chromium }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-list.json
+        run: |
+          pnpm --filter e2e exec playwright test --list --reporter=json
+          node scripts/e2e-test-parts.mjs select ${{ matrix.project }} ${{ matrix.split }} "$PLAYWRIGHT_JSON_OUTPUT_FILE" "$RUNNER_TEMP/part-files.txt"
+
       - name: Run this part's e2e journeys
         env:
           E2E_WITHOUT_CHROMIUM: ${{ matrix.without_chromium }}
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-ran-${{ matrix.part }}.json
-        run: pnpm --filter e2e test ${{ matrix.select }} --reporter=list,html,json
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/part-files.txt"
+          pnpm --filter e2e test --project=${{ matrix.project }} "${files[@]}" --reporter=list,html,json
 
       - name: Upload the Playwright report
         if: failure()
@@ -1287,6 +1321,7 @@ jobs:
       docs_site: ${{ steps.paths.outputs.docs_site }}
       scripts: ${{ steps.paths.outputs.scripts }}
       hooks: ${{ steps.paths.outputs.hooks }}
+      hooks_macos: ${{ steps.paths.outputs.hooks_macos }}
       compose: ${{ steps.paths.outputs.compose }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1315,7 +1350,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.compose == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Installing Chromium takes 20 to 30 s and took 12.5 min on 2026-12-23 (#1353).
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -1746,6 +1782,38 @@ jobs:
           assert (directory / ("c" * 32)).exists()
           PY
 
+      # Spec annotation-list-search "瀏覽器回報的舊時區名稱也認得": the slim image's own time
+      # zone data has no old names, so this only holds while the package is installed.
+      - name: Check that the image knows the old time zone names browsers report
+        run: |
+          docker compose exec -T backend python - <<'PY'
+          from app.modules.task.search_rules import known_zone
+
+          for name in (
+              "Asia/Calcutta",
+              "Asia/Saigon",
+              "Asia/Katmandu",
+              "Europe/Kiev",
+              "America/Buenos_Aires",
+              "US/Pacific",
+          ):
+              assert known_zone(name) is not None, name
+          PY
+
+      # Spec container-runtime "升版之後接著補齊搜尋的字": a task that was published before
+      # its search texts were prepared gets them from the migrate service, and a second
+      # start finds nothing to do. The rows are made up and made by the backend's tests.
+      - name: Check that the Lite migrate service fills the search texts
+        run: &fill-search-texts |
+          version=$(docker compose run --rm --no-deps -T \
+            --volume "$PWD/backend/tests:/seed/tests:ro" --env PYTHONPATH=/seed:/app \
+            migrate python -m tests.support.unprepared_task | tail -n 1)
+          first=$(docker compose run --rm --no-deps -T migrate)
+          second=$(docker compose run --rm --no-deps -T migrate)
+          printf 'version: %s\nfirst: %s\nsecond: %s\n' "$version" "$first" "$second"
+          grep -qxF "searchTexts=$version items=3" <<< "$first" || { echo "::error::the migrate service did not prepare the search texts"; exit 1; }
+          if grep -q searchTexts= <<< "$second"; then echo "::error::a second start prepared something again"; exit 1; fi
+
       - name: Check the Lite security headers
         run: scripts/check-security-headers.sh http://localhost:8080
 
@@ -1764,6 +1832,10 @@ jobs:
           echo "::add-mask::$password"
           docker compose cp e2e/shared/account_db.py backend:/tmp/avatar-member.py
           printf '%s\n' "$password" | docker compose exec -T backend python /tmp/avatar-member.py add --email "$email" --name "Avatar Member" > /dev/null
+          # A dry run needs two annotators; this one only has to be there (#1317).
+          annotator="annotator-$(openssl rand -hex 8)@example.test"
+          docker compose exec -T backend python /tmp/avatar-member.py add --no-local-password --email "$annotator" --name "Second Annotator" > /dev/null
+          echo "E2E_ANNOTATOR_EMAIL=$annotator" >> "$GITHUB_ENV"
           echo "E2E_AVATAR_EMAIL=$email" >> "$GITHUB_ENV"
           echo "E2E_AVATAR_PASSWORD=$password" >> "$GITHUB_ENV"
 
@@ -1975,6 +2047,14 @@ jobs:
           assert (directory / ("c" * 32)).exists()
           PY
 
+      - name: Check that the production migrate service fills the search texts
+        env:
+          COMPOSE_FILE: docker-compose.prod.yml
+          AUTH_SECRET: ${{ env.GENERATED_AUTH_SECRET }}
+          DATASET_DIGEST_KEY: ${{ env.GENERATED_DATASET_DIGEST_KEY }}
+          POSTGRES_PASSWORD: ${{ env.GENERATED_POSTGRES_PASSWORD }}
+        run: *fill-search-texts
+
       # Two refused writes of made-up protected rows must leave errors but no content in
       # PostgreSQL's own log (dataset-import spec dataset-protected-content).
       - name: Check that the production database log has no protected content
@@ -2023,8 +2103,9 @@ jobs:
           path: e2e/playwright-report
           if-no-files-found: ignore
 
-  # Combines the backend rounds (a path only PostgreSQL reaches would count
-  # as uncovered in one round) and compares the result with the baseline file.
+  # Combines the backend coverage of the PostgreSQL parts and backend-redis and
+  # compares the result with the baseline file. The SQLite round is not measured
+  # (#1353), so a branch only SQLite takes counts as uncovered.
   # It also compares the PR's baseline with the base branch's, so a PR cannot
   # lower coverage by editing the baseline; a maintainer's coverage-baseline-lower
   # label is the one exception. Adding or removing the label reruns the workflow
@@ -2103,7 +2184,7 @@ jobs:
             echo "::notice::origin/${BASE_REF} has no coverage-baseline.json"
           fi
 
-      # One file per part of each database round, and one from backend-redis.
+      # One file per part of the PostgreSQL round, and one from backend-redis.
       - name: Download the backend coverage data
         if: steps.backend.outputs.measured == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -2126,8 +2207,8 @@ jobs:
         working-directory: backend
         run: >-
           uv run coverage combine
-          .coverage.sqlite.1 .coverage.sqlite.2 .coverage.sqlite.3
           .coverage.postgres.1 .coverage.postgres.2 .coverage.postgres.3
+          .coverage.postgres.4 .coverage.postgres.5 .coverage.postgres.6
           .coverage.redis
 
       - name: Export the backend coverage as JSON
@@ -2218,9 +2299,18 @@ jobs:
             scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
+            scripts/tests/e2e-test-parts.test.mjs \
             scripts/tests/measure-dataset-import.test.mjs \
+            scripts/tests/nginx-task-limits.test.mjs \
+            scripts/tests/qa-agreement.test.mjs \
+            scripts/tests/qa-environment.test.mjs \
+            scripts/tests/qa-walk.test.mjs \
+            scripts/tests/measure-annotation-reads.test.mjs \
+            scripts/tests/measure-dialogue-view.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
+            scripts/tests/compose-migrate.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
+            scripts/tests/compare-prototype-pages.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
             scripts/tests/sample-tasks.test.mjs
 
@@ -2263,8 +2353,17 @@ jobs:
             scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
+            scripts/tests/e2e-test-parts.test.mjs \
             scripts/tests/measure-dataset-import.test.mjs \
+            scripts/tests/nginx-task-limits.test.mjs \
+            scripts/tests/qa-agreement.test.mjs \
+            scripts/tests/qa-environment.test.mjs \
+            scripts/tests/qa-walk.test.mjs \
+            scripts/tests/measure-annotation-reads.test.mjs \
+            scripts/tests/measure-dialogue-view.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
+            scripts/tests/compose-migrate.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
+            scripts/tests/compare-prototype-pages.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
             scripts/tests/sample-tasks.test.mjs

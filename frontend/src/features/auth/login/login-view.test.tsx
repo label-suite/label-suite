@@ -32,7 +32,7 @@ import {
 import { goToExternalUrl } from "@/lib/external-navigation";
 import { LoginView } from "./login-view";
 import { PublicOnlyRoute } from "../route-guards";
-import { takeStashedTaskInvitation } from "../task-invitation";
+import { dropTaskInvitation, keptTaskInvitation } from "../task-invitation";
 
 vi.mock("@/lib/external-navigation", () => ({ goToExternalUrl: vi.fn() }));
 
@@ -1062,15 +1062,17 @@ describe("language switch", () => {
   });
 });
 
-describe("a task invitation link and Google (task-members-settings design D10)", () => {
+describe("a task invitation link and Google (invitation-expiry system-design)", () => {
   afterEach(() => {
-    window.sessionStorage.clear();
+    dropTaskInvitation();
   });
 
-  it("stashes the link's code for the Google callback before leaving", async () => {
+  it("keeps the link's code as the page opens, and still has it on leaving for Google", async () => {
     const user = userEvent.setup();
     answerGoogleUrl("https://accounts.example.com/o/oauth2");
     renderLogin(undefined, "?taskInvitation=abc123");
+    await card();
+    expect(keptTaskInvitation()).toEqual({ token: "abc123", accountId: null });
 
     await user.click(
       await within(await card()).findByRole("button", { name: "使用 Google 帳號繼續登入" }),
@@ -1079,10 +1081,10 @@ describe("a task invitation link and Google (task-members-settings design D10)",
     await waitFor(() => {
       expect(goToExternalUrl).toHaveBeenCalledTimes(1);
     });
-    expect(takeStashedTaskInvitation()).toBe("abc123");
+    expect(keptTaskInvitation()).toEqual({ token: "abc123", accountId: null });
   });
 
-  it("stashes nothing without the parameter", async () => {
+  it("keeps nothing without the parameter", async () => {
     const user = userEvent.setup();
     answerGoogleUrl("https://accounts.example.com/o/oauth2");
     renderLogin();
@@ -1094,6 +1096,6 @@ describe("a task invitation link and Google (task-members-settings design D10)",
     await waitFor(() => {
       expect(goToExternalUrl).toHaveBeenCalledTimes(1);
     });
-    expect(takeStashedTaskInvitation()).toBeNull();
+    expect(keptTaskInvitation()).toBeNull();
   });
 });

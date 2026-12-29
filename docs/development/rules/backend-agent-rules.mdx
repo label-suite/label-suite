@@ -102,11 +102,12 @@ API 一個請求一個 session、worker 一個 task 一個同步 session，用�
 | :--- | :--- |
 | **適用路徑** | `backend/app/**`、`backend/tests/**` |
 | **禁止** | 拼接 SQL 字串；用 `text()` 包一段手寫 SQL 來繞過 ORM |
-| **正例** | 查詢、寫入與測試的資料準備都用 SQLAlchemy 的 model 與 select／insert 構造 |
+| **正例** | 查詢、寫入與測試的資料準備都用 SQLAlchemy 的 model 與 select／insert 構造；partial index 的條件用 `app.core.db.constant` 直接寫進句子，不當參數送，因為 PostgreSQL 替所有值共用一份計畫時用不到條件是參數的索引 |
 | **例外** | **三種**：(1) Alembic migration 裡的 DDL；(2) schema API 表達不了的 DDL（partial index、extension、RLS 之類）；(3) **migration 內的資料遷移（DML）**。三者都要在該 migration 的 docstring 寫明為什麼只能這樣寫；第 (3) 項另外要寫明**影響的列數量級、能不能重跑、以及怎麼回復**，資料遷移需個別說明，不把 migration 變成任意 SQL 逃生門 |
 
 :::note{title="B5 的反例與檢查方式" collapsible}
 - **反例**：`session.execute(text(f"SELECT * FROM tasks WHERE id = '{task_id}'"))`
+- **partial index 的條件**：`backend/tests/lint/test_partial_index_conditions.py` 從 model 讀出每一個帶字的條件，看得出是哪個欄位、又直接和字串比較的那一句把它當參數送就失敗。**看不到的**：變數、包在 `literal(...)` 之類呼叫裡的字，與經 `__table__.c` 取的 `status` 這種許多表都有的欄位；這些靠大量資料的測試以共用的計畫量走過的列
 - **檢查方式**：**待建置**。可用「`app/` 底下不得 import `text`」的靜態檢查，migration 目錄排除。import-linter 只能擋整個套件，擋不了 `text` 這種名稱，所以不能用它補這一條（見 [B12](#b12-單一入口) 的尚未檢查）
 :::
 
@@ -140,7 +141,7 @@ API 一個請求一個 session、worker 一個 task 一個同步 session，用�
 
 :::note{title="B7 的反例與檢查方式" collapsible}
 - **反例**：整個測試套件只跑 SQLite，PR 寫「資料層測試通過」
-- **檢查方式**：CI 有三個後端檢查，兩個資料庫輪各拆成三份平行的 job（作法見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)）。`backend-sqlite` 不設 `TEST_DATABASE_URL`，`backend-postgres` 以 `postgres:16` 服務容器與 `TEST_DATABASE_URL` 執行；兩個資料庫 job 都不起 Redis、都以多個行程平行跑 `uv run pytest -n auto -m "not redis and not lint"`，SQLite 輪會跳過標 `postgres` 的測試，PostgreSQL 輪再以 `node ../scripts/check-junit-skips.mjs` 讓任何 skipped 失敗。PostgreSQL 輪的每個行程在同一台伺服器上使用自己的 `<基底>_gw<n>` 資料庫（例如 `postgres_gw0`），開跑時建立、跑完刪除，所以 `TEST_DATABASE_URL` 的帳號需要建庫權限（CREATEDB）；建不了庫時該行程的測試全部失敗，不會變成 skipped。`backend-redis` 以主機埠 6380 的 Redis service 單一行程跑 `uv run pytest -m redis`，任何 skipped 都失敗。`coverage` 合併三個檢查的後端覆蓋率檔；哪些行為「牽涉兩層差異」仍由撰寫測試的人判斷，靠審查
+- **檢查方式**：CI 有三個後端檢查，SQLite 輪拆成兩份、PostgreSQL 輪拆成六份平行的 job（作法見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)）。`backend-sqlite` 不設 `TEST_DATABASE_URL`，`backend-postgres` 以 `postgres:16` 服務容器與 `TEST_DATABASE_URL` 執行；兩個資料庫 job 都不起 Redis、都以多個行程平行跑 `uv run pytest -n auto -m "not redis and not lint"`，SQLite 輪會跳過標 `postgres` 的測試，PostgreSQL 輪再以 `node ../scripts/check-junit-skips.mjs` 讓任何 skipped 失敗。PostgreSQL 輪的每個行程在同一台伺服器上使用自己的 `<基底>_gw<n>` 資料庫（例如 `postgres_gw0`），開跑時建立、跑完刪除，所以 `TEST_DATABASE_URL` 的帳號需要建庫權限（CREATEDB）；建不了庫時該行程的測試全部失敗，不會變成 skipped。`backend-redis` 以主機埠 6380 的 Redis service 單一行程跑 `uv run pytest -m redis`，任何 skipped 都失敗。`coverage` 合併 `backend-postgres` 與 `backend-redis` 的後端覆蓋率檔，`backend-sqlite` 不統計（見 [testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)）；哪些行為「牽涉兩層差異」仍由撰寫測試的人判斷，靠審查
 - **表與欄位說明的覆蓋**（已建置，兩層測試）：
   - `backend/tests/unit/test_db_comments.py`（metadata 層）：載入所有業務模組的 model 後，要求共用 `Base.metadata` 的每張表與每個欄位都有非空白的 `comment`，失敗訊息指名 `表.欄位`；另檢查已落地的五張表都被載入、每個 `models` 模組都登記了 mapper，避免漏載讓檢查空轉。不需資料庫，所以 `backend-sqlite` 與 `backend-postgres` 都會跑
   - `backend/tests/integration/test_db_comments_postgres.py`（PostgreSQL 層）：標 `postgres`，在 `alembic upgrade head` 後讀系統目錄，逐表比對資料庫存的說明與 model 的是否相同，差異指名 `表.欄位` 並列出兩邊的值。只有 `backend-postgres` 會跑；`backend-sqlite` 把它標為 skipped
@@ -411,6 +412,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-29 | partial index 的條件直接寫進句子，不當參數送（[B5](#b5-資料存取一律走-sqlalchemy)） | — | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-22 | 試標 IAA 的補償與重查：送不進佇列就立即記為算失敗，滿一小時沒結束的由每日工作記為算失敗；task 重查工作狀態、回合、執行與設定版本，不重查觸發者的角色（[B4](#b4-交易的擁有層)、[B9](#b9-celery-的界線)） | —（B4 的補償只寫了狀態欄留在「待派送」；B9 的重新查權限沒有說明系統對回合做的計算） | [#767](https://github.com/label-suite/label-suite/issues/767)；iaa-calculation-interface clarification Q3、SD-2 |
 | 2026-12-14 | B2 的型別檢查範圍加 `tests/support`；B6、B7 的測試指令改為 `-m "not redis and not lint"`；B16 的架構檢查移到 `backend/tests/lint/` 並只在 `backend-sqlite` 的架構 lint 步驟執行，列鎖的 session 判準來自 `is_core_session`，G6 依作用域擋任何在類別作用域綁定或從類別外設定撤銷方法的寫法，豁免只限 `session.py` 的模組頂層類別（[B16](#b16-帳號寫入先經入口)） | 型別檢查只涵蓋 `app`；兩個資料庫輪都跑架構檢查，檢查放在 `backend/tests/unit/` | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
 | 2026-12-11 | B16 的 G1 與 G2 補上 SQLAlchemy 子模組別名（`from sqlalchemy import sql as sa`）與 service、router、`tasks.py` 的 `self._session.add`／`add_all`／`delete`／`merge`；G3 寫明可信來源只依方法名稱比對，同名方法分不出來，由執行時的 `ensure_held` 與 seal 拒絕（[B16](#b16-帳號寫入先經入口)） | G2 只涵蓋直接呼叫 `update`／`delete`／`insert`，G3 沒有說明名稱比對的限制 | [#1017](https://github.com/label-suite/label-suite/issues/1017)（Codex 第八次審查） |

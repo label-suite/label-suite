@@ -219,7 +219,11 @@ async def test_the_settings_sections_refuse_the_same_texts(
     leader, task_id = await create_task(client, account_db)
     detail = await read_detail(leader, task_id)
     kept = ("name", "categories", "inputType", "outputTypes", "fieldRoles")
-    info = {**{key: detail[key] for key in kept}, "threadFields": THREAD}
+    info = {
+        **{key: detail[key] for key in kept},
+        "listTitle": detail["listTitle"],
+        "threadFields": THREAD,
+    }
     sections = (
         (basic_info_path(task_id), {**info, "acknowledgeResets": False}),
         (impact_path(task_id), info),

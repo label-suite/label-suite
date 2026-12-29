@@ -76,8 +76,10 @@ export interface StepTwoConditions {
   canProceed: boolean;
   /** The first reason; null when there is none. */
   reason: StepTwoReason | null;
-  /** The first reason when it is a settings fragment's problem, for the panels to point at. */
+  /** The first reason when it is a settings fragment's problem, for its panel's title to point at. */
   problem: SettingsProblem | null;
+  /** Every settings problem, for the fields' own messages; none while the prefill reads. */
+  problems: readonly SettingsProblem[];
 }
 
 function isSettingsCode(code: string): code is SettingsProblemCode {
@@ -113,5 +115,8 @@ export function stepTwoConditions(inputs: StepTwoInputs): StepTwoConditions {
     canProceed: reason === null,
     reason,
     problem: reason?.kind === "settings" ? reason.problem : null,
+    problems: inputs.prefillReading
+      ? []
+      : inputs.configProblems.flatMap((problem) => fragmentProblem(problem) ?? []),
   };
 }

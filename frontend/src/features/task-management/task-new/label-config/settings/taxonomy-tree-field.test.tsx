@@ -7,9 +7,10 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import type { TreeNode } from "@/components/answer-controls/answer-settings";
+
 import { renderSettings } from "../label-config.test-helper";
 import type { OutputSettingsValue } from "../output-config";
-import type { TreeNode } from "./taxonomy-tree-model";
 
 const leaf = (id: string, color: string | null = "#10B981"): TreeNode => ({
   id,

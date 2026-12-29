@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAccessLoss } from "@/api/api-error";
+import { classifyRejection } from "@/api/api-error";
 import {
   getListRoleMatrixChangesQueryKey,
   listRoleMatrixChanges,
@@ -122,7 +122,7 @@ function RoleAuditLogContent({ onAccessLost }: RoleAuditLogContentProps) {
       return read < last.data.total ? last.data.offset + last.data.limit : undefined;
     },
   });
-  const denied = isAccessLoss(query.error);
+  const denied = classifyRejection(query.error) === "denied";
   const pages = query.data?.pages;
   const entries = useMemo(() => uniqueById((pages ?? []).map((page) => page.data.items)), [pages]);
 

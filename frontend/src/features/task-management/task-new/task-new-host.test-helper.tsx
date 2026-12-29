@@ -10,6 +10,9 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ToastNotice } from "@/components/ui/toast";
 import { createQueryClient } from "@/app/query-client";
 
+import { BLANK_CLASSIFICATION } from "../dataset-classification/classification-state";
+import { classified, reviewed } from "../dataset-classification/classification.test-helper";
+import { changeClassification } from "./classification/classification-store";
 import {
   finishAll,
   workerStandIns,
@@ -17,6 +20,7 @@ import {
 } from "./dataset/worker-stand-in.test-helper";
 import {
   addDatasetFiles,
+  getTaskNewDraft,
   resetTaskNewDraft,
   setCategoryKeys,
   setInputTypeKey,
@@ -26,6 +30,7 @@ import {
 } from "./task-new-draft-store";
 import { TaskNewView } from "./task-new-view";
 import { useTaskNew } from "./use-task-new";
+import type { TaskNewStep } from "./wizard-steps";
 
 /** What the host was rendered with. */
 export interface TaskNewHost {
@@ -84,10 +89,33 @@ export function recordsFile(count: number, extra: Record<string, string> = {}): 
   return new File([JSON.stringify(records)], `rows-${String(count)}.json`);
 }
 
-/** Fills step one through the store and enters `step`, through step two's prefill. */
+/** Makes every column of every file public and fills each file's review in. */
+export function classifyEverything(): void {
+  const draft = getTaskNewDraft();
+  const kinds = Object.fromEntries(
+    (draft.dataset.profile?.columns ?? []).map((column) => [column, "public" as const]),
+  );
+  changeClassification(() =>
+    draft.files.reduce(
+      (state, file) => reviewed(classified(state, file.id, kinds), file.id),
+      BLANK_CLASSIFICATION,
+    ),
+  );
+}
+
+/** On the classification: fills it in and goes on to the label settings. */
+export async function passClassification(user: UserEvent): Promise<void> {
+  act(classifyEverything);
+  await user.click(screen.getByRole("button", { name: "下一步" }));
+}
+
+/**
+ * Fills step one through the store and enters `step`; for a step after the
+ * classification that one is filled in as well.
+ */
 export async function reachStep(
   host: TaskNewHost,
-  step: 2 | 3 | 4,
+  step: Exclude<TaskNewStep, "basicInfo">,
   file: File = recordsFile(100),
 ): Promise<void> {
   await act(async () => {
@@ -97,9 +125,12 @@ export async function reachStep(
     setCategoryKeys(["classification"]);
     setOutputTypeKeys(["single_label"]);
     setInputTypeKey("single_item");
-    setStep(2);
+    setStep("classification");
+    if (step === "classification") return;
+    classifyEverything();
+    setStep("labelConfig");
     await finishAll(host.standIns);
-    if (step >= 3) setStep(3);
-    if (step === 4) setStep(4);
+    if (step !== "labelConfig") setStep("startup");
+    if (step === "guidelines") setStep("guidelines");
   });
 }

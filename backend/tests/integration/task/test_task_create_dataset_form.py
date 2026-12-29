@@ -23,7 +23,7 @@ from app.modules.task.schemas import (
     TaskCreateFields,
     TaskCreateForm,
 )
-from tests.factories.datasets import CANARIES, canary_file
+from tests.factories.datasets import CANARIES, canary_file, source_file
 from tests.support.browser import Browser
 from tests.support.profile import assert_error, turn_off
 from tests.support.task_create import CREATE, FilePart, form_parts, payload, send_create
@@ -107,29 +107,44 @@ async def test_a_wrong_shape_is_invalid_and_names_no_file(
         (dataset_fields([plain_file()]), [SOURCE, SOURCE]),
         (None, [EVIDENCE]),
         ({"files": []}, []),
+        (None, []),
     ],
-    ids=["only-files", "only-payload", "one-for-two", "only-documents", "no-file-at-all"],
+    ids=["only-files", "only-payload", "one-for-two", "only-documents", "no-file", "none"],
 )
-async def test_half_a_dataset_is_not_taken_for_none(
+async def test_a_creation_without_a_whole_dataset_is_refused(
     member: Browser,
     audit_db: AsyncSession,
     tmp_path: Path,
     dataset: dict[str, Any] | None,
     files: list[FilePart],
 ) -> None:
-    """Scenario: 只帶一半."""
-    response = await send_create(member, payload(dataset=dataset), files)
+    """Scenario: 只帶一半; and neither half, however few records the payload declares."""
+    response = await send_create(member, payload(dataset=dataset, datasetRecordCount=1), files)
 
     assert problems_of(response) == [("payload.dataset", "incomplete_dataset")]
     assert "CANARY" not in response.text
     await assert_nothing_left(audit_db, tmp_path / "uploads")
 
 
-async def test_a_dataset_of_null_is_the_request_without_one(member: Browser) -> None:
-    response = await send_create(member, payload(dataset=None))
+async def test_a_creation_that_passes_the_page_by_is_refused(
+    member: Browser, audit_db: AsyncSession, tmp_path: Path
+) -> None:
+    """[03-02-S253] Scenario: 繞過畫面也擋得住."""
+    records = [{"text": "CANARY", "CANARY-column": "CANARY"}] * 3
+    left_out = source_file(records, public=["text"])
+    protected = source_file(records, public=["CANARY-column"], other=["text"])
 
-    assert response.status_code == 201, response.text
-    assert response.json()["data"]["datasetRecordCount"] is None
+    refused = [
+        await send_dataset(member, [left_out]),
+        await send_dataset(member, [protected]),
+        await send_create(member, parts=form_parts(payload())),
+    ]
+
+    codes = [[code for _, code in problems_of(response)] for response in refused]
+    assert codes == [["unclassified_column"], ["role_not_public"], ["incomplete_dataset"]]
+    for response in refused:
+        assert "CANARY" not in response.text
+    await assert_nothing_left(audit_db, tmp_path / "uploads")
 
 
 class _Endless:

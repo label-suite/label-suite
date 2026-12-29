@@ -56,6 +56,7 @@ import { errorEnvelope, gate } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { LANDING_PATH, pathIs, signIn, signedInDevice } from "../shared/fixtures/roles.ts";
 import { readSeederAccount } from "../shared/seeder-account.ts";
+import { chooseFilter } from "../shared/task-list-page.ts";
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -390,7 +391,7 @@ test.describe("使用者管理：帳號列表與異動紀錄不在回焦或恢�
         isGet(USERS_API)(response.request()) &&
         new URL(response.url()).searchParams.get("role") === "user",
     );
-    await page.getByLabel("角色篩選").selectOption({ label: "平台成員" });
+    await chooseFilter(page, "系統角色", "平台成員");
     const answer = await refused;
     expect(answer.status()).toBe(403);
     expect(await answer.json()).toMatchObject({ code: "PERMISSION_DENIED", data: null });

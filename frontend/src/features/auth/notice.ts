@@ -4,6 +4,7 @@
  * the `auth` namespace by this value, never from the backend's `message`.
  */
 import { isApiError, isTraceId } from "@/api/api-error";
+import type { SessionEndCode } from "@/api/session-end";
 
 /** Which sentence the banner shows; each maps to `login.error.<notice>`. */
 export const loginNoticeValues = [
@@ -78,18 +79,34 @@ function isNoResponse(error: unknown): boolean {
   return error.kind !== "http" || (error.status ?? 0) >= 500;
 }
 
+/** The two passive sign-out sentences, by the code that says why. */
+const SESSION_END_NOTICES: Record<SessionEndCode, LoginNotice> = {
+  ACCOUNT_SESSION_EXPIRED: "sessionExpired",
+  ACCOUNT_SESSION_INVALID: "sessionInvalid",
+};
+
 /**
  * The sentence for a failed "current session" check (ui-design X7, U6): the
- * refresh's own code picks one of the two passive sign-out sentences; no
- * session at all (`AUTH_REQUIRED`) or a used-up conflict shows nothing; no
- * response shows the retry sentence.
+ * refresh's own code picks one of the two passive sign-out sentences; without
+ * one, the reason a request heard before does, whatever the check says. When
+ * neither is there, no session at all (`AUTH_REQUIRED`) or a used-up conflict
+ * shows nothing, and no response shows the retry sentence.
+ *
+ * @param error What the check failed with.
+ * @param endCode Why the sign-in ended, when this page load knows (`sessionEndCode`).
  */
-export function noticeForSessionError(error: unknown): LoginNotice | null {
+export function noticeForSessionError(
+  error: unknown,
+  endCode: SessionEndCode | null,
+): LoginNotice | null {
   if (isApiError(error) && error.code === "ACCOUNT_SESSION_EXPIRED") {
     return "sessionExpired";
   }
   if (isApiError(error) && error.code === "ACCOUNT_SESSION_INVALID") {
     return "sessionInvalid";
+  }
+  if (endCode !== null) {
+    return SESSION_END_NOTICES[endCode];
   }
   if (
     isApiError(error) &&

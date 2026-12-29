@@ -59,16 +59,16 @@ code, kbd, pre, .mono {
   font-size: 0.95em;
 }
 
-/* ═══ Source: design/prototype/components-showcase.html:18 — box-sizing / margin reset ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:19 — box-sizing / margin reset ═══ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* ═══ Source: design/prototype/components-showcase.html:132-135 — element-level button / input resets ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:133-136 — element-level button / input resets ═══ */
 /* Element-level resets: lower specificity than the canonical .btn-* /
    .input class rules below, so every canonical declaration wins. */
 button { font-family: inherit; font-size: 14px; border: none; background: transparent; }
 input { font-family: inherit; }
 
-/* ═══ Source: design/prototype/components-showcase.html:214-291 — Buttons: loading, disabled, oauth, icon, language (primary / secondary / ghost come from button.css; the outline .btn-danger at :180-196 is left out per G-01) ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:215-292 — Buttons: loading, disabled, oauth, icon, language (primary / secondary / ghost come from button.css; the outline .btn-danger at :181-197 is left out per G-01) ═══ */
 /* Loading state — applies to any button variant */
 .btn-loading {
   opacity: 0.7;
@@ -340,7 +340,7 @@ button[disabled] {
   min-height: 100px;
 }
 
-/* ═══ Source: design/prototype/components-showcase.html:309-335 — Inputs: error, readonly, field-hint, field-error (the base .input comes from input.css) ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:310-336 — Inputs: error, readonly, field-hint, field-error (the base .input comes from input.css) ═══ */
 .input.error {
   border-color: var(--color-error);
 }
@@ -369,7 +369,7 @@ button[disabled] {
   color: var(--color-error);
 }
 
-/* ═══ Source: design/prototype/components-showcase.html:337-342 — Toggle Switch ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:338-343 — Toggle Switch ═══ */
 .toggle-switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
 .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
 .toggle-slider { position: absolute; inset: 0; background: var(--color-border-control); border-radius: var(--radius-full); cursor: pointer; transition: background var(--dur-fast); }
@@ -377,7 +377,7 @@ button[disabled] {
 .toggle-switch input:checked + .toggle-slider { background: var(--color-primary); }
 .toggle-switch input:checked + .toggle-slider::before { background: var(--color-on-cta); transform: translateX(18px); }
 
-/* ═══ Source: design/prototype/components-showcase.html:344-586 — Badge, Status Pill, Alert Banner, Toast, Skeleton, Chip ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:345-587 — Badge, Status Pill, Alert Banner, Toast, Skeleton, Chip ═══ */
 /* §Semantic State Colors — base badge CSS (verbatim) */
 .badge {
   display: inline-flex;
@@ -758,7 +758,7 @@ html[data-theme="dark"] {
 .badge-task-type-scoring  { color: var(--data-task-type-scoring-fg); background: var(--data-task-type-scoring-bg); border-color: var(--data-task-type-scoring-border); }
 .badge-task-type-default  { color: var(--color-ink-muted); background: var(--color-slate-50); border-color: var(--color-border); }
 
-/* ═══ Source: design/prototype/components-showcase.html:639-813 — Breadcrumb, Review Status Track, Color Dot, Accordion, Progress Bar ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:640-814 — Breadcrumb, Review Status Track, Color Dot, Accordion, Progress Bar ═══ */
 /* §Breadcrumb (verbatim) */
 .breadcrumb {
   display: flex;
@@ -974,7 +974,7 @@ html[data-theme="dark"] .annotation-preview-color { border-color: color-mix(in s
   font-size: 2.5rem;
 }
 
-/* ═══ Source: design/prototype/components-showcase.html:836-962 — Divider, State Panel, Avatar ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:837-963 — Divider, State Panel, Avatar ═══ */
 /* §Divider — token-rendered (no canonical CSS block in MASTER §Divider;
    its Tailwind-only samples are mapped to tokens here, per the
    Banner/Toast precedent) */
@@ -2978,7 +2978,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
 .proto-btn.inactive { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.7); }
 .proto-btn.inactive:hover { background: rgba(255,255,255,0.2); }
 
-/* ═══ Source: design/prototype/components-showcase.html:980-982 — reduced motion ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:981-983 — reduced motion ═══ */
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }

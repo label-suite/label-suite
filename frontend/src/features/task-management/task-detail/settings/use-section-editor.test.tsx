@@ -13,6 +13,8 @@ import {
   updateSettingsEdit,
   type SettingsEdit,
 } from "./settings-edit-store";
+import { storedDataset } from "./basic-info/basic-dataset";
+import { settingsData } from "./settings-fixtures.test-helper";
 import { useSectionEditor } from "./use-section-editor";
 
 const KEY = settingsEditKey("tab-1", "T");
@@ -21,8 +23,7 @@ const VALUES = {
   categoryKeys: ["classification"],
   inputTypeKey: "single_item",
   outputTypeKeys: ["single_label"],
-  fieldRoles: { text: "input" as const },
-  threadEnabled: false,
+  data: storedDataset(settingsData()),
 };
 const BASIC: SettingsEdit = {
   section: "basic",

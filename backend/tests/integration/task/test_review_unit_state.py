@@ -1,0 +1,189 @@
+"""What state a review unit is in and who may know what of it (spec review-unit-state).
+
+One expression answers for a single unit, for a filter and for the totals. The reviews are
+prepared, until one can be sent (#1229).
+"""
+
+import uuid
+from collections import Counter
+from dataclasses import astuple
+
+import httpx
+import pytest
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.task.models import TaskAnnotationAssignment, TaskMembership
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
+from app.modules.task.repository import (
+    ReviewUnitRepository,
+    ReviewUnitRow,
+    review_units,
+    unit_state,
+)
+from app.modules.task.service.review_facts import ReviewLock, find_unit, review_lock, reviewed_by
+from tests.factories.tasks import add_membership
+from tests.support.annotation_work import add_record
+from tests.support.closing import RunningTask, add_running_task, submit
+from tests.support.history import add_slot_on
+from tests.support.review_units import add_review_draft, give_unit, review_unit
+
+pytestmark = pytest.mark.integration
+
+
+async def _states(db: AsyncSession, run_id: uuid.UUID) -> dict[uuid.UUID, str | None]:
+    """Return the state of every slot of the run, as a statement about slots reads it."""
+    slot = TaskAnnotationAssignment
+    rows = await db.execute(
+        select(slot.id, unit_state(slot.id.expression)).where(slot.task_run_id == run_id)
+    )
+    return {slot_id: state for slot_id, state in rows.tuples()}
+
+
+async def _six(client: httpx.AsyncClient, db: AsyncSession) -> tuple[RunningTask, uuid.UUID]:
+    """Return a run with six slots, each further than the one before, and their reviewer."""
+    task = await add_running_task(client, db, kind="official_run", held=6)
+    reviewer = task.ready.reviewers[0]
+    await add_record(db, task.work, task.slots[1], task.ready.annotators[1])
+    for slot in range(2, 6):
+        await submit(db, task, slot)
+    await give_unit(db, task.slots[3], reviewer)
+    await review_unit(db, task.slots[4], reviewer)
+    await review_unit(db, task.slots[5], reviewer, times=2, settled=True)
+    return task, reviewer
+
+
+async def test_each_kind_of_record_is_in_one_state(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一種紀錄對到一種狀態."""
+    task, reviewer = await _six(client, account_db)
+    await add_review_draft(account_db, task.slots[3], reviewer)
+
+    with_draft = await _states(account_db, task.work.run_id)
+    await account_db.execute(delete(AnnotationReviewDraft))
+    await account_db.commit()
+
+    expected = [None, None, "pending", "pending", "disputed", "finalized"]
+    assert [with_draft[slot] for slot in task.slots] == expected
+    assert await _states(account_db, task.work.run_id) == with_draft
+
+
+async def test_one_by_one_filtered_and_in_total_are_the_same(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 逐一個數起來等於合計."""
+    task, _ = await _six(client, account_db)
+    slot, run_id = TaskAnnotationAssignment, task.work.run_id
+
+    each = Counter(state for state in (await _states(account_db, run_id)).values() if state)
+    listed = Counter(
+        row.state
+        for row in (
+            ReviewUnitRow(*found)
+            for found in await account_db.execute(review_units(task.id, run_id))
+        )
+    )
+    filtered = {
+        state: len(
+            list(
+                await account_db.scalars(
+                    select(slot.id).where(
+                        slot.task_run_id == run_id, unit_state(slot.id.expression) == state
+                    )
+                )
+            )
+        )
+        for state in ("pending", "disputed", "finalized")
+    }
+    total = await ReviewUnitRepository(account_db).state_counts(run_id)
+
+    assert each == listed == {"pending": 2, "disputed": 1, "finalized": 1}
+    assert filtered == each
+    assert astuple(total) == (2, 1, 1)
+
+
+async def test_units_are_listed_in_list_order_and_only_when_submitted(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 列舉照清單順序而且只有已送出的."""
+    db = account_db
+    task = await add_running_task(client, db, held=3)
+    team = task.ready.annotators
+    slots = [
+        [first, *[await add_slot_on(db, first, team[number]) for number in (1, 2)]]
+        for first in task.slots
+    ]
+    # Two are drafts, one was never touched; the rest is submitted from the last to the first.
+    drafts, untouched = {slots[0][1], slots[1][0]}, slots[2][2]
+    for position in reversed(range(9)):
+        slot = slots[position // 3][position % 3]
+        if slot != untouched:
+            status = "saved" if slot in drafts else "submitted"
+            await add_record(db, task.work, slot, team[position % 3], status)
+    # Whoever holds the slot now is not who submitted it.
+    await db.execute(
+        update(TaskAnnotationAssignment)
+        .where(TaskAnnotationAssignment.id == slots[0][0])
+        .values(assignee_membership_id=team[2])
+    )
+    await db.commit()
+
+    rows = [
+        ReviewUnitRow(*row) for row in await db.execute(review_units(task.id, task.work.run_id))
+    ]
+
+    expected = [(0, 0), (0, 2), (1, 1), (1, 2), (2, 0), (2, 1)]
+    assert [row.assignment_id for row in rows] == [slots[item][slot] for item, slot in expected]
+    assert [(row.list_position - 1, row.slot_no - 1) for row in rows] == expected
+    assert rows[0].annotator_membership_id == team[0]
+    assert {(row.reviewer_membership_id, row.state, row.reviewed) for row in rows} == {
+        (None, "pending", False)
+    }
+
+
+async def test_the_annotators_side_learns_two_facts_and_nothing_else(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 兩個是非之外什麼都沒有."""
+    task, reviewer = await _six(client, account_db)
+    await add_review_draft(account_db, task.slots[3], reviewer)
+
+    answers = [await review_lock(account_db, slot) for slot in task.slots]
+
+    assert [astuple(answer) for answer in answers] == [
+        (False, False),
+        (False, False),
+        (False, False),
+        (False, False),
+        (True, False),
+        (True, True),
+    ]
+    assert set(ReviewLock.__slots__) == {"reviewed", "finalized"}
+
+
+async def test_who_joined_again_still_counts_as_having_reviewed(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 重新加入的人仍算審過."""
+    db = account_db
+    task, reviewer = await _six(client, db)
+    user_id = (await db.get_one(TaskMembership, reviewer)).user_id
+    await db.execute(
+        update(TaskMembership)
+        .where(TaskMembership.id == reviewer)
+        .values(membership_status="removed")
+    )
+    await db.commit()
+    again = await add_membership(db, task_id=task.id, user_id=user_id, task_role="reviewer")
+
+    unit = await find_unit(db, task.id, task.slots[4])
+
+    assert await reviewed_by(db, task.slots) == {
+        task.slots[4]: user_id,
+        task.slots[5]: user_id,
+    }
+    assert unit is not None
+    assert unit.reviewer_membership_id == reviewer != again.id
+    assert await find_unit(db, task.id, task.slots[0]) is None
+    assert await find_unit(db, uuid.uuid4(), task.slots[4]) is None

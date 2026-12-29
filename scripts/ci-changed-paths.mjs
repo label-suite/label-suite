@@ -94,20 +94,24 @@ const ROOT_PYTHON_CONFIGS = [
   "uv.toml",
   ".python-version",
 ];
-const BACKEND_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
+/** Read by the unit tests of the table of strokes: its license statement and its script (#1370). */
+const HAN_STROKES = ["NOTICE", "scripts/build-han-strokes.py"];
+const BACKEND_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS, ...HAN_STROKES];
 const BACKEND_PREFIXES = ["backend/", "frontend/src/lib/i18n/locales/"];
 /** The backend matcher, exported so the tests can check every path of it. */
 export const BACKEND_GROUP = { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES };
 /**
  * Global triggers the backend jobs also read. A change to one already runs the backend group, but
  * the pass record (scripts/ci-backend-inputs.mjs) must hash them too: the workflow that runs the
- * tests, the Node version the gate script runs on, the .gitignore ruff honours, and the two
- * scripts that decide the group and compute the hash.
+ * tests, the Node version the gate script runs on, the .gitignore ruff honours, the critical-path
+ * list a lint test compares with the program, and the two scripts that decide the group and
+ * compute the hash.
  */
 const BACKEND_GLOBAL_INPUTS = [
   ".github/workflows/ci.yml",
   ".nvmrc",
   ".gitignore",
+  "critical-coverage.json",
   "scripts/ci-changed-paths.mjs",
   "scripts/ci-backend-inputs.mjs",
 ];
@@ -125,7 +129,7 @@ export const BACKEND_RECORD_INPUTS = {
  * the backend group, because coverage reads `frontend` and also judges the backend jobs' result:
  * a path that ran only the backend would skip coverage.
  */
-const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
+const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS, ...HAN_STROKES];
 const CODE_PREFIXES = ["backend/", "frontend/"];
 /** The token source, read by the frontend's token extraction, the dashboard e2e journey and the scripts tests. */
 const DESIGN_TOKENS = "design/system/tokens/";
@@ -139,8 +143,8 @@ const STYLE_COMPARISON = [
 ];
 /** The snapshots the sample task command transforms (scripts/sample-tasks/). */
 const SAMPLE_SNAPSHOTS = ["docs/product/task-configs/", "docs/product/example-data/"];
-/** Checks that the e2e parts ran every test; the e2e job runs it. */
-const E2E_PARTS_CHECK = "scripts/check-e2e-parts.mjs";
+/** Split the e2e journeys into parts and check that the parts ran every test; the e2e jobs run them. */
+const E2E_PARTS = ["scripts/check-e2e-parts.mjs", "scripts/e2e-test-parts.mjs"];
 /** The sample task command, its browser test and fixture; the e2e-checks job runs that test. */
 const SAMPLE_TASKS_BROWSER = [
   "scripts/sample-tasks/",
@@ -157,7 +161,7 @@ const TABLE = {
   backend: BACKEND_GROUP,
   frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
   e2e: {
-    exact: [...CODE_EXACT, ...STYLE_COMPARISON, E2E_PARTS_CHECK],
+    exact: [...CODE_EXACT, ...STYLE_COMPARISON, ...E2E_PARTS],
     prefixes: [...CODE_PREFIXES, DESIGN_TOKENS, "e2e/", ...SAMPLE_TASKS_BROWSER],
   },
   api_contract: {
@@ -175,9 +179,12 @@ const TABLE = {
     exact: [
       "backend/app/modules/task/creation_options.json",
       "backend/app/modules/task/output_types.json",
+      // qa-walk.test.mjs compares the stages of scripts/qa/ with the command that names them.
+      ".claude/commands/qa.md",
     ],
-    // compare-prototype-styles.test.mjs scans the whole prototype for the tokens it uses.
-    prefixes: ["scripts/", "design/prototype/", DESIGN_TOKENS, ...SAMPLE_SNAPSHOTS],
+    // compare-prototype-styles.test.mjs scans the whole prototype for the tokens it uses, and
+    // scripts/qa/ walks the pages with the helpers of e2e/shared/.
+    prefixes: ["scripts/", "design/prototype/", "e2e/shared/", DESIGN_TOKENS, ...SAMPLE_SNAPSHOTS],
   },
   hooks: {
     exact: ["AGENTS.md", "CLAUDE.md"],
@@ -185,12 +192,21 @@ const TABLE = {
       "scripts/",
       ".claude/",
       ".codex/",
+      ".agents/",
       ".semgrep/",
       "backend/",
       "frontend/",
       "e2e/",
       "docs/",
     ],
+  },
+  // macOS runs the hooks job only for the files that hold the checkers and their tests; for a
+  // change to documents, the back end or the front end it repeats what ubuntu already proved,
+  // and GitHub often has no macOS machine to give (issue #1353). The global triggers and an
+  // undecidable base answer true here like everywhere else.
+  hooks_macos: {
+    exact: ["AGENTS.md", "CLAUDE.md"],
+    prefixes: ["scripts/", ".claude/", ".codex/", ".agents/", ".semgrep/"],
   },
 };
 

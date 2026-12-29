@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
  * `shared/list-page.css`. Cells never wrap; the outer container scrolls
  * sideways instead, so it is required. That container is a named region with
  * `tabIndex=0`, so the keyboard can scroll it (G-27). Header cells are
- * `scope="col"`. Row hover, empty rows and sorting stay with the page.
+ * `scope="col"`. Row hover and empty rows stay with the page;
+ * sorting is in components/list-controls.
  */
 
 /** Props of {@link DataTable}. */
@@ -18,6 +19,11 @@ export interface DataTableProps extends Omit<React.ComponentProps<"table">, "ari
   labelledBy?: string;
   /** New rows are on the way: the old rows stay and the table reports `aria-busy`. */
   busy?: boolean;
+  /**
+   * Columns can be sorted from the head (components/list-controls): the whole
+   * head row, plain heads too, is 42px high in 13px text as it is written.
+   */
+  sortable?: boolean;
   /** Extra classes for the scroll container. */
   containerClassName?: string;
 }
@@ -27,6 +33,7 @@ function DataTable({
   label,
   labelledBy,
   busy = false,
+  sortable = false,
   className,
   containerClassName,
   ...props
@@ -49,6 +56,8 @@ function DataTable({
         aria-busy={busy ? true : undefined}
         className={cn(
           "w-full min-w-160 border-collapse text-left text-(length:--text-caption) whitespace-nowrap",
+          sortable &&
+            "[&_th]:h-10.5 [&_th]:bg-surface-subtle [&_th]:py-1 [&_th]:text-(length:--text-meta) [&_th]:tracking-normal [&_th]:normal-case",
           className,
         )}
         {...props}

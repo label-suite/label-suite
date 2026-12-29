@@ -5,6 +5,7 @@
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { Pagination, PaginationControls, PaginationInfo, pageItems } from "./pagination";
@@ -123,5 +124,79 @@ describe("Pagination", () => {
       expect(node).toHaveClass("text-(length:--text-meta)");
       expect(node).not.toHaveClass("text-[13px]");
     }
+  });
+});
+
+/** The bar over a page that changes, as a list's does, and a field elsewhere on the page. */
+function Paged({ from, pageCount }: { from: number; pageCount: number }) {
+  const [page, setPage] = useState(from);
+  const [asked, setAsked] = useState<number | null>(null);
+  return (
+    <>
+      <Sample page={page} pageCount={pageCount} onPageChange={setPage} />
+      <Sample page={page} pageCount={pageCount} onPageChange={setAsked} />
+      <button
+        type="button"
+        onClick={() => {
+          if (asked !== null) setPage(asked);
+        }}
+      >
+        arrive
+      </button>
+      <input aria-label="elsewhere" />
+    </>
+  );
+}
+
+describe("PaginationControls: focus after a page change", () => {
+  /** The first bar answers at once; the second only when 「arrive」 is pressed. */
+  function bars(from: number, pageCount: number) {
+    render(<Paged from={from} pageCount={pageCount} />);
+    const [atOnce, later] = screen.getAllByRole("navigation", { name: "分頁" });
+    if (atOnce === undefined || later === undefined) throw new Error("two bars expected");
+    return { atOnce: within(atOnce), later: within(later) };
+  }
+
+  it("moves from next to the current page when the last page disables next", async () => {
+    const user = userEvent.setup();
+    const { atOnce } = bars(1, 2);
+    atOnce.getByRole("button", { name: "下一頁" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(atOnce.getByRole("button", { name: "下一頁" })).toBeDisabled();
+    expect(atOnce.getByRole("button", { name: "2" })).toHaveFocus();
+  });
+
+  it("moves from previous to the current page when the first page disables previous", async () => {
+    const user = userEvent.setup();
+    const { atOnce } = bars(2, 2);
+    atOnce.getByRole("button", { name: "上一頁" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(atOnce.getByRole("button", { name: "上一頁" })).toBeDisabled();
+    expect(atOnce.getByRole("button", { name: "1" })).toHaveFocus();
+  });
+
+  it("stays on the pressed button while it still leads somewhere", async () => {
+    const user = userEvent.setup();
+    const { atOnce } = bars(1, 3);
+    const next = atOnce.getByRole("button", { name: "下一頁" });
+    next.focus();
+    await user.keyboard("{Enter}");
+
+    expect(atOnce.getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
+    expect(next).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(atOnce.getByRole("button", { name: "3" })).toHaveFocus();
+  });
+
+  it("does not take the focus back from where the user went meanwhile", async () => {
+    const user = userEvent.setup();
+    const { later } = bars(1, 2);
+    await user.click(later.getByRole("button", { name: "下一頁" }));
+    await user.click(screen.getByRole("button", { name: "arrive" }));
+
+    expect(later.getByRole("button", { name: "下一頁" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "arrive" })).toHaveFocus();
   });
 });

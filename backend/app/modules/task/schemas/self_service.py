@@ -1,8 +1,8 @@
 """Schemas of the two task endpoints that take no task (schemas layer; api-contract.md).
 
-Accepting an invitation answers only whether it was accepted, and the role summary only
-the caller's own role names: neither names a task, so a link that reached the wrong person
-tells them nothing (Hard Rule 6).
+Accepting an invitation answers only two yes-or-no questions, and the role summary only the
+caller's own role names: neither names a task, so a link that reached the wrong person tells
+them nothing (Hard Rule 6).
 """
 
 from typing import Annotated
@@ -30,13 +30,17 @@ class TaskInvitationAcceptanceCreate(RequestModel):
 
 
 class TaskInvitationAcceptanceData(ResponseModel):
-    """Whether the invitation was accepted; never which task.
+    """What came of an invitation's link; never which task, or why it no longer works.
 
     Attributes:
-        accepted: The caller's current Email was invited and the task is open.
+        accepted: The link works and the caller's current Email was invited.
+        link_invalid: The link no longer works and the caller does not hold its role in its
+            task. Never true together with ``accepted``; when both are false there is nothing to
+            say, which does not tell "already in the task" from "someone else's link".
     """
 
     accepted: bool
+    link_invalid: bool
 
 
 class TaskRoleSummaryData(ResponseModel):

@@ -25,6 +25,7 @@ from tests.support.task_members import (
     membership_path,
     memberships_path,
     overview_path,
+    resend_path,
     search_path,
     status_path,
 )
@@ -102,6 +103,7 @@ async def test_an_annotator_cannot_change_members_even_with_the_cell_stored_on(
             csrf=True,
             json={"email": "x@example.com", "taskRole": "reviewer"},
         ),
+        await annotator.request("POST", resend_path(task_id, uuid.uuid4()), csrf=True),
         await annotator.request("DELETE", invitation_path(task_id, uuid.uuid4()), csrf=True),
     ]
 

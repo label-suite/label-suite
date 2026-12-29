@@ -50,6 +50,16 @@ export function extensionOf(name: string): string {
   return dot < 0 ? "" : name.slice(dot + 1).toLowerCase();
 }
 
+/** The kind shown on an attachment's tag. */
+export type GuidelineFileKind = "pdf" | "image" | "markdown";
+
+/** The kind of an attachment named `name`, from its extension. */
+export function attachmentKind(name: string): GuidelineFileKind {
+  const extension = extensionOf(name);
+  if (extension === "pdf") return "pdf";
+  return extension === "md" || extension === "markdown" ? "markdown" : "image";
+}
+
 function reasonFor(file: File, limits: AttachmentLimits): AttachmentRejectReason | null {
   // An empty file counts as an unsupported format (P5), as it does on the platform.
   if (!ATTACHMENT_EXTENSIONS.includes(extensionOf(file.name)) || file.size === 0) return "format";

@@ -75,6 +75,19 @@ def _selection(input_type: str, outputs: tuple[str, ...]) -> SettingsSelection:
     return SettingsSelection(_categories(outputs), input_type, outputs)
 
 
+def test_other_items_lose_their_names_with_the_same_input_type() -> None:
+    kept = declared_keys()[0]
+    stored, selection = _stored(NAMED, (kept,)), _selection(NAMED, (kept,))
+
+    named = compose_config(stored, selection, CATALOG, "en")
+    reset = compose_config(stored, selection, CATALOG, "en", reset_item_names=True)
+    plain = _stored(PLAIN, (kept,)), _selection(PLAIN, (kept,))
+
+    assert named["item_names"] == ["Item 0", "Item 1"]
+    assert reset == {**named, "item_names": ["", ""]}
+    assert "item_names" not in compose_config(*plain, CATALOG, "en", reset_item_names=True)
+
+
 def _valid(document: dict[str, Any], selection: SettingsSelection) -> None:
     chosen = TaskSelection(selection.input_type, selection.output_types)
     assert validate_task_config(document, chosen, CATALOG) == []

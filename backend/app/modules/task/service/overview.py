@@ -29,7 +29,9 @@ from app.modules.task.publication_checks import PublicationFacts, conditions, pu
 from app.modules.task.repository import (
     CurrentCycle,
     CycleRow,
+    LatestRound,
     TaskSettingsRepository,
+    TaskSettingsRow,
     TrialRoundRepository,
     TrialRoundRow,
 )
@@ -136,7 +138,7 @@ def _next_round_no(status: TaskStatus, latest: int | None) -> int | None:
 
 
 def _option(
-    kind: RunType, facts: PublicationFacts, round_no: int | None
+    kind: RunType, facts: PublicationFacts, round_no: int | None, *, single_annotator: bool
 ) -> TaskPublicationOptionData:
     listed = conditions(kind, facts)
     later_round = kind == "dry_run" and round_no is not None and round_no > 1
@@ -144,7 +146,9 @@ def _option(
         kind=kind,
         item_count=facts.sampling_value if kind == "dry_run" else facts.pool,
         revision_notes_required=later_round,
-        arbiter_missing=facts.arbiters == 0,
+        arbiter_missing=not facts.arbiter_listed,
+        unselected_reviewer_count=facts.unselected_reviewers,
+        single_annotator=single_annotator,
         can_publish=all(condition.met for condition in listed),
         conditions=[
             TaskPublicationConditionData(
@@ -207,15 +211,16 @@ class TaskOverviewService:
         next_no = _next_round_no(status, latest_no)
         leads = "project_leader" in grant.task_roles
         kinds = publication_kinds(status) if leads else ()
+        rows = await self._rounds.rounds(task.id)
         options: list[TaskPublicationOptionData] = []
         if kinds:
             facts = await self._facts.read(task, cycle)
             dataset = facts.dataset
-            options = [_option(kind, facts, next_no) for kind in kinds]
+            single = await self._single_annotator(task, facts, latest, rows)
+            options = [_option(kind, facts, next_no, single_annotator=single) for kind in kinds]
         else:
             dataset = await self._facts.dataset(task.id, cycle)
         progress = await self._run_progress(task.id, status, cycle) if leads else None
-        rows = await self._rounds.rounds(task.id)
         total = None if dataset is None else dataset.item_count
         used = None if cycle is None else cycle.used_items
         return TaskOverviewData(
@@ -232,6 +237,37 @@ class TaskOverviewService:
             rounds=[self._round(row, locale) for row in rows],
             progress=progress,
             publications=options if leads else None,
+        )
+
+    async def _single_annotator(
+        self,
+        task: TaskSettingsRow,
+        facts: PublicationFacts,
+        latest: LatestRound | None,
+        rows: Sequence[TrialRoundRow],
+    ) -> bool:
+        """Return whether really only one person annotates, so that no agreement can be computed.
+
+        A draft is asked for the settings it has now and the people active in it, a task that
+        waits for confirmation for what its latest round froze and who submitted in it. Without
+        an output type that has a metric there is no agreement to miss. Who submitted is only
+        looked up when all the rest holds.
+        """
+        if facts.status == "draft":
+            return (
+                facts.min_annotators == 1
+                and len(facts.annotator_ids) == 1
+                and any(self._catalog.iaa_metric(key) for key in task.config_payload["outputs"])
+            )
+        if facts.status != "waiting_iaa_confirmation" or latest is None:
+            return False
+        # The rows are by cycle and round, and the current cycle is the last one.
+        published = rows[-1]
+        return (
+            published.annotators_per_item == 1
+            and latest.iaa_status == "done"
+            and any(target.get("metric") for target in published.targets.values())
+            and await self._rounds.submitter_count(latest.run_id) == 1
         )
 
     async def _run_progress(

@@ -11,6 +11,9 @@ frontend/src/components/boundary-probe.tsx
 frontend/src/components/size-probe.tsx
 frontend/src/components/size-probe.test.tsx
 
+# Python bytecode of the helpers next to the scripts
+scripts/**/__pycache__/
+
 # Agent worktrees (issue-dispatch creates one per issue)
 .claude/worktrees/
 
@@ -30,3 +33,6 @@ backend/test-results/
 
 # Sample tasks transformed from docs/product/ on every run of `pnpm run sample-tasks` (#1104)
 scripts/sample-tasks/out/
+
+# QA environment (`pnpm run qa`): its own database, uploads, passwords, snapshots and reports (#1489)
+.qa/

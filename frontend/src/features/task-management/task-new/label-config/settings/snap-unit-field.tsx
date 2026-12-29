@@ -14,9 +14,10 @@ export function SnapUnitField({
   outputType,
   settings,
   onChange,
-  blocker,
+  messageAt,
 }: FieldEditorProps<ChoiceField>) {
   const id = `${outputType}-${field.key}`;
+  const message = messageAt([field.key]);
   const value = settings[field.key];
 
   return (
@@ -27,17 +28,18 @@ export function SnapUnitField({
       required={field.required}
       hint={field.hint}
       hintId={`${id}-hint`}
+      id={id}
+      message={message}
     >
       <NativeSelect
         id={id}
         value={typeof value === "string" ? value : ""}
         aria-required={field.required}
-        aria-describedby={field.hint === null ? undefined : `${id}-hint`}
         wrapperClassName="w-full"
         onChange={(event) => {
           onChange(field.key, event.target.value);
         }}
-        {...invalidProps(blocker, [field.key])}
+        {...invalidProps(id, message, field.hint === null ? null : `${id}-hint`)}
       >
         {field.options.map((option) => (
           <option key={option.value} value={option.value}>

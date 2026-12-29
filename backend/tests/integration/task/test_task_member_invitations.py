@@ -10,26 +10,37 @@ and the mail carries nothing of the task but its name and the role.
 import hashlib
 import re
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.models import TaskMemberInvitation
+from app.modules.task.models import TaskMemberInvitation, TaskMembership
 from tests.factories.accounts import add_user
 from tests.support.browser import Browser
+from tests.support.invitations import (
+    ACCEPTED,
+    LINK_INVALID,
+    NOTHING_TO_SAY,
+    accept,
+    code_hash,
+    outcomes,
+    sent_codes,
+)
 from tests.support.profile import assert_error
 from tests.support.resend import FakeResend
 from tests.support.task_authz import assert_status
-from tests.support.task_list import user_id_of
+from tests.support.task_list import Role, delete_task, sign_in, user_id_of
 from tests.support.task_members import (
     add_invitation,
     add_member,
     invitation_path,
     invitations_path,
     json_request,
+    memberships_path,
     overview,
 )
 from tests.support.task_settings import create_task
@@ -160,6 +171,109 @@ async def test_a_mail_that_did_not_go_out_writes_nothing(
     assert again.status_code == 201, again.text
     assert len(resend.requests) == 2
     assert await _count(audit_db) == 1
+
+
+async def test_a_first_mail_that_timed_out_leaves_only_a_trace_of_its_link(
+    mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend
+) -> None:
+    """Scenario: 寄信失敗時什麼都不記, when the mail may have arrived all the same."""
+    leader, task_id = await create_task(mail_client, audit_db)
+    resend.script(httpx.ReadTimeout)
+
+    failed = await _invite(leader, task_id, "ann@example.com", "reviewer")
+
+    assert_error(failed, 503, "TASK_MEMBER_INVITATION_NOT_SENT")
+    assert len((await overview(leader, task_id))["members"]["items"]) == 1
+    (code,) = sent_codes(resend)
+    assert await outcomes(audit_db) == {code_hash(code): "not_recorded"}
+
+
+async def test_an_expired_invitation_still_counts_as_a_duplicate(
+    mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend
+) -> None:
+    """Scenario: 已過期的邀請仍算重複."""
+    leader, task_id = await create_task(mail_client, audit_db)
+    inviter = await user_id_of(audit_db, "leader@example.com")
+    await add_invitation(
+        audit_db, task_id, "rev@example.com", "reviewer", inviter, sent_ago=timedelta(days=8)
+    )
+
+    response = await _invite(leader, task_id, "rev@example.com", "reviewer")
+
+    assert_error(response, 409, "TASK_MEMBER_DUPLICATE")
+    assert resend.requests == []
+    assert await _count(audit_db) == 1
+
+
+async def test_two_leaders_inviting_the_same_person_for_the_first_time_add_one_row(
+    mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend
+) -> None:
+    """Scenario: 兩人同時第一次邀請同一個人. One is recorded while the other is sent."""
+    leader, task_id = await create_task(mail_client, audit_db)
+    second = await sign_in(
+        mail_client, audit_db, "second@example.com", Role(task_id, "project_leader")
+    )
+    amy = await sign_in(mail_client, audit_db, "amy@example.com")
+    in_between: list[httpx.Response] = []
+
+    async def the_other_leader() -> None:
+        in_between.append(await _invite(second, task_id, "amy@example.com", "annotator"))
+
+    resend.while_sending(the_other_leader)
+
+    late = await _invite(leader, task_id, "amy@example.com", "annotator")
+
+    assert [response.status_code for response in in_between] == [201]
+    assert_error(late, 409, "TASK_MEMBER_DUPLICATE")
+    assert await _count(audit_db) == 1
+    lost, recorded = sent_codes(resend)
+    assert await outcomes(audit_db) == {code_hash(lost): "not_recorded"}
+    assert (await accept(amy, lost)).json()["data"] == LINK_INVALID
+    assert (await accept(amy, recorded)).json()["data"] == ACCEPTED
+    assert (await accept(amy, lost)).json()["data"] == NOTHING_TO_SAY
+
+
+@pytest.mark.parametrize("why", ["added by search", "archived", "no longer the leader"])
+async def test_what_changes_while_the_first_mail_goes_out_records_nothing(
+    mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend, why: str
+) -> None:
+    leader, task_id = await create_task(mail_client, audit_db)
+    second = await sign_in(
+        mail_client, audit_db, "second@example.com", Role(task_id, "project_leader")
+    )
+    second_id = await user_id_of(audit_db, "second@example.com")
+    amy = await sign_in(mail_client, audit_db, "amy@example.com")
+    body = {"userId": str(await user_id_of(audit_db, "amy@example.com")), "taskRole": "annotator"}
+
+    async def change() -> None:
+        if why == "added by search":
+            added = await json_request(leader, "POST", memberships_path(task_id), body)
+            assert added.status_code == 201, added.text
+        elif why == "archived":
+            assert (await delete_task(leader, task_id)).status_code == 204
+        else:
+            await audit_db.execute(
+                update(TaskMembership)
+                .where(TaskMembership.user_id == second_id)
+                .values(task_role="reviewer")
+            )
+            await audit_db.commit()
+
+    resend.while_sending(change)
+
+    response = await _invite(second, task_id, "amy@example.com", "annotator")
+
+    status, code = {
+        "added by search": (409, "TASK_MEMBER_DUPLICATE"),
+        "archived": (404, "NOT_FOUND"),
+        "no longer the leader": (403, "PERMISSION_DENIED"),
+    }[why]
+    assert_status(response, status, code)
+    assert await _count(audit_db) == 0
+    (sent,) = sent_codes(resend)
+    assert await outcomes(audit_db) == {code_hash(sent): "not_recorded"}
+    told = NOTHING_TO_SAY if why == "added by search" else LINK_INVALID
+    assert (await accept(amy, sent)).json()["data"] == told
 
 
 async def test_removing_an_invitation_deletes_it_once(

@@ -37,11 +37,15 @@ const HELPER_ENV: NodeJS.ProcessEnv = Object.fromEntries(
   ),
 );
 
-/** Runs one helper command and reads its JSON answer. */
-export function runHelper(args: string[]): unknown {
+/**
+ * Runs one helper command, feeding `input` on standard input, and reads its JSON answer. `env` is
+ * added to the helper's environment.
+ */
+export function runHelper(args: string[], input = "", env: NodeJS.ProcessEnv = {}): unknown {
   const output = execFileSync("uv", ["run", "python", HELPER, ...args], {
     cwd: BACKEND_DIR,
-    env: HELPER_ENV,
+    env: { ...HELPER_ENV, ...env },
+    input,
     encoding: "utf8",
   });
   const lines = output.trim().split("\n");
@@ -237,6 +241,15 @@ export function setTaskStatus(taskId: string, status: TaskStatus): void {
   runHelper(["set-status", "--task", taskId, "--status", status]);
 }
 
+/**
+ * Stores 「允許無法判定」 of `outputType` off in the current settings of task
+ * `taskId`, as a draft from before the platform kept it on (#1159): the API
+ * stores it on, whatever is sent.
+ */
+export function turnOffBypass(taskId: string, outputType: string): void {
+  runHelper(["turn-off-bypass", "--task", taskId, "--output-type", outputType]);
+}
+
 /** One stored change of a task's data isolation. */
 export interface IsolationRecord {
   /** Isolation before the change. */
@@ -266,15 +279,18 @@ export interface WrittenInvitation {
  * order (task-members-settings design D19). Only for a journey where an
  * already signed-in invitee opens the link, or one that needs many rows in the
  * member list, so no mail is sent; every other invitation goes through the
- * real page and the mail stub.
+ * real page and the mail stub. `sentDaysAgo` puts the time they were sent in
+ * the past (invitation-expiry task 2.3).
  */
 export function addInvitations(
   taskId: string,
   emails: readonly string[],
   role: Exclude<TaskRole, "project_leader">,
+  sentDaysAgo = 0,
 ): WrittenInvitation[] {
   const args = ["add-invitation", "--task", taskId, "--role", role];
   for (const email of emails) args.push("--email", email);
+  if (sentDaysAgo > 0) args.push("--sent-days-ago", String(sentDaysAgo));
   const answer = runHelper(args);
   if (
     !Array.isArray(answer) ||
@@ -300,16 +316,40 @@ export function addInvitation(
   taskId: string,
   email: string,
   role: Exclude<TaskRole, "project_leader">,
+  sentDaysAgo = 0,
 ): WrittenInvitation {
-  const [written] = addInvitations(taskId, [email], role);
+  const [written] = addInvitations(taskId, [email], role, sentDaysAgo);
   if (written === undefined) throw new Error("task_db.py wrote no invitation.");
   return written;
 }
 
 /**
- * Gives `taskId` a sealed dataset of `rows` made-up records, through the application's
- * own import (shared/task_db.py `add-dataset`), and binds it to the task.
+ * Moves the last time the pending invitation of `email` as `role` was sent to
+ * `sentDaysAgo` days ago (shared/task_db.py `age-invitation`), so the link of a
+ * real mail can be past its 7 days.
  */
-export function addDataset(taskId: string, rows: number): void {
-  runHelper(["add-dataset", "--task", taskId, "--rows", String(rows)]);
+export function ageInvitation(
+  taskId: string,
+  email: string,
+  role: Exclude<TaskRole, "project_leader">,
+  sentDaysAgo: number,
+): void {
+  runHelper([
+    "age-invitation",
+    ...["--task", taskId, "--email", email, "--role", role],
+    ...["--sent-days-ago", String(sentDaysAgo)],
+  ]);
+}
+
+/**
+ * A draft from before a task had a dataset, led by `leader` (shared/task_db.py
+ * `add-old-draft`): its settings can be read, and it only declares a record
+ * count. Every other task a journey saves or publishes carries a dataset.
+ */
+export function createOldDraft(leader: TestAccount, name: string): TestTask {
+  const answer = runHelper(["add-old-draft", "--leader", leader.email, "--name", name]);
+  if (typeof answer !== "object" || answer === null || !("id" in answer)) {
+    throw new Error("task_db.py answered something other than the old draft.");
+  }
+  return { id: String(answer.id), name };
 }

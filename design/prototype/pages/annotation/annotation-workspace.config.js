@@ -26,6 +26,7 @@
       bypassReasonRequired: '請填寫無法判定的理由',
       bypassReasonHelper: '理由會隨標記送出寫入歷程，審核員可見',
       bypassReasonLabel: '無法判定的理由',
+      wsAlreadySubmitted: '這一筆已經送出。要修改的話，改好之後再按一次「送出標記」。',
       bypassLinked: '關係識別一併記為無法判定，共用實體辨識的理由。',
       bypassLinkedCleared: '關係識別一併記為無法判定，共用實體辨識的理由；已建立的 {n} 筆三元組已清除。',
       wsVersionConflict: '這一筆在其他分頁已有較新的儲存，這次沒有存入。請重新載入，比對後再手動合併你的修改。',
@@ -79,7 +80,7 @@
       wsPrefillOutOfTextInItem: '「{name}」的預標記（{s}–{e}）超出原始文本範圍，未帶入',
       wsPrefillMismatch: '有 {n} 個預標記和任務設定不符，未帶入',
       wsNoEntities: '這筆資料沒有可以連的實體，請勾選「無法判定 (Bypass)」。',
-      wsTripleDuplicate: '這一筆已經在清單裡',
+      wsTripleDuplicate: '這一筆已經在清單裡', wsEntityCascade: '已一併刪除用到它的 {n} 筆三元組', wsKeyboardHelp: '用方向鍵移動，按住 Shift 選取，按 Enter 完成，按 Esc 取消。',
       wsPrefillOverlap: '預標記（{s}–{e}）與前面的預標記相交，未帶入',
       wsPrefillBadRange: '預標記 offset ({s}, {e}) 超出文本範圍，已略過該筆。',
       wsPrefillBadRangeInItem: '「{name}」的預標記 offset ({s}, {e}) 超出文本範圍，已略過該筆。',
@@ -107,6 +108,19 @@
       reviewSubmitConsequenceFinalizedDryRunSuffix: '（試標不產生最終答案，僅計入一致性統計）',
       reviewReasonLabel: '理由（選填）',
       reviewReasonPlaceholder: '請說明理由',
+      reviewReasonVisible: '這一回合結束後，標記員看得到你的姓名和這段理由。請不要寫出其他標記員的答案。',
+      reviewReasonLimit: '已達字數上限 500 字',
+      reviewDraftNotSaved: '剛才的決策沒有存下來，重新整理會不見。',
+      reviewDraftNewer: '這個單位在其他分頁已有較新的決策，這次沒有存下來。請重新載入。',
+      toastReviewAnswerChanged: '標記員改過答案，有 {n} 項決策要重新做。',
+      reviewCloseTitle: '放棄還沒存下來的審核內容？',
+      reviewCloseDesc: '還沒存下來的有 {n} 個審核單位：{list}。關閉後這些內容就沒了。',
+      reviewCloseMore: ' 等',
+      reviewCloseCancel: '取消',
+      reviewCloseDiscard: '放棄變更',
+      deletedAnnotator: '已刪除的使用者',
+      guideForAnnotators: '提供給標記員',
+      guideForReviewers: '提供給審核員',
       toastAnswerRequired: '以下輸出類型選了「修正」但修正後答案為空，請填寫答案：{list}',
       reviewCorrectionTitle: '直接修正（審核員修正後答案）',
       toastSelectDecision: '請完成以下輸出類型的審核決策：{list}',
@@ -214,6 +228,7 @@
       flowRouteSameFinalized: '此單位經由「審核通過」直接定稿。',
       flowRouteDifferingDisputed: '此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。',
       flowRouteDifferingArbitrated: '此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。',
+      flowRouteRevised: '此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。',
       flowRouteDifferingException: '此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。',
       unitStateFinalizedNote: '已鎖定',
       unitStateAria: '審核單位狀態：{state}',
@@ -221,15 +236,17 @@
       reviewOriginalAnswerLabel: '標記員原答案：',
       reviewCorrectedAnswerLabel: '審核員修正後答案：',
       toastReviewDecisionResetOnEdit: '直接修正的值已變更，對應的審核決策已重置，請重新確認後再送出',
-      annotatorFinalizedNotice: '此標記結果已定稿，無法再修改或送出',
       annotatorFinalizedNoticeTitle: '此標記結果已定稿',
-      annotatorFinalizedNoticeDesc: '作答內容已鎖定，無法再修改或送出。如需異動請聯絡審核員。',
+      annotatorFinalizedNoticeDesc: '作答內容已鎖定，無法再修改或送出。如有問題請聯絡專案負責人。',
       annotatorFinalizedToast: '此標記結果已定稿，無法再修改或送出',
       wsAutosaveFinalized: '已定稿，不再自動儲存',
       annotatorUnderReviewNoticeTitle: '此標記已進入審核',
       annotatorUnderReviewNoticeDesc: '審核員已開始處理這筆作答，內容已鎖定，無法再修改或送出。',
       annotatorUnderReviewToast: '此標記已進入審核，無法再修改或送出',
       wsAutosaveUnderReview: '審核中，不再自動儲存',
+      annotatorLockNotStored: '{refused}。剛才的內容沒有存入。',
+      wsRoundClosed: '這一回合已經結束，不能再修改或送出。',
+      wsAnswerChosen: '已選取',
       wsExceptionSampleGroupAria: '樣本 {sample}，{n} 項待處置例外',
       wsExceptionSampleGroupCount: '{n} 項例外',
       wsExceptionQueueItemAria: '標記員 {annotator}，{output}，{status}',
@@ -243,6 +260,7 @@
       bypassReasonRequired: 'Give a reason for marking this undecidable',
       bypassReasonHelper: 'This reason is written into the history on submit, visible to the reviewer.',
       bypassReasonLabel: 'Reason for marking this undecidable',
+      wsAlreadySubmitted: 'This item has been submitted. To change it, edit your answer and press “Submit” again.',
       bypassLinked: 'Relation identification is marked undecidable too and shares the reason given for entity recognition.',
       bypassLinkedCleared: 'Relation identification is marked undecidable too and shares the reason given for entity recognition. The {n} triples you built were cleared.',
       wsVersionConflict: 'This item has a newer save from another tab, so nothing was saved this time. Reload, compare, and merge your changes by hand.',
@@ -296,7 +314,7 @@
       wsPrefillOutOfTextInItem: 'Pre-annotation ({s}–{e}) in "{name}" falls outside the text and was not loaded.',
       wsPrefillMismatch: 'Pre-annotations that do not match the task settings and were not loaded: {n}',
       wsNoEntities: 'This item has no entities to connect. Select "Unable to determine (Bypass)".',
-      wsTripleDuplicate: 'This triple is already in the list',
+      wsTripleDuplicate: 'This triple is already in the list', wsEntityCascade: 'Triples deleted because they used it: {n}', wsKeyboardHelp: 'Move with the arrow keys, hold Shift to select, press Enter to finish or Esc to cancel.',
       wsPrefillOverlap: 'Pre-annotation ({s}–{e}) overlaps an earlier one and was not loaded.',
       wsPrefillBadRange: 'Pre-annotation offset ({s}, {e}) falls outside the text and was skipped.',
       wsPrefillBadRangeInItem: 'Pre-annotation offset ({s}, {e}) in "{name}" falls outside the text and was skipped.',
@@ -324,6 +342,19 @@
       reviewSubmitConsequenceFinalizedDryRunSuffix: ' (a dry run produces no final answer -- it only counts toward agreement statistics)',
       reviewReasonLabel: 'Reason (optional)',
       reviewReasonPlaceholder: 'Explain the reason',
+      reviewReasonVisible: "After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers.",
+      reviewReasonLimit: 'You have reached the 500-character limit',
+      reviewDraftNotSaved: "Your last decision wasn't saved and will be lost if you reload.",
+      reviewDraftNewer: 'This unit has newer decisions from another tab, so nothing was saved this time. Please reload.',
+      toastReviewAnswerChanged: 'The annotator has changed this answer. Decisions to redo: {n}',
+      reviewCloseTitle: 'Discard unsaved review changes?',
+      reviewCloseDesc: 'Review units with unsaved changes: {n} ({list}). These changes will be lost if you close this tab.',
+      reviewCloseMore: ' and more',
+      reviewCloseCancel: 'Cancel',
+      reviewCloseDiscard: 'Discard changes',
+      deletedAnnotator: 'Deleted user',
+      guideForAnnotators: 'For annotators',
+      guideForReviewers: 'For reviewers',
       toastAnswerRequired: 'The following output types are marked Modify but the corrected answer is empty: {list}',
       reviewCorrectionTitle: "Direct correction (reviewer's corrected answer)",
       toastSelectDecision: 'Please decide on the following output types before submitting: {list}',
@@ -431,6 +462,7 @@
       flowRouteSameFinalized: 'This unit was finalized directly through “Review approved”.',
       flowRouteDifferingDisputed: 'This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.',
       flowRouteDifferingArbitrated: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.',
+      flowRouteRevised: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.',
       flowRouteDifferingException: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.',
       unitStateFinalizedNote: 'locked',
       unitStateAria: 'Review unit status: {state}',
@@ -442,15 +474,17 @@
       reviewOriginalAnswerLabel: "Annotator's original answer: ",
       reviewCorrectedAnswerLabel: "Reviewer's corrected answer: ",
       toastReviewDecisionResetOnEdit: 'The direct correction changed, so the matching review decision was reset -- please re-confirm before submitting',
-      annotatorFinalizedNotice: 'This annotation is finalized and can no longer be edited or submitted.',
       annotatorFinalizedNoticeTitle: 'This annotation is finalized',
-      annotatorFinalizedNoticeDesc: 'Answers are locked and can no longer be edited or submitted. Contact a reviewer if a change is needed.',
+      annotatorFinalizedNoticeDesc: 'Answers are locked and can no longer be edited or submitted. Contact the project leader if you have a question.',
       annotatorFinalizedToast: 'This annotation is finalized and can no longer be edited or submitted.',
       wsAutosaveFinalized: 'Finalized — autosave stopped.',
-      annotatorUnderReviewNoticeTitle: 'This annotation is under review.',
+      annotatorUnderReviewNoticeTitle: 'This annotation is under review',
       annotatorUnderReviewNoticeDesc: 'A reviewer has started working on this answer. The content is locked and can no longer be edited or submitted.',
       annotatorUnderReviewToast: 'This annotation is under review and can no longer be edited or submitted.',
       wsAutosaveUnderReview: 'Under review — autosave stopped.',
+      annotatorLockNotStored: '{refused} Your latest input was not saved.',
+      wsRoundClosed: 'This round has ended. You can no longer change or submit this item.',
+      wsAnswerChosen: 'Selected',
     },
   };
   if (window.TASK_CONFIG_I18N) {
@@ -714,8 +748,8 @@
       });
       nodes = [];
     });
-    blocks.sort(function (a, b) { return a.position - b.position; }).forEach(function (block) {
-      block.nodes.forEach(function (node) { card.appendChild(node); });
+    blocks.sort(function (a, b) { return a.position - b.position; }).forEach(function (block, i) {
+      block.nodes.filter(function (node) { return !node.classList.contains('annotation-preview-divider'); })[0].classList.toggle('ws-block-gap', i > 0); block.nodes.forEach(function (node) { card.appendChild(node); });
     });
   }
 
@@ -819,6 +853,20 @@
      from scratch by the chip's own click handler (makeBypassChip's
      refresh()), so this only needs to run on every render, never diff
      against a previous DOM. */
+  var BYPASS_REASON_MAX_LENGTH = 500;
+  /* 字數算法同 §自由文本：一個表情算一個字，不是兩個 UTF-16 單位。`next` 太長時只截掉剛放進 `before` 的
+     那一段，前後原有的字都留著（和前端的 fitted() 相同）。 */
+  function fitText(before, next, max) {
+    var old = Array.from(before);
+    var now = Array.from(next);
+    if (now.length <= max) return next;
+    var head = 0;
+    while (head < old.length && old[head] === now[head]) head += 1;
+    var tail = 0;
+    while (tail < old.length - head && old[old.length - 1 - tail] === now[now.length - 1 - tail]) tail += 1;
+    var put = now.slice(head, now.length - tail).slice(0, Math.max(0, max - head - tail));
+    return now.slice(0, head).concat(put, now.slice(now.length - tail)).slice(0, max).join('');
+  }
   function patchBypassReasonGroup(chip, outKey) {
     var row = chip.parentNode;
     if (!row) return;
@@ -828,6 +876,8 @@
       delete state.bypassReasons[outKey];
       return;
     }
+    /* 審核員在修正區勾「無法判定」是在改答案，要說明就寫在決策的理由欄（規格 04-02 Q93，04-02-S211）。 */
+    if (currentRole === 'reviewer') return;
     var group = document.createElement('div');
     group.className = 'ws-bypass-reason-group';
 
@@ -836,10 +886,10 @@
     label.textContent = t('bypassReasonLabel');
     label.setAttribute('for', 'wsBypassReason-' + outKey);
 
-    var input = document.createElement('input');
-    input.type = 'text';
+    var input = document.createElement('textarea');
+    input.rows = 2;
     input.id = 'wsBypassReason-' + outKey;
-    input.className = 'input';
+    input.className = 'input-textarea';
     input.setAttribute('data-testid', 'ws-bypass-reason-' + outKey);
     input.setAttribute('aria-describedby', input.id + '-helper ' + input.id + '-error');
     input.value = state.bypassReasons[outKey] || '';
@@ -856,17 +906,39 @@
     helper.setAttribute('data-testid', 'ws-bypass-reason-helper-' + outKey);
     helper.textContent = t('bypassReasonHelper');
 
+    var limit = document.createElement('div');
+    limit.className = 'ws-bypass-reason-helper';
+    limit.setAttribute('role', 'status');
+    limit.setAttribute('data-testid', 'ws-bypass-reason-limit-' + outKey);
+    function showLimit() {
+      limit.textContent = Array.from(input.value).length >= BYPASS_REASON_MAX_LENGTH ? t('wsTextLimit').replace('{max}', BYPASS_REASON_MAX_LENGTH) : '';
+    }
+
     /* UXC-04/UXC-05: no validation on check (nothing submitted yet); typing
        clears a blocked-submit error immediately. */
-    function syncOnInput() {
-      state.bypassReasons[outKey] = input.value;
-      if (input.value.trim()) error.classList.add('hidden');
+    function syncOnInput(event) {
+      if (event.isComposing) return; /* 輸入法選好字才算 */
+      var fitted = fitText(state.bypassReasons[outKey] || '', input.value, BYPASS_REASON_MAX_LENGTH);
+      if (fitted !== input.value) {
+        var at = Math.max(0, input.selectionStart - (input.value.length - fitted.length));
+        input.value = fitted;
+        input.setSelectionRange(at, at);
+      }
+      state.bypassReasons[outKey] = fitted;
+      if (fitted.trim()) {
+        error.classList.add('hidden');
+        input.removeAttribute('aria-invalid');
+      }
+      showLimit();
     }
     input.addEventListener('input', syncOnInput);
+    input.addEventListener('compositionend', syncOnInput);
+    showLimit();
 
     group.appendChild(label);
     group.appendChild(input);
     group.appendChild(error);
+    group.appendChild(limit);
     group.appendChild(helper);
     row.appendChild(group);
   }
@@ -1317,7 +1389,7 @@
       btn.parentNode.replaceChild(newBtn, btn);
       newBtn.addEventListener('click', function () {
         var i = state.previewEntities.indexOf(deletedEntity);
-        if (i < 0) return;
+        if (i < 0) return; if (window.LabelSuiteWorkspaceAnswering.isAnnotator()) { window.LabelSuiteWorkspaceAnswering.deleteEntity(container, i); return; }
         state.previewEntities.splice(i, 1);
         state.previewTriples = state.previewTriples.filter(function (tr) {
           return !tripleReferencesEntity(tr, deletedEntity);
@@ -1504,7 +1576,7 @@
     if (relSection && hasRelOut) patchRelationSection(relSection);
 
     patchAbsaBypassChips(container, entityWrap, relSection, hasSpanOut, hasRelOut);
-    if (relSection && isBypassLinked()) appendLinkedBypassNote(container, relSection);
+    if (relSection && isBypassLinked()) appendLinkedBypassNote(container, relSection); window.LabelSuiteWorkspaceAnswering.appendCascadeNote(entityWrap || container);
   }
 
   /* Rename the evidence-card / generic input-content wraps that
@@ -1711,6 +1783,20 @@
     return String(sampleId) + '::' + (annotatorId || currentAnnotatorId());
   }
 
+  /* 審核員看到的人只有姓名（規格 04-02 §審核員視角的左欄 第 17 條，Q89）；其他角色照舊。
+     回傳 { name, code }：帳號已刪除、或同一筆還有同名的標記員時才有短碼。 */
+  function personParts(id, sampleId) {
+    if (currentRole !== 'reviewer') return { name: String(id), code: '' };
+    var siblingIds = sampleId == null ? [] : window.LabelSuiteAnnotationWorkspaceData.getReviewUnitRows(
+      currentProfile.id, currentRunType, String(sampleId), state.selectedOutputTypes
+    ).map(function (row) { return row.annotator; });
+    return window.LabelSuiteWorkspaceDemo.personParts(currentProfile, id, siblingIds, t('deletedAnnotator'));
+  }
+  function annotatorLabel(id, sampleId) {
+    var parts = personParts(id, sampleId);
+    return parts.code ? parts.name + ' ' + parts.code : parts.name;
+  }
+
   function snapshotCurrentSample() {
     if (!currentSampleId) return;
     sampleAnswers[unitKey(currentSampleId)] = {
@@ -1900,6 +1986,7 @@
     window.LabelSuiteOwnAnnotation.assignOpenSampleIfLater(currentSampleId);
     if (!isOwnAnnotationPending(currentSampleId)) return false;
     clearUnsaved();
+    discardReviewEdits();
     window.location.href = buildOwnAnnotationFirstUrl();
     return true;
   }
@@ -1952,7 +2039,7 @@
     if (currentRole === 'reviewer') {
       current.textContent = t('crumbUnitTpl')
         .replace('{sample}', currentSampleId)
-        .replace('{annotator}', currentAnnotatorId());
+        .replace('{annotator}', annotatorLabel(currentAnnotatorId(), currentSampleId));
     } else if (currentRole === 'project_leader') {
       /* FR-095 (issue singyichen/label-suite#907; gap closed by issue singyichen/label-suite#922): a project leader on
          this screen addresses the same (sample, annotator) pair
@@ -1993,22 +2080,80 @@
     nav.appendChild(sep);
   }
 
-  /* FR-101 (issue singyichen/label-suite#908): reused by both the lock banner/control-disable
-     render below and renderAutosaveStatus()'s locked branch, so the two
-     never risk drifting apart from re-deriving the same four-argument call
-     independently. Delegates to data.js getAnnotatorLockReason() (issue
-     singyichen/label-suite#1330): 'finalized' (official_run terminal lock) or 'under_review'
-     (V1 source-integrity lock, dry_run included), else null. */
-  function getCurrentSampleLockReason() {
-    return window.LabelSuiteAnnotationWorkspaceData.getAnnotatorLockReason(
+  /* 打開這一筆時讀到的原因，先後照規格 04-02 §作答被鎖住的兩種情況 第 3、14 條：'finalized'（已定稿，只有正式標記）、
+     'round_closed'（這一回合已經結束）、'under_review'（審核中），沒有是 null。
+     開著的時候才被鎖住的不會自己知道：按儲存、送出或切回頁籤時才重讀（第 17 條，refreshLock()）。 */
+  var openedLockReason = null;
+  function readLockReason() {
+    if (currentRole !== 'annotator') return null;
+    var reason = window.LabelSuiteAnnotationWorkspaceData.getAnnotatorLockReason(
       currentProfile.id, currentRunType, currentSampleId, currentIdentity
     );
+    /* PROTOTYPE-ONLY（sim_state=round_closed）：示範任務沒有「回合已經結束、還沒開始下一回合」的狀態。 */
+    return currentProfile.roundClosed && reason !== 'finalized' ? 'round_closed' : reason;
   }
+  function getCurrentSampleLockReason() { return openedLockReason; }
+  /* 兩種鎖有鎖定提示；回合已經結束只有操作列上方那一行。 */
   function isCurrentSampleAnnotatorLocked() {
-    return getCurrentSampleLockReason() !== null;
+    return openedLockReason === 'finalized' || openedLockReason === 'under_review';
   }
 
-  /* Unlike setPreviewControlsLocked() below, this function's two callers
+  /* 按快捷鍵或沒有寫入時的通知，色調同鎖定提示（第 2 條）；沒存的內容被清掉時多接一句（第 17 條）。 */
+  function showLockToast(lostInput) {
+    var isReview = openedLockReason === 'under_review';
+    var key = isReview ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast';
+    showToast(function () { return lostInput ? t('annotatorLockNotStored').replace('{refused}', t(key)) : t(key); }, isReview ? 'warning' : 'info');
+  }
+
+  /* 開啟之後有沒有改過這一筆。只比答案、「無法判定」與它的理由；選單開著、搜尋的字、圈選到一半的範圍都不算作答。 */
+  var openedAnswer = '';
+  var unsavedSamples = {};
+  function answerText() {
+    var payload = collectAnswerPayload();
+    return JSON.stringify(state.selectedOutputTypes.map(function (outKey) {
+      return [
+        window.LabelSuiteAnnotationWorkspaceData.convertSubmissionAnswer(outKey, payload),
+        !!payload.previewBypass[outKey],
+        payload.bypassReasons[outKey] || '',
+      ];
+    }));
+  }
+  function hasUnsavedAnswer() {
+    return unsavedSamples[unitKey(currentSampleId)] === true || answerText() !== openedAnswer;
+  }
+  function forgetUnsavedAnswer() {
+    delete unsavedSamples[unitKey(currentSampleId)];
+    openedAnswer = answerText();
+  }
+
+  /* 重讀鎖定的原因；剛剛才被鎖住時換成只能看的樣子並回傳 true，按下的動作就不再寫入（第 17 條）。 */
+  function refreshLock(isSubmit) {
+    var reason = readLockReason();
+    if (currentRole !== 'annotator' || reason === openedLockReason) return false;
+    var isEdited = hasUnsavedAnswer();
+    openedLockReason = reason;
+    if (reason === null) return false;
+    /* 回合已經結束：沒存的內容還看得到，不清掉、不跳通知（第 14 條）。 */
+    if (reason !== 'round_closed') {
+      if (!isEdited && isSubmit) {
+        clearUnsaved();
+        goToNextUnit();
+        return true;
+      }
+      delete sampleAnswers[unitKey(currentSampleId)];
+      restoreSample(currentSampleId);
+      delete unsavedSamples[unitKey(currentSampleId)];
+      clearUnsaved();
+    }
+    renderWorkspace();
+    if (reason !== 'round_closed') {
+      openedAnswer = answerText();
+      if (isEdited) showLockToast(true);
+    }
+    return true;
+  }
+
+  /* This function's two callers
      (wsSaveBtn, wsSubmitBtn) are static page-level elements this lock is the
      SOLE owner of `disabled` for -- confirmed by inspecting every other
      write site in this file: neither button has any other persistent
@@ -2029,26 +2174,10 @@
     else el.removeAttribute('aria-disabled');
   }
 
-  /* Generic, engine-agnostic per FR-101/Generalization-First: no per-output-
-     type branching, just every native control inside the engine-rendered
-     preview subtree. Same additive-only contract as setControlLocked()
-     above -- see its comment. */
-  function setPreviewControlsLocked(locked) {
-    var preview = document.getElementById('annotationPreview');
-    if (!preview) return;
-    preview.querySelectorAll('button, input, select, textarea').forEach(function (control) {
-      if (locked) {
-        control.disabled = true;
-        control.setAttribute('aria-disabled', 'true');
-      } else {
-        control.removeAttribute('aria-disabled');
-      }
-    });
-  }
-
   /* Lucide `lock` (ADR-030); static markup, no user data interpolated. */
   var LOCK_SVG = '<svg class="ws-lock-icon" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
 
+  var LOCK_NOTICE_ID = 'wsLockNotice';
   function renderAnnotatorFinalizedLock() {
     var scroll = document.getElementById('contentScroll');
     var preview = document.getElementById('annotationPreview');
@@ -2056,12 +2185,12 @@
     if (existingNotice) existingNotice.remove();
 
     var lockReason = getCurrentSampleLockReason();
-    var locked = lockReason !== null;
-    if (locked && scroll && preview) {
+    if (isCurrentSampleAnnotatorLocked() && scroll && preview) {
       var noticeKey = lockReason === 'under_review' ? 'annotatorUnderReviewNotice' : 'annotatorFinalizedNotice';
       var notice = document.createElement('div');
       notice.setAttribute('data-testid', 'ws-annotator-finalized-notice');
       notice.setAttribute('data-lock-reason', lockReason);
+      notice.id = LOCK_NOTICE_ID;
       notice.className = 'content-card ws-finalized-notice';
       notice.innerHTML = LOCK_SVG.replace(/\{size\}/g, '18')
         + '<div><div class="ws-finalized-notice-title"></div>'
@@ -2071,9 +2200,9 @@
       scroll.insertBefore(notice, preview);
     }
 
-    setControlLocked('wsSaveBtn', locked);
-    setControlLocked('wsSubmitBtn', locked);
-    setPreviewControlsLocked(locked);
+    setControlLocked('wsSaveBtn', lockReason !== null);
+    setControlLocked('wsSubmitBtn', lockReason !== null);
+    window.LabelSuiteWorkspaceReadOnly.set(preview, lockReason !== null, t('wsAnswerChosen'));
   }
 
   /* 任務設定讀到了，但沒有輸出類型，或某一種必填的清單是空的（標籤、實體類型、維度）。 */
@@ -2122,9 +2251,9 @@
      behaviour below is unchanged.
      issue singyichen/label-suite#956: this is the FULL, unfiltered unit universe -- do not narrow
      it here. isCurrentUnitAssigned() below feeds this same universe into
-     getAssignedReviewUnits()'s positional round-robin math, and a
-     pre-filtered universe would shift that math and corrupt its answer for
-     everyone. buildUnits() (below) is the one that narrows the reviewer's
+     getAssignedReviewUnits(), and how many units someone holds decides who
+     gets the next one, so a pre-filtered universe would corrupt its answer
+     for everyone. buildUnits() (below) is the one that narrows the reviewer's
      own left column/nav, via filterUnitsToAssigned(). */
   function enumerateReviewUnits() {
     var data = window.LabelSuiteAnnotationWorkspaceData;
@@ -2365,7 +2494,27 @@
      Hidden entirely for role=reviewer, who has no 儲存草稿 button and
      persists through persistReviewDraft() instead. */
   var currentSampleDirty = false;
+  /* 已經送出、還可以改的那一筆：操作列上方寫明再按一次「送出標記」就是修改（#1442）；兩顆按鈕也用這一行說明。
+     「儲存草稿」停用（§儲存草稿與提交 第 8 條）。回合已經結束時這一行寫不能再改，兩顆都停用（§作答被鎖住的兩種情況
+     第 14 條）。作答被鎖住時另有鎖定的說明，不寫這一行，兩顆按鈕用鎖定提示說明。 */
+  function renderSubmittedNote() {
+    var isClosed = getCurrentSampleLockReason() === 'round_closed';
+    var isLocked = isCurrentSampleAnnotatorLocked();
+    var shown = isClosed || (currentRole === 'annotator' && !isLocked &&
+      window.LabelSuiteAnnotationWorkspaceData.isSampleSubmitted(currentProfile.id, currentRole, currentRunType, currentSampleId, currentIdentity));
+    var note = document.getElementById('wsActionNote');
+    note.textContent = shown ? t(isClosed ? 'wsRoundClosed' : 'wsAlreadySubmitted') : '';
+    note.classList.toggle('hidden', !shown);
+    document.getElementById('wsActionBar').classList.toggle('has-note', shown);
+    if (currentRole === 'annotator') setControlLocked('wsSaveBtn', shown || isLocked);
+    ['wsSaveBtn', 'wsSubmitBtn'].forEach(function (id) {
+      if (shown || isLocked) document.getElementById(id).setAttribute('aria-describedby', shown ? note.id : LOCK_NOTICE_ID);
+      else document.getElementById(id).removeAttribute('aria-describedby');
+    });
+  }
+
   function renderAutosaveStatus() {
+    renderSubmittedNote();
     var statusEl = document.querySelector('.autosave-status');
     /* FR-095 (issue singyichen/label-suite#907): a project leader persists through
        resolveExceptionPoolItem(), never through 儲存草稿 -- leaving this row
@@ -2422,15 +2571,16 @@
   var hasUnsavedChanges = false;
   function markUnsaved(event) {
     /* 換筆與收合說明不是作答。 */
-    if (event.target.closest('.sample-nav')) return;
+    if (event.target.closest('.sample-nav') || window.LabelSuiteWorkspaceReadOnly.isOn()) return;
     hasUnsavedChanges = true;
     /* issue singyichen/label-suite#470: the visible indicator must flip to DIRTY on the same
        interaction that arms the navigation guard, not lag behind it. */
     currentSampleDirty = true;
     renderAutosaveStatus();
   }
+  /* 這一筆沒有未儲存的了；別筆還留著沒存的，離開時照樣要問。 */
   function clearUnsaved() {
-    hasUnsavedChanges = false;
+    hasUnsavedChanges = Object.keys(unsavedSamples).length > 0;
     currentSampleDirty = false;
   }
   var workColumn = document.querySelector('.col-content');
@@ -2440,16 +2590,46 @@
     workColumn.addEventListener('click', markUnsaved, true);
   }
   window.addEventListener('beforeunload', function (event) {
-    if (!hasUnsavedChanges) return;
+    if (!losesUnsavedWork()) return;
     event.preventDefault();
     event.returnValue = '';
   });
+  /* 審核卡的決策會存成草稿，只有修正內容與沒存下來的決策會不見（規格 04-02 §決策草稿 第 10 條）；
+     仲裁與「修改我的審核」照舊。 */
+  function losesUnsavedWork() {
+    if (reviewWorkDiscarded) return false;
+    if (currentRole !== 'reviewer') return hasUnsavedChanges;
+    return unsavedReviewUnits().length > 0 || (hasUnsavedChanges && reviewUnitBlockReason(currentReviewUnitStatus()) !== null);
+  }
+  var reviewWorkDiscarded = false;
+  window.LabelSuiteSharedSidebar.registerWorkspaceCloseGuard(function (proceed, beforeAsk) {
+    var units = currentRole === 'reviewer' ? unsavedReviewUnits() : [];
+    if (!units.length) return true;
+    beforeAsk();
+    openReviewCloseDialog(units, function () {
+      reviewWorkDiscarded = true; /* 已經問過了，離開時瀏覽器不再問一次 */
+      discardReviewEdits();
+      clearUnsaved();
+      proceed();
+    });
+    return false;
+  }, losesUnsavedWork);
   /* FR-012 (issue singyichen/label-suite#1075 G2c-1): report this flag into the workspace tab
      bar so a background tab's last-known unsaved state survives after this
      page itself is gone (see sidebar.js's registerWorkspaceUnsavedPredicate). */
   window.LabelSuiteSharedSidebar.registerWorkspaceUnsavedPredicate(function () {
-    return hasUnsavedChanges;
+    return currentRole === 'reviewer' ? losesUnsavedWork() || hasUnsentDecisions() : hasUnsavedChanges;
   });
+  /* 存好的決策草稿關了不會不見，但還沒送出，所以頁籤仍然不會被自動淘汰（規格 04-02 §決策草稿 第 10 條）。
+     看存著的草稿，不看有沒有點過畫面。 */
+  function hasUnsentDecisions() {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    return buildUnits().some(function (unit) {
+      var identity = unitIdentity(unit);
+      return !data.getSubmission(currentProfile.id, 'reviewer', currentRunType, unit.recordId, identity) &&
+        Object.keys(data.getReviewRowDecisionDraft(currentProfile.id, currentRunType, unit.recordId, identity) || {}).length > 0;
+    });
+  }
 
   /* Right-column 歷程 tab (FR-016 / AC-3.8): renders the merged
      annotator+reviewer event chain for the current sample. */
@@ -2649,7 +2829,7 @@
       var outLabel = (outReg && outReg[state.lang]) || outKey;
       var decisionLabel = t(REVIEW_DECISION_LABEL_KEYS[decision]);
       var colon = state.lang === 'zh' ? '：' : ': ';
-      return outLabel + ' · ' + actorId + colon + decisionLabel;
+      return outLabel + ' · ' + annotatorLabel(actorId, currentSampleId) + colon + decisionLabel;
     }).join('\n');
     return summary.trim();
   }
@@ -2728,7 +2908,7 @@
          trail read 標記員 / 審核員 with no way to tell two reviewers apart.
          Events written before v3.8.0 carry no actorId, so the role stands alone. */
       var roleLabel = t(historyRoleKey(event));
-      actor.textContent = event.actorId ? roleLabel + ' · ' + event.actorId : roleLabel;
+      actor.textContent = event.actorId ? roleLabel + ' · ' + annotatorLabel(event.actorId, currentSampleId) : roleLabel;
       var meta = document.createElement('div');
       meta.className = 'history-meta';
       var time = document.createElement('span');
@@ -2832,7 +3012,10 @@
   function bindLeadTimerSignals() {
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') pauseLeadTimer();
-      else resumeLeadTimer();
+      else {
+        resumeLeadTimer();
+        refreshLock(false);
+      }
     });
     window.addEventListener('blur', pauseLeadTimer);
     window.addEventListener('focus', resumeLeadTimer);
@@ -2852,8 +3035,19 @@
     var record = findRecordById(sampleId) || currentProfile.datasetRecords[0];
     if (!record) return;
     var recordIdx = currentProfile.datasetRecords.indexOf(record);
+    captureReviewEdit();
+    if (currentRole === 'annotator' && currentSampleId && openedAnswer && !isCurrentSampleAnnotatorLocked() && hasUnsavedAnswer()) {
+      unsavedSamples[unitKey(currentSampleId)] = true;
+    }
     snapshotCurrentSample();
     currentSampleId = window.LabelSuiteAnnotationWorkspaceData.getRecordId(record, recordIdx);
+    /* 鎖住的那一筆只看得到先前送出的；離開之後才被鎖住的，沒存的內容清掉（第 17 條）。 */
+    openedLockReason = readLockReason();
+    var lostInput = isCurrentSampleAnnotatorLocked() && unsavedSamples[unitKey(currentSampleId)] === true;
+    if (isCurrentSampleAnnotatorLocked()) {
+      delete sampleAnswers[unitKey(currentSampleId)];
+      delete unsavedSamples[unitKey(currentSampleId)];
+    }
     /* FR-088: the timer is per sample -- moving to the next sample starts a
        fresh measurement rather than carrying the previous one forward. */
     startLeadTimer();
@@ -2877,7 +3071,15 @@
     if (annotatorId && currentRole !== 'annotator') currentIdentity.annotatorId = annotatorId;
     reviewRowSeeded = {};
     reviewRowOriginalTokens = {};
+    reviewRowOriginalAnswers = {};
     reviewSubmittedEditMode = false;
+    /* 換回留著修正內容的單位：修正區照離開時的樣子，不再從標記員的答案重新帶入（§決策草稿 第 9 條）。 */
+    var kept = currentRole === 'reviewer' && reviewEdits[unitKey(currentSampleId)];
+    if (kept) {
+      state.selectedOutputTypes.forEach(function (outKey) { reviewRowSeeded[outKey] = true; });
+      Object.assign(reviewRowOriginalTokens, kept.originalTokens);
+      Object.assign(reviewRowOriginalAnswers, kept.originalAnswers);
+    }
     state.datasetRawFirstRow = buildAnnotatorRecord(record, currentProfile);
     /* The engine only rebuilds columnOutputTypeMap inside its own
        renderSchemaFields() (a task-new Step 2 path this host never runs);
@@ -2889,6 +3091,11 @@
     restoreSample(currentSampleId);
     syncUrlToUnit();
     renderWorkspace();
+    if (currentRole === 'annotator') openedAnswer = answerText();
+    if (lostInput) {
+      hasUnsavedChanges = Object.keys(unsavedSamples).length > 0;
+      showLockToast(true);
+    }
     /* 新的一筆從頭看；左欄捲到看得見目前那一列。 */
     document.getElementById('contentScroll').scrollTop = 0;
     var activeRow = document.querySelector('.sample-item.active');
@@ -2949,6 +3156,11 @@
      `role="group"` + `aria-label` names the partition, so the grouping is exposed to AT rather than being purely
      visual (the annotation-list counterpart, FR-067, only had table rows to
      work with and had to settle for a border + de-emphasis). */
+  /* 英文一位是 `1 annotator`。 */
+  function annotatorCount(n) {
+    return state.lang === 'en' && n === 1 ? '1 annotator' : t('wsSampleGroupCount').replace('{n}', String(n));
+  }
+
   function buildSampleGroup(record, recordId, unitCount) {
     var group = document.createElement('div');
     group.className = 'sample-group';
@@ -2957,7 +3169,7 @@
     group.setAttribute('data-sample-id', recordId);
     group.setAttribute(
       'aria-label',
-      t('wsSampleGroupAria').replace('{sample}', recordId).replace('{n}', String(unitCount))
+      t('wsSampleGroupAria').replace('{sample}', recordId).replace('{n} annotators', annotatorCount(unitCount)).replace('{n}', String(unitCount))
     );
 
     var header = document.createElement('div');
@@ -2975,7 +3187,7 @@
     var countEl = document.createElement('span');
     countEl.className = 'sample-group-count';
     countEl.setAttribute('data-testid', 'ws-sample-group-count');
-    countEl.textContent = t('wsSampleGroupCount').replace('{n}', String(unitCount));
+    countEl.textContent = annotatorCount(unitCount);
     title.appendChild(idEl);
     title.appendChild(countEl);
     header.appendChild(title);
@@ -3326,9 +3538,16 @@
         var unitAnnotator = document.createElement('span');
         unitAnnotator.className = 'sample-unit-annotator';
         unitAnnotator.setAttribute('data-testid', 'ws-sample-annotator');
-        unitAnnotator.setAttribute('title', unit.annotatorId);
-        unitAnnotator.textContent = unit.annotatorId;
+        var person = personParts(unit.annotatorId, recordId);
+        unitAnnotator.setAttribute('title', annotatorLabel(unit.annotatorId, recordId));
+        unitAnnotator.textContent = person.name;
         unitLine.appendChild(unitAnnotator);
+        if (person.code) {
+          var code = document.createElement('span');
+          code.className = 'sample-unit-code';
+          code.textContent = person.code;
+          unitLine.appendChild(code);
+        }
         meta.appendChild(unitLine);
       }
       var statusLabel = document.createElement('span');
@@ -3354,7 +3573,7 @@
           'aria-label',
           t('wsSampleUnitAria')
             .replace('{sample}', recordId)
-            .replace('{annotator}', unit.annotatorId)
+            .replace('{annotator}', annotatorLabel(unit.annotatorId, recordId))
             .replace('{state}', [statusLabel].concat(Array.from(item.querySelectorAll('.sample-own-pending')))
               .map(function (part) { return part.textContent; }).join(state.lang === 'en' ? ', ' : '，'))
         );
@@ -3369,7 +3588,10 @@
         openGroupEl = buildSampleGroup(record, recordId, unitsPerSample[recordId]);
         listEl.appendChild(openGroupEl);
       }
-      if (isActive) openGroupEl.classList.add('has-active');
+      if (isActive) {
+        openGroupEl.classList.add('has-active');
+        openGroupEl.setAttribute('aria-current', 'true');
+      }
       appendSampleRow(openGroupEl, item);
     });
   }
@@ -3539,7 +3761,7 @@
     /* issue singyichen/label-suite#1247: a click that reaches this handler while the lock owns the
        button (aria-disabled) stays silent; only the shortcut explains it. */
     if (isButtonLockDisabled('wsSaveBtn')) return;
-    if (hasNewerStoredVersion()) return;
+    if (refreshLock(false) || hasNewerStoredVersion()) return;
     var saved = window.LabelSuiteAnnotationWorkspaceData.markSampleSaved(
       currentProfile.id,
       currentRole,
@@ -3549,10 +3771,8 @@
       buildHistorySummary(),
       currentIdentity
     );
-    if (saved === false) {
-      showToast(t(getCurrentSampleLockReason() === 'under_review' ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast'), 'warning');
-      return;
-    }
+    if (saved === false) return;
+    forgetUnsavedAnswer();
     loadedVersion = storedVersion();
     clearUnsaved();
     renderAutosaveStatus();
@@ -3586,7 +3806,7 @@
     /* issue singyichen/label-suite#1247: a click that reaches this handler while the lock owns the
        button (aria-disabled) stays silent; only the shortcut explains it. */
     if (isButtonLockDisabled('wsSubmitBtn')) return;
-    if (hasNewerStoredVersion()) return;
+    if (refreshLock(true) || hasNewerStoredVersion()) return;
     /* 標記員自己補不了的問題（任務設定不完整、項目對缺一邊）：原因已經寫在作業區，帶他過去。 */
     var blocker = document.querySelector('[data-testid="ws-task-incomplete"], [data-testid="ws-pair-missing"]');
     if (blocker) {
@@ -3642,14 +3862,23 @@
     });
     state.selectedOutputTypes.forEach(function (outKey) {
       if (!state.previewBypass[outKey]) return;
+      var isMissing = missingBypassReasonKeys.indexOf(outKey) >= 0;
       var errorEl = document.querySelector('[data-testid="ws-bypass-reason-error-' + outKey + '"]');
-      if (errorEl) errorEl.classList.toggle('hidden', missingBypassReasonKeys.indexOf(outKey) < 0);
+      if (errorEl) errorEl.classList.toggle('hidden', !isMissing);
+      var reasonEl = document.getElementById('wsBypassReason-' + outKey);
+      if (reasonEl && isMissing) reasonEl.setAttribute('aria-invalid', 'true');
     });
     if (missingBypassReasonKeys.length) {
       var missingBypassReasonLabels = missingBypassReasonKeys.map(function (outKey) {
         var outReg = window.OUTPUT_TYPE_REGISTRY && window.OUTPUT_TYPE_REGISTRY[outKey];
         return (outReg && outReg[state.lang]) || outKey;
       });
+      /* 和沒作答的區塊一樣，焦點到第一個缺理由的欄位並捲到看得見。 */
+      var firstReason = document.getElementById('wsBypassReason-' + missingBypassReasonKeys[0]);
+      if (firstReason) {
+        firstReason.focus({ preventScroll: true });
+        firstReason.scrollIntoView({ block: 'center' });
+      }
       showToast(t('toastBypassReasonRequired').replace('{list}', missingBypassReasonLabels.join('、')), 'warning');
       state.submitBusy = false;
       if (submitBtnEl) submitBtnEl.disabled = false;
@@ -3657,11 +3886,11 @@
     }
     var submitted = window.LabelSuiteAnnotationWorkspaceData.markSampleSubmitted(currentProfile.id, currentRole, currentRunType, currentSampleId, collectAnswerPayload(), buildHistorySummary(), currentIdentity);
     if (submitted === false) {
-      showToast(t(getCurrentSampleLockReason() === 'under_review' ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast'), 'warning');
       state.submitBusy = false;
       if (submitBtnEl) submitBtnEl.disabled = false;
       return;
     }
+    forgetUnsavedAnswer();
     clearUnsaved();
     /* task-detail.html's dry-run status sync (waiting_iaa_confirmation once
        every sample is submitted) reads this key -- see
@@ -3691,6 +3920,10 @@
        buildListReturnUrl() is the single writer FR-081's breadcrumb already
        goes through, so the all-done return lands on the same filtered list
        page the annotator came from rather than an unfiltered page 1. */
+    goToNextUnit();
+  }
+
+  function goToNextUnit() {
     var nextUnit = findNextPendingUnit(buildUnits());
     if (nextUnit) {
       selectSample(nextUnit.recordId);
@@ -3724,6 +3957,8 @@
      bypassReasons field at all, so appendCorrectionControl() below can tell
      "no reason recorded" apart from "recorded as empty". */
   var reviewRowOriginalBypassReason = {};
+  /* 同一份原答案的資料，寫成帶類型與位置的文字用；和 reviewRowOriginalTokens 一樣，換單位才清掉。 */
+  var reviewRowOriginalAnswers = {};
   /* Every decision pair currently on screen, so the A/R shortcuts below can
      redraw them all after deciding the unit in one go. Rebuilt alongside
      reviewRowDecisions on each renderReviewerWorkspace(). */
@@ -4167,21 +4402,121 @@
     return REVIEW_REASON_OFFERED_DECISIONS.indexOf(decision) >= 0;
   }
 
+  /* 還沒存下來的審核內容，一個單位一份，只在這個頁籤的記憶體（§決策草稿 第 9、10、12、13 條）：
+     reviewEdits 是改過的修正內容或沒存下來的決策，reviewDraftProblems 是決策草稿為什麼沒存下來
+     （`not_saved` 沒有存進去、`newer` 另一個視窗存過較新的）。鍵同 unitKey()。 */
+  var reviewEdits = {};
+  var reviewDraftProblems = {};
+  /* 「標記員改過答案」只說一次，切換語言重畫時不再說。 */
+  var reviewOutdatedTold = {};
+
+  function captureReviewEdit() {
+    if (currentRole !== 'reviewer' || !currentSampleId || reviewSubmittedEditMode || !isReviewCardInteractive()) return;
+    var key = unitKey(currentSampleId);
+    /* 已經送出過的就不算；示範的標記員列沒有真的送出紀錄，送出審核之後畫面仍是可互動的卡。 */
+    if (getReviewerOwnSubmission()) return;
+    if (!reviewDraftProblems[key] && !state.selectedOutputTypes.some(isRowCorrected)) {
+      delete reviewEdits[key];
+      return;
+    }
+    snapshotCurrentSample();
+    reviewEdits[key] = {
+      identity: Object.assign({}, currentIdentity),
+      sampleId: currentSampleId,
+      draft: buildReviewDraft(),
+      decisions: Object.assign({}, reviewRowDecisions),
+      reasons: Object.assign({}, reviewRowReasons),
+      decisionAnswers: Object.assign({}, reviewDecisionAnswers),
+      originalTokens: Object.assign({}, reviewRowOriginalTokens),
+      originalAnswers: Object.assign({}, reviewRowOriginalAnswers),
+    };
+  }
+
+  function discardReviewEdits() {
+    reviewEdits = {};
+    reviewDraftProblems = {};
+  }
+
+  /* 照左欄的順序。 */
+  function unsavedReviewUnits() {
+    captureReviewEdit();
+    return buildUnits().filter(function (unit) { return reviewEdits[unitKey(unit.recordId, unit.annotatorId)]; });
+  }
+
+  function openReviewCloseDialog(units, onDiscard) {
+    var modal = document.getElementById('wsReviewCloseModal');
+    var cancelBtn = document.getElementById('wsReviewCloseCancel');
+    var discardBtn = document.getElementById('wsReviewCloseDiscard');
+    var names = units.slice(0, 5).map(function (unit) {
+      return unit.recordId + ' · ' + annotatorLabel(unit.annotatorId, unit.recordId);
+    }).join(state.lang === 'en' ? ', ' : '、') + (units.length > 5 ? t('reviewCloseMore') : '');
+    setText('wsReviewCloseTitle', t('reviewCloseTitle'));
+    setText('wsReviewCloseDesc', t('reviewCloseDesc').replace('{n}', String(units.length)).replace('{list}', function () { return names; }));
+    cancelBtn.textContent = t('reviewCloseCancel');
+    discardBtn.textContent = t('reviewCloseDiscard');
+    function close() {
+      modal.classList.remove('show');
+      window.LabelSuiteModalFocus.close(modal);
+    }
+    cancelBtn.onclick = close;
+    discardBtn.onclick = function () { close(); onDiscard(); };
+    modal.classList.add('show');
+    window.LabelSuiteModalFocus.open(modal, { trigger: document.activeElement, onClose: close });
+  }
+
+  /* 操作列上方的那一行；一個單位一句，換單位就看那個單位的。 */
+  function renderReviewDraftNote() {
+    var note = document.getElementById('wsReviewDraftNote');
+    var problem = currentRole === 'reviewer' && isReviewCardInteractive() && reviewDraftProblems[unitKey(currentSampleId)];
+    var text = problem ? t(problem === 'newer' ? 'reviewDraftNewer' : 'reviewDraftNotSaved') : '';
+    if (note.textContent !== text) note.textContent = text;
+  }
+
+  /* 網路恢復：把沒有存進去的都再存一次。別的視窗較新的不再試。 */
+  window.addEventListener('online', function () {
+    if (!currentProfile || currentProfile.draftProblem !== 'not_saved') return;
+    currentProfile.draftProblem = null;
+    captureReviewEdit();
+    Object.keys(reviewDraftProblems).forEach(function (key) {
+      if (reviewDraftProblems[key] !== 'not_saved') return;
+      delete reviewDraftProblems[key];
+      var edit = reviewEdits[key];
+      window.LabelSuiteAnnotationWorkspaceData.saveReviewRowDecisionDraft(
+        currentProfile.id, currentRunType, edit.sampleId, edit.draft, edit.identity);
+    });
+    captureReviewEdit();
+    renderReviewDraftNote();
+  });
+
   function persistReviewDraft() {
+    var key = unitKey(currentSampleId);
+    /* 沒有存下來的情況由示範資料給（sim_state=draft_not_saved、draft_newer）。 */
+    var problem = reviewDraftProblems[key] === 'newer' ? 'newer' : currentProfile.draftProblem;
+    if (problem) {
+      reviewDraftProblems[key] = problem;
+    } else {
+      window.LabelSuiteAnnotationWorkspaceData.saveReviewRowDecisionDraft(
+        currentProfile.id, currentRunType, currentSampleId, buildReviewDraft(), currentIdentity
+      );
+    }
+    captureReviewEdit();
+    renderReviewDraftNote();
+  }
+
+  function buildReviewDraft() {
     var annotatorId = currentAnnotatorId();
     var decisions = {};
     state.selectedOutputTypes.forEach(function (outKey) {
       var key = decisionKey(outKey, annotatorId);
       var decision = reviewRowDecisions[key];
       if (!decision) return;
-      decisions[outKey] = { decision: decision, corrected: isRowCorrected(outKey) };
+      /* `answer` 是這個決策看的那一份標記員答案；之後他改過，就不還原（§決策草稿 第 8 條）。 */
+      decisions[outKey] = { decision: decision, corrected: isRowCorrected(outKey), answer: reviewRowOriginalTokens[outKey] };
       /* issue singyichen/label-suite#552 (FR-016A, issue singyichen/label-suite#596 D2): the modify/bypass reason is part
          of the decision it explains, so it rides the same draft entry. */
       if (reviewDecisionOffersReason(decision) && reviewRowReasons[key]) decisions[outKey].reason = reviewRowReasons[key];
     });
-    window.LabelSuiteAnnotationWorkspaceData.saveReviewRowDecisionDraft(
-      currentProfile.id, currentRunType, currentSampleId, decisions, currentIdentity
-    );
+    return decisions;
   }
 
   /* issue singyichen/label-suite#596 (FR-014B/FR-092, design.md D2): three-way toggle -- clicking
@@ -4335,7 +4670,7 @@
       /* issue singyichen/label-suite#1247: direct clicks on a greyed-out button stay silent, so the
          shortcut is the one path that explains the lock. */
       if (btn && btn.disabled && (id === 'wsSaveBtn' || id === 'wsSubmitBtn') && isCurrentSampleAnnotatorLocked()) {
-        showToast(t(getCurrentSampleLockReason() === 'under_review' ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast'), 'warning');
+        showLockToast(false);
         return;
       }
       if (btn && !btn.disabled && !btn.classList.contains('hidden')) btn.click();
@@ -4443,48 +4778,103 @@
     return row;
   }
 
+  /* 標記員原答案寫成文字：範圍帶類型與位置，關係一筆一行。無法判定時寫那個標籤與他的理由。 */
+  function originalAnswerParts(outKey) {
+    var answer = reviewRowOriginalAnswers[outKey];
+    var en = state.lang === 'en';
+    var joiner = en ? ', ' : '、';
+    if (answer == null || answer === '') return [];
+    if (typeof answer !== 'object') return [String(answer)];
+    if (!Array.isArray(answer)) {
+      var dims = Object.keys(answer).map(function (name) { return name + ' ' + answer[name]; });
+      return dims.length ? [dims.join(joiner)] : [];
+    }
+    if (!answer.length) return [];
+    if (typeof answer[0] === 'string') return [answer.join(joiner)];
+    return answer.map(function (item) {
+      if (item.subj != null) {
+        var type = item.relType && item.relType !== item.rel ? (en ? ' (' + item.relType + ')' : '（' + item.relType + '）') : '';
+        return tripleText(item, ' → ') + type;
+      }
+      return (item.type || item.label) + (en ? ' “' + item.text + '” ' : '「' + item.text + '」') + placeText(item).replace(',', ', ');
+    });
+  }
+
+  function buildOriginalAnswer(outKey, named) {
+    var origin = document.createElement('div');
+    origin.className = 'rv-answer-origin';
+    origin.setAttribute('data-testid', 'ws-review-original-answer');
+    origin.setAttribute('data-outkey', outKey);
+    origin.setAttribute('data-answer', reviewRowOriginals[outKey] || '');
+    var labelText = (named ? outputLabel(outKey) + '\u3000' : '') + t('reviewOriginalAnswerLabel');
+    var label = document.createElement('span');
+    label.textContent = labelText;
+    origin.appendChild(label);
+
+    var parts = originalAnswerParts(outKey);
+    var isBypass = !parts.length && !!reviewRowOriginalBypass[outKey];
+    var outReg = window.OUTPUT_TYPE_REGISTRY && window.OUTPUT_TYPE_REGISTRY[outKey];
+    if (parts.length && outReg && outReg.rendersInputPreview) {
+      var box = document.createElement('div');
+      box.className = 'rv-answer-list';
+      parts.forEach(function (part, i) {
+        var item = document.createElement('span');
+        var line = reviewRowOriginalAnswers[outKey][i] && reviewRowOriginalAnswers[outKey][i].subj != null;
+        item.className = 'rv-answer-item' + (line ? ' rv-answer-item--line' : '');
+        item.textContent = part;
+        box.appendChild(item);
+        box.appendChild(document.createTextNode(' '));
+      });
+      origin.appendChild(box);
+      /* 捲得動才是停留點，用鍵盤也捲得到。 */
+      window.requestAnimationFrame(function () {
+        if (box.scrollHeight <= box.clientHeight) return;
+        box.tabIndex = 0;
+        box.setAttribute('role', 'region');
+        box.setAttribute('aria-label', labelText);
+      });
+    } else {
+      origin.appendChild(document.createTextNode(parts[0] || t(isBypass ? 'reviewOriginalAnswerBypass' : 'reviewNoAnswer')));
+    }
+
+    /* 理由是另外一行；沒有理由就什麼都不寫，不留空的（§審核卡 第 10、11 條）。 */
+    var bypassReason = isBypass ? reviewRowOriginalBypassReason[outKey] : '';
+    if (bypassReason) {
+      var reasonEl = document.createElement('div');
+      reasonEl.className = 'rv-answer-origin-reason';
+      reasonEl.setAttribute('data-testid', 'ws-review-bypass-reason');
+      reasonEl.setAttribute('data-outkey', outKey);
+      reasonEl.textContent = bypassReason;
+      origin.appendChild(reasonEl);
+    }
+    return origin;
+  }
+
+  /* 看得到但不能審的單位：說明下面是題目，再來是標記員的原答案，沒有修正區與決策
+     （§兩種情況下整張審核卡換成別的東西 第 7、8 條）。 */
+  function buildReadonlyAnswers(submission) {
+    var card = document.createElement('div');
+    card.className = 'content-card rv-readonly-answers';
+    card.setAttribute('data-testid', 'ws-review-readonly-answers');
+    state.selectedOutputTypes.forEach(function (outKey) { seedReviewRow(outKey, submission); });
+    state.selectedOutputTypes.forEach(function (outKey) {
+      card.appendChild(buildOriginalAnswer(outKey, state.selectedOutputTypes.length > 1));
+    });
+    return card;
+  }
+
   /* testidSuffix defaults to outKey; the merged span card passes 'span'
      because its single panel stands in for both of its output types. */
   function appendCorrectionControl(row, outKey, testidSuffix, originKeys) {
+    /* 合成一張時有兩段原答案，前面各寫出是哪一種（§審核卡 第 9 條）。 */
+    (originKeys || [outKey]).forEach(function (originKey) { row.appendChild(buildOriginalAnswer(originKey, !!originKeys)); });
+
     /* issue singyichen/label-suite#453 (AC-3.42): the correction control is display AND editor in
        one, so the moment a reviewer edits it the annotator's original
        answer is nowhere on screen and "what am I approving?" has no answer.
        Name the original next to the editor, and name the editor as the
        reviewer's corrected answer. originKeys covers the FR-014N merged
        span card, where one panel stands in for two output types. */
-    (originKeys || [outKey]).forEach(function (originKey) {
-      var origin = document.createElement('div');
-      origin.className = 'rv-answer-origin';
-      origin.setAttribute('data-testid', 'ws-review-original-answer');
-      origin.setAttribute('data-outkey', originKey);
-      var originalAnswer = reviewRowOriginals[originKey] || '';
-      origin.setAttribute('data-answer', originalAnswer);
-      /* issue singyichen/label-suite#809: an empty originalAnswer is ambiguous by itself -- it
-         means either "annotator explicitly bypassed this output" or
-         "annotator left it empty." reviewRowOriginalBypass disambiguates
-         for display only; data-answer above stays the untouched raw value
-         isRowCorrected() and issue-453's spec depend on. */
-      var originalIsBypass = !originalAnswer && !!reviewRowOriginalBypass[originKey];
-      origin.textContent =
-        t('reviewOriginalAnswerLabel') +
-        (originalAnswer || (originalIsBypass ? t('reviewOriginalAnswerBypass') : t('reviewNoAnswer')));
-      row.appendChild(origin);
-      /* issue singyichen/label-suite#1082 (AC-3.66): a NEW sibling, never appended text on
-         `origin` itself -- issue singyichen/label-suite#809's exact-text contract on
-         ws-review-original-answer's own textContent must stay untouched.
-         Absent entirely (not a rendered-but-empty element) when there is no
-         reason on file, so "no reason" can never read as "empty string". */
-      var bypassReason = originalIsBypass ? reviewRowOriginalBypassReason[originKey] : '';
-      if (bypassReason) {
-        var reasonEl = document.createElement('div');
-        reasonEl.className = 'rv-answer-origin-reason';
-        reasonEl.setAttribute('data-testid', 'ws-review-bypass-reason');
-        reasonEl.setAttribute('data-outkey', originKey);
-        reasonEl.textContent = bypassReason;
-        row.appendChild(reasonEl);
-      }
-    });
-
     var correctionTitle = document.createElement('div');
     correctionTitle.className = 'rv-correction-title';
     correctionTitle.setAttribute('data-testid', 'ws-review-corrected-answer-title');
@@ -4539,11 +4929,22 @@
 
     var trigger = document.createElement('button');
     trigger.type = 'button';
-    trigger.className = 'field-help-tooltip';
-    trigger.textContent = '?';
+    trigger.className = 'rv-flow-trigger';
+    trigger.textContent = t('reviewNoteTriggerLabel');
     trigger.setAttribute('data-testid', 'ws-review-note-trigger');
-    trigger.setAttribute('aria-label', t('reviewNoteTriggerLabel'));
     trigger.setAttribute('aria-describedby', 'wsReviewNoteBubble');
+    /* 滑過、聚焦、點一下都會出現（有些瀏覽器點按鈕不給焦點），Esc 收起。 */
+    function show(open) { wrap.classList.toggle('is-open', open); }
+    trigger.addEventListener('mouseenter', function () { show(true); });
+    trigger.addEventListener('mouseleave', function () { show(document.activeElement === trigger); });
+    trigger.addEventListener('focus', function () { show(true); });
+    trigger.addEventListener('blur', function () { show(false); });
+    trigger.addEventListener('click', function () { trigger.focus(); show(true); });
+    trigger.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !wrap.classList.contains('is-open')) return;
+      e.stopPropagation();
+      show(false);
+    });
 
     var bubble = document.createElement('p');
     bubble.className = 'tooltip-bubble';
@@ -4593,6 +4994,7 @@
     if (submission) {
       reviewRowOriginals[outKey] = describeOutputAnswer(outKey, submission);
       reviewRowOriginalTokens[outKey] = answerToken(outKey, submission);
+      reviewRowOriginalAnswers[outKey] = convertSubmissionAnswer(outKey, submission);
       reviewRowOriginalBypass[outKey] = !!(submission.previewBypass && submission.previewBypass[outKey]);
       reviewRowOriginalBypassReason[outKey] = (submission.bypassReasons && submission.bypassReasons[outKey]) || '';
       if (!reviewRowSeeded[outKey]) {
@@ -4614,6 +5016,7 @@
       reviewRowSeeded[outKey] = true;
       /* 示範答案沒有位置，放進修正區時才找出位置，所以拿放好的那一份當原答案。 */
       reviewRowOriginalTokens[outKey] = currentAnswerToken(outKey);
+      reviewRowOriginalAnswers[outKey] = reviewRowOriginalBypass[outKey] ? null : deepClone(convertSubmissionAnswer(outKey, state));
     }
   }
 
@@ -4655,9 +5058,24 @@
     input.setAttribute('data-testid', 'ws-review-reason');
     input.setAttribute('data-outkey', outKey);
     input.setAttribute('placeholder', t('reviewReasonPlaceholder'));
+    input.maxLength = 500;
+    /* 欄位下方：試標時標記員之後看得到（Q91），正式標記沒有這一行；到上限時說一句（第 8、9 條）。 */
+    var visible = document.createElement('p');
+    visible.className = 'rv-review-reason-hint';
+    visible.id = inputId + '-visible';
+    visible.setAttribute('data-testid', 'ws-review-reason-visible');
+    if (currentRunType === 'dry_run') visible.textContent = t('reviewReasonVisible');
+    var limit = document.createElement('p');
+    limit.className = 'rv-review-reason-hint';
+    limit.id = inputId + '-limit';
+    limit.setAttribute('role', 'status');
+    limit.setAttribute('data-testid', 'ws-review-reason-limit');
+    input.setAttribute('aria-describedby', visible.id + ' ' + limit.id);
+    function syncLimit() { limit.textContent = input.value.length >= input.maxLength ? t('reviewReasonLimit') : ''; }
     input.addEventListener('input', function () {
       if (leaveEditingWhenVoted()) return;
       reviewRowReasons[key] = input.value;
+      syncLimit();
       persistReviewDraft();
     });
 
@@ -4669,11 +5087,10 @@
       wrap.classList.toggle('hidden', !offersReason);
       if (offersReason && input.parentNode !== wrap) {
         input.value = reviewRowReasons[key] || '';
-        wrap.appendChild(label);
-        wrap.appendChild(input);
+        wrap.append(label, input, visible, limit);
+        syncLimit();
       } else if (!offersReason && input.parentNode === wrap) {
-        wrap.removeChild(label);
-        wrap.removeChild(input);
+        wrap.replaceChildren();
       }
     }
     refresh();
@@ -4858,11 +5275,13 @@
      universe from enumerateReviewUnits() -- NOT buildUnits(), which (since
      issue singyichen/label-suite#956) already narrows to the reviewer's own units -- and checks
      membership for just this one unit; no second assignment derivation.
-     Using buildUnits()'s filtered output here would shift the round-robin
-     assignment math and corrupt this answer. By the time this runs, the
+     Using buildUnits()'s filtered output here would leave out what the
+     others hold and corrupt this answer. By the time this runs, the
      ARBITRATION branch above has already caught any disputed unit this
      reviewer may arbitrate, so no separate carve-out is needed here. */
   function isCurrentUnitAssigned() {
+    /* PROTOTYPE-ONLY（sim_state=rejoined）：被移出名冊又重新加入，以前的單位都不再歸他。 */
+    if (currentProfile.rejoinedReviewer) return false;
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var units = enumerateReviewUnits().map(function (unit) {
       return { sample_id: unit.recordId, annotator_id: unit.annotatorId };
@@ -4888,7 +5307,9 @@
       queued = true;
       setTimeout(function () {
         queued = false;
-        if (!leaveEditingWhenVoted()) syncDecisionsWithCorrections();
+        if (leaveEditingWhenVoted()) return;
+        syncDecisionsWithCorrections();
+        captureReviewEdit();
       }, 0);
     }
     ['input', 'change', 'click'].forEach(function (eventName) {
@@ -4921,7 +5342,7 @@
     var label = document.createElement('div');
     label.className = 'rv-section-label';
     label.setAttribute('data-testid', 'ws-review-section-label');
-    label.textContent = outKey;
+    label.textContent = outputLabel(outKey);
     return label;
   }
 
@@ -4934,6 +5355,7 @@
       group.className = 'rv-merged-decision';
       group.appendChild(buildSectionLabel(outKey));
       group.appendChild(buildRowDecisionButtons(outKey, currentAnnotatorId(), null).el);
+      group.appendChild(buildReviewReasonField(outKey, currentAnnotatorId()));
       return group;
     });
     var row = buildReviewRowShell(null);
@@ -4947,9 +5369,6 @@
     decisionRow.className = 'rv-decision-row';
     decisionEls.forEach(function (el) { decisionRow.appendChild(el); });
     row.appendChild(decisionRow);
-    outKeys.forEach(function (outKey) {
-      row.appendChild(buildReviewReasonField(outKey, currentAnnotatorId()));
-    });
     return row;
   }
 
@@ -5429,7 +5848,7 @@
       detail.id = 'wsTraceDetail' + i;
       detail.setAttribute('role', 'tooltip');
       detail.textContent = steps.map(function (step) {
-        return t(step.role) + ' · ' + step.actor + (step.at ? ' · ' + formatHistoryTime(step.at) : '');
+        return t(step.role) + ' · ' + annotatorLabel(step.actor, currentSampleId) + (step.at ? ' · ' + formatHistoryTime(step.at) : '');
       }).join('\n');
       row.appendChild(detail);
       rows.appendChild(row);
@@ -6193,7 +6612,7 @@
      by that name); `mySubmission` is this reviewer's own -- getSubmission()
      cannot return SUBMITTED_DISPUTED without one (reviewUnitBlockReason()
      above already required it non-empty). */
-  function renderReviewSubmittedCard(preview, submission, mySubmission) {
+  function renderReviewSubmittedCard(preview, submission, mySubmission, readOnly) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
 
     var card = document.createElement('div');
@@ -6219,17 +6638,25 @@
     ));
     card.appendChild(buildReviewSubmittedDecisionSection(mySubmission));
 
-    if (hasArbitrationVote()) {
+    if (!readOnly && hasArbitrationVote()) {
       var frozen = document.createElement('p');
       frozen.className = 'rv-review-frozen';
       frozen.setAttribute('data-testid', 'ws-review-frozen-by-vote');
       frozen.textContent = t('reviewFrozenByVote');
       card.appendChild(frozen);
-    } else {
+    } else if (!readOnly) {
       card.appendChild(buildReviewEditMyDecisionBtn());
     }
 
     preview.appendChild(card);
+  }
+
+  /* 不在名冊上或單位不歸他的審核員：以前審過而且還在爭議中，看得到自己送出的那一份，沒有按鈕
+     （04-02-S332，#1229、#1491）；其他人只看得到標記員的答案。 */
+  function appendReadonlyReview(preview, submission, unitStatus) {
+    var mySubmission = getReviewerOwnSubmission();
+    if (unitStatus === 'disputed' && mySubmission) renderReviewSubmittedCard(preview, submission, mySubmission, true);
+    else preview.appendChild(buildReadonlyAnswers(submission));
   }
 
   /* Read-only review-gate callout (issue singyichen/label-suite#988): OFF_ROSTER, NOT_ASSIGNED and
@@ -6326,7 +6753,20 @@
      reach 已定稿 without ever having been rendered as 爭議中. Marking the
      lane keeps the branch legible; claiming a timestamped visit would be a
      claim the data cannot support. */
+  /* 審核員先送過「修正」或「無法裁決」，還沒有仲裁票時改判為全部通過而定稿的單位（規格 04-02 §審核狀態軌 第 2 條）。
+     最後的答案和標記員相同，所以車道是 'same'，要從歷程才看得出它經過爭議（#1229、#1491）。 */
+  function wasRevisedToApprove(unitStatus, lane) {
+    return unitStatus === 'finalized' && lane === 'same' &&
+      window.LabelSuiteAnnotationWorkspaceData.getSampleHistory(
+        currentProfile.id, currentRunType, currentSampleId, currentIdentity, { role: 'project_leader' }
+      ).some(function (event) {
+        return event.role === 'reviewer' && (event.action === 'modified' || event.action === 'bypassed');
+      });
+  }
+
   function buildReviewStatusTrack(unitStatus, lane) {
+    var revised = wasRevisedToApprove(unitStatus, lane);
+    if (revised) lane = 'differing';
     var route = REVIEW_TRACK_ROUTES[lane] || ['pending'];
     var position = route.indexOf(unitStatus);
 
@@ -6363,7 +6803,8 @@
        role, so the node list the track exposes is unchanged. */
     function branchLabel(branchKey, taken) {
       var label = document.createElement('span');
-      label.className = 'review-track-branch' + (taken ? ' done' : '');
+      /* 改判定稿的沒有經過仲裁：線走過，「仲裁後」三個字不標。 */
+      label.className = 'review-track-branch' + (taken && !(revised && branchKey === 'arbitrated') ? ' done' : '');
       label.setAttribute('data-branch', branchKey);
       label.textContent = t(TRACK_BRANCH_I18N_KEYS[branchKey]);
       return label;
@@ -6501,8 +6942,9 @@
        asked once, so it moved into an on-demand drawer and the banner keeps
        only the way in. A null status has no unit yet, so there is no route
        to draw and no reason to offer the trigger either. */
-    syncReviewFlowDrawer(unitStatus);
-    if (unitStatus !== null) banner.appendChild(buildReviewFlowTrigger());
+    /* 有沒有這一顆，和 pill 看同一個判定（§審核單位脈絡橫幅 第 8 條）：示範的標記員列也當作送出過。 */
+    syncReviewFlowDrawer(pillStatus);
+    if (pillStatus !== null) banner.appendChild(buildReviewFlowTrigger());
     return banner;
   }
 
@@ -6549,6 +6991,7 @@
   }
 
   function reviewFlowRouteSummaryKey(unitStatus, lane, exceptionPool) {
+    if (wasRevisedToApprove(unitStatus, lane)) return 'flowRouteRevised';
     if (lane === 'same' && unitStatus === 'finalized') return 'flowRouteSameFinalized';
     if (lane === 'differing' && unitStatus === 'finalized') {
       return Object.keys(exceptionPool).length ? 'flowRouteDifferingException' : 'flowRouteDifferingArbitrated';
@@ -6608,6 +7051,14 @@
   }
 
   function renderReviewerWorkspace() {
+    renderReviewUnit();
+    renderReviewDraftNote();
+    /* 沒有可以送出的東西時沒有操作列，中欄直接到底。 */
+    document.getElementById('wsActionBar').classList.toggle('hidden',
+      ['wsReviewSubmitBtn', 'wsArbitrationSubmitBtn'].every(function (id) { return document.getElementById(id).classList.contains('hidden'); }));
+  }
+
+  function renderReviewUnit() {
     var preview = document.getElementById('annotationPreview');
     if (!preview) return;
     while (preview.firstChild) preview.removeChild(preview.firstChild);
@@ -6626,15 +7077,32 @@
        FR-014S's persistence scope), so restoring that decision would keep
        it "approved"/"rejected" against a value the reviewer never actually
        confirmed. Reset those instead and tell the reviewer why. */
+    /* null, not {}: seedReviewRow() branches on whether a real submission
+       exists at all. */
+    var submission = getAnnotatorSubmission();
     (function restoreReviewDraft() {
+      /* 這個頁籤裡還留著的那一份比存著的草稿新，修正內容也在，所以整份照它，不提示。 */
+      var kept = reviewEdits[unitKey(currentSampleId)];
+      if (kept) {
+        Object.assign(reviewRowDecisions, kept.decisions);
+        Object.assign(reviewRowReasons, kept.reasons);
+        Object.assign(reviewDecisionAnswers, kept.decisionAnswers);
+        return;
+      }
       var draft = window.LabelSuiteAnnotationWorkspaceData.getReviewRowDecisionDraft(
         currentProfile.id, currentRunType, currentSampleId, currentIdentity
       );
       if (!draft) return;
       var annotatorId = currentAnnotatorId();
       var correctionLost = false;
+      var outdated = 0;
       Object.keys(draft).forEach(function (outKey) {
         var entry = draft[outKey];
+        /* 標記員之後改過答案的那幾種不還原，要重新決定（§決策草稿 第 8 條）。 */
+        if (submission && entry.answer && entry.answer !== answerToken(outKey, submission)) {
+          outdated += 1;
+          return;
+        }
         if (entry.corrected) {
           correctionLost = true;
           return;
@@ -6643,11 +7111,12 @@
         if (entry.reason) reviewRowReasons[decisionKey(outKey, annotatorId)] = entry.reason;
       });
       if (correctionLost) showToast(t('toastReviewCorrectionReset'), 'warning');
+      if (outdated && !reviewOutdatedTold[unitKey(currentSampleId)]) {
+        reviewOutdatedTold[unitKey(currentSampleId)] = true;
+        showToast(function () { return t('toastReviewAnswerChanged').replace('{n}', String(outdated)); }, 'info');
+      }
     })();
 
-    /* null, not {}: seedReviewRow() branches on whether a real submission
-       exists at all. */
-    var submission = getAnnotatorSubmission();
     var rawRecord = findRecordById(currentSampleId) || {};
 
     var reviewSubmitBtn = document.getElementById('wsReviewSubmitBtn');
@@ -6731,12 +7200,13 @@
     if (blockReason === REVIEW_UNIT_BLOCK.OFF_ROSTER) {
       if (reviewSubmitBtn) reviewSubmitBtn.classList.add('hidden');
       if (reviewSubmitConsequenceEl) reviewSubmitConsequenceEl.classList.add('hidden');
+      buildReviewBlockedNote(preview, 'ws-review-off-roster', 'reviewOffRosterTitle', 'reviewOffRosterNote');
       var offRosterInputCard = document.createElement('div');
       offRosterInputCard.className = 'content-card';
       offRosterInputCard.setAttribute('data-testid', 'ws-input-content');
       offRosterInputCard.textContent = buildReviewerInputText(rawRecord, currentProfile.fieldRoleMap);
       preview.appendChild(offRosterInputCard);
-      buildReviewBlockedNote(preview, 'ws-review-off-roster', 'reviewOffRosterTitle', 'reviewOffRosterNote');
+      appendReadonlyReview(preview, submission, unitStatus);
       return;
     }
     /* Unassigned read-only gate (issue singyichen/label-suite#921, FR-093): mirrors the OFF_ROSTER
@@ -6750,12 +7220,13 @@
     if (blockReason === REVIEW_UNIT_BLOCK.NOT_ASSIGNED) {
       if (reviewSubmitBtn) reviewSubmitBtn.classList.add('hidden');
       if (reviewSubmitConsequenceEl) reviewSubmitConsequenceEl.classList.add('hidden');
+      buildReviewBlockedNote(preview, 'ws-review-not-assigned', 'reviewNotAssignedTitle', 'reviewNotAssignedNote');
       var notAssignedInputCard = document.createElement('div');
       notAssignedInputCard.className = 'content-card';
       notAssignedInputCard.setAttribute('data-testid', 'ws-input-content');
       notAssignedInputCard.textContent = buildReviewerInputText(rawRecord, currentProfile.fieldRoleMap);
       preview.appendChild(notAssignedInputCard);
-      buildReviewBlockedNote(preview, 'ws-review-not-assigned', 'reviewNotAssignedTitle', 'reviewNotAssignedNote');
+      appendReadonlyReview(preview, submission, unitStatus);
       return;
     }
     /* Empty review unit gate (issue singyichen/label-suite#307): "truly empty" reuses the exact
@@ -7075,7 +7546,7 @@
       rowsByOutKey[outKey].forEach(function (row) {
         var decision = reviewRowDecisions[decisionKey(outKey, row.name)];
         var line = outKey + ' · ' + row.name + ': ' + decision;
-        var reviewHistoryLine = line;
+        var reviewHistoryLine = outKey + ' · ' + annotatorLabel(row.name, currentSampleId) + ': ' + decision;
         if (row.name === annotatorId) {
           /* issue singyichen/label-suite#596 (design.md D2): `values[outKey]` only exists for a
              `modify` decision -- `bypass` deliberately stores no value
@@ -7130,6 +7601,8 @@
       currentIdentity
     );
     clearUnsaved();
+    delete reviewEdits[unitKey(currentSampleId)];
+    delete reviewDraftProblems[unitKey(currentSampleId)];
     /* issue singyichen/label-suite#196: the draft's job ends at submit -- the decision is now
        recorded in the real submission bucket, so leaving the draft behind
        would only resurface stale per-row state if this unit ever becomes
@@ -7523,7 +7996,59 @@
       host.appendChild(text);
     });
   }
+  /* 審核員看得到兩組說明，分成兩區；沒有內容也沒有檔案的那一區不出現（§右欄 第 11、12 條，Q59）。 */
+  function renderReviewerGuides(hostId, taggedForTest) {
+    var host = document.getElementById(hostId);
+    host.replaceChildren();
+    var name = document.createElement('p');
+    name.className = 'guideline-task-name';
+    name.textContent = currentProfile.nameZh;
+    host.appendChild(name);
+    [
+      { title: 'guideForAnnotators', brief: currentProfile.brief, files: currentProfile.guidelineFiles || [] },
+      { title: 'guideForReviewers', brief: currentProfile.reviewerBrief, files: currentProfile.reviewerGuidelineFiles || [] },
+    ].forEach(function (guide) {
+      if (!guide.brief && !guide.files.length) return;
+      var group = document.createElement('section');
+      group.className = 'guideline-group';
+      group.setAttribute('data-testid', 'ws-guideline-group');
+      var title = document.createElement('h2');
+      title.className = 'guideline-group-title';
+      title.id = hostId + '-' + guide.title;
+      title.textContent = t(guide.title);
+      group.setAttribute('aria-labelledby', title.id);
+      group.appendChild(title);
+      if (guide.brief) {
+        var box = document.createElement('div');
+        box.className = 'guideline-summary';
+        var boxTitle = document.createElement('h3');
+        boxTitle.className = 'guideline-summary-title';
+        boxTitle.innerHTML = taxonomyIcon('<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>', 14); /* static markup */
+        boxTitle.appendChild(document.createTextNode(t('taskInstructionsTitle')));
+        var text = document.createElement('p');
+        text.className = 'guideline-summary-text';
+        text.textContent = guide.brief[state.lang];
+        box.appendChild(boxTitle);
+        box.appendChild(text);
+        group.appendChild(box);
+      }
+      var list = document.createElement('div');
+      list.className = 'guideline-file-list';
+      renderGuidelineFileList(list, guide.files, taggedForTest);
+      group.appendChild(list);
+      host.appendChild(group);
+    });
+  }
   function renderGuidelinePanel() {
+    if (currentRole === 'reviewer') {
+      ['wsGuidelineFileList', 'wsGuidelineFileListMobile', 'wsMobileTaskBrief', 'wsMobileGuidelineSummaryText'].forEach(function (id) {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById('guidelineSummaryText').parentNode.classList.add('hidden');
+      renderReviewerGuides('wsGuidelineGroups', true);
+      renderReviewerGuides('wsMobileGuidelineGroups', false);
+      return;
+    }
     var files = (currentProfile && currentProfile.guidelineFiles) || [];
     renderGuidelineFileList(document.getElementById('wsGuidelineFileList'), files, true);
     renderGuidelineFileList(document.getElementById('wsGuidelineFileListMobile'), files, false);
@@ -7931,7 +8456,7 @@
 
     seedEngineState(currentProfile);
     selectSample(sampleId);
-    if (currentProfile.afterLoad) currentProfile.afterLoad(currentSampleId);
+    if (currentProfile.afterLoad && currentProfile.afterLoad(currentSampleId, collectAnswerPayload()) === true) selectSample(sampleId);
     renderGuidelinePanel();
     setupGuidelineImageModal();
     setupGuidelinePdfModal();

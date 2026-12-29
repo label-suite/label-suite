@@ -7,15 +7,16 @@
  * A job is one of: the first `read` of a file (checked against the dataset's
  * current source and columns when it is appended), a `summarize` of a file
  * already read under another record source, or one `preview` page of its
- * first record, or a `prefill` summary of its output columns for step two
- * (#761 api-contract §帶入的資料不經 API). Every job reads the file again from its `File`: the page
+ * first record (or of one column of it), a `prefill` summary of its output
+ * columns for the label settings (#761 api-contract §帶入的資料不經 API), or a
+ * `splitCheck` of the column chosen as the data split. Every job reads the file again from its `File`: the page
  * keeps only the Worker's compact summaries, never a parsed file.
  *
  * Every job gets an id, sent to its Worker as the request id; a message that
  * does not carry it is refused, and `cancelJob` stops one job (terminating its
  * Worker, or dropping it from the queue) so a stale answer never arrives.
  *
- * The extension and the size are checked here, on the main thread, before a
+ * The extension, the name and the size are checked here, on the main thread, before a
  * first read's Worker exists: an oversized file is never read. Everything a
  * Worker sends is validated (worker-messages.ts); anything unexpected, an
  * `error` or a `messageerror`, is reported as unreadable. A cancelled job
@@ -25,9 +26,11 @@
  * file: the CSP has no `worker-src` and falls back to `script-src`, so no blob
  * or data URL may be used.
  */
-import type { FileSummary, PreviewPage } from "./analyze-dataset";
+import type { FileSummary, PreviewPage, ReadLimits } from "./analyze-dataset";
+import { isAcceptedName } from "./dataset-limits";
 import type { PrefillFileSummary, PrefillLimits } from "./prefill-scan";
 import type { AppendContext, DatasetBlockReason, SourcePath } from "./record-source";
+import type { SplitCheckResult } from "./split-check";
 import {
   readWorkerMessage,
   type DatasetWorkerMessage,
@@ -40,7 +43,19 @@ export type { DatasetWorkerMessage, DatasetWorkerRequest } from "./worker-messag
 export type DatasetJob =
   | { kind: "read" }
   | { kind: "summarize"; sourcePath: SourcePath }
-  | { kind: "preview"; sourcePath: SourcePath | null; page: number }
+  | {
+      kind: "preview";
+      sourcePath: SourcePath | null;
+      page: number;
+      /** Shows only this column of the current source's first record. */
+      column?: string;
+    }
+  | {
+      kind: "splitCheck";
+      sourcePath: SourcePath;
+      /** The column chosen as the data split; the Worker reads nothing else. */
+      column: string;
+    }
   | {
       kind: "prefill";
       sourcePath: SourcePath;
@@ -55,8 +70,11 @@ export type TrackedJob = DatasetJob & {
   readonly id: number;
 };
 
+/** What is checked before a Worker reads a file. */
+export type PrecheckReason = "format" | "name" | "size";
+
 /** What `enqueue` did: blocked a first read at once, or queued the job. */
-export type EnqueueResult = { blocked: "format" | "size" } | { jobId: number };
+export type EnqueueResult = { blocked: PrecheckReason } | { jobId: number };
 
 /** The part of a Worker the reader uses; tests pass a stand-in. */
 export interface DatasetWorkerPort {
@@ -82,12 +100,14 @@ export interface DatasetReaderEvents {
   analyzing: (fileId: string, job: TrackedJob) => void;
   /** The file passed every check; its summary under the asked source. */
   accepted: (fileId: string, summary: FileSummary, job: TrackedJob) => void;
-  /** The Worker blocked the file, or it could not be read. */
-  blocked: (fileId: string, reason: DatasetReadFailure, job: TrackedJob) => void;
+  /** The Worker blocked the file, or it could not be read; `n` is the record at fault. */
+  blocked: (fileId: string, reason: DatasetReadFailure, job: TrackedJob, n?: number) => void;
   /** One page of the single-file preview; null when the file could not be shown. */
   preview: (fileId: string, page: PreviewPage | null, job: TrackedJob) => void;
   /** A prefill job's summary; null when the file could not be read again. */
   prefill?: (fileId: string, summary: PrefillFileSummary | null, job: TrackedJob) => void;
+  /** What a data split column holds; null when the file could not be read again. */
+  splitCheck?: (fileId: string, result: SplitCheckResult | null, job: TrackedJob) => void;
 }
 
 /** How a reader is set up. */
@@ -96,6 +116,8 @@ export interface DatasetReaderOptions {
   createWorker?: DatasetWorkerFactory;
   /** The creation options' `limits.datasetFileMaxBytes`. */
   maxBytes: () => number;
+  /** The limits on what a file holds, from the same options. */
+  readLimits: () => ReadLimits;
   /** The append context when a first read starts; null for the dataset's first file. */
   appendContext: () => AppendContext | null;
   /** Where results go. */
@@ -137,12 +159,13 @@ export function createBrowserDatasetWorker(): DatasetWorkerPort {
   };
 }
 
-/** The extension and size checks, in that order (system-design §前端檢查的順序與規則 1). */
+/** The extension, name and size checks, in that order (system-design §前端檢查的順序與規則 1). */
 export function precheckDatasetFile(
   file: { name: string; size: number },
   maxBytes: number,
-): "format" | "size" | null {
+): PrecheckReason | null {
   if (!file.name.toLowerCase().endsWith(".json")) return "format";
+  if (!isAcceptedName(file.name)) return "name";
   return file.size > maxBytes ? "size" : null;
 }
 
@@ -162,11 +185,20 @@ interface ActiveJob extends QueuedJob {
   percent: number;
 }
 
-function requestFor(queued: QueuedJob, append: () => AppendContext | null): DatasetWorkerRequest {
+function requestFor(
+  queued: QueuedJob,
+  { appendContext, readLimits }: Pick<DatasetReaderOptions, "appendContext" | "readLimits">,
+): DatasetWorkerRequest {
   const { file, job } = queued;
   const requestId = job.id;
   if (job.kind === "preview") {
-    return { kind: "preview", requestId, file, sourcePath: job.sourcePath, page: job.page };
+    const { sourcePath, page, column } = job;
+    const request = { kind: "preview", requestId, file, sourcePath, page } as const;
+    return column === undefined ? request : { ...request, column };
+  }
+  if (job.kind === "splitCheck") {
+    const { sourcePath, column } = job;
+    return { kind: "splitCheck", requestId, file, sourcePath, column };
   }
   if (job.kind === "prefill") {
     return {
@@ -178,18 +210,23 @@ function requestFor(queued: QueuedJob, append: () => AppendContext | null): Data
       limits: job.limits,
     };
   }
-  if (job.kind === "summarize") {
-    return { kind: "summarize", requestId, file, append: null, sourcePath: job.sourcePath };
-  }
-  return { kind: "summarize", requestId, file, append: append(), sourcePath: null };
+  const append = job.kind === "read" ? appendContext() : null;
+  const sourcePath = job.kind === "read" ? null : job.sourcePath;
+  return { kind: "summarize", requestId, file, append, sourcePath, limits: readLimits() };
 }
 
-/** A preview job ends only with a page, a prefill job only with its summary, any other with a result. */
+/** How each job ends: a preview with a page, a prefill and a split check with their own answer. */
+const ANSWER_OF = {
+  read: "result",
+  summarize: "result",
+  preview: "preview",
+  prefill: "prefill",
+  splitCheck: "splitCheck",
+} as const satisfies Record<DatasetJob["kind"], DatasetWorkerMessage["type"]>;
+
 function allowed(job: TrackedJob, message: DatasetWorkerMessage): boolean {
-  if (message.type === "preview") return job.kind === "preview";
-  if (message.type === "prefill") return job.kind === "prefill";
-  if (message.type === "result") return job.kind !== "preview" && job.kind !== "prefill";
-  return true;
+  if (message.type === "progress" || message.type === "analyzing") return true;
+  return message.type === ANSWER_OF[job.kind];
 }
 
 /**
@@ -219,11 +256,16 @@ function deliver(
     case "prefill":
       events.prefill?.(current.id, message.summary, current.job);
       return true;
+    case "splitCheck":
+      events.splitCheck?.(current.id, message.result, current.job);
+      return true;
     case "result":
       if (message.outcome.status === "accepted") {
         events.accepted(current.id, message.outcome.summary, current.job);
       } else {
-        events.blocked(current.id, message.outcome.reason, current.job);
+        const { outcome } = message;
+        const at = outcome.reason === "recordSize" ? [outcome.n] : [];
+        events.blocked(current.id, outcome.reason, current.job, ...at);
       }
       return true;
   }
@@ -246,6 +288,7 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
   const fail = (current: ActiveJob): void => {
     if (current.job.kind === "preview") events.preview(current.id, null, current.job);
     else if (current.job.kind === "prefill") events.prefill?.(current.id, null, current.job);
+    else if (current.job.kind === "splitCheck") events.splitCheck?.(current.id, null, current.job);
     else events.blocked(current.id, "unreadable", current.job);
     finish(current);
   };
@@ -276,7 +319,7 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
         if (active === current) fail(current);
       },
     });
-    current.worker.postMessage(requestFor(current, options.appendContext));
+    current.worker.postMessage(requestFor(current, options));
   }
 
   return {

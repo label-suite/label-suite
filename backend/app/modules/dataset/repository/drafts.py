@@ -1,18 +1,20 @@
 """Copying, changing and deleting the rows of a draft inside the database.
 
-Copies are ``INSERT … SELECT`` statements, so no value passes through the program. The only
-content read here is the public part of a batch whose column is being protected. Protected rows
-are copied, changed and deleted by ``private_items``.
+Copies are ``INSERT … SELECT`` statements, so no value passes through the program and no content
+is read here. The public part is read by ``public_contents``; protected rows are copied, changed
+and deleted by ``private_items``.
 """
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, TypedDict
 
 from sqlalchemy import (
     ColumnElement,
+    Delete,
+    Select,
     String,
     Uuid,
     bindparam,
@@ -27,10 +29,17 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.dataset.models import Dataset, DatasetImportBatch, DatasetItem, DatasetVersion
-from app.modules.dataset.repository.json_text import JsonText, json_as_text
+from app.modules.dataset.repository.json_text import JsonText
 
-__all__ = ["DatasetDraftRepository", "FileReference", "PublicRow", "PublicUpdate"]
+__all__ = [
+    "DatasetDraftRepository",
+    "FileReference",
+    "PublicUpdate",
+    "file_references_of",
+    "public_deletions",
+]
 
 _COPIED_BATCH_COLUMNS = (
     "source_name",
@@ -50,17 +59,9 @@ _COPIED_BATCH_COLUMNS = (
     "reviewed_at",
     "missing_answer_count",
     "missing_answer_rows",
+    "public_column_facts",
 )
 """What a kept batch takes over unchanged, its digest and salt included: the file is the same."""
-
-
-@dataclass(frozen=True)
-class PublicRow:
-    """One item's public part as JSON text."""
-
-    item_id: uuid.UUID
-    row_no: int
-    payload: str = field(repr=False)
 
 
 class PublicUpdate(TypedDict):
@@ -76,6 +77,34 @@ class FileReference:
 
     source_ref: str = field(repr=False)
     evidence_ref: str | None = field(repr=False)
+
+    @classmethod
+    def from_batch(cls, source_ref: str, evidence: Mapping[str, Any] | None) -> "FileReference":
+        """Return the references of one row of ``file_references_of``."""
+        return cls(source_ref, None if evidence is None else evidence["object_key"])
+
+
+def file_references_of(
+    dataset_id: uuid.UUID, version_id: uuid.UUID, *, inside: bool
+) -> Select[str, dict[str, Any] | None]:
+    """Return the query for the objects of one version, or of all the others of its dataset."""
+    of_version = DatasetVersion.id == version_id
+    return (
+        select(DatasetImportBatch.source_ref, DatasetImportBatch.review_evidence)
+        .join(DatasetVersion, DatasetVersion.id == DatasetImportBatch.dataset_version_id)
+        .where(DatasetVersion.dataset_id == dataset_id, of_version if inside else ~of_version)
+    )
+
+
+def public_deletions(version_id: uuid.UUID) -> tuple[Delete, Delete]:
+    """Return what deletes a version's items and then its batches."""
+    batches = select(DatasetImportBatch.id).where(
+        DatasetImportBatch.dataset_version_id == version_id
+    )
+    return (
+        delete(DatasetItem).where(DatasetItem.dataset_import_batch_id.in_(batches)),
+        delete(DatasetImportBatch).where(DatasetImportBatch.dataset_version_id == version_id),
+    )
 
 
 def _new_item_id(dialect: str) -> ColumnElement[Any]:
@@ -121,7 +150,8 @@ class DatasetDraftRepository:
         has_draft = await self._db.scalar(
             select(
                 exists().where(
-                    DatasetVersion.dataset_id == dataset_id, DatasetVersion.state == "draft"
+                    DatasetVersion.dataset_id == dataset_id,
+                    DatasetVersion.state == constant("draft"),
                 )
             )
         )
@@ -175,50 +205,6 @@ class DatasetDraftRepository:
             )
         )
 
-    async def public_pages(
-        self, batch_id: uuid.UUID, max_rows: int, max_length: int
-    ) -> AsyncIterator[list[PublicRow]]:
-        """Read the public part of a batch in row order, in pages of bounded size.
-
-        Args:
-            batch_id: The batch.
-            max_rows: The most items of a page.
-            max_length: The most characters of a page, unless one item alone has more.
-        """
-        length = func.length(json_as_text(DatasetItem.public_payload))
-        sizes = (
-            await self._db.execute(
-                select(DatasetItem.source_row_no, length)
-                .where(DatasetItem.dataset_import_batch_id == batch_id)
-                .order_by(DatasetItem.source_row_no)
-            )
-        ).all()
-        start = 0
-        while start < len(sizes):
-            end, held = start, 0
-            while end < len(sizes) and end - start < max_rows:
-                held += sizes[end][1]
-                if end > start and held > max_length:
-                    break
-                end += 1
-            yield await self._public_page(batch_id, sizes[start][0], sizes[end - 1][0])
-            start = end
-
-    async def _public_page(self, batch_id: uuid.UUID, first: int, last: int) -> list[PublicRow]:
-        rows = await self._db.execute(
-            select(
-                DatasetItem.id,
-                DatasetItem.source_row_no,
-                json_as_text(DatasetItem.public_payload),
-            )
-            .where(
-                DatasetItem.dataset_import_batch_id == batch_id,
-                DatasetItem.source_row_no.between(first, last),
-            )
-            .order_by(DatasetItem.source_row_no)
-        )
-        return [PublicRow(*row) for row in rows]
-
     async def set_public(self, rows: Sequence[PublicUpdate]) -> None:
         """Replace the public part of the given items with one statement."""
         connection = await self._db.connection()
@@ -230,41 +216,32 @@ class DatasetDraftRepository:
         )
 
     async def set_classification(
-        self, batch_id: uuid.UUID, manifest: dict[str, Any], digests: dict[str, Any]
+        self,
+        batch_id: uuid.UUID,
+        manifest: dict[str, Any],
+        digests: dict[str, Any],
+        facts: dict[str, Any] | None,
     ) -> None:
-        """Replace a batch's classification and content digests."""
+        """Replace a batch's classification, content digests and column facts."""
         await self._db.execute(
             update(DatasetImportBatch)
             .where(DatasetImportBatch.id == batch_id)
-            .values(classification_manifest=manifest, content_digests=digests)
+            .values(
+                classification_manifest=manifest, content_digests=digests, public_column_facts=facts
+            )
         )
 
     async def file_references(
         self, dataset_id: uuid.UUID, version_id: uuid.UUID, *, inside: bool
     ) -> list[FileReference]:
         """Return the objects the batches of one version, or of all the others, refer to."""
-        of_version = DatasetVersion.id == version_id
-        rows = await self._db.execute(
-            select(DatasetImportBatch.source_ref, DatasetImportBatch.review_evidence)
-            .join(DatasetVersion, DatasetVersion.id == DatasetImportBatch.dataset_version_id)
-            .where(DatasetVersion.dataset_id == dataset_id, of_version if inside else ~of_version)
-        )
-        return [
-            FileReference(source, None if evidence is None else evidence["object_key"])
-            for source, evidence in rows
-        ]
+        rows = await self._db.execute(file_references_of(dataset_id, version_id, inside=inside))
+        return [FileReference.from_batch(*row) for row in rows]
 
     async def delete_public(self, version_id: uuid.UUID) -> None:
         """Delete a draft's items and batches; its private rows are gone already."""
-        batches = select(DatasetImportBatch.id).where(
-            DatasetImportBatch.dataset_version_id == version_id
-        )
-        await self._db.execute(
-            delete(DatasetItem).where(DatasetItem.dataset_import_batch_id.in_(batches))
-        )
-        await self._db.execute(
-            delete(DatasetImportBatch).where(DatasetImportBatch.dataset_version_id == version_id)
-        )
+        for statement in public_deletions(version_id):
+            await self._db.execute(statement)
 
     async def delete_version(self, version_id: uuid.UUID, dataset_id: uuid.UUID) -> None:
         """Delete an emptied draft, and its dataset when no other version is left."""

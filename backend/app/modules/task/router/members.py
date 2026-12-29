@@ -33,6 +33,7 @@ from app.modules.task.router.common import (
 )
 from app.modules.task.schemas import (
     AssignableRole,
+    MemberListSort,
     TaskMemberData,
     TaskMemberInvitationCreate,
     TaskMemberOverviewData,
@@ -41,6 +42,7 @@ from app.modules.task.schemas import (
     TaskMembershipImpactData,
     TaskMembershipStatusUpdate,
 )
+from app.modules.task.schemas.members import DEFAULT_MEMBER_LIST_SORT
 from app.modules.task.service import (
     TaskMemberInvitationService,
     TaskMemberService,
@@ -73,6 +75,10 @@ _DELETED: dict[int | str, dict[str, Any]] = {
     204: {"description": "Done; nothing to return.", "headers": {"Cache-Control": NO_STORE_HEADER}},
     **{code: ERROR for code in (401, 403, 404, 409)},
 }
+_MAILED: dict[int | str, dict[str, Any]] = {
+    201: _WRITE_RESPONSES[200],
+    **{code: ERROR for code in (401, 403, 404, 409, 503)},
+}
 MembershipId = Annotated[str, Path(alias="membershipId", description="The membership ID.")]
 InvitationId = Annotated[str, Path(alias="invitationId", description="The invitation ID.")]
 
@@ -92,17 +98,21 @@ async def get_task_member_overview(
     _task_id: TaskId,
     grant: ManageGrant,
     service: Members,
+    sort: Annotated[
+        MemberListSort, Query(description="The column to order by and its direction.")
+    ] = DEFAULT_MEMBER_LIST_SORT,
     limit: Annotated[int, Query(ge=1, le=100, description="Members per page.")] = 20,
     offset: Annotated[int, Query(ge=0, description="Members to skip.")] = 0,
 ) -> ApiResponse[TaskMemberOverviewData]:
     """Return a task's member management tab in one read.
 
     Only callers who may manage the task's members get it. One page of the member list
-    (memberships and pending invitations, project leaders first, then by when they
-    joined), the review assignment counts, whether invitations can be sent, and the
-    search limits.
+    (memberships and pending invitations, project leaders first, then in the order asked
+    for, by default who joined first), the review assignment counts, whether invitations
+    can be sent, and the search limits. An invitation is ordered by its Email; a row without
+    a value in the chosen column comes last in both directions.
     """
-    data = await service.overview(grant, limit, offset)
+    data = await service.overview(grant, sort, limit, offset)
     no_store(response, by_language=False)
     return ok(data, request)
 
@@ -240,6 +250,32 @@ async def create_task_member_invitation(
     """
     create = await read_json_body(request, TaskMemberInvitationCreate)
     data = await service.invite(grant, create)
+    no_store(response, by_language=False)
+    return ok(data, request)
+
+
+@router.post(
+    "/tasks/{taskId}/task-member-invitations/{invitationId}/task-member-invitation-mails",
+    status_code=201,
+    responses=_MAILED,
+)
+async def create_task_member_invitation_mail(
+    request: Request,
+    response: Response,
+    _task_id: TaskId,
+    invitation_id: InvitationId,
+    grant: ManageGrant,
+    service: Invitations,
+) -> ApiResponse[TaskMemberData]:
+    """Send an invitation of a task again, to the same Email with a new link.
+
+    Only callers who may manage the task's members may send it, and only where the platform can
+    send mail. It takes no body. The new link is valid for 7 days and every earlier one stops
+    working at once; when the mail does not go out, nothing changes. An invitation already
+    accepted or removed is reported as not found. The link is never in the response. May take
+    up to about 10 seconds.
+    """
+    data = await service.resend(grant, membership_of(invitation_id))
     no_store(response, by_language=False)
     return ok(data, request)
 

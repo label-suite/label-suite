@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.modules.dataset.models import DatasetImportBatch, DatasetItem, DatasetVersion
 
 __all__ = ["DatasetVersionRepository", "SealingBatchRow", "VersionFacts", "VersionRow", "is_sealed"]
@@ -30,7 +31,7 @@ class VersionRow:
     version_no: int
     state: str
     content_digest: str | None
-    digest_salt: str = field(repr=False)
+    digest_salt: str | None = field(repr=False)
     sealed_at: datetime | None
 
 
@@ -48,6 +49,7 @@ class SealingBatchRow:
     content_digests: Mapping[str, Any] = field(repr=False)
     review_outcome: str = field(repr=False)
     review_basis: str = field(repr=False)
+    public_column_facts: Mapping[str, Any] | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,7 @@ class DatasetVersionRepository:
         """
         locked = await self._db.scalar(
             update(DatasetVersion)
-            .where(DatasetVersion.id == version_id, DatasetVersion.state == "draft")
+            .where(DatasetVersion.id == version_id, DatasetVersion.state == constant("draft"))
             .values(state="draft")
             .returning(DatasetVersion.id)
         )
@@ -112,6 +114,13 @@ class DatasetVersionRepository:
         ).one_or_none()
         return None if row is None else VersionRow(*row)
 
+    async def state(self, version_id: uuid.UUID) -> str | None:
+        """Return the state of a version as committed now, or ``None``."""
+        found: str | None = await self._db.scalar(
+            select(DatasetVersion.state).where(DatasetVersion.id == version_id)
+        )
+        return found
+
     async def sealing_batches(self, version_id: uuid.UUID) -> list[SealingBatchRow]:
         """Return the restricted facts of every batch in source order."""
         rows = await self._db.execute(
@@ -126,6 +135,7 @@ class DatasetVersionRepository:
                 DatasetImportBatch.content_digests,
                 DatasetImportBatch.review_outcome,
                 DatasetImportBatch.review_basis,
+                DatasetImportBatch.public_column_facts,
             )
             .where(DatasetImportBatch.dataset_version_id == version_id)
             .order_by(DatasetImportBatch.source_ordinal)
@@ -179,6 +189,6 @@ class DatasetVersionRepository:
         """Turn a locked draft into a sealed version; nothing below it can change afterwards."""
         await self._db.execute(
             update(DatasetVersion)
-            .where(DatasetVersion.id == version_id, DatasetVersion.state == "draft")
+            .where(DatasetVersion.id == version_id, DatasetVersion.state == constant("draft"))
             .values(state="sealed", content_digest=content_digest, sealed_at=now)
         )

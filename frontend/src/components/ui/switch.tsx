@@ -29,7 +29,7 @@ export function Switch({ className, ...props }: SwitchProps) {
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer inline-flex h-[22px] w-10 shrink-0 cursor-pointer items-center rounded-full border-0 p-[3px] transition-colors duration-(--dur-fast) outline-none motion-reduce:transition-none data-[state=checked]:bg-switch-on data-[state=unchecked]:bg-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "peer inline-flex h-[22px] w-10 shrink-0 cursor-pointer items-center rounded-full border-0 p-[3px] transition-colors duration-(--dur-fast) outline-none motion-reduce:transition-none data-[state=checked]:bg-switch-on data-[state=unchecked]:bg-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}

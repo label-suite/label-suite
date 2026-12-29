@@ -1,10 +1,10 @@
 /**
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
  * published and sent back to draft, through the API with the project leader's
- * session, from a dataset the application's own import made (`addDataset`). Only
- * what nothing can do yet is written into the database by shared/task_db.py:
- * submitting and excluding work, ending a round with its IAA status (until #781),
- * and a pool the settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
+ * session, from a dataset the create request itself carried. Only what nothing
+ * can do yet is written into the database by shared/task_db.py: submitting,
+ * reassigning and excluding work, ending a round with its IAA status (until #781), and a pool the
+ * settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
  */
@@ -14,7 +14,7 @@ import type { Page } from "@playwright/test";
 
 import type { TaskOverviewData } from "../../frontend/src/api/generated/label-suite.schemas.ts";
 
-import { createAccount, type TestAccount } from "./accounts.ts";
+import { newPerson, type TestAccount } from "./accounts.ts";
 import { test } from "./fixtures/index.ts";
 import {
   SINGLE_OUTPUT,
@@ -26,7 +26,7 @@ import {
   settingsApi,
   type TaskPayload,
 } from "./task-settings.ts";
-import { addDataset, runHelper, type TestTask } from "./tasks.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
 
 /** How far a finished round's IAA is; the values of `computed` are made up. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
@@ -35,6 +35,8 @@ export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
 export interface TeamOptions {
   /** How many active annotators; 2 by default, the fewest a new task needs. */
   annotators?: number;
+  /** What the annotators are called, one name for each; numbered names by default. */
+  names?: readonly string[];
   /** Whether the roster has an arbiter beside its one plain reviewer; it does by default. */
   arbiter?: boolean;
 }
@@ -57,7 +59,7 @@ const NOTES = {
 };
 
 /** Sends a write as `page`'s person and reads its `data`. */
-async function write(
+export async function write(
   page: Page,
   method: "POST" | "PUT",
   path: string,
@@ -81,29 +83,79 @@ export async function readOverview(page: Page, taskId: string): Promise<TaskOver
   return (await dataOf(response)) as TaskOverviewData;
 }
 
+/** Creates an account for each of `people` and makes them members of the task, in one helper run. */
+function createMembers(
+  taskId: string,
+  people: readonly { name: string; role: "annotator" | "reviewer" }[],
+): TestAccount[] {
+  const made = people.map(({ name, role }) => ({ ...newPerson({ name }), role }));
+  // The sign-in secrets go over standard input: an argument would show in a failure's message.
+  const input = made.map(({ passphrase, ...person }) => ({ ...person, password: passphrase }));
+  const answer = runHelper(["add-team", "--task", taskId], JSON.stringify(input));
+  const ids = (answer as { ids?: unknown } | null)?.ids;
+  if (!Array.isArray(ids) || ids.length !== made.length) {
+    throw new Error("task_db.py add-team answered something other than one id for each person.");
+  }
+  return made.map(({ email, name, passphrase }, index) => ({
+    id: String(ids[index]),
+    email,
+    name,
+    passphrase,
+  }));
+}
+
 /**
  * Adds annotators and a review roster, so the task has everyone a publication
- * needs. Each account is one run of a helper script, so the journey gets more time.
+ * needs. Preparing the task takes longer than most journeys, so this one gets more time.
  */
 export async function addTeam(
   page: Page,
   taskId: string,
-  { annotators = 2, arbiter = true }: TeamOptions = {},
+  { names, annotators = names?.length ?? 2, arbiter = true }: TeamOptions = {},
 ): Promise<Team> {
   test.slow();
+  const made = createMembers(taskId, [
+    ...Array.from({ length: annotators }, (_, index) => ({
+      name: names?.[index] ?? `測試標記員 ${String(index + 1)}`,
+      role: "annotator" as const,
+    })),
+    ...["測試審核員", ...(arbiter ? ["測試仲裁者"] : [])].map((name) => ({
+      name,
+      role: "reviewer" as const,
+    })),
+  ]);
   const team: Team = {
-    annotators: Array.from({ length: annotators }, (_, index) =>
-      createAccount({ name: `測試標記員 ${String(index + 1)}` }),
-    ),
-    reviewer: createAccount({ name: "測試審核員" }),
-    arbiter: arbiter ? createAccount({ name: "測試仲裁者" }) : null,
+    annotators: made.slice(0, annotators),
+    reviewer: made[annotators]!,
+    arbiter: made[annotators + 1] ?? null,
   };
-  const reviewing = team.arbiter === null ? [team.reviewer] : [team.reviewer, team.arbiter];
-  const members = [
-    ...team.annotators.map((each) => `${each.email}:annotator`),
-    ...reviewing.map((each) => `${each.email}:reviewer`),
-  ];
-  runHelper(["add-members", "--task", taskId, ...members.flatMap((each) => ["--member", each])]);
+  await storeRoster(page, taskId, team.arbiter === null ? [] : [team.arbiter]);
+  return team;
+}
+
+/**
+ * Makes the draft's project leader, signed in on `page`, its only annotator and its only
+ * reviewer too, so that one person can take the task all the way.
+ */
+export async function addLeaderToTeam(
+  page: Page,
+  taskId: string,
+  leader: TestAccount,
+): Promise<void> {
+  const roles = ["annotator", "reviewer"].flatMap((role) => [
+    "--member",
+    `${leader.email}:${role}`,
+  ]);
+  runHelper(["add-members", "--task", taskId, ...roles]);
+  await storeRoster(page, taskId, []);
+}
+
+/** Puts every reviewer of a draft on the review roster, `arbiters` as the ones who arbitrate. */
+export async function storeRoster(
+  page: Page,
+  taskId: string,
+  arbiters: readonly TestAccount[],
+): Promise<void> {
   const path = settingsApi(taskId, "task-review-roster");
   const read = await page.context().request.get(`${await apiOrigin(page)}${path}`);
   const roster = (await dataOf(read)) as {
@@ -112,10 +164,9 @@ export async function addTeam(
   };
   const reviewers = roster.eligibleReviewers.map(({ membershipId, name }) => ({
     membershipId,
-    arbiter: name === team.arbiter?.name,
+    arbiter: arbiters.some((each) => each.name === name),
   }));
   await write(page, "PUT", path, { revision: roster.revision, reviewers }, 200);
-  return team;
 }
 
 /** Stores the sample count of a draft, and the minimum annotators when given, through the real settings API. */
@@ -199,14 +250,62 @@ export function finishRound(
   ]);
 }
 
-/** Submits the first `count` slots nobody submitted yet of the run the task is on now. */
-export function submitWork(taskId: string, count: number): void {
-  runHelper(["submit-work", "--task", taskId, "--count", String(count)]);
+/** Which slots {@link submitWork} writes and how. */
+export interface WorkOptions {
+  /** Only the slots this account holds; the first ones of anyone by default. */
+  member?: TestAccount;
+  /** Only the slots of these items (`datasetItemId`), so a gap can be left between them. */
+  items?: readonly string[];
+  /** `draft` stores them saved and not submitted; submitted by default. */
+  status?: "submitted" | "draft";
+  /** When they were saved or submitted, ISO 8601 with an offset; now by default. */
+  at?: string;
+  /** A mark written into the made-up answer, so it can be told from another person's. */
+  mark?: string;
+}
+
+/**
+ * Writes the first `count` slots nobody submitted yet of the run the task is on now, as
+ * made-up records (the answer is `{"made_up": true}`).
+ */
+export function submitWork(taskId: string, count: number, options: WorkOptions = {}): void {
+  const args = ["submit-work", "--task", taskId, "--count", String(count)];
+  if (options.member !== undefined) args.push("--member", options.member.email);
+  for (const item of options.items ?? []) args.push("--item", item);
+  if (options.status !== undefined) args.push("--status", options.status);
+  if (options.at !== undefined) args.push("--at", options.at);
+  if (options.mark !== undefined) args.push("--mark", options.mark);
+  runHelper(args);
 }
 
 /** Excludes every slot nobody submitted of the run the task is on now. */
 export function excludeWork(taskId: string): void {
   runHelper(["exclude-work", "--task", taskId]);
+}
+
+/**
+ * Takes named items `from` holds and has not submitted away from her: they go to `to`, or
+ * back to the pool without one. No page reassigns a single item yet.
+ */
+export function moveItems(
+  taskId: string,
+  from: TestAccount,
+  itemIds: readonly string[],
+  to?: TestAccount,
+): void {
+  runHelper([
+    ...["move-items", "--task", taskId, "--member", from.email],
+    ...itemIds.flatMap((id) => ["--item", id]),
+    ...(to === undefined ? [] : ["--to", to.email]),
+  ]);
+}
+
+/** Excludes named items `from` holds and has not submitted; the others keep theirs. */
+export function excludeItems(taskId: string, from: TestAccount, itemIds: readonly string[]): void {
+  runHelper([
+    ...["exclude-items", "--task", taskId, "--member", from.email],
+    ...itemIds.flatMap((id) => ["--item", id]),
+  ]);
 }
 
 /**
@@ -249,7 +348,6 @@ export async function createReadyTask(
   team: TeamOptions = {},
 ): Promise<TestTask> {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, ...payload, samplingValue });
-  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount);
   await addTeam(page, task.id, team);
   return task;
 }

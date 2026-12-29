@@ -19,14 +19,21 @@
 //         "name": "answer chip",
 //         "prototype": ".chip >> nth=0", "frontend": "[data-testid=chip] >> nth=0",
 //         "dataColors": ["border-color", "color"],           optional: comes with the task
+//         "size": true,                                      optional: compares the drawn box
 //         "exceptions": [{ "id": "E-1", "properties": {      optional: approved values
 //           "border-radius": "8px",
 //           "background-color": { "light": "rgb(254 242 242)", "dark": "rgb(42 20 20)" } } }]
 //   }] }] }
 //
 // Selectors are Playwright's and must match exactly one visible element. A step
-// is { "click": selector } or { "dblclick": selector } (a double click selects a
-// word); the pointer is moved away before measuring, so no hover style is read.
+// is one of (a double click selects a word, "mark" drags over the first place of
+// a text, "upload" takes files made in the mapping, "see" waits for an element):
+//   { "click": selector }            { "dblclick": selector }
+//   { "fill": [selector, text] }     { "press": [selector, key] }
+//   { "select": [selector, label] }  { "mark": [selector, text] }
+//   { "see": selector }
+//   { "upload": [selector, { "name", "mimeType", "text" }, ...] }
+// The pointer is moved away before measuring, so no hover style is read.
 // Each side has to end on the path of its "url"; when the steps navigate, "path"
 // names the page they end on, so that a sign-in page is never measured instead.
 // dataColors takes colour properties only, and refuses one the frontend paints
@@ -43,6 +50,9 @@
 // the prototype alone and prints the values ui-design.md records. The prototype
 // is served from this checkout.
 //
+// A size follows the content nearly everywhere, so it is compared, as "size:
+// 16px 16px" (width, height), only where "size" asks for it: on an icon, say.
+//
 // Font lists are compared whole, with one allowance: the prototype's list may be
 // a shorter start of the frontend's when both end in the same generic kind. The
 // lists of tokens.css are the canonical ones; the account pages of the prototype
@@ -55,6 +65,9 @@
 //   a design token declared as data, setup error
 //
 // ::before, ::after and artifacts outside design/prototype/ are out of reach.
+//
+// compare-prototype-pages.mjs compares whole pages (pictures, controls, words and
+// the result of the steps). It opens both sides with openStage and openView below.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -94,6 +107,9 @@ export const PROPERTIES = [
   "background-color",
   "color",
 ];
+
+// Compared besides PROPERTIES on an element with "size": true.
+const SIZE = "size";
 
 const RADII = CORNERS.map((c) => `border-${c}-radius`);
 const PADDINGS = SIDES.map((s) => `padding-${s}`);
@@ -145,9 +161,11 @@ function properties(value, known, at) {
 }
 
 // The approved value of each property as { light, dark }, the way it is printed.
-function parseException(entry, at, dataColors) {
+function parseException(entry, at, dataColors, size) {
   onlyKeys(entry, ["id", "properties"], at);
-  onlyKeys(entry.properties, PROPERTIES, `${at}.properties`);
+  if (!size && entry.properties?.[SIZE] !== undefined)
+    throw new Error(`${at}.properties: only an element with "size: true" has a size to approve`);
+  onlyKeys(entry.properties, [...PROPERTIES, SIZE], `${at}.properties`);
   const stated = Object.entries(entry.properties);
   if (stated.length === 0) throw new Error(`${at}.properties must approve at least one value`);
   const approved = stated.map(([property, value]) => {
@@ -164,20 +182,67 @@ function parseException(entry, at, dataColors) {
   return { id: text(entry.id, `${at}.id`), approved: Object.fromEntries(approved) };
 }
 
+// What a step takes: the number of texts after the selector, or "files".
+const STEPS = {
+  click: 0,
+  dblclick: 0,
+  see: 0,
+  fill: 1,
+  press: 1,
+  select: 1,
+  mark: 1,
+  upload: "files",
+};
+
+// Checks one step and resolves it to { action, selector, args }.
+function parseStep(step, where) {
+  onlyKeys(step, Object.keys(STEPS), `${where} (a step)`);
+  const entries = Object.entries(step);
+  if (entries.length !== 1) throw new Error(`${where}: a step is one action`);
+  const [action, value] = entries[0];
+  const takes = STEPS[action];
+  if (takes === 0) return { action, selector: text(value, where), args: [] };
+  const [selector, ...args] = list(value, where, { atLeast: 2 });
+  text(selector, where);
+  if (takes === "files") {
+    for (const file of args) {
+      onlyKeys(file, ["name", "mimeType", "text"], `${where} (a file)`);
+      text(file.name, `${where}.name`);
+      text(file.mimeType, `${where}.mimeType`);
+      if (typeof file.text !== "string") throw new Error(`${where}.text must be a string`);
+    }
+  } else if (args.length !== takes || typeof args[0] !== "string") {
+    throw new Error(`${where}: ${action} takes a selector and one text`);
+  }
+  return { action, selector, args };
+}
+
+// Checks one side of a view and fills its defaults.
 function parseSide(side, at, pattern, hint) {
   onlyKeys(side, ["url", "steps", "path"], at);
   const path = side.path ?? text(side.url, `${at}.url`).replace(/[?#].*$/, "");
   for (const [key, value] of Object.entries({ url: side.url, path }))
     if (!pattern.test(text(value, `${at}.${key}`))) throw new Error(`${at}.${key} ${hint}`);
   if (/[?#]/.test(path)) throw new Error(`${at}.path takes no query`);
-  const steps = list(side.steps ?? [], `${at}.steps`).map((step, i) => {
-    const where = `${at}.steps[${i}]`;
-    onlyKeys(step, ["click", "dblclick"], `${where} (a step)`);
-    const entries = Object.entries(step);
-    if (entries.length !== 1) throw new Error(`${where}: a step is one click or one dblclick`);
-    return { action: entries[0][0], selector: text(entries[0][1], where) };
-  });
+  const steps = list(side.steps ?? [], `${at}.steps`).map((step, i) =>
+    parseStep(step, `${at}.steps[${i}]`),
+  );
   return { url: side.url, path, steps };
+}
+
+/** The prototype's side of a view: an .html page below design/prototype/. */
+export function parsePrototypeSide(side, at) {
+  return parseSide(
+    side,
+    at,
+    /^(?!.*\.\.)[\w-][^:]*\.html([?#].*)?$/,
+    "must be an .html page below design/prototype/",
+  );
+}
+
+/** The frontend's side of a view: a path below --frontend. */
+export function parseFrontendSide(side, at) {
+  return parseSide(side, at, /^\/(?![/\\])/, "must be a path that starts with one /");
 }
 
 // Checks the mapping and fills its defaults. Throws, naming the place, on
@@ -199,21 +264,14 @@ export function parseMapping(source) {
     return {
       name: text(view.name, `${at}.name`),
       width,
-      prototype: parseSide(
-        view.prototype,
-        `${at}.prototype`,
-        /^(?!.*\.\.)[\w-][^:]*\.html([?#].*)?$/,
-        "must be an .html page below design/prototype/",
-      ),
-      frontend: parseSide(
-        view.frontend,
-        `${at}.frontend`,
-        /^\/(?![/\\])/,
-        "must be a path that starts with one /",
-      ),
+      prototype: parsePrototypeSide(view.prototype, `${at}.prototype`),
+      frontend: parseFrontendSide(view.frontend, `${at}.frontend`),
       elements: list(view.elements, `${at}.elements`, { atLeast: 1 }).map((element, e) => {
         const where = `${at}.elements[${e}]`;
-        onlyKeys(element, ["name", "prototype", "frontend", "dataColors", "exceptions"], where);
+        const known = ["name", "prototype", "frontend", "dataColors", "size", "exceptions"];
+        onlyKeys(element, known, where);
+        const { size = false } = element;
+        if (typeof size !== "boolean") throw new Error(`${where}.size must be true or false`);
         return {
           name: text(element.name, `${where}.name`),
           prototype: text(element.prototype, `${where}.prototype`),
@@ -222,8 +280,9 @@ export function parseMapping(source) {
             element.dataColors === undefined
               ? []
               : properties(element.dataColors, COLOR_PROPERTIES, `${where}.dataColors`),
+          size,
           exceptions: list(element.exceptions ?? [], `${where}.exceptions`).map((entry, x) =>
-            parseException(entry, `${where}.exceptions[${x}]`, element.dataColors ?? []),
+            parseException(entry, `${where}.exceptions[${x}]`, element.dataColors ?? [], size),
           ),
         };
       }),
@@ -352,8 +411,11 @@ function showColor([r, g, b, alpha]) {
 
 const hasBorder = (raw, i) => parseFloat(raw.styles[WIDTHS[i]]) > 0;
 
-// The printable value of every property of one measured element.
-export function describeStyles(raw) {
+const boxSize = ({ box }) => box.map((n) => `${Number(n.toFixed(2))}px`);
+
+// The printable value of every property of one measured element, and with `size`
+// the box it is drawn in.
+export function describeStyles(raw, { size = false } = {}) {
   const { styles, colors } = raw;
   const sides = (value) => shorthand(SIDES.map((_, i) => (hasBorder(raw, i) ? value(i) : "none")));
   return {
@@ -367,16 +429,17 @@ export function describeStyles(raw) {
     padding: shorthand(PADDINGS.map((p) => styles[p])),
     "background-color": showColor(colors["background-color"]),
     color: showColor(colors.color),
+    ...(size ? { [SIZE]: boxSize(raw).join(" ") } : {}),
   };
 }
 
 // The differing properties of two measured elements, prototype first. The style
 // and colour of a side only one of them draws are left to border-width.
-export function compareStyles(prototype, frontend) {
+export function compareStyles(prototype, frontend, { size = false } = {}) {
   const [a, b] = [prototype, frontend];
   const lengths = (names) => names.every((p) => sameLength(a.styles[p], b.styles[p]));
   const drawn = [0, 1, 2, 3].filter((i) => hasBorder(a, i) && hasBorder(b, i));
-  const [from, to] = [describeStyles(a), describeStyles(b)];
+  const [from, to] = [a, b].map((raw) => describeStyles(raw, { size }));
   const others = corners(b);
   const same = {
     "border-radius": corners(a).every((corner, i) => sameCorner(corner, others[i])),
@@ -389,12 +452,15 @@ export function compareStyles(prototype, frontend) {
     padding: lengths(PADDINGS),
     "background-color": sameColor(a.colors["background-color"], b.colors["background-color"]),
     color: sameColor(a.colors.color, b.colors.color),
+    [SIZE]: boxSize(a).every((side, i) => sameLength(side, boxSize(b)[i])),
   };
-  return PROPERTIES.filter((p) => !same[p]).map((property) => ({
-    property,
-    prototype: from[property],
-    frontend: to[property],
-  }));
+  return [...PROPERTIES, ...(size ? [SIZE] : [])]
+    .filter((p) => !same[p])
+    .map((property) => ({
+      property,
+      prototype: from[property],
+      frontend: to[property],
+    }));
 }
 
 // The declared data colours of one element that are no data: painted in both
@@ -501,8 +567,9 @@ export function formatValues(measured) {
     const at = place({ view, element });
     const base = light.get(at);
     if (theme === "light") light.set(at, values);
-    const changed = PROPERTIES.filter((p) => !base || base[p] !== values[p]);
-    const names = changed.length === 0 ? PROPERTIES : changed;
+    const all = Object.keys(values);
+    const changed = all.filter((p) => !base || base[p] !== values[p]);
+    const names = changed.length === 0 ? all : changed;
     return { at, theme, line: names.map((p) => `${p} ${values[p]}`).join("; ") };
   });
   return foldThemes(entries, ": ").join("\n");
@@ -552,6 +619,9 @@ const READ = {
   colorNames: [...COLORS, "background-color", "color"],
 };
 
+/** Reads the styles, the colours and the box of the one element of `locator`. */
+export const measureElement = (locator) => locator.evaluate(readElement, READ);
+
 const firstLine = (error) => error.message.split("\n")[0];
 
 // Why waiting for a selector, or a step on it, failed, in one sentence.
@@ -568,42 +638,108 @@ async function whyNoMatch(page, selector, error) {
   return `${what} (page: ${new URL(page.url()).pathname})`;
 }
 
-// Measures one side of a view in one theme. Resolves to the page's token colours
-// and one raw measurement per element, null where `errors` got the reason; to
-// null when the page itself could not be used.
-async function measureSide(context, { origin, prefix, view, side, theme, errors, tokenNames }) {
-  const page = await context.newPage();
-  const { url, steps, path } = view[side];
+// Drags the pointer over the first place `wanted` stands in one text node of the
+// element, the way a person marks a word.
+async function markText(page, selector, wanted) {
+  const box = await page.locator(selector).evaluate((element, text) => {
+    element.scrollIntoView({ block: "center" });
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const start = node.data.indexOf(text);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + text.length);
+      const rects = [...range.getClientRects()];
+      const [first, last] = [rects[0], rects.at(-1)];
+      return {
+        from: [first.left + 1, first.top + first.height / 2],
+        to: [last.right - 1, last.top + last.height / 2],
+      };
+    }
+    return null;
+  }, wanted);
+  if (box === null) throw new Error(`the text ${wanted} is not in it`);
+  await page.mouse.move(...box.from);
+  await page.mouse.down();
+  await page.mouse.move(...box.to, { steps: 5 });
+  await page.mouse.up();
+}
+
+// Does one step of a view.
+async function doStep(page, { action, selector, args }) {
+  const target = page.locator(selector);
+  if (action === "see") await target.waitFor({ state: "visible" });
+  else if (action === "select") await target.selectOption({ label: args[0] });
+  else if (action === "mark") await markText(page, selector, args[0]);
+  else if (action === "upload")
+    await target.setInputFiles(
+      args.map(({ name, mimeType, text }) => ({ name, mimeType, buffer: Buffer.from(text) })),
+    );
+  else await target[action](...args);
+}
+
+/**
+ * Opens one side of a view and does its steps; `ready` is what loading waits for,
+ * and `opened` runs between loading and the steps. Resolves to a function that says
+ * whether the page is still where the view ends, or to null when it did not get
+ * there; `fail` then has the reason.
+ */
+export async function openView(page, options) {
+  const { origin, prefix, side, fail, ready = "networkidle", opened } = options;
+  const { url, steps, path } = side;
   const target = new URL(`${origin}${prefix}${path}`);
   const arrived = (now) => now.origin === origin && now.pathname === target.pathname;
   const wrongPage = () => {
     const now = new URL(page.url());
     const where = now.origin === origin ? now.pathname : now.origin;
-    return `ended on ${where} instead of ${target.pathname} (when the steps navigate, "path" names the page)`;
+    fail(
+      `ended on ${where} instead of ${target.pathname} (when the steps navigate, "path" names the page)`,
+    );
   };
+  // Not the context's own limit: that is how long to look for something on a page that is there.
+  const response = await page.goto(`${origin}${prefix}${url}`, {
+    waitUntil: ready,
+    timeout: TIMEOUT_MS,
+  });
+  if (response?.status() !== 200) {
+    fail(`${prefix}${url} answered HTTP ${response?.status() ?? 0}`);
+    return null;
+  }
+  await opened?.();
+  for (const step of steps) {
+    try {
+      await doStep(page, step);
+    } catch (error) {
+      const why = await whyNoMatch(page, step.selector, error);
+      fail(`step ${step.action} "${step.selector}" ${why}`);
+      return null;
+    }
+  }
+  try {
+    await page.waitForURL(arrived);
+  } catch {
+    wrongPage();
+    return null;
+  }
+  await page.mouse.move(-1, -1);
+  return () => {
+    if (arrived(new URL(page.url()))) return true;
+    wrongPage();
+    return false;
+  };
+}
+
+// Measures one side of a view in one theme. Resolves to the page's token colours
+// and one raw measurement per element, null where `errors` got the reason; to
+// null when the page itself could not be used.
+async function measureSide(context, { origin, prefix, view, side, theme, errors, tokenNames }) {
+  const page = await context.newPage();
   const at = `${view.name} [${theme}] ${side}`;
   const fail = (what) => errors.push(`${at}: ${what}`);
   try {
-    const response = await page.goto(`${origin}${prefix}${url}`, { waitUntil: "networkidle" });
-    if (response?.status() !== 200) {
-      fail(`${prefix}${url} answered HTTP ${response?.status() ?? 0}`);
-      return null;
-    }
-    for (const { action, selector } of steps) {
-      try {
-        await page.locator(selector)[action]();
-      } catch (error) {
-        fail(`step ${action} "${selector}" ${await whyNoMatch(page, selector, error)}`);
-        return null;
-      }
-    }
-    try {
-      await page.waitForURL(arrived);
-    } catch {
-      fail(wrongPage());
-      return null;
-    }
-    await page.mouse.move(-1, -1);
+    const stillThere = await openView(page, { origin, prefix, side: view[side], fail });
+    if (stillThere === null) return null;
 
     const found = [];
     for (const element of view.elements) {
@@ -622,7 +758,7 @@ async function measureSide(context, { origin, prefix, view, side, theme, errors,
       await settleTheme(page, theme);
       const now = [];
       for (const selector of found)
-        now.push(selector && (await page.locator(selector).evaluate(readElement, READ)));
+        now.push(selector && (await measureElement(page.locator(selector))));
       if (last !== null && JSON.stringify(now) === JSON.stringify(last)) break;
       if (round === 20) throw new Error("the styles never stopped changing");
       last = now;
@@ -637,10 +773,7 @@ async function measureSide(context, { origin, prefix, view, side, theme, errors,
     const { colors: tokens } = await page
       .locator("html")
       .evaluate(readElement, { names: [], colorNames: tokenNames });
-    if (!arrived(new URL(page.url()))) {
-      fail(wrongPage());
-      return null;
-    }
+    if (!stillThere()) return null;
     return { elements: last, tokens };
   } catch (error) {
     fail(firstLine(error));
@@ -650,21 +783,22 @@ async function measureSide(context, { origin, prefix, view, side, theme, errors,
   }
 }
 
-// Compares every view. `designRoot` is the web root of the prototype, a
-// design/ directory; without a `frontend` origin only the prototype is measured.
-// `track` receives each resource to release as soon as it exists.
-export async function compareMapping(
-  { views },
-  {
-    chromium,
-    designRoot = join(REPO, "design"),
-    frontend = null,
-    credentials = null,
-    timeoutMs = TIMEOUT_MS,
-    launchArgs = [],
-    track,
-  },
-) {
+/**
+ * What both sides are opened in: the prototype served from `designRoot`, a
+ * design/ directory, and a browser that reaches nothing outside this machine.
+ * `open` makes a context, and `storageState` is the sign-in of `credentials` on
+ * the `frontend` origin. `track` receives each resource to release as soon as it
+ * exists; `refused` collects what the browser was kept from.
+ */
+export async function openStage({
+  chromium,
+  designRoot = join(REPO, "design"),
+  frontend = null,
+  credentials = null,
+  timeoutMs = TIMEOUT_MS,
+  launchArgs = [],
+  track,
+}) {
   const prototype = await listen(createHandler(designRoot));
   track(prototype.close);
   const refused = [];
@@ -689,20 +823,31 @@ export async function compareMapping(
     return context;
   };
 
-  let storageState;
-  if (frontend !== null && credentials !== null) {
+  // Signs an account in on the frontend and resolves to its storage state.
+  const signInAs = async (account) => {
     const context = await open({});
     const page = await context.newPage();
     try {
       // Its own empty list: a refused request, a web font say, stops a Session.
-      await signIn(new Session(new URL(frontend), [], timeoutMs), page, credentials);
+      await signIn(new Session(new URL(frontend), [], timeoutMs), page, account);
     } catch (error) {
       throw new Error(`sign-in failed: ${firstLine(error)}`);
     }
-    storageState = await context.storageState();
+    const state = await context.storageState();
     await context.close();
-  }
+    return state;
+  };
+  const storageState =
+    frontend !== null && credentials !== null ? await signInAs(credentials) : undefined;
+  const origin = `http://127.0.0.1:${prototype.port}`;
+  return { open, signInAs, storageState, refused, prototype: origin };
+}
 
+// Compares every view; without a `frontend` origin only the prototype is
+// measured. `options` reach openStage.
+export async function compareMapping({ views }, options) {
+  const { designRoot = join(REPO, "design"), frontend = null } = options;
+  const { open, storageState, refused, prototype } = await openStage(options);
   const tokenNames = ["tokens.css", "data-palette.css"]
     .map((file) => join(designRoot, "system/tokens", file))
     .filter((path) => existsSync(path))
@@ -730,16 +875,16 @@ export async function compareMapping(
           await context.close();
         }
       };
-      const a = await measure(`http://127.0.0.1:${prototype.port}`, "/prototype/", "prototype");
+      const a = await measure(prototype, "/prototype/", "prototype");
       const b =
         frontend === null ? null : await measure(frontend, "", "frontend", { storageState });
       view.elements.forEach((element, i) => {
         const at = { view: view.name, element: element.name, theme };
         const [from, to] = [a?.elements[i], b?.elements[i]];
-        if (from) measured.push({ ...at, values: describeStyles(from) });
+        if (from) measured.push({ ...at, values: describeStyles(from, element) });
         if (from && to) {
           const { dataColors, exceptions } = element;
-          results.push({ ...at, dataColors, exceptions, diffs: compareStyles(from, to) });
+          results.push({ ...at, dataColors, exceptions, diffs: compareStyles(from, to, element) });
         }
       });
       if (b) frontends.push(b);

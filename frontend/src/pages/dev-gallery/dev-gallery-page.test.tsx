@@ -9,10 +9,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { alertVariantValues } from "@/components/ui/alert";
+import { statusPillToneValues } from "@/components/ui/status-pill";
 import { LANGUAGE_STORAGE_KEY, i18n, readStoredLanguage } from "@/lib/i18n";
 import { THEME_STORAGE_KEY, initTheme, setThemeChoice } from "@/lib/theme";
 
 import { renderGallery } from "./render-gallery.test-helper";
+import { gallerySections } from "./variant-catalog";
 
 describe("DevGalleryPage Alert samples", () => {
   it("shows every Alert sample as a note, with no live alert region on the page", () => {
@@ -25,7 +27,7 @@ describe("DevGalleryPage Alert samples", () => {
 });
 
 describe("DevGalleryPage Empty samples (component-gallery, Empty 區塊有表格儲存格樣本)", () => {
-  it("shows the panel, compact and cell samples in order; the cell has no dashed box or icon", () => {
+  it("shows the panel, compact, cell and page samples in order; the cell has no dashed box or icon", () => {
     renderGallery();
 
     const states = screen.getByRole("region", { name: "Skeleton · Empty" });
@@ -33,7 +35,12 @@ describe("DevGalleryPage Empty samples (component-gallery, Empty 區塊有表格
       states.querySelectorAll<HTMLElement>('[data-gallery-item^="empty:sample:"]'),
       (item) => item.dataset.galleryItem,
     );
-    expect(samples).toEqual(["empty:sample:panel", "empty:sample:compact", "empty:sample:cell"]);
+    expect(samples).toEqual([
+      "empty:sample:panel",
+      "empty:sample:compact",
+      "empty:sample:cell",
+      "empty:sample:page",
+    ]);
 
     const cell = states.querySelector<HTMLElement>('[data-gallery-item="empty:sample:cell"]');
     expect(cell).not.toBeNull();
@@ -42,6 +49,39 @@ describe("DevGalleryPage Empty samples (component-gallery, Empty 區塊有表格
     expect(cell).toHaveClass("mx-auto", "max-w-[520px]");
     expect(cell?.querySelector("svg")).toBeNull();
     expect(within(states).getByText("篩選後沒有符合的資料")).toBeVisible();
+  });
+});
+
+describe("DevGalleryPage Empty page sample (component-gallery, Empty 區塊有整頁樣本)", () => {
+  it("has no frame, no icon and no title, only a centred description and one action", () => {
+    renderGallery();
+
+    const states = screen.getByRole("region", { name: "Skeleton · Empty" });
+    const page = states.querySelector<HTMLElement>('[data-gallery-item="empty:sample:page"]');
+    expect(page).not.toBeNull();
+    expect(page).toHaveAttribute("data-variant", "page");
+    expect(page).not.toHaveClass("border-dashed");
+    expect(page).toHaveClass("text-center");
+    expect(page?.querySelector("svg")).toBeNull();
+    expect(page?.querySelectorAll("p")).toHaveLength(1);
+    expect(within(page as HTMLElement).getByText("換個條件或清除篩選再試一次")).toBeVisible();
+    expect(within(page as HTMLElement).getAllByRole("button")).toHaveLength(1);
+  });
+});
+
+describe("DevGalleryPage Status Pill samples (component-gallery)", () => {
+  it("Status Pill 區塊展示每一種色調: one item with its own word for every tone, and the count", () => {
+    renderGallery();
+
+    const section = screen.getByRole("region", { name: "Status Pill" });
+    const pills = Array.from(
+      section.querySelectorAll<HTMLElement>('[data-gallery-item^="status-pill:tone:"]'),
+      (item) => item.textContent,
+    );
+    expect(pills).toEqual([...statusPillToneValues]);
+    expect(
+      within(section).getByText(`tone × ${String(statusPillToneValues.length)}`),
+    ).toBeVisible();
   });
 });
 
@@ -128,7 +168,9 @@ describe("DevGalleryPage appearance switch (component-gallery, clarification Q5)
     renderGallery();
     const toggle = screen.getByRole("button", { name: "切換為深色模式" });
 
-    for (let step = 0; step < 30 && document.activeElement !== toggle; step += 1) {
+    // The switch comes after the index, one link per section.
+    const stops = gallerySections.length + 5;
+    for (let step = 0; step < stops && document.activeElement !== toggle; step += 1) {
       await user.tab();
     }
     expect(toggle).toHaveFocus();
