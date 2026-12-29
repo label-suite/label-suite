@@ -2734,6 +2734,11 @@
     el.setAttribute('data-output-key', output.outKey);
     if (profile.outputTypes.length > 1) el.appendChild(buildText('span', 'dry-run-feedback-output-name', getOutputTypeLabel(output.outKey)));
     if (output.modified || output.excluded) el.appendChild(buildFeedbackCompare(output));
+    /* 用到的實體不在最終答案裡而一起不列入的關係，一筆一列；那一列就是原因（第 3 條，Q71）。 */
+    var leftOut = output.leftOut || [];
+    window.LabelSuiteAnnotationWorkspaceData.listLeftRelations({ leftOut: leftOut }, CURRENT_LANG).forEach(function (text) {
+      el.appendChild(buildText('span', 'dry-run-feedback-reason', text, 'ws-dry-run-feedback-left-relation'));
+    });
 
     output.deciders.forEach(function (decider) {
       el.appendChild(buildText('span', 'dry-run-feedback-source', t('dryRunFeedbackSourceTpl', {
@@ -2752,7 +2757,7 @@
     /* 沒有引用寫法時另給入口；沒寫理由就沒有入口，被修改的那一種顯示佔位文案（第 9、10 條）。 */
     if (output.reasons.length && !cited) {
       el.appendChild(buildGuidelineButton(t('dryRunFeedbackGuidelineLink'), profile, null));
-    } else if (!output.reasons.length && output.modified) {
+    } else if (!output.reasons.length && output.modified && !leftOut.length) {
       el.appendChild(buildText('span', 'dry-run-feedback-reason', t('dryRunFeedbackNoReason'), 'ws-dry-run-feedback-no-reason'));
     }
     return el;

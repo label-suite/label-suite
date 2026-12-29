@@ -2801,6 +2801,16 @@
     return getUnitRulers(taskId, runType, sampleId, identity.annotatorId).arbiterIds.indexOf(identity.reviewerId) !== -1;
   }
 
+  /* 他是啟用中的仲裁者，但標記過這個單位、沒有審過它，所以不能裁（規格 04-02 Q122）。 */
+  function isAnnotatingArbiter(taskId, runType, sampleId, identity) {
+    var owners = global.LabelSuiteReviewOwners;
+    return taskArbiterRoster(taskId).indexOf(identity.reviewerId) !== -1 &&
+      reviewerAnnotatorIds(taskId)[owners.accountOf(identity.reviewerId)] === identity.annotatorId &&
+      !readReviewerSubmissions(taskId, runType, sampleId, { annotatorId: identity.annotatorId }).some(function (submission) {
+        return owners.accountOf(submission.reviewerId) === owners.accountOf(identity.reviewerId);
+      });
+  }
+
   /* 還有沒有沒裁定過的爭議項。裁為兩者皆非的在等專案負責人處置，已經沒有東西可以裁（規格 04-01 第 26、78 條）。 */
   function hasOpenDispute(taskId, runType, sampleId, identity, outKeys) {
     var arbState = getArbitrationState(taskId, runType, sampleId, identity);
@@ -2808,6 +2818,169 @@
     return getDisputeItems(taskId, runType, sampleId, identity, outKeys).some(function (item) {
       var stored = arbState[item.outKey + '::' + item.key];
       return !latestRejectVote(stored) && !itemResolved(stored, exceptionPoolRecordFor(pool, item));
+    });
+  }
+
+  /* 一個審核單位目前的結果（規格 04-02 §仲裁版面 第 22 條、§最終例外池 第 11、12 條）：把裁定與例外處置放回標記員的答案，
+     再拿掉用到的實體已經不在的關係。定稿卡、按下之前的說明、自訂答案給選的實體與試標回饋都用這一份。
+     只算，不讀儲存：`unit` 是 { outKeys, annotator, reviewer, items, arbitration, pool }，前兩個是兩邊送出的內容。
+     回傳
+       answers          逐輸出類型的答案；還沒定案的爭議項不在裡面
+       bypassed         定案為「無法判定」的輸出類型
+       excluded         排除於資料集的爭議項
+       settledEntities  已經定案的實體
+       leftOut          因為用到的實體不在而一起不列入的關係
+       followsEntities  關係識別跟著實體辨識變成「無法判定」 */
+  function settleUnit(unit) {
+    var out = { answers: {}, bypassed: {}, excluded: [], settledEntities: [], leftOut: [], followsEntities: false };
+    var openEntities = [];
+    var relations = [];
+    var isListed = { multi_label: true, sequence_tagging: true, entity_recognition: true, relation_identification: true };
+    function sideAnswer(side, outKey) {
+      return side ? convertSubmissionAnswer(outKey, side) : null;
+    }
+    function isExcluded(record) { return !!record && record.action === 'exclude_from_dataset'; }
+    unit.outKeys.forEach(function (outKey) {
+      var answer = sideAnswer(unit.annotator, outKey);
+      if (unit.annotator && (unit.annotator.previewBypass || {})[outKey]) out.bypassed[outKey] = true;
+      /* 清單型的答案逐筆記著是誰的，關係才知道要看哪一邊的實體。 */
+      var rows = isListed[outKey] ? (answer || []).map(function (value) { return { value: value, side: 'annotator' }; }) : null;
+      var custom = null;
+      unit.items.filter(function (item) { return item.outKey === outKey; }).forEach(function (item) {
+        var isWhole = item.key === outKey;
+        var record = exceptionPoolRecordFor(unit.pool, item);
+        var stored = unit.arbitration[outKey + '::' + item.key];
+        var isDisposed = isExcluded(record) || hasLegitimateFinalizedValue(record);
+        var isRuled = !isDisposed && !!stored && !!stored.finalized_by && hasLegitimateFinalizedValue(stored);
+        if (isDisposed && record.action === 'custom_answer') { custom = record; return; }
+        if (isExcluded(record)) out.excluded.push(item);
+        var value = isExcluded(record) ? null : isDisposed ? record.finalized_value : isRuled ? stored.finalized_value : null;
+        var vote = isRuled && (stored.votes || []).filter(function (entry) { return entry.arbiter_id === stored.finalized_by; }).pop();
+        var side = (isDisposed ? record.action === 'adopt_reviewer' : !!vote && vote.choice === 'adopt_b') ? 'reviewer' : 'annotator';
+        if (isWhole && !isExcluded(record) && (isDisposed || isRuled)) {
+          if (value === null || value === undefined) out.bypassed[outKey] = true; else delete out.bypassed[outKey];
+        }
+        if (outKey === 'entity_recognition' && !isDisposed && !isRuled) {
+          [item.annotatorValue].concat(Object.keys(item.reviewerValues || {}).map(function (id) { return item.reviewerValues[id]; }))
+            .forEach(function (each) { openEntities = openEntities.concat(each || []); });
+        }
+        if (isWhole) {
+          if (rows) rows = (value || []).map(function (each) { return { value: each, side: side }; });
+          else answer = value;
+        } else if (rows) {
+          rows = rows.filter(function (row) { return itemMergeKey(outKey, row.value) !== item.key; });
+          if (value !== null && value !== undefined) rows.push({ value: value, side: side });
+        } else if (outKey === 'multi_dim') {
+          answer = Object.assign({}, answer);
+          if (value === null || value === undefined) delete answer[item.key]; else answer[item.key] = value;
+        } else {
+          answer = value;
+        }
+      });
+      if (custom) {
+        delete out.bypassed[outKey];
+        if (custom.is_bypass) out.bypassed[outKey] = true;
+        out.excluded = out.excluded.filter(function (item) { return item.outKey !== outKey; });
+        if (rows) rows = (custom.finalized_value || []).map(function (each) { return { value: each, side: 'custom' }; });
+        else answer = custom.finalized_value;
+        if (outKey === 'relation_identification') unit = Object.assign({}, unit, { offered: custom.offered_entities });
+        if (outKey === 'entity_recognition') openEntities = [];
+      }
+      if (rows && out.bypassed[outKey]) rows = [];
+      if (outKey === 'relation_identification') relations = rows;
+      out.answers[outKey] = rows ? rows.map(function (row) { return row.value; }) : out.bypassed[outKey] ? null : answer;
+    });
+    if (unit.outKeys.indexOf('entity_recognition') === -1) return out;
+    out.settledEntities = out.answers.entity_recognition.slice();
+    if (unit.outKeys.indexOf('relation_identification') === -1) return out;
+
+    var isRelationExcluded = out.excluded.some(function (item) { return item.key === 'relation_identification'; });
+    var isRuledBypass = out.bypassed.entity_recognition && !((unit.annotator || {}).previewBypass || {}).entity_recognition;
+    if (out.bypassed.entity_recognition && !isRelationExcluded) {
+      out.followsEntities = isRuledBypass;
+      out.bypassed.relation_identification = true;
+      out.answers.relation_identification = [];
+      return out;
+    }
+    /* 「用到」看那一側自己的答案：主體或客體在同一個位置有實體才算；沒有位置的、本來就對不到的都不算。類型不看。 */
+    var sides = {
+      annotator: sideAnswer(unit.annotator, 'entity_recognition'), reviewer: sideAnswer(unit.reviewer, 'entity_recognition'),
+      custom: unit.offered,
+    };
+    function has(list, relation, part) {
+      var start = relation[part + 'Start'], end = relation[part + 'End'];
+      if (start == null || end == null) return false;
+      var place = placeKey('', start, end, relation[part + 'Segment'], relation[part + 'UttId']);
+      return (list || []).some(function (entity) {
+        return entity.start != null && entity.end != null && placeKey('', entity.start, entity.end, entity.segment, entity.utt_id) === place;
+      });
+    }
+    var staying = out.settledEntities.concat(openEntities);
+    var kept = relations.filter(function (row) {
+      var isOut = ['subj', 'obj'].some(function (part) {
+        return has(sides[row.side], row.value, part) && !has(staying, row.value, part);
+      });
+      if (isOut) out.leftOut.push(row.value);
+      return !isOut;
+    });
+    out.answers.relation_identification = kept.map(function (row) { return row.value; });
+    return out;
+  }
+
+  /* 存下來的一個單位，加上還沒送出的選擇。`pending` 是 { votes: { itemId: { choice, value } }, pool: { 鍵: 紀錄 } }，
+     照現在選的算；`votes` 裡選了兩者皆非的還沒有定案。 */
+  function getUnitResult(taskId, runType, sampleId, identity, outKeys, pending) {
+    var arbitration = Object.assign({}, getArbitrationState(taskId, runType, sampleId, identity));
+    var votes = (pending && pending.votes) || {};
+    Object.keys(votes).forEach(function (itemId) {
+      var vote = { arbiter_id: 'pending', choice: votes[itemId].choice };
+      arbitration[itemId] = votes[itemId].choice === 'reject' ? { votes: [vote] }
+        : { votes: [vote], finalized_by: 'pending', finalized_value: votes[itemId].value === undefined ? null : votes[itemId].value };
+    });
+    var review = ownerReviewerSubmission(taskId, runType, sampleId, identity);
+    return settleUnit({
+      outKeys: outKeys,
+      annotator: getSubmission(taskId, 'annotator', runType, sampleId, identity),
+      reviewer: review && review.answers,
+      items: getDisputeItems(taskId, runType, sampleId, identity, outKeys),
+      arbitration: arbitration,
+      pool: Object.assign({}, getExceptionPool(taskId, runType, sampleId, identity), pending && pending.pool),
+    });
+  }
+
+  /* 一筆關係只寫三個詞，不寫位置：`左心耳→位於→心房`。 */
+  function relationShortText(relation) {
+    return ['subj', 'rel', 'obj'].map(function (part) {
+      var word = String(relation[part] == null ? '' : relation[part]).replace(/\s*\((?:#[^()]*|\d+\s*,\s*\d+)\)$/, '');
+      return relation[part + 'Segment'] != null ? word.replace(/\s+\S+$/, '') : word;
+    }).join('→');
+  }
+
+  /* 任一方不在最終答案裡的關係，要說的那一句（第 22 條）。工作區、任務詳情與試標回饋用同一組字；沒有就是空字串。 */
+  var LEFT_OUT_TEXTS = {
+    zh: { before: '用到這些實體的 {n} 筆關係會一起不進最終答案：{list}', after: '{relation}：用到的實體不在最終答案裡，一起不列入',
+      follows: '{relation}一併記為無法判定，共用{entity}的理由。', comma: '、' },
+    en: { before: 'Relations that will also leave the final answer because they use these entities: {n} ({list})',
+      after: '{relation}: left out because an entity it uses is not in the final answer',
+      follows: '{relation} is marked undecidable too and shares the reason given for {entity}.', comma: ', ' },
+  };
+  function followsText(lang) {
+    var types = global.OUTPUT_TYPE_REGISTRY || {};
+    function name(outKey) { return (types[outKey] || {})[lang] || outKey; }
+    return LEFT_OUT_TEXTS[lang].follows.replace('{relation}', name('relation_identification')).replace('{entity}', name('entity_recognition'));
+  }
+  function describeLeavingRelations(result, lang) {
+    var words = LEFT_OUT_TEXTS[lang];
+    if (result.followsEntities) return followsText(lang);
+    if (!result.leftOut.length) return '';
+    return words.before.replace('{n}', String(result.leftOut.length))
+      .replace('{list}', function () { return result.leftOut.map(relationShortText).join(words.comma); });
+  }
+  /* 定稿之後的說法：一筆關係一列。 */
+  function listLeftRelations(result, lang) {
+    if (result.followsEntities) return [followsText(lang)];
+    return result.leftOut.map(function (relation) {
+      return LEFT_OUT_TEXTS[lang].after.replace('{relation}', function () { return relationShortText(relation); });
     });
   }
 
@@ -3161,7 +3334,7 @@
    * UI gate left for this layer to lean on -- label-suite/label-suite#187
    * removed the one issue singyichen/label-suite#920 had put there. This layer
    * writes what it is given, unchanged. */
-  function resolveExceptionPoolItem(taskId, runType, sampleId, identity, key, action, value, reason) {
+  function resolveExceptionPoolItem(taskId, runType, sampleId, identity, key, action, value, reason, offeredEntities) {
     var versions = getExceptionPoolVersions(taskId, runType, sampleId, identity);
     var record = {
       resolver_id: DEFAULT_PROJECT_LEADER_ID,
@@ -3171,6 +3344,8 @@
     };
     if (action !== 'exclude_from_dataset') record.finalized_value = value;
     if (action === 'custom_answer' && value === null) record.is_bypass = true;
+    /* 關係的自訂答案另外記下當時給他選的實體，之後才看得出哪一筆用到不在的實體。 */
+    if (offeredEntities) record.offered_entities = offeredEntities;
     versions[key] = (versions[key] || []).concat(record);
     try {
       global.localStorage.setItem(
@@ -4314,6 +4489,11 @@
     answerToken: answerToken,
     isArbiterCandidate: isArbiterCandidate,
     getUnitRulers: getUnitRulers,
+    isAnnotatingArbiter: isAnnotatingArbiter,
+    settleUnit: settleUnit,
+    getUnitResult: getUnitResult,
+    describeLeavingRelations: describeLeavingRelations,
+    listLeftRelations: listLeftRelations,
     hasOpenDispute: hasOpenDispute,
     findRulingConflicts: findRulingConflicts,
     readReviewerSubmissions: readReviewerSubmissions,

@@ -131,6 +131,10 @@
     review_approved: ['reviewer'],
     choices_conflict: ['reviewer'],
     exception_conflict: ['project_leader'],
+    relations_leave: ['reviewer'],
+    relations_follow: ['reviewer'],
+    exception_relation: ['project_leader'],
+    entities_changed: ['project_leader'],
     bypass_off: ['annotator', 'project_leader'],
   };
 
@@ -262,6 +266,34 @@
     reasons[output.type] = '';
     return submitReviewedUnit(profile, context, data.getRecordId(record, 0), 'reviewer_wang', payload(false),
       Object.assign(payload(true), { decisions: decisions, reasons: reasons }));
+  }
+
+  /* 標記員標了三個實體與兩筆關係；審核員刪掉第二、第三個實體，兩筆關係照舊（`isBypass` 時改成對實體辨識選「無法裁決」）。
+     第一筆關係用到第二個實體，第二筆的客體本來就對不到實體。 */
+  function seedRelationUnit(profile, context, isBypass, annotatorId) {
+    var sample = annotatedFirstSample(profile, 3, 2);
+    if (!sample) return null;
+    var reviewed = { previewState: {}, previewEntities: sample.entities.slice(0, isBypass ? 3 : 1), previewTriples: sample.triples };
+    return submitReviewedUnit(profile, Object.assign({}, context, { identity: { annotatorId: annotatorId || context.identity.annotatorId } }),
+      sample.sampleId, 'reviewer_wang', { previewState: {}, previewEntities: sample.entities, previewTriples: sample.triples },
+      Object.assign(reviewed, {
+        decisions: { entity_recognition: isBypass ? 'bypass' : 'modify', relation_identification: 'approve' },
+        reasons: { entity_recognition: isBypass ? '' : '第三個不是實體。' },
+      }));
+  }
+
+  /* 任務詳情（sim_leader_units=1）：兩個單位等負責人裁定，試標與正式標記都有，只在那一頁的記憶體。 */
+  function seedLeaderUnits(profile) {
+    keepAnswersInMemory(profile.id);
+    ['dry_run', 'official_run'].forEach(function (runType) {
+      /* 沒有關係識別的任務（T002、T006、T007）：一個單位，兩項都留下就合不起來（03-03-S511）。 */
+      if (!annotatedFirstSample(profile, 3, 2)) {
+        seedConflictUnit(profile, { runType: runType, identity: { annotatorId: '113450022' } });
+        return;
+      }
+      seedRelationUnit(profile, { runType: runType, identity: {} }, false, '113450022');
+      seedRelationUnit(profile, { runType: runType, identity: {} }, true, 'kioleemg12');
+    });
   }
 
   /* 審核員在別的視窗又送出一次審核。 */
@@ -613,6 +645,39 @@
       });
     },
 
+    /* 實體拿掉了，用到它的關係會一起離開；或實體辨識是「無法裁決」，採 B 時關係跟著是「無法判定」（04-02-S472 的 (3)、(4)）。 */
+    relations_leave: function (profile, context) { seedRelationUnit(profile, context, false); },
+    relations_follow: function (profile, context) { seedRelationUnit(profile, context, true); },
+
+    /* 關係識別落入例外池：四個實體，兩個沒有爭議，一個仲裁採 B 拿掉了，一個兩者皆非還沒處置（04-02-S478 的 (3)）。 */
+    exception_relation: function (profile, context) {
+      var sample = annotatedFirstSample(profile, 4, 2);
+      if (!sample) return null;
+      var unit = submitReviewedUnit(profile, context, sample.sampleId, 'reviewer_wang',
+        { previewState: {}, previewEntities: sample.entities, previewTriples: sample.triples }, {
+          previewState: {}, previewEntities: sample.entities.slice(0, 2), previewTriples: sample.triples,
+          decisions: { entity_recognition: 'modify', relation_identification: 'bypass' },
+          reasons: { entity_recognition: '後兩個不是實體。', relation_identification: '' },
+        });
+      voteOnUnit(profile, context, unit, function (item, i) { return i === 0 ? { choice: 'adopt_b' } : { choice: 'reject', reason: '' }; });
+      return unit;
+    },
+
+    /* 同上；按下「確認處置」之前，別的視窗以自訂答案收尾實體辨識，裡面只留第一個實體（04-02-S357 的 (2)）。 */
+    entities_changed: function (profile, context) {
+      var unit = SIM_STATES.exception_relation(profile, context);
+      if (!unit) return;
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      document.addEventListener('click', function change(event) {
+        if (!event.target.closest('[data-testid="ws-exception-pool-confirm"]')) return;
+        document.removeEventListener('click', change, true);
+        var first = data.convertSubmissionAnswer('entity_recognition',
+          data.getSubmission(profile.id, 'annotator', context.runType, unit.sampleId, unit.identity)).slice(0, 1);
+        unit.items.filter(function (item) { return item.outKey === 'entity_recognition'; })
+          .forEach(function (item) { settleException(profile, context, unit, 'custom_answer', item, first); });
+      }, true);
+    },
+
     /* 項目對、爭議中：審核員把一筆標記改到第二段同樣的起訖，三元組的客體也跟著改。 */
     pair_dispute: function (profile, context) {
       SIM_STATES.pair(profile, Object.assign({}, context, { role: 'annotator' }));
@@ -876,5 +941,5 @@
   }
 
   window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people,
-    personParts: personParts, NAMESAKES: NAMESAKES };
+    personParts: personParts, accountCode: accountCode, seedLeaderUnits: seedLeaderUnits, NAMESAKES: NAMESAKES };
 })();
