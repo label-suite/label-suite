@@ -375,7 +375,7 @@ sequenceDiagram
 
 - 外鍵指向單位，不指向名額（#1327）
 - 一個 migration 接在 #1229 的 `9c1e5b7a3d42` 之後，不補舊資料：沒有任何裁定過的單位
-- **升版**：PostgreSQL 直接加；SQLite 加 CHECK 要重建 `annotation_review_unit` 與歷程表，歷程的觸發器要重建，做法照 `b4e8d1c60a27`
+- **升版**：PostgreSQL 直接加；SQLite 的歷程表重建，觸發器一起重建，做法照 `b4e8d1c60a27`；`annotation_review_unit` 被草稿與修訂以 RESTRICT 指著，不能重建，所以加兩欄之後改存著的定義文字，做法照 `b7e2c94d1a60`（`clarification.md` Q3）。PostgreSQL 的歷程 CHECK 最後才改，獨佔鎖只留到那一次掃描結束
 - **降版**：有任何票或收尾時拒絕，和 #1229 相同；空的才還原得了
 - **有票就凍結審核，由資料庫守**：`annotation_review_submission_revision` 加一個 `BEFORE INSERT` 觸發器，那個單位的 `ruled_at` 有值就拒絕。前一版的程式不認得票，退回去時仍會讓原審核員改判；它一定先新增修訂、再改單位，在同一個交易，所以擋住修訂就什麼都不會變。這一版的程式先自己拒絕，碰不到它。草稿不另外擋：只有待審的單位存得進草稿，有票的單位一定審核過
 - 字典「`item_key` 的編碼待定」就此定案：`answer_diff` 給的那一個字串
