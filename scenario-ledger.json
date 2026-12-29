@@ -2442,18 +2442,6 @@
       "note": "Added by a spec change (#1231), moved from #1229 by a spec change (#1352); no test yet. It needs a real arbitration, which #1350 builds."
     },
     {
-      "id": "04-01-S197",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Added by a spec change (#1214); no test yet. #1479 builds the reviewer's task summary and quick review."
-    },
-    {
-      "id": "04-01-S198",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Added by a spec change (#1214); no test yet. #1479 builds the reviewer's task summary and quick review."
-    },
-    {
       "id": "04-02-S359",
       "status": "moved",
       "issue": 1351,
@@ -2566,12 +2554,6 @@
       "status": "moved",
       "issue": 785,
       "note": "Added by a spec change (#1236); no test yet. #785 builds the quality figures of each annotator."
-    },
-    {
-      "id": "04-01-S207",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Added by a spec change (#1236); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
       "id": "04-02-S370",
@@ -2983,12 +2965,6 @@
       "status": "partial",
       "issue": 736,
       "note": "The reviewer-list-summary change (#1479) verifies which unit is next, for the list and the dashboard alike (test_review_quick_entry.py); pressing Quick Review on the dashboard goes to #736."
-    },
-    {
-      "id": "04-01-S160",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1479 builds the reviewer's task summary and quick review."
     },
     {
       "id": "03-03-S400",
@@ -3746,30 +3722,6 @@
       "note": "The reviewer-list-rows change (#1478) verifies the numbers of the list and the calculation both pages share (test_review_list_answers.py); the task detail page's side goes to #1258."
     },
     {
-      "id": "04-01-S225",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
-    },
-    {
-      "id": "04-01-S227",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
-    },
-    {
-      "id": "04-01-S228",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Added by a spec change (#1477); no test yet. #1479 builds the reviewer's task summary and quick review."
-    },
-    {
-      "id": "04-01-S229",
-      "status": "moved",
-      "issue": 1479,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1479 builds the reviewer's task summary and quick review."
-    },
-    {
       "id": "04-01-S232",
       "status": "partial",
       "issue": 1350,
@@ -4037,6 +3989,21 @@
       "status": "partial",
       "issue": 736,
       "note": "The reviewer-list-summary change (#1479) verifies that the reader meant for the dashboard gives several tasks the numbers their lists show (test_review_summary.py); comparing the two pages goes to #736."
+    },
+    {
+      "id": "04-01-S149",
+      "owner": "unit",
+      "note": "unit owns it: lead-time.test.tsx reads the three lines and 「45 秒」 as the page writes them; test_review_list_activity.py verifies the platform gives 45 seconds."
+    },
+    {
+      "id": "04-01-S217",
+      "owner": "e2e",
+      "note": "e2e owns it: annotation-review-list.spec.ts looks at the row and presses it in both languages, and reads what the page received; test_review_list_own_pending.py verifies the platform gives the row without its answers."
+    },
+    {
+      "id": "04-01-S238",
+      "owner": "e2e",
+      "note": "e2e owns it: annotation-review-list.spec.ts sees the two cells loading while the rest of the row works; test_review_list_large.py verifies the platform leaves the large answers out."
     }
   ]
 }

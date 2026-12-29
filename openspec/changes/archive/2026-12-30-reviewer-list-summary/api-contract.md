@@ -27,7 +27,7 @@
 
 ## 共用契約
 
-- envelope、cookie 身分、`Cache-Control: private, no-store`、分頁與 `404` 的寫法同 `listReviewUnits`；語言照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。三個回應都不依語言改變，所以沒有 `Vary`
+- envelope、cookie 身分、`Cache-Control: private, no-store`、分頁與 `404` 的寫法同 `listReviewUnits`；語言照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。三個回應都不依語言改變，所以沒有 `Vary`
 - 沒有審核員的參數：永遠是登入的那一位。送了沒宣告的 query 參數會被忽略
 - 授權順序：`401 AUTH_REQUIRED` → `404 NOT_FOUND`（作用角色、身分、任務看不到）→ `403 PERMISSION_DENIED` → `422 VALIDATION_FAILED`
 
@@ -136,7 +136,7 @@
 
 ### Response
 
-分頁照 [A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)；`total` 等於同一刻的 `unsubmittedItemCount`。另有 `runId`（string（UUID），nullable）：這一頁是哪一次執行的。`items[]` 是 `UnsubmittedItemData`：
+分頁照 [A3](../../../../docs/development/rules/api-agent-rules.mdx#a3-分頁)；`total` 等於同一刻的 `unsubmittedItemCount`。另有 `runId`（string（UUID），nullable）：這一頁是哪一次執行的。`items[]` 是 `UnsubmittedItemData`：
 
 | 欄位            | 型別           | nullable | 說明                             |
 | :-------------- | :------------- | :------- | :------------------------------- |
