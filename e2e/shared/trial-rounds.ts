@@ -14,7 +14,7 @@ import type { Page } from "@playwright/test";
 
 import type { TaskOverviewData } from "../../frontend/src/api/generated/label-suite.schemas.ts";
 
-import { createAccount, type TestAccount } from "./accounts.ts";
+import { newPerson, type TestAccount } from "./accounts.ts";
 import { test } from "./fixtures/index.ts";
 import {
   SINGLE_OUTPUT,
@@ -83,9 +83,30 @@ export async function readOverview(page: Page, taskId: string): Promise<TaskOver
   return (await dataOf(response)) as TaskOverviewData;
 }
 
+/** Creates an account for each of `people` and makes them members of the task, in one helper run. */
+function createMembers(
+  taskId: string,
+  people: readonly { name: string; role: "annotator" | "reviewer" }[],
+): TestAccount[] {
+  const made = people.map(({ name, role }) => ({ ...newPerson({ name }), role }));
+  // The sign-in secrets go over standard input: an argument would show in a failure's message.
+  const input = made.map(({ passphrase, ...person }) => ({ ...person, password: passphrase }));
+  const answer = runHelper(["add-team", "--task", taskId], JSON.stringify(input));
+  const ids = (answer as { ids?: unknown } | null)?.ids;
+  if (!Array.isArray(ids) || ids.length !== made.length) {
+    throw new Error("task_db.py add-team answered something other than one id for each person.");
+  }
+  return made.map(({ email, name, passphrase }, index) => ({
+    id: String(ids[index]),
+    email,
+    name,
+    passphrase,
+  }));
+}
+
 /**
  * Adds annotators and a review roster, so the task has everyone a publication
- * needs. Each account is one run of a helper script, so the journey gets more time.
+ * needs. Preparing the task takes longer than most journeys, so this one gets more time.
  */
 export async function addTeam(
   page: Page,
@@ -93,19 +114,21 @@ export async function addTeam(
   { names, annotators = names?.length ?? 2, arbiter = true }: TeamOptions = {},
 ): Promise<Team> {
   test.slow();
+  const made = createMembers(taskId, [
+    ...Array.from({ length: annotators }, (_, index) => ({
+      name: names?.[index] ?? `測試標記員 ${String(index + 1)}`,
+      role: "annotator" as const,
+    })),
+    ...["測試審核員", ...(arbiter ? ["測試仲裁者"] : [])].map((name) => ({
+      name,
+      role: "reviewer" as const,
+    })),
+  ]);
   const team: Team = {
-    annotators: Array.from({ length: annotators }, (_, index) =>
-      createAccount({ name: names?.[index] ?? `測試標記員 ${String(index + 1)}` }),
-    ),
-    reviewer: createAccount({ name: "測試審核員" }),
-    arbiter: arbiter ? createAccount({ name: "測試仲裁者" }) : null,
+    annotators: made.slice(0, annotators),
+    reviewer: made[annotators]!,
+    arbiter: made[annotators + 1] ?? null,
   };
-  const reviewing = team.arbiter === null ? [team.reviewer] : [team.reviewer, team.arbiter];
-  const members = [
-    ...team.annotators.map((each) => `${each.email}:annotator`),
-    ...reviewing.map((each) => `${each.email}:reviewer`),
-  ];
-  runHelper(["add-members", "--task", taskId, ...members.flatMap((each) => ["--member", each])]);
   await storeRoster(page, taskId, team.arbiter === null ? [] : [team.arbiter]);
   return team;
 }

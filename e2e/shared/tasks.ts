@@ -37,11 +37,12 @@ const HELPER_ENV: NodeJS.ProcessEnv = Object.fromEntries(
   ),
 );
 
-/** Runs one helper command and reads its JSON answer. */
-export function runHelper(args: string[]): unknown {
+/** Runs one helper command, feeding `input` on standard input, and reads its JSON answer. */
+export function runHelper(args: string[], input = ""): unknown {
   const output = execFileSync("uv", ["run", "python", HELPER, ...args], {
     cwd: BACKEND_DIR,
     env: HELPER_ENV,
+    input,
     encoding: "utf8",
   });
   const lines = output.trim().split("\n");
