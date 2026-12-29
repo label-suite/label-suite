@@ -45,6 +45,7 @@ from tests.support.annotation_work import WHEN, WorkRun, add_record
 from tests.support.annotation_world import (
     PEOPLE,
     RECORDS,
+    REVIEW_UNITS,
     STAGES,
     STATUSES,
     annotation_world,
@@ -76,7 +77,10 @@ async def test_nobody_can_tell_the_test_set(app: FastAPI, migrated_engine: Async
     assert order == drawn
     assert len(order) == RECORDS
     assert 0 < len(test_items & set(order)) < RECORDS
-    empty = json.loads(told["reviewer"][next(iter(k for k in told["reviewer"] if ITEMS in k))])
+    # With units of his own he is in ``test_review_list_isolation.py``.
+    [empty, *_] = [
+        json.loads(body) for asked, body in told["reviewer"].items() if REVIEW_UNITS in asked
+    ]
     assert (empty["data"]["items"], empty["data"]["total"]) == ([], 0)
     assert told["leader who annotates"] == told["annotator"]
     # The comparison is worth something: an order by the split would fail both checks.
