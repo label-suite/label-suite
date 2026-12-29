@@ -30,6 +30,7 @@ from app.modules.task.models import (
 from app.modules.task.work_states import ReviewUnitState
 
 __all__ = [
+    "AUTHOR",
     "LIST_POSITION",
     "SLOT_NO",
     "ReviewLoad",
@@ -117,11 +118,30 @@ def _slot_no() -> ColumnElement[int]:
     return own.correlate(unit).scalar_subquery()
 
 
+def _author() -> ColumnElement[uuid.UUID]:
+    """Return who submitted a unit, by membership; every unit was submitted by somebody."""
+    unit = AnnotationReviewUnit
+    return (
+        select(AnnotationRecord.author_membership_id)
+        .where(
+            AnnotationRecord.run_id == unit.run_id,
+            AnnotationRecord.assignment_id == unit.assignment_id,
+            AnnotationRecord.status == "submitted",
+            # Says nothing more, but the index holds the records that are not abandoned, and
+            # SQLite only uses it for a statement that says so.
+            AnnotationRecord.status != "abandoned",
+        )
+        .correlate(unit)
+        .scalar_subquery()
+    )
+
+
 # Units are ordered by these two. They are looked up for each unit by a whole key, and never by a
 # join: of a run PostgreSQL has no statistics of it takes every table for one row, and may then
 # join each unit with all the others (7.1).
 LIST_POSITION = _list_position().label("list_position")
 SLOT_NO = _slot_no().label("slot_no")
+AUTHOR = _author()
 
 
 def _state(unit: type[AnnotationReviewUnit]) -> ColumnElement[ReviewUnitState]:
@@ -153,31 +173,18 @@ def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewU
 
 def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
     unit = AnnotationReviewUnit
-    author = (
-        select(AnnotationRecord.author_membership_id)
-        .where(
-            AnnotationRecord.run_id == unit.run_id,
-            AnnotationRecord.assignment_id == unit.assignment_id,
-            AnnotationRecord.status == "submitted",
-            # Says nothing more, but the index holds the records that are not abandoned, and
-            # SQLite only uses it for a statement that says so.
-            AnnotationRecord.status != "abandoned",
-        )
-        .correlate(unit)
-        .scalar_subquery()
-    )
     return (
         select(
             unit.assignment_id,
             unit.dataset_item_id,
             LIST_POSITION,
             SLOT_NO,
-            author,
+            AUTHOR,
             unit.reviewer_membership_id,
             _state(unit),
             unit.review_version > 0,
         )
-        .where(unit.task_id == task_id, author.is_not(None))
+        .where(unit.task_id == task_id, AUTHOR.is_not(None))
         .order_by(LIST_POSITION, SLOT_NO)
     )
 

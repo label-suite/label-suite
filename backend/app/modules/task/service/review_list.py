@@ -46,6 +46,7 @@ from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import annotator_names
 from app.modules.task.service.review_list_answers import ItemAnswers, ReviewAnswerReader
+from app.modules.task.service.review_list_search import ReviewUnitSearch, WantedUnits
 from app.modules.task.service.review_viewer import ReviewViewer, ReviewViewerReader
 from app.modules.task.service.workspace_parts import get_output_settings_catalog
 from app.modules.task.work_states import ReviewUnitState, RunType
@@ -105,6 +106,7 @@ class ReviewListService:
         self._shares = ReviewerShareRepository(db)
         self._answers = ReviewAnswerReader(db, catalog=catalog)
         self._history = HistoryReader(db)
+        self._search = ReviewUnitSearch(db)
         self._texts = ItemTextReader(db)
         self._prepared = SearchTextRepository(db)
 
@@ -125,16 +127,20 @@ class ReviewListService:
             query: Which of them.
             limit: The page size, at most 100.
             offset: How many matches to skip; past the end the page is empty.
-            locale: The request's language, for the counts in a summary.
+            locale: The request's language: that of the counts in a summary, and of the words a
+                search is compared with.
 
         Raises:
             NotFoundError: The task or the role cannot be seen any more.
             RuntimeError: A unit is assigned and reviewed in a way that cannot be.
+            SearchTextsMissingError: The units cannot be searched yet; a server fault.
+            StoredAnswerError: An answer of the page is broken; a server fault.
             ValueError: The grant names no task or no acting role.
             Exception: Whatever a read raises, unchanged.
         """
         unit_count = total = 0
         rows: Sequence[ReviewListUnitData] = ()
+        units: Sequence[ReviewUnitRow] = ()
         async with read_snapshot(self._db):
             row = await find_granted_task(self._tasks, grant)
             run_id = row.run_id(run_type)
@@ -142,17 +148,37 @@ class ReviewListService:
                 viewer = await self._viewers.viewer(
                     row.task_id, grant.principal.user_id, row.membership_id
                 )
-                unit_count = total = await self._shares.count(viewer, run_id, None)
-                if unit_count and query.state is not None:
-                    total = await self._shares.count(viewer, run_id, query.state)
-                if offset < total:
-                    units = await self._shares.page(
-                        viewer, row.task_id, run_id, limit, offset, query.state
+                unit_count = await self._shares.count(viewer, run_id, None)
+                if unit_count and query.search is not None:
+                    wanted = WantedUnits(query.search, locale, query.state)
+                    found = await self._search.find(
+                        viewer, row, run_id, wanted, limit=limit, offset=offset
                     )
+                    total, units = found.total, found.rows
+                elif unit_count:
+                    total, units = await self._page(
+                        viewer, row.task_id, run_id, query.state, limit, offset
+                    )
+                if units:
                     rows = await self._rows(row, run_id, viewer, units, locale)
         return ReviewUnitPageData(
             items=[*rows], total=total, limit=limit, offset=offset, unit_count=unit_count
         )
+
+    async def _page(
+        self,
+        viewer: ReviewViewer,
+        task_id: uuid.UUID,
+        run_id: uuid.UUID,
+        state: ReviewUnitState | None,
+        limit: int,
+        offset: int,
+    ) -> tuple[int, Sequence[ReviewUnitRow]]:
+        """Return how many units are in a state, or in any, and those of the page."""
+        total = await self._shares.count(viewer, run_id, state)
+        if offset >= total:
+            return total, ()
+        return total, await self._shares.page(viewer, task_id, run_id, limit, offset, state)
 
     async def _rows(
         self,

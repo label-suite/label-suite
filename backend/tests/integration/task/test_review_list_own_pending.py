@@ -104,6 +104,12 @@ ASKED: tuple[dict[str, Any], ...] = (
     {"limit": 1},
     {"limit": 2, "offset": 1},
     {"offset": 3},
+    *(
+        {"search": typed, "timeZone": "Asia/Taipei", "locale": locale, **more}
+        for typed in ("positive", "negative", "5", "CANARY", "bypass", "王小明", "待審", "text")
+        for locale in ("zh-TW", "en")
+        for more in ({}, {"state": "pending", "limit": 1})
+    ),
 )
 """What he asks for while the others' answers change."""
 
