@@ -76,6 +76,8 @@ export function unitData(
     review: null,
     route: null,
     finalCard: null,
+    arbitration: null,
+    ruling: null,
     ...more,
   };
 }

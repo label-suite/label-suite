@@ -43,8 +43,8 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     "ReviewDraftRepository": frozenset(),
     "answer_access": frozenset(),
     "current_record": frozenset(),
-    # A schema takes the names of the four decisions from it.
-    "decision_payload": frozenset({"schemas/review_workspace.py"}),
+    # Two schemas take the names of the three decisions from it.
+    "decision_payload": frozenset({"schemas/arbitration.py", "schemas/review_workspace.py"}),
     "own_answer": frozenset(),
     "review_revisions": frozenset(),
     "reviewed_answer": frozenset(),

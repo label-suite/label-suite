@@ -350,7 +350,18 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
       reviewRevision: canSend ? String(version) : null,
       review: review === null || isFinal ? null : { outputs: ownOutputs(unit) },
       route: isFinal ? route : null,
-      finalCard: isFinal ? { conflicts, remaining: remaining() } : null,
+      finalCard: isFinal
+        ? {
+            conflicts,
+            remaining: remaining(),
+            results: [],
+            basis: [],
+            leftOut: [],
+            undecidableWith: [],
+          }
+        : null,
+      arbitration: null,
+      ruling: null,
     };
   }
 

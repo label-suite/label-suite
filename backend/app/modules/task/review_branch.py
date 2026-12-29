@@ -16,12 +16,27 @@ from app.modules.task.work_states import ReviewUnitState
 __all__ = ["BranchFacts", "ReviewBranch", "ReviewViewer", "UnitBranch", "review_branch"]
 
 UnitBranch = Literal[
-    "reviewable", "arbitration", "own_dispute", "finalized", "off_roster", "not_assigned"
+    "reviewable",
+    "arbitration",
+    "ruled",
+    "own_dispute",
+    "finalized",
+    "off_roster",
+    "annotated",
+    "not_assigned",
 ]
 """What can be done with a unit there is."""
 
 ReviewBranch = Literal[
-    "reviewable", "arbitration", "own_dispute", "finalized", "off_roster", "empty", "not_assigned"
+    "reviewable",
+    "arbitration",
+    "ruled",
+    "own_dispute",
+    "finalized",
+    "off_roster",
+    "empty",
+    "annotated",
+    "not_assigned",
 ]
 """``UnitBranch``, or ``empty`` when the annotator has not submitted anything."""
 

@@ -1,6 +1,6 @@
 """The refusals of a write of an answer (annotation-submission and annotation-answer-lock
-api-contract §錯誤) and of a review (annotation-review-unit and annotation-review-submission
-api-contract §錯誤)."""
+api-contract §錯誤), of a review (annotation-review-unit and annotation-review-submission
+api-contract §錯誤) and of a ruling (annotation-arbitration api-contract §錯誤)."""
 
 import typing
 
@@ -17,6 +17,11 @@ from app.modules.task.errors import (
     AnnotationRoundClosedError,
     AnnotationSubmissionFinalError,
     AnnotationVersionConflictError,
+    ArbitrationAlreadyRuledError,
+    ArbitrationConflictError,
+    ArbitrationInvalidError,
+    ArbitrationNotAllowedError,
+    ArbitrationReviewChangedError,
     ReviewAnswerChangedError,
     ReviewDraftConflictError,
     ReviewInvalidError,
@@ -27,6 +32,48 @@ from app.modules.task.errors import (
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES, answer_error_details
 
 CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
+    (
+        ArbitrationNotAllowedError,
+        409,
+        "ARBITRATION_NOT_ALLOWED",
+        "task.arbitration_not_allowed",
+        "你現在不能仲裁這個單位，這次沒有送出。",
+        "You can't arbitrate this unit right now, so your ruling was not submitted.",
+    ),
+    (
+        ArbitrationAlreadyRuledError,
+        409,
+        "ARBITRATION_ALREADY_RULED",
+        "task.arbitration_already_ruled",
+        "這個單位已經有人裁定，這次沒有送出。",
+        "Someone has already ruled on this unit, so your ruling was not submitted.",
+    ),
+    (
+        ArbitrationReviewChangedError,
+        409,
+        "ARBITRATION_REVIEW_CHANGED",
+        "task.arbitration_review_changed",
+        "審核員剛才改了審核，這次沒有送出。請重新載入，看過新的審核再裁定。",
+        "The reviewer has just changed this review, so your ruling was not submitted. "
+        "Reload and read it before you decide.",
+    ),
+    (
+        ArbitrationInvalidError,
+        400,
+        "ARBITRATION_INVALID",
+        "task.arbitration_invalid",
+        "有爭議項目還沒裁定，或選的合不起來，這次沒有送出。",
+        "Some dispute items are undecided or don't work together, so your ruling was not "
+        "submitted.",
+    ),
+    (
+        ArbitrationConflictError,
+        409,
+        "ARBITRATION_CONFLICT",
+        "task.arbitration_conflict",
+        "這個單位剛才有變動，這次沒有送出。請重新載入。",
+        "This unit has just changed, so your ruling was not submitted. Please reload.",
+    ),
     (
         AnnotationInvalidError,
         400,

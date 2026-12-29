@@ -90,6 +90,9 @@ def test_every_branch_but_the_empty_one_can_be_a_unit() -> None:
     everything = set(typing.get_args(ReviewBranch))
 
     assert everything - set(typing.get_args(UnitBranch)) == {"empty"}
+    # What a ruling and one's own annotation of the unit decide comes with the rules (3.1).
     assert {review_branch(facts) for facts in ALL if _expected(facts)} | {
-        "reviewable"
+        "reviewable",
+        "ruled",
+        "annotated",
     } == everything

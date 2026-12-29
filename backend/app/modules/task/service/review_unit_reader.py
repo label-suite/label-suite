@@ -214,6 +214,8 @@ class ReviewUnitReader:
             review=read.sent.review,
             route=read.sent.route,
             final_card=read.sent.final_card(forms),
+            arbitration=None,
+            ruling=None,
         )
 
     def _entities(

@@ -33,6 +33,8 @@ from app.modules.task.router.annotation_writes import (
     REQUEST_MODELS as ANNOTATION_REQUEST_MODELS,
 )
 from app.modules.task.router.annotation_writes import router as annotation_writes_router
+from app.modules.task.router.arbitration import REQUEST_MODELS as ARBITRATION_REQUEST_MODELS
+from app.modules.task.router.arbitration import router as arbitration_router
 from app.modules.task.router.common import IDEMPOTENCY_KEY_HEADER
 from app.modules.task.router.creation import EXPECTED_ACCOUNT_HEADER
 from app.modules.task.router.creation import router as creation_router
@@ -95,6 +97,7 @@ router.include_router(annotation_workspace_router)
 router.include_router(annotation_writes_router)
 router.include_router(annotation_guideline_router)
 router.include_router(review_workspace_router)
+router.include_router(arbitration_router)
 router.include_router(review_list_router)
 router.include_router(review_summary_router)
 router.include_router(exports_router)
@@ -116,6 +119,7 @@ OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (
     *ANNOTATION_REQUEST_MODELS,
     *GUIDELINE_REQUEST_MODELS,
     *REVIEW_REQUEST_MODELS,
+    *ARBITRATION_REQUEST_MODELS,
 )
 """Request models the task routes read from their bodies themselves; the assembly point
 registers them as OpenAPI components so the frontend gets their types."""

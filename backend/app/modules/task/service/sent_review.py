@@ -108,6 +108,10 @@ class SentReview:
             remaining=ReviewRemainingData(
                 count=self.remaining.count, has_blocked=self.remaining.has_blocked
             ),
+            results=[],
+            basis=[],
+            left_out=[],
+            undecidable_with=[],
         )
 
 

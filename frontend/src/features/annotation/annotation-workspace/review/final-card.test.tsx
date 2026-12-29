@@ -72,7 +72,14 @@ function show(
     state: "finalized",
     draft: null,
     route: conflicts.length > 0 ? "revised" : "direct",
-    finalCard: { conflicts, remaining: { count, hasBlocked } },
+    finalCard: {
+      conflicts,
+      remaining: { count, hasBlocked },
+      results: [],
+      basis: [],
+      leftOut: [],
+      undecidableWith: [],
+    },
     ...more,
   });
   return render(

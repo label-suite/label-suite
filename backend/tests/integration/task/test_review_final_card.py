@@ -99,7 +99,8 @@ async def test_a_unit_that_was_accepted_at_once_went_the_direct_way(
             "finalized",
             "direct",
         )
-        assert told["finalCard"] == {"conflicts": [], "remaining": NOTHING_LEFT}
+        assert told["finalCard"]["conflicts"] == []
+        assert told["finalCard"]["remaining"] == NOTHING_LEFT
         assert (told["review"], told["reviewRevision"], told["draft"]) == (None, None, None)
         assert told["answer"]["outputs"][0]["value"] == label()["value"]
 
@@ -126,20 +127,18 @@ async def test_a_unit_whose_review_was_changed_tells_who_decided_what(
         return named | {"at": at(moment), "decision": decision}
 
     assert mine["route"] == his["route"] == "revised"
-    assert mine["finalCard"] == {
-        "conflicts": [
-            {
-                "outputType": ONE,
-                "item": label()["value"],
-                "steps": [
-                    step("annotator", "Ann", submitted.occurred_at, None),
-                    step("reviewer", "Rae", now.revisions[0].submitted_at, "modify"),
-                    step("reviewer", "Rae", now.revisions[1].submitted_at, "accept"),
-                ],
-            }
-        ],
-        "remaining": NOTHING_LEFT,
-    }
+    assert mine["finalCard"]["conflicts"] == [
+        {
+            "outputType": ONE,
+            "item": label()["value"],
+            "steps": [
+                step("annotator", "Ann", submitted.occurred_at, None),
+                step("reviewer", "Rae", now.revisions[0].submitted_at, "modify"),
+                step("reviewer", "Rae", now.revisions[1].submitted_at, "accept"),
+            ],
+        }
+    ]
+    assert mine["finalCard"]["remaining"] == NOTHING_LEFT
     assert his["finalCard"] == mine["finalCard"]
     for told in (mine, his):
         text = str(told)

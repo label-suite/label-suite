@@ -17,7 +17,10 @@ import { annotatorName } from "./unit-name";
 function StepWords({ step: { role, decision } }: { step: ReviewConflictStepData }) {
   const { t } = useTranslation(["annotationWorkspace", "common"]);
   if (role === "annotator" || decision === null) return t("review.chain.annotator");
-  return t("review.chain.reviewer", { decision: t(DECISION_WORDS[decision], { ns: "common" }) });
+  // What an arbiter or the project leader decided is still to be put in words (#1350 7.6).
+  if (!(decision in DECISION_WORDS)) return null;
+  const word = DECISION_WORDS[decision as keyof typeof DECISION_WORDS];
+  return t("review.chain.reviewer", { decision: t(word, { ns: "common" }) });
 }
 
 /** Who did what and when, one on each line; no account name, and nothing of the reasons. */
