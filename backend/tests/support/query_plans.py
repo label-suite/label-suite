@@ -39,13 +39,41 @@ type Asked = tuple[str, Any]
 """A statement and its values."""
 
 
+_LOOKS_FOR_ROWS = frozenset({"SELECT", "WITH", "UPDATE", "DELETE"})
+_LOOKS_FOR_NONE = frozenset(
+    {"BEGIN", "COMMIT", "PRAGMA", "RELEASE", "ROLLBACK", "SAVEPOINT", "SET", "SHOW"}
+)
+
+
+def _is_looking_for_rows(statement: str) -> bool:
+    """Whether a statement has a plan to look at; adding the rows it spells out has none.
+
+    Raises:
+        AssertionError: It is of a kind nobody has thought of here. It must not vanish: a test
+            would pass on the others.
+    """
+    words = statement.split()
+    if words[0] in _LOOKS_FOR_ROWS:
+        return True
+    adds_rows = words[0] == "INSERT" and "SELECT" not in words
+    if adds_rows or words[0] in _LOOKS_FOR_NONE:
+        return False
+    raise AssertionError(f"a kind of statement whose plan nobody looks at: {statement[:80]}")
+
+
 @contextmanager
 def asked_of(engine: Engine) -> Iterator[list[Asked]]:
-    """Collect every statement that reads or changes rows, with its values."""
+    """Collect every statement that looks for rows, to read or to change them, with its values.
+
+    Raises:
+        AssertionError: At the end, when one was of an unknown kind.
+    """
+    sent: list[Asked] = []
     seen: list[Asked] = []
 
     def record(_conn: Any, _cursor: Any, statement: str, values: Any, *_: Any) -> None:
-        if statement.startswith(("SELECT", "UPDATE")):
+        sent.append((statement, values))
+        if statement.split()[0] in _LOOKS_FOR_ROWS:
             seen.append((statement, values))
 
     event.listen(engine, "before_cursor_execute", record)
@@ -53,6 +81,7 @@ def asked_of(engine: Engine) -> Iterator[list[Asked]]:
         yield seen
     finally:
         event.remove(engine, "before_cursor_execute", record)
+    assert seen == [each for each in sent if _is_looking_for_rows(each[0])]
 
 
 _NAMED = re.compile(rf"\b({'|'.join(sorted(LARGE))}) AS \"?(\w+)")
@@ -118,7 +147,7 @@ def _written(value: Any) -> str:
 
 
 def rows_visited(conn: Connection, asked: Asked, *, generic: bool = False) -> float:
-    """Return how many rows of ``LARGE`` PostgreSQL looks at for a ``SELECT``, by running it.
+    """Return how many rows of ``LARGE`` PostgreSQL looks at for a statement, by running it.
 
     Args:
         conn: A connection like the one that sent it; rolled back.
@@ -157,7 +186,7 @@ def _visited(plan: dict[str, Any]) -> float:
 async def visits_of(
     engine: AsyncEngine, asked: list[Asked], *, generic: bool = False
 ) -> list[float]:
-    """Return how many rows each ``SELECT`` looks at; SQLite does not count them.
+    """Return how many rows each statement looks at, in their order; SQLite does not count them.
 
     ``generic`` is that of ``rows_visited``.
     """
@@ -168,7 +197,7 @@ async def visits_of(
         return rows_visited(conn, each, generic=generic)
 
     async with engine.connect() as conn:
-        return [await conn.run_sync(count, each) for each in asked if each[0].startswith("SEL")]
+        return [await conn.run_sync(count, each) for each in asked]
 
 
 async def read_whole(engine: AsyncEngine, asked: list[Asked]) -> set[str]:

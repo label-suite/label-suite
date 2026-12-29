@@ -7,9 +7,12 @@ instead, for every row that is looked up: a search took 17 minutes. Such a word 
 
 The conditions are taken from the models, so a new index is checked without a change here. A
 comparison counts when it says the condition or something it follows from: ``status = 'submitted'``
-says that a record is not abandoned. It reads the source and only sees words that are spelled out;
-a value in a variable cannot be a constant, and that no kept plan goes through a run for each row
-is measured in the tests of the volumes.
+says that a record is not abandoned.
+
+It reads the source and sees a column it can recognise that is compared with a string directly. A
+variable, a word inside a call such as ``literal(...)`` and a column many tables have when it is
+taken from ``__table__.c`` are not seen (``test_what_it_does_not_see``). That no kept plan goes
+through a run for each row is measured in the tests of the volumes.
 """
 
 import ast
@@ -203,4 +206,18 @@ def test_a_word_that_is_sent_is_found(line: str) -> None:
     ],
 )
 def test_nothing_else_is_refused(line: str) -> None:
+    assert sent_as_parameters(line) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "query.where(AnnotationRecord.status == wanted)",
+        'query.where(AnnotationRecord.status == literal("submitted"))',
+        'query.where(AnnotationRecord.__table__.c.status == "submitted")',
+    ],
+    ids=["a variable", "inside a call", "from the table"],
+)
+def test_what_it_does_not_see(line: str) -> None:
+    """The limits rule B5 names. Whoever makes one of these visible changes the rule as well."""
     assert sent_as_parameters(line) == []
