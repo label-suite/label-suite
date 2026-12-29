@@ -1,0 +1,670 @@
+{
+  "views": [
+    {
+      "name": "仲裁卡，選了 B 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=relations_leave",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=OPEN_TASK&run_type=official_run&sample_id=OPEN_ITEM&annotator_id=OPEN_ANNOTATOR",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "仲裁卡",
+          "prototype": "[data-testid=ws-arbitration-card]",
+          "frontend": "[data-testid=ws-arbitration-card]"
+        },
+        {
+          "name": "仲裁卡的標題",
+          "prototype": "[data-testid=ws-arbitration-card] >> h3",
+          "frontend": "[data-testid=ws-arbitration-card] >> h3"
+        },
+        {
+          "name": "仲裁卡的說明",
+          "prototype": "[data-testid=ws-arbitration-card] >> p >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-note]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "標記內容的標題",
+          "prototype": "[data-testid=ws-arbitration-card] >> div:text-is(\"標記內容（唯讀）\")",
+          "frontend": "[data-testid=ws-arbitration-agreed-title]"
+        },
+        {
+          "name": "標記內容的一行",
+          "prototype": "[data-testid=ws-arbitration-card] >> div:text-is(\"標記內容（唯讀）\") + div",
+          "frontend": "[data-testid=ws-arbitration-agreed-line] >> nth=0"
+        },
+        {
+          "name": "一個爭議項",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0"
+        },
+        {
+          "name": "爭議項的名稱",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> css=div >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-item-name]"
+        },
+        {
+          "name": "審核員的理由",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reviewer-reason]",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reviewer-reason]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "裁定理由",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reason]",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reason]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "14px",
+                "padding": "12px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "選項（沒選）",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]"
+        },
+        {
+          "name": "選項（已選）",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]"
+        },
+        {
+          "name": "會不列入的關係",
+          "prototype": "[data-testid=ws-relations-leaving]",
+          "frontend": "[data-testid=ws-relations-leaving]"
+        },
+        {
+          "name": "送出仲裁",
+          "prototype": "[data-testid=ws-arbitration-submit]",
+          "frontend": "[data-testid=ws-arbitration-submit]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-weight": "500",
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "試標的仲裁卡 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=dry_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=relations_leave"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TRIAL_TASK&run_type=dry_run&sample_id=TRIAL_ITEM&annotator_id=TRIAL_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "試標的說明",
+          "prototype": "#wsArbitrationReasonVisible",
+          "frontend": "[data-testid=ws-arbitration-reason-visible]"
+        }
+      ]
+    },
+    {
+      "name": "合不起來 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T007&sample_id=entity-recognition-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=choices_conflict",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=1 >> [data-testid=ws-arbitration-choose-b]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-submit]"
+          },
+          {
+            "see": "[data-testid=ws-ruling-conflict] >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=CLASH_TASK&run_type=official_run&sample_id=CLASH_ITEM&annotator_id=CLASH_ANNOTATOR",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=1 >> [data-testid=ws-arbitration-choose-b]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-submit]"
+          },
+          {
+            "see": "[data-testid=ws-ruling-conflict] >> nth=0"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "合不起來的說明",
+          "prototype": "[data-testid=ws-ruling-conflict] >> nth=0",
+          "frontend": "[data-testid=ws-ruling-conflict] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "裁定過，只能看 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=ruled_waiting"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=RULED_TASK&run_type=official_run&sample_id=RULED_ITEM&annotator_id=RULED_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "等專案負責人的橫幅",
+          "prototype": "[data-testid=ws-review-unit-context] >> .rv-unit-state",
+          "frontend": "[data-testid=ws-unit-state-pill]"
+        },
+        {
+          "name": "只能看的卡",
+          "prototype": "[data-testid=ws-arbitration-card]",
+          "frontend": "[data-testid=ws-arbitration-card]"
+        },
+        {
+          "name": "只能看的卡的標題",
+          "prototype": "[data-testid=ws-arbitration-card] >> h3",
+          "frontend": "[data-testid=ws-arbitration-card] >> h3"
+        },
+        {
+          "name": "只能看的說明框",
+          "prototype": "[data-testid=ws-arbitration-ruled-note]",
+          "frontend": "[data-testid=ws-arbitration-ruled-note]"
+        },
+        {
+          "name": "定案的一項",
+          "prototype": "[data-testid=ws-arbitration-finalized] >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-finalized] >> nth=0"
+        },
+        {
+          "name": "等處置的一項",
+          "prototype": "[data-testid=ws-arbitration-awaiting] >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-awaiting] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "裁定過，原審核員 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_wang&sim_state=ruled_waiting"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=OWN_TASK&run_type=official_run&sample_id=OWN_ITEM&annotator_id=OWN_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "已有仲裁票的說明",
+          "prototype": "[data-testid=ws-review-frozen-by-vote]",
+          "frontend": "[data-testid=ws-review-frozen-by-vote]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "原審核員看到的一項",
+          "prototype": "[data-testid=ws-review-submitted-card] >> [data-testid=ws-arbitration-finalized] >> nth=0",
+          "frontend": "[data-testid=ws-review-submitted-card] >> [data-testid=ws-arbitration-finalized] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "仲裁定稿 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=relations_leave",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=1 >> [data-testid=ws-arbitration-choose-b]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-submit]"
+          },
+          {
+            "see": "[data-testid=ws-review-finalized-card]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=SETTLED_TASK&run_type=official_run&sample_id=SETTLED_ITEM&annotator_id=SETTLED_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "最終結果的一行",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-value >> nth=0",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-value] >> nth=0"
+        },
+        {
+          "name": "定稿依據",
+          "prototype": "[data-testid=ws-finalized-basis]",
+          "frontend": "[data-testid=ws-finalized-basis]"
+        },
+        {
+          "name": "定稿依據的標題",
+          "prototype": "[data-testid=ws-finalized-basis] >> .rv-finalized-summary-label",
+          "frontend": "[data-testid=ws-finalized-basis] >> [data-testid=ws-result-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "有仲裁的歷程",
+          "prototype": "[data-testid=ws-finalized-trace-row] >> nth=0",
+          "frontend": "[data-testid=ws-finalized-trace-row] >> nth=0"
+        },
+        {
+          "name": "一起不列入的關係",
+          "prototype": "[data-testid=ws-finalized-left-relation] >> nth=0",
+          "frontend": "[data-testid=ws-finalized-left-relation] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "仲裁卡，選了 B 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=relations_leave",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=OPEN_TASK&run_type=official_run&sample_id=OPEN_ITEM&annotator_id=OPEN_ANNOTATOR",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "仲裁卡（手機）",
+          "prototype": "[data-testid=ws-arbitration-card]",
+          "frontend": "[data-testid=ws-arbitration-card]"
+        },
+        {
+          "name": "仲裁卡的標題（手機）",
+          "prototype": "[data-testid=ws-arbitration-card] >> h3",
+          "frontend": "[data-testid=ws-arbitration-card] >> h3"
+        },
+        {
+          "name": "仲裁卡的說明（手機）",
+          "prototype": "[data-testid=ws-arbitration-card] >> p >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-note]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "標記內容的標題（手機）",
+          "prototype": "[data-testid=ws-arbitration-card] >> div:text-is(\"標記內容（唯讀）\")",
+          "frontend": "[data-testid=ws-arbitration-agreed-title]"
+        },
+        {
+          "name": "標記內容的一行（手機）",
+          "prototype": "[data-testid=ws-arbitration-card] >> div:text-is(\"標記內容（唯讀）\") + div",
+          "frontend": "[data-testid=ws-arbitration-agreed-line] >> nth=0"
+        },
+        {
+          "name": "一個爭議項（手機）",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0"
+        },
+        {
+          "name": "爭議項的名稱（手機）",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> css=div >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-item-name]"
+        },
+        {
+          "name": "審核員的理由（手機）",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reviewer-reason]",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reviewer-reason]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "裁定理由（手機）",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reason]",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reason]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "14px",
+                "padding": "12px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "選項（沒選）（手機）",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]"
+        },
+        {
+          "name": "選項（已選）（手機）",
+          "prototype": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]",
+          "frontend": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]"
+        },
+        {
+          "name": "會不列入的關係（手機）",
+          "prototype": "[data-testid=ws-relations-leaving]",
+          "frontend": "[data-testid=ws-relations-leaving]"
+        },
+        {
+          "name": "送出仲裁（手機）",
+          "prototype": "[data-testid=ws-arbitration-submit]",
+          "frontend": "[data-testid=ws-arbitration-submit]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-weight": "500",
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "試標的仲裁卡 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=dry_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=relations_leave"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=TRIAL_TASK&run_type=dry_run&sample_id=TRIAL_ITEM&annotator_id=TRIAL_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "試標的說明（手機）",
+          "prototype": "#wsArbitrationReasonVisible",
+          "frontend": "[data-testid=ws-arbitration-reason-visible]"
+        }
+      ]
+    },
+    {
+      "name": "合不起來 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T007&sample_id=entity-recognition-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=choices_conflict",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=1 >> [data-testid=ws-arbitration-choose-b]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-submit]"
+          },
+          {
+            "see": "[data-testid=ws-ruling-conflict] >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=CLASH_TASK&run_type=official_run&sample_id=CLASH_ITEM&annotator_id=CLASH_ANNOTATOR",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=1 >> [data-testid=ws-arbitration-choose-b]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-submit]"
+          },
+          {
+            "see": "[data-testid=ws-ruling-conflict] >> nth=0"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "合不起來的說明（手機）",
+          "prototype": "[data-testid=ws-ruling-conflict] >> nth=0",
+          "frontend": "[data-testid=ws-ruling-conflict] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "裁定過，只能看 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=ruled_waiting"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=RULED_TASK&run_type=official_run&sample_id=RULED_ITEM&annotator_id=RULED_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "等專案負責人的橫幅（手機）",
+          "prototype": "[data-testid=ws-review-unit-context] >> .rv-unit-state",
+          "frontend": "[data-testid=ws-unit-state-pill]"
+        },
+        {
+          "name": "只能看的卡（手機）",
+          "prototype": "[data-testid=ws-arbitration-card]",
+          "frontend": "[data-testid=ws-arbitration-card]"
+        },
+        {
+          "name": "只能看的卡的標題（手機）",
+          "prototype": "[data-testid=ws-arbitration-card] >> h3",
+          "frontend": "[data-testid=ws-arbitration-card] >> h3"
+        },
+        {
+          "name": "只能看的說明框（手機）",
+          "prototype": "[data-testid=ws-arbitration-ruled-note]",
+          "frontend": "[data-testid=ws-arbitration-ruled-note]"
+        },
+        {
+          "name": "定案的一項（手機）",
+          "prototype": "[data-testid=ws-arbitration-finalized] >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-finalized] >> nth=0"
+        },
+        {
+          "name": "等處置的一項（手機）",
+          "prototype": "[data-testid=ws-arbitration-awaiting] >> nth=0",
+          "frontend": "[data-testid=ws-arbitration-awaiting] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "裁定過，原審核員 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_wang&sim_state=ruled_waiting"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=OWN_TASK&run_type=official_run&sample_id=OWN_ITEM&annotator_id=OWN_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "已有仲裁票的說明（手機）",
+          "prototype": "[data-testid=ws-review-frozen-by-vote]",
+          "frontend": "[data-testid=ws-review-frozen-by-vote]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "原審核員看到的一項（手機）",
+          "prototype": "[data-testid=ws-review-submitted-card] >> [data-testid=ws-arbitration-finalized] >> nth=0",
+          "frontend": "[data-testid=ws-review-submitted-card] >> [data-testid=ws-arbitration-finalized] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "仲裁定稿 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=relations_leave",
+        "steps": [
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-b]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-item] >> nth=1 >> [data-testid=ws-arbitration-choose-b]"
+          },
+          {
+            "click": "[data-testid=ws-arbitration-submit]"
+          },
+          {
+            "see": "[data-testid=ws-review-finalized-card]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=SETTLED_TASK&run_type=official_run&sample_id=SETTLED_ITEM&annotator_id=SETTLED_ANNOTATOR"
+      },
+      "elements": [
+        {
+          "name": "最終結果的一行（手機）",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-value >> nth=0",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-value] >> nth=0"
+        },
+        {
+          "name": "定稿依據（手機）",
+          "prototype": "[data-testid=ws-finalized-basis]",
+          "frontend": "[data-testid=ws-finalized-basis]"
+        },
+        {
+          "name": "定稿依據的標題（手機）",
+          "prototype": "[data-testid=ws-finalized-basis] >> .rv-finalized-summary-label",
+          "frontend": "[data-testid=ws-finalized-basis] >> [data-testid=ws-result-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "有仲裁的歷程（手機）",
+          "prototype": "[data-testid=ws-finalized-trace-row] >> nth=0",
+          "frontend": "[data-testid=ws-finalized-trace-row] >> nth=0"
+        },
+        {
+          "name": "一起不列入的關係（手機）",
+          "prototype": "[data-testid=ws-finalized-left-relation] >> nth=0",
+          "frontend": "[data-testid=ws-finalized-left-relation] >> nth=0"
+        }
+      ]
+    }
+  ]
+}

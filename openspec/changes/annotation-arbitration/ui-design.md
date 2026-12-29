@@ -25,7 +25,21 @@ change `annotation-arbitration`（issue #1350）的畫面設計：仲裁版面�
 | 權限說明               | `admin/role-settings`                                                 | 規格 06-02 §權限鍵   |
 | 仲裁者清單的說明       | `task-management/task-detail` 的設定分頁                              | 規格 03-03 §審核設定 |
 
-重現用的網址參數由 `tasks.md` 1.7 寫。
+重現方式都接在 `annotation/annotation-workspace.html?role=reviewer` 後面。`T010` 的共同參數是 `task_id=T010&sample_id=med-001&annotator_id=113450022`：
+
+| 看什麼                       | 參數                                                                                                                                                                 | 再做什麼                                                              |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
+| 仲裁卡、會一起不列入的關係   | `T010`，`run_type=official_run&reviewer_id=reviewer_chen&sim_state=relations_leave`                                                                                  | 第一項選 B；連帶「無法判定」的那一句換成 `sim_state=relations_follow` |
+| 試標那一行                   | 同上，`run_type=dry_run`                                                                                                                                             | 無                                                                    |
+| B 的四種來源                 | `T010`，`run_type=official_run&reviewer_id=reviewer_chen&sim_state=dispute_sources`                                                                                  | 無                                                                    |
+| 合不起來                     | `run_type=official_run&task_id=T007&sample_id=entity-recognition-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=choices_conflict`；標籤太多用 `T002` | 第一項選 A、第二項選 B，按「送出仲裁」                                |
+| 只能看的卡、橫幅             | `T010`，`run_type=official_run&reviewer_id=reviewer_chen&sim_state=ruled_waiting`                                                                                    | 無                                                                    |
+| 原審核員看裁定過的單位       | 同上，`reviewer_id=reviewer_wang`                                                                                                                                    | 無                                                                    |
+| 標記過它的仲裁者             | `T010`，`run_type=official_run&reviewer_id=reviewer_chen&sim_state=dispute_items&sim_arbiter_annotated=113450022`                                                    | 無                                                                    |
+| 別人先裁定、審核剛改過       | `T010`，`run_type=official_run&reviewer_id=reviewer_chen`，`sim_state` 是 `ruled_meanwhile`、`finalized_meanwhile`、`review_changed` 或 `review_approved`            | 每一項選好，按「送出仲裁」                                            |
+| 定稿卡的定稿依據與不列入的列 | 和第一列相同                                                                                                                                                         | 兩項都選 B，按「送出仲裁」                                            |
+
+原型沒有畫 N1（別的審核員看逐項的結果）：`reviewer_id=reviewer_lin&sim_state=ruled_waiting` 只有說明與標記員原答案。逐項的樣子照「只能看的卡」。
 
 ## 頁面與路由
 
@@ -182,21 +196,37 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 
 ## 版面與控制項對照
 
-預期照維護者看過的畫面。**數值與 `style-map.json` 由 `tasks.md` 1.7 量**：原型已合併，在前端開工之前量好，前端照它做，9.4 再比一次。
+預期照維護者看過的畫面。原型數值 2026-12-30 以 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-arbitration/style-map.json --prototype-only` 量到；沒有寫的字色是 `--color-ink`、字重 400、沒有底色與框。
 
-| 區塊           | 斷點 | 看得出對錯的預期                                                                                   |
-| :------------- | :--- | :------------------------------------------------------------------------------------------------- |
-| 仲裁卡         | 桌機 | 三個選項在同一排，放不下就折行，不撐寬卡片；理由欄在選項上面；選中的那一顆是成功色，另外兩顆是中性 |
-| 仲裁卡         | 手機 | 選項一行一顆也看得完整；「送出仲裁」留在下方固定的操作列                                           |
-| 合不起來       | 全部 | 錯誤色的一句在那一項的選項下面；沒有整張卡的紅框                                                   |
-| 只能看的卡     | 全部 | 上方是資訊色的框；逐項之間有分隔線；沒有任何按鈕                                                   |
-| 橫幅           | 全部 | 錯誤色，字比原本長，手機折行不被切掉                                                               |
-| 例外處置（乙） | 桌機 | 三欄；「排除於資料集」是錯誤色的樣式，其他三顆中性；彙整在確認鈕上方                               |
-| 例外處置（乙） | 手機 | 左欄收進抽屜，同審核員                                                                             |
+| 區塊           | 視窗寬度  | 原型視圖                | 畫面狀態         | 可驗證的預期                                                                                                             | 原型數值                                                                                                                                                                                                                                                                                                                      | 例外        |
+| :------------- | :-------- | :---------------------- | :--------------- | :----------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
+| 仲裁卡         | 1470      | `#state-arbitration`    | 第一項選了 B     | 三個選項在同一排，放不下就折行，不撐寬卡片；理由欄在選項上面；選中的是成功色，另外兩顆中性；會不列入的關係在最後一項下面 | 卡片 `--radius-lg`、`--space-lg`、`--color-white` 底、1px `--color-border` 框；標題 `--text-caption`、600；說明與審核員的理由 `--text-label`、`--color-text-soft`；標記內容的標題與爭議項的名稱 `--text-label`、600；標記內容的一行 `--text-label`；一項上方 1px `--color-border`、內距 10px 0；會不列入的關係 `--text-label` | E1、E2、E3  |
+| 仲裁卡         | 390、375  | 同上                    | 同上             | 選項靠左排，一行放得下幾顆就放幾顆，字不被切掉；整頁不左右滑；「送出仲裁」留在下方固定的操作列                           | 同上                                                                                                                                                                                                                                                                                                                          | E1、E2、E3  |
+| 三個選項       | 1470、390 | 同上                    | 選中與沒選       | 選中的只有一顆，換選時前一顆回到中性                                                                                     | 原型 `.mini-btn` → `neutral-outline`、`xs`：`--radius-md`、`--text-label`、600、0 10px、`--color-white` 底、1px `--color-border` 框；選中 `.mini-btn-active-approve` → `success-soft`、`xs`：`--color-success-bg` 底、`--color-success-border` 框、`--color-success` 字                                                       | E2          |
+| 裁定理由       | 1470、390 | 同上                    | 空的             | 和審核理由是同一種輸入框，佔滿那一項的寬                                                                                 | `--radius-md`、16px、12px 16px、`--color-surface` 底、1px `--color-border-control` 框                                                                                                                                                                                                                                         | E3          |
+| 送出仲裁       | 1470、390 | 同上                    | 有要裁的         | 在操作列靠右；同一列沒有「送出審核」                                                                                     | 原型 `.btn-cta` → `cta`、`md`：`--radius-md`、`--text-caption`、600、10px 20px、`--color-cta` 底、`--color-on-cta` 字                                                                                                                                                                                                         | E2          |
+| 試標的說明     | 1470、390 | 同上                    | 試標             | 整張卡只有一行，在說明下面、第一項之前；正式標記沒有                                                                     | `--text-label`、`--color-ink-muted`                                                                                                                                                                                                                                                                                           | 無          |
+| 合不起來       | 1470、390 | 同上                    | 按了「送出仲裁」 | 錯誤色的一句在那幾項各自的選項下面；沒有整張卡的紅框                                                                     | `--text-label`、`--color-error`                                                                                                                                                                                                                                                                                               | 無          |
+| 只能看的卡     | 1470、390 | 同上                    | 裁定過           | 上方是資訊色的框，取代標題下的說明；逐項之間有分隔線；沒有任何按鈕與「送出仲裁」                                         | 說明框 `--radius-md`、`--text-meta`、`--space-sm` 12px、`--color-info-bg` 底、1px `--color-info-border` 框、`--color-ink` 字；一項 `--text-label`、內距 10px 0、上方 1px `--color-border`，定案與等處置的相同                                                                                                                 | 無          |
+| 原審核員的卡   | 1470、390 | `#role-reviewer`        | 裁定過           | 「修改我的審核」換成一句說明，下面是和只能看的卡相同的逐項                                                               | 說明 `--text-meta`、`--color-text-soft`；一項同上                                                                                                                                                                                                                                                                             | E1          |
+| 橫幅           | 1470、390 | `#role-reviewer`        | 等專案負責人處置 | 錯誤色，字比原本長，390 仍是完整的一行                                                                                   | 全圓角、`--text-label`、700、2px 10px、`--color-error-bg` 底、1px `--color-error-border` 框、`--color-error` 字                                                                                                                                                                                                               | 無          |
+| 定稿卡         | 1470、390 | `#role-reviewer`        | 仲裁定稿         | 「定稿依據」在「最終結果」與「衝突歷程」之間，小標在左 112px；歷程最後面，不列入的關係一筆一列，不能展開                 | 小標 `--text-label`、700、`--color-text-soft`；內容 `--text-label`、上方 `--space-sm`；有仲裁的歷程 `--radius-sm`、`--text-label`；不列入的關係 `--text-label`                                                                                                                                                                | E1          |
+| 例外處置（乙） | 桌機      | `#state-exception-pool` | 由 #1517 量      | 三欄；「排除於資料集」是錯誤色的樣式，其他三顆中性；彙整在確認鈕上方                                                     | 由 #1517 量                                                                                                                                                                                                                                                                                                                   | 由 #1517 量 |
+| 例外處置（乙） | 手機      | 同上                    | 同上             | 左欄收進抽屜，同審核員                                                                                                   | 同上                                                                                                                                                                                                                                                                                                                          | 同上        |
+
+### selector 對照
+
+- 對照檔：`style-map.json`，12 個畫面（6 種狀態，1470 與 390 各一）
+- 前端以網址直接開，每一種狀態一個單位，網址裡的代號執行前換成自己造的那一筆：`OPEN_*` 是正式標記、爭議中、兩個實體爭議，審核員各刪掉一個而且寫了理由，第一項選 B 會讓一筆關係不列入；`TRIAL_*` 是試標的爭議中；`CLASH_*` 是兩個爭議項、第一項選 A 而第二項選 B 就重疊；`RULED_*` 有一項已定案、有一項等專案負責人，以仲裁者登入；`OWN_*` 同樣的單位，以送出審核的人登入；`SETTLED_*` 是仲裁後定稿、有關係不列入
+- 前端還沒有的元素先定名稱，沿用原型的 `data-testid`：`ws-arbitration-card`、`ws-arbitration-item`、`ws-arbitration-reviewer-reason`、`ws-arbitration-reason`、`ws-arbitration-choose-a`、`-b`、`-reject`、`ws-arbitration-reason-visible`、`ws-ruling-conflict`、`ws-relations-leaving`、`ws-arbitration-submit`、`ws-arbitration-ruled-note`、`ws-arbitration-finalized`、`ws-arbitration-awaiting`、`ws-review-frozen-by-vote`、`ws-finalized-basis`、`ws-finalized-left-relation`。原型沒有名稱的四個由這裡新定：`ws-arbitration-note`、`ws-arbitration-agreed-title`、`ws-arbitration-agreed-line`、`ws-arbitration-item-name`
 
 ### 已核可例外
 
-還沒有：量過之後才知道有哪些差異，依據照規則逐筆寫。
+| 編號 | 區塊                                                                                                                                                       | 與原型的差異                                                                                                                                                                  | 依據                                                                                                                                                                                                                             |
+| :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1   | 仲裁卡的說明、審核員的理由、已有仲裁票的說明、定稿依據的標題、仲裁卡的說明（手機）、審核員的理由（手機）、已有仲裁票的說明（手機）、定稿依據的標題（手機） | 深色主題的字色：前端 `rgb(156 163 175)`（`--color-ink-muted`），原型 `rgb(161 161 170)`（`--color-text-soft`，已棄用）；淺色同值                                              | F6 取值通則                                                                                                                                                                                                                      |
+| E2   | 送出仲裁、選項（沒選）、選項（已選）、送出仲裁（手機）、選項（沒選）（手機）、選項（已選）（手機）                                                         | 共用按鈕的字重、內距與大小。送出仲裁：500、0 16px、1px 透明的框，原型 600、10px 20px、沒有框。三個選項只有高不同：最少 30px，原型 24px（腳本不量，所以不在 `style-map.json`） | [維護者 2026-12-22 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 4 題：共用按鈕接受現狀                                                                                              |
+| E3   | 裁定理由、裁定理由（手機）                                                                                                                                 | 共用的 `UI/textarea.tsx`：14px、12px 內距、`--color-white` 底；原型 16px、12px 16px、頁面的底色                                                                               | [維護者 2026-12-29 的裁定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-8187488583)第 4 點：輸入框用產品全站共用的樣子；審核理由的同一個差異，維護者 2026-12-23 看過圖核可（#1228 `clarification.md` Q8） |
 
 ### 待維護者確認
 
@@ -236,4 +266,9 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 
 ## 待決問題
 
-沒有。N4 到 N6 由 #1517 給維護者看。
+量原型時看到、還沒有依據的差異，不當成例外；`style-map.json` 先照原型的值比：
+
+1. **標記內容的摘要**：[§元件樹](#元件樹)寫沿用 `AnswerRows`，原型不是那個樣子。`AnswerRows` 是小標在左 112px、700、`--color-ink-muted`，內容在右；原型是小標自己一行、600、`--color-ink`，內容在下面。照原型，還是用全站那一種
+2. **逐項的結果**：同一節寫 `RuledRows` 沿用 `RV/result-rows.tsx`，但它放在 `RL/`（`frontend/src/components/`），不能匯入 feature 的檔案；樣子也不同，原型一項一塊、上方有分隔線、內距 10px 0。建議自己寫一個，照原型
+
+N4 到 N6 由 #1517 給維護者看。
