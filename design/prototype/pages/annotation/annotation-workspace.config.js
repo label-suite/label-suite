@@ -2706,19 +2706,20 @@
      plain map from event to block. Only plain-value output types diff here;
      the position-type comparator is registry-driven and lands with FR-087's
      position half. */
+  /* 審核的事件一種輸出類型一筆，只比那一種；其他事件比整份。每一種都和它自己前一次的答案比。 */
   function buildHistoryAnswerBlocks(events) {
-    var blocks = [];
-    var previous = null;
-    events.forEach(function (event, idx) {
-      var snapshot = event.result_snapshot;
-      if (!snapshot) {
-        blocks[idx] = null;
-        return;
-      }
-      blocks[idx] = previous ? buildHistoryDiff(previous, snapshot) : buildHistorySnapshot(snapshot);
-      previous = snapshot;
+    var last = {};
+    var hasFirst = false;
+    return events.map(function (event) {
+      var after = event.result_snapshot;
+      if (!after) return null;
+      var keys = event.outKey ? [event.outKey] : historyOutputKeys(after).concat(Object.keys(last))
+        .filter(function (key, i, all) { return all.indexOf(key) === i; });
+      var block = hasFirst ? buildHistoryDiff(keys, last, after) : buildHistorySnapshot(after);
+      (hasFirst ? keys : historyOutputKeys(after)).forEach(function (key) { last[key] = after; });
+      hasFirst = true;
+      return block;
     });
-    return blocks;
   }
 
   function historyOutputKeys() {
@@ -2816,9 +2817,10 @@
     return tripleText(triple, separator) + (triple.relType ? ' · ' + triple.relType : '');
   }
 
-  function buildHistoryDiff(before, after) {
+  function buildHistoryDiff(outKeys, last, after) {
     var items = [];
-    historyOutputKeys(before, after).forEach(function (outKey) {
+    outKeys.forEach(function (outKey) {
+      var before = last[outKey];
       var from = describeOutputAnswer(outKey, before);
       var to = describeOutputAnswer(outKey, after);
       /* FR-098 §6: when both snapshots answer but one of them records no place

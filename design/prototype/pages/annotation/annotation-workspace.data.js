@@ -453,6 +453,17 @@
     return resultSnapshot ? convertSubmissionAnswer(outKey, resultSnapshot) : null;
   }
 
+  /* Double-submit protection of a review (issue singyichen/label-suite#910): the decision on one output type repeats
+     that type's own most recent event -- same action, reviewer, reason and answer. Compared per outKey, never with
+     the last element of the history. Events written before outKey existed never match. */
+  function isRepeatedDecision(entry, action, actorId, extra) {
+    var last = (entry.history || []).filter(function (event) { return event.outKey === extra.outKey; }).pop();
+    return !!last && last.action === action && last.role === 'reviewer' && last.actorId === (actorId || null) &&
+      (last.reason || null) === (extra.reason || null) &&
+      answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, last.result_snapshot)) ===
+        answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, extra.result_snapshot));
+  }
+
   function appendHistoryEvent(entry, action, role, summary, actorId, extra) {
     if (!Array.isArray(entry.history)) entry.history = [];
     var normalizedActorId = actorId || null;
@@ -469,36 +480,6 @@
        (handleReviewSubmit, annotation-workspace.config.js). */
     if (action === 'submitted' && last && last.action === 'submitted' && last.role === role && last.actorId === normalizedActorId) {
       return false;
-    }
-    /* issue singyichen/label-suite#910 (FR-016B): extend the same double-submit protection to
-       reviewer decision events, scoped by outKey -- appendReviewDecisionEvents
-       is the only caller that sets extra.outKey, since it is the only place
-       that knows which outKey a given decision event belongs to. One submit
-       can write several different outKeys' events at once, so the
-       comparison MUST be against that outKey's own most recent event, never
-       just entry.history's last element -- comparing the tail would wrongly
-       drop a different outKey's legitimate event. Events written before this
-       change carry no outKey field, so they never match here (correct: this
-       guard only concerns decisions made under this rule). */
-    if (REVIEW_DECISION_EVENT_ACTIONS[action] && extra && extra.outKey != null) {
-      var lastForOutKey = null;
-      for (var i = entry.history.length - 1; i >= 0; i--) {
-        if (entry.history[i].outKey === extra.outKey) {
-          lastForOutKey = entry.history[i];
-          break;
-        }
-      }
-      if (
-        lastForOutKey &&
-        lastForOutKey.action === action &&
-        lastForOutKey.role === role &&
-        lastForOutKey.actorId === normalizedActorId &&
-        (lastForOutKey.reason || null) === (extra.reason || null) &&
-        answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, lastForOutKey.result_snapshot)) ===
-          answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, extra.result_snapshot))
-      ) {
-        return false;
-      }
     }
     var event = {
       action: action,
@@ -626,29 +607,22 @@
        this boundary defensive so a caller using the old combined summary
        shape cannot create another duplicated history card. */
     var sanitizedSummary = reviewSummaryWithoutReasons(summary, reasons);
-    /* issue singyichen/label-suite#583 (FR-088 R2): one submit measures one span of visible time,
-       so only the first decision event this submit writes carries it --
-       attaching the same started_at/lead_time to every outKey's event would
-       repeat the same measurement N times for a single occurrence. "First"
-       follows Object.keys(decisions) order, i.e. append order -- but issue
-       singyichen/label-suite#910's outKey-scoped dedup guard in appendHistoryEvent() can silently
-       no-op an outKey's event (exact repeat of its last recorded event), so
-       "first" here means the first outKey whose event actually gets pushed,
-       not just the first candidate in iteration order: timingWritten only
-       flips once appendHistoryEvent() reports a real push, so a deduped
-       first candidate leaves the flag unset for the next genuinely-new
-       outKey to claim. */
-    var timingWritten = false;
-    Object.keys(decisions).forEach(function (outKey) {
-      var action = REVIEW_DECISION_EVENT_ACTION[decisions[outKey]];
-      if (!action) return;
-      var extra = { result_snapshot: buildResultSnapshot(payload), reason: reasons[outKey] || '', outKey: outKey };
-      var attachingTiming = !timingWritten;
-      if (attachingTiming) {
-        Object.assign(extra, timingFields(payload && payload.timing));
-      }
-      var pushed = appendHistoryEvent(entry, action, 'reviewer', sanitizedSummary, actorId, extra);
-      if (pushed && attachingTiming) timingWritten = true;
+    /* 每一種輸出類型各寫一筆：先寫「審核通過」，再寫「審核修正」與「無法裁決」，兩組各依任務設定的順序，所以最後動作
+       看得出有沒有異議（規格 04-01 §處理狀況 第 52 條，Q72）。整份和上一次完全相同才算重複送出、不寫。 */
+    var types = ((findTaskDetailProfile(taskId) || {}).outputs || []).map(function (output) { return output.type; });
+    var events = Object.keys(decisions).filter(function (outKey) { return REVIEW_DECISION_EVENT_ACTION[decisions[outKey]]; })
+      .sort(function (a, b) {
+        return (decisions[a] !== 'approve') - (decisions[b] !== 'approve') || types.indexOf(a) - types.indexOf(b);
+      })
+      .map(function (outKey) {
+        return { action: REVIEW_DECISION_EVENT_ACTION[decisions[outKey]],
+          extra: { result_snapshot: buildResultSnapshot(payload), reason: reasons[outKey] || '', outKey: outKey } };
+      });
+    if (events.every(function (event) { return isRepeatedDecision(entry, event.action, actorId, event.extra); })) return;
+    events.forEach(function (event, i) {
+      /* issue singyichen/label-suite#583 (FR-088 R2): one submit measures one span of time, so only the first event carries it. */
+      if (i === 0) Object.assign(event.extra, timingFields(payload && payload.timing));
+      appendHistoryEvent(entry, event.action, 'reviewer', sanitizedSummary, actorId, event.extra);
     });
   }
 
