@@ -23,12 +23,19 @@ import {
   taskHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import {
+  OTHER_RUN_ID,
   REVIEWER_TASK,
+  RUN_ID,
   itemId,
+  reviewSummaryBody,
+  reviewSummaryDataHandler,
+  reviewSummaryHandler,
   unit,
   unitsBody,
   unitsHandler,
   unitsPageHandler,
+  unsubmittedHandler,
+  unsubmittedPage,
 } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import { deviceTimeZone } from "@/lib/date";
 import { changeInterfaceLanguage } from "@/lib/i18n";
@@ -66,27 +73,29 @@ const table = () => screen.findByRole("table", { name: "標記清單" });
 
 describe("審核員打開清單", () => {
   it.each([
-    ["dry_run", { cycleNo: 1, roundNo: 2 }, "第 1 輪 · 試標回合 R2"],
-    ["official_run", { cycleNo: null, roundNo: null, runType: "official_run" }, null],
+    ["dry_run", "第 1 輪 · 試標回合 R2 · 本回合清單 100 筆"],
+    ["official_run", "共 100 筆資料"],
   ] as const)(
-    "%s: the nine heads, his rows and the page bar, and no number on the card",
-    async (runType, place, words) => {
+    "%s: the task's coverage on the card, the nine heads, his rows and the page bar",
+    async (runType, words) => {
       const items = itemsPageHandler({ items: [itemData()] });
       const units = unitsPageHandler({ items: [row("absa-001"), row("absa-001")] });
-      server.use(taskDataHandler({ ...REVIEWER_TASK, ...place }), items, units);
+      const summary = reviewSummaryDataHandler();
+      server.use(taskDataHandler({ ...REVIEWER_TASK, runType }), summary, items, units);
       openAt(at(TASK_ID, runType));
 
       expect(await screen.findAllByText("absa-001")).toHaveLength(2);
       expect(within(await table()).getAllByRole("columnheader")).toHaveLength(9);
       expect(screen.getByText("共 2 筆 · 第 1 / 1 頁")).toBeVisible();
-      const card = screen.getByTestId("list-task-info-card");
-      expect(card).not.toHaveTextContent(/%|\d+ 筆/);
-      if (words !== null) expect(card).toHaveTextContent(words);
+      expect(screen.getByTestId("list-review-summary")).toHaveTextContent(
+        `任務覆蓋 3 / 4 個審核單位 · 待審 1 個 · 爭議中 1 個 · ${words}`,
+      );
       expect(Object.fromEntries(units.urls()[0]?.searchParams ?? [])).toEqual({
         runType,
         limit: "20",
         offset: "0",
       });
+      expect(Object.fromEntries(summary.urls()[0]?.searchParams ?? [])).toEqual({ runType });
       // The annotator's list is not read any more for a reviewer.
       expect(items.count()).toBe(0);
     },
@@ -153,6 +162,274 @@ describe("審核員打開清單", () => {
     openAt(URL_DRY);
     expect(await screen.findByText("無法開啟標記清單")).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+describe("審核員的任務摘要", () => {
+  const card = () => screen.getByTestId("list-task-info-card");
+
+  it("摘要讀不到: no number at all, and 「重試」 reads it again", async () => {
+    const user = userEvent.setup();
+    server.use(
+      taskDataHandler(REVIEWER_TASK),
+      unitsPageHandler({ items: [row("absa-001")] }),
+      reviewSummaryHandler((_request, n) =>
+        n === 1 ? errorResponse("INTERNAL_ERROR", 500) : HttpResponse.json(reviewSummaryBody()),
+      ),
+    );
+    openAt(URL_DRY);
+
+    expect(await screen.findByText("標記清單載入失敗")).toBeVisible();
+    expect(screen.queryByText(/任務覆蓋|\d+ 筆|進行中|已完成/)).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(await screen.findByText(/任務覆蓋 3 \/ 4 個審核單位/)).toBeVisible();
+    expect(await screen.findByText("absa-001")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 2, name: "CANARY-任務甲" })).toHaveFocus();
+  });
+
+  it("waits with bars and no number while only the summary is on its way", async () => {
+    server.use(
+      taskDataHandler(REVIEWER_TASK),
+      unitsPageHandler({ items: [row("absa-001")] }),
+      reviewSummaryHandler(never),
+    );
+    openAt(URL_DRY);
+
+    expect(await screen.findByText("載入中")).toBeVisible();
+    expect(card()).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("absa-001")).toBeNull();
+    expect(screen.queryByText(/任務覆蓋|目前尚無資料/)).toBeNull();
+  });
+
+  it.each([
+    ["denied", denied, "無法開啟標記清單"],
+    ["gone", () => errorResponse("NOT_FOUND", 404), "找不到這個任務"],
+  ])("a summary that is %s is the page's own screen", async (_what, answer, title) => {
+    server.use(
+      taskDataHandler(REVIEWER_TASK),
+      unitsPageHandler({ items: [row("absa-001")] }),
+      reviewSummaryHandler(answer),
+    );
+    openAt(URL_DRY);
+
+    expect(await screen.findByText(title)).toBeVisible();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it.each([
+    ["the task before, the summary after", 1, 2, OTHER_RUN_ID],
+    ["the summary before, the task after", 2, 1, RUN_ID],
+  ])(
+    "兩次讀取之間發布了新的回合 (%s): name and numbers are of one round",
+    async (_what, taskRound, summaryRound, runId) => {
+      server.use(
+        taskDataHandler({ ...REVIEWER_TASK, roundNo: taskRound }),
+        reviewSummaryDataHandler({ roundNo: summaryRound, runId, itemCount: summaryRound * 10 }),
+        unitsPageHandler({ items: [], runId }),
+      );
+      openAt(URL_DRY);
+
+      expect(
+        await screen.findByText(
+          new RegExp(
+            `第 1 輪 · 試標回合 R${String(summaryRound)} · 本回合清單 ${String(summaryRound)}0 筆$`,
+          ),
+        ),
+      ).toBeVisible();
+      expect(card()).not.toHaveTextContent(`R${String(taskRound)} `);
+    },
+  );
+
+  it.each([
+    ["the task before, the summary after", 1, "第 2 輪 · 試標回合 R1 · 本回合清單 0 筆"],
+    ["the summary before, the task after", 2, "第 1 輪 · 試標回合 R2 · 本回合清單 100 筆"],
+  ])("兩次讀取之間退回草稿 (%s)", async (_what, taskCycle, words) => {
+    const isBack = taskCycle === 1;
+    const zero = { unitCount: 0, pendingCount: 0, disputedCount: 0, itemCount: 0, coverageRate: 0 };
+    const runId = isBack ? null : RUN_ID;
+    server.use(
+      taskDataHandler({ ...REVIEWER_TASK, cycleNo: taskCycle, roundNo: taskCycle === 1 ? 2 : 1 }),
+      reviewSummaryDataHandler(isBack ? { ...zero, cycleNo: 2, roundNo: 1, runId } : {}),
+      unitsPageHandler({ items: [], runId }),
+    );
+    openAt(URL_DRY);
+
+    const summary = await screen.findByTestId("list-review-summary");
+    expect(summary).toHaveTextContent(isBack ? "任務覆蓋 0 / 0 個審核單位" : "任務覆蓋 3 / 4 個");
+    expect(summary).toHaveTextContent(words);
+    expect(await screen.findAllByText("目前尚無資料。")).not.toHaveLength(0);
+  });
+
+  it("換任務與階段時不留舊的數字", async () => {
+    server.use(
+      taskHandler((request, _n, { taskId }) =>
+        HttpResponse.json(
+          taskBody({
+            ...REVIEWER_TASK,
+            taskId: taskId ?? "",
+            runType:
+              new URL(request.url).searchParams.get("runType") === "official_run"
+                ? "official_run"
+                : "dry_run",
+          }),
+        ),
+      ),
+      unitsPageHandler({ items: [] }),
+      reviewSummaryHandler((request, _n, { taskId }) =>
+        taskId === TASK_ID && new URL(request.url).searchParams.get("runType") === "dry_run"
+          ? HttpResponse.json(reviewSummaryBody())
+          : never(),
+      ),
+    );
+    for (const next of [URL_OFFICIAL, at(OTHER_TASK_ID, "dry_run")]) {
+      if (next === URL_OFFICIAL) openAt(URL_DRY);
+      else await go(URL_DRY);
+      await screen.findByText(/任務覆蓋 3 \/ 4/);
+
+      await go(next);
+
+      await waitFor(() => {
+        expect(card()).toHaveAttribute("aria-busy", "true");
+      });
+      expect(screen.queryByText(/任務覆蓋/)).toBeNull();
+    }
+  });
+
+  it("切回頁籤時重讀: the last numbers first, then the new ones", async () => {
+    let release: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      taskDataHandler(REVIEWER_TASK),
+      unitsPageHandler({ items: [row("absa-001")] }),
+      reviewSummaryHandler(async (_request, n) => {
+        if (n > 1) await waiting;
+        return HttpResponse.json(reviewSummaryBody(n === 1 ? {} : { pendingCount: 0 }));
+      }),
+    );
+    openAt(URL_DRY);
+    await screen.findByText(/任務覆蓋 3 \/ 4/);
+    await go(DASHBOARD_PATH);
+    await go(URL_DRY);
+
+    expect(await screen.findByText(/任務覆蓋 3 \/ 4/)).toBeVisible();
+    release();
+    expect(await screen.findByText(/任務覆蓋 4 \/ 4/)).toBeVisible();
+  });
+});
+
+describe("讀取失敗的通知", () => {
+  it("「顯示更多」 that failed is told at the top of the page, in the middle", async () => {
+    const user = userEvent.setup();
+    server.use(
+      taskDataHandler(REVIEWER_TASK),
+      unitsPageHandler({ items: [row("absa-001")] }),
+      reviewSummaryDataHandler({ unsubmittedItemCount: 45 }),
+      unsubmittedHandler((request, n) =>
+        n === 1 ? unsubmittedPage(request, 45) : errorResponse("INTERNAL_ERROR", 500),
+      ),
+    );
+    openAt(URL_DRY);
+
+    await user.click(await screen.findByRole("button", { name: "顯示更多" }));
+
+    const words = await screen.findByText("沒有讀到更多樣本，請再試一次。");
+    expect(words.closest("[data-slot='toast-viewport']")).toHaveClass("bottom-auto", "left-1/2");
+    expect(screen.getByRole("button", { name: "顯示更多" })).toHaveFocus();
+    expect(screen.getByText("absa-001")).toBeVisible();
+  });
+});
+
+describe("清單是另一個回合的", () => {
+  /** The list first answers for R1, as often as `until` says, and then for R2; the summary is always R2's. */
+  function publishedBetween(until: number) {
+    const summary = reviewSummaryDataHandler({ roundNo: 2, runId: OTHER_RUN_ID });
+    const units = unitsHandler((_request, n) =>
+      HttpResponse.json(
+        n <= until
+          ? unitsBody({ items: [row("S-R1")], runId: RUN_ID })
+          : unitsBody({ items: [row("S-R2")], runId: OTHER_RUN_ID }),
+      ),
+    );
+    server.use(taskDataHandler(REVIEWER_TASK), summary, units);
+    return { summary, units };
+  }
+
+  /** Every text the page ever showed, from now on. */
+  function watchPage(): () => string {
+    let seen = "";
+    const observer = new MutationObserver(() => {
+      seen += document.body.textContent;
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => seen;
+  }
+
+  it("the rows of the other round are never drawn; both are read once more", async () => {
+    const { summary, units } = publishedBetween(1);
+    const seen = watchPage();
+    openAt(URL_DRY);
+
+    expect(await screen.findByText("S-R2")).toBeVisible();
+    expect(seen()).not.toContain("S-R1");
+    expect(units.count()).toBe(2);
+    expect(summary.count()).toBe(2);
+  });
+
+  it("still another round after that: it is a failure, not one more reading, until 「重試」", async () => {
+    const user = userEvent.setup();
+    const { summary, units } = publishedBetween(3);
+    const seen = watchPage();
+    openAt(URL_DRY);
+
+    expect(await screen.findByText("標記清單載入失敗")).toBeVisible();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(units.count()).toBe(2);
+    expect(summary.count()).toBe(2);
+
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    await waitFor(() => {
+      expect(units.count()).toBe(3);
+    });
+    expect(await screen.findByRole("button", { name: "重試" })).toBeVisible();
+    expect(seen()).not.toContain("S-R1");
+
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    expect(await screen.findByText("S-R2")).toBeVisible();
+    expect(units.count()).toBe(4);
+  });
+
+  it("a page of another round: the card and the list come back as one", async () => {
+    let round = 1;
+    server.use(
+      taskDataHandler(REVIEWER_TASK),
+      reviewSummaryHandler(() =>
+        HttpResponse.json(
+          reviewSummaryBody({ roundNo: round, runId: round === 1 ? RUN_ID : OTHER_RUN_ID }),
+        ),
+      ),
+      unitsHandler(() =>
+        HttpResponse.json(
+          unitsBody({
+            items: [row(`S-R${String(round)}`)],
+            total: 45,
+            runId: round === 1 ? RUN_ID : OTHER_RUN_ID,
+          }),
+        ),
+      ),
+    );
+    openAt(URL_DRY);
+    await screen.findByText("S-R1");
+
+    round = 2;
+    await go(`${URL_DRY}&page=2`);
+
+    expect(await screen.findByText("S-R2")).toBeVisible();
+    expect(screen.getByTestId("list-review-summary")).toHaveTextContent("試標回合 R2");
   });
 });
 
@@ -337,6 +614,10 @@ describe("別的清單的列不留在畫面上", () => {
         await waiting;
         return HttpResponse.json(unitsBody({ items: [row("S-LATE")] }));
       }),
+      reviewSummaryHandler(async () => {
+        await waiting;
+        return HttpResponse.json(reviewSummaryBody());
+      }),
     );
     openAt(URL_DRY, client);
     await screen.findByText("載入中");
@@ -372,7 +653,8 @@ describe("離開頁籤時丟掉快取", () => {
     openAt(URL_DRY, client);
     await screen.findByText("absa-001");
     await go(DASHBOARD_PATH);
-    expect(reviewReads(client)).toHaveLength(1);
+    // The rows and the summary.
+    expect(reviewReads(client)).toHaveLength(2);
 
     await user.click(screen.getByRole("button", { name: /^關閉 .*標記清單/ }));
 

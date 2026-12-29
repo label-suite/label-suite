@@ -2597,6 +2597,27 @@ export interface ReviewListUnitData {
   unitId: string;
 }
 
+/**
+ * Where a reviewer goes on when he does not choose a unit himself.
+ *
+ * Attributes:
+ *     reviewer_id: His own membership in the task; the address of a unit names it.
+ *     actionable: What he can still review and the first of it.
+ */
+export interface ReviewQuickEntryData {
+  actionable: ReviewActionableData;
+  reviewerId: string;
+}
+
+export interface ReviewQuickEntryDataResponse {
+  code: string;
+  data: ReviewQuickEntryData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 export type ReviewRoute = typeof ReviewRoute[keyof typeof ReviewRoute];
 
 
@@ -2685,12 +2706,101 @@ export interface ReviewSubmissionRequest {
   startedAt: string;
 }
 
+export type ReviewSummaryAgreementDataKind = typeof ReviewSummaryAgreementDataKind[keyof typeof ReviewSummaryAgreementDataKind];
+
+
+export const ReviewSummaryAgreementDataKind = {
+  value: 'value',
+  passed: 'passed',
+  unavailable: 'unavailable',
+} as const;
+
+/**
+ * How far the annotators agree, in the one form it is written in.
+ *
+ * Attributes:
+ *     kind: ``value`` for a task with one output type, ``passed`` for one with several, and
+ *         ``unavailable`` while there is nothing to tell.
+ *     value: The value, not rounded; there exactly when it is a ``value``.
+ *     met_count: How many output types reach their threshold; there exactly when ``passed``.
+ *     threshold_count: How many have one; there exactly when ``passed``.
+ */
+export interface ReviewSummaryAgreementData {
+  kind: ReviewSummaryAgreementDataKind;
+  metCount: number | null;
+  thresholdCount: number | null;
+  value: number | null;
+}
+
+export type ReviewSummaryDataRunType = typeof ReviewSummaryDataRunType[keyof typeof ReviewSummaryDataRunType];
+
+
+export const ReviewSummaryDataRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+/**
+ * How far the reviews of one stage are, whoever does them.
+ *
+ * Attributes:
+ *     run_type: The stage.
+ *     cycle_no: The dry run's cycle, the next one while the task is a draft again; ``None`` for
+ *         the official run.
+ *     round_no: The latest round of that cycle, 1 before there is any; ``None`` likewise.
+ *     run_id: The run of the stage; ``None`` without one, and then every number is 0.
+ *     item_count: All items of the run.
+ *     unit_count: All review units.
+ *     pending_count: Those nobody has reviewed yet.
+ *     disputed_count: Those in dispute.
+ *     coverage_rate: Which part is not pending any more, in percent to one decimal place; never
+ *         100 while something is pending.
+ *     is_completed: Whether everything is submitted and finalized.
+ *     unsubmitted_item_count: The items nobody has submitted yet, without those that were
+ *         excluded as a whole.
+ *     agreement: ``None`` when no output type of the task is measured.
+ */
+export interface ReviewSummaryData {
+  agreement: ReviewSummaryAgreementData | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  coverageRate: number;
+  cycleNo: number | null;
+  /** @minimum 0 */
+  disputedCount: number;
+  isCompleted: boolean;
+  /** @minimum 0 */
+  itemCount: number;
+  /** @minimum 0 */
+  pendingCount: number;
+  roundNo: number | null;
+  runId: string | null;
+  runType: ReviewSummaryDataRunType;
+  /** @minimum 0 */
+  unitCount: number;
+  /** @minimum 0 */
+  unsubmittedItemCount: number;
+}
+
+export interface ReviewSummaryDataResponse {
+  code: string;
+  data: ReviewSummaryData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 /**
  * A page of the caller's review units.
  *
  * Attributes:
  *     unit_count: How many units the caller has in the stage, whatever is searched for or
  *         filtered by; the total counts those that match.
+ *     run_id: The run they are of; ``None`` when the stage has none. Another request may have
+ *         seen the run before, so whoever shows both compares.
  */
 export interface ReviewUnitPageData {
   /** Whether another page follows: ``offset + limit < total``. */
@@ -2702,6 +2812,7 @@ export interface ReviewUnitPageData {
   readonly nextOffset: number | null;
   /** @minimum 0 */
   offset: number;
+  runId: string | null;
   /** @minimum 0 */
   total: number;
   /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
@@ -5406,6 +5517,50 @@ export interface TaskSettingsDetailDataResponse {
 }
 
 /**
+ * One item nobody has submitted yet.
+ *
+ * Attributes:
+ *     dataset_item_id: The item.
+ *     sample_id: What the list shows it by.
+ */
+export interface UnsubmittedItemData {
+  datasetItemId: string;
+  sampleId: string;
+}
+
+/**
+ * A page of the items nobody has submitted yet, in the list's order.
+ *
+ * Attributes:
+ *     run_id: The run they are of; ``None`` when the stage has none.
+ */
+export interface UnsubmittedItemPageData {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: UnsubmittedItemData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  runId: string | null;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface UnsubmittedItemPageDataResponse {
+  code: string;
+  data: UnsubmittedItemPageData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * The account after an edit or a status change.
  *
  * Attributes:
@@ -5800,6 +5955,19 @@ export const UpdateAnnotationSubmissionRunType = {
   official_run: 'official_run',
 } as const;
 
+export type GetNextReviewUnitParams = {
+  /** The annotation stage. */
+  runType: GetNextReviewUnitRunType;
+};
+
+export type GetNextReviewUnitRunType = typeof GetNextReviewUnitRunType[keyof typeof GetNextReviewUnitRunType];
+
+
+export const GetNextReviewUnitRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
 export type GetReviewGuidelineFileParams = {
   /** The annotation stage. */
   runType: GetReviewGuidelineFileRunType;
@@ -5824,6 +5992,19 @@ export type GetReviewItemRunType = typeof GetReviewItemRunType[keyof typeof GetR
 
 
 export const GetReviewItemRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetReviewSummaryParams = {
+  /** The annotation stage. */
+  runType: GetReviewSummaryRunType;
+};
+
+export type GetReviewSummaryRunType = typeof GetReviewSummaryRunType[keyof typeof GetReviewSummaryRunType];
+
+
+export const GetReviewSummaryRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;
@@ -5946,6 +6127,30 @@ export type UpdateReviewSubmissionRunType = typeof UpdateReviewSubmissionRunType
 
 
 export const UpdateReviewSubmissionRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListUnsubmittedItemsParams = {
+  /** The annotation stage. */
+  runType: ListUnsubmittedItemsRunType;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Rows to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListUnsubmittedItemsRunType = typeof ListUnsubmittedItemsRunType[keyof typeof ListUnsubmittedItemsRunType];
+
+
+export const ListUnsubmittedItemsRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;

@@ -211,7 +211,8 @@ async def test_when_looking_for_the_next_one_fails_the_review_stands(
     """The caller hears that it is not certain; sending it again finds it and looks once more."""
 
     def fail(_conn: object, _cursor: object, statement: str, *_rest: object) -> None:
-        if "annotation_review_unit.review_version = " in statement and "LIMIT" in statement:
+        # The next unit is the only one asked for in list order; the counts have a LIMIT as well.
+        if "ORDER BY list_position" in statement and "LIMIT" in statement:
             raise RuntimeError("CANARY-the search failed")
 
     floor, jia = await desk(client, account_db, slots=2)

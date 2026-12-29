@@ -15,6 +15,7 @@ The release process is described in [docs/development/workflow/commit-and-releas
 - New Task has a step that classifies the columns of every source file and records its privacy review, and it sends the dataset with the creation
 - A project leader can add, remove or replace the source files of a draft under Basic info, which also gives a dataset to a draft that has none
 - A reviewer sees their review units in the annotation list, with every annotator's answer, the statistics of the item, the time spent, a filter by state and a search
+- A reviewer sees how far the reviews of a task are above their list: how many units are pending or in dispute, how far the annotators agree and which items nobody has submitted yet; quick review opens the next unit they can review, or says why there is none
 - A reviewer can send a review: accepting everything settles the unit, anything else leaves it in dispute until the reviewer sends another review of it; the last review of a dry run ends the round
 
 ### Changed
@@ -35,7 +36,6 @@ The release process is described in [docs/development/workflow/commit-and-releas
 - Once the first version has been deleted, the database can no longer be downgraded past this release; `alembic downgrade` refuses and changes nothing
 - Deleting makes room for new data inside the database file, but the file does not get smaller, and old bytes may stay in it, in its write-ahead log and in backups until they are overwritten. To clear them, stop the service and run `VACUUM` (SQLite) or `VACUUM FULL` (PostgreSQL), which needs free space for another copy of the database. A restored backup brings deleted versions back until the next daily run
 - **Upgrade: the search of the annotation list needs texts that are prepared once for every task already published.** The `migrate` container does it after the migration and before the backend starts. Stop the old service first (`docker compose down`). It takes one to two minutes for every 400 MB of data, so with several large datasets it may outlast `--wait-timeout 300`: run `docker compose build` and then `docker compose run --rm migrate` alone, and start the service when it has ended (production tier: add `-f docker-compose.prod.yml` to each). If it was interrupted, run it again; it goes on with what is missing. A deployment without the `migrate` container runs `alembic upgrade head` and then `python -m app.scripts.fill_search_texts` itself. If the second command was forgotten, the lists still open but every search of a task published before the upgrade fails with `500`, and the backend log has a line with `searchTexts=missing` that names the command; run it at any time, also while the service is in use. See `docs/development/workflow/local-development.mdx`
-- **Do not release before #1479 is in.** A reviewer's annotation list shows the units that wait for a review, while the quick review still says that nothing does
 
 ### Removed
 

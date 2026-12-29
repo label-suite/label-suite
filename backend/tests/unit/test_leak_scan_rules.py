@@ -166,6 +166,9 @@ REVIEWS = (
     "getReviewGuidelineFile",
     "listReviewUnits",
     "getReviewItem",
+    "getReviewSummary",
+    "listUnsubmittedItems",
+    "getNextReviewUnit",
 )
 """What a reviewer does with review units."""
 DRAFT = "annotation_review_draft"

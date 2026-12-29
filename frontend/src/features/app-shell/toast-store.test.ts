@@ -28,6 +28,17 @@ describe("toast store", () => {
     expect(getToastSnapshot()).toBeNull();
   });
 
+  it("gives back what closes this notice, and never a newer one", () => {
+    const closeFirst = showToast({ variant: "error", message: "first" });
+    const closeSecond = showToast({ variant: "error", message: "second" });
+
+    closeFirst();
+    expect(getToastSnapshot()).toMatchObject({ message: "second" });
+
+    closeSecond();
+    expect(getToastSnapshot()).toBeNull();
+  });
+
   it("keeps an optional supporting line with the notice", () => {
     showToast({ variant: "error", message: "Email already exists", description: "a@example.com" });
 

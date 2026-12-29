@@ -30,6 +30,17 @@
     "label": "Output types: {{names}}",
     "separator": ", "
   },
+  "reviewSummary": {
+    "coverage": "Task coverage {{n}} / {{total}} review units",
+    "pending": "{{n}} pending",
+    "disputed": "{{n}} disputed",
+    "agreement": "IAA {{value}}",
+    "agreementPassed": "IAA {{n}}/{{total}} passed",
+    "agreementUnavailable": "IAA unavailable",
+    "progressName": "Review coverage of {{task}}",
+    "nextUnitFailed": "Couldn't find the next review unit. Please try again.",
+    "moreItemsFailed": "Couldn't load more samples. Please try again."
+  },
   "noActionableReview": {
     "title": "No reviews waiting for you in this task",
     "description": "You've finished all review work in this task. Items will appear here when there are new submissions or when you become eligible to arbitrate.",

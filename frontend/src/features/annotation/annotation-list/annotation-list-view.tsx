@@ -13,6 +13,7 @@ import {
 import { dropListFocus, useRequestListFocus } from "@/lib/list-focus";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
+import type { NotifyClosable } from "../annotation-workspace/workspace-notice";
 import { NoActionableReview } from "../no-actionable-review";
 import { OwnAnnotationFirst } from "../own-annotation-first";
 import { AnnotationListCard } from "./annotation-list-card";
@@ -34,6 +35,8 @@ import type { AnnotationListParams } from "./use-annotation-list-params";
 export interface AnnotationListViewProps {
   /** What the annotation list hook decided. */
   model: AnnotationListModel;
+  /** Shows a notice; the page hands it in, for a feature may not import the shell. */
+  notify: NotifyClosable;
 }
 
 /**
@@ -182,6 +185,22 @@ function Refusal({
   );
 }
 
+/** 「尚未選擇任務」: the address names no task. */
+function NotSelected({ focus }: { focus: boolean }) {
+  const { t } = useTranslation("annotationList");
+  return (
+    <BlockedScreen
+      kind="notFound"
+      headingLevel={2}
+      focusOnMount={focus}
+      title={t("notSelected.title")}
+      description={t("notSelected.description")}
+      backTo={DASHBOARD_HREF}
+      backLabel={t("notSelected.back")}
+    />
+  );
+}
+
 /**
  * The words of a notice, for screen readers: one region that is always there,
  * its text set once the page is, so a page that opens with a notice reads it
@@ -217,8 +236,7 @@ function useNoticeWords(screen: AnnotationListModel["screen"]): string | null {
  * filter row and the list, or why there are none (loading, failure, not found, denied). The
  * address alone decides which, never anything remembered.
  */
-export function AnnotationListView({ model }: AnnotationListViewProps) {
-  const { t } = useTranslation("annotationList");
+export function AnnotationListView({ model, notify }: AnnotationListViewProps) {
   const { t: tCommon } = useTranslation("common");
   const { params, screen } = model;
   const { address } = params;
@@ -240,22 +258,19 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
     <>
       <AnnotationListHeader guide={guide} role={address.role} end={end} />
       {screen.kind === "picker" ? <TaskPicker params={params} /> : null}
-      {screen.kind === "notSelected" ? (
-        <BlockedScreen
-          kind="notFound"
-          headingLevel={2}
-          focusOnMount={focusRefusal}
-          title={t("notSelected.title")}
-          description={t("notSelected.description")}
-          backTo={DASHBOARD_HREF}
-          backLabel={t("notSelected.back")}
-        />
-      ) : null}
+      {screen.kind === "notSelected" ? <NotSelected focus={focusRefusal} /> : null}
       {screen.kind === "notFound" || screen.kind === "denied" ? (
         <Refusal screen={screen} focus={focusRefusal} />
       ) : null}
       {screen.kind === "loading" ? <TaskInfoCardSkeleton /> : null}
-      {screen.kind === "task" ? <TaskInfoCard task={screen.task} address={screen.address} /> : null}
+      {screen.kind === "task" ? (
+        <TaskInfoCard
+          task={screen.task}
+          address={screen.address}
+          review={screen.review}
+          notify={notify}
+        />
+      ) : null}
       {filters ? <ListControls params={params} screen={screen} onClear={clear} /> : null}
       {screen.kind === "loading" ? (
         <AnnotationListCard

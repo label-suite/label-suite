@@ -44,6 +44,8 @@ export interface ListRead extends Pick<Read<unknown>, "error" | "isError" | "isF
   refetch: () => void;
   /** The address names a page past the last one. */
   isPastEnd: boolean;
+  /** The run the rows are of, for a reviewer; undefined while it is not known. */
+  runId?: string | null;
   /** What the card shows, once the task is known. */
   area: (task: AnnotationTaskData) => ListArea;
 }

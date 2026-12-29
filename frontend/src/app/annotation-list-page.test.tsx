@@ -27,7 +27,11 @@ import {
   taskHandler,
   tasksHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
-import { unitsPageHandler } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
+import {
+  nextUnitBody,
+  nextUnitHandler,
+  unitsPageHandler,
+} from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { listHrefFromWorkspace, readTaskAddress, workspaceHref } from "@/lib/annotation-address";
 import { changeInterfaceLanguage } from "@/lib/i18n";
@@ -321,7 +325,11 @@ describe("審核員與快速審核", () => {
   });
 
   it("快速審核沒有可處理的單位: the notice replaces the empty words, focus stays, and the address says so", async () => {
-    server.use(taskDataHandler(reviewerTask), unitsPageHandler({ items: [] }));
+    server.use(
+      taskDataHandler(reviewerTask),
+      unitsPageHandler({ items: [] }),
+      nextUnitHandler(() => HttpResponse.json(nextUnitBody(null))),
+    );
     openAt(REVIEWER_URL);
     const user = userEvent.setup();
     await screen.findAllByText("目前尚無資料。");
@@ -331,7 +339,9 @@ describe("審核員與快速審核", () => {
     expect(await screen.findByText("這個任務沒有待你處理的審核")).toBeVisible();
     expect(screen.queryByText("目前尚無資料。")).toBeNull();
     // The address changed, so the page may have mounted again: ask for the button as it is now.
-    expect(screen.getByRole("button", { name: "快速審核" })).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "快速審核" })).toHaveFocus();
+    });
     expect(currentQuery().get("notice")).toBe("no_actionable_review");
     expect(
       screen

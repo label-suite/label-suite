@@ -32,7 +32,6 @@ from sqlalchemy import (
     Select,
     and_,
     case,
-    exists,
     false,
     func,
     or_,
@@ -45,7 +44,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import (
     AnnotationReviewUnit,
     TaskAnnotationAssignment,
-    TaskAnnotationExclusion,
     TaskMembership,
 )
 from app.modules.task.repository.review_units import (
@@ -54,6 +52,7 @@ from app.modules.task.repository.review_units import (
     ReviewUnitRow,
     ReviewUnitState,
     in_state,
+    not_excluded,
     review_units,
 )
 from app.modules.task.repository.review_viewers import own_open_slots
@@ -83,13 +82,6 @@ class Remaining:
     has_blocked: bool
 
 
-def _is_excluded() -> ColumnElement[bool]:
-    """Return whether the unit of the enclosing statement was excluded."""
-    unit = AnnotationReviewUnit
-    excluded = exists().where(TaskAnnotationExclusion.assignment_id == unit.assignment_id)
-    return excluded.correlate(unit)
-
-
 def _owed(viewer: ReviewViewer, run_id: uuid.UUID) -> ScalarSelect[int]:
     """Return how many slots of the unit's item the reviewer still has to annotate himself.
 
@@ -117,7 +109,7 @@ def _waiting(viewer: ReviewViewer, run_id: uuid.UUID) -> ColumnElement[bool]:
         unit.run_id == run_id,
         unit.reviewer_membership_id == viewer.membership_id,
         unit.review_version == 0,
-        ~_is_excluded(),
+        not_excluded(),
         true() if viewer.on_roster else false(),
     )
 
@@ -140,7 +132,7 @@ def _parts(viewer: ReviewViewer) -> list[ColumnElement[bool]]:
         parts.append(
             and_(unit.reviewer_membership_id.in_(others), reviewed, unit.settled_at.is_(None))
         )
-    return [and_(part, ~_is_excluded()) for part in parts]
+    return [and_(part, not_excluded()) for part in parts]
 
 
 def share_of[*Columns](viewer: ReviewViewer, units: Select[*Columns]) -> CompoundSelect[*Columns]:

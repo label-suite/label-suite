@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -17,6 +17,7 @@ __all__ = [
     "read_whole",
     "rows_visited",
     "run_walked_per_row",
+    "tables_scanned",
     "text_sent",
     "visits_of",
     "whole_tables",
@@ -153,7 +154,12 @@ def whole_tables(conn: Connection, asked: Asked, *, choosing_freely: bool = Fals
     finally:
         conn.rollback()
     plan = json.loads(found) if isinstance(found, str) else found
-    return set(_scanned(plan[0]["Plan"])) & LARGE
+    return tables_scanned(plan[0]["Plan"]) & LARGE
+
+
+def tables_scanned(plan: dict[str, Any]) -> set[str]:
+    """Return the tables a plan of PostgreSQL reads without looking for rows by an index."""
+    return set(_scanned(plan))
 
 
 def _is_bitmap_narrowed(step: dict[str, Any]) -> bool:
@@ -164,8 +170,10 @@ def _is_bitmap_narrowed(step: dict[str, Any]) -> bool:
 
 
 def _scanned(plan: dict[str, Any]) -> Iterator[str]:
-    # A bitmap of an index is made by the steps below the one that names the table.
-    below = plan.get("Plans", ()) if plan["Node Type"] == "Bitmap Heap Scan" else ()
+    # A bitmap of an index is made by the step below the one that names the table. A query that is
+    # asked for each row stands there as well, and says nothing of how the rows are found.
+    steps = plan.get("Plans", ()) if plan["Node Type"] == "Bitmap Heap Scan" else ()
+    below = [step for step in steps if step["Parent Relationship"] == "Outer"]
     is_narrowed = "Index Cond" in plan or (bool(below) and all(map(_is_bitmap_narrowed, below)))
     if "Relation Name" in plan and "Scan" in plan["Node Type"] and not is_narrowed:
         yield plan["Relation Name"]
@@ -180,14 +188,17 @@ def _written(value: Any) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def rows_visited(conn: Connection, asked: Asked, *, generic: bool = False) -> float:
-    """Return how many rows of ``LARGE`` PostgreSQL looks at for a statement, by running it.
+def rows_visited(
+    conn: Connection, asked: Asked, *, generic: bool = False, tables: Collection[str] = LARGE
+) -> float:
+    """Return how many rows of ``tables`` PostgreSQL looks at for a statement, by running it.
 
     Args:
         conn: A connection like the one that sent it; rolled back.
         asked: The statement.
         generic: Whether to run it by the plan PostgreSQL may keep for a prepared statement, which
             is made without the values. The driver prepares every statement, so either can happen.
+        tables: The tables whose rows count.
     """
     statement, values = asked
     explain = "EXPLAIN (ANALYZE, FORMAT JSON)"
@@ -206,29 +217,33 @@ def rows_visited(conn: Connection, asked: Asked, *, generic: bool = False) -> fl
     finally:
         conn.rollback()
     plan = json.loads(found) if isinstance(found, str) else found
-    return _visited(plan[0]["Plan"])
+    return _visited(plan[0]["Plan"], tables)
 
 
-def _visited(plan: dict[str, Any]) -> float:
+def _visited(plan: dict[str, Any], tables: Collection[str]) -> float:
     here = 0.0
-    if plan.get("Relation Name") in LARGE:
+    if plan.get("Relation Name") in tables:
         looked = plan["Actual Rows"] + plan.get("Rows Removed by Filter", 0)
         here = (looked + plan.get("Rows Removed by Index Recheck", 0)) * plan["Actual Loops"]
-    return here + sum(_visited(each) for each in plan.get("Plans", ()))
+    return here + sum(_visited(each, tables) for each in plan.get("Plans", ()))
 
 
 async def visits_of(
-    engine: AsyncEngine, asked: list[Asked], *, generic: bool = False
+    engine: AsyncEngine,
+    asked: list[Asked],
+    *,
+    generic: bool = False,
+    tables: Collection[str] = LARGE,
 ) -> list[float]:
     """Return how many rows each statement looks at, in their order; SQLite does not count them.
 
-    ``generic`` is that of ``rows_visited``.
+    ``generic`` and ``tables`` are those of ``rows_visited``.
     """
     if engine.dialect.name == "sqlite":
         return []
 
     def count(conn: Connection, each: Asked) -> float:
-        return rows_visited(conn, each, generic=generic)
+        return rows_visited(conn, each, generic=generic, tables=tables)
 
     async with engine.connect() as conn:
         return [await conn.run_sync(count, each) for each in asked]

@@ -130,6 +130,9 @@ PATHS: Mapping[str, Mapping[str, str]] = {
     "getReviewGuidelineFile": _AS_REVIEWER,
     "listReviewUnits": _AS_REVIEWER,
     "getReviewItem": _AS_REVIEWER,
+    "getReviewSummary": _AS_REVIEWER,
+    "listUnsubmittedItems": _AS_REVIEWER,
+    "getNextReviewUnit": _AS_REVIEWER,
 }
 """The path parameters single operations need another value of than ``Target.path`` has."""
 
@@ -360,6 +363,9 @@ CALLS: Mapping[str, Build] = {
     "getReviewGuidelineFile": _guideline_file,
     "listReviewUnits": _query(runType="dry_run", search="Pending", timeZone="Asia/Taipei"),
     "getReviewItem": _query(runType="dry_run"),
+    "getReviewSummary": _query(runType="dry_run"),
+    "listUnsubmittedItems": _query(runType="dry_run", limit=100),
+    "getNextReviewUnit": _query(runType="dry_run"),
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,

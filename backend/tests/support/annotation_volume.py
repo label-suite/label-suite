@@ -344,6 +344,11 @@ async def _load_review(db: AsyncSession, case: Case, user_id: uuid.UUID) -> list
     # That module uses this one.
     from tests.support.review_run_volume import add_large_review
 
+    if case.elsewhere:
+        other = await add_user(db, email="elsewhere@example.com", plain=None)
+        items = case.elsewhere // 3
+        gone = {"items": items, "excluded": items, "open_items": items, "per_item": 3}
+        await add_large_review(db, other.id, reviewers=1, trial=True, **gone)
     review = await add_large_review(
         db,
         user_id,
@@ -355,6 +360,8 @@ async def _load_review(db: AsyncSession, case: Case, user_id: uuid.UUID) -> list
         trial=case.trial or case.per_item > 1,
         left=case.left,
         large=case.large_answers,
+        open_items=case.open_items,
+        excluded=case.excluded,
     )
     if case.leads:
         await add_membership(

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 import httpx
+import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +20,7 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskMembership,
     TaskReviewerRosterMember,
+    TaskRun,
     TaskRunItem,
 )
 from tests.factories.tasks import add_membership
@@ -34,7 +36,14 @@ from tests.support.review_units import give_unit
 from tests.support.review_workspace import Reviewer, call
 from tests.support.task_list import user_id_of
 
-__all__ = ["REVIEWER_MAIL", "Asking", "set_up_review", "units_of_run", "without_now"]
+__all__ = [
+    "REVIEWER_MAIL",
+    "Asking",
+    "logged_lines",
+    "set_up_review",
+    "units_of_run",
+    "without_now",
+]
 
 REVIEWER_MAIL = "reviewer@example.com"
 
@@ -48,6 +57,21 @@ _PREPARED = "2026-12-25"
 def without_now(text: str) -> str:
     """Leave out the times that come from the clock; the prepared ones are compared."""
     return _TIME.sub(lambda time: time[0] if time[0] < _PREPARED else "@", text)
+
+
+_ID = re.compile(r"[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}")
+_DURATION = re.compile(r"(?i)(duration\w*[=:] ?)[0-9.]+")
+
+
+def logged_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Return every line the platform logged, in order, without what is random; and forget them."""
+    lines = [
+        f"{r.levelname} {r.name} {r.getMessage()} {r.exc_text or ''}"
+        for r in caplog.records
+        if r.name.startswith("app")
+    ]
+    caplog.clear()
+    return [_DURATION.sub(r"\1-", _ID.sub("<id>", line)) for line in lines]
 
 
 class Asking:
@@ -169,6 +193,8 @@ async def set_up_review(world: World) -> dict[str, str]:
         names[str(membership_id)] = f"<{email}>"
         await db.execute(update(User).where(User.id == user_id).values(name=f"人 {email}"))
     await db.commit()
+    for run_id in await db.scalars(select(TaskRun.id).where(TaskRun.task_id == task_id)):
+        names[str(run_id)] = "<run>"
     units = await units_of_run(db)
     assert len(units) >= 6
     for number, (slot, _, position) in enumerate(units):
