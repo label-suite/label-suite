@@ -1,0 +1,102 @@
+# Design
+
+## Context
+
+#1478 給了審核員的列，#1229 讓單位的狀態真的會變，也已經有「可處理」的推導。本單補上任務層級：摘要、還沒有人送出的樣本與快速審核。大部分是把既有的數字接到同一個地方。做法在 `system-design.md`（下稱 sd），欄位在 `api-contract.md`，畫面在 `ui-design.md`（下稱 ui）。
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- 30 條驗收標準，扣掉 S159（#1350）與 S144、S158 在儀表板的那一半（#736）
+- 個數、「全部送出」、「可處理」、IAA 的判斷與摘要的句子各只有一份
+- 200,000 筆在上限內，通用的計畫也是
+- #1478 可以發版（#1229、#1350、#1259 自己的限制照舊）
+
+**Non-Goals:**
+
+- 儀表板與挑任務的卡片（#736）；仲裁（#1350）；新的索引、migration、共用元件、token
+
+## Decisions
+
+### D1 審核員自己的三個端點
+
+sd S1；`api-contract.md` §端點總覽。標記員的讀取不准碰到整次執行的計數，由靜態檢查守住，所以卡片多讀一次而不是放寬檢查。
+
+- **放棄**：在 `getAnnotationTask` 加審核員的欄位
+- **代價**：卡片要等兩個讀取；任一個失敗都當成卡片失敗
+
+### D2 可處理的推導搬出來共用
+
+sd S2、§快速審核。條件與順序是 #1229 的，本單只把「一個快照裡讀個數與下一個、組成回應」搬到 `ReviewActionableReader`。#1350 只改 `reviewer_share.py` 一處，三個呼叫端一起變。
+
+- **放棄**：前端用清單的第一列。清單有篩選與分頁，而且列是載入時的
+
+### D3 個數扣掉被排除的
+
+sd S3、§單位的個數。`state_counts` 的說明本來就這樣寫，現在還沒有會用到的動作；摘要和清單要一致，所以在這裡改對，回合完成與結案跟著對。
+
+- **放棄**：只在摘要扣。完成的判斷會等一個已經不在的單位
+
+### D4 全部定稿了才問有沒有送齊
+
+sd S4、§徽章「已完成」；規格 Q62。判斷用 `slot_counts`，和試標完成、結案同一句。
+
+- **代價**：任務剛做完的那一次讀取比較慢，量測含這一種
+
+### D5 尚未送出的筆數用減的
+
+sd S5、§尚未送出的樣本。剛發布時幾乎每一筆都算，逐筆問最貴；減法只走索引。一則測試拿逐筆問的結果比。
+
+### D6 一頁入口用一般的分頁
+
+`api-contract.md` §listUnsubmittedItems。兩頁之間有人送出時可能跳過一筆，重新整理就補回來。
+
+- **放棄**：帶上一頁最後一筆當起點。多一種分頁的寫法，換來的只是少跳一筆
+
+### D7 句子與連結放在共用層
+
+ui §元件樹；規格 02-01 第 5 條要兩頁同一個字串，而 `features/` 不能互相匯入。`frontend/src/lib/review-summary.ts` 組句子，`frontend/src/lib/annotation-address.ts` 組快速審核的去處，字在 `common`。#736 直接用。
+
+- **放棄**：先放在標記的 feature，#736 再搬。搬的時候字與測試都要再改一次
+
+### D8 IAA 的寫法由平台決定種類
+
+sd S6、§IAA；`clarification.md` Q3。平台回 `value`、`passed`、`unavailable` 或 `null`，畫面不數輸出類型。兩位小數的進位和任務詳情相同（`Intl.NumberFormat`）。
+
+### D9 按下去才推導，不快取
+
+ui §快速審核。畫面載入時的結果可能已經被別人處理掉。推導到打開之間又變了，由工作區照自己的規則說明。
+
+### D10 契約、後端、前端、E2E 依序
+
+同一個 worktree 只有一位開發者；兩次 Codex 審查是關卡。
+
+## 和其他單的重疊
+
+| 單                   | 重疊的檔案                                                                                                                                                                                           | 怎麼排                                                                             |
+| :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
+| #1229 送出審核       | `service/review_submission.py`、`repository/reviewer_share.py`（只用）、`src/app/annotation-list-page*.test.tsx`、`frontend/src/features/annotation/annotation-workspace/review/` 的定稿卡（只比字） | **它整張先合併**，沒有就不開工                                                     |
+| #1258 標記進度與結果 | `repository/review_units.py`、`repository/run_progress.py`、`run_progress.py` 的呼叫端；下方的登記檔                                                                                                 | 誰先都可以，**不能同時做**。它在 `slot_counts` 加 `excluded`；後做的留著對方的改動 |
+| #1350 爭議與仲裁     | `repository/reviewer_share.py`、`service/review_progress.py`；S159                                                                                                                                   | 在本單之後；重跑 `IT/test_review_quick_entry.py`                                   |
+| #1259 負責人裁定     | 排除已送出的名額                                                                                                                                                                                     | 在本單之後；個數已經會扣                                                           |
+| #736 儀表板區塊      | `ReviewSummaryReader`、`lib/review-summary.ts`、`lib/annotation-address.ts`                                                                                                                          | 在本單之後；另做一次讀多個任務的端點與量測、挑任務的審核員卡片（Q1）               |
+
+共用的登記檔：`critical-coverage.json`、`scenario-ledger.json`、`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json`、`frontend/src/api/generated/`、`BT/support/leak_calls.py`、`leak_scene.py`、`volume_cases.py`、`annotation_volume.py`、`scripts/measure-annotation-reads.mjs`、各層的 `__init__.py`、三份常駐文件、`CHANGELOG.md`。後合併的重新產生契約，清單兩邊都留。
+
+共用層：後端 `app/core/` 不改；前端 `lib/` 兩個檔案，`components/` 不改。
+
+## Risks / Trade-offs
+
+- **維護者看過畫面之後改答案** → `clarification.md` 每一題都寫了改哪裡；第一個 task 核對
+- **SQLite 在全部送出時數 600,000 個名額接近上限** → 後端做完就先量，超過停下回報，不存計數
+- **#1229 合併前還會改** → 第一個 task 逐項核對用到的函式與 schema
+- **拿掉 `slot_counts` 的 `task_id` 影響完成的判斷** → 斷言不改，另加別的任務的執行得到「沒有」的一則
+- **`state_counts` 少算讓回合提早結束** → 只扣被排除的名額；「有送出卻沒有單位時不當成沒有」照舊會失敗
+
+## Migration Plan
+
+1. 沒有資料庫遷移
+2. 先換後端再換前端；舊前端配新後端可以，審核員的卡片照舊沒有數字
+3. 回滾：前後端一起換回，沒有資料要還原
+4. `CHANGELOG.md` 只拿掉「Do not release before #1479 is in」；等 #1350、#1259 的那一條留著
