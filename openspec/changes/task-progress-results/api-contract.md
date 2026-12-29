@@ -82,7 +82,7 @@
 | `answersDeferred` 是 `true`        | 結果的一筆樣本            | 這一筆的 `answers` 與 `statistics` 還沒給，都是 `null`                 | `getTaskAnnotationResult`，回來的那一列整列換上                  |
 | `answersDeferred` 是 `true`        | 細項的一列                | 那一份的 `answers` 還沒給                                              | `getTaskAnnotationAnswer`                                        |
 | `deferred` 是 `true`               | 一份作答裡的一種輸出類型  | 這一種的內容還沒給；只在 `getTaskAnnotationResult` 出現，`scores` 不會 | `getTaskAnnotationAnswer`，只取標了的那幾種，`scores` 保留原本的 |
-| `statisticsCursor` 不是 `null`     | `getTaskAnnotationResult` | 關係的種類還有下一段                                                   | 帶著它再讀，`relations` 接在後面                                 |
+| `statisticsCursor` 不是 `null`     | `getTaskAnnotationResult` | 關係的種類還有下一段                                                   | 帶著它再讀，`relations` 是下一段                                 |
 | `503 TASK_ANNOTATION_ANSWERS_BUSY` | `getTaskAnnotationResult` | 前面還有人在算，這一次沒有讀                                           | 只有那一列等 5 秒再送；見 ui §放不下的作答                       |
 
 **版本**：`answersVersion` 是不透明的字串，同一筆樣本的作答有任何一份改過再送、新送出或被作廢就會不同。單獨補讀一份作答時，它和那一列的不同，就不要把內容放進舊的那一列，整列重讀 `getTaskAnnotationResult`。先不顯示的樣本，它只由看的人自己的那一份決定。
@@ -695,7 +695,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | 欄位               | 型別                       | nullable | 說明                                                                                                                                     |
 | :----------------- | :------------------------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
 | `result`           | `TaskAnnotationResultData` | 是       | 和清單的那一列相同，`answersDeferred` 一律 `false`；放不下的輸出類型標 `deferred`。這一輪沒有這一筆、或作業全部被排除時 `null`，不是錯誤 |
-| `statisticsCursor` | string                     | 是       | 關係超過 2,000 種、還有下一段時才有，每一段最多 2,000 種                                                                                 |
+| `statisticsCursor` | string                     | 是       | 關係還有下一段時才有。一段最多 200 種、內容合計 20,000 個字元，先到的算，至少一種                                                        |
 
 帶著 `statisticsCursor` 時，`slots` 是空的，`statistics` 只有接下去的 `relations`。作答在中間改過時從第一段重來：`slots` 不是空的，前端整列換掉。
 
