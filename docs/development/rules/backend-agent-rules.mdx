@@ -107,7 +107,7 @@ API 一個請求一個 session、worker 一個 task 一個同步 session，用�
 
 :::note{title="B5 的反例與檢查方式" collapsible}
 - **反例**：`session.execute(text(f"SELECT * FROM tasks WHERE id = '{task_id}'"))`
-- **partial index 的條件**：`backend/tests/lint/test_partial_index_conditions.py` 從 model 讀出每一個帶字的條件，任何一句把它當參數送就失敗；條件換成變數時看不出來，靠大量資料的測試以共用的計畫量走過的列
+- **partial index 的條件**：`backend/tests/lint/test_partial_index_conditions.py` 從 model 讀出每一個帶字的條件，看得出是哪個欄位、又直接和字串比較的那一句把它當參數送就失敗。**看不到的**：變數、包在 `literal(...)` 之類呼叫裡的字，與經 `__table__.c` 取的 `status` 這種許多表都有的欄位；這些靠大量資料的測試以共用的計畫量走過的列
 - **檢查方式**：**待建置**。可用「`app/` 底下不得 import `text`」的靜態檢查，migration 目錄排除。import-linter 只能擋整個套件，擋不了 `text` 這種名稱，所以不能用它補這一條（見 [B12](#b12-單一入口) 的尚未檢查）
 :::
 

@@ -49,6 +49,10 @@ async def _item(browser: Browser, run: LargeReview) -> Any:
     return ok_data(await ask(browser, run.task_id, ITEM, item=run.item_id, runType=run.run_type))
 
 
+SEARCHES = ("one word", "one annotator", "a code", "a time")
+"""The reads whose own statement begins with ``WITH`` and must not be missing."""
+
+
 def _uses(limit: int) -> dict[str, Use]:
     """Return everything the list is asked for, with pages of ``limit`` rows."""
     found = {"timeZone": ZONE, "limit": limit}
@@ -105,15 +109,20 @@ async def test_a_run_the_statistics_do_not_know_yet_is_not_read_per_unit(
     uses = _uses(100)
     told = await uses["first page"](who, run)
     assert told["unitCount"] == UNKNOWN * per_item // 10 + (disputed * 9 // 10)
+    over = {}
     for name, use in uses.items():
         asked = await _asked(engine, who, run, use)
+        assert name not in SEARCHES or any(each[0].startswith("WITH") for each in asked)
         if engine.dialect.name == "sqlite":
             assert await _walked(engine, asked) == set(), name
             continue
         for generic in (False, True):
             visits = await visits_of(engine, asked, generic=generic)
-            most = (KEPT_PLAN if generic else PASSES) * UNKNOWN * per_item
-            assert 0 < max(visits) <= most, (name, generic, sorted(visits)[-3:])
+            assert max(visits) > 0
+            for each, (statement, _) in zip(visits, asked, strict=True):
+                if each > (KEPT_PLAN if generic else PASSES) * UNKNOWN * per_item:
+                    over[name, generic, statement.split()[0], each] = statement[:120]
+    assert over == {}
 
 
 async def _walked(engine: AsyncEngine, asked: list[Asked]) -> set[str]:
