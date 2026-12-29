@@ -14,6 +14,7 @@
  */
 import type { ReviewWorkspaceUnitContentData } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
+import { sameValue } from "@/lib/same-value";
 
 import type { OutputAnswer } from "../answering/use-item-answer";
 import type { Decisions } from "./review-decisions";
@@ -113,14 +114,17 @@ export function leaveReview(key: string): void {
 }
 
 /**
- * Takes a later reading of the open unit. Only another branch changes
- * anything, and then everything: what he held of the unit goes.
+ * Takes a later reading of the open unit. Where he decides, only another branch
+ * changes anything, and then everything: what he held of the unit goes. What he
+ * can only read is always the newest.
  *
  * @returns Whether the unit was replaced.
  */
 export function refreshReview(key: string, unit: ReviewWorkspaceUnitContentData): boolean {
   const review = getReview(key);
-  if (review === null || !isOpenReview(key) || review.unit.branch === unit.branch) return false;
+  if (review === null || !isOpenReview(key)) return false;
+  const isSame = canDecide(review) || sameValue(review.unit, unit);
+  if (review.unit.branch === unit.branch && isSame) return false;
   put(key, begin({ ...review, unit }).review);
   return true;
 }

@@ -385,6 +385,50 @@ describe("送出", () => {
     expect(backend.unit(1).review?.version).toBe(1);
   });
 
+  describe("a lost answer, and then another decision: he sees what was kept", () => {
+    /** His first review stands, and he does not know. */
+    async function loseTheAnswer(): Promise<void> {
+      backend.losesReviews = true;
+      await open();
+      await press("無法裁決");
+      await settled();
+      await submit();
+      await screen.findByText(/^沒有收到回應/);
+      backend.losesReviews = false;
+    }
+    /** The card of what he sent first, with the way to change it. */
+    async function expectTheFirst(): Promise<void> {
+      const card = await screen.findByTestId("ws-review-submitted-card");
+      expect(within(card).getByTestId("ws-review-submitted-decision")).toHaveTextContent(
+        "單一標籤：無法裁決",
+      );
+      expect(card).not.toHaveTextContent("positive");
+      expect(within(card).getByRole("heading", { level: 3 })).toHaveFocus();
+      expect(within(card).getByRole("button", { name: "修改我的審核" })).toBeVisible();
+      expect(backend.unit(1).review?.version).toBe(1);
+    }
+
+    it("as soon as the draft of it is refused", async () => {
+      await loseTheAnswer();
+      await press("修正");
+
+      await expectTheFirst();
+    });
+
+    it("or when he sends it, with the words that this one was not kept", async () => {
+      await loseTheAnswer();
+      backend.trouble.set("draft", "offline");
+      await press("修正");
+      await press("positive");
+      await submit();
+
+      expect(
+        await screen.findByText("這個單位已經在其他分頁送出審核，這次沒有寫入。"),
+      ).toBeVisible();
+      await expectTheFirst();
+    });
+  });
+
   it("標記員剛改了答案: nothing is sent or lost, and the words stay until he closes them", async () => {
     await open();
     await press("修正");

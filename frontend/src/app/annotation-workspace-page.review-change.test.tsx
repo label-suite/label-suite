@@ -30,7 +30,13 @@ import {
 } from "@/features/annotation/annotation-workspace/review/unsaved-reviews";
 import { server } from "@/test/msw-server";
 
-import { LIST_PATH, currentUrl, openAt } from "./annotation-list-page.test-helper";
+import {
+  DASHBOARD_PATH,
+  LIST_PATH,
+  currentRouter,
+  currentUrl,
+  openAt,
+} from "./annotation-list-page.test-helper";
 
 const CHANGE = "修改我的審核";
 const CANCEL = "取消，維持原決策";
@@ -273,5 +279,65 @@ describe("改到一半", () => {
     expect(currentUrl()).not.toContain(LIST_PATH);
     expect(hasLosableReviews()).toBe(true);
     expect(await screen.findByTestId("ws-review-submitted-card")).toBeVisible();
+  });
+});
+
+describe("another window changed it meanwhile", () => {
+  /** Goes to another workspace tab and back, so that the unit is read again. */
+  async function awayAndBack(during: () => void): Promise<void> {
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+    during();
+    await userEvent.click(await screen.findByRole("tab", { name: /審核 CANARY-任務甲/ }));
+    await screen.findByTestId("ws-unit-list");
+    await settled();
+  }
+
+  it("his own review: the decisions of now, not the former ones", async () => {
+    await open(false);
+    await awayAndBack(() => {
+      backend.reviewElsewhere(1, [{ decision: "bypass" }, { decision: "accept" }]);
+    });
+
+    const card = screen.getByTestId("ws-review-submitted-card");
+    expect(card).toHaveTextContent("單一標籤：無法裁決");
+    expect(card).not.toHaveTextContent("CANARY-反諷");
+    // 「修改我的審核」 begins with them, too, and goes with their mark.
+    await click(CHANGE);
+    expect(isPressed("無法裁決")).toBe(true);
+    await userEvent.keyboard("a");
+    await click(SUBMIT);
+    await screen.findByTestId("ws-review-finalized-card");
+    expect(backend.reviews()[0]?.reviewRevision).toBe("2");
+  });
+
+  it("what he is changing stays whole", async () => {
+    await open();
+    await press("negative");
+    await awayAndBack(() => {
+      backend.reviewElsewhere(1, [{ decision: "bypass" }, { decision: "accept" }]);
+    });
+
+    expect(isPressed("negative")).toBe(true);
+    expect(isPressed("修正")).toBe(true);
+    expect(screen.queryByTestId("ws-review-submitted-card")).toBeNull();
+  });
+
+  it("the last unit is reviewed: the final card says that nothing is left, with the link", async () => {
+    for (const n of [1, 2, 3])
+      Object.assign(backend.unit(n), { state: "finalized", branch: "finalized" });
+    openAt(reviewUrl(1));
+    const card = within(await screen.findByTestId("ws-review-finalized-card"));
+    expect(card.getByText("本任務你還有 1 個可處理的審核單位。")).toBeVisible();
+    await screen.findByTestId("ws-unit-list");
+    await awayAndBack(() => {
+      backend.reviewElsewhere(4, [{ decision: "accept" }, { decision: "accept" }]);
+    });
+
+    const now = within(screen.getByTestId("ws-review-finalized-card"));
+    expect(now.getByRole("link", { name: "回到審核清單" })).toBeVisible();
+    expect(now.queryByText(/本任務你還有/)).toBeNull();
   });
 });
