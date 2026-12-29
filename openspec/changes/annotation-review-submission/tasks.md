@@ -106,13 +106,12 @@
 | 後端     | 4.1  | `IT/test_review_submission.py`                              | S177、S212、S216△、S221                   |    4 |
 | 後端     | 4.1  | `IT/test_review_submission_access.py`                       | 06-02-S45                                 |    1 |
 | 後端     | 3.3  | `IT/test_review_actionable.py`                              | S185                                      |    1 |
-| 後端     | 4.3  | 同上                                                        | S180                                      |    1 |
 | 後端     | 4.5  | `IT/test_review_round_end.py`                               | 03-03-S197＊△、03-03-S202＊△、03-03-S329  |    3 |
 | 後端     | 5.3  | `IT/test_review_submission_members.py`                      | S367、S425、06-01-S77                     |    3 |
 | 後端     | 5.3  | `IT/test_review_numbers.py`                                 | 03-03-S174、03-03-S326                    |    2 |
 | 前端     | 7.1  | `RV/submit-consequence.test.tsx`                            | S190–S197、S199                           |    9 |
 | 前端     | 7.2  | `APP/annotation-workspace-page.review-submit.test.tsx`      | S32、S174、S175、S176、S430               |    5 |
-| 前端     | 7.3  | 同上                                                        | S179、S181、S182、S183                    |    4 |
+| 前端     | 7.3  | 同上                                                        | S179–S183                                 |    5 |
 | 前端     | 7.4  | `RV/final-card.test.tsx`                                    | S184、S186–S189、S206＊、S233、S234、S339 |    9 |
 | 前端     | 7.4  | `RV/review-flow-sheet.test.tsx`                             | S470                                      |    1 |
 | 前端     | 7.5  | `RV/submitted-review-card.test.tsx`、`review-unit.test.tsx` | S243、S332＊、S471                        |    3 |
