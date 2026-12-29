@@ -10922,6 +10922,47 @@ function interpolate(template, payload) {
     return Math.floor(minutes / 60) + (state.lang === 'zh' ? '小時 ' : 'h ') + (minutes % 60) + (state.lang === 'zh' ? '分鐘' : 'm');
   }
 
+  /* 示範作答的審核歷程寫的是帳號，名冊用的是成員代碼；同一個人。 */
+  var DEMO_REVIEWER_IDS = { wangxm88: 'reviewer_wang', dahua_lee: 'reviewer_li' };
+  /* 已移除的人不在名冊上，姓名從一開始的名冊讀。 */
+  var REVIEWER_NAMES = TASK_MEMBERS.reduce(function(names, member) {
+    if (member.taskRole === 'reviewer') names[member.id] = member.name;
+    return names;
+  }, {});
+
+  /* 成員進度表的審核員（#1258 D10，#1499）：只算選中的這一回合，單位是審核單位（一位標記員送出的一筆）。
+     審過的算審核的那個人，還沒審的照規格 04-02 §審核指派 分給可以分派的人。沒有單位時是 0；
+     已停用或已移除的人審過才列。審核速度與最後送出時間都還算不出來。 */
+  function getReviewerProgress(submitted, runType) {
+    var wsData = window.LabelSuiteAnnotationWorkspaceData;
+    var activeIds = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
+    var counts = {};
+    function countOf(id) { return counts[id] = counts[id] || { completed: 0, pending: 0 }; }
+    activeIds.forEach(countOf);
+
+    var reviewedBy = {};
+    var units = submitted.map(function(item) {
+      var unit = { sample_id: item.sample.sampleId, annotator_id: item.annotation.annotator };
+      var review = (item.annotation.reviews || [])[0];
+      if (review) reviewedBy[unit.sample_id + '\u0000' + unit.annotator_id] = DEMO_REVIEWER_IDS[review.reviewer] || review.reviewer;
+      return unit;
+    });
+    var kept = {}; /* 試標一筆樣本都歸同一位；離開的人留下的待審不再歸他 */
+    Object.keys(reviewedBy).forEach(function(key) {
+      if (activeIds.indexOf(reviewedBy[key]) !== -1) kept[key] = reviewedBy[key];
+      countOf(reviewedBy[key]).completed += 1;
+    });
+    wsData.getReviewAssignments(
+      runType, units, wsData.reviewAssignmentRoster(activeIds, getEffectiveArbiterIds(TASK_DATA.arbiterIds)), kept
+    ).forEach(function(unit) {
+      if (!reviewedBy[unit.sample_id + '\u0000' + unit.annotator_id]) countOf(unit.reviewer_id).pending += 1;
+    });
+    return Object.keys(counts).map(function(id) {
+      return { name: REVIEWER_NAMES[id] || reviewerDisplayName(id), role: 'reviewer', reviewerId: id,
+        completed: counts[id].completed, pending: counts[id].pending, avgSpeed: 0, lastSubmitted: '' };
+    });
+  }
+
   /* The figures of one run. `assignments` is what the submission progress is
      measured against: excluded work is not part of it, unassigned work is. */
   function summarizeRun(stageId) {
@@ -10946,9 +10987,7 @@ function interpolate(template, payload) {
         qualityInsufficient: done.length < 10, quality: annotatorId === '113450022' ? 'watch' : 'good'
       };
     });
-    getEffectiveReviewerIds(TASK_DATA.reviewerIds).forEach(function(reviewerId) {
-      members.push({ name: reviewerDisplayName(reviewerId), role: 'reviewer', completed: 0, pending: 0, avgSpeed: 0, lastSubmitted: '' });
-    });
+    members = members.concat(getReviewerProgress(submitted, stageId === 'official' ? 'official_run' : 'dry_run'));
     var speeds = members.filter(function(member) { return member.avgSpeed; }).map(function(member) { return member.avgSpeed; });
     var totalSpeed = speeds.reduce(function(sum, speed) { return sum + speed; }, 0);
     return {
@@ -11116,7 +11155,6 @@ function interpolate(template, payload) {
 
   function getProgressMemberStatus(member) {
     var rostered = getProgressRosterMember(member);
-    if (member.role !== 'annotator') return 'active';
     if (!rostered) return 'removed';
     return rostered.status === 'disabled' ? 'disabled' : 'active';
   }
@@ -11127,7 +11165,7 @@ function interpolate(template, payload) {
     return rostered ? rostered.id : member.annotatorId;
   }
 
-  /* An annotator who left stays on the table only with something submitted. */
+  /* A member who left stays on the table only with something submitted. */
   function getVisibleProgressMembers() {
     if (!isProgressStageStarted()) return [];
     return (getProgressStageData().members || []).filter(function(member) {
@@ -11360,13 +11398,6 @@ function interpolate(template, payload) {
       tdRole.appendChild(roleBadge);
       tr.appendChild(tdRole);
 
-      /* D10（#1258）：審核員的數字等 #1229，先每一格寫「—」，也沒有細項可看。 */
-      if (role === 'reviewer') {
-        for (var i = 0; i < 8; i++) tr.appendChild(tdWithText('—'));
-        tbody.appendChild(tr);
-        return;
-      }
-
       tr.appendChild(tdWithText(formatCount(member.completed)));
       tr.appendChild(tdWithText(formatCount(member.pending)));
       tr.appendChild(tdWithText(formatCount(total)));
@@ -11384,6 +11415,14 @@ function interpolate(template, payload) {
       tr.appendChild(tdBar);
 
       tr.appendChild(tdWithText(Date.parse(member.lastSubmitted) ? member.lastSubmitted : '—'));
+
+      /* D10（#1258）：品質旗標只評標記員，細項也是標記的細項，審核員這兩格是「—」。 */
+      if (role === 'reviewer') {
+        tr.appendChild(tdWithText('—'));
+        tr.appendChild(tdWithText('—'));
+        tbody.appendChild(tr);
+        return;
+      }
 
       var tdQuality = document.createElement('td');
       var qualityFlag = document.createElement('span');
