@@ -15,8 +15,10 @@ import pytest
 from app.modules.task.search_rules import (
     PageCut,
     RowRule,
+    annotator_words,
     known_zone,
     needle_of,
+    unit_state_names,
     written_time,
 )
 
@@ -67,6 +69,55 @@ def test_the_status_is_compared_as_the_page_writes_it(
 ) -> None:
     """Scenario: 搜尋照畫面上的字、不分大小寫 (2)–(4), the rule."""
     assert _rule(typed, locale=locale).states == states
+
+
+@pytest.mark.parametrize(
+    ("typed", "locale", "states"),
+    [
+        ("待審", "zh-TW", {"pending"}),
+        ("爭議中 · 未定稿", "zh-TW", {"disputed"}),
+        ("未定稿", "zh-TW", {"disputed"}),
+        ("已鎖定", "zh-TW", {"finalized"}),
+        ("定稿", "zh-TW", {"disputed", "finalized"}),
+        ("待仲裁", "zh-TW", set()),
+        ("pending REVIEW", "en", {"pending"}),
+        ("not finalized", "en", {"disputed"}),
+        ("locked", "en", {"finalized"}),
+        ("finalized", "en", {"disputed", "finalized"}),
+        ("已鎖定", "en", set()),
+        ("已送出", "zh-TW", set()),
+    ],
+)
+def test_the_state_of_a_unit_is_compared_with_everything_its_label_says(
+    typed: str, locale: str, states: set[str]
+) -> None:
+    """Scenario: 審核員搜得到姓名與狀態的註記 (2), (3), the rule."""
+    needle = needle_of(typed)
+    assert needle is not None
+    rule = RowRule.of(needle, locale=locale, zone=TAIPEI, names_of=unit_state_names)
+
+    assert rule.states == states
+
+
+# The annotator
+
+
+@pytest.mark.parametrize(
+    ("name", "code", "locale", "with_code", "words"),
+    [
+        ("王小明", None, "zh-TW", True, "王小明"),
+        ("王小明", "A1B2C3", "zh-TW", True, "王小明 #A1B2C3"),
+        ("王小明", "A1B2C3", "zh-TW", False, "王小明"),
+        (None, "A1B2C3", "zh-TW", True, "已刪除的使用者 #A1B2C3"),
+        (None, "A1B2C3", "en", True, "Deleted user #A1B2C3"),
+        (None, "A1B2C3", "zh-TW", False, ""),
+    ],
+)
+def test_an_annotator_is_written_as_in_his_cell(
+    name: str | None, code: str | None, locale: str, with_code: bool, words: str
+) -> None:
+    """Scenario: 看得到的短碼才搜得到, the words. Nothing is in an empty text (A-1)."""
+    assert annotator_words(name, code, locale, with_code=with_code) == words
 
 
 # The time
