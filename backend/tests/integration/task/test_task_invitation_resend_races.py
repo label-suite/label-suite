@@ -1,9 +1,8 @@
 """Sending an invitation again while something else happens to it (spec task-invitations "舊連結在
 重寄的同時送出", "兩人同時重寄只有一封有效"; design D1).
 
-Both requests run on their own connections and stand at the task's lock together, each having
-read the invitation as it was. PostgreSQL hands the lock over in the order they asked, so there the
-winner is known; SQLite does not, so there each case checks whichever of the two answers came out.
+Both requests run on their own connections: one has the task's lock while the other stands at it,
+each having read the invitation as it was. Which one is first is up to the test (``in_turn``).
 """
 
 import asyncio
@@ -25,7 +24,7 @@ from tests.support.invitations import (
 )
 from tests.support.resend import FakeResend
 from tests.support.task_list import Role, sign_in, user_id_of
-from tests.support.task_lock import held_task, start_waiting, touch
+from tests.support.task_lock import in_turn
 from tests.support.task_members import add_invitation, json_request, overview, resend_path
 from tests.support.task_settings import create_task
 
@@ -70,20 +69,16 @@ async def test_an_old_link_presented_while_it_is_being_replaced(
     """Scenario: 舊連結在重寄的同時送出. Both have read the invitation before either locks."""
     scene = await _scene(mail_client, audit_db)
 
-    async with held_task(migrated_engine, touch(scene.task_id)):
-        if first == "resend":
-            sending = await start_waiting(migrated_engine, scene.send_again())
-            accepting = await start_waiting(migrated_engine, accept(scene.amy, FIRST))
-        else:
-            accepting = await start_waiting(migrated_engine, accept(scene.amy, FIRST))
-            sending = await start_waiting(migrated_engine, scene.send_again())
-    sent, accepted = await asyncio.gather(sending, accepting)
+    if first == "resend":
+        requests = await in_turn(migrated_engine, scene.send_again(), accept(scene.amy, FIRST))
+        sent, accepted = await asyncio.gather(*requests)
+    else:
+        requests = await in_turn(migrated_engine, accept(scene.amy, FIRST), scene.send_again())
+        accepted, sent = await asyncio.gather(*requests)
 
     (code,) = sent_codes(resend)
-    joined = accepted.json()["data"] == ACCEPTED
-    if migrated_engine.dialect.name == "postgresql":
-        assert joined is (first == "accept"), "the lock was not handed over in turn"
-    if joined:
+    if first == "accept":
+        assert accepted.json()["data"] == ACCEPTED
         assert sent.status_code == 404, sent.text
         assert await scene.rows() == [("membership", "active")]
         assert (await accept(scene.amy, code)).json()["data"] == NOTHING_TO_SAY
@@ -104,20 +99,15 @@ async def test_two_leaders_sending_again_at_once_leave_one_working_link(
     """Scenario: 兩人同時重寄只有一封有效."""
     scene = await _scene(mail_client, audit_db)
 
-    async with held_task(migrated_engine, touch(scene.task_id)):
-        one = await start_waiting(migrated_engine, scene.send_again(0))
-        other = await start_waiting(migrated_engine, scene.send_again(1))
-    responses = await asyncio.gather(one, other)
+    requests = await in_turn(migrated_engine, scene.send_again(0), scene.send_again(1))
+    responses = await asyncio.gather(*requests)
 
     assert [response.status_code for response in responses] == [201, 201]
     assert await scene.rows() == [("invitation", "invited")]
     ended = await outcomes(audit_db)
-    codes = sent_codes(resend)
-    replaced = [code for code in codes if code_hash(code) in ended]
-    (working,) = (code for code in codes if code not in replaced)
-    assert ended == {code_hash(FIRST): "resent", code_hash(replaced[0]): "resent"}
-    if migrated_engine.dialect.name == "postgresql":
-        assert working == codes[1], "the later record did not win"
-    for dead in (FIRST, *replaced):
+    # Each mail goes out before its request asks for the lock, so they are in the same order.
+    replaced, working = sent_codes(resend)
+    assert ended == {code_hash(FIRST): "resent", code_hash(replaced): "resent"}
+    for dead in (FIRST, replaced):
         assert (await accept(scene.amy, dead)).json()["data"] == LINK_INVALID
     assert (await accept(scene.amy, working)).json()["data"] == ACCEPTED
