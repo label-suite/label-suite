@@ -41,7 +41,10 @@ pytestmark = pytest.mark.integration
 
 LOOKS = frozenset({"unitId", "datasetItemId", "state", "branch", "fields", "answer"})
 """What of a unit has a value for everybody who may open it."""
-DECIDES = LOOKS | {"draft", "answerMark"}
+DECIDES = LOOKS | {"draft", "answerMark", "reviewRevision"}
+CHANGES = LOOKS | {"review", "reviewRevision"}
+"""What whoever sent the review of a unit in dispute gets on top."""
+SETTLED = LOOKS | {"route", "finalCard"}
 FRAME_KEYS = frozenset(
     {
         "taskName",
@@ -107,10 +110,10 @@ MATRIX: Mapping[str, _Row] = {
     "another reviewer": _reviewer(READS, CLOSED, listed=None),
     "a reviewer, nobody took it": _reviewer(READS, CLOSED, listed=None),
     "not on the roster": _reviewer(READS, CLOSED, listed=None),
-    "its reviewer, in dispute": _reviewer(READS, CLOSED, listed="disputed"),
+    "its reviewer, in dispute": _reviewer((200, CHANGES), CLOSED, listed="disputed"),
     "an arbiter, in dispute": _reviewer(READS, CLOSED, listed="disputed"),
     "another reviewer, in dispute": _reviewer(READS, CLOSED, listed=None),
-    "its reviewer, finalized": _reviewer(READS, CLOSED, listed="finalized"),
+    "its reviewer, finalized": _reviewer((200, SETTLED), CLOSED, listed="finalized"),
     "its reviewer, his own is open": _reviewer(OWN, OWN, listed="pending blocked", frame=OWN),
     "an arbiter, his own is open": _reviewer(OWN, OWN, listed="disputed blocked", frame=OWN),
 }

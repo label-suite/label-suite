@@ -174,7 +174,7 @@ async def get_review_workspace_unit(
     before the unit is looked at. A unit that is not in this stage and a task that cannot be seen
     are both reported as not found.
     """
-    data = await service.unit(grant, run_type, unit_id)
+    data = await service.unit_content(grant, run_type, unit_id)
     no_store(response, by_language=False)
     return ok(data, request)
 

@@ -227,7 +227,7 @@ async def test_a_computation_under_way_ends_in_the_closed_cycle(
 async def test_a_task_is_completed_once_nothing_is_left(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, reviews: FixedReviews
 ) -> None:
-    """[03-03-S202] 結案五條都滿足才完成. Real reviews are #1229 and #781."""
+    """結案五條都滿足才完成. Real reviews are in ``test_review_round_end.py``."""
     task = await add_running_task(audit_client, audit_db, kind="official_run", held=2)
     await submit(audit_db, task, 0)
     before = await cycle_state(audit_db, task.id)

@@ -9,6 +9,7 @@ added and never changed. Nothing commits: the caller owns the transaction.
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, cast
 
 from sqlalchemy import CursorResult, select, update
@@ -18,7 +19,7 @@ from app.modules.task.closing import LockedRun
 from app.modules.task.models import AnnotationReviewUnit, TaskMembership
 from app.modules.task.models.review_revisions import AnnotationReviewRevision
 
-__all__ = ["ReviewRevisionRepository", "RevisionRow", "RevisionValues"]
+__all__ = ["ReviewRevisionRepository", "RevisionRow", "RevisionValues", "UnitStanding"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +52,16 @@ class RevisionRow:
 
     version: int
     decision_payload: Mapping[str, Any] = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class UnitStanding:
+    """How often a unit was reviewed and when it was settled."""
+
+    run_id: uuid.UUID
+    review_version: int
+    reviewed_at: datetime | None
+    settled_at: datetime | None
 
 
 class ReviewRevisionRepository:
@@ -136,3 +147,18 @@ class ReviewRevisionRepository:
             )
         ).one_or_none()
         return None if row is None else RevisionRow(*row)
+
+    async def standing(self, assignment_id: uuid.UUID) -> UnitStanding:
+        """Return how a unit was reviewed; it is there.
+
+        Raises:
+            sqlalchemy.exc.NoResultFound: There is no such unit.
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        unit = AnnotationReviewUnit
+        row = await self._session.execute(
+            select(unit.run_id, unit.review_version, unit.reviewed_at, unit.settled_at).where(
+                unit.assignment_id == assignment_id
+            )
+        )
+        return UnitStanding(*row.one())

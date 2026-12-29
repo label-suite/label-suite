@@ -275,7 +275,7 @@ class ReviewWorkspaceService:
             for position, each in enumerate(units, start=offset + 1)
         ]
 
-    async def unit(
+    async def unit_content(
         self, grant: AccessGrant, run_type: RunType, unit_id: str
     ) -> ReviewWorkspaceUnitContentData:
         """Return one unit in full; it does not have to be the caller's.
@@ -300,7 +300,7 @@ class ReviewWorkspaceService:
             if wanted is None or run_id is None:
                 raise NotFoundError
             located = await self._viewers.locate(row, run_id, grant.principal.user_id, wanted)
-            read = await self._unit.read(row, run_id, located)
+            read = await self._unit.read_unit(row, run_id, located)
         return await self._unit.told(row, read)
 
     async def _wanted_item(

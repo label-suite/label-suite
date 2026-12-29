@@ -5,8 +5,8 @@ It starts from the routes and services of a reviewer's side of the workspace and
 import. An answer comes through ``service/reviewed_answer.py`` alone and is only asked for with one
 unit; a reviewer's own draft is only used with one unit, when it is saved and when a review is sent;
 what anybody has sent of a review comes through its repository alone and is only used when one is
-sent; an annotator's own rows are never written; and the dataset is reached through
-``service/item_texts.py`` alone.
+sent and in ``service/sent_review.py``; an annotator's own rows are never written; and the dataset
+is reached through ``service/item_texts.py`` alone.
 """
 
 import ast
@@ -47,10 +47,12 @@ DOORS: Mapping[str, frozenset[str]] = {
     SEND: frozenset({"repository/annotation_writes.py"}),
     # Adds events, and reads none back.
     "service/history_writer.py": frozenset({"repository/history.py"}),
+    # Decides what somebody may see of an event before it reads any.
+    "service/history_reader.py": frozenset({"repository/history.py"}),
 }
 """Who may import a file that reads or writes what is closed to everybody else."""
-SENT = "repository/review_revisions.py"
-"""The one file that may name the reviews that were sent."""
+SENT, SHOWN = "repository/review_revisions.py", "service/sent_review.py"
+"""The one file that may name the reviews that were sent, and who shows somebody his own."""
 DATASET_DOOR = "service/item_texts.py"
 
 MAY_USE: Mapping[str, frozenset[str]] = {
@@ -63,8 +65,8 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     "AnnotationWriteRepository": frozenset({SEND}),
     # What was sent of a review.
     "AnnotationReviewRevision": frozenset({SENT}),
-    "review_revisions": frozenset({SENT, SEND}),
-    "ReviewRevisionRepository": frozenset({SENT, SEND}),
+    "review_revisions": frozenset({SENT, SEND, SHOWN}),
+    "ReviewRevisionRepository": frozenset({SENT, SEND, SHOWN}),
     # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
     # and of the history.
     "write_record": frozenset(),

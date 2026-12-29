@@ -254,6 +254,56 @@ def test_o3_does_not_hold_for_a_project_leader() -> None:
     assert _level("project_leader", unit, SUBMITTED, "activity") is HIDDEN
 
 
+SETTLED = _unit(settled=True)
+
+
+@pytest.mark.parametrize("event", [SUBMITTED, REVIEWED, ADJUDICATED, RESOLVED])
+@pytest.mark.parametrize(
+    "standing", [ReviewStanding(), REVIEWS, ARBITRATED], ids=["another", "reviewed", "arbitrated"]
+)
+def test_c1_the_card_of_a_settled_unit_is_told_to_every_reviewer(
+    standing: ReviewStanding, event: EventFacts
+) -> None:
+    """Whoever may open the unit gets what the chain is made of, and no time of the work."""
+    assert _level("reviewer", replace(SETTLED, standing=standing), event, "settled") is CONTENT
+
+
+@pytest.mark.parametrize("event", [SUBMITTED, DRAFT, *OF_OTHER_ROLES])
+@pytest.mark.parametrize(
+    ("role", "unit"),
+    [
+        ("reviewer", _unit(standing=REVIEWS)),
+        ("reviewer", _unit(standing=ARBITRATES, item_arbitrates=True)),
+        ("reviewer", replace(SETTLED, own_work_settled=False)),
+        ("reviewer", replace(SETTLED, submitted=False)),
+        ("annotator", replace(SETTLED, assignee_membership_id=SELF, run_type="official_run")),
+        ("project_leader", replace(SETTLED, standing=RULES, item_rules=True)),
+        ("owner", SETTLED),
+    ],
+    ids=["pending", "dispute", "own-open", "not-submitted", "annotator", "leader", "unknown"],
+)
+def test_c2_nobody_else_gets_a_card_and_no_unit_before_it_is_settled(
+    role: str, unit: UnitFacts, event: EventFacts
+) -> None:
+    assert _level(role, unit, event, "settled") is HIDDEN
+
+
+def test_c3_a_saved_draft_is_not_on_the_card() -> None:
+    assert _level("reviewer", replace(SETTLED, standing=REVIEWS), DRAFT, "settled") is HIDDEN
+
+
+@pytest.mark.parametrize("use", ["timeline", "activity"])
+@pytest.mark.parametrize("standing", [ReviewStanding(), REVIEWS, ARBITRATED])
+@pytest.mark.parametrize("role", ["annotator", "reviewer", "project_leader"])
+def test_c4_that_a_unit_is_settled_changes_nothing_else(
+    role: str, standing: ReviewStanding, use: HistoryUse
+) -> None:
+    for base in (_unit(standing=standing), _unit(MINE, standing=standing, revealed=True)):
+        for event in (OWN_SUBMITTED, OWN_DRAFT, SUBMITTED, DRAFT, *OF_OTHER_ROLES):
+            settled = _level(role, replace(base, settled=True), event, use)
+            assert settled is _level(role, base, event, use)
+
+
 def test_the_facts_that_must_be_known_have_no_default() -> None:
     """缺少事實時給得最少: nobody can forget to say them, and the rest default to no."""
     required = {f.name for f in fields(UnitFacts) if f.default is MISSING}
