@@ -15,6 +15,7 @@ The release process is described in [docs/development/workflow/commit-and-releas
 - New Task has a step that classifies the columns of every source file and records its privacy review, and it sends the dataset with the creation
 - A project leader can add, remove or replace the source files of a draft under Basic info, which also gives a dataset to a draft that has none
 - A reviewer sees their review units in the annotation list, with every annotator's answer, the statistics of the item, the time spent, a filter by state and a search
+- A reviewer can send a review: accepting everything settles the unit, anything else leaves it in dispute until the reviewer sends another review of it; the last review of a dry run ends the round
 
 ### Changed
 
@@ -23,6 +24,8 @@ The release process is described in [docs/development/workflow/commit-and-releas
 
 - **Upgrade (production tier): do this first.** Back up the database, `.env` and the `label-suite-uploads` volume; generate a `DATASET_DIGEST_KEY` of at least 32 characters, put it in `.env` and keep it in the backup; make sure the disk has room (about 900 MB kept per near-limit dataset, about 1.2 GB temporary during import); raise the proxy limit for `/api/v1/tasks` to 1,010 MB and the one for `/api/v1/tasks/<task id>/task-dataset` to 610 MB, both with a 300 s timeout, if one sits in front; update the frontend image together with the backend, the backend first. Without the key `docker-compose.prod.yml` refuses to start. Unless both backend images print the same revision for `alembic heads`, the only way back is restoring the pre-upgrade backup. Steps in `docs/development/workflow/local-development.mdx`
 - **Upgrade (both tiers): stop the backend before the migration runs** (`docker compose stop backend`, then `up`; with `-f docker-compose.prod.yml` on the production tier). This version gives every submitted annotation to a reviewer, and the migration only covers what was submitted by then: a submission an old backend takes afterwards has no review, and its task can then not be completed. Reviewers who joined after a task left draft are put on its review roster. Stepping the database back down is refused once a review was sent; restore the pre-upgrade backup instead. Steps in `docs/development/workflow/local-development.mdx`
+- **Do not release before #1350 and #1259 are merged.** A review can now leave a unit in dispute, and until then nobody but its reviewer can end one: there is no arbitration and no ruling of the project leader
+- The database cannot be stepped back down past this version once a review was sent
 - Rounds published with the stand-in dataset source are removed by the upgrade (Lite tier) and their tasks return to draft; the upgrade stops without changing anything if a round is not recognisable as a stand-in's, or if the production tier has any round
 - Tasks created without a dataset before the upgrade cannot be published until a project leader adds one under Basic info; sample tasks that already exist have to be deleted before `pnpm run sample-tasks` makes them again
 - Answers are prefilled only from datasets imported after this upgrade; for an earlier one, upload its files again under Basic info while the task is a draft

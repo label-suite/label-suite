@@ -204,23 +204,25 @@ updatedAt: '2026-12-28'
 
 | 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 | 哪些端點 |
 | :--- | :--- | :--- | :--- | :--- |
-| `REVIEW_OWN_ITEM_PENDING` | 409 | `task.review_own_item_pending` | `service/review_viewer.py`（讀單位與存草稿共用）、`service/review_workspace.py`（外框）、`service/review_list.py`（清單補讀一筆，先於那一筆有沒有他的單位）：自己也被指派標記同一筆，還沒送出；先於單位的狀態，不附題目、答案或姓名 | `getReviewWorkspace`、`getReviewWorkspaceUnit`、`updateReviewDraft`、`getReviewItem` |
-| `REVIEW_UNIT_NOT_REVIEWABLE` | 409 | `task.review_unit_not_reviewable` | `service/review_drafts.py`：單位不歸他、他不在名冊上，或不是待審；不說是哪一種 | `updateReviewDraft` |
+| `REVIEW_OWN_ITEM_PENDING` | 409 | `task.review_own_item_pending` | `service/review_viewer.py`（讀單位、存草稿與送出審核共用）、`service/review_workspace.py`（外框）、`service/review_list.py`（清單補讀一筆，先於那一筆有沒有他的單位）：自己也被指派標記同一筆，還沒送出；先於單位的狀態，不附題目、答案或姓名 | `getReviewWorkspace`、`getReviewWorkspaceUnit`、`updateReviewDraft`、`updateReviewSubmission`、`getReviewItem` |
+| `REVIEW_UNIT_NOT_REVIEWABLE` | 409 | `task.review_unit_not_reviewable` | `service/review_drafts.py`：單位不歸他、他不在名冊上，或不是待審；不說是哪一種；`service/review_submission.py` 同一個判斷，已定稿也是 | `updateReviewDraft`、`updateReviewSubmission` |
 | `REVIEW_DRAFT_CONFLICT` | 409 | `task.review_draft_conflict` | `service/review_drafts.py`：另一個視窗存過較新的決策；不附那一份 | `updateReviewDraft` |
 
 五個端點另外回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`；`updateReviewDraft` 另有 CSRF 的拒絕，與內容超過 256 KiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）。看不到任務、不是審核員、單位不在現在的回合，都是同一個 `NOT_FOUND`。路徑上的識別碼格式不對也是。不歸他的單位開得了，不是錯誤。
 
-### task 的送出審核（規劃中）
+### task 的送出審核
 
-本節是規劃，實作後併入 [§task](#task) 並依程式校正。會回它們的只有 `updateReviewSubmission`；都什麼都沒寫入，不帶決策、理由、答案或姓名。
+會回這三個碼的只有 `updateReviewSubmission`；都什麼都沒寫入，不帶決策、理由、答案或姓名。
 
 | 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 |
 | :--- | :--- | :--- | :--- |
-| `REVIEW_INVALID` | 400 | `task.review_invalid` | `review_outcome`：還沒決策（`decision_required`）、答案是空的（`answer_required`）、選了修正而沒有改（`answer_unchanged`），或改過的答案不合設定；`errors` 一次列出全部的位置與代碼 |
-| `REVIEW_ANSWER_CHANGED` | 409 | `task.review_answer_changed` | 標記員又送出過，受審的答案不是他看的那一版 |
-| `REVIEW_SUBMISSION_CONFLICT` | 409 | `task.review_submission_conflict` | 同一個人在別的視窗送出過不同的內容；或那一次執行不再進行、資料庫放棄了同時的寫入 |
+| `REVIEW_INVALID` | 400 | `task.review_invalid` | `service/review_submission.py`，原因由 `review_outcome` 算：還沒決策（`decision_required`）、答案是空的（`answer_required`）、選了修正而沒有改（`answer_unchanged`），或改過的答案不合設定（代碼和標記作答相同）；`errors` 一次列出全部的位置與代碼。選「無法裁決」的那一種不檢查答案 |
+| `REVIEW_ANSWER_CHANGED` | 409 | `task.review_answer_changed` | `service/review_submission.py`：標記員又送出過，受審的答案不是他看的那一版 |
+| `REVIEW_SUBMISSION_CONFLICT` | 409 | `task.review_submission_conflict` | `service/review_submission.py`、`service/closing_actions.py`：同一個人在別的視窗送出過不同的內容；或那一次執行不再進行、資料庫放棄了同時的寫入 |
 
-另外回審核工作區的 `REVIEW_OWN_ITEM_PENDING`、`REVIEW_UNIT_NOT_REVIEWABLE`，與內容超過 5 MiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）。全部的拒絕先於任何鎖。內容和最近一次送出的相同時不是錯誤。
+- 另外回審核工作區的 `REVIEW_OWN_ITEM_PENDING`、`REVIEW_UNIT_NOT_REVIEWABLE`，與內容超過 5 MiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）；也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`。
+- 先後：自己還沒送出、不歸他、輸出類型缺少或重複（`422`）、答案改過、別的視窗送過、已定稿、內容有問題。全部的拒絕先於任何鎖，鎖住之後再查一次。
+- 內容和最近一次送出的相同時不是錯誤，是原本的 `200`，已定稿之後也一樣。
 
 ### 換資料集
 
@@ -281,8 +283,9 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-29 | 送出審核已落地並依實作校正：三個碼、HTTP 狀態與訊息鍵和規劃相同；補上拒絕的先後與每一個在哪裡產生（[§task 的送出審核](#task-的送出審核)） | 規劃列的「規劃中」 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-29 | 審核員清單的補讀已落地並依實作校正：`REVIEW_OWN_ITEM_PENDING` 的碼、HTTP 狀態、訊息鍵與先後和規劃相同，沒有新的碼（[§task 的審核工作區](#task-的審核工作區)） | 規劃列的「規劃中」 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
-| 2026-12-28 | 送出審核（規劃，待實作後依程式校正）：三個新的碼；沒做完是 `400`，看著舊答案與別的視窗送過是 `409`（[§task 的送出審核（規劃中）](#task-的送出審核規劃中)） | 無 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
+| 2026-12-28 | 送出審核（規劃，待實作後依程式校正）：三個新的碼；沒做完是 `400`，看著舊答案與別的視窗送過是 `409`（[§task 的送出審核](#task-的送出審核)） | 無 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-28 | 審核員清單的補讀沿用 `REVIEW_OWN_ITEM_PENDING`（規劃，待實作後依程式校正），沒有新的碼（[§task 的審核工作區](#task-的審核工作區)） | 無 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-28 | 審核開始後的作答鎖定已落地並依實作校正：兩個 `409` 的碼、HTTP 狀態、訊息鍵與先後和規劃相同，併進 [§task 的標記作答](#task-的標記作答) | 規劃列與規劃中的小節 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
 | 2026-12-28 | 審核工作區的三個 `409` 已落地並依實作校正：碼、HTTP 狀態、訊息鍵與端點和規劃相同；自己還沒送出的那一個由 `service/review_viewer.py` 判斷，讀單位與存草稿共用（[§task 的審核工作區](#task-的審核工作區)） | 同日規劃列的「規劃中」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
