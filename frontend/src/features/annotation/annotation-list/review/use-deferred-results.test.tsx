@@ -201,6 +201,8 @@ describe("useDeferredResults", () => {
         } catch (error) {
           if (tries >= 200) throw error;
           await act(async () => {
+            // The query library tells its hooks with a timer of no length.
+            await vi.advanceTimersByTimeAsync(0);
             await new Promise<void>((resolve) => {
               setImmediate(resolve);
             });
