@@ -17,6 +17,7 @@ from sqlalchemy import ColumnElement, Select, Text, case, cast, exists, func, se
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -204,8 +205,8 @@ def _answers(run_id: uuid.UUID, slot_ids: Collection[uuid.UUID], *columns: Any) 
     return select(*columns).where(
         slot_id.in_(slot_ids),
         AnnotationRecord.run_id == run_id,
-        AnnotationRecord.status == "submitted",
+        AnnotationRecord.status == constant("submitted"),
         # As in ``review_units``: SQLite needs it to use the index.
-        AnnotationRecord.status != "abandoned",
+        AnnotationRecord.status != constant("abandoned"),
         ~is_excluded,
     )

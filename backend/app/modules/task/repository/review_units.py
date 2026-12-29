@@ -18,6 +18,7 @@ from sqlalchemy import ColumnElement, CursorResult, Select, case, func, select, 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     AnnotationReviewUnit,
@@ -126,10 +127,10 @@ def _author() -> ColumnElement[uuid.UUID]:
         .where(
             AnnotationRecord.run_id == unit.run_id,
             AnnotationRecord.assignment_id == unit.assignment_id,
-            AnnotationRecord.status == "submitted",
+            AnnotationRecord.status == constant("submitted"),
             # Says nothing more, but the index holds the records that are not abandoned, and
             # SQLite only uses it for a statement that says so.
-            AnnotationRecord.status != "abandoned",
+            AnnotationRecord.status != constant("abandoned"),
         )
         .correlate(unit)
         .scalar_subquery()

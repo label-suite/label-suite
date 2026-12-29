@@ -15,6 +15,7 @@ from sqlalchemy import and_, case, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core.db import constant
 from app.modules.task.models import TaskMembership, TaskReviewerRosterMember
 
 __all__ = ["ReviewRosterRepository", "RosterCounts", "RosterEntry", "RosterRow", "active_reviewers"]
@@ -59,7 +60,7 @@ def _active_reviewers(task_id: uuid.UUID) -> Any:
     return select(TaskMembership.id).where(
         TaskMembership.task_id == task_id,
         TaskMembership.task_role == "reviewer",
-        TaskMembership.membership_status == "active",
+        TaskMembership.membership_status == constant("active"),
     )
 
 
@@ -104,7 +105,7 @@ def active_reviewers(session: Session, task_id: uuid.UUID) -> list[RosterRow]:
         .where(
             TaskMembership.task_id == task_id,
             TaskMembership.task_role == "reviewer",
-            TaskMembership.membership_status == "active",
+            TaskMembership.membership_status == constant("active"),
         )
     )
     rows = [
@@ -161,7 +162,7 @@ class ReviewRosterRepository:
                 .where(
                     roster.task_id == task_id,
                     TaskMembership.task_role == "reviewer",
-                    TaskMembership.membership_status == "active",
+                    TaskMembership.membership_status == constant("active"),
                 )
             )
         ).one()

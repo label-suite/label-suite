@@ -13,6 +13,7 @@ from sqlalchemy import ScalarSelect, Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
@@ -92,9 +93,9 @@ def of_submission[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
         .where(
             AnnotationRecord.run_id == slot.task_run_id,
             AnnotationRecord.assignment_id == slot.id,
-            AnnotationRecord.status == "submitted",
+            AnnotationRecord.status == constant("submitted"),
             # As in ``review_units``: SQLite needs it to use the index.
-            AnnotationRecord.status != "abandoned",
+            AnnotationRecord.status != constant("abandoned"),
         )
         .correlate(slot)
         .scalar_subquery()

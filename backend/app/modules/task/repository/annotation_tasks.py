@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import Select, and_, case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
 from app.core.permissions import TaskRole
 from app.modules.task.models import (
     Task,
@@ -125,7 +126,7 @@ def _rows(user_id: uuid.UUID, roles: Collection[TaskRole], *, whole_settings: bo
         select(official.c.id)
         .where(
             official.c.task_run_cycle_id == Task.current_run_cycle_id,
-            official.c.run_type == "official_run",
+            official.c.run_type == constant("official_run"),
         )
         .correlate(Task)
         .scalar_subquery()
