@@ -4441,24 +4441,98 @@ sequenceDiagram
   S-->>C: 一頁；自己還沒送出的列沒有 review
 ```
 
-### 04-01 審核員的任務摘要與快速審核（規劃中）
+### 04-01 審核員的任務摘要與快速審核
 
 審核員在標記清單上看到整個任務審到哪裡、哪幾筆還沒有人送出，並開下一個他能處理的單位。三個唯讀端點，標記員的讀取與它的靜態檢查不因此放寬。
 
-- **個數只有一份**：待審、爭議中與已定稿由 `ReviewUnitRepository.state_counts` 數，回合完成的判斷也用它；被排除的名額不算。覆蓋率、已完成與 IAA 寫哪一種由純函式 `review_summary_rules.py` 決定，覆蓋率的進位和標記員的完成率同一條。
-- **缺了審核單位就失敗**：每次都先讀 `slot_counts`，已送出的比單位多時不給任何數字；和回合完成檢查用同一個函式。
+- **個數只有一份**：待審、爭議中與已定稿由 `ReviewUnitRepository.state_counts` 數，一句收好幾次執行，回合完成的判斷也用它。「沒有被排除」的條件只有 `not_excluded` 一處，清單的每一段也用它；以單位的鍵查排除表，不合併。覆蓋率、已完成與 IAA 寫哪一種由純函式 `review_summary_rules.py` 決定，覆蓋率的進位和標記員的完成率同一條。
+- **缺了審核單位就失敗**：每次都先讀 `slot_counts`，已送出的比單位多時不給任何數字，回 `500`；和回合完成檢查用同一個函式 `require_every_unit`。沒有執行時兩句都不問。
 - **已完成**：單位全部定稿，而且同一個 `slot_counts` 說沒有沒送出的名額，和試標完成、結案的判斷同一句。
 - **同一次執行**：輪次、回合、執行識別和數字在同一個回應；清單與入口的一頁也回執行識別，讓畫面比對。
 - **可處理只有一份**：`ReviewerShareRepository` 的 `remaining` 與 `next_actionable`，由 `ReviewActionableReader` 在同一個快照裡組成回應；送出審核之後的下一個、這裡與儀表板共用。
-- **還沒有人送出的樣本**：筆數由執行的筆數減去有單位的與全部被排除的，排除表只以這次執行的名額去查，不隨別的任務變大；一頁照清單順序走，逐筆以完整的鍵問。
+- **還沒有人送出的樣本**：筆數由執行的筆數減去有單位的與全部被排除的，三個數在同一句，排除表只以這次執行的名額去查，不隨別的任務變大。一頁照清單順序走，逐筆由名額的完整鍵問它的單位，因為單位沒有以執行加樣本開頭的索引。顯示的編號由 `ItemTextReader.labels` 一次給一頁，用不用 `id` 照備妥的決定。
+- **好幾個任務一起讀**：`ReviewSummaryReader` 收任務的列，標記階段可以不給，就是各任務目前的階段；給儀表板用。
 - **IAA**：目前這一輪最近一個算完的回合，由 `round_agreement` 判斷。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
 | Router | `router/review_summary.py` | `getReviewSummary`、`listUnsubmittedItems`、`getNextReviewUnit` |
+| Schema | `schemas/review_summary.py` | 摘要、IAA、入口的一頁與快速審核；沒有執行時每個數字都要是 0，IAA 只有它那一種寫法要的數字 |
 | Service | `service/review_summary.py`、`service/review_actionable.py` | 任務摘要；可處理的 |
 | 純函式 | `review_summary_rules.py` | 計數的公式、徽章、IAA 的寫法 |
-| Repository | `repository/unsubmitted_items.py` | 沒有人送出的樣本 |
+| Repository | `repository/unsubmitted_items.py`、`repository/review_units.py` | 沒有人送出的樣本；單位的個數 |
+
+```mermaid
+classDiagram
+  direction LR
+  class ReviewSummaryService {
+    <<service>>
+    +summary(grant, run_type) ReviewSummaryData
+    +unsubmitted(grant, run_type, limit, offset) UnsubmittedItemPageData
+    +next_unit(grant, run_type) ReviewQuickEntryData
+  }
+  class ReviewSummaryReader {
+    <<service>>
+    +read(tasks, run_type) Mapping~UUID, ReviewSummary~
+  }
+  class ReviewActionableReader {
+    <<service>>
+    +read(viewer, task_id, run_id) ReviewActionableData
+  }
+  class ReviewSubmissionService {
+    <<service>>
+  }
+  class ReviewUnitRepository {
+    <<repository>>
+    +state_counts(run_ids) dict~UUID, UnitStateCounts~
+  }
+  class RunProgressRepository {
+    <<repository>>
+    +slot_counts(task_id, run_id) SlotCounts
+  }
+  class TrialRoundRepository {
+    <<repository>>
+    +rounds(task_id) list~TrialRoundRow~
+  }
+  class UnsubmittedItemRepository {
+    <<repository>>
+    +counts(run_id) ItemCounts
+    +page(run_id, limit, offset) list~UnsubmittedItem~
+  }
+  class ReviewerShareRepository {
+    <<repository>>
+    +remaining(viewer, run_id) Remaining
+    +next_actionable(viewer, task_id, run_id) ReviewUnitRow
+  }
+  ReviewSummaryService --> ReviewSummaryReader
+  ReviewSummaryService --> ReviewActionableReader
+  ReviewSummaryService --> UnsubmittedItemRepository
+  ReviewSubmissionService --> ReviewActionableReader
+  ReviewSummaryReader --> RunProgressRepository
+  ReviewSummaryReader --> ReviewUnitRepository
+  ReviewSummaryReader --> TrialRoundRepository
+  ReviewActionableReader --> ReviewerShareRepository
+```
+
+#### 先數名額，再數單位
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as ReviewSummaryService
+  participant R as ReviewSummaryReader
+  participant DB
+  C->>S: 標記階段
+  S->>DB: 任務、角色與這個階段的執行（同一個快照）
+  S->>R: 任務的列
+  R->>DB: 已送出、未送出、未指派的名額
+  R->>DB: 待審、爭議中、已定稿的單位
+  Note over R: 單位比已送出的少就丟錯
+  R->>DB: 目前這一輪的回合與存著的 IAA
+  R-->>S: 個數、覆蓋率、已完成、IAA 的那一種
+  S->>DB: 執行的筆數與還沒有人送出的筆數
+  S-->>C: 數字和它的輪次、回合、執行識別
+```
 
 ### 04-02 標記工作區
 
@@ -5127,7 +5201,7 @@ sequenceDiagram
 - **上鎖的順序**：任務 → 自己的成員資格 → 名額與單位（`lock_for_review`）→ 修訂與草稿。拿到單位之後不再鎖執行，也不分派。
 - **任務的更新時間**：收尾動作鎖任務時寫回原值（`hold_task`），只有狀態改變才更新；理由是標記員的任務卡照它排，移動了就說出有人什麼時候送出審核。成員異動照舊更新。
 - **寫入**：審核的修訂（只能新增）、單位的次數與時間、決策草稿失效、每一種輸出類型一筆歷程、最後活動。歷程先寫「通過」，再寫「修正」與「無法裁決」：時間相同時最後寫入的是最後動作，爭議中的單位才不會顯示成通過。不碰標記紀錄，也不動成員資格的 `updated_at`。
-- **可處理**只有 `ReviewerShareRepository` 的一段條件：歸他、待審、自己沒有同一筆還沒送出的。下一個單位與剩餘量都出自它，在 commit 之後才查。不在名冊上時剩餘量是 0。
+- **可處理**只有 `ReviewerShareRepository` 的一段條件：歸他、待審、自己沒有同一筆還沒送出的。下一個單位與剩餘量都出自它，由 `ReviewActionableReader` 在一個快照裡一起讀，在 commit 之後才查；清單的快速審核用同一個（[§04-01 審核員的任務摘要與快速審核](#04-01-審核員的任務摘要與快速審核)）。不在名冊上時剩餘量是 0。
 - **定稿卡的責任鏈**經 `HistoryReader.settled_chain`，只給已定稿的單位，它自己再問一次定稿了沒有；純函式 `conflict_chain` 排成每一項一列，不另存。理由與別人改過的值不離開 `SentReviewReader`。
 - **審完的接點**：commit 之後，這個階段裡他沒有待審、也沒有被自己擋住的單位時，呼叫模組層的 `after_all_reviewed`，只帶任務、執行與審核員。它現在什麼都不做；出錯只記 log，同一件事可能說不只一次。
 - **讀送出過的審核內容只有兩處**：送出時比對重送，與 `service/sent_review.py`。`tests/lint/test_review_readers.py` 與 `test_annotation_list_readers.py` 擋其他檔案，洩漏掃描只替 `updateReviewSubmission` 與 `getReviewWorkspaceUnit` 放行帶著本人帳號的那一句。
@@ -5163,13 +5237,17 @@ classDiagram
   class ReviewRevisionRepository {
     <<repository>>
   }
+  class ReviewActionableReader {
+    <<service>>
+  }
   class ReviewerShareRepository {
     <<repository>>
   }
   ReviewSubmissionService --> ClosingActionRunner
   ReviewSubmissionService ..> review_outcome
   ReviewSubmissionService --> ReviewRevisionRepository
-  ReviewSubmissionService --> ReviewerShareRepository
+  ReviewSubmissionService --> ReviewActionableReader
+  ReviewActionableReader --> ReviewerShareRepository
   SentReviewReader --> ReviewRevisionRepository
   SentReviewReader --> ReviewerShareRepository
   SentReviewReader --> HistoryReader
@@ -6898,7 +6976,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-29 | 審核員的任務摘要與快速審核（規劃，待實作後依程式校正）：審核員自己的三個端點；單位的個數、完成的判斷與「可處理」都用既有的那一份，理由是清單、工作區與儀表板要說同一個數（[§04-01 審核員的任務摘要與快速審核（規劃中）](#04-01-審核員的任務摘要與快速審核規劃中)） | 審核員的任務資訊卡沒有數字 | [#1479](https://github.com/label-suite/label-suite/issues/1479) |
+| 2026-12-29 | 審核員的任務摘要與快速審核已落地並依實作校正：分層與先數名額再數單位的順序和規劃相同；一頁的編號改成一次讀，理由是逐筆讀時一頁最多 100 句（[§04-01 審核員的任務摘要與快速審核](#04-01-審核員的任務摘要與快速審核)） | 規劃列的「規劃中」；單位的個數含被排除的 | [#1479](https://github.com/label-suite/label-suite/issues/1479) |
+| 2026-12-29 | 審核員的任務摘要與快速審核（規劃，待實作後依程式校正）：審核員自己的三個端點；單位的個數、完成的判斷與「可處理」都用既有的那一份，理由是清單、工作區與儀表板要說同一個數（[§04-01 審核員的任務摘要與快速審核](#04-01-審核員的任務摘要與快速審核)） | 審核員的任務資訊卡沒有數字 | [#1479](https://github.com/label-suite/label-suite/issues/1479) |
 | 2026-12-29 | 送出審核與定稿已落地並依實作校正：一條路、先拒絕才上鎖與上鎖的順序和規劃相同；補上選「無法裁決」時不檢查答案、沒做完的代碼另成一個檔案，理由是標記員的讀取不能碰到審核（[§04-02 送出審核與定稿](#04-02-送出審核與定稿)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；審核單位的次數與定稿時間沒有人寫 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-29 | 審核員的清單已落地並依實作校正：分層與先扣掉自己還沒送出的順序和規劃相同；作答不用資料庫的串流而改成短的一起讀、長的單獨讀，理由是驅動程式的轉接層一次向游標要 50 列，一頁的上限因此沒有作用；關係的摘要改成 10 位元組、讀完才數，理由是放在字典裡 20 份比 2 份多約 230 MB（[§04-01 審核員的清單](#04-01-審核員的清單)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；還沒有頁面經歷程的讀取出口取得資料 | [#1478](https://github.com/label-suite/label-suite/issues/1478) |
 | 2026-12-28 | 送出審核與定稿（規劃，待實作後依程式校正）：送出與改判同一條路，經收尾動作成立；拒絕先於任何鎖；結果由平台比對；收尾動作不移動任務的更新時間，理由是標記員的任務卡照它排（[§04-02 送出審核與定稿](#04-02-送出審核與定稿)） | 審核沒有寫入；`ClosingActionRunner` 每次都更新任務的時間 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |

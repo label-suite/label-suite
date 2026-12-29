@@ -1,10 +1,11 @@
 """The tasks somebody can annotate or review, and one of them in detail (spec 04-01).
 
 A row or a card belongs to one role of the caller and never mixes two. An annotator gets their
-own numbers from ``AnnotatorWorkReader``; for a reviewer they are ``None`` until #1479 counts
-review units, never 0. Each answer is one ``read_snapshot``, in which the task and the role are
-looked up again, so a member who was disabled or a task that was archived after the grant is
-"not found" and never a half answer. Nothing here knows how many items a stage has, who else
+own numbers from ``AnnotatorWorkReader``; for a reviewer they are ``None``, never 0, because the
+numbers of a whole task are read on their own, where nothing an annotator asks can reach them.
+Each answer is one ``read_snapshot``, in which the task and the role are looked up again, so a
+member who was disabled or a task that was archived after the grant is "not found" and never a
+half answer. Nothing here knows how many items a stage has, who else
 works on it or that a test set exists (Hard Rule 6).
 """
 
