@@ -2,7 +2,8 @@
 
 The one place that says what state a unit is in and the one list of a run's units. ``unit_state``
 is an SQL expression any statement about slots can select, filter or group by, and ``review_units``
-the only order units are listed in; the totals count with the same expression. None of it holds a
+the only order units are listed in; the totals count with the same expression. ``not_excluded`` is
+the only condition for a unit that still counts. None of it holds a
 decision, a reason or a correction, or says that there is a draft.
 
 Who gets a unit is written by ``review_hand_out``. Nothing here commits: the caller owns the
@@ -24,6 +25,7 @@ from app.modules.task.models import (
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskMembership,
     TaskRun,
     TaskRunItem,
@@ -41,6 +43,7 @@ __all__ = [
     "ReviewUnitState",
     "UnitStateCounts",
     "in_state",
+    "not_excluded",
     "review_units",
     "unit_state",
 ]
@@ -78,11 +81,16 @@ class ReviewUnitRow:
 
 @dataclass(frozen=True, slots=True)
 class UnitStateCounts:
-    """How many units of a run are in each state."""
+    """How many units of a run are in each state; excluded ones are in none."""
 
     pending: int
     disputed: int
     finalized: int
+
+    @property
+    def total(self) -> int:
+        """How many units there are."""
+        return self.pending + self.disputed + self.finalized
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +165,19 @@ def _state(unit: type[AnnotationReviewUnit]) -> ColumnElement[ReviewUnitState]:
 def in_state(state: ReviewUnitState) -> ColumnElement[bool]:
     """Return the condition that a unit is in one state, for a statement about units."""
     return _state(AnnotationReviewUnit) == state
+
+
+def not_excluded() -> ColumnElement[bool]:
+    """Return the condition that a unit was not excluded, for a statement about units.
+
+    The exclusion is counted for each unit, by the key of its slot. ``NOT EXISTS`` says the same,
+    but PostgreSQL may make a join of it and read the exclusions of every task.
+    """
+    unit = AnnotationReviewUnit
+    excluded = select(func.count()).where(
+        TaskAnnotationExclusion.assignment_id == unit.assignment_id
+    )
+    return excluded.correlate(unit).scalar_subquery() == 0
 
 
 def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewUnitState]:
@@ -267,23 +288,36 @@ class ReviewUnitRepository:
         )
         return set(found)
 
-    async def state_counts(self, run_id: uuid.UUID) -> UnitStateCounts:
-        """Return how many units of the run are in each state, with one statement.
+    async def state_counts(
+        self, run_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, UnitStateCounts]:
+        """Return how many units of each run are in each state, with one statement.
+
+        Every run asked for is in the result; excluded units are not counted.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         unit = AnnotationReviewUnit
         state = _state(unit).label("state")
+        if not run_ids:
+            return {}
         rows = await self._session.execute(
-            select(state, func.count()).where(unit.run_id == run_id).group_by(state)
+            select(unit.run_id, state, func.count())
+            .where(unit.run_id.in_(run_ids), not_excluded())
+            .group_by(unit.run_id, state)
         )
-        found: dict[str, int] = {name: count for name, count in rows.tuples()}
-        return UnitStateCounts(
-            pending=found.get("pending", 0),
-            disputed=found.get("disputed", 0),
-            finalized=found.get("finalized", 0),
-        )
+        found: dict[uuid.UUID, dict[str, int]] = {run_id: {} for run_id in run_ids}
+        for run_id, name, count in rows:
+            found[run_id][name] = count
+        return {
+            run_id: UnitStateCounts(
+                pending=counts.get("pending", 0),
+                disputed=counts.get("disputed", 0),
+                finalized=counts.get("finalized", 0),
+            )
+            for run_id, counts in found.items()
+        }
 
     async def loads(
         self, task_id: uuid.UUID, membership_ids: Collection[uuid.UUID]
