@@ -1,6 +1,6 @@
 # API Contract
 
-一個審核員的寫入、一個既有讀取多幾個欄位，加上四個專案負責人的端點。設計與理由見 `system-design.md`，畫面見 `ui-design.md`。2026-12-29 照 #1229 分支上的 `backend/openapi.json` 對過。路徑、`runType`、CSRF 與共用契約同 #1228、#1229，這裡**只寫不同的地方**。
+一個審核員的寫入、一個既有讀取多幾個欄位，加上四個專案負責人的端點。設計與理由見 `system-design.md`，畫面見 `ui-design.md`。2026-12-30 照合併了 #1229 與 #1479 的 `backend/openapi.json` 對過。路徑、`runType`、CSRF 與共用契約同 #1228、#1229，這裡**只寫不同的地方**。
 
 **範圍**（2026-12-29，`clarification.md` Q2）：本單只做仲裁（甲）。標「乙」的是最終例外池，**留在這裡給 [#1517](https://github.com/label-suite/label-suite/issues/1517) 帶走**，本單不做；`specs/`、`design.md`、`tasks.md` 只寫甲。本單因此只有第一列與第二列，和五個 `ARBITRATION_*` 的碼。
 
@@ -25,7 +25,7 @@
 
 - 常駐文件：`docs/diagrams/architecture/error-codes.mdx`、`docs/diagrams/architecture/endpoint-authorization.mdx`
 
-**還沒有先改**，理由同 `system-design.md` §常駐文件異動：#1229 合併之後再寫進去並標為規劃。
+由 `tasks.md` 1.3 先寫進去並標為規劃。端點總數 98 → 99（任務模組五十九 → 六十）。
 
 | 文件                         | 節                     | 異動 | 摘要                                                        |
 | :--------------------------- | :--------------------- | :--- | :---------------------------------------------------------- |
@@ -172,14 +172,14 @@ body（`ReviewArbitrationRequest`），最多 5 MiB：
 
 `finalCard` 多：
 
-| 欄位                           | 型別                                                                  | nullable | 說明                                                                                                                                                                 |
-| :----------------------------- | :-------------------------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `results`                      | array                                                                 | 否       | 每種輸出類型一項：`outputType`、`value`、`bypassed`、`excluded`（被排除的項，`AnswerValue \| null` 的陣列）。`direct`、`revised` 時和 `answer.outputs` 相同          |
-| `basis`                        | array of string                                                       | 否       | 出現過的依據各一次：`arbitration_annotator`、`arbitration_reviewer`、`exception_annotator`、`exception_reviewer`、`exception_custom`。沒有時是空的，不畫「定稿依據」 |
-| `leftOut`                      | array                                                                 | 否       | 一起不列入的關係：`outputType`、`relation`（`AnswerValue`，只有那一筆）                                                                                              |
-| `undecidableWith`              | array                                                                 | 否       | 連帶「無法判定」的：`outputType`、`source`（實體的輸出類型）                                                                                                         |
-| `conflicts[].steps[].role`     | 多 `"arbiter"`、`"project_leader"`                                    | 否       |                                                                                                                                                                      |
-| `conflicts[].steps[].decision` | 多 `"annotator"`、`"reviewer"`、`"neither"`、`"custom"`、`"excluded"` | 是       |                                                                                                                                                                      |
+| 欄位                           | 型別                                                                  | nullable | 說明                                                                                                                                                                                                            |
+| :----------------------------- | :-------------------------------------------------------------------- | :------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `results`                      | array                                                                 | 否       | 每種輸出類型一項：`outputType`、`value`、`bypassed`、`bypassReason`（採審核員的「無法裁決」時是空字串）、`excluded`（被排除的項，`AnswerValue \| null` 的陣列）。`direct`、`revised` 時和 `answer.outputs` 相同 |
+| `basis`                        | array of string                                                       | 否       | 出現過的依據各一次：`arbitration_annotator`、`arbitration_reviewer`、`exception_annotator`、`exception_reviewer`、`exception_custom`。沒有時是空的，不畫「定稿依據」                                            |
+| `leftOut`                      | array                                                                 | 否       | 一起不列入的關係：`outputType`、`relation`（`AnswerValue`，只有那一筆）                                                                                                                                         |
+| `undecidableWith`              | array                                                                 | 否       | 連帶「無法判定」的：`outputType`、`source`（實體的輸出類型）                                                                                                                                                    |
+| `conflicts[].steps[].role`     | 多 `"arbiter"`、`"project_leader"`                                    | 否       |                                                                                                                                                                                                                 |
+| `conflicts[].steps[].decision` | 多 `"annotator"`、`"reviewer"`、`"neither"`、`"custom"`、`"excluded"` | 是       |                                                                                                                                                                                                                 |
 
 ```json
 {

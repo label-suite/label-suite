@@ -9,7 +9,7 @@ change `annotation-arbitration`（issue #1350）的畫面設計：仲裁版面�
 - `system-analysis.md`、`api-contract.md`
 - #1229 的 `ui-design.md` 與程式。**沒有寫到的都照它們**
 
-原型由 #1513 在分支 `docs/prototype-arbitration` 跟著改，還沒合併：那個分支有第一輪的十一處，還沒有六處與關係的那幾句。
+原型已由 #1513 改好並合併（2026-12-29），含六處與關係的那幾句。
 
 **範圍**（2026-12-29，`clarification.md` Q2）：本單只做仲裁（甲）。標「乙」的是最終例外池，**留在這裡給 [#1517](https://github.com/label-suite/label-suite/issues/1517) 帶走**，本單不做；`specs/`、`design.md`、`tasks.md` 只寫甲。
 
@@ -25,7 +25,7 @@ change `annotation-arbitration`（issue #1350）的畫面設計：仲裁版面�
 | 權限說明               | `admin/role-settings`                                                 | 規格 06-02 §權限鍵   |
 | 仲裁者清單的說明       | `task-management/task-detail` 的設定分頁                              | 規格 03-03 §審核設定 |
 
-重現用的網址參數等 #1513 合併再寫。
+重現用的網址參數由 `tasks.md` 1.7 寫。
 
 ## 頁面與路由
 
@@ -41,7 +41,7 @@ change `annotation-arbitration`（issue #1350）的畫面設計：仲裁版面�
 
 - 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`
 
-**還沒有先改**，理由同 `system-design.md` §常駐文件異動。
+由 `tasks.md` 1.4 先寫進去並標為規劃。
 
 | 節                                         | 異動 | 摘要                                                |
 | :----------------------------------------- | :--- | :-------------------------------------------------- |
@@ -58,7 +58,7 @@ ReviewUnit                       改 RV/review-unit.tsx
 ├─ ReviewStatusTrack             review-status-track.md：沿用 RV/review-status-track.tsx；仲裁、例外兩條路已經畫好
 ├─ ArbitrationCard               card.md：沿用 UI/card.tsx；新建，放 RV/arbitration/arbitration-card.tsx
 │  ├─ ReasonAudienceNote         設計系統無；新建，放 RL/reason-audience-note.tsx（試標那一行，一張卡一次）
-│  ├─ ResultRows                 沿用 RV/result-rows.tsx（標記員答案的摘要）
+│  ├─ ResultRows                 沿用 RV/result-rows.tsx 的 `AnswerRows`（標記員答案的摘要）
 │  ├─ RulingItem × n             設計系統無；新建，放 RL/ruling-item.tsx
 │  │  ├─ 三個選項                button.md：沿用 UI/button.tsx（原型 `.mini-btn` → `neutral-outline`、`xs`；選中 `.mini-btn-active-approve` → `success-soft`）
 │  │  └─ 理由                    input.md：沿用 UI/textarea.tsx；新建，放 RL/ruling-reason.tsx（500 字的提示同審核理由）
@@ -131,13 +131,13 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 
 - **只能看的卡**：上方一句「這個單位已經裁定，還有 {n} 項等專案負責人處置。」，下面逐項：定案值加依據，或「兩者皆非，等專案負責人處置」。有資格的人與裁定過的人看到它
 - **原審核員**：自己送出的那一張，按鈕換成「這個單位已有仲裁票，無法再修改你的審核。」，下面是同樣的逐項
-- **別的審核員**：沿用「未指派給你」的說明，下面是同樣的逐項（見 [§維護者還沒看過的](#維護者還沒看過的) N1）
+- **別的審核員**：沿用「未指派給你」的說明，下面是同樣的逐項（N1，見[§之後才給維護者看的](#之後才給維護者看的)）
 - **標記過它的仲裁者**：標題不變，說明換成「你標記過這個單位，不能仲裁。」
 - **橫幅**：還有例外項時寫「爭議中 · 未定稿，待專案負責人處置」，顏色不變。左欄與清單的字不變
 
 ## 定稿卡
 
-- 最終結果讀 `finalCard.results`；排除的寫「排除於資料集」，全部不見的寫「（無）」
+- 現在的卡只在 `route` 是 `direct` 或 `revised` 時寫最終結果（#1229）；改成 `finalCard.results`，`arbitration` 也寫，不認得的路線仍然不寫。排除的寫「排除於資料集」，全部不見的寫「（無）」
 - 有 `basis` 才有「定稿依據」，出現過的各一次
 - 責任鏈接上「仲裁 A」「仲裁 B」「仲裁 兩者皆非」「例外收尾（{處置}）」；展開仍是角色、姓名與時間，沒有理由
 - 一起不列入的關係各一列；連帶「無法判定」只有一列
@@ -182,7 +182,7 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 
 ## 版面與控制項對照
 
-預期照維護者看過的畫面。**數值與 `style-map.json` 還沒有**：原型分支還在改，量了要重量；#1513 合併之後、開始 specs 之前量一次並補上固定屬性組。
+預期照維護者看過的畫面。**數值與 `style-map.json` 由 `tasks.md` 1.7 量**：原型已合併，在前端開工之前量好，前端照它做，9.4 再比一次。
 
 | 區塊           | 斷點 | 看得出對錯的預期                                                                                   |
 | :------------- | :--- | :------------------------------------------------------------------------------------------------- |
@@ -202,9 +202,9 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 
 見下一節。
 
-## 維護者還沒看過的
+## 之後才給維護者看的
 
-維護者 2026-12-29 看過的八組畫面與六處更正不再列。下面是之後主 session 依授權裁定、或本單補上，而沒有畫給他看過的。**移到 Ready 之前要畫出來**，和 #1513 同一頁給他看。N1 到 N3 是本單的，照建議寫進 `specs/`；他有別的意見時先改規格與 `specs/` 再開工。N4 到 N6 是 #1517 的：
+維護者 2026-12-29 看過的八組畫面與六處更正不再列。下面是之後主 session 依授權裁定、或本單補上，而沒有畫給他看過的。N1 到 N3 是本單的，維護者 2026-12-29 看過並同意（`clarification.md`）。N4 到 N6 是 #1517 的，還沒看過：
 
 | #        | 內容                                                                                       | 來自                                                         | 建議           |
 | :------- | :----------------------------------------------------------------------------------------- | :----------------------------------------------------------- | :------------- |
@@ -236,4 +236,4 @@ ExceptionView（乙）              新建，放 AW/exception/exception-view.tsx
 
 ## 待決問題
 
-沒有阻擋設計的。N1 到 N6 要給維護者看。
+沒有。N4 到 N6 由 #1517 給維護者看。

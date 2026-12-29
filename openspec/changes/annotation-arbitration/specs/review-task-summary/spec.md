@@ -1,8 +1,16 @@
 # Spec Delta
 
-## MODIFIED Requirements
+## REMOVED Requirements
 
 ### Requirement: 快速審核開下一個可處理的單位
+
+**Reason**: 其中一則說爭議中的單位在仲裁做好前不算，那是過渡；現在能仲裁的單位接在待審之後。
+
+**Migration**: 換成「快速審核先開待審的，再開能仲裁的」：其他五則原樣搬過去，那一則換成兩則新的。
+
+## ADDED Requirements
+
+### Requirement: 快速審核先開待審的，再開能仲裁的
 
 審核員按「快速審核」時 SHALL 當下由審核單位的狀態與他本人推導目標：先是歸他而且待審的，再是爭議中、還沒有人裁定而他具仲裁資格的，同一順位照清單的順序取第一個；自己也被指派標記同一筆、還沒送出的 SHALL 跳過，已離開名冊的人 SHALL 沒有。推導 MUST NOT 受清單的篩選與搜尋影響，MUST NOT 用預先指定的樣本，MUST NOT 依任務分流。它和送出審核之後的下一個、定稿卡的剩餘量 SHALL 是同一份。已經裁定、只等專案負責人處置的 MUST NOT 算。
 
