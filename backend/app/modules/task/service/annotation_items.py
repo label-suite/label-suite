@@ -11,9 +11,8 @@ A reviewer's page is empty until #776 lists review units.
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Annotated
-from zoneinfo import ZoneInfo
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +32,7 @@ from app.modules.task.repository import (
 )
 from app.modules.task.repository.search_texts import SearchTextRepository
 from app.modules.task.schemas import AnnotationItemData, AnnotationItemStatus
+from app.modules.task.search_rules import Search
 from app.modules.task.service.annotation_tasks import (
     STATE_OF,
     STATUS_OF,
@@ -45,15 +45,7 @@ from app.modules.task.service.item_search import ItemSearch, Wanted, report_miss
 from app.modules.task.service.item_texts import ItemTextReader, ListText
 from app.modules.task.work_states import RunType
 
-__all__ = ["AnnotationItemService", "ItemQuery", "Search", "get_annotation_item_service"]
-
-
-@dataclass(frozen=True, slots=True)
-class Search:
-    """What somebody typed, from ``needle_of``, and the time zone of their device."""
-
-    needle: str = field(repr=False)
-    zone: ZoneInfo
+__all__ = ["AnnotationItemService", "ItemQuery", "get_annotation_item_service"]
 
 
 @dataclass(frozen=True, slots=True)

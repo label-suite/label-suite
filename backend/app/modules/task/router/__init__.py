@@ -4,8 +4,8 @@ A package rather than one file so each file stays within the 400-line limit (B11
 task-list routes live in ``listing``, the New Task routes in ``creation``, the task
 detail in ``detail``, a draft's dataset in ``dataset``, the annotation list in
 ``annotation_list``, the annotation workspace in ``annotation_workspace``, its instructions in
-``annotation_guideline``, the writes of an answer in ``annotation_writes`` and a reviewer's side
-of the workspace in ``review_workspace``, the task settings in
+``annotation_guideline``, the writes of an answer in ``annotation_writes``, a reviewer's side of
+the workspace in ``review_workspace`` and his list in ``review_list``, the task settings in
 ``settings`` and its guideline, sampling and review sections in ``settings_sections``, the
 overview in ``overview``, publishing in ``publications``, closing a cycle and retrying its
 agreement in ``lifecycle``, the download of an export in ``exports``, member management in
@@ -50,6 +50,7 @@ from app.modules.task.router.members import router as members_router
 from app.modules.task.router.overview import router as overview_router
 from app.modules.task.router.publications import REQUEST_MODELS as PUBLICATION_REQUEST_MODELS
 from app.modules.task.router.publications import router as publications_router
+from app.modules.task.router.review_list import router as review_list_router
 from app.modules.task.router.review_workspace import REQUEST_MODELS as REVIEW_REQUEST_MODELS
 from app.modules.task.router.review_workspace import router as review_workspace_router
 from app.modules.task.router.self_service import REQUEST_MODELS as SELF_REQUEST_MODELS
@@ -93,6 +94,7 @@ router.include_router(annotation_workspace_router)
 router.include_router(annotation_writes_router)
 router.include_router(annotation_guideline_router)
 router.include_router(review_workspace_router)
+router.include_router(review_list_router)
 router.include_router(exports_router)
 
 OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (

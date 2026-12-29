@@ -345,6 +345,7 @@ REVIEWS = (
     "getReviewWorkspaceUnit",
     "updateReviewDraft",
     "getReviewGuidelineFile",
+    "listReviewUnits",
 )
 """What a reviewer reads and does, in the order it is asked for here."""
 
@@ -399,13 +400,14 @@ async def review(scan: Scan, target: Target) -> dict[str, Any]:
     version = told["getReviewWorkspace"]["guidelineId"]
     opened = {"params": {"runType": "dry_run", "guidelineId": version}}
     await ask("getReviewGuidelineFile", opened)
+    await ask("listReviewUnits", await CALLS["listReviewUnits"](target))
     assert told.pop("getReviewGuidelineFile").encode() == PDF
     assert len(told["getReviewWorkspaceUnit"]["draft"]["decisions"]) == 1
     return told
 
 
 async def review_refused(scan: Scan, target: Target) -> dict[str, int]:
-    """Send the five operations as somebody who owes his own annotation; return each status."""
+    """Send every operation as somebody who owes his own annotation; return each status."""
     known = {operation.id: operation for operation in operations(DOCUMENT)}
     run = await scan.db.scalar(
         select(TaskRun).where(TaskRun.task_id == target.task_id, TaskRun.run_type == "dry_run")

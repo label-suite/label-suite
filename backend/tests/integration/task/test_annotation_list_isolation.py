@@ -27,7 +27,8 @@ from app.modules.account.models import User
 from app.modules.task.item_summary import RunItem
 from app.modules.task.models import TaskItemSearchText, TaskMembership
 from app.modules.task.repository import AnnotationTaskRepository, AnnotatorShareRepository
-from app.modules.task.service import AnnotatorWorkReader, ItemQuery, Search, ShareKey
+from app.modules.task.search_rules import Search
+from app.modules.task.service import AnnotatorWorkReader, ItemQuery, ShareKey
 from app.modules.task.service.item_search import ItemSearch, Wanted
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.task_settings_rules import StoredSettings

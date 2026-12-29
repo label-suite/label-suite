@@ -12,7 +12,6 @@ from app.modules.task.service.annotation_guideline import (
 from app.modules.task.service.annotation_items import (
     AnnotationItemService,
     ItemQuery,
-    Search,
     get_annotation_item_service,
 )
 from app.modules.task.service.annotation_tasks import (
@@ -149,6 +148,11 @@ from app.modules.task.service.review_guideline import (
     ReviewGuidelineService,
     get_review_guideline_service,
 )
+from app.modules.task.service.review_list import (
+    ReviewListService,
+    ReviewQuery,
+    get_review_list_service,
+)
 from app.modules.task.service.review_workspace import (
     ReviewWorkspaceService,
     WantedUnit,
@@ -203,6 +207,7 @@ __all__ = [
     "WantedUnit",
     "get_review_draft_service",
     "get_review_guideline_service",
+    "get_review_list_service",
     "get_review_workspace_service",
     "ReviewLock",
     "ReviewerWorkRelease",
@@ -256,6 +261,8 @@ __all__ = [
     "ItemQuery",
     "PublicationOutcome",
     "PublishedSearchTexts",
+    "ReviewListService",
+    "ReviewQuery",
     "ReviewProgressReader",
     "RunProgressReader",
     "RunStateError",
@@ -314,6 +321,5 @@ __all__ = [
     "REVIEW_STANDINGS",
     "HistoryReader",
     "ReviewStandingSource",
-    "Search",
     "UnusedSearchTexts",
 ]

@@ -20,6 +20,7 @@ __all__ = [
     "TIME_ZONE_MAX_LENGTH",
     "PageCut",
     "RowRule",
+    "Search",
     "item_status_names",
     "known_zone",
     "needle_of",
@@ -37,6 +38,15 @@ _STATUS_NAMES: Mapping[str, Mapping[str, str]] = {
     "en": {"submitted": "Submitted", "draft": "Saved", "pending": "Pending"},
 }
 """The words of the page, by slot state; ``tests/contracts/test_list_labels.py`` compares them."""
+
+
+@dataclass(frozen=True, slots=True)
+class Search:
+    """What somebody typed, from ``needle_of``, and the time zone of their device."""
+
+    needle: str = field(repr=False)
+    zone: ZoneInfo
+
 
 _PART_OF_A_TIME = re.compile(r"[0-9: -]+")
 

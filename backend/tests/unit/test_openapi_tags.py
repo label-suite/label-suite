@@ -211,6 +211,10 @@ EXPECTED_OPERATION_TAGS = {
         "GET",
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}",
     ): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-units"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-items/{datasetItemId}"): [
+        "task"
+    ],
     ("GET", "/api/v1/tasks/{taskId}/task-export-files/{exportId}"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],

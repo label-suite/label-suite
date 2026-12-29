@@ -156,6 +156,8 @@ REVIEWS = (
     "getReviewWorkspaceUnit",
     "updateReviewDraft",
     "getReviewGuidelineFile",
+    "listReviewUnits",
+    "getReviewItem",
 )
 """What a reviewer does with review units."""
 DRAFT = "annotation_review_draft"
@@ -163,7 +165,7 @@ DRAFT = "annotation_review_draft"
 
 @pytest.mark.parametrize("operation", REVIEWS)
 def test_only_reading_a_unit_and_saving_may_select_the_callers_own_draft(operation: str) -> None:
-    """The decisions somebody has sent, and everything of a dataset, stay closed to all five."""
+    """The decisions somebody has sent, and everything of a dataset, stay closed to all of them."""
     read = _select(f"{DRAFT}.id, {DRAFT}.version, {DRAFT}.decision_payload", DRAFT)
     of_the_unit = f"{read} WHERE {DRAFT}.assignment_id = ?"
     own = f"{of_the_unit} AND {DRAFT}.reviewer_membership_id = ? AND {DRAFT}.invalidated_at IS NULL"
