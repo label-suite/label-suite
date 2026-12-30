@@ -2529,7 +2529,7 @@
       "id": "04-02-S357",
       "status": "moved",
       "issue": 1517,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1517 builds the exception pool."
+      "note": "Rewritten by a spec change (#1529); no test yet. #1517 builds the exception pool."
     },
     {
       "id": "04-02-S358",
@@ -2970,7 +2970,7 @@
       "id": "03-03-S400",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1294); no test yet. #1259 builds the leader's ruling and the list of the exception pool in the progress tab, after #1350."
+      "note": "Rewritten by a spec change (#1529); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
     },
     {
       "id": "02-01-S46",
@@ -4004,6 +4004,72 @@
       "id": "04-01-S238",
       "owner": "e2e",
       "note": "e2e owns it: annotation-review-list.spec.ts sees the two cells loading while the rest of the row works; test_review_list_large.py verifies the platform leaves the large answers out."
+    },
+    {
+      "id": "04-02-S485",
+      "status": "moved",
+      "issue": 1351,
+      "note": "Added by a spec change (#1529); no test yet. #1517 verifies what is stored; #1351 completes it with the history tab."
+    },
+    {
+      "id": "04-02-S486",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S487",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S488",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S489",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S490",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S491",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S492",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S493",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S494",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S495",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
     }
   ]
 }
