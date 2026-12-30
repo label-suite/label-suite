@@ -281,7 +281,7 @@ flowchart TD
 - `docs/specs/04-annotation/01-annotation-list.mdx`、`docs/specs/04-annotation/02-annotation-workspace.mdx`、`docs/specs/05-dataset/02-analysis-detail.mdx`、`docs/specs/05-dataset/03-ingestion-lineage.mdx`
 - `docs/diagrams/architecture/data-table-dictionary.mdx` §六、§七；`docs/development/rules/security-agent-rules.mdx` S3、S4、S5
 - `openspec/specs/` 的 `dataset-item-source`、`task-detail`、`task-members`、`task-overview`、`page-url-params`；`scenario-ledger.json`
-- 已封存的 `task-lifecycle`、`dataset-import`、`annotation-review-assignment`、`list-sorting`、`list-controls`、`iaa-computing`；`annotation-review-unit`（#1228）、`annotation-answer-lock`（#1319）、`reviewer-list-rows`（#1478）、`annotation-review-submission`（#1229）；分支上的 `reviewer-list-summary`（#1479）、`annotation-arbitration`（#1350）、`next-item-position`（#1483）
+- 已封存的 `task-lifecycle`、`dataset-import`、`annotation-review-assignment`、`list-sorting`、`list-controls`、`iaa-computing`；`annotation-review-unit`（#1228）、`annotation-answer-lock`（#1319）、`reviewer-list-rows`（#1478）、`annotation-review-submission`（#1229）；分支上的 `reviewer-list-summary`（#1479）、`annotation-arbitration`（#1350）、`next-item-lookup`（#1483）
 - `backend/app/modules/task/` 的 `models/`、`repository/annotation_work.py`、`service/member_lapse.py`、`service/annotation_work.py`、`service/workload.py`、`service/conditions.py`
 - `frontend/src/features/task-management/task-detail/`
 - `design/prototype/pages/task-management/task-detail.html`、`task-detail.panels/annotation-progress.html`、`task-detail.panels/annotation-results.html`

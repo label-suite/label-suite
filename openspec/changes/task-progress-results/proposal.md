@@ -127,7 +127,7 @@ S226、S229、S230 要「查看」一筆已排除的作業，但沒有任何畫�
 - 規格 03-03 §誰進得來、誰看得到哪些分頁 第 1、4–6 條；§移除與停用的後果 第 3–5、7 條；§試標完成條件 第 1、9 條；§資料隔離；§標記進度 第 1–28 條；§未指派的標記作業 第 1–14 條；§標記結果 第 1–43 條（第 21–26 條屬 #1531）；§未滿足的條件帶你去處理 第 5、6 條；§網址與畫面狀態同步 第 1–10 條；§載入中、空的與載入失敗；§不同螢幕寬度的呈現；§資料欄位；§卡控機制；§邊界情況；§已確認決議 Q1、Q3、Q30、Q31、Q37、Q38、Q42、Q58、Q61、Q62、Q80、Q92、Q102、Q128
 - 規格 03-01 §篩選按鈕、§表頭排序、Q37–Q39；規格 03-02 §上傳資料集；規格 04-01 §文本摘要怎麼來 第 24–38 條、§什麼時候才能揭露；規格 04-02 §資料欄位「標記員的作答」、§差異比對、§盲審隔離；規格 05-02 §標記員風險評估 第 5、7–9 條；規格 05-03 §誰讀得到什麼、§標記員碰不到答案
 - issue #1258 本文與兩則決定（[規劃](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7961020119)、[畫面](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)）；[Ready gate 紀錄](https://github.com/label-suite/label-suite/issues/770#issuecomment-7932691663) 裁定第 1 條、G1–G5、G7
-- `AGENTS.md` Hard Rule 5、6 與 Size gate；`security-agent-rules.mdx` S3、S4、S5；issue #1477（標記分布統計同一份算法）、#1504（審核員那一列沒有「查看細項」）；#1483、#1319 規劃時，與 #1478、#1229 合併時留給本單的事
+- `AGENTS.md` Hard Rule 5、6 與 Size gate；`security-agent-rules.mdx` S3、S4、S5；issue #1477（標記分布統計同一份算法）、#1504（審核員那一列沒有「查看細項」）；#1319 規劃時，與 #1478、#1229 合併時留給本單的事
 - 本 change 的 `system-analysis.md`、`system-design.md`、`ui-design.md`、`api-contract.md`
 
 ## 已決與待決
