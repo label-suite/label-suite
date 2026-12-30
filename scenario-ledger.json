@@ -3916,7 +3916,7 @@
       "id": "03-03-S288",
       "status": "moved",
       "issue": 1259,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
     },
     {
       "id": "03-03-S268",
