@@ -118,7 +118,7 @@ async def test_postgresql_refuses_to_change_delete_or_truncate(work_engine: Asyn
         for sql in (
             f"UPDATE {name} SET {CHANGES[name]}",  # noqa: S608
             f"DELETE FROM {name}",  # noqa: S608
-            f"TRUNCATE {name}",
+            f"TRUNCATE {name} CASCADE",
         ):
             await _refused(work_engine, name, text(sql))
     with pytest.raises(IntegrityError, match="is append-only"):

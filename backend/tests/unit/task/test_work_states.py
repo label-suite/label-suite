@@ -11,6 +11,7 @@ from app.modules.task.work_states import (
     ANNOTATION_RECORD_STATUSES,
     ARBITRATION_CHOICES,
     CYCLE_CLOSE_REASONS,
+    EXCEPTION_ACTIONS,
     HISTORY_ACTIONS,
     IAA_COMPUTATION_STATUSES,
     RUN_TYPES,
@@ -18,6 +19,7 @@ from app.modules.task.work_states import (
     SUBMISSION_STATUSES,
     AnnotationRecordStatus,
     ArbitrationChoice,
+    ExceptionAction,
     HistoryAction,
     RunType,
 )
@@ -73,3 +75,8 @@ def test_the_three_choices_of_an_arbiter() -> None:
     assert (
         ARBITRATION_CHOICES == get_args(ArbitrationChoice) == ("annotator", "reviewer", "neither")
     )
+
+
+def test_the_four_ways_to_resolve_an_exception() -> None:
+    expected = ("annotator", "reviewer", "custom", "exclude")
+    assert EXCEPTION_ACTIONS == get_args(ExceptionAction) == expected

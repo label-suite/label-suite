@@ -44,7 +44,7 @@
 
 ## 2. 遷移
 
-- [ ] 2.1 新增 Alembic revision，接在當時唯一的 head 之後：`annotation_exception_resolution`、約束、索引、兩種資料庫只能追加的觸發器；不動別的表；中斷後可以重跑；有任何收尾時拒絕降版。`TK/models/exceptions.py`。先寫失敗的 `BT/integration/test_exception_migration.py`：「升到最新後擋得住不合的收尾」「有收尾時拒絕降版」、中斷後重跑、存著的定義和 model 建出來的相同；`IT/test_exception_append_only.py`；刪除任務與帳號時既有的保留規則照樣成立（`BT/integration/account/` 裡列舉資料表的測試）。依實作校正資料表字典與 ER，標記已落地與 Alembic revision。驗證：以上與 `BT/integration/test_migrations.py`、`BT/unit/test_check_constraints_match_migrations.py` 兩輪；`pnpm check:er`；`pnpm check:specs`；「後端檢查」（D2；等 1.6） [@dba]
+- [x] 2.1 新增 Alembic revision，接在當時唯一的 head 之後：`annotation_exception_resolution`、約束、索引、兩種資料庫只能追加的觸發器；不動別的表；中斷後可以重跑；有任何收尾時拒絕降版。`TK/models/exceptions.py`。先寫失敗的 `BT/integration/test_exception_migration.py`：「升到最新後擋得住不合的收尾」「有收尾時拒絕降版」、中斷後重跑、存著的定義和 model 建出來的相同；`IT/test_exception_append_only.py`；刪除任務與帳號時既有的保留規則照樣成立（`BT/integration/account/` 裡列舉資料表的測試）。依實作校正資料表字典與 ER，標記已落地與 Alembic revision。驗證：以上與 `BT/integration/test_migrations.py`、`BT/unit/test_check_constraints_match_migrations.py` 兩輪；`pnpm check:er`；`pnpm check:specs`；「後端檢查」（D2；等 1.6） [@dba]
 
 ## 3. 後端：規則與讀取
 

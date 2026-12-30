@@ -114,7 +114,8 @@ async def _rows(engine: AsyncEngine) -> dict[str, list[str]]:
         return found
 
 
-async def _state(engine: AsyncEngine) -> tuple[Any, dict[str, list[str]], str]:
+async def state(engine: AsyncEngine) -> tuple[Any, dict[str, list[str]], str]:
+    """Return every definition, every row of every table and the revision."""
     async with engine.connect() as conn:
         definitions = await conn.run_sync(_definitions)
         version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
@@ -157,17 +158,17 @@ async def write_three_units(engine: AsyncEngine) -> None:
 async def test_every_kind_of_unit_goes_up_down_and_up_again(engine: AsyncEngine) -> None:
     """Scenario: 有票時拒絕降版 (2), with the drafts, the reviews and the history of the units."""
     await write_three_units(engine)
-    before = await _state(engine)
+    before = await state(engine)
     assert [len(before[1][name]) for name in (UNIT, REVIEW, HISTORY)] == [3, 1, 5]
 
     await run_alembic(engine, "upgrade", REVISION)
-    upgraded = await _state(engine)
+    upgraded = await state(engine)
     await run_alembic(engine, "downgrade", BEFORE)
-    downgraded = await _state(engine)
+    downgraded = await state(engine)
     await run_alembic(engine, "upgrade", REVISION)
 
     assert downgraded == before
-    assert await _state(engine) == upgraded
+    assert await state(engine) == upgraded
     assert (upgraded[1][VOTE], upgraded[1][FINAL]) == ([], [])
     unchanged = before[1].keys() - {UNIT}
     assert {name: upgraded[1][name] for name in unchanged} == {n: before[1][n] for n in unchanged}
@@ -184,10 +185,10 @@ async def test_every_kind_of_unit_goes_up_down_and_up_again(engine: AsyncEngine)
 
 
 async def test_the_rest_of_the_schema_stays_as_it_was(engine: AsyncEngine) -> None:
-    before, _, _ = await _state(engine)
+    before, _, _ = await state(engine)
 
     await run_alembic(engine, "upgrade", REVISION)
-    after, _, _ = await _state(engine)
+    after, _, _ = await state(engine)
 
     if engine.dialect.name == "sqlite":
         old, new = ({name: (kind, sql) for kind, name, sql in each} for each in (before, after))
@@ -314,7 +315,7 @@ async def test_a_ruling_stops_the_way_back_before_anything_changes(
             chain.scope, chain.run_id, chain.assignment_id, event_no=2, action="adjudicated"
         )
         await store(engine, HISTORY, event)
-    before = await _state(engine)
+    before = await state(engine)
     counts = {
         "votes": "^1 ruling.* on 0 unit.* 0 final",
         "unit": "^0 ruling.* on 1 unit.* 0 final",
@@ -325,7 +326,7 @@ async def test_a_ruling_stops_the_way_back_before_anything_changes(
     with pytest.raises(RuntimeError, match=counts[kind]):
         await run_alembic(engine, "downgrade", BEFORE)
 
-    assert await _state(engine) == before
+    assert await state(engine) == before
 
 
 # --- an older version of the program ----------------------------------------------------
@@ -341,13 +342,13 @@ async def test_the_program_of_before_cannot_change_what_was_ruled_on(
     await run_alembic(engine, "upgrade", REVISION)
     async with engine.begin() as conn:
         await rule(conn, unit, settle=settle)
-    before = await _state(engine)
+    before = await state(engine)
 
     with pytest.raises(IntegrityError, match="annotation_review_unit was ruled on"):
         async with engine.begin() as conn:
             await review_again(conn, unit)
 
-    assert await _state(engine) == before
+    assert await state(engine) == before
     async with engine.begin() as conn:
         await review_again(conn, free)
     assert len((await _rows(engine))[REVIEW]) == 3

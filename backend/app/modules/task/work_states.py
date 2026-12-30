@@ -14,6 +14,7 @@ __all__ = [
     "ANNOTATION_RECORD_STATUSES",
     "ARBITRATION_CHOICES",
     "CYCLE_CLOSE_REASONS",
+    "EXCEPTION_ACTIONS",
     "HISTORY_ACTIONS",
     "IAA_COMPUTATION_STATUSES",
     "RUN_TYPES",
@@ -21,6 +22,7 @@ __all__ = [
     "SUBMISSION_STATUSES",
     "AnnotationRecordStatus",
     "ArbitrationChoice",
+    "ExceptionAction",
     "HistoryAction",
     "ReviewUnitState",
     "RunType",
@@ -94,3 +96,9 @@ ArbitrationChoice = Literal["annotator", "reviewer", "neither"]
 
 ARBITRATION_CHOICES: tuple[ArbitrationChoice, ...] = ("annotator", "reviewer", "neither")
 """Allowed values of ``annotation_arbitration_vote.choice``."""
+
+ExceptionAction = Literal["annotator", "reviewer", "custom", "exclude"]
+"""How the project leader resolves an item the arbiter took neither side of."""
+
+EXCEPTION_ACTIONS: tuple[ExceptionAction, ...] = ("annotator", "reviewer", "custom", "exclude")
+"""Allowed values of ``annotation_exception_resolution.action``."""

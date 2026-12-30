@@ -70,6 +70,7 @@ from app.modules.task.models import (
     TaskTrialIaaResult,
     TaskTrialRound,
 )
+from app.modules.task.models.exceptions import AnnotationExceptionResolution
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 from tests.conftest import alembic_config, migrate_to_head
@@ -91,6 +92,7 @@ TASK_MODELS = (
     TaskExport,
     TaskItemSearchText,
     TaskTrialIaaResult,
+    AnnotationExceptionResolution,
     AnnotationFinalAnswer,
     AnnotationArbitrationVote,
     AnnotationReviewRevision,
