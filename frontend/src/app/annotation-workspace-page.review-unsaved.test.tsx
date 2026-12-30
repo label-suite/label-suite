@@ -407,7 +407,7 @@ describe("還沒送出的裁定", () => {
   });
   afterEach(() => changeInterfaceLanguage("zh-TW"));
 
-  it("[04-02-S476] 沒送出的選擇換單位還在: nothing is asked, and the platform got nothing", async () => {
+  it("沒送出的選擇換單位還在: nothing is asked, and the platform got nothing", async () => {
     await openDispute();
     await choose(0, "b");
     await choose(1, "reject");
@@ -429,7 +429,7 @@ describe("還沒送出的裁定", () => {
     expect(written()).not.toMatch(/CANARY-(鍵|裁定理由)/);
   });
 
-  it.each(LANGUAGES)("[04-02-S477] 關閉頁籤先問沒送出的裁定與處置 (%s)", async (language) => {
+  it.each(LANGUAGES)("關閉頁籤先問沒送出的裁定與處置 (%s)", async (language) => {
     const words = WORDS[language];
     await changeInterfaceLanguage(language);
     await openDispute();

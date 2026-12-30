@@ -101,6 +101,14 @@ export function isOpenException(key: string): boolean {
 /** Whether he has begun to decide. */
 const isHeld = ({ action, reason }: KeptException) => action !== null || reason.trim() !== "";
 
+/** One exception in the question before a tab is closed. */
+export interface UnsavedException extends Pick<
+  ExceptionItemContentData,
+  "exceptionId" | "sampleId" | "annotator" | "position"
+> {
+  outputType: string;
+}
+
 /** An exception nobody has begun on, or what he had of it with what it is now. */
 function begun(start: ExceptionStart, before: KeptException | null): KeptException {
   const { connectableEntities, customAnswer } = start.content;
@@ -257,6 +265,25 @@ export function discardTabExceptions(tabId: string): void {
 /** Forgets every exception whose workspace tab is not in `liveTabIds`; all of them when it is empty. */
 export function pruneUnsavedExceptions(liveTabIds: readonly string[]): void {
   forget((key) => !liveTabIds.some((tabId) => isOfTab(key, tabId)));
+}
+
+/** Whether a tab, or without `tabId` any of them, holds something he has not confirmed. */
+export function hasUnsavedExceptions(tabId?: string): boolean {
+  return [...kept].some(
+    ([key, each]) => (tabId === undefined || isOfTab(key, tabId)) && isHeld(each),
+  );
+}
+
+/** The exceptions of a tab that would lose something, in the order of the left column. */
+export function unsavedExceptions(tabId: string): UnsavedException[] {
+  return [...kept]
+    .filter(([key, each]) => isOfTab(key, tabId) && isHeld(each))
+    .map(([, { content }]) => {
+      const { exceptionId, sampleId, annotator, position, items, openItem } = content;
+      const outputType = items[openItem]?.outputType ?? "";
+      return { exceptionId, sampleId, annotator, position, outputType };
+    })
+    .sort((a, b) => a.position - b.position);
 }
 
 /** Calls `listener` on every change; returns the unsubscribe. */

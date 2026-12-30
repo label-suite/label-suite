@@ -58,7 +58,14 @@ export {
   useExceptions,
   type ExceptionWorkspaceModel,
 } from "./annotation-workspace/exception/use-exceptions";
-export { pruneUnsavedExceptions } from "./annotation-workspace/exception/unsaved-exceptions";
+export {
+  discardTabExceptions,
+  hasUnsavedExceptions,
+  pruneUnsavedExceptions,
+  subscribeUnsavedExceptions,
+  unsavedExceptions,
+} from "./annotation-workspace/exception/unsaved-exceptions";
+export { useExceptionName } from "./annotation-workspace/exception/use-exception-name";
 export { useUnitName } from "./annotation-workspace/review/unit-name";
 export { DECISION_WORDS } from "./annotation-workspace/review/review-decisions";
 export { workspaceNotify } from "./annotation-workspace/workspace-notice";
