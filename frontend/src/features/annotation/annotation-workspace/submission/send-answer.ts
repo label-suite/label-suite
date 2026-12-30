@@ -21,7 +21,7 @@ import {
   type WorkspaceScope,
 } from "../annotation-workspace-cache";
 import { readItem } from "../workspace-reads";
-import { roundOf } from "../workspace-rules";
+import { momentNow, roundOf } from "../workspace-rules";
 import type { ReviewLock } from "./answer-lock";
 import type { AnswerError, AnswerErrorCode } from "./check-sent-answer";
 import type { Carried } from "./round-rules";
@@ -199,7 +199,7 @@ async function put(
   const { datasetItemId } = before.data;
   const body = { revision: kept.revision, startedAt, leadTimeMs, outputs: [...content] };
   const params = { runType: scope.runType };
-  const pressedAt = Date.now();
+  const sentAt = momentNow();
   const settle = async (
     status: StoredStatus,
     { revision, savedAt }: { revision: string; savedAt: string },
@@ -213,7 +213,7 @@ async function put(
     const answer = { ...before.data.answer, status, revision, savedAt, outputs: [...content] };
     const item = { data: { ...before.data, answer }, meta, receivedAt: performance.now() };
     const isFirstSubmission = status === "submitted" && before.data.answer.status !== "submitted";
-    await showWritten(client, scope, { item, isFirstSubmission, pressedAt });
+    await showWritten(client, scope, { item, isFirstSubmission, sentAt });
   };
   try {
     if (action === "draft") {

@@ -105,6 +105,12 @@ function useOpening(
   const { answerKey: key, reading, confirmed, position, onLost, onLocked } = options;
   const lock = reviewLockOf(reading.data.answer.lock);
   const lockBefore = useRef(lock);
+  /** The reading that was taken last while nothing was written. */
+  const taken = useRef<ItemReading | null>(null);
+  const isWriting = useSyncExternalStore(
+    subscribeUnsavedAnswers,
+    () => writeUnderWay(key) !== null,
+  );
 
   const take = (isConfirmed: boolean) => {
     const { status, revision } = reading.data.answer;
@@ -119,14 +125,16 @@ function useOpening(
   }, [key]);
 
   useEffect(() => {
-    if (!confirmed) return;
+    // The end of a write has news only when a reading came meanwhile and was put aside.
+    if (!confirmed || (!isWriting && taken.current === reading)) return;
+    if (!isWriting) taken.current = reading;
     const isNews = lock !== null && lockBefore.current === null;
-    lockBefore.current = lock;
+    if (!isWriting) lockBefore.current = lock;
     const loss = take(true);
     if (loss !== null) onLost(loss, lock);
-    else if (isNews && writeUnderWay(key) === null) onLocked(lock);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for a reading
-  }, [key, confirmed, reading, settings]);
+    else if (isNews && !isWriting) onLocked(lock);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for a reading, and again when a write that kept it from being taken is over
+  }, [key, confirmed, reading, settings, isWriting]);
 
   useEffect(() => {
     placeAnswer(key, position);

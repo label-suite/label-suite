@@ -12,6 +12,7 @@ function answer(serial: number, asked: string, opened: string, position = 1): Fr
   return {
     serial,
     asked,
+    askedAt: serial,
     frame: {
       taskName: "CANARY-任務",
       outputTypes: [],

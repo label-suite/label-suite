@@ -6,10 +6,15 @@
  * back. The rules (`round-rules`), the store of what is not saved and the chain of
  * the next items are the real ones; the platform and the page around them are the
  * smallest that can stand for them. The tests of the real page prove the wiring.
+ *
+ * One order is left out: a write whose answer was lost and that is stored only after
+ * the platform was asked for it and did not have it. To know of it, the store would
+ * have to keep every write that was ever lost, and the model with it.
  */
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { OutputAnswer } from "../answering/use-item-answer";
+import { momentNow, withSubmitted, type FrameAnswer } from "../workspace-rules";
 import { takeOff, type Flight } from "./late-next";
 import { isStored, planOf, takeReading, wayOn, type Carried, type Loss } from "./round-rules";
 import type { WriteResult } from "./send-answer";
@@ -40,10 +45,17 @@ interface Slot {
   status: StoredStatus;
   version: number;
   text: string;
+  /** A review was sent, so nothing of it can be changed. */
+  isLocked: boolean;
 }
 /** An item as it was read or written into what is read. */
 interface Reading extends Slot {
   round: number;
+}
+/** A frame, with what the count in it is made of. */
+interface Frame {
+  answered: FrameAnswer;
+  counted: ReadonlySet<Item>;
 }
 /** A write from its press to its answer. */
 interface Request {
@@ -60,6 +72,9 @@ interface Request {
   /** What the platform made of it; null until it got there. */
   result: WriteResult | null;
   isKept: boolean;
+  isFirst: boolean;
+  /** When it was sent. */
+  sentAt: number;
 }
 
 /**
@@ -75,6 +90,10 @@ const EVENTS = [
   "answer last",
   "answer, no frame",
   "lose first",
+  "a lost one is stored",
+  "frame asked",
+  "frame arrives",
+  "review",
   "publish",
   "other browser",
   "item arrives",
@@ -110,6 +129,8 @@ class Run {
   /** What a reading that is under way will say. */
   private arriving = new Map<Item, Reading>();
   private confirmed = false;
+  /** It was read while a write of it was on its way. */
+  private isPutAside = false;
   private requests: Request[] = [];
   private closed = new Set<string>();
   /** What he typed and that is neither stored nor said to be gone, by its key. */
@@ -119,13 +140,31 @@ class Run {
   private known = new Set<string>();
   /** What was stored and whose answer said so. */
   private acknowledged = new Set<string>();
-  private told: string[] = [];
+  /** What was told, and of which item. */
+  private told: { item: Item; word: string }[] = [];
   private count = 0;
+  /** Lost before the platform had them; they can still get there. */
+  private strays: Request[] = [];
+  private frame: Frame;
+  private frameArriving: Frame | null = null;
 
   constructor() {
     pruneUnsavedAnswers([]);
     this.ask("A");
     this.arrive();
+    this.frame = this.readFrame();
+  }
+
+  /** The frame as the platform gives it now. */
+  private readFrame(): Frame {
+    const counted = new Set(ITEMS.filter((item) => this.slot(item).status === "submitted"));
+    const data = {
+      ...{ taskName: "", outputTypes: [], itemNames: [], itemCount: ITEMS.length },
+      ...{ submittedCount: counted.size, guidelineText: "", guidelineId: null, guidelineFiles: [] },
+      ...{ guidelineConfirmationRequired: false, currentItem: null },
+      ...{ cycleNo: this.round, roundNo: 1 },
+    };
+    return { answered: { serial: 0, asked: "", askedAt: momentNow(), frame: data }, counted };
   }
 
   private slot(item: Item, round = this.round): Slot {
@@ -134,12 +173,13 @@ class Run {
         status: "pending",
         version: 0,
         text: `${String(round)}:`,
+        isLocked: false,
       }
     );
   }
   private put(item: Item, round: number, status: StoredStatus, text: string): void {
-    const { version } = this.slot(item, round);
-    this.slots.set(keyOf(item, round), { status, version: version + 1, text });
+    const { version, isLocked } = this.slot(item, round);
+    this.slots.set(keyOf(item, round), { status, version: version + 1, text, isLocked });
     this.stored.add(`${keyOf(item, round)} ${text}`);
   }
   private ask(item: Item): void {
@@ -151,11 +191,12 @@ class Run {
     const reading = this.cache.get(this.at);
     if (reading === undefined) return;
     if (isConfirmed) this.confirmed = true;
+    this.isPutAside = this.requests.some(({ item }) => item === this.at);
     const key = keyOf(this.at, reading.round);
     const loss = takeReading({
       key,
       isConfirmed,
-      isGivenUp: false,
+      isGivenUp: reading.isLocked,
       start: {
         ...{
           status: reading.status,
@@ -165,12 +206,14 @@ class Run {
         ...{ position: 1, clock: CLOCK },
       },
     });
-    if (isConfirmed)
+    if (isConfirmed) {
       for (let round = 1; round < reading.round; round += 1) this.over.add(keyOf(this.at, round));
+      if (reading.isLocked) this.over.add(key);
+    }
     if (loss !== null) this.tellLoss(loss);
   }
   private tellLoss(loss: Loss): void {
-    this.told.push(loss);
+    this.told.push({ item: this.at, word: loss });
     if (loss === "notKnown") return;
     for (const [key, text] of this.mine) {
       const place = `${key} ${text}`;
@@ -199,7 +242,7 @@ class Run {
     const key = keyOf(this.at, reading.round);
     const text = textOf(key);
     const kept = getAnswer(key);
-    if (text === null || kept === null || this.closed.has(key)) return false;
+    if (text === null || kept === null || this.closed.has(key) || reading.isLocked) return false;
     if (action === "draft" && reading.status === "submitted") return false;
     if (!beginWrite(key, action)) return false;
     const earlier = kept.sent;
@@ -208,6 +251,10 @@ class Run {
       ...{ item: this.at, round: reading.round, action, text, sent, earlier },
       ...{ revision: Number(kept.revision.split(".")[1]), opening: this.opening },
       ...{ flight: takeOff(String(reading.round)), result: null, isKept: false },
+      ...{
+        isFirst: action === "submission" && reading.status !== "submitted",
+        sentAt: momentNow(),
+      },
     });
     return true;
   }
@@ -234,6 +281,8 @@ class Run {
     } else answerRefused(key, earlier);
     request.earlier = null;
     request.sent = rememberSent(key, contentOf(text));
+    request.sentAt = momentNow();
+    if (isHis && slot.status === "submitted") request.isFirst = false;
     request.revision = Number(getAnswer(key)?.revision.split(".")[1]);
     return true;
   }
@@ -245,12 +294,25 @@ class Run {
     if (this.look(request)) request.result = this.judge(request, isRefused);
     return true;
   }
+  /** One nobody waits for gets there, as long as the platform was not asked for it yet. */
+  private reachLate(): boolean {
+    const request = this.strays.find(
+      ({ item, round, sent }) => sent !== null && getAnswer(keyOf(item, round))?.sent === sent,
+    );
+    if (request === undefined) return false;
+    this.strays = this.strays.filter((other) => other !== request);
+    this.judge(request, false);
+    return true;
+  }
   private judge(request: Request, isRefused: boolean): WriteResult {
     const { item, round, action, text, revision } = request;
     const isOver = round !== this.round;
     if (isRefused) return { kind: isOver ? "closed" : "tooLarge" };
     if (isOver) return { kind: "taken" };
-    if (revision !== this.slot(item).version) return { kind: "conflict" };
+    const slot = this.slot(item);
+    if (slot.isLocked) return { kind: "locked", lock: "in_review" };
+    if (slot.status === "submitted" && action === "draft") return { kind: "alreadySubmitted" };
+    if (revision !== slot.version) return { kind: "conflict" };
     this.put(item, round, action === "draft" ? "saved" : "submitted", text);
     request.isKept = true;
     if (action === "draft") return { kind: "saved" };
@@ -281,9 +343,23 @@ class Run {
     this.acknowledged.add(`${key} ${text}`);
     if (carried === "same") {
       const status = result.kind === "saved" ? "saved" : "submitted";
-      this.cache.set(item, { round, status, version, text });
+      this.cache.set(item, { round, status, version, text, isLocked: false });
+      if (request.isFirst) this.raise(request);
       if (this.at === item) this.draw(this.confirmed);
     } else if (carried === "unknown" && this.cache.has(item)) this.ask(item);
+  }
+
+  /** Counts a first submission at once, and looks at what came of it. */
+  private raise({ item, round, sentAt }: Request): void {
+    const { answered, counted } = this.frame;
+    this.frame = {
+      answered: withSubmitted(answered, `${String(round)}/1`, sentAt),
+      counted: new Set([...counted, item]),
+    };
+    if (answered.frame.cycleNo !== round) return;
+    const { submittedCount } = this.frame.answered.frame;
+    const isOlder = answered.askedAt < sentAt;
+    if (isOlder) this.hold(submittedCount === counted.size + 1, "he is not counted");
   }
 
   /** An answer comes, or none: what the applying does with it, by the rules (`apply-result`). */
@@ -292,7 +368,16 @@ class Run {
       ? { kind: "unsure", traceId: null }
       : (request?.result ?? null);
     if (request === undefined || result === null) return false;
+    if (isLost && request.result === null) this.strays.push(request);
     this.apply(request, result, hasFrame);
+    // What was read while the write kept it from being taken is taken now.
+    const isFree = !this.requests.some(({ item }) => item === this.at);
+    if (isFree && this.isPutAside && this.confirmed) this.draw(true);
+    // The frame is read again after every success; what was on its way before is given up.
+    if (isStored(result)) {
+      this.frameArriving = null;
+      if (hasFrame) this.frame = this.readFrame();
+    }
     request.flight.end();
     return true;
   }
@@ -315,6 +400,7 @@ class Run {
     if (result.kind === "closed") this.closed.add(key);
     this.tellResult(request, result, plan.words);
     if (isTaken && isHere) this.startOver();
+    if (carried === "same") this.showSubmitted(request, result);
     if (result.kind === "submitted")
       this.lead(request, result.next, { isHere, hasStayed, hasFrame });
   }
@@ -331,6 +417,21 @@ class Run {
       this.go(wayOn(flight.nextNow(item, next), String(round), shown), request, hasStayed);
     this.known.add(keyOf(item, round));
   }
+  /** A refusal that says that the item is submitted, or in review: that is shown, and read again. */
+  private showSubmitted({ item, round }: Request, { kind }: WriteResult): void {
+    if (kind !== "locked" && kind !== "alreadySubmitted") return;
+    const isLocked = kind === "locked";
+    const key = keyOf(item, round);
+    if (isLocked) {
+      this.over.add(key);
+      discardAnswer(key);
+    }
+    const reading = this.cache.get(item);
+    if (reading === undefined) return;
+    this.cache.set(item, { ...reading, status: "submitted", isLocked });
+    if (this.at === item) this.draw(this.confirmed);
+    this.ask(item);
+  }
   private startOver(): void {
     this.cache.delete(this.at);
     this.confirmed = false;
@@ -340,7 +441,7 @@ class Run {
   private tellResult(request: Request, result: WriteResult, words: "own" | Loss): void {
     const { item, round, text, isKept } = request;
     const key = keyOf(item, round);
-    this.told.push(words === "own" ? result.kind : words);
+    this.told.push({ item, word: words === "own" ? result.kind : words });
     if (words === "notKnown") return;
     if (words === "own" && result.kind === "unsure") {
       // 「你填的內容還在」
@@ -387,6 +488,23 @@ class Run {
       "answer last": () => answered.length > 1 && this.answer(answered.at(-1), true),
       "answer, no frame": () => this.answer(answered[0], false),
       "lose first": () => this.answer(this.requests[0], true, true),
+      "a lost one is stored": () => this.reachLate(),
+      "frame asked": () => {
+        this.frameArriving = this.readFrame();
+        return true;
+      },
+      "frame arrives": () => {
+        if (this.frameArriving === null) return false;
+        this.frame = this.frameArriving;
+        this.frameArriving = null;
+        return true;
+      },
+      review: () => {
+        const slot = this.slot(this.at);
+        if (slot.status !== "submitted" || slot.isLocked) return false;
+        this.slots.set(keyOf(this.at, this.round), { ...slot, isLocked: true });
+        return true;
+      },
       publish: () => {
         if (this.round === 3) return false;
         this.round += 1;
@@ -420,12 +538,16 @@ class Run {
     const reading = this.cache.get(this.at);
     if (reading === undefined) return false;
     const key = keyOf(this.at, reading.round);
-    if (getAnswer(key) === null || this.closed.has(key)) return false;
+    if (getAnswer(key) === null || this.closed.has(key) || reading.isLocked) return false;
     this.count += 1;
     const text = `${String(reading.round)}:${String(this.count)}`;
     changeAnswer(key, { outputs: NO_CONTROLS, content: contentOf(text), position: 1 });
     this.mine.set(key, text);
     return true;
+  }
+
+  private roundOfKey(key: string): number {
+    return Number(key.slice(key.lastIndexOf("\u0000") + 1));
   }
 
   private hold(isTrue: boolean, what: string): void {
@@ -437,15 +559,20 @@ class Run {
       if (textOf(key) === text) continue;
       const isInPlace = this.stored.has(`${key} ${text}`);
       this.hold(isInPlace || this.over.has(key), "his input went without a reason");
+      const isTold = this.told.some(({ item }) => key === keyOf(item, this.roundOfKey(key)));
       this.hold(
-        isInPlace || this.told.length > 0 || event === "type",
-        "his input went without a word",
+        isInPlace || isTold || event === "type",
+        "his input went without a word of its item",
       );
       this.mine.delete(key);
     }
     // Nothing of a round is in what is read of another.
     for (const { round, text } of this.cache.values())
       this.hold(text.startsWith(`${String(round)}:`), "an answer stands in another round");
+    // The count is never more than what is submitted in the round it is of.
+    const { cycleNo, submittedCount } = this.frame.answered.frame;
+    const isSubmitted = (item: Item) => this.slot(item, cycleNo ?? 0).status === "submitted";
+    this.hold(submittedCount <= ITEMS.filter(isSubmitted).length, "more is counted than there is");
     // A lock is there for as long as its own request.
     for (const item of ITEMS)
       for (let round = 1; round <= this.round; round += 1) {
@@ -454,10 +581,13 @@ class Run {
         this.hold((writeUnderWay(key) !== null) === isOnItsWay, "a lock without its request");
         this.hold(!this.closed.has(key) || round < this.round, "a running round is closed");
       }
-    // What he sees can be answered.
+    // What he sees can be answered, and what is locked is what is stored.
     const reading = this.cache.get(this.at);
-    if (reading !== undefined && this.confirmed && !this.arriving.has(this.at))
-      this.hold(getAnswer(keyOf(this.at, reading.round)) !== null, "the controls take nothing");
+    if (reading === undefined || !this.confirmed || this.arriving.has(this.at)) return;
+    const key = keyOf(this.at, reading.round);
+    this.hold(getAnswer(key) !== null, "the controls take nothing");
+    const isShown = !isUnsaved(key) || writeUnderWay(key) !== null;
+    this.hold(!reading.isLocked || isShown, "a locked item shows what is not stored");
   }
 
   /** Ends what is under way, for the next run. */
@@ -518,7 +648,22 @@ describe("whatever the order", () => {
     [
       "with a submission stored whose answer is late, seen in the new round",
       ["type", "submit", "reach", "publish", "away and back", "item arrives"],
-      5,
+      4,
+    ],
+    [
+      "with a submission that was lost before the platform had it",
+      ["type", "submit", "lose first"],
+      4,
+    ],
+    [
+      "back at an item that is submitted, which a review can lock",
+      ["type", "submit", "reach", "answer first", "other item", "item arrives"],
+      4,
+    ],
+    [
+      "at an item of the new round beside a frame of the old one",
+      ["publish", "away and back", "item arrives", "submit"],
+      4,
     ],
     [
       "with two submissions on their way",

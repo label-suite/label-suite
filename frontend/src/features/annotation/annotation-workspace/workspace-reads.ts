@@ -25,7 +25,7 @@ import {
   type ItemReading,
   type WorkspaceScope,
 } from "./annotation-workspace-cache";
-import { PAGE_SIZE, type FrameAnswer } from "./workspace-rules";
+import { PAGE_SIZE, momentNow, type FrameAnswer } from "./workspace-rules";
 
 /** The only role these reads take; the hook asks for nothing in another one. */
 const ROLE = "annotator";
@@ -102,6 +102,7 @@ export function useFrameRead({ scope, language, enabled }: ReadOptions, sampleNo
     queryKey,
     queryFn: async ({ signal }) => {
       const asked = sampleNow();
+      const askedAt = momentNow();
       const { data } = await guardedRead(client, signal, (guarded) =>
         getAnnotationWorkspace(
           scope.taskId,
@@ -112,7 +113,7 @@ export function useFrameRead({ scope, language, enabled }: ReadOptions, sampleNo
         ),
       );
       answers += 1;
-      return { serial: answers, asked, frame: data };
+      return { serial: answers, asked, askedAt, frame: data };
     },
     enabled,
     ...READ_ON_MOUNT,

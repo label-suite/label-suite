@@ -18,6 +18,7 @@ import {
   type Stored,
   type WorkspaceBackend,
 } from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
+import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { formatLocalMonthDayTime } from "@/lib/date";
 
@@ -1126,6 +1127,33 @@ describe("退回草稿再發布之後，上一回合的結果才到", () => {
   });
 });
 
+describe("審核在回應之前送出，而回應沒有來", () => {
+  it.each([
+    ["what he sent is what is stored", false],
+    ["he has changed it since", true],
+  ])("he is at the locked item, and nothing there is unsaved: %s", async (_name, changesAgain) => {
+    await openChanged();
+    backend.losesAnswers = true;
+    const release = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await waitFor(() => {
+      expect(backend.submitted.has(1)).toBe(true);
+    });
+    if (changesAgain) await userEvent.click(choice("positive"));
+    backend.locks.set(1, "in_review");
+    await away(() => undefined);
+    act(release);
+    await settled();
+
+    expect(chosen()).toEqual([]);
+    expect(card()).toHaveTextContent("negative");
+    expect(status()).not.toBe(CHANGED);
+    expect(getWorkspaceTabsSnapshot().state.tabs.map(({ unsaved }) => unsaved)).toEqual(
+      getWorkspaceTabsSnapshot().state.tabs.map(() => false),
+    );
+  });
+});
+
 describe("框架較早的回應在寫入之後才到", () => {
   const progress = () => screen.getByTestId("ws-progress-text").textContent;
   /** Holds the next answer to a read of the frame that was asked before anything was submitted. */
@@ -1148,6 +1176,23 @@ describe("框架較早的回應在寫入之後才到", () => {
     await settled();
     expect(progress()).toBe("1 / 5 已送出");
     act(releaseFrame);
+    await settled();
+
+    expect(progress()).toBe("1 / 5 已送出");
+  });
+
+  it("it came after he pressed but was asked for before, and no later one can be read: he is counted", async () => {
+    await openChanged();
+    const releaseFrame = holdOldFrame();
+    await away(() => undefined);
+    const releaseWrite = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    act(releaseFrame);
+    await settled();
+    expect(progress()).toBe("0 / 5 已送出");
+    backend.trouble.set("frame", "broken");
+    act(releaseWrite);
+    await noticed("標記已送出", "success");
     await settled();
 
     expect(progress()).toBe("1 / 5 已送出");
