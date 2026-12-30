@@ -631,6 +631,119 @@ describe("送出的結果回來時已經離開工作區", () => {
   });
 });
 
+describe("回應之前到別的頁籤又回來", () => {
+  const taken = () => refusal("NOT_FOUND", 404);
+  /** Submits the first item, which the platform answers with `answered`, and comes back before the answer. */
+  async function submitAndReturn(
+    answered: (() => Response) | null,
+    meanwhile: () => void = () => undefined,
+  ) {
+    await openChanged();
+    if (answered !== null) backend.answerWrite = answered;
+    const release = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await away(meanwhile);
+    return release;
+  }
+  /** He can answer the item, and it is stored. */
+  async function expectUsable(): Promise<void> {
+    await userEvent.click(choice("negative"));
+    expect(chosen()).toEqual(["negative"]);
+    backend.answerWrite = null;
+    await userEvent.click(saveButton());
+    await noticed("已儲存", "success");
+    expect(backend.stored.get(1)?.outputs).toEqual(answer("negative"));
+  }
+
+  it("the item was given out anew, to him: he is told, and can answer it", async () => {
+    const release = await submitAndReturn(taken, startRound);
+    act(release);
+
+    await noticed(NOT_STORED["zh-TW"], "warning");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    expect(chosen()).toEqual(["positive"]);
+    expect(status()).toBe("尚未儲存");
+    await expectUsable();
+  });
+
+  it("the same, given out anew only after he came back", async () => {
+    const release = await submitAndReturn(taken);
+    startRound();
+    act(release);
+
+    await noticed(NOT_STORED["zh-TW"], "warning");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    await expectUsable();
+  });
+
+  it.each([
+    ["while he was away", true],
+    ["after he came back", false],
+  ])("the item went to somebody else %s: he is at one of his own", async (_name, isAway) => {
+    const release = await submitAndReturn(taken, () => {
+      if (isAway) takeAway(1);
+    });
+    if (!isAway) takeAway(1);
+    act(release);
+
+    await waitFor(() => {
+      expect(notice()).toHaveTextContent(NOT_STORED["zh-TW"]);
+    });
+    await screen.findByText("CANARY-題目 2");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(2));
+    expect(screen.getAllByRole("link", { name: /^\d/ })).toHaveLength(4);
+  });
+
+  it("the round has ended: it stands on the page that is there now", async () => {
+    const release = await submitAndReturn(() => refusal("ANNOTATION_ROUND_CLOSED", 409));
+    act(release);
+
+    await waitFor(() => {
+      expect(note()).toBe(N3);
+    });
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    for (const each of [saveButton(), submitButton()])
+      expect(each).toHaveAttribute("aria-disabled", "true");
+    // What he filled in is there to be read.
+    expect(status()).toBe(CHANGED);
+  });
+
+  it.each([
+    ["there is a next one", [] as number[]],
+    ["it was the last", [2, 3, 4, 5]],
+  ])("it is submitted, and %s: he is led on as if he had stayed", async (_name, submitted) => {
+    for (const n of submitted) backend.submitted.add(n);
+    const release = await submitAndReturn(null);
+    act(release);
+
+    await noticed("標記已送出", "success");
+    if (submitted.length === 0) await screen.findByText("CANARY-題目 2");
+    else
+      await waitFor(() => {
+        expect(currentUrl()).toContain("/annotation/annotation-list");
+      });
+  });
+
+  it("the round has ended, and he is at the dashboard: he is taken nowhere", async () => {
+    await openChanged();
+    backend.answerWrite = () => refusal("ANNOTATION_ROUND_CLOSED", 409);
+    const release = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+    act(release);
+
+    await noticed(`樣本 1：${N3}`, "warning");
+    await settled();
+    expect(currentUrl()).toBe(DASHBOARD_PATH);
+  });
+});
+
 describe("平台關掉標記員的寫入", () => {
   it.each([
     ["denied", "無法開啟標記工作區"],

@@ -1,11 +1,12 @@
 /**
  * Saving and submitting, for the items of one workspace (annotation-submission
  * ui-design §寫入的結果). A write belongs to its item, not to the page: the
- * annotator may go on to another one, or to another tab, before its answer
- * comes (apply-result).
+ * annotator may go on to another one, or to another tab and back, before its
+ * answer comes (apply-result).
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { TFunction } from "i18next";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { WorkspaceScope } from "../annotation-workspace-cache";
@@ -55,6 +56,21 @@ export interface AnswerWrites {
   notify: NotifyWorkspace;
 }
 
+/** What a result needs of the page that shows its workspace. */
+interface ShownWorkspace extends Pick<AnswerWrites, "keyOf"> {
+  ports: WritePorts;
+  /** Remembers that the round of an item is over. */
+  close: (key: string) => void;
+  t: TFunction<"annotationWorkspace">;
+}
+
+/**
+ * The page that shows each tab's task and stage now. A result goes to it and not
+ * to the page that asked: he may have left the tab and come back before the
+ * answer, and only the page that is there can read the item again or lead him on.
+ */
+const shown = new Map<string, RefObject<ShownWorkspace>>();
+
 /** The two writes of the workspace. */
 export function useAnswerWrites(
   scope: WorkspaceScope,
@@ -69,20 +85,25 @@ export function useAnswerWrites(
     (itemId: string) => answerKey({ tabId, taskId, runType, itemId }),
     [tabId, taskId, runType],
   );
-  const latest = useRef({ keyOf, ports, t });
-  latest.current = { keyOf, ports, t };
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
+  const close = useCallback((key: string) => {
+    setClosed((now) => new Set(now).add(key));
   }, []);
+  const latest = useRef<ShownWorkspace>({ keyOf, ports, close, t });
+  latest.current = { keyOf, ports, close, t };
+  const workspace = keyOf("");
+  useEffect(() => {
+    shown.set(workspace, latest);
+    return () => {
+      if (shown.get(workspace) === latest) shown.delete(workspace);
+    };
+  }, [workspace]);
 
   const write = useCallback(
     async ({ position, ...press }: WritePress) => {
       const { reading } = press;
       const key = keyOf(reading.data.datasetItemId);
+      /** The page that shows the workspace now; the one that asked may be gone. */
+      const now = () => shown.get(workspace)?.current ?? null;
       if (!beginWrite(key, press.action)) return null;
       try {
         const result = await sendAnswer(client, { ...press, scope, key });
@@ -93,14 +114,14 @@ export function useAnswerWrites(
           reading,
           position,
           notify,
-          page: () => (mounted.current ? latest.current.ports : null),
+          page: () => now()?.ports ?? null,
           isHere: () => {
-            const { keyOf: now, ports: page } = latest.current;
-            return mounted.current && now(page.sampleNow()) === key;
+            const page = now();
+            return page !== null && page.keyOf(page.ports.sampleNow()) === key;
           },
-          t: () => latest.current.t,
+          t: () => (now() ?? latest.current).t,
           close: () => {
-            setClosed((now) => new Set(now).add(key));
+            now()?.close(key);
           },
         });
         return result.kind === "invalid" ? result.errors : null;
@@ -108,7 +129,7 @@ export function useAnswerWrites(
         endWrite(key);
       }
     },
-    [client, scope, keyOf, notify],
+    [client, scope, keyOf, workspace, notify],
   );
 
   return useMemo(
