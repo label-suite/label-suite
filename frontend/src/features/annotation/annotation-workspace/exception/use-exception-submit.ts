@@ -7,12 +7,13 @@
  */
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { NEVER_GIVEN_UP } from "../../guarded-read";
 import { failureOf } from "../../read-failure";
 import type { WorkspaceScope } from "../annotation-workspace-cache";
+import { shownPages } from "../shown-page";
 import type { WorkspacePage } from "../submission/use-answer-writes";
 import { useLeadTime } from "../submission/use-lead-time";
 import type { WorkspaceNotice } from "../workspace-notice";
@@ -214,7 +215,7 @@ const MOVES_ON: readonly ResolutionResult["kind"][] = ["stands", "changed", "gon
  * to the page that asked: he may have left the tab and opened it again before
  * the answer came, and nothing else would take him on from what is settled.
  */
-const shown = new Map<string, RefObject<ExceptionSubmitOptions>>();
+const { useShown, shownNow } = shownPages<ExceptionSubmitOptions>();
 
 /**
  * Confirms the decision on the exception on the page.
@@ -234,12 +235,7 @@ export function useExceptionSubmit(
   const latest = useRef(options);
   latest.current = options;
   const workspace = workspaceOf(key);
-  useEffect(() => {
-    shown.set(workspace, latest);
-    return () => {
-      if (shown.get(workspace) === latest) shown.delete(workspace);
-    };
-  }, [workspace]);
+  useShown(workspace, latest);
 
   return useCallback(
     (onBlocked) => {
@@ -272,7 +268,7 @@ export function useExceptionSubmit(
         // Nothing of him is to be told or shown any more.
         if (result.kind === "ended") return;
         // The page that asked may be gone, and the tab may have been opened again since.
-        const now = shown.get(workspace)?.current ?? null;
+        const now = shownNow(workspace);
         const told = { ...(now ?? latest.current), ...words() };
         if (now?.key === key) reportHere(result, sent, told, onBlocked);
         else reportElsewhere(result, sent, told, now !== null);

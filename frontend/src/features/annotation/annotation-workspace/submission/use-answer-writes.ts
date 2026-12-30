@@ -6,10 +6,11 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { WorkspaceScope } from "../annotation-workspace-cache";
+import { shownPages } from "../shown-page";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { lockLostNotice, type ReviewLock } from "./answer-lock";
 import { applyResult, type WritePorts } from "./apply-result";
@@ -64,12 +65,7 @@ interface ShownWorkspace extends Pick<AnswerWrites, "keyOf"> {
   t: TFunction<"annotationWorkspace">;
 }
 
-/**
- * The page that shows each tab's task and stage now. A result goes to it and not
- * to the page that asked: he may have left the tab and come back before the
- * answer, and only the page that is there can read the item again or lead him on.
- */
-const shown = new Map<string, RefObject<ShownWorkspace>>();
+const { useShown, shownNow } = shownPages<ShownWorkspace>();
 
 /** The two writes of the workspace. */
 export function useAnswerWrites(
@@ -91,19 +87,14 @@ export function useAnswerWrites(
   const latest = useRef<ShownWorkspace>({ keyOf, ports, close, t });
   latest.current = { keyOf, ports, close, t };
   const workspace = keyOf("");
-  useEffect(() => {
-    shown.set(workspace, latest);
-    return () => {
-      if (shown.get(workspace) === latest) shown.delete(workspace);
-    };
-  }, [workspace]);
+  useShown(workspace, latest);
 
   const write = useCallback(
     async ({ position, ...press }: WritePress) => {
       const { reading } = press;
       const key = keyOf(reading.data.datasetItemId);
       /** The page that shows the workspace now; the one that asked may be gone. */
-      const now = () => shown.get(workspace)?.current ?? null;
+      const now = () => shownNow(workspace);
       if (!beginWrite(key, press.action)) return null;
       try {
         const result = await sendAnswer(client, { ...press, scope, key });
