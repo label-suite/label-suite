@@ -125,4 +125,4 @@ ui §元件樹。`EX/` 不匯入 `RV/` 的狀態；要共用的字與列已經�
 
 ## Open Questions
 
-`clarification.md` 的 Q1 到 Q6 等裁定；這一份照建議寫。
+沒有。`clarification.md` 的 Q1 到 Q16 已裁定，維護者可覆核；V1 到 V13 等他看圖。
