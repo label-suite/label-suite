@@ -12,7 +12,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from sqlalchemy import ColumnElement, CursorResult, Subquery, func, select, update
+from sqlalchemy import ColumnElement, CursorResult, Select, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.closing import LockedRun
@@ -72,11 +72,12 @@ class Batch:
     digest: str = field(repr=False)
 
 
-def resolved_votes(run_ids: Collection[uuid.UUID]) -> Subquery:
-    """Return the votes of some runs that were resolved, each once, for a statement that counts."""
+def resolved_votes(run_ids: Collection[uuid.UUID]) -> Select[uuid.UUID, uuid.UUID]:
+    """Select the resolved votes of some runs with their units, for a statement that counts."""
     resolution = AnnotationExceptionResolution
-    found = select(resolution.vote_id).where(resolution.run_id.in_(run_ids)).distinct()
-    return found.subquery("resolved")
+    return select(resolution.vote_id, resolution.assignment_id).where(
+        resolution.run_id.in_(run_ids)
+    )
 
 
 def is_unresolved(

@@ -33,6 +33,7 @@ from tests.support.query_plans import (
     asked_around_commit,
     asked_of,
     run_walked_per_row,
+    scanned_per_row,
     visits_of,
 )
 from tests.support.review_cases import load_review
@@ -148,14 +149,20 @@ async def _use(engine: AsyncEngine, each: _Run) -> _Cost:
 
 
 async def _walked(engine: AsyncEngine, cost: _Cost) -> list[str]:
-    """Return the statements for which SQLite goes through the run again for each row."""
+    """Return the statements for which SQLite goes through the run, or anything else from end to
+    end, again for each row."""
     if engine.dialect.name != "sqlite":
         return []
     every = [
         each for some in (cost.alike, cost.counting) for asked in some.values() for each in asked
     ]
     async with engine.connect() as conn:
-        return [each[0] for each in every if await conn.run_sync(run_walked_per_row, each)]
+        return [
+            each[0]
+            for each in every
+            if await conn.run_sync(run_walked_per_row, each)
+            or await conn.run_sync(scanned_per_row, each, TABLES)
+        ]
 
 
 PAGES = ("first page", "last page")

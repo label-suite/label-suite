@@ -86,11 +86,13 @@ without the unit it does not match (#1350). Who may see any of it is shown by
 ``test_arbitration_isolation.py``; the reason of a ruling is only compared with one sent again."""
 LEFT_TO_LEADER = re.compile(
     r"^SELECT count\(CASE WHEN \(:e\.id IS NULL\) THEN open\.assignment_id END\) AS \w+"
-    r" FROM \(SELECT CASE WHEN \(resolved\.vote_id IS NULL\) THEN votes\.assignment_id END"
-    r" AS assignment_id FROM \(SELECT :t\.id AS id, :t\.assignment_id AS assignment_id FROM :t"
-    r" WHERE :t\.run_id IN \(:v(?:, :v)*\) AND :t\.choice = 'neither'\) AS votes"
-    r" FULL OUTER JOIN \(SELECT DISTINCT :r\.vote_id AS vote_id FROM :r"
-    r" WHERE :r\.run_id IN \(:v(?:, :v)*\)\) AS resolved ON resolved\.vote_id = votes\.id"
+    r" FROM \(SELECT every\.assignment_id AS assignment_id FROM"
+    r" \(SELECT :t\.id AS vote_id, :t\.assignment_id AS assignment_id, 0 AS is_resolved FROM :t"
+    r" WHERE :t\.run_id IN \(:v(?:, :v)*\) AND :t\.choice = 'neither' UNION ALL"
+    r" SELECT :r\.vote_id AS vote_id, :r\.assignment_id AS assignment_id, 1 FROM :r"
+    r" WHERE :r\.run_id IN \(:v(?:, :v)*\)\) AS every"
+    r" GROUP BY every\.vote_id, every\.assignment_id"
+    r" HAVING max\(every\.is_resolved\) = 0"
     r"\) AS open FULL OUTER JOIN :e ON :e\.assignment_id = open\.assignment_id$".replace(
         ":t", "annotation_arbitration_vote"
     )
