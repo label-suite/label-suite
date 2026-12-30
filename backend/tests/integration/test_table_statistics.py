@@ -1,5 +1,6 @@
 """The state of the statistics that tests about plans start from, and what they leave (#1350)."""
 
+import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
@@ -7,7 +8,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.conftest import TEST_DATABASE_URL
-from tests.support.table_statistics import counted_by_hand
+from tests.support import table_statistics
+from tests.support.table_statistics import TablesHeldError, counted_by_hand
 
 pytestmark = [
     pytest.mark.integration,
@@ -68,3 +70,64 @@ async def test_a_table_is_as_if_just_made_before_and_after(engine: AsyncEngine) 
             raise RuntimeError("inside")
 
     assert await _known(engine) == (-1, 0, 2, True)
+
+
+HOLDS = f"UPDATE {PROBE} SET id = id"  # noqa: S608 - a constant of this file
+
+
+@pytest.fixture
+def _soon(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(table_statistics, "LOCK_SECONDS", 1)
+
+
+@pytest.mark.usefixtures("_soon")
+async def test_a_session_that_is_still_open_does_not_hide_why_the_test_failed(
+    engine: AsyncEngine,
+) -> None:
+    """Cleaning waits for the session and the session for the end of the test: it gives up, the
+    error is the one of the test, and PostgreSQL counts by itself again."""
+    async with asyncio.timeout(20), engine.connect() as held:
+        with pytest.raises(ZeroDivisionError) as failed:
+            async with counted_by_hand(engine):
+                await held.execute(text(HOLDS))
+                raise ZeroDivisionError("the reason")
+        [note] = failed.value.__notes__
+        await held.rollback()
+
+    assert str(failed.value) == "the reason"
+    assert "roll it back before counted_by_hand ends" in note
+    assert HOLDS in note
+    assert (await _known(engine))[3] is True
+
+
+@pytest.mark.usefixtures("_soon")
+@pytest.mark.parametrize("before", [True, False], ids=["before it", "in it"])
+async def test_a_session_that_was_forgotten_is_named(engine: AsyncEngine, before: bool) -> None:
+    """Nothing else failed, so this does, with the statement of whoever holds the table."""
+    async with asyncio.timeout(20), engine.connect() as held:
+        if before:
+            await held.execute(text(HOLDS))
+        with pytest.raises(TablesHeldError, match="close it or roll it back") as failed:
+            async with counted_by_hand(engine):
+                assert not before
+                await held.execute(text(HOLDS))
+        await held.rollback()
+
+    assert HOLDS in str(failed.value)
+    assert (await _known(engine))[3] is True
+
+
+@pytest.mark.usefixtures("_soon")
+async def test_the_other_tables_are_counted_again_when_one_cannot_be(engine: AsyncEngine) -> None:
+    """Not even that may wait for ever: it goes on with the next table."""
+    others = text(
+        "SELECT count(*) FROM pg_class WHERE 'autovacuum_enabled=false' = ANY(reloptions)"
+    )
+    async with asyncio.timeout(20), engine.connect() as held:
+        with pytest.raises(ZeroDivisionError):
+            async with counted_by_hand(engine):
+                await held.execute(text(f"LOCK TABLE {PROBE} IN ACCESS EXCLUSIVE MODE"))
+                raise ZeroDivisionError
+        async with engine.connect() as conn:
+            assert (await conn.execute(others)).scalar_one() == 1
+        await held.rollback()

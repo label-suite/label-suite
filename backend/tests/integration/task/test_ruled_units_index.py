@@ -40,7 +40,11 @@ async def test_what_he_ruled_on_is_found_without_the_rest_of_the_run(
     account_db: AsyncSession, work_engine: AsyncEngine
 ) -> None:
     async with counted_by_hand(work_engine):
-        await _is_found(account_db, work_engine)
+        try:
+            await _is_found(account_db, work_engine)
+        finally:
+            # The fixture closes the session only after the tables were cleaned, which waits for it.
+            await account_db.rollback()
 
 
 async def _is_found(account_db: AsyncSession, engine: AsyncEngine) -> None:
