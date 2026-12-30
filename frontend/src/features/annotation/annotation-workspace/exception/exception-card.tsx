@@ -19,7 +19,9 @@ import { DisputeSides } from "./dispute-sides";
 import { ExceptionChoices } from "./exception-choices";
 import { outcomeOf } from "./exception-outcome";
 import { ExceptionSummary } from "./exception-summary";
+import { misfitOf } from "./misfit-of";
 import { chooseAction, writeReason, writtenOf, type KeptException } from "./unsaved-exceptions";
+import { useIsSendingException } from "./use-exception";
 
 /** Props of {@link ExceptionCard}. */
 export interface ExceptionCardProps {
@@ -33,6 +35,10 @@ export interface ExceptionCardProps {
   runType: AnnotationRunType;
   /** 「確認處置」 was pressed. */
   onConfirm: () => void;
+  /** 「重新載入」 was pressed, after somebody was first. */
+  onReload: () => void;
+  /** It is being read again. */
+  isReloading: boolean;
   /** The item's name, which gets the focus when he comes to it. */
   titleRef?: Ref<HTMLHeadingElement>;
   /** One of the four decisions was pressed, and nothing has been drawn anew yet. */
@@ -69,12 +75,65 @@ function ItemTitle({ id, exception, output, disputed, titleRef }: OpenItemProps 
   );
 }
 
+/** 「確認處置」, and after a change 「重新載入」 beside it with why. */
+function Confirming({
+  exceptionKey: key,
+  exception,
+  onConfirm,
+  onReload,
+  isReloading,
+}: OpenItemProps) {
+  const { t } = useTranslation("annotationWorkspace");
+  const isSending = useIsSendingException(key);
+  const id = useId();
+  const { action, isChanged } = exception;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-(--space-sm)">
+      <Button
+        type="button"
+        size="xs"
+        variant="neutral-outline"
+        data-testid="ws-exception-pool-confirm"
+        loading={isSending}
+        aria-disabled={action === null || isChanged}
+        aria-describedby={isChanged ? id : undefined}
+        onClick={onConfirm}
+      >
+        {t("exception.confirm")}
+      </Button>
+      {isChanged ? (
+        <>
+          <Button
+            type="button"
+            size="xs"
+            variant="neutral-outline"
+            data-testid="ws-exception-pool-reload"
+            loading={isReloading}
+            onClick={onReload}
+          >
+            {t("exception.reload")}
+          </Button>
+          <span
+            id={id}
+            role="alert"
+            className="min-w-0 text-(length:--text-label) [overflow-wrap:anywhere] text-muted-foreground"
+          >
+            {t("exception.changed")}
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 /** The item with what he decides by, the four decisions, his reason and what they lead to. */
 function OpenItem(props: OpenItemProps) {
   const { exceptionKey: key, exception, outputTypes, output, disputed, runType } = props;
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
-  const { content, item, action, reason } = exception;
+  const { t: common } = useTranslation("common");
+  const isSending = useIsSendingException(key);
+  const { content, item, action, reason, misfit } = exception;
   const { isOffered, refusedBecause } = content.customAnswer;
   const written = writtenOf(exception);
   // Not one yet, nothing is said of what it would leave.
@@ -92,12 +151,24 @@ function OpenItem(props: OpenItemProps) {
         nameId={`${id}-name`}
         action={action}
         hasCustom={isOffered}
+        problemId={misfit === null ? undefined : `${id}-misfit`}
+        readOnly={isSending}
         onChoose={(chosen) => {
           props.onChoosing?.();
           chooseAction(key, chosen);
         }}
         ref={props.choicesRef}
       />
+      {misfit === null ? null : (
+        <p
+          id={`${id}-misfit`}
+          role="alert"
+          data-testid="ws-ruling-conflict"
+          className="mt-1.5 text-(length:--text-label) leading-(--leading-body-zh) text-error"
+        >
+          {misfitOf(exception, misfit, common)}
+        </p>
+      )}
       {refusedBecause === "excluded" ? (
         <p
           data-testid="ws-exception-pool-custom-blocked"
@@ -124,20 +195,12 @@ function OpenItem(props: OpenItemProps) {
             writeReason(key, written);
           }}
           audienceId={audienceId}
+          readOnly={isSending}
         />
         {audienceId === undefined ? null : <ReasonAudienceNote id={audienceId} />}
       </div>
       <ExceptionSummary {...{ action, outcome, content, output, outputTypes, item }} />
-      <Button
-        type="button"
-        size="xs"
-        variant="neutral-outline"
-        data-testid="ws-exception-pool-confirm"
-        aria-disabled={action === null}
-        onClick={props.onConfirm}
-      >
-        {t("exception.confirm")}
-      </Button>
+      <Confirming {...props} />
     </div>
   );
 }

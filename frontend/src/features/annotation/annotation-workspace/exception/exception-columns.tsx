@@ -25,6 +25,7 @@ import type { NotifyWorkspace } from "../workspace-notice";
 import { ExceptionArea } from "./exception-area";
 import { ExceptionColumn } from "./exception-column";
 import type { OpenExceptionWorkspace } from "./exception-model";
+import type { ExceptionWorkspaceModel } from "./use-exceptions";
 
 /** Props of {@link ExceptionColumns}. */
 export interface ExceptionColumnsProps {
@@ -34,6 +35,8 @@ export interface ExceptionColumnsProps {
   notify: NotifyWorkspace;
   /** The buttons the keys press. */
   buttons: Readonly<Record<SampleShortcut, RefObject<HTMLButtonElement | null>>>;
+  /** 「確認處置」 was pressed. */
+  onConfirm: ExceptionWorkspaceModel["confirm"];
   /** The item's name, which may get the focus. */
   titleRef: RefObject<HTMLHeadingElement | null>;
   /** Tells that 「重試」 of a part was pressed. */
@@ -119,7 +122,9 @@ export function ExceptionColumns(props: ExceptionColumnsProps) {
             />
             <ExceptionArea
               {...{ outputTypes, itemNames, runType, titleRef }}
-              onConfirm={() => undefined}
+              onConfirm={props.onConfirm}
+              onReload={() => open?.reload()}
+              isReloading={open?.isReloading ?? false}
               exception={retrying(shown.exception, () => {
                 onRetry("question");
               })}

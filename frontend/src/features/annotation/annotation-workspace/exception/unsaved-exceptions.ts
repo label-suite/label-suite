@@ -8,10 +8,12 @@
  */
 import type { AnswerMarkData, ExceptionItemContentData } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
+import type { Misfit } from "@/lib/final-answer";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { OutputAnswer } from "../answering/use-item-answer";
 import { leadClock, type LeadClock, type ReadAt } from "../submission/use-lead-time";
+import type { CustomError } from "./custom-check";
 import type { ExceptionAction } from "./exception-outcome";
 import { blankAnswer, writtenAnswer, type Written } from "./written-answer";
 
@@ -44,7 +46,16 @@ export interface KeptException extends ExceptionStart {
    * that is not there any more is still an end he may have drawn. Null for anything else.
    */
   offered: readonly AnswerMarkData[] | null;
+  /** Why the side he takes did not fit when he last confirmed; null while nothing is said. */
+  misfit: Misfit["code"] | null;
+  /** What was wrong with the answer he writes when he last confirmed. */
+  faults: readonly CustomError[];
+  /** Somebody was first: he has to read it again before he can confirm. */
+  isChanged: boolean;
 }
+
+/** Nothing is said about what he holds. */
+const UNTOLD = { misfit: null, faults: [], isChanged: false } as const;
 
 /** Whose exception it is: the four together. */
 export interface ExceptionPlace {
@@ -59,6 +70,8 @@ const SEPARATOR = "\u0000";
 let kept: ReadonlyMap<string, KeptException> = new Map();
 /** The open exception of each tab, task and stage. */
 const opened = new Map<string, string>();
+/** The exceptions whose decision is on its way, of every page: one may have been mounted anew. */
+const sending = new Set<string>();
 const listeners = new Set<() => void>();
 
 function emit(next: ReadonlyMap<string, KeptException>): void {
@@ -93,19 +106,21 @@ function begun(start: ExceptionStart, before: KeptException | null): KeptExcepti
   const { connectableEntities, customAnswer } = start.content;
   if (before === null || !isHeld(before)) {
     const nothing = { action: null, reason: "", custom: null, offered: connectableEntities };
-    return { ...start, clock: leadClock(start.readAt), ...nothing };
+    return { ...start, clock: leadClock(start.readAt), ...nothing, ...UNTOLD };
   }
   const { clock, reason } = before;
   // The controls of other settings do not fit what he filled in.
   const custom = before.settings === start.settings ? before.custom : null;
   // An answer of his own is not offered any more once an item of its output type is left out.
   const isOffered = custom !== null && customAnswer.isOffered;
-  const action = before.action === "custom" && !isOffered ? null : before.action;
+  // After a change he decides again, with what he wrote still there.
+  const isKept = !before.isChanged && (before.action !== "custom" || isOffered);
+  const action = isKept ? before.action : null;
   const offered =
     connectableEntities === null
       ? before.offered
       : [...(before.offered ?? []), ...connectableEntities];
-  return { ...start, clock, reason, action, custom, offered };
+  return { ...start, clock, reason, action, custom, offered, ...UNTOLD };
 }
 
 /** The output type of the item he settles. */
@@ -141,19 +156,32 @@ export function openException(key: string, start: ExceptionStart): void {
   emit(new Map(others).set(key, next));
 }
 
-/** Changes what he holds of an exception. */
+/**
+ * Puts what an exception is now under what he holds of it, on the page or not.
+ * Nothing happens when nothing is kept of it any more.
+ */
+export function updateException(key: string, by: Pick<ExceptionStart, "content" | "readAt">): void {
+  const exception = getException(key);
+  if (exception !== null) emit(new Map(kept).set(key, begun({ ...exception, ...by }, exception)));
+}
+
+/** Changes what he holds of an exception; while it is on its way, nothing does. */
 function change(key: string, by: (exception: KeptException) => Partial<KeptException>): void {
   const exception = getException(key);
-  if (exception !== null) emit(new Map(kept).set(key, { ...exception, ...by(exception) }));
+  if (exception !== null && !sending.has(key))
+    emit(new Map(kept).set(key, { ...exception, ...by(exception) }));
 }
 
 /** He chose one of the four; nothing is sent. */
 export function chooseAction(key: string, action: ExceptionAction): void {
   change(key, (exception) => {
-    if (action !== "custom" || exception.custom !== null) return { action };
+    // What was said about the decision before is not true any more; that somebody was first is.
+    const { isChanged } = exception;
+    if (action !== "custom" || exception.custom !== null) return { ...UNTOLD, isChanged, action };
     const output = outputOf(exception);
     // It begins empty, whatever either side has.
-    return { action, custom: output === undefined ? null : blankAnswer(output, exception.item) };
+    const custom = output === undefined ? null : blankAnswer(output, exception.item);
+    return { ...UNTOLD, isChanged, action, custom };
   });
 }
 
@@ -162,7 +190,41 @@ export function changeCustom(
   key: string,
   by: (outputs: readonly OutputAnswer[]) => readonly OutputAnswer[],
 ): void {
-  change(key, ({ custom }) => (custom === null ? {} : { custom: by([custom])[0] ?? custom }));
+  change(key, ({ custom }) =>
+    custom === null ? {} : { custom: by([custom])[0] ?? custom, faults: [] },
+  );
+}
+
+/** What was found when he confirmed: it stands with what it is about until that changes. */
+export function tellOf(
+  key: string,
+  found: Partial<Pick<KeptException, "misfit" | "faults" | "isChanged">>,
+): void {
+  change(key, () => found);
+}
+
+/**
+ * The decision goes out now: until {@link endException} nothing of it can be
+ * changed, and it is not sent a second time.
+ *
+ * @returns The snapshot to send; null when there is none, or one is on its way.
+ */
+export function beginException(key: string): KeptException | null {
+  const exception = getException(key);
+  if (exception === null || exception.action === null || sending.has(key)) return null;
+  sending.add(key);
+  emit(kept);
+  return exception;
+}
+
+/** What became of it is known; what is left can be changed and sent again. */
+export function endException(key: string): void {
+  if (sending.delete(key)) emit(kept);
+}
+
+/** Whether the decision on an exception is on its way. */
+export function isSendingException(key: string): boolean {
+  return sending.has(key);
 }
 
 /** He wrote why. */

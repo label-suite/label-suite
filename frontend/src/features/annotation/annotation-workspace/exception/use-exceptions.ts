@@ -12,6 +12,7 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import type { ExceptionAddress } from "@/lib/annotation-address";
 
+import { failureOf } from "../../read-failure";
 import { scopeOf, type WorkspaceScope } from "../annotation-workspace-cache";
 import { answeringKey } from "../answering/answering-key";
 import { reviewerGuidelines } from "../review/review-guidelines";
@@ -21,6 +22,7 @@ import type { PartFailed, QueueEdge } from "../workspace-model";
 import { lastPageOf, pagesOf, type PageRange } from "../workspace-rules";
 import type { ExceptionScreen } from "./exception-model";
 import {
+  refusalOf,
   useExceptionFrameRead,
   useExceptionPageReads,
   useExceptionRead,
@@ -36,6 +38,7 @@ import {
   subscribeUnsavedExceptions,
 } from "./unsaved-exceptions";
 import { useExceptionAddress } from "./use-exception-address";
+import { useExceptionSubmit } from "./use-exception-submit";
 import { useExceptionEvents } from "./use-exception-events";
 import {
   useExceptionStage,
@@ -49,6 +52,8 @@ export interface ExceptionWorkspaceModel {
   task: ExceptionAddress | null;
   /** What the page draws. */
   screen: ExceptionScreen;
+  /** Confirms the decision on the open one, or tells what keeps it and calls the caller. */
+  confirm: (onBlocked: () => void) => void;
 }
 
 /** Stands in for a scope when the address names nothing to read. */
@@ -169,6 +174,23 @@ function useSnapshot(
   return { key, settings, isOpen };
 }
 
+/** Reads the open exception again when he asks; when it cannot be read he is told, and it stays. */
+function useReload(item: ExceptionReads["item"], { notify }: WorkspacePage) {
+  const { t } = useTranslation("annotationWorkspace");
+  const [isReloading, setIsReloading] = useState(false);
+  const reload = () => {
+    setIsReloading(true);
+    void item.refetch().then((read) => {
+      setIsReloading(false);
+      const { isError, error } = read as Pick<ExceptionReads["item"], "isError" | "error">;
+      const isBroken =
+        isError && failureOf(error) === "failed" && refusalOf({ ...item, isError, error }) === null;
+      if (isBroken) notify({ variant: "error", message: t("question.loadError") });
+    });
+  };
+  return { reload, isReloading };
+}
+
 /** The three reads for the address, with the rows of the left column. */
 function useReads(scope: WorkspaceScope, stage: ExceptionStage, exceptionId: string | null) {
   const { i18n } = useTranslation("annotationWorkspace");
@@ -207,6 +229,11 @@ export function useExceptions(page: WorkspacePage = NO_PAGE): ExceptionWorkspace
     ...{ scope, language, ...page, ...snapshot, stage, change, reads, closed, exceptionId },
     ...{ isListed: row !== undefined, standing, reach, go },
   });
+  const { reload, isReloading } = useReload(reads.item, page);
+  const confirm = useExceptionSubmit({
+    ...{ scope, key, isOpen, page },
+    ports: { go, close, reread: () => void reads.item.refetch() },
+  });
   const recheck = useRecheck(scope, language, reads.frame.refetch);
   const deny = () => {
     close({ kind: "denied" });
@@ -229,10 +256,10 @@ export function useExceptions(page: WorkspacePage = NO_PAGE): ExceptionWorkspace
           step: (by: -1 | 1) => {
             step(rows, by);
           },
-          pick: go,
+          ...{ pick: go, reload, isReloading },
         };
   const screen = foldScreen({
     ...{ isNamed: task !== null, closed, frame: reads.frame, retry: retries.frame, shown },
   });
-  return { task, screen };
+  return { task, screen, confirm };
 }

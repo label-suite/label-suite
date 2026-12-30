@@ -26,7 +26,6 @@ import { failureOf } from "../../read-failure";
 import {
   frameKey,
   otherLanguageKey,
-  queueKey,
   queuePageKey,
   unitKey,
   type WorkspaceScope,
@@ -179,13 +178,4 @@ export function useExceptionRead(
     enabled: enabled && exceptionId !== null,
     ...READ_ON_MOUNT,
   });
-}
-
-/** A key without its language and what comes after it. */
-const everyLanguage = (key: readonly unknown[]) => key.slice(0, 5);
-
-/** Reads the frame and the left column again, where a page shows them. */
-export function rereadExceptions(client: QueryClient, scope: WorkspaceScope): void {
-  for (const queryKey of [everyLanguage(frameKey(scope, "")), everyLanguage(queueKey(scope, ""))])
-    void client.refetchQueries({ queryKey, type: "active" });
 }

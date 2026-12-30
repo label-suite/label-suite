@@ -83,6 +83,9 @@ export interface OpenExceptionWorkspace {
   step: (by: -1 | 1) => void;
   /** Moves to one of the left column. */
   pick: (exceptionId: string) => void;
+  /** Reads the open one again, after somebody was first. */
+  reload: () => void;
+  isReloading: boolean;
 }
 
 /** Why the page goes. */

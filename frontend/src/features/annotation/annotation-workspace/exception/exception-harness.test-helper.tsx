@@ -70,6 +70,8 @@ export async function drawException(
         runType={runType}
         titleRef={{ current: null }}
         {...{ onConfirm }}
+        onReload={() => undefined}
+        isReloading={false}
       />
     </QueryClientProvider>,
   );

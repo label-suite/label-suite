@@ -8,7 +8,9 @@ import type { OutputType } from "../answering/answer-blocks";
 import type { RelationMaterial } from "../answering/control-adapters";
 import { OutputBlock } from "../answering/output-block";
 import { useItemAnswer, type UpdateAnswer } from "../answering/use-item-answer";
+import { faultsOfCustom } from "./custom-faults";
 import { changeCustom, type KeptException } from "./unsaved-exceptions";
+import { useIsSendingException } from "./use-exception";
 import { spansOf } from "./written-answer";
 
 /** Props of {@link CustomAnswer}. */
@@ -77,6 +79,15 @@ export function CustomAnswer(props: CustomAnswerProps) {
   const outputs = useMemo(() => (custom === null ? [] : [custom]), [custom]);
   const answer = useItemAnswer(outputs, update);
   const material = useMaterial(props);
+  const { t } = useTranslation("annotationWorkspace");
+  const faults = useMemo(
+    () =>
+      exception.faults.length === 0
+        ? undefined
+        : faultsOfCustom(exception.faults, exception, t).faults,
+    [exception, t],
+  );
+  const isSending = useIsSendingException(key);
   // The card has its name already.
   const unnamed = useMemo(() => ({ ...output, showsPreviewTitle: false }), [output]);
   const [said, setSaid] = useState("");
@@ -89,7 +100,8 @@ export function CustomAnswer(props: CustomAnswerProps) {
     <div data-testid="ws-exception-pool-custom-answer" className="mt-(--space-md) min-w-0">
       <OutputBlock
         output={unnamed}
-        {...{ item, answer, announce, material }}
+        {...{ item, answer, announce, material, faults }}
+        readOnly={isSending}
         announced
         questionShown={false}
         isNamedOutside

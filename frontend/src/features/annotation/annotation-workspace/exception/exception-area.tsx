@@ -11,6 +11,7 @@ import type { OutputType } from "../answering/answer-blocks";
 import { questionParts } from "../answering/output-controls";
 import { QuestionCard } from "../question-card";
 import { QuestionSkeleton } from "../question-skeleton";
+import { focusFault } from "../submission/use-answer-faults";
 import { WorkspaceLoadError } from "../workspace-load-error";
 import { ExceptionCard } from "./exception-card";
 import type { ExceptionState } from "./exception-model";
@@ -29,10 +30,23 @@ export interface ExceptionAreaProps {
   itemNames: readonly string[];
   /** The stage. */
   runType: AnnotationRunType;
-  /** 「確認處置」 was pressed. */
-  onConfirm: () => void;
+  /** 「確認處置」 was pressed; it is given what to do when something about the decision keeps it. */
+  onConfirm: (onBlocked: () => void) => void;
+  /** 「重新載入」 was pressed, after somebody was first. */
+  onReload: () => void;
+  /** It is being read again. */
+  isReloading: boolean;
   /** The item's name, for the page that places the focus. */
   titleRef: RefObject<HTMLHeadingElement | null>;
+}
+
+/** Takes the focus to what keeps the decision: the answer he writes, or the side he took. */
+function focusProblem(area: HTMLElement | null): void {
+  // What was found is drawn first.
+  requestAnimationFrame(() => {
+    if (area?.querySelector("[data-fault]") != null) focusFault(area, false);
+    else area?.querySelector<HTMLElement>("[role=group] > [aria-pressed=true]")?.focus();
+  });
 }
 
 /** The whole of the question stands on its card. */
@@ -57,7 +71,17 @@ function OpenedException(props: ExceptionAreaProps & { exceptionKey: string }) {
   return (
     <div ref={area} className="flex min-w-0 flex-col gap-(--space-md)">
       <QuestionCard fields={content.item} itemNames={itemNames} {...parts} />
-      <ExceptionCard {...props} exception={exception} choicesRef={choices} onChoosing={hold} />
+      <ExceptionCard
+        {...props}
+        exception={exception}
+        choicesRef={choices}
+        onChoosing={hold}
+        onConfirm={() => {
+          props.onConfirm(() => {
+            focusProblem(area.current);
+          });
+        }}
+      />
     </div>
   );
 }

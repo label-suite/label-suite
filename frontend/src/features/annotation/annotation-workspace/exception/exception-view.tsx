@@ -16,6 +16,7 @@ import type { NotifyWorkspace } from "../workspace-notice";
 import { WorkspaceRefusal } from "../workspace-refusal";
 import { ExceptionColumns } from "./exception-columns";
 import type { ExceptionScreen } from "./exception-model";
+import { useException } from "./use-exception";
 import { useExceptionWords } from "./use-exception-words";
 import type { ExceptionWorkspaceModel } from "./use-exceptions";
 
@@ -52,6 +53,19 @@ function useNameFocus(screen: ExceptionScreen, title: RefObject<HTMLElement | nu
   }, [shown, title]);
 }
 
+/** Takes the focus to the name once it was read again: 「重新載入」 is gone with what it was for. */
+function useReloadFocus(screen: ExceptionScreen, title: RefObject<HTMLElement | null>): void {
+  const key =
+    screen.kind === "open" && screen.exception.kind === "ready" ? screen.exception.key : "";
+  const isChanged = useException(key)?.isChanged ?? false;
+  const before = useRef({ key, isChanged });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { key, isChanged };
+    if (was.key === key && was.isChanged && !isChanged) title.current?.focus();
+  }, [key, isChanged, title]);
+}
+
 /** The buttons the keys press: nothing here is saved or sent with a key, only kept from the browser. */
 function useButtons(): Readonly<Record<SampleShortcut, RefObject<HTMLButtonElement | null>>> {
   const previous = useRef<HTMLButtonElement>(null);
@@ -80,6 +94,7 @@ export function ExceptionView({ model, notify }: ExceptionViewProps) {
   const words = useArrival(attention, place);
   const ask = useWorkspaceFocus(attention, { root, title, question: name });
   useNameFocus(screen, name);
+  useReloadFocus(screen, name);
   const wasOpen = useWasOpen(screen.kind);
   useStickyTops(root, bar);
   useScrollRoom(bar, "top");
@@ -105,6 +120,7 @@ export function ExceptionView({ model, notify }: ExceptionViewProps) {
           open={screen.kind === "open" ? screen : null}
           titleRef={name}
           onRetry={ask}
+          onConfirm={model.confirm}
           {...{ buttons, notify }}
         />
       ) : (

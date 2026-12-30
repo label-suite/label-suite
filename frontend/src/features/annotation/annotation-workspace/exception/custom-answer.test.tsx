@@ -153,12 +153,9 @@ function withEntities(disputes: FixtureDispute[]): ExceptionBackend {
 
 /** Selects words in the text of the control. */
 function mark(text: string): void {
-  const paragraph = custom().querySelector<HTMLElement>("[data-testid=preview-segment] p, p");
-  const place = [...custom().querySelectorAll<HTMLElement>("p, div")].find(
-    (each) => each.textContent === TEXT && each.children.length !== 1,
-  );
+  const place = custom().querySelector<HTMLElement>("[data-testid=preview-segment] p, p");
   const at = TEXT.indexOf(text);
-  dragSelect(place ?? paragraph ?? custom(), at, at + text.length);
+  dragSelect(place ?? custom(), at, at + text.length);
 }
 /** Draws a relation between two marks. */
 async function relate(e1: string, rel: string, e2: string, add = "新增"): Promise<void> {
