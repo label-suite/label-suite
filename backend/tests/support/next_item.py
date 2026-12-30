@@ -5,30 +5,32 @@ excluding leave them. The content is made up and holds no ground-truth answer (H
 """
 
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import chain
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.annotator_work_rules import ShareKey
 from app.modules.task.models import (
     AnnotationRecord,
+    Task,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
+    TaskRunCycle,
     TaskRunItem,
 )
 from app.modules.task.repository.slot_states import join_slot_state, slot_state
 from app.modules.task.work_states import AnnotationRecordStatus
 from tests.factories.tasks import add_membership
-from tests.support.annotation_volume import add_large_task
+from tests.support.annotation_volume import LargeTask, add_large_task
 from tests.support.annotation_work import made_up
 from tests.support.large_records import WHEN, write_rows
-from tests.support.trial_rounds import add_trial_round
+from tests.support.trial_rounds import RoundRow, add_trial_round
 
-__all__ = ["Made", "Share", "add_share", "as_before", "one_by_one"]
+__all__ = ["Made", "Share", "add_share", "add_shares_of_a_task", "as_before", "one_by_one"]
 
 type Whose = Literal["mine", "other"] | None
 
@@ -74,23 +76,16 @@ class Share:
     made: Sequence[Made]
 
 
-async def add_share(
-    db: AsyncSession, user_id: uuid.UUID, other_id: uuid.UUID, items: int, made: Iterable[Made]
+async def _write_run(
+    db: AsyncSession,
+    task: LargeTask,
+    run: RoundRow,
+    members: Mapping[str, uuid.UUID],
+    items: Sequence[uuid.UUID],
+    slots: Sequence[Made],
 ) -> Share:
-    """Write and commit a published dry run of its own with these slots.
-
-    Args:
-        db: The session; committed.
-        user_id: The account of the measured annotator.
-        other_id: The account of the other one.
-        items: How many items the run has.
-        made: The slots; those of one item are numbered in this order.
-    """
-    slots = tuple(made)
-    task = await add_large_task(db, user_id, items=items, text="made up", searchable=False)
-    other = (await add_membership(db, task_id=task.task_id, user_id=other_id)).id
-    run = await add_trial_round(db, task.task_id, holders=())
-    members = {"mine": task.member_id, "other": other}
+    """Write the list of a run with its slots and what was done in them."""
+    leader = (await db.get_one(Task, task.task_id)).created_by_user_id
     await write_rows(
         db,
         TaskRunItem,
@@ -101,7 +96,7 @@ async def add_share(
                 "task_run_cycle_id": run.cycle_id,
                 "list_position": place,
             }
-            for place, item in enumerate(task.items, start=1)
+            for place, item in enumerate(items, start=1)
         ),
     )
     ids = [uuid.uuid4() for _ in slots]
@@ -114,7 +109,7 @@ async def add_share(
                 "id": slot_id,
                 "task_id": task.task_id,
                 "task_run_id": run.run_id,
-                "dataset_item_id": task.items[each.place - 1],
+                "dataset_item_id": items[each.place - 1],
                 "slot_no": numbers[each.place],
                 "assignee_membership_id": None if each.whose is None else members[each.whose],
                 "created_at": WHEN,
@@ -158,7 +153,7 @@ async def add_share(
             {
                 "id": uuid.uuid4(),
                 "assignment_id": slot_id,
-                "excluded_by_user_id": user_id,
+                "excluded_by_user_id": leader,
                 "excluded_at": WHEN,
                 "reason": "made up",
             }
@@ -167,7 +162,67 @@ async def add_share(
         ),
     )
     await db.commit()
-    return Share(ShareKey(task.member_id, run.run_id), task.task_id, task.items, slots)
+    return Share(ShareKey(task.member_id, run.run_id), task.task_id, items, slots)
+
+
+async def add_share(
+    db: AsyncSession, user_id: uuid.UUID, other_id: uuid.UUID, items: int, made: Iterable[Made]
+) -> Share:
+    """Write and commit a task with a published dry run that has these slots.
+
+    Args:
+        db: The session; committed.
+        user_id: The account of the measured annotator.
+        other_id: The account of the other one.
+        items: How many items the run has.
+        made: The slots; those of one item are numbered in this order.
+    """
+    task = await add_large_task(db, user_id, items=items, text="made up", searchable=False)
+    other = (await add_membership(db, task_id=task.task_id, user_id=other_id)).id
+    run = await add_trial_round(db, task.task_id, holders=())
+    members = {"mine": task.member_id, "other": other}
+    return await _write_run(db, task, run, members, task.items, tuple(made))
+
+
+async def add_shares_of_a_task(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    other_id: uuid.UUID,
+    items: int,
+    made: Sequence[Iterable[Made]],
+) -> list[Share]:
+    """Write and commit three runs of one task, which the same two annotators share.
+
+    The first one has all items and is of a cycle that was sent back to draft. The next cycle draws
+    them again from the same dataset, in another order: the second half for a round that has ended
+    since and the first half for the round after it.
+
+    Args:
+        db: The session; committed.
+        user_id: The account of the measured annotator.
+        other_id: The account of the other one.
+        items: How many items the dataset has; an even number.
+        made: The slots of the three runs in this order; the first has ``items`` places and each of
+            the others half of them.
+    """
+    task = await add_large_task(db, user_id, items=items, text="made up", searchable=False)
+    other = (await add_membership(db, task_id=task.task_id, user_id=other_id)).id
+    members = {"mine": task.member_id, "other": other}
+    half, shares = items // 2, []
+    lists = (task.items, task.items[half:][::-1], task.items[:half][::-1])
+    for number, (listed, slots) in enumerate(zip(lists, made, strict=True)):
+        run = await add_trial_round(db, task.task_id, ended=number < 2, holders=())
+        shares.append(await _write_run(db, task, run, members, listed, tuple(slots)))
+        if number == 0:
+            row = await db.get_one(Task, task.task_id, populate_existing=True)
+            row.current_run_cycle_id = None
+            await db.execute(
+                update(TaskRunCycle)
+                .where(TaskRunCycle.id == run.cycle_id)
+                .values(closed_at=WHEN, close_reason="rejected")
+            )
+            await db.commit()
+    return shares
 
 
 def one_by_one(share: Share, after: int) -> uuid.UUID | None:

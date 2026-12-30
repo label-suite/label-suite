@@ -13,7 +13,7 @@ are looked at one by one: how long it takes does not tell what the others did (H
 
 import uuid
 
-from sqlalchemy import ScalarSelect, Select, case, func, select, tuple_
+from sqlalchemy import Integer, ScalarSelect, Select, case, func, literal_column, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import constant
@@ -53,29 +53,37 @@ def _submission() -> ScalarSelect[uuid.UUID]:
 def _nearby(share: ShareKey, here: int) -> Select[uuid.UUID]:
     """Select the first item of the share that is left at one of the ``NEARBY`` places after."""
     slot, listed = TaskAnnotationAssignment, TaskRunItem
+    # Both columns of the key together, in the comparison and in the order: that is what makes
+    # PostgreSQL take the index with the position in it, without statistics as well. How many places
+    # there are is a number in the statement and no bound value: for a plan it keeps, PostgreSQL
+    # would not know that a range or a limit is narrow, and would go through the whole list.
+    place = (listed.task_run_id, listed.list_position)
+    places = (
+        select(*place, listed.dataset_item_id)
+        .where(tuple_(*place) > (share.run_id, here))
+        .order_by(*place)
+        .limit(literal_column(str(NEARBY), Integer))
+        .subquery("places")
+    )
     own = (
         select(slot.id)
         .where(
-            slot.task_run_id == listed.task_run_id,
-            slot.dataset_item_id == listed.dataset_item_id,
+            slot.task_run_id == places.c.task_run_id,
+            slot.dataset_item_id == places.c.dataset_item_id,
             slot.assignee_membership_id == share.membership_id,
             has_no_exclusion(slot.id.expression),
             _submission().is_(None),
         )
         .limit(1)
-        .correlate(listed)
+        .correlate(places)
         .scalar_subquery()
     )
-    # Both columns of the key together, in the comparison and in the order: that is what makes
-    # PostgreSQL take the index with the position in it, without statistics as well.
-    place = tuple_(listed.task_run_id, listed.list_position)
     return (
-        select(listed.dataset_item_id)
-        .where(
-            place > (share.run_id, here), place <= (share.run_id, here + NEARBY), own.is_not(None)
-        )
-        .order_by(listed.task_run_id, listed.list_position)
-        .limit(1)
+        select(places.c.dataset_item_id)
+        # Behind the end of this list comes that of another run.
+        .where(places.c.task_run_id == share.run_id, own.is_not(None))
+        .order_by(places.c.task_run_id, places.c.list_position)
+        .limit(literal_column("1", Integer))
     )
 
 

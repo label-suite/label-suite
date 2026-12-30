@@ -14,7 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.repository.next_item import NEARBY, NextItemRepository
 from tests.factories.accounts import add_user
-from tests.support.next_item import Made, Share, add_share, as_before, one_by_one
+from tests.support.next_item import (
+    Made,
+    Share,
+    add_share,
+    add_shares_of_a_task,
+    as_before,
+    one_by_one,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -104,6 +111,24 @@ async def test_it_is_always_the_one_that_was_found_before(
 
     for after in sorted({each.place for each in share.made if each.whose == "mine"}):
         await _found(account_db, share, after)
+
+
+@pytest.mark.parametrize("seed", range(12))
+async def test_other_runs_of_the_task_do_not_get_in_the_way(
+    account_db: AsyncSession, people: tuple[uuid.UUID, uuid.UUID], seed: int
+) -> None:
+    """The same two people had the same items in a cycle that was sent back, and others in a round
+    that has ended. In each of the three runs the next one is found in that run alone."""
+    draw = random.Random(seed)  # noqa: S311 - the same runs every time
+    half = draw.randint(2, 12)
+    made = [_made(draw, items, rarely=0.6) for items in (2 * half, half, half)]
+
+    shares = await add_shares_of_a_task(account_db, *people, 2 * half, made)
+
+    assert len({share.key.membership_id for share in shares}) == 1
+    for share in shares:
+        for after in sorted({each.place for each in share.made if each.whose == "mine"}):
+            await _found(account_db, share, after)
 
 
 @pytest.mark.parametrize("seed", range(4))

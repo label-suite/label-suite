@@ -32,6 +32,11 @@ MOST = 3 * (OWN + ITEMS)
 """How many rows a statement may look at; once per slot would be two millions."""
 
 
+NEAR = 3 * NEARBY
+"""The same when the next one is close by: the places right after, their slots and records. How long
+the list is may not matter then, whatever plan is taken; the list is longer than this."""
+
+
 def _made(excluded: int = 0) -> list[Made]:
     """Return a run in which only his last item is left; of his first ones some are excluded."""
     return [
@@ -87,7 +92,7 @@ async def test_the_list_is_not_gone_through_for_each_item(
             continue
         for generic in (False, True):
             visits = await visits_of(engine, asked, generic=generic)
-            assert max(visits) <= MOST, (after, generic, visits)
+            assert max(visits) <= (MOST if after == 2 else NEAR), (after, generic, visits)
 
 
 async def test_the_same_is_found_beside_some_exclusions(
