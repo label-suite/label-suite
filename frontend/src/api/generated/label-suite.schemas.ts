@@ -1283,6 +1283,26 @@ export interface CreatedUserDataResponse {
   traceId: string;
 }
 
+export type CustomAnswerOfferDataRefusedBecause = typeof CustomAnswerOfferDataRefusedBecause[keyof typeof CustomAnswerOfferDataRefusedBecause] | null;
+
+
+export const CustomAnswerOfferDataRefusedBecause = {
+  dry_run: 'dry_run',
+  excluded: 'excluded',
+} as const;
+
+/**
+ * Whether he may write an answer of his own.
+ *
+ * Attributes:
+ *     is_offered: Whether he may.
+ *     refused_because: Why not: it is a dry run, or an item of the output type was left out.
+ */
+export interface CustomAnswerOfferData {
+  isOffered: boolean;
+  refusedBecause: CustomAnswerOfferDataRefusedBecause;
+}
+
 /**
  * The caller's own two permission cells that decide the dashboard's action entries.
  *
@@ -1411,6 +1431,377 @@ export interface ErrorResponse {
   /** @nullable */
   data: null;
   errors: ErrorDetail[] | null;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * The whole answer to one output type, written by the project leader.
+ *
+ * Attributes:
+ *     value: The answer; ``null`` when it is "unable to determine".
+ *     bypassed: Whether it is; no reason of its own is asked for.
+ */
+export interface ExceptionCustomAnswerRequest {
+  bypassed: boolean;
+  value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+}
+
+export type ExceptionDisputeDataReviewerDecision = typeof ExceptionDisputeDataReviewerDecision[keyof typeof ExceptionDisputeDataReviewerDecision];
+
+
+export const ExceptionDisputeDataReviewerDecision = {
+  accept: 'accept',
+  modify: 'modify',
+  bypass: 'bypass',
+} as const;
+
+export type SettledOutcome = typeof SettledOutcome[keyof typeof SettledOutcome];
+
+
+export const SettledOutcome = {
+  annotator: 'annotator',
+  reviewer: 'reviewer',
+  custom: 'custom',
+  excluded: 'excluded',
+  pending: 'pending',
+} as const;
+
+/**
+ * One item that was in dispute and what became of it so far.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     is_whole: Whether a value here is the whole answer to the output type.
+ *     annotator: What the annotator has.
+ *     reviewer: What the reviewer has.
+ *     reviewer_decision: What the reviewer decided on the output type.
+ *     reviewer_reason: Why; an empty text without one, ``None`` when he accepted it.
+ *     outcome: What became of it; ``pending`` while it waits for the project leader.
+ */
+export interface ExceptionDisputeData {
+  annotator: DisputeSideData;
+  isWhole: boolean;
+  outcome: SettledOutcome;
+  outputType: string;
+  reviewer: DisputeSideData;
+  reviewerDecision: ExceptionDisputeDataReviewerDecision;
+  reviewerReason: string | null;
+}
+
+/**
+ * Somebody who had a part in the unit; no Email, account or sign-in name.
+ *
+ * Attributes:
+ *     name: The name; ``None`` once the account is deleted.
+ *     short_code: Six characters to tell two of one name apart; ``None`` when nobody shares it.
+ *     deleted_code: The code of a deleted account; exactly one of it and ``name`` is there.
+ */
+export interface ExceptionPersonData {
+  deletedCode: string | null;
+  name: string | null;
+  shortCode: string | null;
+}
+
+/**
+ * What the annotator submitted for one output type.
+ *
+ * Attributes:
+ *     output_type: The ``key`` of an output type of the frame.
+ *     value: The answer; ``None`` when it was bypassed.
+ *     bypassed: Whether it is "unable to determine".
+ *     bypass_reason: Why; an empty text when it was not bypassed.
+ *     answer_mark: What to send with a decision on it; ``None`` when nothing can be decided.
+ */
+export interface ReviewedOutputData {
+  answerMark: string | null;
+  bypassReason: string;
+  bypassed: boolean;
+  outputType: string;
+  value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+}
+
+/**
+ * Who took neither side.
+ *
+ * Attributes:
+ *     role: The part in which he ruled. #1259 adds the project leader.
+ */
+export interface ExceptionRulerData {
+  deletedCode: string | null;
+  name: string | null;
+  role: 'arbiter';
+  shortCode: string | null;
+}
+
+/**
+ * An output type whose answer a project leader wrote himself.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     value: The whole answer; ``None`` when it is "unable to determine".
+ *     bypassed: Whether it is.
+ */
+export interface SettledCustomData {
+  bypassed: boolean;
+  outputType: string;
+  value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+}
+
+/**
+ * One item that is left to resolve, with everything the screen works out from it.
+ *
+ * Attributes:
+ *     exception_id: The item.
+ *     unit_id: The review unit it is of.
+ *     dataset_item_id: The item of the dataset.
+ *     sample_id: What that is called.
+ *     position: The place in the list, from 1.
+ *     item: The question: its inputs and references.
+ *     answer: The submitted annotation, one entry per output type in the settings' order.
+ *     annotator: Who annotated the unit.
+ *     reviewer: Who sent its last review.
+ *     ruler: Who took neither side.
+ *     ruling_reason: Why; an empty text without a reason.
+ *     resolution_revision: How often the unit was resolved; to be sent back.
+ *     open_item: Which one of ``items`` this is, from 0.
+ *     items: Every item of the unit that was in dispute, in the order it was ruled on.
+ *     agreed_relations: What is needed to tell which other relations leave with an entity.
+ *     settled_custom: The output types that have an answer of a project leader's own.
+ *     connectable_entities: What an answer of his own can connect when the item is of relations;
+ *         ``None`` when it is not or he may write none, and empty when there is nothing.
+ *     custom_answer: Whether he may write one.
+ */
+export interface ExceptionItemContentData {
+  agreedRelations: AgreedRelationsData[];
+  annotator: ExceptionPersonData;
+  answer: ReviewedOutputData[];
+  connectableEntities: AnswerMarkData[] | null;
+  customAnswer: CustomAnswerOfferData;
+  datasetItemId: string;
+  exceptionId: string;
+  item: ItemFieldData[];
+  items: ExceptionDisputeData[];
+  /** @minimum 0 */
+  openItem: number;
+  /** @minimum 1 */
+  position: number;
+  /** @minimum 0 */
+  resolutionRevision: number;
+  reviewer: ExceptionPersonData;
+  ruler: ExceptionRulerData;
+  rulingReason: string;
+  sampleId: string;
+  settledCustom: SettledCustomData[];
+  unitId: string;
+}
+
+export interface ExceptionItemContentDataResponse {
+  code: string;
+  data: ExceptionItemContentData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * The annotator whose work a unit is; no Email, account or sign-in name.
+ *
+ * Attributes:
+ *     annotator_id: The annotator's membership of the task, for the address.
+ *     name: The name; ``None`` once the account is deleted.
+ *     code: Six characters: of a deleted account, or to tell two of one name apart who both
+ *         submitted the item. ``None`` when the name is enough.
+ */
+export interface ReviewAnnotatorData {
+  annotatorId: string;
+  code: string | null;
+  name: string | null;
+}
+
+/**
+ * One row of the list of what is left to resolve.
+ *
+ * Attributes:
+ *     exception_id: The item, for the address.
+ *     unit_id: The review unit it is of.
+ *     dataset_item_id: The item of the dataset.
+ *     sample_id: What that is called.
+ *     position: The place in the list, from 1.
+ *     summary: What it is about; ``None`` when there is no text to show.
+ *     item_exception_count: How many rows are of the same item of the dataset.
+ *     annotator: Whose work it is.
+ *     output_type: The output type.
+ *     item: Which item of it, in the shape of an answer and without a word on whose side it is;
+ *         ``None`` when the whole output type is one, and while the row is blocked.
+ *     is_blocked: Whether he has to submit his own annotation of the item first.
+ */
+export interface ExceptionItemData {
+  annotator: ReviewAnnotatorData;
+  datasetItemId: string;
+  exceptionId: string;
+  isBlocked: boolean;
+  item: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+  /** @minimum 1 */
+  itemExceptionCount: number;
+  outputType: string;
+  /** @minimum 1 */
+  position: number;
+  sampleId: string;
+  summary: string | null;
+  unitId: string;
+}
+
+export interface ExceptionItemDataPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: ExceptionItemData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface ExceptionItemDataPageResponse {
+  code: string;
+  data: ExceptionItemDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Where to go on; the same whether the item was resolved now or by the same request before.
+ *
+ * Attributes:
+ *     pending_count: How many items of the stage are left, those he cannot open yet included.
+ *     next_id: The next one he can open: of the same unit first, then in the list's order.
+ *     has_blocked: Whether everything that is left waits for his own annotation.
+ */
+export interface ExceptionResolutionData {
+  hasBlocked: boolean;
+  nextId: string | null;
+  /** @minimum 0 */
+  pendingCount: number;
+}
+
+export interface ExceptionResolutionDataResponse {
+  code: string;
+  data: ExceptionResolutionData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type ExceptionResolutionRequestAction = typeof ExceptionResolutionRequestAction[keyof typeof ExceptionResolutionRequestAction];
+
+
+export const ExceptionResolutionRequestAction = {
+  annotator: 'annotator',
+  reviewer: 'reviewer',
+  custom: 'custom',
+  exclude: 'exclude',
+} as const;
+
+/**
+ * How a project leader resolves one item.
+ *
+ * Attributes:
+ *     resolution_revision: The ``resolution_revision`` the item was read with.
+ *     action: Whose answer is taken, that he wrote one himself, or that it is left out.
+ *     reason: Why; an empty text without one.
+ *     custom_answer: What he wrote, exactly when ``action`` is ``custom``.
+ *     started_at: When the item was opened, by the platform's clock.
+ *     lead_time_ms: How long the page was visible since then; ``null`` when it was not
+ *         measured. A number that cannot be right counts as not measured.
+ */
+export interface ExceptionResolutionRequest {
+  action: ExceptionResolutionRequestAction;
+  customAnswer: ExceptionCustomAnswerRequest | null;
+  leadTimeMs: number | null;
+  /** @maxLength 500 */
+  reason: string;
+  /** @minimum 0 */
+  resolutionRevision: number;
+  startedAt: string;
+}
+
+export type ExceptionWorkspaceDataRunType = typeof ExceptionWorkspaceDataRunType[keyof typeof ExceptionWorkspaceDataRunType];
+
+
+export const ExceptionWorkspaceDataRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ReviewGuidelineGroupDataGroup = typeof ReviewGuidelineGroupDataGroup[keyof typeof ReviewGuidelineGroupDataGroup];
+
+
+export const ReviewGuidelineGroupDataGroup = {
+  annotator: 'annotator',
+  reviewer: 'reviewer',
+} as const;
+
+/**
+ * The instructions for one group.
+ *
+ * Attributes:
+ *     group: Whom they are for.
+ *     text: The text; empty when there is none.
+ *     files: The files, in upload order.
+ */
+export interface ReviewGuidelineGroupData {
+  files: GuidelineFileData[];
+  group: ReviewGuidelineGroupDataGroup;
+  text: string;
+}
+
+/**
+ * The frame of the workspace of a project leader who resolves exceptions.
+ *
+ * Attributes:
+ *     task_name: The task name.
+ *     run_type: The stage.
+ *     round_no: The dry-run round; ``None`` for the official run.
+ *     output_types: The output types frozen for the stage; empty when the settings are
+ *         incomplete.
+ *     item_names: The names of a pair's two inputs; none when the input is no pair.
+ *     guideline_id: The version of the instructions the run was published with.
+ *     guideline_groups: The instructions for annotators, then those for reviewers.
+ *     pending_count: How many items are left to resolve, those he cannot open yet included.
+ *     first_id: The first one he can open; ``None`` when there is none.
+ */
+export interface ExceptionWorkspaceData {
+  firstId: string | null;
+  /**
+     * @minItems 2
+     * @maxItems 2
+     */
+  guidelineGroups: ReviewGuidelineGroupData[];
+  guidelineId: string | null;
+  itemNames: string[];
+  outputTypes: AnnotationWorkspaceOutputTypeData[];
+  /** @minimum 0 */
+  pendingCount: number;
+  roundNo: number | null;
+  runType: ExceptionWorkspaceDataRunType;
+  taskName: string;
+}
+
+export interface ExceptionWorkspaceDataResponse {
+  code: string;
+  data: ExceptionWorkspaceData;
   message: string;
   success: boolean;
   timestamp: string;
@@ -2298,21 +2689,6 @@ export interface ReviewActionableData {
 }
 
 /**
- * The annotator whose work a unit is; no Email, account or sign-in name.
- *
- * Attributes:
- *     annotator_id: The annotator's membership of the task, for the address.
- *     name: The name; ``None`` once the account is deleted.
- *     code: Six characters: of a deleted account, or to tell two of one name apart who both
- *         submitted the item. ``None`` when the name is enough.
- */
-export interface ReviewAnnotatorData {
-  annotatorId: string;
-  code: string | null;
-  name: string | null;
-}
-
-/**
  * The ruling on a whole unit.
  *
  * Attributes:
@@ -2590,28 +2966,6 @@ export interface ReviewFinalCardData {
   remaining: ReviewRemainingData;
   results: ReviewFinalResultData[];
   undecidableWith: ReviewUndecidableWithData[];
-}
-
-export type ReviewGuidelineGroupDataGroup = typeof ReviewGuidelineGroupDataGroup[keyof typeof ReviewGuidelineGroupDataGroup];
-
-
-export const ReviewGuidelineGroupDataGroup = {
-  annotator: 'annotator',
-  reviewer: 'reviewer',
-} as const;
-
-/**
- * The instructions for one group.
- *
- * Attributes:
- *     group: Whom they are for.
- *     text: The text; empty when there is none.
- *     files: The files, in upload order.
- */
-export interface ReviewGuidelineGroupData {
-  files: GuidelineFileData[];
-  group: ReviewGuidelineGroupDataGroup;
-  text: string;
 }
 
 export type ReviewListResultDataTone = typeof ReviewListResultDataTone[keyof typeof ReviewListResultDataTone] | null;
@@ -3134,24 +3488,6 @@ export const ReviewWorkspaceUnitContentDataState = {
 } as const;
 
 /**
- * What the annotator submitted for one output type.
- *
- * Attributes:
- *     output_type: The ``key`` of an output type of the frame.
- *     value: The answer; ``None`` when it was bypassed.
- *     bypassed: Whether it is "unable to determine".
- *     bypass_reason: Why; an empty text when it was not bypassed.
- *     answer_mark: What to send with a decision on it; ``None`` when nothing can be decided.
- */
-export interface ReviewedOutputData {
-  answerMark: string | null;
-  bypassReason: string;
-  bypassed: boolean;
-  outputType: string;
-  value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
-}
-
-/**
  * The annotation under review, as it was submitted last.
  *
  * Attributes:
@@ -3169,17 +3505,6 @@ export type SettledBy = typeof SettledBy[keyof typeof SettledBy];
 export const SettledBy = {
   arbiter: 'arbiter',
   exception_pool: 'exception_pool',
-} as const;
-
-export type SettledOutcome = typeof SettledOutcome[keyof typeof SettledOutcome];
-
-
-export const SettledOutcome = {
-  annotator: 'annotator',
-  reviewer: 'reviewer',
-  custom: 'custom',
-  excluded: 'excluded',
-  pending: 'pending',
 } as const;
 
 /**
@@ -6227,6 +6552,69 @@ export type UpdateAnnotationSubmissionRunType = typeof UpdateAnnotationSubmissio
 
 
 export const UpdateAnnotationSubmissionRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListExceptionItemsParams = {
+  /** The annotation stage. */
+  runType: ListExceptionItemsRunType;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Rows to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListExceptionItemsRunType = typeof ListExceptionItemsRunType[keyof typeof ListExceptionItemsRunType];
+
+
+export const ListExceptionItemsRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetExceptionItemParams = {
+  /** The annotation stage. */
+  runType: GetExceptionItemRunType;
+};
+
+export type GetExceptionItemRunType = typeof GetExceptionItemRunType[keyof typeof GetExceptionItemRunType];
+
+
+export const GetExceptionItemRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type UpdateExceptionResolutionParams = {
+  /** The annotation stage. */
+  runType: UpdateExceptionResolutionRunType;
+};
+
+export type UpdateExceptionResolutionRunType = typeof UpdateExceptionResolutionRunType[keyof typeof UpdateExceptionResolutionRunType];
+
+
+export const UpdateExceptionResolutionRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetExceptionWorkspaceParams = {
+  /** The annotation stage. */
+  runType: GetExceptionWorkspaceRunType;
+};
+
+export type GetExceptionWorkspaceRunType = typeof GetExceptionWorkspaceRunType[keyof typeof GetExceptionWorkspaceRunType];
+
+
+export const GetExceptionWorkspaceRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;

@@ -177,3 +177,108 @@ def test_the_list_repeats_nothing_marked_in_an_error() -> None:
     errors = [picked["errors"] for case in CASES for picked in case["selections"]]
 
     assert "CANARY" not in json.dumps(errors)
+
+
+# --- what the project leader makes of an item nobody took a side of (final-exceptions E2) ------
+
+UNITS = {each["name"]: each for each in (*CASES, *DOCUMENT["units"])}
+RESOLUTIONS: list[dict[str, Any]] = DOCUMENT["resolutions"]
+CUSTOM: dict[str, Any] = json.loads(
+    (Path(__file__).parents[2] / "contracts" / "custom_answer_cases.json").read_text("utf-8")
+)
+OWN: list[dict[str, Any]] = CUSTOM["cases"]
+
+
+def _missing_resolutions(resolutions: list[dict[str, Any]]) -> set[object]:
+    """Return which way to resolve an item no case has, for every shape."""
+    shapes = get_args(Presentation.__value__)
+    wanted: set[object] = {(shape, how) for shape in shapes for how in ("exclude", "custom")}
+    wanted |= {"left out as a whole", "leaving", "undecidable with", "still open", "a made-up type"}
+    found: set[object] = set()
+    for each in resolutions:
+        for item, choice in zip(_items(UNITS[each["of"]]), each["choices"], strict=True):
+            found |= {(_shape(item["outputType"]), choice)}
+            found |= {"a made-up type"} if item["outputType"] in MADE_UP else set()
+        found |= (
+            {"left out as a whole"} if any(e["item"] is None for e in each["excluded"]) else (set())
+        )
+        found |= {"leaving"} if each["leaving"] else set()
+        found |= {"undecidable with"} if each["undecidableWith"] else set()
+        found |= {"still open"} if each["final"] is None else set()
+    return wanted - found
+
+
+def test_the_resolutions_cover_every_shape() -> None:
+    """Scenario: 收尾之後每一種形狀都組得出來, the list itself."""
+    assert _missing_resolutions(RESOLUTIONS) == set()
+    assert len({each["name"] for each in RESOLUTIONS}) == len(RESOLUTIONS)
+    for shape in get_args(Presentation.__value__):
+        left = [
+            each
+            for each in RESOLUTIONS
+            if all(_shape(item["outputType"]) != shape for item in _items(UNITS[each["of"]]))
+        ]
+        assert _missing_resolutions(left)
+
+
+@pytest.mark.parametrize("unit", DOCUMENT["units"], ids=lambda unit: unit["name"])
+def test_every_unit_can_have_been_reviewed(unit: dict[str, Any]) -> None:
+    assert set(unit) == {"name", "task", "answer", "review", "arbitration"}
+    test_every_arbitration_is_one_the_platform_can_give(unit)
+    test_every_answer_can_have_been_sent_and_every_final_one_be_stored(unit | {"selections": []})
+
+
+@pytest.mark.parametrize("each", RESOLUTIONS, ids=lambda each: each["name"])
+def test_every_resolution_is_written_whole(each: dict[str, Any]) -> None:
+    unit = UNITS[each["of"]]
+    kinds, items = TASKS[unit["task"]]["outputs"], _items(unit)
+    own = {one["outputType"] for one in each["custom"]}
+
+    assert set(each) == {
+        *("name", "of", "choices", "custom", "errors"),
+        *("final", "excluded", "leaving", "undecidableWith"),
+    }
+    assert set(each["choices"]) <= {"annotator", "reviewer", "neither", "exclude", "custom"}
+    # An answer of his own takes the place of every item of its output type, and of no other.
+    assert [choice == "custom" for choice in each["choices"]] == [
+        item["outputType"] in own for item in items
+    ]
+    left_out = [i for i, choice in zip(items, each["choices"], strict=True) if choice == "exclude"]
+    assert [one["outputType"] for one in each["excluded"]] == [i["outputType"] for i in left_out]
+    assert [one["item"] is None for one in each["excluded"]] == [i["isWhole"] for i in left_out]
+    is_open = "neither" in each["choices"] or bool(each["errors"])
+    assert (each["final"] is None) is is_open
+    if each["final"] is not None:
+        assert [one["outputType"] for one in each["final"]] == kinds
+        unanswered = {i["outputType"] for i in left_out if i["isWhole"]}
+        answered = [one for one in each["final"] if one["outputType"] not in unanswered]
+        assert not answered or _wrong(answered, submitted=False) == ()
+        for one in each["final"]:
+            if one["outputType"] in unanswered:
+                assert (one["value"], one["bypassed"], one["bypassReason"]) == (None, False, "")
+
+
+def test_the_answers_of_his_own_cover_every_shape_both_ways() -> None:
+    """Scenario: 控制項填不出來的都不收, the list itself."""
+    shapes = get_args(Presentation.__value__)
+
+    def seen(cases: list[dict[str, Any]]) -> set[tuple[str, bool]]:
+        return {(_shape(each["outputType"]), not each["errors"]) for each in cases}
+
+    assert seen(OWN) == {(shape, taken) for shape in shapes for taken in (True, False)}
+    for shape in shapes:
+        assert seen([each for each in OWN if _shape(each["outputType"]) != shape]) != seen(OWN)
+    codes = {error["code"] for each in OWN for error in each["errors"]}
+    assert {"place_required", "not_connectable", "too_many", "overlap", "too_long"} <= codes
+    assert len({each["name"] for each in OWN}) == len(OWN)
+
+
+@pytest.mark.parametrize("each", OWN, ids=lambda each: each["name"])
+def test_every_answer_of_his_own_is_written_whole(each: dict[str, Any]) -> None:
+    assert set(each) == {
+        *("name", "task", "item", "outputType", "given", "value", "bypassed", "errors"),
+    }
+    assert each["outputType"] in TASKS[each["task"]]["outputs"]
+    assert each["item"] in SHARED["items"]
+    assert (each["given"] is None) is (_shape(each["outputType"]) != "relations")
+    assert "CANARY" not in json.dumps(each["errors"])

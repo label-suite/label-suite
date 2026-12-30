@@ -2290,6 +2290,37 @@
         "title": "CreatedUserDataResponse",
         "type": "object"
       },
+      "CustomAnswerOfferData": {
+        "additionalProperties": false,
+        "description": "Whether he may write an answer of his own.\n\nAttributes:\n    is_offered: Whether he may.\n    refused_because: Why not: it is a dry run, or an item of the output type was left out.",
+        "properties": {
+          "isOffered": {
+            "title": "Isoffered",
+            "type": "boolean"
+          },
+          "refusedBecause": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dry_run",
+                  "excluded"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusedbecause"
+          }
+        },
+        "required": [
+          "isOffered",
+          "refusedBecause"
+        ],
+        "title": "CustomAnswerOfferData",
+        "type": "object"
+      },
       "DashboardEntryAccessData": {
         "additionalProperties": false,
         "description": "The caller's own two permission cells that decide the dashboard's action entries.\n\nNothing else about the matrix is part of it: no other cell, role, matrix version, task\nrole or task identifier.\n\nAttributes:\n    can_create_task: Whether the caller's system role has ``task.create`` on.\n    can_view_task_list: Whether the caller's system role has ``task.list.view`` on.",
@@ -2669,6 +2700,829 @@
           "errors"
         ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "ExceptionCustomAnswerRequest": {
+        "additionalProperties": false,
+        "description": "The whole answer to one output type, written by the project leader.\n\nAttributes:\n    value: The answer; ``null`` when it is \"unable to determine\".\n    bypassed: Whether it is; no reason of its own is asked for.",
+        "properties": {
+          "bypassed": {
+            "title": "Bypassed",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "bypassed"
+        ],
+        "title": "ExceptionCustomAnswerRequest",
+        "type": "object"
+      },
+      "ExceptionDisputeData": {
+        "additionalProperties": false,
+        "description": "One item that was in dispute and what became of it so far.\n\nAttributes:\n    output_type: The output type.\n    is_whole: Whether a value here is the whole answer to the output type.\n    annotator: What the annotator has.\n    reviewer: What the reviewer has.\n    reviewer_decision: What the reviewer decided on the output type.\n    reviewer_reason: Why; an empty text without one, ``None`` when he accepted it.\n    outcome: What became of it; ``pending`` while it waits for the project leader.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/DisputeSideData"
+          },
+          "isWhole": {
+            "title": "Iswhole",
+            "type": "boolean"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SettledOutcome"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/DisputeSideData"
+          },
+          "reviewerDecision": {
+            "enum": [
+              "accept",
+              "modify",
+              "bypass"
+            ],
+            "title": "Reviewerdecision",
+            "type": "string"
+          },
+          "reviewerReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewerreason"
+          }
+        },
+        "required": [
+          "outputType",
+          "isWhole",
+          "annotator",
+          "reviewer",
+          "reviewerDecision",
+          "reviewerReason",
+          "outcome"
+        ],
+        "title": "ExceptionDisputeData",
+        "type": "object"
+      },
+      "ExceptionItemContentData": {
+        "additionalProperties": false,
+        "description": "One item that is left to resolve, with everything the screen works out from it.\n\nAttributes:\n    exception_id: The item.\n    unit_id: The review unit it is of.\n    dataset_item_id: The item of the dataset.\n    sample_id: What that is called.\n    position: The place in the list, from 1.\n    item: The question: its inputs and references.\n    answer: The submitted annotation, one entry per output type in the settings' order.\n    annotator: Who annotated the unit.\n    reviewer: Who sent its last review.\n    ruler: Who took neither side.\n    ruling_reason: Why; an empty text without a reason.\n    resolution_revision: How often the unit was resolved; to be sent back.\n    open_item: Which one of ``items`` this is, from 0.\n    items: Every item of the unit that was in dispute, in the order it was ruled on.\n    agreed_relations: What is needed to tell which other relations leave with an entity.\n    settled_custom: The output types that have an answer of a project leader's own.\n    connectable_entities: What an answer of his own can connect when the item is of relations;\n        ``None`` when it is not or he may write none, and empty when there is nothing.\n    custom_answer: Whether he may write one.",
+        "properties": {
+          "agreedRelations": {
+            "items": {
+              "$ref": "#/components/schemas/AgreedRelationsData"
+            },
+            "title": "Agreedrelations",
+            "type": "array"
+          },
+          "annotator": {
+            "$ref": "#/components/schemas/ExceptionPersonData"
+          },
+          "answer": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedOutputData"
+            },
+            "title": "Answer",
+            "type": "array"
+          },
+          "connectableEntities": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AnswerMarkData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connectableentities"
+          },
+          "customAnswer": {
+            "$ref": "#/components/schemas/CustomAnswerOfferData"
+          },
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "exceptionId": {
+            "format": "uuid",
+            "title": "Exceptionid",
+            "type": "string"
+          },
+          "item": {
+            "items": {
+              "$ref": "#/components/schemas/ItemFieldData"
+            },
+            "title": "Item",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExceptionDisputeData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "openItem": {
+            "minimum": 0.0,
+            "title": "Openitem",
+            "type": "integer"
+          },
+          "position": {
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "resolutionRevision": {
+            "minimum": 0.0,
+            "title": "Resolutionrevision",
+            "type": "integer"
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/ExceptionPersonData"
+          },
+          "ruler": {
+            "$ref": "#/components/schemas/ExceptionRulerData"
+          },
+          "rulingReason": {
+            "title": "Rulingreason",
+            "type": "string"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          },
+          "settledCustom": {
+            "items": {
+              "$ref": "#/components/schemas/SettledCustomData"
+            },
+            "title": "Settledcustom",
+            "type": "array"
+          },
+          "unitId": {
+            "format": "uuid",
+            "title": "Unitid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exceptionId",
+          "unitId",
+          "datasetItemId",
+          "sampleId",
+          "position",
+          "item",
+          "answer",
+          "annotator",
+          "reviewer",
+          "ruler",
+          "rulingReason",
+          "resolutionRevision",
+          "openItem",
+          "items",
+          "agreedRelations",
+          "settledCustom",
+          "connectableEntities",
+          "customAnswer"
+        ],
+        "title": "ExceptionItemContentData",
+        "type": "object"
+      },
+      "ExceptionItemContentDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ExceptionItemContentData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ExceptionItemContentDataResponse",
+        "type": "object"
+      },
+      "ExceptionItemData": {
+        "additionalProperties": false,
+        "description": "One row of the list of what is left to resolve.\n\nAttributes:\n    exception_id: The item, for the address.\n    unit_id: The review unit it is of.\n    dataset_item_id: The item of the dataset.\n    sample_id: What that is called.\n    position: The place in the list, from 1.\n    summary: What it is about; ``None`` when there is no text to show.\n    item_exception_count: How many rows are of the same item of the dataset.\n    annotator: Whose work it is.\n    output_type: The output type.\n    item: Which item of it, in the shape of an answer and without a word on whose side it is;\n        ``None`` when the whole output type is one, and while the row is blocked.\n    is_blocked: Whether he has to submit his own annotation of the item first.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/ReviewAnnotatorData"
+          },
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "exceptionId": {
+            "format": "uuid",
+            "title": "Exceptionid",
+            "type": "string"
+          },
+          "isBlocked": {
+            "title": "Isblocked",
+            "type": "boolean"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "itemExceptionCount": {
+            "minimum": 1.0,
+            "title": "Itemexceptioncount",
+            "type": "integer"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "position": {
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "unitId": {
+            "format": "uuid",
+            "title": "Unitid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exceptionId",
+          "unitId",
+          "datasetItemId",
+          "sampleId",
+          "position",
+          "summary",
+          "itemExceptionCount",
+          "annotator",
+          "outputType",
+          "item",
+          "isBlocked"
+        ],
+        "title": "ExceptionItemData",
+        "type": "object"
+      },
+      "ExceptionItemDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExceptionItemData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "ExceptionItemDataPage",
+        "type": "object"
+      },
+      "ExceptionItemDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ExceptionItemDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ExceptionItemDataPageResponse",
+        "type": "object"
+      },
+      "ExceptionPersonData": {
+        "additionalProperties": false,
+        "description": "Somebody who had a part in the unit; no Email, account or sign-in name.\n\nAttributes:\n    name: The name; ``None`` once the account is deleted.\n    short_code: Six characters to tell two of one name apart; ``None`` when nobody shares it.\n    deleted_code: The code of a deleted account; exactly one of it and ``name`` is there.",
+        "properties": {
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shortCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortcode"
+          }
+        },
+        "required": [
+          "name",
+          "shortCode",
+          "deletedCode"
+        ],
+        "title": "ExceptionPersonData",
+        "type": "object"
+      },
+      "ExceptionResolutionData": {
+        "additionalProperties": false,
+        "description": "Where to go on; the same whether the item was resolved now or by the same request before.\n\nAttributes:\n    pending_count: How many items of the stage are left, those he cannot open yet included.\n    next_id: The next one he can open: of the same unit first, then in the list's order.\n    has_blocked: Whether everything that is left waits for his own annotation.",
+        "properties": {
+          "hasBlocked": {
+            "title": "Hasblocked",
+            "type": "boolean"
+          },
+          "nextId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextid"
+          },
+          "pendingCount": {
+            "minimum": 0.0,
+            "title": "Pendingcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pendingCount",
+          "nextId",
+          "hasBlocked"
+        ],
+        "title": "ExceptionResolutionData",
+        "type": "object"
+      },
+      "ExceptionResolutionDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ExceptionResolutionData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ExceptionResolutionDataResponse",
+        "type": "object"
+      },
+      "ExceptionResolutionRequest": {
+        "additionalProperties": false,
+        "description": "How a project leader resolves one item.\n\nAttributes:\n    resolution_revision: The ``resolution_revision`` the item was read with.\n    action: Whose answer is taken, that he wrote one himself, or that it is left out.\n    reason: Why; an empty text without one.\n    custom_answer: What he wrote, exactly when ``action`` is ``custom``.\n    started_at: When the item was opened, by the platform's clock.\n    lead_time_ms: How long the page was visible since then; ``null`` when it was not\n        measured. A number that cannot be right counts as not measured.",
+        "properties": {
+          "action": {
+            "enum": [
+              "annotator",
+              "reviewer",
+              "custom",
+              "exclude"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "customAnswer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExceptionCustomAnswerRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leadTimeMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leadtimems"
+          },
+          "reason": {
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          },
+          "resolutionRevision": {
+            "minimum": 0,
+            "title": "Resolutionrevision",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolutionRevision",
+          "action",
+          "reason",
+          "customAnswer",
+          "startedAt",
+          "leadTimeMs"
+        ],
+        "title": "ExceptionResolutionRequest",
+        "type": "object"
+      },
+      "ExceptionRulerData": {
+        "additionalProperties": false,
+        "description": "Who took neither side.\n\nAttributes:\n    role: The part in which he ruled. #1259 adds the project leader.",
+        "properties": {
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "const": "arbiter",
+            "title": "Role",
+            "type": "string"
+          },
+          "shortCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortcode"
+          }
+        },
+        "required": [
+          "name",
+          "shortCode",
+          "deletedCode",
+          "role"
+        ],
+        "title": "ExceptionRulerData",
+        "type": "object"
+      },
+      "ExceptionWorkspaceData": {
+        "additionalProperties": false,
+        "description": "The frame of the workspace of a project leader who resolves exceptions.\n\nAttributes:\n    task_name: The task name.\n    run_type: The stage.\n    round_no: The dry-run round; ``None`` for the official run.\n    output_types: The output types frozen for the stage; empty when the settings are\n        incomplete.\n    item_names: The names of a pair's two inputs; none when the input is no pair.\n    guideline_id: The version of the instructions the run was published with.\n    guideline_groups: The instructions for annotators, then those for reviewers.\n    pending_count: How many items are left to resolve, those he cannot open yet included.\n    first_id: The first one he can open; ``None`` when there is none.",
+        "properties": {
+          "firstId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firstid"
+          },
+          "guidelineGroups": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewGuidelineGroupData"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Guidelinegroups",
+            "type": "array"
+          },
+          "guidelineId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidelineid"
+          },
+          "itemNames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Itemnames",
+            "type": "array"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspaceOutputTypeData"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "pendingCount": {
+            "minimum": 0.0,
+            "title": "Pendingcount",
+            "type": "integer"
+          },
+          "roundNo": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundno"
+          },
+          "runType": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Runtype",
+            "type": "string"
+          },
+          "taskName": {
+            "title": "Taskname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskName",
+          "runType",
+          "roundNo",
+          "outputTypes",
+          "itemNames",
+          "guidelineId",
+          "guidelineGroups",
+          "pendingCount",
+          "firstId"
+        ],
+        "title": "ExceptionWorkspaceData",
+        "type": "object"
+      },
+      "ExceptionWorkspaceDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ExceptionWorkspaceData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ExceptionWorkspaceDataResponse",
         "type": "object"
       },
       "GoogleAuthorizationData": {
@@ -7994,6 +8848,50 @@
           "exception_pool"
         ],
         "type": "string"
+      },
+      "SettledCustomData": {
+        "additionalProperties": false,
+        "description": "An output type whose answer a project leader wrote himself.\n\nAttributes:\n    output_type: The output type.\n    value: The whole answer; ``None`` when it is \"unable to determine\".\n    bypassed: Whether it is.",
+        "properties": {
+          "bypassed": {
+            "title": "Bypassed",
+            "type": "boolean"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "value",
+          "bypassed"
+        ],
+        "title": "SettledCustomData",
+        "type": "object"
       },
       "SettledOutcome": {
         "enum": [
@@ -19770,6 +20668,681 @@
           }
         },
         "summary": "Update Annotation Submission",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items": {
+      "get": {
+        "description": "List what an arbiter took neither side of and nobody has resolved, a row for each item.\n\nThe rows of an item of the dataset stand together. A row says which item of the annotation it\nis and not whose side has it. While the caller still has to annotate the item of the dataset,\nits rows are listed as blocked and do not say that either. Counts in a summary follow the\nrequest's language. A stage without a run and a task that cannot be seen are both reported as\nnot found.",
+        "operationId": "listExceptionItems",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "project_leader",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionItemDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Exception Items",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items/{exceptionId}": {
+      "get": {
+        "description": "Return one item that is left to resolve, with both sides, the reasons and the names.\n\nEvery item of the same review unit comes with it, as does what an answer of the caller's own\ncan connect. An item the caller still has to annotate is refused before anything else is told.\nOne that was resolved is refused as well. One that is not in this stage or was never left to\nresolve and a task that cannot be seen are all reported as not found.",
+        "operationId": "getExceptionItem",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "project_leader",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of an item that is left to resolve.",
+            "in": "path",
+            "name": "exceptionId",
+            "required": true,
+            "schema": {
+              "description": "The ID of an item that is left to resolve.",
+              "title": "Exceptionid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionItemContentDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Exception Item",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items/{exceptionId}/exception-resolution": {
+      "put": {
+        "description": "Resolve one item: take a side, write an answer of the caller's own, or leave it out.\n\nIt cannot be undone. An answer of the caller's own takes the place of the whole output type of\nthe review unit, with everything that was decided on it before; it is only taken in the official\nrun and while no item of that output type was left out. The same request again changes nothing\nand is answered alike. When the item was resolved in the meantime nothing is stored, nor when\nthe relations that would leave with an entity, or the entities to choose from, have changed\nsince the item was read. The result names the next item the caller can open.",
+        "operationId": "updateExceptionResolution",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "project_leader",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of an item that is left to resolve.",
+            "in": "path",
+            "name": "exceptionId",
+            "required": true,
+            "schema": {
+              "description": "The ID of an item that is left to resolve.",
+              "title": "Exceptionid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExceptionResolutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionResolutionDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Exception Resolution",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-workspace": {
+      "get": {
+        "description": "Return the frame of the exceptions of a stage: the settings, the instructions, how many.\n\nThe first item to open is the first of the list the caller can open; there is none when\nnothing is left or everything waits for the caller's own annotation. The names of the output\ntypes follow the request's language. A stage without a run and a task that cannot be seen are\nboth reported as not found.",
+        "operationId": "getExceptionWorkspace",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "project_leader",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionWorkspaceDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Exception Workspace",
         "tags": [
           "task"
         ]
