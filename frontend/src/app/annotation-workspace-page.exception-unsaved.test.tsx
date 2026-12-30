@@ -203,6 +203,34 @@ describe("關了不會不見的就不問", () => {
   });
 });
 
+describe("填到一半的也留著", () => {
+  it("an answer without a reason, after somebody was first: it is asked about and is still there", async () => {
+    await openException(backend);
+    await choose("custom_answer");
+    await userEvent.type(own(), "自己寫的");
+    backend.trouble.set("resolution", "EXCEPTION_ALREADY_RESOLVED");
+    await userEvent.click(screen.getByTestId("ws-exception-pool-confirm"));
+    await userEvent.click(await screen.findByRole("button", { name: "重新載入" }));
+    await waitFor(() => {
+      expect(pressed("custom_answer")).toBe("false");
+    });
+    expect(tabOf("project_leader")?.unsaved).toBe(true);
+    await go("下一項", exceptionIdOf(2));
+    await go("上一項", exceptionIdOf(1));
+    await closeTab();
+    expect(await screen.findByRole("alertdialog")).toHaveAccessibleDescription(
+      WORDS["zh-TW"].says(1, "s-1 · 王小明 · 自由文字"),
+    );
+    await press("取消");
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+    });
+    await choose("custom_answer");
+
+    expect(own()).toHaveValue("自己寫的");
+  });
+});
+
 describe("留在頁籤裡", () => {
   it("another language, another tab and back leave it as it is", async () => {
     await openException(backend);

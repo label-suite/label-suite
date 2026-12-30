@@ -9,6 +9,7 @@
 import type { AnswerMarkData, ExceptionItemContentData } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
 import type { Misfit } from "@/lib/final-answer";
+import { sameValue } from "@/lib/same-value";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { OutputAnswer } from "../answering/use-item-answer";
@@ -100,8 +101,14 @@ export function isOpenException(key: string): boolean {
   return opened.get(workspaceOf(key)) === key && kept.has(key);
 }
 
-/** Whether he has begun to decide. */
-const isHeld = ({ action, reason }: KeptException) => action !== null || reason.trim() !== "";
+/** Whether he has filled in any of an answer of his own, also while another decision is chosen. */
+function hasWritten({ custom }: KeptException): boolean {
+  return custom !== null && (custom.bypassed || !sameValue(custom.value, custom.start.value));
+}
+
+/** Whether he would lose anything of it. */
+const isHeld = (exception: KeptException) =>
+  exception.action !== null || exception.reason.trim() !== "" || hasWritten(exception);
 
 /** One exception in the question before a tab is closed. */
 export interface UnsavedException extends Pick<
