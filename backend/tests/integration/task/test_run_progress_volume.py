@@ -30,7 +30,6 @@ from tests.support.lifecycle import closure, send_closure
 from tests.support.publications import ReadyTask, overview_path
 from tests.support.query_plans import (
     Asked,
-    asked_around_commit,
     asked_of,
     run_walked_per_row,
     visits_of,
@@ -213,16 +212,8 @@ async def test_a_dry_run_is_not_gone_through_for_each_slot(
     floor, run = await _large_floor(client, account_db)
     act = await ACTS[what](client, floor, run)
 
-    if "answer" in what:
-        # What is asked after the commit is ``AnnotatorShareRepository.next_unsubmitted``: it looks
-        # for the next item and counts nothing. With old statistics PostgreSQL goes through the run
-        # for each item there, which is #1483. The seconds are held by the case ``submit`` of
-        # ``scripts/measure-annotation-reads.mjs``.
-        with asked_around_commit(engine.sync_engine) as (asked, _):
-            await act()
-    else:
-        with asked_of(engine.sync_engine) as asked:
-            await act()
+    with asked_of(engine.sync_engine) as asked:
+        await act()
 
     await _check(engine, asked)
 
