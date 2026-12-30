@@ -14,7 +14,6 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.models import TaskMembership
-from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import label
 from tests.support.closing import assert_last_action_replays, run_state
@@ -27,6 +26,7 @@ from tests.support.exceptions import (
     RESOLUTION,
     ROME,
     Leader,
+    another_leader,
     answered,
     leader_of,
     leave_open,
@@ -44,16 +44,6 @@ A, B, OWN, OUT = "annotator", "reviewer", "custom", "exclude"
 BYPASS = {"decision": "bypass", "reason": "cannot tell"}
 OFFICIAL = "official_run"
 RESOLVED, MOVED = "EXCEPTION_ALREADY_RESOLVED", "EXCEPTION_ENTITIES_CHANGED"
-
-
-async def _another(where: Court) -> Leader:
-    """Make the arbiter a project leader as well; a second one, who may resolve too."""
-    db, floor = where.floor.db, where.floor
-    await add_membership(
-        db, task_id=floor.ready.id, user_id=where.arbiter.user_id, task_role="project_leader"
-    )
-    await db.commit()
-    return Leader(floor, where.arbiter.browser)
 
 
 async def _three(client: httpx.AsyncClient, db: AsyncSession, **how: Any) -> tuple[Court, Leader]:
@@ -133,7 +123,7 @@ async def test_what_somebody_else_resolved_in_between_does_not_matter(
     """Scenario: 中間有別人的處置時重送仍認得: his is the second of three and then not the last; the
     same content of somebody else is no repeat. What finds it is told to nobody."""
     where, leader = await _three(client, account_db, kind=OFFICIAL)
-    another = await _another(where)
+    another = await another_leader(where)
     one, two, three = await leader.ids()
     await another.resolve(one, A)
     mine = {"revision": 0, "own": {"text": "mine"}, "reason": "CANARY-why"}
@@ -163,7 +153,7 @@ async def test_he_is_known_by_his_account(
     """Whoever was removed and leads the task again sends the same request, not another one."""
     db = account_db
     where, leader = await _three(client, db)
-    another = await _another(where)
+    another = await another_leader(where)
     [one, *_] = await leader.ids()
     await another.resolve(one, B, revision=0)
     member = TaskMembership
@@ -174,7 +164,7 @@ async def test_he_is_known_by_his_account(
     )
     await db.commit()
     assert_status(await another.send(one, B, revision=0), 404, "NOT_FOUND")
-    await _another(where)
+    await another_leader(where)
 
     assert ok_data(await another.send(one, B, revision=0))["pendingCount"] == 2
     assert len((await kept(db)).resolutions) == 1
@@ -216,7 +206,7 @@ async def test_the_two_ways_it_can_have_changed_are_told_apart(
     where = await marked_court(client, account_db, [MARKED] * 3, kind=OFFICIAL)
     review = answered(ENTITIES, {"spans": [ANN, ROME]}) | {"decision": "modify", "reason": "x"}
     leader = leader_of(where.floor)
-    another = await _another(where)
+    another = await another_leader(where)
     seen = []
     for number, unit in enumerate(where.floor.slots):
         await where.jia.sent(unit, {ENTITIES: review, RELATIONS: BYPASS})
@@ -256,7 +246,7 @@ async def test_an_entity_he_used_is_gone(
     leader = leader_of(where.floor)
     entities, item = await leader.ids()
     before = await leader.item(item)
-    await (await _another(where)).resolve(entities, OWN, own={"spans": [ANN]})
+    await (await another_leader(where)).resolve(entities, OWN, own={"spans": [ANN]})
     stored = (await kept(account_db)).written()
 
     refused = await leader.send(item, OWN, own=_to(BOB), revision=0)
@@ -288,7 +278,7 @@ async def test_a_relation_nobody_disputes_would_leave_now(
     await leave_open(where, unit, 0, 1)
     leader = leader_of(where.floor)
     mine, entities = await leader.ids()
-    await (await _another(where)).resolve(entities, B)
+    await (await another_leader(where)).resolve(entities, B)
 
     for action in (A, B, OUT):
         assert_status(await leader.send(mine, action, revision=0), 409, MOVED)
@@ -320,7 +310,7 @@ async def test_whoever_comes_second_is_told_the_reason_and_not_that_the_round_is
     await leave_open(where, unit, 0)
     leader = leader_of(where.floor)
     [item] = await leader.ids()
-    another = await _another(where)
+    another = await another_leader(where)
 
     await another.resolve(item, B)
     late = await leader.send(item, A, revision=0)

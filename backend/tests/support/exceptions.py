@@ -13,8 +13,10 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 
+from app.modules.account.models import User
 from app.modules.task.models import TaskMembership
 from app.modules.task.models.rulings import AnnotationArbitrationVote
+from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_workspace import part_path
 from tests.support.annotation_writes import STARTED
@@ -30,6 +32,7 @@ __all__ = [
     "BOB",
     "RELATION",
     "ROME",
+    "another_leader",
     "answered",
     "leave_open",
     "FRAME",
@@ -172,11 +175,16 @@ class Leader:
         return await call(self.browser, self.floor.ready.id, operation, **how)
 
     async def user_id(self) -> uuid.UUID:
-        """Return his account."""
+        """Return the account of the leader who made the task; others may lead it as well."""
         member, db = TaskMembership, self.floor.db
         found = await db.scalar(
-            select(member.user_id).where(
-                member.task_id == self.floor.ready.id, member.task_role == "project_leader"
+            select(member.user_id)
+            .join(User, User.id == member.user_id)
+            .where(
+                member.task_id == self.floor.ready.id,
+                member.task_role == "project_leader",
+                # As ``add_ready_task`` writes it.
+                User.email.startswith("leader-"),
             )
         )
         await db.commit()
@@ -258,6 +266,16 @@ class Leader:
     async def resolve(self, item: object, action: str = "annotator", **how: Any) -> dict[str, Any]:
         """Resolve an item, which has to succeed; return the ``data``. ``how`` is of ``send``."""
         return ok_data(await self.send(item, action, **how))
+
+
+async def another_leader(where: Court) -> Leader:
+    """Make the arbiter who ruled a project leader as well; he may resolve everything too."""
+    db, floor = where.floor.db, where.floor
+    await add_membership(
+        db, task_id=floor.ready.id, user_id=where.arbiter.user_id, task_role="project_leader"
+    )
+    await db.commit()
+    return Leader(floor, where.arbiter.browser)
 
 
 def leader_of(floor: Floor) -> Leader:

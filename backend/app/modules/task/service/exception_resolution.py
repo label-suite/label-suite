@@ -32,7 +32,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import AccessGrant
+from app.core.authz import AccessGrant, PermissionDeniedError
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.modules.task.closing import ClosingAction, LockedRun, Replayed
@@ -200,7 +200,12 @@ class ExceptionResolutionService:
             task_role="project_leader",
             stale=ExceptionConflictError,
         )
-        await self._runner.run(action, write, replay=replay)
+        try:
+            await self._runner.run(action, write, replay=replay)
+        except PermissionDeniedError:
+            # He leads the task no longer. That he is still something else in it is not told: only
+            # the role in the path counts, as in ``ExceptionGrant``.
+            raise NotFoundError from None
         _log.info(
             "exception resolved: task=%s run=%s unit=%s action=%s",
             sent.row.task_id,
