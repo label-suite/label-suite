@@ -151,7 +151,7 @@ test("兩個階段各有一項經例外池收尾: the round and the task end onl
     expect(await status()).toBe("dry_run_in_progress");
   });
 
-  await test.step("[03-03-S197] 試標五條都滿足才自動轉: settled, it ends, and its agreement is a real number", async () => {
+  await test.step("試標五條都滿足才自動轉: settled, it ends, and its agreement is a real number", async () => {
     await settle(leader, task, "dry_run", "reviewer", "已選擇：採用審核員答案");
     await expect.poll(status).toBe("waiting_iaa_confirmation");
     await expect
