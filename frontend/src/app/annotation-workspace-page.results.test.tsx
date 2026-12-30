@@ -794,6 +794,105 @@ describe("上一回合的「已經結束」晚到", () => {
   });
 });
 
+describe("晚到的結果帶他去的那一筆已經送出", () => {
+  const holdOf = (n: number) =>
+    backend.hold(({ part, id }) => part === "submission" && id === idOf(n));
+  const goTo = async (n: number) => {
+    await userEvent.click(row(n));
+    await screen.findByText(`CANARY-題目 ${String(n)}`);
+    await settled();
+  };
+  const atList = () =>
+    waitFor(() => {
+      expect(currentUrl()).toContain("/annotation/annotation-list");
+    });
+
+  it.each([
+    ["he stayed in the workspace", false],
+    ["he went to the dashboard and came back", true],
+  ])("he goes on to the next that is left: %s", async (_name, leaves) => {
+    await openChanged();
+    const release = holdOf(1);
+    await userEvent.click(submitButton());
+    for (const n of [2, 3]) {
+      await goTo(n);
+      await userEvent.click(submitButton());
+      await screen.findByText(`CANARY-題目 ${String(n + 1)}`);
+    }
+    if (leaves) await away(() => undefined);
+    await goTo(1);
+    act(release);
+
+    await noticed("標記已送出", "success");
+    await screen.findByText("CANARY-題目 4");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(4));
+  });
+
+  it("he is in the other stage of the task by then: he stays there", async () => {
+    await openChanged();
+    const release = holdOf(1);
+    await userEvent.click(submitButton());
+    await act(() =>
+      currentRouter().navigate(currentUrl().replace("run_type=dry_run", "run_type=official_run")),
+    );
+    await settled();
+    const url = currentUrl();
+    expect(url).toContain("run_type=official_run");
+    act(release);
+
+    await noticed("樣本 1：標記已送出", "success");
+    await settled();
+    expect(currentUrl()).toBe(url);
+  });
+
+  it("nothing is left by then: the list", async () => {
+    for (const n of [3, 4, 5]) backend.submitted.add(n);
+    await openChanged();
+    const release = holdOf(1);
+    await userEvent.click(submitButton());
+    await goTo(2);
+    await userEvent.click(submitButton());
+    await settled();
+    await goTo(1);
+    act(release);
+
+    await atList();
+  });
+
+  it("the two lead to each other: the list", async () => {
+    for (const n of [3, 4, 5]) backend.submitted.add(n);
+    await openChanged("zh-TW", 2);
+    const release = holdOf(2);
+    // The first item is still to be done when the platform stores the second.
+    await userEvent.click(submitButton());
+    await goTo(1);
+    await userEvent.click(submitButton());
+    await settled();
+    await goTo(2);
+    act(release);
+
+    await atList();
+  });
+
+  it("the other one is still on its way: he is led to it, and on from there once it is answered", async () => {
+    await openChanged();
+    const [first, second] = [holdOf(1), holdOf(2)];
+    await userEvent.click(submitButton());
+    await goTo(2);
+    await userEvent.click(submitButton());
+    await goTo(1);
+    act(first);
+    await screen.findByText("CANARY-題目 2");
+    await settled();
+    act(second);
+
+    await screen.findByText("CANARY-題目 3");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(3));
+  });
+});
+
 describe("框架較早的回應在寫入之後才到", () => {
   const progress = () => screen.getByTestId("ws-progress-text").textContent;
   /** Holds the next answer to a read of the frame that was asked before anything was submitted. */

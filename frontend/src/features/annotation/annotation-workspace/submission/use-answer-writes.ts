@@ -15,6 +15,7 @@ import type { NotifyWorkspace } from "../workspace-notice";
 import { lockLostNotice, type ReviewLock } from "./answer-lock";
 import { applyResult, type WritePorts } from "./apply-result";
 import type { AnswerError } from "./check-sent-answer";
+import { land, nextByNow, takeOff } from "./late-next";
 import { sendAnswer, type WriteOrder } from "./send-answer";
 import {
   answerKey,
@@ -100,8 +101,16 @@ export function useAnswerWrites(
       /** The page that shows the workspace now; the one that asked may be gone. */
       const now = () => shownNow(workspace);
       if (!beginWrite(key, press.action)) return null;
+      const flight = takeOff(workspace);
       try {
-        const result = await sendAnswer(client, { ...press, scope, key });
+        const answered = await sendAnswer(client, { ...press, scope, key });
+        const result =
+          answered.kind === "submitted"
+            ? {
+                ...answered,
+                next: nextByNow(workspace, flight, reading.data.datasetItemId, answered.next),
+              }
+            : answered;
         await applyResult(result, {
           client,
           scope,
@@ -121,6 +130,7 @@ export function useAnswerWrites(
         });
         return result.kind === "invalid" ? result.errors : null;
       } finally {
+        land(workspace, flight);
         endWrite(key);
       }
     },
