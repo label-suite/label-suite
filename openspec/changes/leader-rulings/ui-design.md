@@ -1,0 +1,192 @@
+# UI Design
+
+change `leader-rulings`（issue #1259）的畫面設計：任務詳情「標記進度」分頁裡的**負責人裁定**與**最終例外池**，和審核員、例外處置那兩側接上負責人裁定的字。
+
+依據：
+
+- 規格 03-03 §負責人裁定、§最終例外池、§標記進度 第 1、21 條；規格 04-02 §仲裁版面、§定稿結果卡 第 9 條、§例外處置畫面的外殼
+- `system-analysis.md`、`api-contract.md`
+- #1350、#1517 的 `ui-design.md`；**沒有寫到的都照它們**
+- 原型 `task-management/task-detail` 的標記進度面板，#1513 之後
+- #1258 的 `ui-design.md`（分頁上其他的部分，本單不做）
+
+## Prototype 對照
+
+| 畫面           | 視圖                                                                                 | 規格 03-03           |
+| :------------- | :----------------------------------------------------------------------------------- | :------------------- |
+| 負責人裁定     | `task-management/task-detail#tab-annotation-progress` 的 `leaderAdjudicationSection` | §負責人裁定          |
+| 最終例外池     | 同上的 `final-exception-pool`                                                        | §最終例外池          |
+| 關閉頁籤的視窗 | 同上的 `rulingCloseModal`                                                            | §負責人裁定 第 16 條 |
+
+重現網址由 `tasks.md` 1.6 寫。
+
+## 頁面與路由
+
+| 路由                                                     | 頁面             | 對應的規格 | 需要的角色 |
+| :------------------------------------------------------- | :--------------- | :--------- | :--------- |
+| `/task-management/task-detail?…&tab=annotation-progress` | `TaskDetailPage` | §標記進度  | 專案負責人 |
+
+- 參數：`ap_ruling_page`、`ap_ruling_limit`、`ap_pool_page`、`ap_pool_limit`；規則同這一頁既有的分頁參數，預設不寫
+- 錨點 `#final-exception-pool`：讀到內容之後捲過去，焦點到那一塊的標題。只有審核員角色的人用它直連：回概覽，通知 `審核員無權限檢視最終例外池，已導回概覽。`（英文 `Reviewers cannot access the final exception pool. Redirected to overview.`，原型的字）
+
+### 到 #1258 為止
+
+| 誰                 | 分頁                                                                                    |
+| :----------------- | :-------------------------------------------------------------------------------------- |
+| 專案負責人         | 只有兩塊；沒有目前這一次執行時是「尚無成員進度資料」與「回到概覽」（規格 第 21 條的字） |
+| 只有審核員角色的人 | 照舊「這個分頁尚未開放，其他分頁可以照常使用。」                                        |
+
+概覽的「前往標記進度」只給**爭議中**與**例外待處置**；另外三種等 #1258（Q6）。
+
+## 常駐文件異動
+
+- 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`
+
+由 `tasks.md` 1.4 先改成規劃。
+
+| 節                    | 異動 | 摘要                                         |
+| :-------------------- | :--- | :------------------------------------------- |
+| §路由，任務詳情列     | 修改 | 標記進度對專案負責人打開、四個參數、錨點     |
+| §已知限制，任務詳情列 | 修改 | 改成剩下的缺口：進度本身、標記結果、審核歷程 |
+
+## 元件樹
+
+`TD` 是 `frontend/src/features/task-management/task-detail/`，`LR` 是 `frontend/src/features/annotation/leader-rulings/`，`AW` 是 `frontend/src/features/annotation/annotation-workspace/`，`UI` 是 `frontend/src/components/ui/`，`RL` 是 `frontend/src/components/ruling/`。
+
+```text
+TaskDetailPage                     改 frontend/src/pages/task-management-task-detail/task-detail-page.tsx：把 LeaderRulingCard 組進分頁
+└─ TaskDetailView                  改 TD/task-detail-view.tsx：收 `rulings` 這個位置
+   └─ ProgressTab                  設計系統無；新建，放 TD/progress/progress-tab.tsx（#1258 接著加它的部分）
+      ├─ ProgressEmpty             empty-state.md：沿用 UI/empty.tsx；新建，放 TD/progress/progress-empty.tsx
+      ├─ LeaderRulingCard          card.md：沿用 UI/card.tsx；新建，放 LR/leader-ruling-card.tsx
+      │  ├─ RulingUnit             設計系統無；新建，放 LR/ruling-unit.tsx
+      │  │  ├─ QuestionCard        沿用 AW/question-card.tsx（Q4）
+      │  │  ├─ RulingItem          沿用 RL/ruling-item.tsx；兩邊的字沿用 AW/review/arbitration/side-words.tsx
+      │  │  ├─ HiddenItems         設計系統無；新建，放 LR/hidden-items.tsx
+      │  │  ├─ LeavingRelations    沿用 RL/leaving-relations.tsx
+      │  │  └─ 「確認裁定」        button.md：沿用 UI/button.tsx（`.mini-btn` → `neutral-outline`、`xs`）
+      │  ├─ ReasonAudienceNote     沿用 RL/reason-audience-note.tsx
+      │  └─ 分頁列                 pagination.md：沿用 frontend/src/components/list-pagination.tsx
+      └─ FinalExceptionCard        card.md：沿用 UI/card.tsx；新建，放 TD/progress/final-exception-card.tsx
+         ├─ 表格                   data-table.md：沿用 UI/data-table.tsx
+         └─ 分頁列                 沿用 frontend/src/components/list-pagination.tsx
+關閉頁籤的視窗                     沿用 AW/submission/unsaved-dialog.tsx；改 frontend/src/pages/task-management-task-detail/use-task-detail-unsaved.ts
+審核員那一側                       改 RL/ruled-rows.tsx、AW/review/final-card.tsx、conflict-chain.tsx、review-route.ts
+例外處置                           改 AW/exception/exception-card.tsx（#1517）：定案來源的兩種字
+```
+
+功能之間不互相匯入：`LR/` 由標記功能的 `index.ts` 匯出，頁面把它放進任務詳情的位置。
+
+| 不是元件的檔案                                      | 做什麼                                                                                                   |
+| :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
+| `LR/unsaved-leader-rulings.ts`                      | 頁籤、任務、單位一份：選的、理由、看到第幾次審核；沿用 `AW/review/arbitration/unsaved-rulings.ts` 的形狀 |
+| `LR/use-leader-rulings.ts`、`send-leader-ruling.ts` | 清單、一個單位、確認、結果                                                                               |
+| `TD/visible-tabs.ts`                                | 分頁開不開改成看角色；`isTabOpen` 多收角色                                                               |
+
+## 資料來源
+
+| 區塊       | operationId           | 快取鍵／失效時機                                     |
+| :--------- | :-------------------- | :--------------------------------------------------- |
+| 裁定的清單 | `listLeaderRulings`   | 任務加階段加頁；確認、任何一種 `409`、回到分頁時重讀 |
+| 一個單位   | `getLeaderRuling`     | 捲進畫面才讀，一次最多三個；確認與 `409` 之後重讀    |
+| 確認裁定   | `updateLeaderRuling`  | 成立後兩塊與概覽一起重讀                             |
+| 例外池     | `listFinalExceptions` | 同裁定的清單                                         |
+
+階段照任務現在的狀態：試標中與等待 IAA 確認是試標，正式標記中與已完成是正式標記；草稿沒有。
+
+## 負責人裁定
+
+- 標題 `負責人裁定 · {n} 項待裁定`（`Leader adjudication · {n} awaiting a ruling`），下面依任務一句說明，試標再一行「誰看得到理由」
+- **什麼時候在**：沒有能用的仲裁者時一直在，0 項也在；有能用的仲裁者時，有開放的單位才在
+- 一個單位一塊：`{樣本} · {標記員}`、定案來源那一句、題目卡、每一個爭議項、會不列入的關係、「確認裁定」
+- 每一項：輸出類型與是哪一項；`標記員：{name} · 審核員：{name}`；兩邊的答案；審核員理由；三個選項；理由欄
+- 還沒選完按「確認裁定」：`warning`「請完成所有爭議項目的裁定」，焦點到第一個沒選的；合不起來：寫在那幾項旁邊
+- 捲進畫面之前是骨架；讀不到只有那一塊有「重試」
+- 確認之後那一塊離開，焦點到下一塊的標題，沒有了就到區塊標題
+
+| 結果               | 畫面                               | 通知                                                      |
+| :----------------- | :--------------------------------- | :-------------------------------------------------------- |
+| 成立               | 單位離開；有兩者皆非時例外池多幾列 | `success`，L6                                             |
+| 有能裁的仲裁者了   | 單位離開，選的丟掉                 | `warning`，L5                                             |
+| 已經有人裁定       | 同上                               | `warning`，既有的「這個單位已經有人裁定，這次沒有送出。」 |
+| 審核改過           | 重讀，從頭選                       | `warning`，既有的「審核員剛才改了審核……」                 |
+| 自己還沒送出同一筆 | 換成「送出後顯示」，選的留著       | 那一句                                                    |
+| 沒有收到回應       | 都留著，可以再按                   | 既有的那一句                                              |
+
+## 最終例外池
+
+- 標題 `最終例外池 · {n} 項待處置`（`Final exception pool · {n} pending`）；0 項時只剩標題與 `最終例外池已清空`，沒有表格
+- 欄位：樣本 ID、標記員、審核員、爭議輸出類型、定案來源與理由、落入例外池時間、操作；「進入處置」是連結，單行
+- 定案來源與理由寫 `{來源} · {理由}`，沒寫的是 `未填寫理由`
+- 分頁列只在超過一頁時出現
+
+## 別處接上的字
+
+| 哪裡               | 字                                                                                                                            |
+| :----------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| 定稿卡、只能看的卡 | 規格 04-02 §定稿結果卡 第 9 條的四種依據                                                                                      |
+| 責任鏈             | `負責人裁定 A`、`負責人裁定 B`（原型的字；英文 `Leader adjudication A`、`Leader adjudication B`）；展開的角色是「專案負責人」 |
+| 流程抽屜           | L7                                                                                                                            |
+| 例外處置           | `負責人裁定（……） · 兩者皆非理由：{reason}`，規格 04-02 §例外處置畫面的外殼 第 7 條                                           |
+
+## 畫面狀態
+
+| 狀態       | 呈現                                                                                    |
+| :--------- | :-------------------------------------------------------------------------------------- |
+| loading    | 兩張卡各自的骨架，一則「載入中」；換頁時舊的留到新的回來                                |
+| error      | 各自的卡片裡「重試」（`TD/tab-load-error.tsx`），另一張照常                             |
+| empty      | 裁定：標題寫 0 項與說明，沒有單位；例外池：「最終例外池已清空」；沒有目前這一次執行：L2 |
+| 無權限     | 只有審核員角色：見上；讀到一半失去權限：這一頁既有的無權限畫面                          |
+| 欄位被遮蔽 | 自己還沒送出的單位與列：「送出後顯示」，按鈕停用，旁邊那一句（Q2）                      |
+
+## 要畫給維護者看的
+
+兩塊本身在 #1513 的原型看過。沒看過的：
+
+| #   | 畫面                                         | 中文                                                           | 英文                                                                                                                          |
+| :-- | :------------------------------------------- | :------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| L1  | 到 #1258 為止，「標記進度」只有這兩塊        | 既有的字                                                       | 既有的字                                                                                                                      |
+| L2  | 草稿時的「標記進度」                         | `尚無成員進度資料`、`回到概覽`（規格與 #1258 看過的字）        | 照 #1258                                                                                                                      |
+| L3  | 每個單位最上面有題目卡（Q4）                 | `原始文本`                                                     | 既有的字                                                                                                                      |
+| L4  | 兩塊各自的分頁列（Q3）                       | 這一頁既有的分頁字                                             | 既有的字                                                                                                                      |
+| L5  | 確認時已經有能裁的仲裁者（Q5）               | `現在有仲裁者可以裁定這個單位，這次沒有存入。`                 | `An arbiter can rule on this unit now, so nothing was saved.`                                                                 |
+| L6  | 裁定成功（Q5）                               | `已完成裁定`                                                   | `Ruling recorded`                                                                                                             |
+| L7  | 流程抽屜：由負責人裁定而定稿（Q5）           | `此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。` | `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it.` |
+| L8  | 自己還沒送出時的那一句（Q2）                 | `先送出自己的標記，才能裁定這一筆`                             | `Submit your own annotation before ruling on this item`                                                                       |
+| L9  | 手機：裁定的三個選項折行，例外池的表橫向捲動 | 既有的字                                                       | 既有的字                                                                                                                      |
+| L10 | 關頁籤時設定與裁定各問一次                   | 原型的字                                                       | 原型的字                                                                                                                      |
+
+## 版面與控制項對照
+
+數值與 `style-map.json` 由 `tasks.md` 1.6 量。
+
+| 區塊       | 斷點 | 看得出對錯的預期                               |
+| :--------- | :--- | :--------------------------------------------- |
+| 兩張卡     | 全部 | 裁定在上、例外池在下，間距和成員管理的卡片相同 |
+| 一個單位   | 桌機 | 單位之間一條線；三個選項同一排；選中的是成功色 |
+| 一個單位   | 手機 | 三個選項折行；沒有水平捲動                     |
+| 例外池的表 | 手機 | 在自己的框裡橫向捲動；「進入處置」不換行       |
+| 說明       | 全部 | 標題、說明、誰看得到理由依序；後者整塊只有一次 |
+
+### 已核可例外
+
+還沒有：量過之後逐筆寫依據。
+
+### 待維護者確認
+
+沒有。L1 到 L10 在開工之前給他看。
+
+## 元件與 design token
+
+只用既有的語意名稱，沒有新的 token。
+
+## 響應式與 a11y
+
+- 一個單位是有名稱的一組，名稱是 `{樣本} · {標記員}`；裡面每一項也是一組
+- 選項用 `aria-pressed`；理由欄連到「誰看得到理由」那一行
+- 停用的「確認裁定」「進入處置」可以聚焦，聽得到原因
+- 「進入處置」的名稱含樣本與標記員，不只是同樣的四個字
+
+## 待決問題
+
+Q3、Q4、Q5 要維護者看圖（L3 到 L7）；L1 請他確認中間這一段。
