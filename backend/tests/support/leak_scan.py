@@ -67,13 +67,11 @@ _FORBIDDEN = re.compile(
     + _BATCH
     + r"|classification_manifest|content_digests|review_\w+)"
     r"|\bdecision_payload\b"
-    r"|annotation_final_answer|INTO annotation_arbitration_vote|annotation_arbitration_vote AS"
-    r"|annotation_arbitration_vote\.(?:output_key|item_\w+|reason|ruled_\w+|review_\w+"
-    r"|choice(?! = 'neither'))"
+    r"|annotation_final_answer|annotation_arbitration_vote"
 )
 """``decision_payload`` is refused by its name alone, whatever the table is called in the statement:
 what may be done with it is said as whole statements below. The same goes for the final answers and
-the votes, but how many items were left to the project leader may be counted."""
+the votes."""
 
 _PUBLIC_LIST = re.compile(
     r"CAST\((?:CAST\()?replace\(replace\(CAST\(dataset_import_batch\.classification_manifest"
@@ -157,6 +155,18 @@ _LAST_REVIEW, _VOTES, _FINAL_ANSWER = (
 """What is in dispute in one unit, how it was ruled on and the answer it ended with, each whole:
 without the unit it does not match (#1350). Who may see any of it is shown by
 ``test_arbitration_isolation.py``; the reason of a ruling is only compared with one sent again."""
+_LEFT_TO_LEADER = re.compile(
+    r"^SELECT count\(CASE WHEN \(:e\.id IS NULL\) THEN votes\.assignment_id END\) AS \w+"
+    r" FROM \(SELECT :t\.assignment_id AS assignment_id FROM :t"
+    r" WHERE :t\.run_id IN \(:v(?:, :v)*\) AND :t\.choice = 'neither'\) AS votes"
+    r" FULL OUTER JOIN :e ON :e\.assignment_id = votes\.assignment_id$".replace(
+        ":t", "annotation_arbitration_vote"
+    )
+    .replace(":e", "task_annotation_exclusion")
+    .replace(":v", _BOUND)
+)
+"""How many items of some runs were left to the project leader, whole: one number and nothing of
+which they are. It is for whoever shows that number or has to know whether a round is over."""
 _RULES_ON_IT = re.compile(
     r"^INSERT INTO annotation_(?:arbitration_vote|final_answer) \([\w, ]+\)"
     r" VALUES \(:v(?:, :v)*\)$".replace(":v", _BOUND)
@@ -204,8 +214,11 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "createTaskPublication": (_PUBLIC_LIST,),
     "getReviewWorkspaceUnit": (_OWN_DRAFT, _OWN_REVIEW, _LAST_REVIEW, _VOTES, _FINAL_ANSWER),
     "updateReviewDraft": (_OWN_DRAFT, *_SAVES_DRAFT),
-    "updateReviewSubmission": (_OWN_REVIEW, _SENDS_REVIEW),
-    "updateReviewArbitration": (_LAST_REVIEW, _VOTES, _RULES_ON_IT),
+    "updateReviewSubmission": (_OWN_REVIEW, _SENDS_REVIEW, _LEFT_TO_LEADER),
+    "updateReviewArbitration": (_LAST_REVIEW, _VOTES, _RULES_ON_IT, _LEFT_TO_LEADER),
+    "getTaskOverview": (_LEFT_TO_LEADER,),
+    "getTaskMemberOverview": (_LEFT_TO_LEADER,),
+    "createTaskCycleClosure": (_LEFT_TO_LEADER,),
     # The whole statements first: the others take a part out, after which they match no more.
     "updateTaskDataset": (*_REPLACING, _PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE),
 }

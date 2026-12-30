@@ -8,16 +8,19 @@ applies them to every request. Each exception here has its counter-example (#120
 import re
 import uuid
 from itertools import count
+from typing import cast
 
 import pytest
 from sqlalchemy import Select, func, insert, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Dialect
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import constant
 from app.modules.task.models import AnnotationReviewUnit, TaskMembership
 from app.modules.task.models.review_revisions import AnnotationReviewRevision
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
+from app.modules.task.repository.rulings import RulingCounts
 from tests.support.leak_calls import operations
 from tests.support.leak_scan import forbidden_statement
 from tests.support.leak_scene import DOCUMENT
@@ -337,12 +340,50 @@ def test_only_ruling_may_write_one_and_gets_nothing_back(
 @pytest.mark.parametrize("operation", NO_RULING)
 def test_nobody_else_may_read_a_ruling(operation: str, dialect: Dialect) -> None:
     """The left column, the frame, both drafts, sending a review, the list, the annotators' own
-    pages and every other operation of the contract. How many were left to the leader is asked
-    without what they are."""
+    pages and every other operation of the contract."""
     for statement in (_last_review(), _votes(), _finals(), insert(VOTE), insert(FINAL)):
         assert forbidden_statement(_said(statement, dialect), operation)
-    chosen = VOTE.choice == constant("neither")
-    left = select(func.count(VOTE.assignment_id)).where(chosen)
-    assert not forbidden_statement(_said(left, dialect), operation)
-    assert forbidden_statement(_said(select(VOTE.choice), dialect), operation)
-    assert forbidden_statement(_said(select(VOTE.reason).where(chosen), dialect), operation)
+
+
+COUNT_THEM = (
+    *("getTaskOverview", "getTaskMemberOverview", "createTaskCycleClosure"),
+    *("updateReviewSubmission", "updateReviewArbitration"),
+)
+"""Who shows how many items were left to the leader, or has to know whether a run is over."""
+
+
+async def _counted(runs: int) -> object:
+    """Return the statement the application counts them with."""
+    asked: list[object] = []
+
+    class Session:
+        async def scalar(self, statement: object) -> int:
+            asked.append(statement)
+            return 0
+
+    await RulingCounts(cast(AsyncSession, Session())).open_exceptions(
+        [uuid.uuid4() for _ in range(runs)]
+    )
+    [statement] = asked
+    return statement
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+async def test_how_many_were_left_to_the_leader_is_told_and_not_which(dialect: Dialect) -> None:
+    """The whole statement and by operation; the votes with that choice, one by one, by nobody."""
+    left = VOTE.choice == constant("neither")
+    rows = [
+        _said(select(column).where(left), dialect)
+        for column in (VOTE.choice, VOTE.assignment_id, VOTE.reason, func.count(VOTE.assignment_id))
+    ]
+    every = sorted({each.id for each in operations(DOCUMENT)})
+    assert set(COUNT_THEM) <= set(every)
+
+    for runs in (1, 2):
+        counted = _said(await _counted(runs), dialect)
+        allowed = [name for name in every if not forbidden_statement(counted, name)]
+        assert allowed == sorted(COUNT_THEM)
+        for name in COUNT_THEM:
+            assert forbidden_statement(re.sub(r"count\((.*?) END\)", r"\1 END", counted), name)
+            assert forbidden_statement(f"{counted} WHERE 1 = 1", name)
+    assert all(forbidden_statement(each, name) for each in rows for name in every)
