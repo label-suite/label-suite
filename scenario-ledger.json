@@ -1185,7 +1185,7 @@
       "id": "03-03-S199",
       "status": "partial",
       "issue": 1517,
-      "note": "#1147 verifies the two rows and their counts with prepared numbers; a real dispute comes with #1350, and the number of real exceptions with #1517."
+      "note": "The annotation-arbitration change (#1350) verifies both rows with real disputes and items left to the leader (test_arbitration_numbers.py); what a disposition changes goes to #1517."
     },
     {
       "id": "03-03-S202",
@@ -1197,7 +1197,7 @@
       "id": "03-03-S205",
       "status": "partial",
       "issue": 1517,
-      "note": "#1147 verifies that every open condition is named at once with prepared numbers; real disputes come with #1350, real exceptions with #1517."
+      "note": "The annotation-arbitration change (#1350) verifies the refusal with real disputes and items left to the leader (test_arbitration_numbers.py); what a disposition changes goes to #1517."
     },
     {
       "id": "03-03-S50",
@@ -1312,7 +1312,7 @@
       "id": "03-03-S188",
       "status": "partial",
       "issue": 1517,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the two rows' position and wording with no button, figures 0; the real number of disputes comes with #1350, that of exceptions with #1517."
+      "note": "The annotation-arbitration change (#1350) verifies the real numbers of both pools before and after a ruling (test_arbitration_numbers.py); fewer exceptions after a disposition go to #1517."
     },
     {
       "id": "03-03-S326",
@@ -2443,15 +2443,15 @@
     },
     {
       "id": "04-02-S359",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Added by a spec change (#1236); no test yet. #1350 verifies the ruling and what is stored; #1351 completes it with the history tab."
+      "note": "The annotation-arbitration change (#1350) verifies the ruling and the reason that is stored (test_arbitration.py); the history tab goes to #1351."
     },
     {
       "id": "04-02-S360",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Added by a spec change (#1236); no test yet. #1350 verifies the ruling and what is stored; #1351 completes it with the history tab."
+      "note": "The annotation-arbitration change (#1350) verifies the event and the vote (test_arbitration.py); its words in the history tab go to #1351."
     },
     {
       "id": "04-02-S361",
@@ -3234,8 +3234,8 @@
     {
       "id": "03-03-S253",
       "status": "moved",
-      "issue": 1517,
-      "note": "Listed by the split of #781 (#1352); no test yet. #1258 verifies its half in the annotation progress; #1350 adds the number of dispute items, and #1517 completes it with that of exceptions."
+      "issue": 1258,
+      "note": "No test yet. #1350 makes the number of disputed items come from one place, the one the member management reads (test_arbitration_numbers.py); #1258 shows it in the annotation progress, and #1517 completes it with the numbers after a disposition."
     },
     {
       "id": "03-03-S440",
@@ -3758,9 +3758,9 @@
     },
     {
       "id": "04-02-S255",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1350 verifies the arbitration view; #1351 completes it with the history tab."
+      "note": "The annotation-arbitration change (#1350) verifies the unit, the list and the history as they are read (test_arbitration_read.py); the history tab goes to #1351."
     },
     {
       "id": "04-01-S239",
@@ -3776,9 +3776,9 @@
     },
     {
       "id": "04-02-S472",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1350 verifies the arbitration and the finalized card; #1351 completes it with the history tab."
+      "note": "The annotation-arbitration change (#1350) verifies what is refused, what is said before sending and the finalized card (annotation-workspace-page.arbitration.test.tsx, final-card.test.tsx); the row of the history tab in (3) and (4) goes to #1351."
     },
     {
       "id": "04-02-S473",
@@ -3800,15 +3800,15 @@
     },
     {
       "id": "04-02-S476",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Added by a spec change (#1511); no test yet. #1350 verifies the half of the arbiter; #1517 completes it with the exception pool."
+      "note": "The annotation-arbitration change (#1350) verifies (1), the choices of an arbiter (annotation-workspace-page.review-unsaved.test.tsx); (2), a disposition, goes to #1517."
     },
     {
       "id": "04-02-S477",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Added by a spec change (#1511); no test yet. #1350 verifies the half of the arbiter; #1517 completes it with the exception pool."
+      "note": "The annotation-arbitration change (#1350) verifies (1), a ruling that was not sent (annotation-workspace-page.review-unsaved.test.tsx); (2), a disposition, goes to #1517."
     },
     {
       "id": "04-02-S478",
@@ -3824,9 +3824,9 @@
     },
     {
       "id": "04-02-S480",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Added by a spec change (#1511); no test yet. #1350 verifies the half of the arbiter; #1517 completes it with the exception pool."
+      "note": "The annotation-arbitration change (#1350) verifies (1), the reason of a ruling (arbitration-card.test.tsx); (2), the reason of a disposition, goes to #1517."
     },
     {
       "id": "04-02-S481",
@@ -3878,9 +3878,9 @@
     },
     {
       "id": "04-02-S251",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1350 verifies (1), the arbiter; (2), the exception pool, goes to #1517."
+      "note": "The annotation-arbitration change (#1350) verifies (1), the arbiter takes the reviewer's side (test_arbitration.py); (2), the exception pool, goes to #1517."
     },
     {
       "id": "03-03-S511",
@@ -3890,9 +3890,9 @@
     },
     {
       "id": "04-02-S483",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Added by a spec change (#1514); no test yet. #1350 verifies the half of the arbiter; #1517 completes it with the exception pool."
+      "note": "The annotation-arbitration change (#1350) verifies (1) and (2), before and after a ruling (ruled-card.test.tsx); (3) and (4), the exception pool, go to #1517."
     },
     {
       "id": "03-03-S294",
@@ -3938,9 +3938,9 @@
     },
     {
       "id": "04-02-S484",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Added by a spec change (#1519); no test yet. #1350 verifies what is stored; #1351 completes it with the history tab."
+      "note": "The annotation-arbitration change (#1350) verifies which events are stored and which one keeps the answer (test_arbitration.py); the history tab goes to #1351."
     },
     {
       "id": "04-02-S402",
