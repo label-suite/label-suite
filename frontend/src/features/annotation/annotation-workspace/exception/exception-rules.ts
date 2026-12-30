@@ -21,18 +21,40 @@ export interface ExceptionStanding {
   near: { before: boolean; after: boolean };
 }
 
+const NOWHERE: ExceptionStanding = {
+  previous: null,
+  next: null,
+  near: { before: false, after: false },
+};
+
 /**
  * Finds an exception among the loaded rows. Those of an item he has to annotate
  * first are passed over, so more rows are wanted also when only such ones are
- * left at an end.
+ * left at an end. One that is not there any more still has neighbours: those on
+ * either side of the place it had.
+ *
+ * @param rows The loaded rows, in order.
+ * @param exceptionId The exception.
+ * @param place Its place as it was read last, from 1; null when it was not read.
  */
 export function exceptionStanding(
   rows: readonly ExceptionItemData[],
   exceptionId: string | null,
+  place: number | null,
 ): ExceptionStanding {
   const index = rows.findIndex((row) => row.exceptionId === exceptionId);
-  if (index < 0) return { previous: null, next: null, near: { before: false, after: false } };
   const isOpen = ({ isBlocked }: ExceptionItemData) => !isBlocked;
+  if (index < 0) {
+    if (place === null) return NOWHERE;
+    const before = rows.filter(({ position }) => position < place);
+    const previous = before.findLast(isOpen)?.exceptionId ?? null;
+    const next = rows.slice(before.length).find(isOpen)?.exceptionId ?? null;
+    const isAny = rows.length > 0;
+    return {
+      ...{ previous, next },
+      near: { before: isAny && previous === null, after: isAny && next === null },
+    };
+  }
   const previous = rows.slice(0, index).findLast(isOpen)?.exceptionId ?? null;
   const next = rows.slice(index + 1).find(isOpen)?.exceptionId ?? null;
   return {

@@ -82,7 +82,10 @@ const REFUSALS: Readonly<Record<string, ExceptionRefusal>> = {
 };
 
 /** What the read of an exception was refused for. */
-export function refusalOf({ isError, error }: Read<unknown>): ExceptionRefusal | null {
+export function refusalOf({
+  isError,
+  error,
+}: Pick<Read<unknown>, "isError" | "error">): ExceptionRefusal | null {
   if (!isError) return null;
   if (failureOf(error) === "notFound") return "unknown";
   return isApiError(error) ? (REFUSALS[error.code ?? ""] ?? null) : null;

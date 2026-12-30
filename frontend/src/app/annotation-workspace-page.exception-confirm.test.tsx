@@ -660,6 +660,60 @@ describe("重新載入只關那一項的事", () => {
   });
 });
 
+describe("清單變短之後目前這一項換了頁", () => {
+  /** A hundred and twenty units with one item each. */
+  async function openAt71(): Promise<void> {
+    backend.units = Array.from({ length: 120 }, (_, index) => exceptionUnit({ n: index + 1 }));
+    await openException(backend, exceptionUrl(exceptionIdOf(71)));
+    await waitFor(() => {
+      expect(button("下一項")).not.toHaveAttribute("aria-disabled", "true");
+    });
+  }
+  /** Another window settles the first `count`; the list is read again because of what he sends. */
+  async function shortenBy(count: number): Promise<void> {
+    for (let n = 1; n <= count; n += 1) backend.resolveElsewhere(n, 1, { action: "exclude" });
+    backend.trouble.set("resolution", "EXCEPTION_ALREADY_RESOLVED");
+    await adopt();
+    await confirm();
+    await screen.findByText(ZH.changed);
+    backend.trouble.clear();
+  }
+
+  it("it is found again, and both moves lead to its neighbours", async () => {
+    await openAt71();
+    await shortenBy(30);
+    await waitFor(() => {
+      expect(button("下一項")).not.toHaveAttribute("aria-disabled", "true");
+    });
+    await waitFor(() => {
+      expect(rows().some((row) => row.getAttribute("aria-current") === "true")).toBe(true);
+    });
+    expect(screen.getByTestId("ws-progress-text")).toHaveTextContent("待處置例外 90 項");
+    expect(button("上一項")).not.toHaveAttribute("aria-disabled", "true");
+    await press("下一項");
+    await goneOnTo(exceptionIdOf(72));
+  });
+
+  it("another window settled this one, too: he stays, is told, and can go on", async () => {
+    await openAt71();
+    await adopt();
+    await userEvent.type(reason(), "CANARY-理由");
+    backend.resolveElsewhere(71, 1, { action: "exclude" });
+    // What he sent before of another one makes the list be read again.
+    await act(() => changeInterfaceLanguage("en"));
+    await settled();
+    await waitFor(() => {
+      expect(screen.getByText(WORDS.en.first)).toBeVisible();
+    });
+
+    expect(at()).toBe(exceptionIdOf(71));
+    expect(reason()).toHaveValue("CANARY-理由");
+    expect(button("Next exception")).not.toHaveAttribute("aria-disabled", "true");
+    await press("Next exception");
+    await goneOnTo(exceptionIdOf(72));
+  });
+});
+
 describe("別的輸出類型不受影響", () => {
   it("another window settled another output type: his decision stands", async () => {
     const value = { paths: [["negative"]] };

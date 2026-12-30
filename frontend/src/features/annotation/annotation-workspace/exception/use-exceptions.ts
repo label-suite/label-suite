@@ -147,8 +147,8 @@ function usePlace(change: ChangeExceptionStage, address: ReturnType<typeof useEx
     change(() => ({ failed: null }));
     replace(to);
   };
-  const step = (rows: readonly ExceptionItemData[], by: -1 | 1) => {
-    const from = exceptionStanding(rows, at.current);
+  const step = (rows: readonly ExceptionItemData[], place: number | null, by: -1 | 1) => {
+    const from = exceptionStanding(rows, at.current, at.current === exceptionId ? place : null);
     const to = by === 1 ? from.next : from.previous;
     if (to !== null) go(to);
   };
@@ -221,10 +221,12 @@ export function useExceptions(page: WorkspacePage = NO_PAGE): ExceptionWorkspace
   const reach = useReach(reads.pages, answer?.pendingCount ?? 0, change);
   const queue = foldQueue(reads, retries.queue, reach);
   const rows = queue.kind === "rows" ? queue.rows : [];
-  const standing = exceptionStanding(rows, exceptionId);
   const row = rows.find((each) => each.exceptionId === exceptionId);
   const snapshot = useSnapshot(page, scope, answer ?? NOTHING_SET, exceptionId);
   const { key, isOpen } = snapshot;
+  const content = isOpen ? getException(key)?.content : undefined;
+  const place = content?.position ?? null;
+  const standing = exceptionStanding(rows, exceptionId, place);
   const close = useExceptionEvents({
     ...{ scope, language, ...page, ...snapshot, stage, change, reads, closed, exceptionId },
     ...{ isListed: row !== undefined, standing, reach, go },
@@ -244,7 +246,7 @@ export function useExceptions(page: WorkspacePage = NO_PAGE): ExceptionWorkspace
       ? null
       : {
           ...{ answer, exceptionId, queue, runType: scope.runType },
-          title: (isOpen ? getException(key)?.content : undefined) ?? titleOfRow(row),
+          title: content ?? titleOfRow(row),
           guidelines: reviewerGuidelines(scope, answer.guidelineId, { recheck, deny }),
           exception: foldException({
             ...{ isOpen, key, item: reads.item, retry: retries.item },
@@ -254,7 +256,7 @@ export function useExceptions(page: WorkspacePage = NO_PAGE): ExceptionWorkspace
           canGoBack: standing.previous !== null,
           canGoOn: standing.next !== null,
           step: (by: -1 | 1) => {
-            step(rows, by);
+            step(rows, place, by);
           },
           ...{ pick: go, reload, isReloading },
         };
