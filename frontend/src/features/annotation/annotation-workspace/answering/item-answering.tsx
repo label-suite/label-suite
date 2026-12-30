@@ -104,7 +104,7 @@ export function ItemAnswering(props: ItemAnsweringProps) {
   useFirstTitle(card, titleRef);
 
   const { lock } = stored;
-  const closed = lock === "round_closed" || writes.isClosed(datasetItemId);
+  const closed = lock === "round_closed" || writes.isClosed(datasetItemId, stored.revision);
   const submitted = stored.status === "submitted";
   const locked =
     isHeld || lock !== null || closed || (submitted && !stored.changeableAfterSubmission);

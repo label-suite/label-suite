@@ -29,6 +29,7 @@ import {
 } from "./annotation-list-page.test-helper";
 import {
   answeringBackend,
+  card,
   choice,
   chosen,
   notice,
@@ -631,30 +632,30 @@ describe("送出的結果回來時已經離開工作區", () => {
   });
 });
 
-describe("回應之前到別的頁籤又回來", () => {
-  const taken = () => refusal("NOT_FOUND", 404);
-  /** Submits the first item, which the platform answers with `answered`, and comes back before the answer. */
-  async function submitAndReturn(
-    answered: (() => Response) | null,
-    meanwhile: () => void = () => undefined,
-  ) {
-    await openChanged();
-    if (answered !== null) backend.answerWrite = answered;
-    const release = backend.hold(({ part }) => part === "submission");
-    await userEvent.click(submitButton());
-    await away(meanwhile);
-    return release;
-  }
-  /** He can answer the item, and it is stored. */
-  async function expectUsable(): Promise<void> {
-    await userEvent.click(choice("negative"));
-    expect(chosen()).toEqual(["negative"]);
-    backend.answerWrite = null;
-    await userEvent.click(saveButton());
-    await noticed("已儲存", "success");
-    expect(backend.stored.get(1)?.outputs).toEqual(answer("negative"));
-  }
+const taken = () => refusal("NOT_FOUND", 404);
+/** Submits the first item, which the platform answers with `answered`, and comes back before the answer. */
+async function submitAndReturn(
+  answered: (() => Response) | null,
+  meanwhile: () => void = () => undefined,
+) {
+  await openChanged();
+  if (answered !== null) backend.answerWrite = answered;
+  const release = backend.hold(({ part }) => part === "submission");
+  await userEvent.click(submitButton());
+  await away(meanwhile);
+  return release;
+}
+/** He can answer the item, and it is stored. */
+async function expectUsable(): Promise<void> {
+  await userEvent.click(choice("negative"));
+  expect(chosen()).toEqual(["negative"]);
+  backend.answerWrite = null;
+  await userEvent.click(saveButton());
+  await noticed("已儲存", "success");
+  expect(backend.stored.get(1)?.outputs).toEqual(answer("negative"));
+}
 
+describe("回應之前到別的頁籤又回來", () => {
   it("the item was given out anew, to him: he is told, and can answer it", async () => {
     const release = await submitAndReturn(taken, startRound);
     act(release);
@@ -741,6 +742,55 @@ describe("回應之前到別的頁籤又回來", () => {
     await noticed(`樣本 1：${N3}`, "warning");
     await settled();
     expect(currentUrl()).toBe(DASHBOARD_PATH);
+  });
+});
+
+describe("上一回合的「已經結束」晚到", () => {
+  const ended = () => refusal("ANNOTATION_ROUND_CLOSED", 409);
+
+  it("he is at the same item of a new round: he is told, and can answer and send it", async () => {
+    const release = await submitAndReturn(ended, startRound);
+    act(release);
+
+    await noticed(NOT_STORED["zh-TW"], "warning");
+    await settled();
+    expect(note()).toBeNull();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled", "true");
+    await expectUsable();
+  });
+
+  it("the item of the new round is still being read: the same once it is there", async () => {
+    const releaseItem = backend.hold(({ part }) => part === "item" && backend.round === "round-2");
+    const release = await submitAndReturn(ended, startRound);
+    act(release);
+    await settled();
+    act(releaseItem);
+
+    await waitFor(() => {
+      expect(note()).toBeNull();
+    });
+    await settled();
+    await expectUsable();
+  });
+
+  it.each([
+    ["the round has ended", ended],
+    ["it is not his any more", () => refusal("NOT_FOUND", 404)],
+  ])("%s: what he has filled in since in the new round stays", async (_name, answered) => {
+    const release = await submitAndReturn(answered, () => {
+      startRound();
+      backend.outputTypes = [MULTI];
+      backend.prefills = () => [];
+    });
+    await userEvent.click(within(card()).getAllByRole("button", { pressed: false })[0] ?? card());
+    const filled = chosen();
+    expect(filled).toHaveLength(1);
+    act(release);
+    await settled();
+
+    expect(chosen()).toEqual(filled);
+    expect(note()).toBeNull();
+    expect(status()).toBe(CHANGED);
   });
 });
 

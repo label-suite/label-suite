@@ -43,8 +43,11 @@ export interface WritePress extends Omit<WriteOrder, "scope" | "key"> {
 export interface AnswerWrites {
   /** The key of what is kept of an item. */
   keyOf: (datasetItemId: string) => string;
-  /** The round was found to be over when this item was written. */
-  isClosed: (datasetItemId: string) => boolean;
+  /**
+   * The round was found to be over when this item was written. It holds for the
+   * version that was written alone: a new round gives the item another one.
+   */
+  isClosed: (datasetItemId: string, revision: string) => boolean;
   /**
    * Writes the answer; does nothing while the item is being written.
    *
@@ -61,7 +64,7 @@ export interface AnswerWrites {
 interface ShownWorkspace extends Pick<AnswerWrites, "keyOf"> {
   ports: WritePorts;
   /** Remembers that the round of an item is over. */
-  close: (key: string) => void;
+  close: (key: string, revision: string) => void;
   t: TFunction<"annotationWorkspace">;
 }
 
@@ -75,14 +78,15 @@ export function useAnswerWrites(
 ): AnswerWrites {
   const client = useQueryClient();
   const { t } = useTranslation("annotationWorkspace");
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  /** The version of each item whose round was found to be over. */
+  const [closed, setClosed] = useState<ReadonlyMap<string, string>>(new Map());
   const { taskId, runType } = scope;
   const keyOf = useCallback(
     (itemId: string) => answerKey({ tabId, taskId, runType, itemId }),
     [tabId, taskId, runType],
   );
-  const close = useCallback((key: string) => {
-    setClosed((now) => new Set(now).add(key));
+  const close = useCallback((key: string, revision: string) => {
+    setClosed((now) => new Map(now).set(key, revision));
   }, []);
   const latest = useRef<ShownWorkspace>({ keyOf, ports, close, t });
   latest.current = { keyOf, ports, close, t };
@@ -111,8 +115,8 @@ export function useAnswerWrites(
             return page !== null && page.keyOf(page.ports.sampleNow()) === key;
           },
           t: () => (now() ?? latest.current).t,
-          close: () => {
-            now()?.close(key);
+          close: (revision) => {
+            now()?.close(key, revision);
           },
         });
         return result.kind === "invalid" ? result.errors : null;
@@ -126,7 +130,7 @@ export function useAnswerWrites(
   return useMemo(
     () => ({
       keyOf,
-      isClosed: (itemId) => closed.has(keyOf(itemId)),
+      isClosed: (itemId, revision) => closed.get(keyOf(itemId)) === revision,
       write,
       tellLost: (lock = null) => {
         const { t: words } = latest.current;
