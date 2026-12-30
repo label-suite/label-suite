@@ -86,7 +86,7 @@
 - [x] 7.4 沒送出的裁定：`RA/unsaved-rulings.ts`；`RV/unsaved-reviews.ts` 的關閉視窗多收它，名稱與順序的規則同一份。先寫失敗的 `RA/unsaved-rulings.test.ts`（換任務、登出、換帳號、審核改過、有人裁定）與 `APP/annotation-workspace-page.review-unsaved.test.tsx` 加 `[04-02-S476]`、`[04-02-S477]`（兩種語言）、「看過新的審核之後從頭選」、網址與瀏覽器的儲存空間沒有內容。驗證：以上，既有的斷言不改；「前端檢查」（等 7.3） [@frontend-developer]
 - [x] 7.5 裁定之後：`RA/ruled-card.tsx`；`RV/submitted-review-card.tsx`、`RV/unit-context.tsx` 與不能送出的說明。先寫失敗的 `RA/ruled-card.test.tsx`：`[04-02-S481]`（三種人、兩種語言，含橫幅）、「裁定過等處置時換一句」、`[04-02-S483]`（還沒裁定與裁定之後，兩種語言）、沒有資格的審核員看到的逐項（N1，`item` 是 `null` 時只寫輸出類型）；`RV/submitted-review-card.test.tsx`：`[04-02-S365]`；`RV/review-unit.test.tsx`：`[04-01-S241]`（工作區那一半，兩種語言；清單那一半由 3.1 的補充測試守）。驗證：以上、「標記員與審核卡沒有變」；「前端檢查」（ui §裁定之後；等 7.4） [@frontend-developer]
 - [x] 7.6 定稿卡：`RV/final-card.tsx`、`conflict-chain.tsx`、`review-route.ts`。先寫失敗的 `RV/final-card.test.tsx` 加 `[04-02-S338]`（兩種語言）、「不列入的關係各一列」「沒有標的那一側在定稿卡寫同一個字」「責任鏈接上仲裁」，既有的斷言不改；`RV/review-flow-sheet.test.tsx` 加仲裁那一條路。驗證：以上；「前端檢查」（ui §定稿卡；等 7.5） [@frontend-developer]
-- [ ] 7.7 兩句既有的說明：`admin.json` 的「裁定爭議」、`taskDetail.json` 的仲裁者清單，中英文。先寫失敗的 `frontend/src/features/admin/role-settings/role-settings-read.test.tsx`：`[06-02-S86]`；設定分頁審核設定的測試：`[03-03-S144]`（從原來的測試移過來）。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：以上；`git grep -n 'arbiter_ids' frontend/src/lib` 沒有；`pnpm check:specs`；「前端檢查」（等 7.6） [@frontend-developer]
+- [x] 7.7 兩句既有的說明：`admin.json` 的「裁定爭議」、`taskDetail.json` 的仲裁者清單，中英文。先寫失敗的 `frontend/src/features/admin/role-settings/role-settings-read.test.tsx`：`[06-02-S86]`；設定分頁審核設定的測試：`[03-03-S144]`（從原來的測試移過來）。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：以上；`git grep -n 'arbiter_ids' frontend/src/lib` 沒有；`pnpm check:specs`；「前端檢查」（等 7.6） [@frontend-developer]
 
 ## 8. 關卡：前端審查
 

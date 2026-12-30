@@ -38,7 +38,7 @@ const PENDING_TASK_KEYS = [
   "發布、退回 draft、結案、重試 IAA、停用資料隔離",
   "刪除 draft 任務",
   "最終例外池四種處置",
-  "arbiter_ids 為空時由專案負責人裁定爭議",
+  "沒有仲裁者可以裁定時，由專案負責人裁定爭議",
 ] as const;
 
 /** The reviewer's three dataset cells, fixed off (06-02-S85), by description. */
@@ -55,7 +55,7 @@ const REVIEWER_LOCKED_ROWS = [
   "刪除 draft 任務",
   "以 annotator 模式執行標記",
   "最終例外池四種處置",
-  "arbiter_ids 為空時由專案負責人裁定爭議",
+  "沒有仲裁者可以裁定時，由專案負責人裁定爭議",
   "檢視資料集統計",
   "檢視資料品質頁",
   "下載/匯出資料結果",

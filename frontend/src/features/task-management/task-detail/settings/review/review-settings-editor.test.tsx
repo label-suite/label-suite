@@ -5,12 +5,15 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskReviewRosterEligibleData } from "@/api/generated/label-suite.schemas";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { ReviewSettingsEditor } from "./review-settings-editor";
 import type { ReviewListError, ReviewValues } from "./roster-rules";
+
+afterEach(() => changeInterfaceLanguage("zh-TW"));
 
 function person(membershipId: string, name: string | null): TaskReviewRosterEligibleData {
   return {
@@ -82,12 +85,28 @@ describe("ReviewSettingsEditor", () => {
     );
   });
 
+  it.each([
+    [
+      "zh-TW",
+      "被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己標記過或審過的那一單位。可留空，留空時由專案負責人裁定爭議。",
+    ],
+    [
+      "en",
+      "Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they annotated or reviewed. Leave empty to have the project leader rule on disputes.",
+    ],
+  ] as const)("[03-03-S144] 編輯區講明仲裁者不接新審核 (%s)", async (language, note) => {
+    await changeInterfaceLanguage(language);
+    render(<Editor />);
+
+    expect(screen.getByText(note)).toBeInTheDocument();
+  });
+
   it("keeps the arbiter note on screen and has no number field, radio or switch", () => {
     render(<Editor />);
 
     expect(
       screen.getByText(
-        "被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。",
+        "被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己標記過或審過的那一單位。可留空，留空時由專案負責人裁定爭議。",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();

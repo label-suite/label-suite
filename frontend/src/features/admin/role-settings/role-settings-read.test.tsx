@@ -10,7 +10,7 @@ import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { getGetRoleMatrixQueryKey } from "@/api/generated/label-suite";
-import { i18n } from "@/lib/i18n";
+import { changeInterfaceLanguage, i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import {
   ROLE_MATRIX_MESSAGES,
@@ -188,7 +188,7 @@ describe("the loaded matrix", () => {
       ["以 annotator 模式執行標記", false, false, true],
       ["以 reviewer 模式執行審核", false, true, false],
       ["最終例外池四種處置", true, false, false],
-      ["arbiter_ids 為空時由專案負責人裁定爭議", true, false, false],
+      ["沒有仲裁者可以裁定時，由專案負責人裁定爭議", true, false, false],
       ["檢視資料集統計", true, false, false],
       ["檢視資料品質頁", true, false, false],
       ["下載/匯出資料結果", true, false, false],
@@ -213,7 +213,7 @@ describe("the loaded matrix", () => {
       "發布、退回 draft、結案、重試 IAA、停用資料隔離",
       "刪除 draft 任務",
       "最終例外池四種處置",
-      "arbiter_ids 為空時由專案負責人裁定爭議",
+      "沒有仲裁者可以裁定時，由專案負責人裁定爭議",
     ]) {
       expect(checkbox("專案負責人", description)).toBeChecked();
       expect(checkbox("審核員", description)).not.toBeChecked();
@@ -230,7 +230,7 @@ describe("the loaded matrix", () => {
       "發布、退回 draft、結案、重試 IAA、停用資料隔離",
       "刪除 draft 任務",
       "最終例外池四種處置",
-      "arbiter_ids 為空時由專案負責人裁定爭議",
+      "沒有仲裁者可以裁定時，由專案負責人裁定爭議",
       "檢視全平台統計",
     ]) {
       const row = rowOf(table, description);
@@ -241,12 +241,24 @@ describe("the loaded matrix", () => {
       "發布、退回 draft、結案、重試 IAA、停用資料隔離",
       "刪除 draft 任務",
       "最終例外池四種處置",
-      "arbiter_ids 為空時由專案負責人裁定爭議",
+      "沒有仲裁者可以裁定時，由專案負責人裁定爭議",
     ]) {
       expect(
         within(rowOf(table, description)).getAllByRole("img", { name: "固定關閉，不能修改" }),
       ).toHaveLength(2);
     }
+  });
+
+  it.each([
+    ["zh-TW", "沒有仲裁者可以裁定時，由專案負責人裁定爭議"],
+    ["en", "Adjudicate disputes as project leader when no arbiter can"],
+  ] as const)("[06-02-S86] 裁定爭議的說明涵蓋所有情況 (%s)", async (language, words) => {
+    await changeInterfaceLanguage(language);
+    server.use(roleMatrixHandler());
+    renderRoleSettings();
+
+    expect(await screen.findAllByText(words)).not.toHaveLength(0);
+    expect(document.body).not.toHaveTextContent("arbiter_ids");
   });
 
   it("[06-02-S38] marks only the reviewer's 檢視任務詳情 cell （唯讀）, still an on/off checkbox", async () => {

@@ -81,7 +81,7 @@ const SAMPLING_RULE_EN =
 const FORCE_LOCKED = "只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。";
 const RESET_TAG = "已重設為預設值";
 const ARBITER_NOTE =
-  "被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。";
+  "被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己標記過或審過的那一單位。可留空，留空時由專案負責人裁定爭議。";
 
 /** The guideline as the settings read carries it. */
 interface StoredGuideline {
@@ -822,7 +822,7 @@ test.describe("審核設定", () => {
     ]);
   });
 
-  test("[03-03-S144] 編輯區講明仲裁者不接新審核", async ({ page }) => {
+  test("編輯區講明仲裁者不接新審核", async ({ page }) => {
     const task = await leaderWith(page);
     twoReviewers(task);
     await openSettings(page, task, "審核設定");
