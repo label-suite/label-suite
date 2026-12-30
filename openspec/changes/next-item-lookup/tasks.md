@@ -12,7 +12,7 @@
 
 ## 1. 核對
 
-- [ ] 1.1 併入最新的 `origin/main`，確認 #1259 還沒有在實作（沒有它的程式），有就停下。核對並把「相同／不同」寫進 issue #1483，**不同就停下回報**：(1) `next_unsubmitted`、`own_slots`、`has_no_exclusion`、`of_submission`、`slot_counts` 和 sd 寫的相同；(2) #1258 有沒有合併，合併了就連 `excluded` 一起數；(3) `specs/` 的 MODIFIED 和 `openspec/specs/annotation-submission` 逐條比，Scenario 一個不少。驗證：`cd backend && uv run alembic heads` 只有 `a3f6d08b27c1`，不同就記下實際的；`pnpm check:specs`；`pnpm exec openspec validate next-item-lookup --strict` 通過，沒有「Archive would refuse」 [@backend-developer]
+- [x] 1.1 併入最新的 `origin/main`，確認 #1259 還沒有在實作（沒有它的程式），有就停下。核對並把「相同／不同」寫進 issue #1483，**不同就停下回報**：(1) `next_unsubmitted`、`own_slots`、`has_no_exclusion`、`of_submission`、`slot_counts` 和 sd 寫的相同；(2) #1258 有沒有合併，合併了就連 `excluded` 一起數；(3) `specs/` 的 MODIFIED 和 `openspec/specs/annotation-submission` 逐條比，Scenario 一個不少。驗證：`cd backend && uv run alembic heads` 只有 `a3f6d08b27c1`，不同就記下實際的；`pnpm check:specs`；`pnpm exec openspec validate next-item-lookup --strict` 通過，沒有「Archive would refuse」 [@backend-developer]
 
 ## 2. 後端
 
