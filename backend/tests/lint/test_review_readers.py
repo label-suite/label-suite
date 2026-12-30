@@ -238,7 +238,7 @@ CLOSED_TO: Mapping[str, tuple[str, Callable[[Mapping[str, str]], list[str]]]] = 
     "the list": (review_list.LIST, review_list.all_problems),
     "an annotator's read": ("service/annotation_items.py", annotation_list.all_problems),
 }
-"""Where nobody may read a ruling, and the check that covers it."""
+"""Where nobody may read a ruling or a resolution, and the check that covers it."""
 
 
 @pytest.mark.parametrize("where", CLOSED_TO)
@@ -266,6 +266,42 @@ def test_a_ruling_is_read_only_where_it_is_listed(where: str, behind: bool, line
     ways = (f"{reads}: {name}", f"{reads}: answers ({name})", "repository/rulings.py: the review")
     assert set(ways) & set(told)
     assert check(program()) == []
+
+
+@pytest.mark.parametrize("where", CLOSED_TO)
+@pytest.mark.parametrize("behind", [False, True], ids=["itself", "through a neutral file"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "from app.modules.task.repository.resolutions import ResolutionRepository",
+        "from app.modules.task.models.exceptions import AnnotationExceptionResolution",
+    ],
+    ids=["the way", "the resolutions"],
+)
+def test_a_resolution_is_read_only_where_it_is_listed(where: str, behind: bool, line: str) -> None:
+    """Scenario: 讀例外收尾只有列出的地方."""
+    path, check = CLOSED_TO[where]
+    files, reads = program(), "service/handy.py" if behind else path
+    if behind:
+        files[path] += "\nfrom app.modules.task.service.handy import last\n"
+    files[reads] = f"{files.get(reads, '')}\n{line}\n"
+
+    told = check(files)
+
+    name = line.rpartition(" ")[2]
+    ways = (f"{reads}: {name}", f"{reads}: answers ({name})")
+    assert {*ways, "repository/resolutions.py: the review"} & set(told)
+    assert check(program()) == []
+
+
+def test_the_leaders_reads_go_through_the_same_doors() -> None:
+    """Scenario: 讀例外收尾只有列出的地方, the other way round: showing somebody an exception reads
+    no annotator's record on its own."""
+    files, shows = program(), "service/exception_items.py"
+    files[shows] += "\nfrom app.modules.task.models import AnnotationRecord\n"
+    files[shows] += "row = select(AnnotationRecord.answer_payload)\n"
+
+    assert all_problems(files) == [f"{shows}: answer_payload"]
 
 
 def test_protected_data_read_by_a_neutral_helper_is_found() -> None:

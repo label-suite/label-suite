@@ -27,7 +27,12 @@ MODULE = Path(__file__).resolve().parents[2] / "app" / "modules" / "task"
 TASK = "app.modules.task"
 RECORD = "AnnotationRecord"
 DECIDED = frozenset(
-    {"AnnotationArbitrationVote", "AnnotationFinalAnswer", "AnnotationReviewRevision"}
+    {
+        "AnnotationArbitrationVote",
+        "AnnotationExceptionResolution",
+        "AnnotationFinalAnswer",
+        "AnnotationReviewRevision",
+    }
 )
 """What holds a decision of the review; no page of an annotator may name one (Hard Rule 6)."""
 
