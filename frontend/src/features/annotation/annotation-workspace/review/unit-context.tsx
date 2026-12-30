@@ -85,7 +85,8 @@ export function UnitContext(props: UnitContextProps) {
       <span
         data-testid="ws-unit-state-pill"
         data-state={shown}
-        className={cn(BADGE, STATES[shown])}
+        // The longest words are wider than a small phone in English: there they take a second line.
+        className={cn(BADGE, "whitespace-normal", STATES[shown])}
       >
         {t(
           shown === "disputed" && isWithLeader
