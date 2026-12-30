@@ -81,15 +81,15 @@ path 與 `runType`。
 
 ### Response
 
-| 欄位             | 型別                        | nullable | 說明                                        |
-| :--------------- | :-------------------------- | :------- | :------------------------------------------ |
-| `unitId`         | string                      | 否       |                                             |
-| `fields`         | 同 `getReviewWorkspaceUnit` | 否       | 題目                                        |
-| `answer`         | 同左的 `answer.outputs`     | 是       | 標記員送出的整份；`isBlocked` 時 `null`     |
-| `reviewRevision` | string                      | 是       | 確認時送回；`isBlocked` 時 `null`           |
-| `arbitration`    | `ArbitrationData`           | 是       | 和仲裁者拿到的同一份；`isBlocked` 時 `null` |
-| `hiddenItems`    | `{ outputType, isWhole }[]` | 否       | `isBlocked` 時的每一項；其他時候是空的      |
-| `isBlocked`      | boolean                     | 否       |                                             |
+| 欄位             | 型別                        | nullable | 說明                                               |
+| :--------------- | :-------------------------- | :------- | :------------------------------------------------- |
+| `unitId`         | string                      | 否       |                                                    |
+| `fields`         | 同 `getReviewWorkspaceUnit` | 否       | 題目                                               |
+| `answer`         | 同左的 `answer.outputs`     | 是       | 標記員送出的整份；`isBlocked` 時 `null`            |
+| `reviewRevision` | string                      | 是       | 確認時送回；`isBlocked` 時 `null`                  |
+| `arbitration`    | `ArbitrationData`           | 是       | 和仲裁者拿到的同一份；`isBlocked` 時 `null`        |
+| `hiddenItems`    | `{ outputType, count }[]`   | 否       | `isBlocked` 時每一種輸出類型有幾項；其他時候是空的 |
+| `isBlocked`      | boolean                     | 否       |                                                    |
 
 ### 欄位遮蔽
 
