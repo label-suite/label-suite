@@ -2970,7 +2970,7 @@
       "id": "03-03-S400",
       "status": "moved",
       "issue": 1259,
-      "note": "Rewritten by a spec change (#1529); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
     },
     {
       "id": "02-01-S46",
@@ -3126,8 +3126,8 @@
     {
       "id": "03-03-S421",
       "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1326); no test yet. #1259 builds the review history and its filter in the result tab."
+      "issue": 1531,
+      "note": "Added by a spec change (#1326); no test yet. #1531 builds the review history of the annotation results, split from #1259."
     },
     {
       "id": "04-01-S177",
@@ -3664,8 +3664,8 @@
     {
       "id": "03-03-S299",
       "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1367); no test yet. #1259 brings the review history."
+      "issue": 1531,
+      "note": "Rewritten by a spec change (#1367); no test yet. #1531 builds the review history of the annotation results, split from #1259."
     },
     {
       "id": "05-01-S11",
@@ -3904,7 +3904,7 @@
       "id": "03-03-S512",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "04-02-S268",
@@ -3916,7 +3916,7 @@
       "id": "03-03-S288",
       "status": "moved",
       "issue": 1259,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
     },
     {
       "id": "03-03-S268",
@@ -3934,7 +3934,7 @@
       "id": "03-03-S513",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "04-02-S484",
@@ -4160,6 +4160,60 @@
       "status": "moved",
       "issue": 1517,
       "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "03-03-S300",
+      "status": "moved",
+      "issue": 1531,
+      "note": "Split from #1259; no test yet. #1531 builds the review history of the annotation results."
+    },
+    {
+      "id": "03-03-S305",
+      "status": "moved",
+      "issue": 1531,
+      "note": "Split from #1259; no test yet. #1531 builds the review history of the annotation results."
+    },
+    {
+      "id": "03-03-S307",
+      "status": "moved",
+      "issue": 1531,
+      "note": "Split from #1259; no test yet. #1531 builds the review history of the annotation results."
+    },
+    {
+      "id": "03-03-S518",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S519",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S520",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S521",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S522",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "04-02-S496",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
     }
   ]
 }
