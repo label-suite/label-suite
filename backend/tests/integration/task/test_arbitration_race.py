@@ -22,7 +22,7 @@ from tests.support.arbitration import arbitration_body, ruled
 from tests.support.closing import run_state
 from tests.support.leak_scan import sent_statements
 from tests.support.mail import PublishSpy
-from tests.support.overlap import in_order, overlapping
+from tests.support.overlap import overlapping
 from tests.support.review_sending import ONE, Kept, kept, running_of
 from tests.support.review_workspace import ARBITRATION
 from tests.support.ruling import Court, court
@@ -37,8 +37,6 @@ REVIEWED = "INSERT INTO annotation_review_submission_revision"
 """A review stands here with all its locks taken."""
 BEGINS = "UPDATE task SET"
 """Both begin with the task's lock."""
-LEFT = "INSERT INTO audit_events"
-"""Disabling a member stands here with the task and the member locked."""
 
 DISPUTE = {ONE: {**label("negative"), "decision": "modify", "reason": "one"}}
 OTHER = {ONE: {"decision": "bypass", "reason": "two"}}
@@ -130,19 +128,24 @@ async def test_the_reviewer_changes_his_review(
 async def test_the_arbiter_is_disabled(
     client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine, ruled_first: bool
 ) -> None:
-    """The same scenario: what he ruled stands, and what comes later is not written."""
+    """The same scenario: what he ruled stands, and what comes later is not written. The one who
+    waits was found to be allowed to before the other one wrote."""
     where = await court(client, account_db)
     [unit] = where.floor.slots
     await where.jia.sent(unit, DISPUTE)
+    ruling = _rule(where)
     leave = where.floor.set_status(where.arbiter.member, "disabled")
 
+    async with asyncio.timeout(3 * WAIT_SECONDS):
+        pair = (ruling, leave) if ruled_first else (leave, ruling)
+        leading, following = await in_turn(engine, *pair)
+        done, late = await leading, await following
+    sent, left = (done, late) if ruled_first else (late, done)
+
     if ruled_first:
-        sent, left = await in_order(engine, _rule(where), leave, stop_before=RULED)
         assert ok_data(sent)["state"] == "finalized"
     else:
-        left, sent = await in_order(engine, leave, _rule(where), stop_before=LEFT)
         assert_status(sent, 404, "NOT_FOUND")
-
     assert left.is_success, left.text
     now = await kept(account_db)
     assert _written(now) == ((1, 1, 1, 1) if ruled_first else (1, 0, 0, 0))
