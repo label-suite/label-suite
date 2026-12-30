@@ -1,4 +1,6 @@
-"""What is in dispute in a unit and how it was ruled on (annotation-arbitration D3, D10).
+"""What is in dispute in a unit, how it was ruled on and what was resolved of it.
+
+annotation-arbitration D3, D10; final-exceptions E2, E4.
 
 The one place that reads a review of somebody else to work out what is in dispute. Whoever calls has
 decided that the reviewer may see it: before a ruling only who can rule (Hard Rule 6). Reading is
@@ -16,17 +18,20 @@ from app.modules.task.answer_diff import Output
 from app.modules.task.answer_settings import AnswerRules, answer_rules
 from app.modules.task.dispute_items import Disputes, dispute_items
 from app.modules.task.repository import AnnotationTaskRow
+from app.modules.task.repository.resolutions import ResolutionRepository, ResolutionRow
 from app.modules.task.repository.review_revisions import ReviewRevisionRepository, SentRevision
 from app.modules.task.repository.rulings import RulingRepository, VoteRow
 from app.modules.task.service.annotation_tasks import frozen_settings
 from app.modules.task.service.reviewed_answer import AnnotationRecordRow, reviewed_answer
+from app.modules.task.taken_answers import Resolved
+from app.modules.task.work_states import ArbitrationChoice, ExceptionAction
 from app.modules.task.workspace_settings import (
     WorkspaceCatalog,
     WorkspaceOutput,
     workspace_outputs,
 )
 
-__all__ = ["DisputedUnit", "UnitRulingReader", "UnitRulings"]
+__all__ = ["DisputedUnit", "Standing", "UnitRulingReader", "UnitRulings"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +43,7 @@ class DisputedUnit:
         annotator: The submitted answer, every output type.
         review: The last review.
         votes: The ruling, in the order of the items; none before there is one.
+        resolutions: What the project leaders decided since, the oldest first.
         outputs: The output types of the task with their settings.
     """
 
@@ -45,7 +51,21 @@ class DisputedUnit:
     annotator: Sequence[Output] = field(repr=False)
     review: SentRevision = field(repr=False)
     votes: Sequence[VoteRow] = field(repr=False)
+    resolutions: Sequence[ResolutionRow] = field(repr=False)
     outputs: Sequence[WorkspaceOutput] = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class Standing:
+    """What holds for each item of a unit after some confirmation.
+
+    Attributes:
+        choices: What became of each item, in their order; ``neither`` while it is open.
+        resolved: Which of them the project leaders decided, and the answers they wrote.
+    """
+
+    choices: tuple[ArbitrationChoice | ExceptionAction, ...]
+    resolved: Resolved
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +80,7 @@ class UnitRulings:
         disputes: What is in dispute.
         votes: How each item was ruled on, in the same order; none before there is a ruling.
         rules: What the settings ask of an answer.
+        resolutions: What the project leaders decided since, the oldest first.
     """
 
     assignment_id: uuid.UUID
@@ -69,6 +90,32 @@ class UnitRulings:
     disputes: Disputes = field(repr=False)
     votes: Sequence[VoteRow] = field(repr=False)
     rules: AnswerRules = field(repr=False)
+    resolutions: Sequence[ResolutionRow] = field(default=(), repr=False)
+
+    @property
+    def revision(self) -> int:
+        """How often the unit was resolved; 0 before the first time."""
+        return max((each.batch_no for each in self.resolutions), default=0)
+
+    def standing(self, until: int | None = None) -> Standing:
+        """Return what holds for each item of a unit that was ruled on.
+
+        Args:
+            until: The confirmation after which it is looked at, from 0; ``None`` for now.
+        """
+        numbers = {vote.id: number for number, vote in enumerate(self.votes)}
+        choices: list[ArbitrationChoice | ExceptionAction] = [vote.choice for vote in self.votes]
+        resolved, customs = set[int](), dict[str, Output]()
+        for each in self.resolutions:
+            if until is not None and each.batch_no > until:
+                continue
+            number = numbers[each.vote_id]
+            choices[number] = each.action
+            resolved.add(number)
+            if each.custom_answer is not None:
+                kind = self.votes[number].output_key
+                customs[kind] = {"kind": kind, **each.custom_answer, "bypass_reason": ""}
+        return Standing(tuple(choices), Resolved(frozenset(resolved), customs))
 
 
 class UnitRulingReader:
@@ -84,6 +131,7 @@ class UnitRulingReader:
         self._catalog = catalog
         self._revisions = ReviewRevisionRepository(db)
         self._rulings = RulingRepository(db)
+        self._resolutions = ResolutionRepository(db)
 
     async def read(
         self,
@@ -106,11 +154,14 @@ class UnitRulingReader:
         """
         if record is None:
             record = await reviewed_answer(self._db, run_id, assignment_id)
+        votes = await self._rulings.votes(assignment_id)
         return DisputedUnit(
             assignment_id,
             record.answer_payload["outputs"],
             await self._revisions.latest(assignment_id),
-            await self._rulings.votes(assignment_id),
+            votes,
+            # Nothing can be resolved before there is a ruling.
+            await self._resolutions.of_unit(assignment_id) if votes else (),
             workspace_outputs(frozen_settings(row), self._catalog).outputs,
         )
 
@@ -125,4 +176,5 @@ class UnitRulingReader:
             disputes=dispute_items(read.annotator, read.review.decision_payload["outputs"], rules),
             votes=read.votes,
             rules=rules,
+            resolutions=read.resolutions,
         )

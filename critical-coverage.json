@@ -118,6 +118,8 @@
         "backend/app/modules/task/final_answer.py",
         "backend/app/modules/task/taken_answers.py",
         "backend/app/modules/task/repository/arbitration_rules.py",
+        "backend/app/modules/task/repository/exceptions.py",
+        "backend/app/modules/task/repository/resolutions.py",
         "backend/app/modules/task/repository/rulings.py",
         "backend/app/modules/task/router/arbitration.py",
         "backend/app/modules/task/router/exceptions.py",

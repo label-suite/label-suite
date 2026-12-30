@@ -30,6 +30,18 @@ from app.modules.task.models import AnnotationReviewUnit, TaskMembership
 from tests.factories.datasets import CANARIES, SourceFile, canary_file
 from tests.support.browser import Browser
 from tests.support.leak_calls import Operation, Target
+from tests.support.leak_statements import (
+    BOUND,
+    FINAL_ANSWER,
+    LAST_REVIEW,
+    LEFT_TO_LEADER,
+    OWN_DRAFT,
+    OWN_REVIEW,
+    RULES_ON_IT,
+    SAVES_DRAFT,
+    SENDS_REVIEW,
+    VOTES,
+)
 
 __all__ = [
     "FILE_NAME",
@@ -88,93 +100,8 @@ tells whether a new file has the same columns."""
 _SIZE = re.compile(r"dataset_import_batch\.source_byte_size\b")
 _NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
 
-_BOUND = r"(?:\?|\$\d+::[A-Z][A-Z ]*)"
-"""One bound value as SQLite and as PostgreSQL gets it; ``:v`` in the statements below."""
-
-_DRAFT = "annotation_review_draft"
-_OWN_DRAFT = re.compile(
-    r"^SELECT :d\.id, :d\.version, :d\.decision_payload FROM :d WHERE :d\.assignment_id = :v"
-    r" AND :d\.reviewer_membership_id = :v AND :d\.invalidated_at IS NULL$".replace(
-        ":d", _DRAFT
-    ).replace(":v", _BOUND)
-)
-_SAVES_DRAFT = tuple(
-    re.compile(rf"^{statement.replace(':d', _DRAFT).replace(':v', _BOUND)}$")
-    for statement in (
-        # No value comes back: nothing may follow, a RETURNING least of all.
-        r"INSERT INTO :d \([\w, ]+\) VALUES \(:v(?:, :v)*\)",
-        r"UPDATE :d SET decision_payload=:v, version=:v, updated_at=:v WHERE :d\.id = :v"
-        r" AND :d\.version = :v AND :d\.reviewer_membership_id = :v AND :d\.invalidated_at IS NULL",
-    )
-)
-"""What a reviewer writes his own draft with."""
-"""What one reviewer decided on one unit and has not sent, whole: without his membership in the
-condition it does not match (spec 04-02 §決策草稿 第 1、2 條: a reviewer gets his own back).
-Which file may read it is held by ``tests/lint/test_review_draft_access.py``; that nobody else
-learns of it is shown by ``test_review_draft_blind.py``."""
-
-_SENT = "annotation_review_submission_revision"
-_OWN_REVIEW = re.compile(
-    r"^SELECT :s\.version, :s\.decision_payload FROM :s"
-    r" JOIN annotation_review_unit ON annotation_review_unit\.assignment_id = :s\.assignment_id"
-    r" JOIN task_membership"
-    r" ON task_membership\.id = annotation_review_unit\.reviewer_membership_id"
-    r" WHERE :s\.assignment_id = :v AND task_membership\.user_id = :v"
-    r" ORDER BY :s\.version DESC LIMIT :v(?: OFFSET :v)?$".replace(":s", _SENT).replace(
-        ":v", _BOUND
-    )
-)
-"""The last review of one unit when the caller sent it, whole: without his account in the
-condition it does not match (spec review-submission 「別人看不出審核的內容」)."""
-_SENDS_REVIEW = re.compile(
-    r"^INSERT INTO :s \([\w, ]+\) VALUES \(:v(?:, :v)*\)$".replace(":s", _SENT).replace(
-        ":v", _BOUND
-    )
-)
-"""What adds a review; no value comes back, so nothing may follow."""
-
-_LAST_REVIEW, _VOTES, _FINAL_ANSWER = (
-    re.compile(rf"^{statement.replace(':t', table).replace(':v', _BOUND)}$")
-    for table, statement in (
-        (
-            _SENT,
-            r"SELECT :t\.id, :t\.version, :t\.decision_payload FROM :t"
-            r" WHERE :t\.assignment_id = :v ORDER BY :t\.version DESC LIMIT :v(?: OFFSET :v)?",
-        ),
-        (
-            "annotation_arbitration_vote",
-            r"SELECT :t\.id, :t\.output_key, :t\.item_key, :t\.choice, :t\.reason FROM :t"
-            r" WHERE :t\.assignment_id = :v ORDER BY :t\.item_no",
-        ),
-        (
-            "annotation_final_answer",
-            r"SELECT :t\.assignment_id, :t\.payload FROM :t WHERE :t\.assignment_id IN \(:v\)",
-        ),
-    )
-)
-"""What is in dispute in one unit, how it was ruled on and the answer it ended with, each whole:
-without the unit it does not match (#1350). Who may see any of it is shown by
-``test_arbitration_isolation.py``; the reason of a ruling is only compared with one sent again."""
-_LEFT_TO_LEADER = re.compile(
-    r"^SELECT count\(CASE WHEN \(:e\.id IS NULL\) THEN votes\.assignment_id END\) AS \w+"
-    r" FROM \(SELECT :t\.assignment_id AS assignment_id FROM :t"
-    r" WHERE :t\.run_id IN \(:v(?:, :v)*\) AND :t\.choice = 'neither'\) AS votes"
-    r" FULL OUTER JOIN :e ON :e\.assignment_id = votes\.assignment_id$".replace(
-        ":t", "annotation_arbitration_vote"
-    )
-    .replace(":e", "task_annotation_exclusion")
-    .replace(":v", _BOUND)
-)
-"""How many items of some runs were left to the project leader, whole: one number and nothing of
-which they are. It is for whoever shows that number or has to know whether a round is over."""
-_RULES_ON_IT = re.compile(
-    r"^INSERT INTO annotation_(?:arbitration_vote|final_answer) \([\w, ]+\)"
-    r" VALUES \(:v(?:, :v)*\)$".replace(":v", _BOUND)
-)
-"""What a ruling adds; no value comes back, so nothing may follow."""
-
 _REPLACING = tuple(
-    re.compile(rf"^{statement.replace(':v', _BOUND)}$")
+    re.compile(rf"^{statement.replace(':v', BOUND)}$")
     for statement in (
         # New files, and kept ones copied inside the database: no value comes back, so nothing
         # may follow, a RETURNING least of all.
@@ -212,13 +139,13 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
     "createTaskPublication": (_PUBLIC_LIST,),
-    "getReviewWorkspaceUnit": (_OWN_DRAFT, _OWN_REVIEW, _LAST_REVIEW, _VOTES, _FINAL_ANSWER),
-    "updateReviewDraft": (_OWN_DRAFT, *_SAVES_DRAFT),
-    "updateReviewSubmission": (_OWN_REVIEW, _SENDS_REVIEW, _LEFT_TO_LEADER),
-    "updateReviewArbitration": (_LAST_REVIEW, _VOTES, _RULES_ON_IT, _LEFT_TO_LEADER),
-    "getTaskOverview": (_LEFT_TO_LEADER,),
-    "getTaskMemberOverview": (_LEFT_TO_LEADER,),
-    "createTaskCycleClosure": (_LEFT_TO_LEADER,),
+    "getReviewWorkspaceUnit": (OWN_DRAFT, OWN_REVIEW, LAST_REVIEW, VOTES, FINAL_ANSWER),
+    "updateReviewDraft": (OWN_DRAFT, *SAVES_DRAFT),
+    "updateReviewSubmission": (OWN_REVIEW, SENDS_REVIEW, LEFT_TO_LEADER),
+    "updateReviewArbitration": (LAST_REVIEW, VOTES, RULES_ON_IT, LEFT_TO_LEADER),
+    "getTaskOverview": (LEFT_TO_LEADER,),
+    "getTaskMemberOverview": (LEFT_TO_LEADER,),
+    "createTaskCycleClosure": (LEFT_TO_LEADER,),
     # The whole statements first: the others take a part out, after which they match no more.
     "updateTaskDataset": (*_REPLACING, _PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE),
 }

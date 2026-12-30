@@ -14,13 +14,14 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, case, func, select, update
+from sqlalchemy import CursorResult, case, func, join, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import constant
 from app.modules.task.closing import LockedRun
 from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationExclusion
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
+from app.modules.task.repository.resolutions import resolved_votes
 from app.modules.task.repository.review_units import beside_exclusions
 from app.modules.task.work_states import ArbitrationChoice
 
@@ -214,10 +215,12 @@ class RulingCounts:
         self._session = session
 
     async def open_exceptions(self, run_ids: Collection[uuid.UUID]) -> int:
-        """Return how many items of some runs were left to the project leader.
+        """Return how many items of some runs are left to the project leader.
 
-        Every one of them is still open: nothing settles one yet (#1517). Excluded units do not
-        count, and the exclusions are gone through once (``beside_exclusions``).
+        One that was resolved does not count, nor does an excluded unit. The votes, the resolutions
+        and the exclusions are each gone through once, beside each other in full joins: PostgreSQL
+        never does one as a loop, whatever it takes the sizes for (``beside_exclusions``). Hence
+        nothing is said of a side that has no row in a ``WHERE``.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
@@ -225,10 +228,17 @@ class RulingCounts:
         vote = AnnotationArbitrationVote
         if not run_ids:
             return 0
-        left = (
-            select(vote.assignment_id)
+        votes = (
+            select(vote.id, vote.assignment_id)
             .where(vote.run_id.in_(run_ids), vote.choice == constant("neither"))
             .subquery("votes")
+        )
+        resolved = resolved_votes(run_ids)
+        unresolved = case((resolved.c.vote_id.is_(None), votes.c.assignment_id))
+        left = (
+            select(unresolved.label("assignment_id"))
+            .select_from(join(votes, resolved, resolved.c.vote_id == votes.c.id, full=True))
+            .subquery("open")
         )
         counted = case((TaskAnnotationExclusion.id.is_(None), left.c.assignment_id))
         found = await self._session.scalar(

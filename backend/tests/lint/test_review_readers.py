@@ -69,7 +69,10 @@ DOORS: Mapping[str, frozenset[str]] = {
 SENT, SHOWN = "repository/review_revisions.py", "service/sent_review.py"
 """The one file that may name the reviews that were sent, and who shows somebody his own."""
 RULINGS = "repository/rulings.py"
-"""The one file that may name the votes and the final answers."""
+"""The one file that may name the final answers, and that gives out the votes."""
+RESOLUTIONS, OPEN = "repository/resolutions.py", "repository/exceptions.py"
+"""The one file that may name what a project leader decided, and the list of what is left to him.
+Both look at votes, one to compare them with the unit and the other to list them."""
 DATASET_DOOR = "service/item_texts.py"
 
 MAY_USE: Mapping[str, frozenset[str]] = {
@@ -85,9 +88,12 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     "review_revisions": frozenset({SENT, SEND, SHOWN, DISPUTED}),
     "ReviewRevisionRepository": frozenset({SENT, SEND, SHOWN, DISPUTED}),
     # How somebody ruled, and what a unit ended with.
-    "AnnotationArbitrationVote": frozenset({RULINGS}),
+    "AnnotationArbitrationVote": frozenset({RULINGS, RESOLUTIONS, OPEN}),
     "AnnotationFinalAnswer": frozenset({RULINGS}),
     "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, DISPUTED, SHOWN}),
+    # What a project leader decided of what was left to him.
+    "AnnotationExceptionResolution": frozenset({RESOLUTIONS}),
+    "ResolutionRepository": frozenset({RESOLUTIONS, DISPUTED}),
     # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
     # and of the history.
     "write_record": frozenset(),
