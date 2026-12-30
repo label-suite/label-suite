@@ -17,6 +17,7 @@ from app.modules.task.review_branch import ReviewViewer
 from tests.factories.accounts import add_user
 from tests.support.query_plans import Asked, asked_of, visits_of
 from tests.support.review_run_volume import add_large_review
+from tests.support.table_statistics import counted_by_hand
 
 pytestmark = pytest.mark.integration
 
@@ -38,7 +39,12 @@ async def _sqlite_plan(engine: AsyncEngine, asked: Sequence[Asked]) -> str:
 async def test_what_he_ruled_on_is_found_without_the_rest_of_the_run(
     account_db: AsyncSession, work_engine: AsyncEngine
 ) -> None:
-    engine, unit = work_engine, AnnotationReviewUnit
+    async with counted_by_hand(work_engine):
+        await _is_found(account_db, work_engine)
+
+
+async def _is_found(account_db: AsyncSession, engine: AsyncEngine) -> None:
+    unit = AnnotationReviewUnit
     me = await add_user(account_db, email="ruled@example.com", name="Me", plain=None)
     run = await add_large_review(account_db, me.id, items=UNITS, reviewers=REVIEWERS, settled=UNITS)
     others = select(unit.assignment_id).where(
@@ -58,9 +64,6 @@ async def test_what_he_ruled_on_is_found_without_the_rest_of_the_run(
     )
 
     if engine.dialect.name == "postgresql":
-        # The entries of rows other tests deleted stay in the indexes, and make one look so large
-        # that PostgreSQL would rather read a table of this size whole for the tenth that is his.
-        await account_db.execute(text(f"REINDEX TABLE {UNIT}"))
         await account_db.execute(text("ANALYZE"))
         await account_db.commit()
     with asked_of(engine.sync_engine) as asked:

@@ -17,7 +17,7 @@ from tests.support.review_floor import add_floor
 from tests.support.review_units import give_unit, review_unit
 from tests.support.review_workspace import FILE, Reviewer, as_reviewer, decision
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 
 async def _use_everything(who: Reviewer, unit: object, item: object, annotator: object) -> None:

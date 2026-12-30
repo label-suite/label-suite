@@ -89,9 +89,10 @@ async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
 
 @pytest.fixture
 async def counted_by_hand(migrated_engine: AsyncEngine) -> AsyncIterator[None]:
-    """Let PostgreSQL know nothing of the tables and count none until the test says so.
+    """Give PostgreSQL tables as if just made, and count none until the test says so.
 
-    For every test about plans that is to hold without statistics or with old ones.
+    For every test that looks at a plan or counts the rows a statement passes: what ran before it
+    in the same database decides otherwise.
     """
     async with table_statistics.counted_by_hand(migrated_engine):
         yield
