@@ -33,7 +33,8 @@ import { currentRow, workspaceAddress } from "../shared/annotation-workspace-pag
 import { member, mainNav } from "../shared/task-list-page.ts";
 import { urlIs } from "../shared/workspace-tabs.ts";
 import { runHelper } from "../shared/tasks.ts";
-import { finishRound, startOfficialRun, submitWork } from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { startOfficialRun, submitWork } from "../shared/trial-rounds.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(DESKTOP);
@@ -63,7 +64,7 @@ test("[04-01-S02] 儀表板非快速區進來是清單: an address that names th
   // Work of the trial round, which the official run's numbers must not count.
   const person = await signedInPerson(browser, team.annotators[0]!);
   await doWork(person.page, { taskId: task.id }, 2);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await startOfficialRun(page, task.id);
   const official = { taskId: task.id, runType: "official_run" } as const;
   const own = await readItems(person.page, official, 20);

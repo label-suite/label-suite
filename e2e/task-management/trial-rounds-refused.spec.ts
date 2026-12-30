@@ -22,10 +22,11 @@ import {
   csrfOf,
 } from "../shared/task-settings.ts";
 import { createOldDraft, journeyTag, setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { endRound } from "../shared/round-end.ts";
 import {
   addTeam,
   createReadyTask,
-  finishRound,
+  setRoundIaa,
   publishRound,
   readOverview,
   setPool,
@@ -43,7 +44,7 @@ test.beforeEach(async ({ page }) => {
 async function waitingTask(page: Page): Promise<TestTask> {
   const task = await createReadyTask(page, 10);
   await publishRound(page, task.id);
-  finishRound(task.id);
+  await endRound(page, task.id);
   return task;
 }
 
@@ -108,7 +109,7 @@ test("[03-03-S217] 試標不得吃光正式標記池: the button is off and says
 }) => {
   const task = await createReadyTask(page, 1, { datasetRecordCount: 2 });
   await publishRound(page, task.id);
-  finishRound(task.id);
+  await endRound(page, task.id);
 
   await openDetail(page, task.id, task.name);
 
@@ -134,7 +135,8 @@ test("[03-03-S218] 正式池為 0 擋下發布", async ({ page }) => {
 test("[03-03-S219] 資料池不足與 IAA 分開講", async ({ page }) => {
   const task = await createReadyTask(page, 10);
   await publishRound(page, task.id);
-  finishRound(task.id, "computed");
+  await endRound(page, task.id);
+  setRoundIaa(task.id, "computed");
   setPool(task.id, { useUp: true });
 
   await openDetail(page, task.id, task.name);
@@ -290,7 +292,7 @@ test("[03-03-S311] 標記員人數不足擋下發布: in the list, in the draft 
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
   const { annotators } = await addTeam(page, task.id);
   await publishRound(page, task.id);
-  finishRound(task.id);
+  await endRound(page, task.id);
   const [away] = annotators;
   if (away === undefined) throw new Error("the team has no annotator");
   setTaskMember(task.id, away, { role: "annotator", status: "disabled" });

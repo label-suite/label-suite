@@ -2,7 +2,7 @@
  * The annotation list across rounds and cycles (annotation-list-shell 9.4; spec
  * 04-01 §任務資訊卡 and 「退回草稿的任務打得開」): which round and cycle the summary names,
  * and the task that was sent back to draft. The first round is finished with
- * `finishRound`; sending the task back and publishing again are the product's
+ * `endRound`; sending the task back and publishing again are the product's
  * own actions. Waits are web-first assertions or expect.poll; there is no
  * fixed sleep.
  */
@@ -23,7 +23,8 @@ import {
   type PublishedTask,
 } from "../shared/annotation-list-page.ts";
 import { member } from "../shared/task-list-page.ts";
-import { closeCycle, finishRound, publishRound } from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { closeCycle, publishRound } from "../shared/trial-rounds.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(DESKTOP);
@@ -36,9 +37,9 @@ test.beforeEach(async ({ page }) => {
  */
 async function sentBack(page: Page): Promise<PublishedTask> {
   const made = await publishedTask(page);
-  finishRound(made.task.id);
+  await endRound(page, made.task.id);
   await publishRound(page, made.task.id);
-  finishRound(made.task.id);
+  await endRound(page, made.task.id);
   await closeCycle(page, made.task.id, "測試用的退回原因");
   return made;
 }
@@ -48,7 +49,7 @@ test("[04-01-S20] 試標顯示回合與清單筆數: the second round of the fir
   page,
 }) => {
   const { team, task } = await publishedTask(page);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await publishRound(page, task.id);
   const person = await signedInPerson(browser, team.annotators[0]!);
   const card = await readTaskCard(person.page, { taskId: task.id });
@@ -68,7 +69,7 @@ test("[04-01-S42] 進度摘要分得出哪一輪: the second cycle's first round
   page,
 }) => {
   const { team, task } = await publishedTask(page);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await closeCycle(page, task.id, "測試用的退回原因");
   await publishRound(page, task.id);
   const person = await signedInPerson(browser, team.annotators[0]!);

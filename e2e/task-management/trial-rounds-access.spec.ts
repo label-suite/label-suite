@@ -27,12 +27,8 @@ import {
 import { DESKTOP, listUrl, member, openList, toast } from "../shared/task-list-page.ts";
 import { SECTIONS, apiOrigin, chooseSection, csrfOf } from "../shared/task-settings.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
-import {
-  createReadyTask,
-  finishRound,
-  publishRound,
-  readOverview,
-} from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { createReadyTask, publishRound, readOverview } from "../shared/trial-rounds.ts";
 
 /** Built from pieces, so no source file holds it whole. */
 const CANARY = ["CANARY", "note", "1146"].join("-");
@@ -51,9 +47,9 @@ async function taskWithNotes(page: Page): Promise<TestTask> {
   await signIn(page, member("試標隔離負責人"));
   const task = await createReadyTask(page, 10);
   await publishRound(page, task.id);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await publishRound(page, task.id, CANARY);
-  finishRound(task.id);
+  await endRound(page, task.id);
   return task;
 }
 
