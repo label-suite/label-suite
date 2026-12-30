@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,8 @@ export interface ExceptionChoicesProps {
   readOnly?: boolean;
   /** One of them was pressed. */
   onChoose: (action: ExceptionAction) => void;
+  /** The group, for the page that keeps it in its place. */
+  ref?: Ref<HTMLDivElement>;
 }
 
 const ACTIONS = [
@@ -40,6 +43,7 @@ export function ExceptionChoices(props: ExceptionChoicesProps) {
   const { t } = useTranslation("annotationWorkspace");
   return (
     <div
+      ref={props.ref}
       role="group"
       aria-labelledby={nameId}
       aria-describedby={problemId}

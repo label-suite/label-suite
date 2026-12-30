@@ -9,15 +9,17 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { AnnotationRunType } from "@/lib/annotation-address";
+import type { AnswerRelation } from "@/lib/answer-entries";
 
 import type { OutputType } from "../answering/answer-blocks";
 import { countText } from "../numbers";
 import { ItemName } from "../review/arbitration/side-words";
+import { CustomAnswer } from "./custom-answer";
 import { DisputeSides } from "./dispute-sides";
 import { ExceptionChoices } from "./exception-choices";
 import { outcomeOf } from "./exception-outcome";
 import { ExceptionSummary } from "./exception-summary";
-import { chooseAction, writeReason, type KeptException } from "./unsaved-exceptions";
+import { chooseAction, writeReason, writtenOf, type KeptException } from "./unsaved-exceptions";
 
 /** Props of {@link ExceptionCard}. */
 export interface ExceptionCardProps {
@@ -33,12 +35,38 @@ export interface ExceptionCardProps {
   onConfirm: () => void;
   /** The item's name, which gets the focus when he comes to it. */
   titleRef?: Ref<HTMLHeadingElement>;
+  /** One of the four decisions was pressed, and nothing has been drawn anew yet. */
+  onChoosing?: () => void;
+  /** The four decisions, which stay where they are on the screen. */
+  choicesRef?: Ref<HTMLDivElement>;
 }
+
+const NOTHING: ReadonlySet<AnswerRelation> = new Set();
 
 /** Props of {@link OpenItem}. */
 interface OpenItemProps extends ExceptionCardProps {
   disputed: ExceptionItemContentData["items"][number];
   output: OutputType;
+}
+
+/** Which item it is; it gets the focus when he comes to it. */
+function ItemTitle({ id, exception, output, disputed, titleRef }: OpenItemProps & { id: string }) {
+  const { isWhole, annotator, reviewer } = disputed;
+  return (
+    <h4
+      ref={titleRef}
+      id={id}
+      tabIndex={-1}
+      data-testid="ws-exception-pool-item-name"
+      className="mb-1.5 text-(length:--text-label) font-semibold [overflow-wrap:anywhere] outline-none"
+    >
+      <ItemName
+        output={output}
+        item={exception.item}
+        entry={isWhole ? null : (annotator.value ?? reviewer.value)}
+      />
+    </h4>
+  );
 }
 
 /** The item with what he decides by, the four decisions, his reason and what they lead to. */
@@ -47,35 +75,28 @@ function OpenItem(props: OpenItemProps) {
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const { content, item, action, reason } = exception;
-  const { isWhole, annotator, reviewer } = disputed;
   const { isOffered, refusedBecause } = content.customAnswer;
+  const written = writtenOf(exception);
+  // Not one yet, nothing is said of what it would leave.
+  const own = written !== null && written.errors.length === 0 ? written.answer : null;
   const outcome = useMemo(
-    () => (action === null ? null : outcomeOf(content, outputTypes, action, null)),
-    [content, outputTypes, action],
+    () => (action === null ? null : outcomeOf(content, outputTypes, action, own)),
+    [content, outputTypes, action, own],
   );
   const audienceId = runType === "dry_run" ? `${id}-audience` : undefined;
   return (
     <div data-testid="ws-exception-pool-item" className="min-w-0 border-t border-border py-2.5">
-      <h4
-        ref={props.titleRef}
-        id={`${id}-name`}
-        tabIndex={-1}
-        data-testid="ws-exception-pool-item-name"
-        className="mb-1.5 text-(length:--text-label) font-semibold [overflow-wrap:anywhere] outline-none"
-      >
-        <ItemName
-          {...{ output, item }}
-          entry={isWhole ? null : (annotator.value ?? reviewer.value)}
-        />
-      </h4>
+      <ItemTitle id={`${id}-name`} {...props} />
       <DisputeSides {...{ content, disputed, output, item }} />
       <ExceptionChoices
         nameId={`${id}-name`}
         action={action}
         hasCustom={isOffered}
         onChoose={(chosen) => {
+          props.onChoosing?.();
           chooseAction(key, chosen);
         }}
+        ref={props.choicesRef}
       />
       {refusedBecause === "excluded" ? (
         <p
@@ -84,6 +105,14 @@ function OpenItem(props: OpenItemProps) {
         >
           {t("exception.custom.refused", { output: output.name })}
         </p>
+      ) : null}
+      {action === "custom" ? (
+        <CustomAnswer
+          exceptionKey={key}
+          {...{ exception, output, outputTypes }}
+          written={written?.answer ?? null}
+          leaving={outcome?.ownLeaving ?? NOTHING}
+        />
       ) : null}
       <div className="mt-(--space-sm)">
         <RulingReason
@@ -98,7 +127,7 @@ function OpenItem(props: OpenItemProps) {
         />
         {audienceId === undefined ? null : <ReasonAudienceNote id={audienceId} />}
       </div>
-      <ExceptionSummary {...{ action, outcome, output, outputTypes, item }} />
+      <ExceptionSummary {...{ action, outcome, content, output, outputTypes, item }} />
       <Button
         type="button"
         size="xs"

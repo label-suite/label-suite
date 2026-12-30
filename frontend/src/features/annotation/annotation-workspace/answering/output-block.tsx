@@ -15,6 +15,7 @@ import { BypassReason } from "../submission/bypass-reason";
 import { isMarkable, type AnswerItem, type OutputType } from "./answer-blocks";
 import { BlockNotes } from "./block-notes";
 import { KeptMarks } from "./kept-marks";
+import type { RelationMaterial } from "./control-adapters";
 import { controlOf } from "./output-controls";
 import type { AnswerSpan, AnswerValue } from "./answer-values";
 import { labelsFor, mayOverlap, relationTypesFor } from "./output-rules";
@@ -191,6 +192,8 @@ export interface OutputBlockProps extends BlockProps {
   isNamedOutside?: boolean;
   /** The entities its relations may connect; absent, the ones the item came with. */
   entities?: readonly AnswerSpan[];
+  /** The same for an answer a project leader writes, with what is said about it. */
+  material?: RelationMaterial;
 }
 
 /**
@@ -201,7 +204,7 @@ export interface OutputBlockProps extends BlockProps {
 export const OutputBlock = memo(
   function OutputBlock(props: OutputBlockProps) {
     const { output, item, answer, announced, announce, questionShown, faults, readOnly } = props;
-    const { asksReason = true, isNamedOutside = false, entities } = props;
+    const { asksReason = true, isNamedOutside = false, entities, material } = props;
     const fault = faults?.get(output.key);
     const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
     const id = useId();
@@ -238,6 +241,7 @@ export const OutputBlock = memo(
               announce={announce}
               notes={notes}
               entities={entities}
+              material={material}
             />
           )}
         </BypassRegion>

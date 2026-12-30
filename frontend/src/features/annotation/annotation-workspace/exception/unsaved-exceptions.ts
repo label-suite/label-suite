@@ -6,12 +6,14 @@
  * may be shared. It is never in the address, the browser's storage or the
  * console, and nothing of it is sent before he confirms.
  */
-import type { ExceptionItemContentData } from "@/api/generated/label-suite.schemas";
+import type { AnswerMarkData, ExceptionItemContentData } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
+import type { OutputAnswer } from "../answering/use-item-answer";
 import { leadClock, type LeadClock, type ReadAt } from "../submission/use-lead-time";
 import type { ExceptionAction } from "./exception-outcome";
+import { blankAnswer, writtenAnswer, type Written } from "./written-answer";
 
 /** An exception as it is opened. */
 export interface ExceptionStart {
@@ -35,6 +37,13 @@ export interface KeptException extends ExceptionStart {
   action: ExceptionAction | null;
   /** Why; empty without a reason. */
   reason: string;
+  /** What the controls of an answer of his own hold; null until he first chose to write one. */
+  custom: OutputAnswer | null;
+  /**
+   * Every entity he was given to choose from since he began, for relations: one
+   * that is not there any more is still an end he may have drawn. Null for anything else.
+   */
+  offered: readonly AnswerMarkData[] | null;
 }
 
 /** Whose exception it is: the four together. */
@@ -81,12 +90,43 @@ const isHeld = ({ action, reason }: KeptException) => action !== null || reason.
 
 /** An exception nobody has begun on, or what he had of it with what it is now. */
 function begun(start: ExceptionStart, before: KeptException | null): KeptException {
-  const fresh = { ...start, clock: leadClock(start.readAt), action: null, reason: "" };
-  if (before === null || !isHeld(before)) return fresh;
-  const { clock, reason, action } = before;
+  const { connectableEntities, customAnswer } = start.content;
+  if (before === null || !isHeld(before)) {
+    const nothing = { action: null, reason: "", custom: null, offered: connectableEntities };
+    return { ...start, clock: leadClock(start.readAt), ...nothing };
+  }
+  const { clock, reason } = before;
+  // The controls of other settings do not fit what he filled in.
+  const custom = before.settings === start.settings ? before.custom : null;
   // An answer of his own is not offered any more once an item of its output type is left out.
-  const isOffered = action !== "custom" || start.content.customAnswer.isOffered;
-  return { ...start, clock, reason, action: isOffered ? action : null };
+  const isOffered = custom !== null && customAnswer.isOffered;
+  const action = before.action === "custom" && !isOffered ? null : before.action;
+  const offered =
+    connectableEntities === null
+      ? before.offered
+      : [...(before.offered ?? []), ...connectableEntities];
+  return { ...start, clock, reason, action, custom, offered };
+}
+
+/** The output type of the item he settles. */
+function outputOf({ content, outputTypes }: ExceptionStart): OutputType | undefined {
+  const type = content.items[content.openItem]?.outputType;
+  return outputTypes.find(({ key }) => key === type);
+}
+
+const written = new WeakMap<KeptException, Written>();
+
+/** The answer he writes as it would be sent, with what is wrong with it; null with another decision. */
+export function writtenOf(exception: KeptException): Written | null {
+  const { action, custom, content, item, offered } = exception;
+  const output = outputOf(exception);
+  if (action !== "custom" || custom === null || output === undefined) return null;
+  const known = written.get(exception);
+  if (known !== undefined) return known;
+  const connectable = content.connectableEntities;
+  const found = writtenAnswer({ custom, output, item, connectable, offered });
+  written.set(exception, found);
+  return found;
 }
 
 /**
@@ -109,7 +149,20 @@ function change(key: string, by: (exception: KeptException) => Partial<KeptExcep
 
 /** He chose one of the four; nothing is sent. */
 export function chooseAction(key: string, action: ExceptionAction): void {
-  change(key, () => ({ action }));
+  change(key, (exception) => {
+    if (action !== "custom" || exception.custom !== null) return { action };
+    const output = outputOf(exception);
+    // It begins empty, whatever either side has.
+    return { action, custom: output === undefined ? null : blankAnswer(output, exception.item) };
+  });
+}
+
+/** He changed the answer he writes: it is given the one of now, whatever is drawn. */
+export function changeCustom(
+  key: string,
+  by: (outputs: readonly OutputAnswer[]) => readonly OutputAnswer[],
+): void {
+  change(key, ({ custom }) => (custom === null ? {} : { custom: by([custom])[0] ?? custom }));
 }
 
 /** He wrote why. */
