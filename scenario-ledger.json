@@ -874,12 +874,6 @@
       "note": "Both layers carry this ID; integration owns it because a keyword never matching a deleted account, nor its stored stand-in values, is a query condition; the frontend test checks the empty state."
     },
     {
-      "id": "06-02-S39",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Pending keys guard real operations only once 04-02 arbitration and final-exception actions exist; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
-    },
-    {
       "id": "06-02-S14",
       "owner": "e2e",
       "note": "Both layers carry this ID; e2e owns it because saving for real and then managing users on the real 使用者管理 page is a browser journey; router.test.tsx checks the tab switch against mocked responses."
@@ -1185,19 +1179,19 @@
       "id": "03-03-S199",
       "status": "partial",
       "issue": 1517,
-      "note": "#1147 verifies the two rows and their counts with prepared numbers; a real dispute comes with #1350, and the number of real exceptions with #1517."
+      "note": "The annotation-arbitration change (#1350) verifies both rows with real disputes and items left to the leader (test_arbitration_numbers.py); what a disposition changes goes to #1517."
     },
     {
       "id": "03-03-S202",
       "status": "partial",
       "issue": 1517,
-      "note": "#1229 verifies with reviews really sent that a finalized run can be completed and that one in dispute cannot (test_review_round_end.py); disputes settled by arbitration come with #1350 and real exceptions with #1517, the last of the two."
+      "note": "#1229 verifies with reviews really sent that a finalized run can be completed and that one in dispute cannot (test_review_round_end.py); #1350 verifies the same for disputes settled by arbitration (test_arbitration_numbers.py); real exceptions come with #1517, the last part."
     },
     {
       "id": "03-03-S205",
       "status": "partial",
       "issue": 1517,
-      "note": "#1147 verifies that every open condition is named at once with prepared numbers; real disputes come with #1350, real exceptions with #1517."
+      "note": "The annotation-arbitration change (#1350) verifies the refusal with real disputes and items left to the leader (test_arbitration_numbers.py); what a disposition changes goes to #1517."
     },
     {
       "id": "03-03-S50",
@@ -1312,7 +1306,7 @@
       "id": "03-03-S188",
       "status": "partial",
       "issue": 1517,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the two rows' position and wording with no button, figures 0; the real number of disputes comes with #1350, that of exceptions with #1517."
+      "note": "The annotation-arbitration change (#1350) verifies the real numbers of both pools before and after a ruling (test_arbitration_numbers.py); fewer exceptions after a disposition go to #1517."
     },
     {
       "id": "03-03-S326",
@@ -2436,22 +2430,16 @@
       "note": "The annotation-submission change (#1317) verifies that the relations take over the bypass and the reason of the entities, stored and in the event (test_annotation_writes.py); reading the reasons in the history tab goes to #1351."
     },
     {
-      "id": "04-02-S338",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1231), moved from #1229 by a spec change (#1352); no test yet. It needs a real arbitration, which #1350 builds."
-    },
-    {
       "id": "04-02-S359",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Added by a spec change (#1236); no test yet. #1350 verifies the ruling and what is stored; #1351 completes it with the history tab."
+      "note": "The annotation-arbitration change (#1350) verifies the ruling and the reason that is stored (test_arbitration.py); the history tab goes to #1351."
     },
     {
       "id": "04-02-S360",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Added by a spec change (#1236); no test yet. #1350 verifies the ruling and what is stored; #1351 completes it with the history tab."
+      "note": "The annotation-arbitration change (#1350) verifies the event and the vote (test_arbitration.py); its words in the history tab go to #1351."
     },
     {
       "id": "04-02-S361",
@@ -2478,12 +2466,6 @@
       "note": "Added by a spec change (#1236); no test yet. #1351 builds the history tab."
     },
     {
-      "id": "04-02-S365",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration."
-    },
-    {
       "id": "02-01-S108",
       "status": "moved",
       "issue": 736,
@@ -2500,12 +2482,6 @@
       "status": "moved",
       "issue": 1259,
       "note": "Rewritten by a spec change (#1511); no test yet. #1259 builds the leader's ruling and its finalization basis."
-    },
-    {
-      "id": "04-02-S369",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration."
     },
     {
       "id": "03-03-S385",
@@ -2529,7 +2505,7 @@
       "id": "04-02-S357",
       "status": "moved",
       "issue": 1517,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1517 builds the exception pool."
+      "note": "Rewritten by a spec change (#1529); no test yet. #1517 builds the exception pool."
     },
     {
       "id": "04-02-S358",
@@ -2970,7 +2946,7 @@
       "id": "03-03-S400",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1294); no test yet. #1259 builds the leader's ruling and the list of the exception pool in the progress tab, after #1350."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
     },
     {
       "id": "02-01-S46",
@@ -2983,12 +2959,6 @@
       "status": "moved",
       "issue": 1351,
       "note": "Rewritten by a spec change (#1294); no test yet. #1351 builds the history tab."
-    },
-    {
-      "id": "04-02-S253",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1350 builds arbitration."
     },
     {
       "id": "04-02-S286",
@@ -3126,8 +3096,8 @@
     {
       "id": "03-03-S421",
       "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1326); no test yet. #1259 builds the review history and its filter in the result tab."
+      "issue": 1531,
+      "note": "Added by a spec change (#1326); no test yet. #1531 builds the review history of the annotation results, split from #1259."
     },
     {
       "id": "04-01-S177",
@@ -3208,12 +3178,6 @@
       "note": "Added by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
     },
     {
-      "id": "04-02-S428",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1350 builds arbitration."
-    },
-    {
       "id": "04-02-S429",
       "status": "moved",
       "issue": 1517,
@@ -3226,16 +3190,10 @@
       "note": "Rewritten by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
     },
     {
-      "id": "04-02-S236",
-      "status": "partial",
-      "issue": 1350,
-      "note": "The annotation-review-unit change (#1228) verifies that a disputed unit lands in the arbitration branch alone, without a review card or a finalized card (review-unit.test.tsx); the arbitration view goes to #1350."
-    },
-    {
       "id": "03-03-S253",
       "status": "moved",
-      "issue": 1517,
-      "note": "Listed by the split of #781 (#1352); no test yet. #1258 verifies its half in the annotation progress; #1350 adds the number of dispute items, and #1517 completes it with that of exceptions."
+      "issue": 1258,
+      "note": "No test yet. #1350 makes the number of disputed items come from one place, the one the member management reads (test_arbitration_numbers.py); #1258 shows it in the annotation progress, and #1517 completes it with the numbers after a disposition."
     },
     {
       "id": "03-03-S440",
@@ -3664,8 +3622,8 @@
     {
       "id": "03-03-S299",
       "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1367); no test yet. #1259 brings the review history."
+      "issue": 1531,
+      "note": "Rewritten by a spec change (#1367); no test yet. #1531 builds the review history of the annotation results, split from #1259."
     },
     {
       "id": "05-01-S11",
@@ -3722,18 +3680,6 @@
       "note": "The reviewer-list-rows change (#1478) verifies the numbers of the list and the calculation both pages share (test_review_list_answers.py); the task detail page's side goes to #1258."
     },
     {
-      "id": "04-01-S232",
-      "status": "partial",
-      "issue": 1350,
-      "note": "The reviewer-list-rows change (#1478) verifies (1) and (2) (test_review_list_activity.py); (3), a unit he ruled on that is not assigned to him, goes to #1350."
-    },
-    {
-      "id": "04-01-S233",
-      "status": "partial",
-      "issue": 1350,
-      "note": "The reviewer-list-rows change (#1478) verifies three of the four kinds and the unit that is in none (test_review_list.py); the fourth, a unit he ruled on, goes to #1350."
-    },
-    {
       "id": "02-01-S116",
       "status": "moved",
       "issue": 736,
@@ -3745,40 +3691,16 @@
       "note": "The integration test compares the answers for an invited Email with and without an account word for word in all eight orders; integration owns it because the Then is about what the platform sends. The e2e test verifies that the invitation stands where its Email belongs."
     },
     {
-      "id": "04-01-S159",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1350 builds arbitration."
-    },
-    {
-      "id": "04-02-S250",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1350 builds arbitration."
-    },
-    {
       "id": "04-02-S255",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1350 verifies the arbitration view; #1351 completes it with the history tab."
-    },
-    {
-      "id": "04-01-S239",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1511); no test yet. #1350 builds arbitration."
-    },
-    {
-      "id": "04-01-S240",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1511); no test yet. #1350 builds arbitration."
+      "note": "The annotation-arbitration change (#1350) verifies the unit, the list and the history as they are read (test_arbitration_read.py); the history tab goes to #1351."
     },
     {
       "id": "04-02-S472",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1350 verifies the arbitration and the finalized card; #1351 completes it with the history tab."
+      "note": "The annotation-arbitration change (#1350) verifies what is refused, what is said before sending and the finalized card (annotation-workspace-page.arbitration.test.tsx, final-card.test.tsx); the row of the history tab in (3) and (4) goes to #1351."
     },
     {
       "id": "04-02-S473",
@@ -3787,28 +3709,16 @@
       "note": "Added by a spec change (#1511); no test yet. #1517 builds the exception pool."
     },
     {
-      "id": "04-02-S474",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1511); no test yet. #1350 builds arbitration."
-    },
-    {
-      "id": "04-02-S475",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1511); no test yet. #1350 builds arbitration."
-    },
-    {
       "id": "04-02-S476",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Added by a spec change (#1511); no test yet. #1350 verifies the half of the arbiter; #1517 completes it with the exception pool."
+      "note": "The annotation-arbitration change (#1350) verifies (1), the choices of an arbiter (annotation-workspace-page.review-unsaved.test.tsx); (2), a disposition, goes to #1517."
     },
     {
       "id": "04-02-S477",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Added by a spec change (#1511); no test yet. #1350 verifies the half of the arbiter; #1517 completes it with the exception pool."
+      "note": "The annotation-arbitration change (#1350) verifies (1), a ruling that was not sent (annotation-workspace-page.review-unsaved.test.tsx); (2), a disposition, goes to #1517."
     },
     {
       "id": "04-02-S478",
@@ -3824,27 +3734,9 @@
     },
     {
       "id": "04-02-S480",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Added by a spec change (#1511); no test yet. #1350 verifies the half of the arbiter; #1517 completes it with the exception pool."
-    },
-    {
-      "id": "04-02-S481",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1350 builds arbitration."
-    },
-    {
-      "id": "04-02-S482",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1511); no test yet. #1350 builds arbitration."
-    },
-    {
-      "id": "06-02-S86",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Added by a spec change (#1511); no test yet. #1350 builds arbitration, and changes the sentence with it."
+      "note": "The annotation-arbitration change (#1350) verifies (1), the reason of a ruling (arbitration-card.test.tsx); (2), the reason of a disposition, goes to #1517."
     },
     {
       "id": "03-03-S509",
@@ -3859,18 +3751,6 @@
       "note": "Added by a spec change (#1511); no test yet. #1259 builds the settlement by the project leader."
     },
     {
-      "id": "04-01-S241",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1350 builds arbitration and who may do it."
-    },
-    {
-      "id": "03-03-S144",
-      "status": "partial",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1511). task-settings-sections.spec.ts verifies the note; that an arbiter cannot rule on a unit he annotated is added to its words by #1350."
-    },
-    {
       "id": "03-03-S293",
       "status": "moved",
       "issue": 1259,
@@ -3878,9 +3758,9 @@
     },
     {
       "id": "04-02-S251",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1350 verifies (1), the arbiter; (2), the exception pool, goes to #1517."
+      "note": "The annotation-arbitration change (#1350) verifies (1), the arbiter takes the reviewer's side (test_arbitration.py); (2), the exception pool, goes to #1517."
     },
     {
       "id": "03-03-S511",
@@ -3890,9 +3770,9 @@
     },
     {
       "id": "04-02-S483",
-      "status": "moved",
+      "status": "partial",
       "issue": 1517,
-      "note": "Added by a spec change (#1514); no test yet. #1350 verifies the half of the arbiter; #1517 completes it with the exception pool."
+      "note": "The annotation-arbitration change (#1350) verifies (1) and (2), before and after a ruling (ruled-card.test.tsx); (3) and (4), the exception pool, go to #1517."
     },
     {
       "id": "03-03-S294",
@@ -3904,7 +3784,7 @@
       "id": "03-03-S512",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "04-02-S268",
@@ -3916,7 +3796,7 @@
       "id": "03-03-S288",
       "status": "moved",
       "issue": 1259,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
     },
     {
       "id": "03-03-S268",
@@ -3925,28 +3805,16 @@
       "note": "Rewritten by a spec change (#1514); no test yet. #1260 builds the export."
     },
     {
-      "id": "04-02-S304",
-      "status": "moved",
-      "issue": 1350,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1350 builds arbitration."
-    },
-    {
       "id": "03-03-S513",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "04-02-S484",
-      "status": "moved",
-      "issue": 1351,
-      "note": "Added by a spec change (#1519); no test yet. #1350 verifies what is stored; #1351 completes it with the history tab."
-    },
-    {
-      "id": "04-02-S402",
       "status": "partial",
-      "issue": 1350,
-      "note": "#1319 verifies the scenario with a round that the test ends (annotation-answer-lock.spec.ts, finishRound); #1350 replaces that helper, so the round there is ended by reviews really sent."
+      "issue": 1351,
+      "note": "The annotation-arbitration change (#1350) verifies which events are stored and which one keeps the answer (test_arbitration.py); the history tab goes to #1351."
     },
     {
       "id": "04-01-S243",
@@ -4004,6 +3872,216 @@
       "id": "04-01-S238",
       "owner": "e2e",
       "note": "e2e owns it: annotation-review-list.spec.ts sees the two cells loading while the rest of the row works; test_review_list_large.py verifies the platform leaves the large answers out."
+    },
+    {
+      "id": "04-02-S485",
+      "status": "moved",
+      "issue": 1351,
+      "note": "Added by a spec change (#1529); no test yet. #1517 verifies what is stored; #1351 completes it with the history tab."
+    },
+    {
+      "id": "04-02-S486",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S487",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S488",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S489",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S490",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S491",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S492",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S493",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S494",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S495",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S256",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S257",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S258",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S259",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S260",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S261",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S262",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S263",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S264",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S265",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S266",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S267",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S269",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S270",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool. That the pool shows it is empty is verified by #1259."
+    },
+    {
+      "id": "04-02-S271",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "03-03-S300",
+      "status": "moved",
+      "issue": 1531,
+      "note": "Split from #1259; no test yet. #1531 builds the review history of the annotation results."
+    },
+    {
+      "id": "03-03-S305",
+      "status": "moved",
+      "issue": 1531,
+      "note": "Split from #1259; no test yet. #1531 builds the review history of the annotation results."
+    },
+    {
+      "id": "03-03-S307",
+      "status": "moved",
+      "issue": 1531,
+      "note": "Split from #1259; no test yet. #1531 builds the review history of the annotation results."
+    },
+    {
+      "id": "03-03-S518",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S519",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S520",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S521",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S522",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "04-02-S496",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
     }
   ]
 }

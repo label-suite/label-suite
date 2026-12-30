@@ -37,7 +37,7 @@ from tests.support.review_workspace import (
 )
 from tests.support.task_list import sign_in, user_id_of
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 SMALL, LARGE = 20, 200_000
 SPARE = 10

@@ -36,7 +36,7 @@ from tests.support.mail import PublishSpy
 from tests.support.review_floor import Floor, add_floor
 from tests.support.review_volume import add_large_reviews
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 TABLES = (
     "annotation_review_unit",
@@ -110,23 +110,18 @@ async def floor(
     await _each_table(account_db, "ANALYZE {}")
     await add_large_records(account_db, run_id)
     await add_large_reviews(account_db, run_id, OLDER_UNITS, [older.member_id, None])
-    await _each_table(account_db, "ALTER TABLE {} SET (autovacuum_enabled = false)")
-    try:
-        await _each_table(account_db, "ANALYZE {}")
-        young = await add_floor(
-            client,
-            account_db,
-            kind="dry_run",
-            pending=[JIA] * PENDING + [YI] * 20 + [BING] * 20,
-            slots=ITEMS - PENDING - 40,
-            rows=ITEMS + 1,
-            declared=ITEMS + 1,
-        )
-        await add_large_reviews(account_db, young.work.run_id, ITEMS, young.reviewers)
-        yield young
-    finally:
-        await account_db.rollback()
-        await _each_table(account_db, "ALTER TABLE {} RESET (autovacuum_enabled)")
+    await _each_table(account_db, "ANALYZE {}")
+    young = await add_floor(
+        client,
+        account_db,
+        kind="dry_run",
+        pending=[JIA] * PENDING + [YI] * 20 + [BING] * 20,
+        slots=ITEMS - PENDING - 40,
+        rows=ITEMS + 1,
+        declared=ITEMS + 1,
+    )
+    await add_large_reviews(account_db, young.work.run_id, ITEMS, young.reviewers)
+    yield young
 
 
 async def _each_table(db: AsyncSession, statement: str) -> None:

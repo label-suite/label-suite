@@ -51,7 +51,8 @@ import { signIn } from "../shared/fixtures/roles.ts";
 import { switchLanguage } from "../shared/prototype-look.ts";
 import { expectNoSideScroll, member, toast } from "../shared/task-list-page.ts";
 import { setTaskMember } from "../shared/tasks.ts";
-import { finishRound, setSampling, startOfficialRun } from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { setSampling, startOfficialRun } from "../shared/trial-rounds.ts";
 
 test.describe.configure({ timeout: 60_000 });
 
@@ -380,7 +381,7 @@ test("標記員在另一個瀏覽器看到鎖定: a review sent on the screen, i
     await expectLocked(hers, addressOf(own[1]!), "inReview");
   });
   await test.step("the official run: finalized comes before under review", async () => {
-    finishRound(task.id);
+    await endRound(leader, task.id);
     await startOfficialRun(leader, task.id);
     const context = { taskId: task.id, runType: "official_run" } as const;
     const items = await readOwnItems(hers, context);

@@ -125,7 +125,7 @@ async def rule_once(engine: AsyncEngine, task_id: uuid.UUID | None = None) -> di
         async with sessions() as db:
             event.listen(db.sync_session, "after_commit", released)
             # Nothing is sent to the queue: other units are still in dispute, so no round ends.
-            runner = ClosingActionRunner(db, Celery("arbitration-probe"))
+            runner = ClosingActionRunner(db, Celery("arbitration-probe", set_as_current=False))
             service = ArbitrationService(db, runner, catalog=CATALOG)
             sent = await service.submit(grant, who.run_type, str(unit_id), request)
     finally:

@@ -14,13 +14,8 @@ import { metrics, nextStep, openDetail } from "../shared/task-detail-page.ts";
 import { DESKTOP, activeIndex, closeTabAt, member, tabs, toast } from "../shared/task-list-page.ts";
 import { LEAVE_TITLE, SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
-import {
-  addTeam,
-  createReadyTask,
-  finishRound,
-  publishRound,
-  readOverview,
-} from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { addTeam, createReadyTask, publishRound, readOverview } from "../shared/trial-rounds.ts";
 
 const FINDINGS = "測試用的前一輪發現";
 const CHANGES = "測試用的指引異動";
@@ -40,7 +35,7 @@ test.afterEach(async ({ page }) => {
 async function waitingTask(page: Page): Promise<TestTask> {
   const task = await createReadyTask(page, 10);
   await publishRound(page, task.id);
-  finishRound(task.id);
+  await endRound(page, task.id);
   return task;
 }
 

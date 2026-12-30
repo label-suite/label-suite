@@ -44,7 +44,7 @@ from tests.support.task_members import overview as members_of
 from tests.support.task_members import overview_path
 from tests.support.volume_cases import CASES
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 DISPUTED, LEFT = 40, 8
 FEW, MORE, MOST = 60, 2_000, 200_000

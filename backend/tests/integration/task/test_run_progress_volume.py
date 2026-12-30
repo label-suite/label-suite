@@ -41,7 +41,7 @@ from tests.support.review_sending import sender
 from tests.support.task_list import sign_in, user_id_of
 from tests.support.task_members import overview
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 ITEMS = 1_000
 MOST = 3 * 2 * (ITEMS + 1)

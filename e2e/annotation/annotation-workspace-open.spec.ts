@@ -44,7 +44,8 @@ import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { member } from "../shared/task-list-page.ts";
 import { createTask } from "../shared/tasks.ts";
-import { excludeItems, finishRound, moveItems, publishRound } from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { excludeItems, moveItems, publishRound } from "../shared/trial-rounds.ts";
 import { expectTitles, urlIs } from "../shared/workspace-tabs.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -144,7 +145,7 @@ test("[04-02-S08] 筆數仍按回合顯示: in the second round four of ten are 
   const { team, task } = await readableTask(page, { payload: { datasetRecordCount: 200 } });
   const person = await signedInPerson(browser, team.annotators[0]!);
   await doWork(person.page, { taskId: task.id }, 10);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await publishRound(page, task.id);
   const all = await readOwnItems(person.page, { taskId: task.id });
   expect(all).toHaveLength(10);

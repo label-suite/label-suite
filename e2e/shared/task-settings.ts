@@ -384,6 +384,11 @@ export async function apiOrigin(page: Page): Promise<string> {
   return origin;
 }
 
+/** Tells where the API answers for a page that has not loaded anything. */
+export function useOrigin(page: Page, origin: string): void {
+  origins.set(page, origin);
+}
+
 /** The CSRF token of `page`'s session. */
 export async function csrfOf(page: Page): Promise<string> {
   const cookie = (await page.context().cookies()).find((each) => each.name === CSRF_COOKIE);

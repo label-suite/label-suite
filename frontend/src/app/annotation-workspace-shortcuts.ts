@@ -22,21 +22,13 @@ const ANNOTATOR_GROUPS = [
 ];
 
 /** What a reviewer can press: he saves nothing himself, and decides on all output types at once. */
-const reviewerGroups = (canRule: boolean) => [
+const REVIEWER_GROUPS = [
   {
     id: "annotationWorkspace",
     titleKey: "annotationWorkspace:shortcuts.group",
     shortcuts: [
       ...MOVES,
       { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:review.submit.button" },
-      ...(canRule
-        ? [
-            {
-              keys: ["Ctrl/Cmd", "Enter"],
-              labelKey: "annotationWorkspace:review.arbitration.submit",
-            },
-          ]
-        : []),
     ],
   },
   {
@@ -49,8 +41,24 @@ const reviewerGroups = (canRule: boolean) => [
   },
 ];
 
+/**
+ * What a reviewer can press on a unit he rules on: the same key sends the
+ * ruling, and there is no decision to make for all output types at once.
+ */
+const ARBITER_GROUPS = [
+  {
+    id: "annotationWorkspace",
+    titleKey: "annotationWorkspace:shortcuts.group",
+    shortcuts: [
+      ...MOVES,
+      { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:review.arbitration.submit" },
+    ],
+  },
+];
+
 /** The groups of the workspace for the role its address names, and for what is open in it now. */
 export function annotationWorkspaceShortcutGroups(search: URLSearchParams) {
   if (readListAddress(search).role !== "reviewer") return ANNOTATOR_GROUPS;
-  return reviewerGroups(hasOpenRuling(getWorkspaceTabsSnapshot().state.activeId ?? ""));
+  const canRule = hasOpenRuling(getWorkspaceTabsSnapshot().state.activeId ?? "");
+  return canRule ? ARBITER_GROUPS : REVIEWER_GROUPS;
 }
