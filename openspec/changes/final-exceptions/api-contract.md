@@ -281,5 +281,5 @@ body 授權之後才讀，最多 5 MiB（`frontend/nginx.conf` 的 6m 路徑加�
 def open_exceptions(task_id: UUID, run_id: UUID) -> Select[...]: ...   # 清單順序，和計數同一份條件
 
 # repository/rulings.py：匯出（#1260）與回饋（#1339），#1350 已有
-async def final_answers(self, assignment_ids: Collection[UUID]) -> Mapping[UUID, FinalAnswer]: ...
+async def final_answers(self, assignment_ids: Collection[UUID]) -> dict[UUID, Mapping[str, Any]]: ...  # FinalAnswer.payload
 ```

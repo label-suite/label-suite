@@ -4879,7 +4879,7 @@ classDiagram
 
 ### 04-02 仲裁
 
-爭議中的單位由仲裁者逐項選一邊，一次送出整個單位；沒有兩者皆非時當場定稿。最終例外池的處置與負責人裁定不在這一節。
+爭議中的單位由仲裁者逐項選一邊，一次送出整個單位；沒有兩者皆非時當場定稿。最終例外池的處置在下一節；負責人裁定不在這裡。
 
 - **誰能裁只有一處**：`repository/arbitration_rules.py` 的 SQL 條件，對單位的一列。左欄、清單的動作、開啟的畫面、下一個可處理的與送出都問它，Python 不再判斷一次。看帳號：審過或標記過這個單位的人，換了成員資格也不能裁。
 - **爭議項是推導的**：純函式 `dispute_items.py` 由標記員送出的答案與最近一次審核算出來，不存；個數等於那一次審核記下的個數。
@@ -4959,6 +4959,100 @@ sequenceDiagram
   end
   R->>DB: COMMIT
   S-->>C: 狀態與下一個可處理的單位
+```
+
+### 04-02 最終例外池
+
+**規劃中，由 [#1517](https://github.com/label-suite/label-suite/issues/1517) 落地並校正。**
+
+仲裁為兩者皆非的項目由專案負責人收尾，一次一項：採標記員、採審核員、自訂答案或排除。收完單位就定稿。清單的入口與負責人裁定不在這一節。
+
+- **例外項就是那張票**：識別碼是票的 `id`。選了兩者皆非、還沒收尾、名額沒有被排除的，只有 `repository/exceptions.py` 說得出來；清單、位置、下一項與個數用同一份條件。
+- **存選擇，不存值**：一次確認是一個 `batch_no`，在單位的鎖裡取；一項目前的結果是它最大的那一次，沒有就看票。自訂答案收尾那一種輸出類型的每一項，答案只存在他打開的那一項那一列。
+- **每一項目前的結果只算在一處**：`service/unit_rulings.py` 讀票與收尾，算得到第幾次；`final_answer.py` 多「排除」與「自訂」兩種結果，兩者都沒有時和仲裁逐字相同。
+- **平台自己算他那時看到什麼**：畫面只送回看到第幾次；同一個純函式把那時與現在各算一次，會一起不列入的關係或給他選的實體不同時就不寫入。
+- **自訂答案先單獨檢查**：純函式 `custom_answer.py`，只看他送來的那一種輸出類型；關係的兩端要是給過他的實體。
+- **一條路**：`ExceptionResolutionService.resolve`，在 `ClosingActionRunner.run` 裡成立。拒絕先於任何鎖；鎖住任務之後、問執行還在不在進行之前，先分出重送與變動。重送認請求的摘要，不看中間有沒有別人的收尾。
+- **上鎖的順序**：和仲裁相同：任務 → 自己的成員資格 → 名額與單位（`lock_for_review`）→ 收尾、單位、最後的答案、歷程。
+- **誰能處置**：每一位啟用中的專案負責人，不看是不是當事人；只擋自己還沒送出同一筆標記的。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/exceptions.py` | 四個端點；body 在授權之後才讀 |
+| Service | `service/exception_viewer.py`、`service/exception_items.py`、`service/exception_resolution.py` | 任務、階段、那一項與他欠不欠標記；外框、清單與一項；確認處置 |
+| 純函式 | `custom_answer.py`、`final_answer.py` | 自訂答案合不合法、哪些實體給過他；最後的答案 |
+| Repository | `repository/exceptions.py` | 收尾的唯一讀寫處 |
+| Models | `models/exceptions.py` | `AnnotationExceptionResolution` |
+
+```mermaid
+classDiagram
+  direction LR
+  class ExceptionItemService {
+    <<service>>
+  }
+  class ExceptionResolutionService {
+    <<service>>
+  }
+  class ExceptionViewerReader {
+    <<service>>
+  }
+  class ClosingActionRunner {
+    <<service>>
+  }
+  class UnitRulingReader {
+    <<service>>
+  }
+  class ExceptionRepository {
+    <<repository>>
+  }
+  class RulingRepository {
+    <<repository>>
+  }
+  class custom_answer {
+    <<純函式>>
+  }
+  class final_answer {
+    <<純函式>>
+  }
+  ExceptionItemService --> ExceptionViewerReader
+  ExceptionItemService --> UnitRulingReader
+  ExceptionItemService ..> custom_answer
+  ExceptionResolutionService --> ExceptionViewerReader
+  ExceptionResolutionService --> ClosingActionRunner
+  ExceptionResolutionService --> UnitRulingReader
+  ExceptionResolutionService ..> custom_answer
+  ExceptionResolutionService ..> final_answer
+  ExceptionViewerReader --> ExceptionRepository
+  UnitRulingReader --> ExceptionRepository
+  UnitRulingReader --> RulingRepository
+```
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as ExceptionResolutionService
+  participant R as ClosingActionRunner
+  participant DB
+  C->>S: 處置、理由、看到第幾次
+  S->>DB: 只讀：每一種拒絕
+  alt 不能寫
+    S-->>C: 拒絕，沒有拿任何鎖
+  end
+  S->>R: run
+  R->>DB: 鎖住任務；重送、已經收尾、實體變了
+  R->>DB: 執行仍在進行；成員資格、名額、單位
+  R->>S: write
+  S->>DB: 收尾
+  opt 沒有開著的項
+    S->>DB: 單位、最後的答案
+  end
+  S->>DB: 歷程
+  opt 試標的最後一件事
+    R->>DB: 結束回合
+  end
+  R->>DB: COMMIT
+  S->>DB: 下一項
+  S-->>C: 還有幾項、下一項
 ```
 
 ### 標記歷程
@@ -7063,6 +7157,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-30 | 最終例外池（規劃，待實作後依程式校正）：存選擇與第幾次，不存值；畫面只送回看到第幾次，平台自己算那時與現在，理由是不必信任瀏覽器送來的清單（[§04-02 最終例外池](#04-02-最終例外池)） | 兩者皆非的項沒有人能收尾 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 仲裁已落地並依實作校正：分層與規劃相同，多一個組回應的 `service/ruling_data.py`；審核的分支由六個變八個；歷程的 `RecordedStandings` 答得出誰能仲裁與誰裁定過；裁定過而還沒定稿時只看仲裁資格，理由是離開仲裁者名冊的人不該因為裁定過就看得到還在爭議的內容（[§04-02 仲裁](#04-02-仲裁)、[§04-02 開啟與審核一個單位](#04-02-開啟與審核一個單位)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；待仲裁與例外固定是 0 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-30 | 仲裁（規劃，待實作後依程式校正）：誰能裁只有一處 SQL 條件；票存選擇，最後的答案定稿時算一次並存下，理由是匯出與回饋不必重算；拒絕先於任何鎖（[§04-02 仲裁](#04-02-仲裁)）。表的歸屬補上 `annotation_final_answer` 與漏列的兩張頭像的表 | 爭議中的單位沒有人能裁定；51 張表只列了 49 張 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-29 | 審核員的任務摘要與快速審核已落地並依實作校正：分層與先數名額再數單位的順序和規劃相同；一頁的編號改成一次讀，理由是逐筆讀時一頁最多 100 句（[§04-01 審核員的任務摘要與快速審核](#04-01-審核員的任務摘要與快速審核)） | 規劃列的「規劃中」；單位的個數含被排除的 | [#1479](https://github.com/label-suite/label-suite/issues/1479) |
