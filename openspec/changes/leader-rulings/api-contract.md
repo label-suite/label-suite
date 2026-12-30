@@ -6,16 +6,16 @@
 
 `{base}` 是 `/api/v1/tasks/{taskId}/acting-roles/{actingRole}`，`actingRole` 只能是 `project_leader`。
 
-| Method | Path                                           | operationId              | 模組（tag） | 角色       | 異動                 |
-| :----- | :--------------------------------------------- | :----------------------- | :---------- | :--------- | :------------------- |
-| GET    | `{base}/leader-rulings`                        | `listLeaderRulings`      | `task`      | 專案負責人 | 新增                 |
-| GET    | `{base}/leader-rulings/{unitId}`               | `getLeaderRuling`        | `task`      | 專案負責人 | 新增                 |
-| PUT    | `{base}/leader-rulings/{unitId}/leader-ruling` | `updateLeaderRuling`     | `task`      | 專案負責人 | 新增                 |
-| GET    | `{base}/final-exceptions`                      | `listFinalExceptions`    | `task`      | 專案負責人 | 新增                 |
-| GET    | `{base}/review-workspace-units/{unitId}`       | `getReviewWorkspaceUnit` | `task`      | 不變       | 列舉多負責人裁定的值 |
-| GET    | `{base}/exception-items/{exceptionId}`         | `getExceptionItem`       | `task`      | 專案負責人 | `ruler` 多 `ruledAs` |
+| Method | Path                                           | operationId              | 模組（tag） | 角色       | 異動                            |
+| :----- | :--------------------------------------------- | :----------------------- | :---------- | :--------- | :------------------------------ |
+| GET    | `{base}/leader-rulings`                        | `listLeaderRulings`      | `task`      | 專案負責人 | 新增                            |
+| GET    | `{base}/leader-rulings/{unitId}`               | `getLeaderRuling`        | `task`      | 專案負責人 | 新增                            |
+| PUT    | `{base}/leader-rulings/{unitId}/leader-ruling` | `updateLeaderRuling`     | `task`      | 專案負責人 | 新增                            |
+| GET    | `{base}/final-exceptions`                      | `listFinalExceptions`    | `task`      | 專案負責人 | 新增                            |
+| GET    | `{base}/review-workspace-units/{unitId}`       | `getReviewWorkspaceUnit` | `task`      | 不變       | 列舉多負責人裁定的值、`ruledAs` |
+| GET    | `{base}/exception-items/{exceptionId}`         | `getExceptionItem`       | `task`      | 專案負責人 | `ruler` 多 `ruledAs`            |
 
-端點 103 → 107。列舉加值，沒有 **BREAKING**；`updateLeaderRuling` 加進 `frontend/nginx.conf` 的 6m 路徑。
+端點 103 → 107（main `44491a3c1` 的 `backend/openapi.json` 是 103 個）。列舉加值與可以省略的欄位，沒有 **BREAKING**。`updateReviewArbitration` 等鎖時不再是審核員，從 `403` 改成 `404`（和停用相同）；`updateLeaderRuling` 加進 `frontend/nginx.conf` 的 6m 路徑。
 
 ## 常駐文件異動
 
@@ -54,12 +54,12 @@
 
 每一列：
 
-| 欄位                                  | 型別                               | nullable | 說明               |
-| :------------------------------------ | :--------------------------------- | :------- | :----------------- |
-| `unitId`、`datasetItemId`、`sampleId` | 同審核單位的左欄                   | 否       |                    |
-| `annotator`、`reviewer`               | `{ name, shortCode, deletedCode }` | 否       |                    |
-| `itemCount`                           | integer                            | 否       | 這個單位有幾項     |
-| `isBlocked`                           | boolean                            | 否       | 自己還沒送出同一筆 |
+| 欄位                                  | 型別                  | nullable | 說明               |
+| :------------------------------------ | :-------------------- | :------- | :----------------- |
+| `unitId`、`datasetItemId`、`sampleId` | 同審核單位的左欄      | 否       |                    |
+| `annotator`、`reviewer`               | `ExceptionPersonData` | 否       |                    |
+| `itemCount`                           | integer               | 否       | 這個單位有幾項     |
+| `isBlocked`                           | boolean               | 否       | 自己還沒送出同一筆 |
 
 ### 欄位遮蔽
 
@@ -158,7 +158,7 @@ body 和 `updateReviewArbitration` 相同（`ReviewArbitrationRequest`），授�
 | 欄位                                    | 型別                                                                 | nullable | 說明                              |
 | :-------------------------------------- | :------------------------------------------------------------------- | :------- | :-------------------------------- |
 | `exceptionId`、`sampleId`、`outputType` | string                                                               | 否       |                                   |
-| `annotator`、`reviewer`                 | `{ name, shortCode, deletedCode }`                                   | 否       |                                   |
+| `annotator`、`reviewer`                 | `ExceptionPersonData`                                                | 否       |                                   |
 | `ruledAs`                               | `"arbiter"` \| `"leader_no_arbiter"` \| `"leader_arbiters_involved"` | 否       | 定案來源                          |
 | `arbiter`                               | 同上的人                                                             | 是       | `ruledAs` 是 `arbiter` 時才有     |
 | `reason`                                | string                                                               | 是       | 可以是空的；`isBlocked` 時 `null` |
@@ -185,12 +185,12 @@ body 和 `updateReviewArbitration` 相同（`ReviewArbitrationRequest`），授�
 
 ### Response
 
-| 欄位                                     | 多的值                                                                                                                                 |
-| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
-| `finalCard.basis[]`、`ruling` 各項的依據 | `leader_annotator_no_arbiter`、`leader_reviewer_no_arbiter`、`leader_annotator_arbiters_involved`、`leader_reviewer_arbiters_involved` |
-| `ruling.items[].by`                      | `leader_no_arbiter`、`leader_arbiters_involved`                                                                                        |
-| `route`                                  | `leader_ruling`：由專案負責人裁定而定稿、沒有例外收尾；有收尾時仍是 `exception`                                                        |
-| `finalCard.conflicts[].steps[].role`     | 裁定那一段是 `project_leader`，`decision` 是 `annotator`、`reviewer`、`neither`                                                        |
+| 欄位                                     | 多的值                                                                                                                                                      |
+| :--------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finalCard.basis[]`、`ruling` 各項的依據 | `leader_annotator_no_arbiter`、`leader_reviewer_no_arbiter`、`leader_annotator_arbiters_involved`、`leader_reviewer_arbiters_involved`                      |
+| `ruling.items[].by`                      | `leader_no_arbiter`、`leader_arbiters_involved`                                                                                                             |
+| `ruledAs`（新的欄位）                    | `"arbiter"`、`"project_leader"` 或 `null`（還沒有人裁定）；還沒定稿時也有。`route` 不加值：負責人裁定而定稿的仍是 `arbitration`，例外收尾的仍是 `exception` |
+| `finalCard.conflicts[].steps[].role`     | 裁定那一段是 `project_leader`，`decision` 是 `annotator`、`reviewer`、`neither`                                                                             |
 
 ### 欄位遮蔽
 

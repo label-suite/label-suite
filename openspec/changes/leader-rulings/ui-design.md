@@ -27,7 +27,7 @@ change `leader-rulings`（issue #1259）的畫面設計：任務詳情「標記�
 | `/task-management/task-detail?…&tab=annotation-progress` | `TaskDetailPage` | §標記進度  | 專案負責人 |
 
 - 參數：`ap_ruling_page`、`ap_ruling_limit`、`ap_pool_page`、`ap_pool_limit`；規則同這一頁既有的分頁參數，預設不寫
-- 錨點 `#final-exception-pool`：讀到內容之後捲過去，焦點到那一塊的標題。只有審核員角色的人用它直連：回概覽，通知 `審核員無權限檢視最終例外池，已導回概覽。`（英文 `Reviewers cannot access the final exception pool. Redirected to overview.`，原型的字）
+- 錨點 `#final-exception-pool`（`exceptionPoolHref` 已經這樣寫）：讀到內容之後捲過去，整理網址時要留著錨點（`setSearch` 會把它丟掉），焦點到那一塊的標題。只有審核員角色的人用它直連：回概覽，通知 `審核員無權限檢視最終例外池，已導回概覽。`（英文 `Reviewers cannot access the final exception pool. Redirected to overview.`，原型的字）
 
 ### 到 #1258 為止
 
@@ -54,8 +54,8 @@ change `leader-rulings`（issue #1259）的畫面設計：任務詳情「標記�
 `TD` 是 `frontend/src/features/task-management/task-detail/`，`LR` 是 `frontend/src/features/annotation/leader-rulings/`，`AW` 是 `frontend/src/features/annotation/annotation-workspace/`，`UI` 是 `frontend/src/components/ui/`，`RL` 是 `frontend/src/components/ruling/`。
 
 ```text
-TaskDetailPage                     改 frontend/src/pages/task-management-task-detail/task-detail-page.tsx：把 LeaderRulingCard 組進分頁
-└─ TaskDetailView                  改 TD/task-detail-view.tsx：收 `rulings` 這個位置
+TaskDetailPage                     改 frontend/src/pages/task-management-task-detail/task-detail-page.tsx：把兩張卡組進分頁
+└─ TaskDetailView                  改 TD/task-detail-view.tsx：收 `rulings`、`exceptions` 兩個位置
    └─ ProgressTab                  設計系統無；新建，放 TD/progress/progress-tab.tsx（#1258 接著加它的部分）
       ├─ ProgressEmpty             empty-state.md：沿用 UI/empty.tsx；新建，放 TD/progress/progress-empty.tsx
       ├─ LeaderRulingCard          card.md：沿用 UI/card.tsx；新建，放 LR/leader-ruling-card.tsx
@@ -67,21 +67,21 @@ TaskDetailPage                     改 frontend/src/pages/task-management-task-d
       │  │  └─ 「確認裁定」        button.md：沿用 UI/button.tsx（`.mini-btn` → `neutral-outline`、`xs`）
       │  ├─ ReasonAudienceNote     沿用 RL/reason-audience-note.tsx
       │  └─ 分頁列                 pagination.md：沿用 frontend/src/components/list-pagination.tsx
-      └─ FinalExceptionCard        card.md：沿用 UI/card.tsx；新建，放 TD/progress/final-exception-card.tsx
+      └─ FinalExceptionCard        card.md：沿用 UI/card.tsx；新建，放 LR/final-exception-card.tsx
          ├─ 表格                   data-table.md：沿用 UI/data-table.tsx
          └─ 分頁列                 沿用 frontend/src/components/list-pagination.tsx
-關閉頁籤的視窗                     沿用 AW/submission/unsaved-dialog.tsx；兩種都有時用設定的那一個視窗換成 L10 的字；改 frontend/src/pages/task-management-task-detail/use-task-detail-unsaved.ts
-審核員那一側                       改 RL/ruled-rows.tsx、AW/review/final-card.tsx、conflict-chain.tsx、review-route.ts、review-status-track.tsx
-例外處置                           改 AW/exception/exception-card.tsx（#1517）：定案來源的兩種字
+關閉頁籤的視窗                     沿用 AW/submission/unsaved-dialog.tsx；兩種都有時用 `SettingsLeaveDialog`（TD/settings/settings-leave-dialog.tsx）加一個可以不給的說明，換成 L10 的字；改 frontend/src/pages/task-management-task-detail/use-task-detail-unsaved.ts
+審核員那一側                       改 RL/ruled-rows.tsx、AW/review/final-card.tsx、conflict-chain.tsx、review-status-track.tsx；路線由 `route` 與 `ruledAs` 一起決定
+例外處置                           改 AW/exception/dispute-sides.tsx（#1517）：定案來源的兩種字
 ```
 
-功能之間不互相匯入：`LR/` 由標記功能的 `index.ts` 匯出，頁面把它放進任務詳情的位置。
+功能之間不互相匯入：`LR/` 由標記功能的 `index.ts` 匯出，頁面把它放進任務詳情的位置。姓名用 #1517 的 `personName`（`AW/exception/exception-rules.ts`），理由欄用 `RL/ruling-reason.tsx`，視窗用 `UnsavedDialog` 的 `words`；都已經在，不另寫。
 
-| 不是元件的檔案                                      | 做什麼                                                                                                   |
-| :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
-| `LR/unsaved-leader-rulings.ts`                      | 頁籤、任務、單位一份：選的、理由、看到第幾次審核；沿用 `AW/review/arbitration/unsaved-rulings.ts` 的形狀 |
-| `LR/use-leader-rulings.ts`、`send-leader-ruling.ts` | 清單、一個單位、確認、結果                                                                               |
-| `TD/visible-tabs.ts`                                | 分頁開不開改成看角色；`isTabOpen` 多收角色                                                               |
+| 不是元件的檔案                                                                     | 做什麼                                                                                                                                                                        |
+| :--------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LR/unsaved-leader-rulings.ts`                                                     | 頁籤、任務、單位一份：選的、理由、看到第幾次審核；做法照 `AW/exception/unsaved-exceptions.ts`（`begin`、`end`、`prune`），`frontend/src/app/account-change.ts` 換帳號時一起清 |
+| `LR/use-leader-rulings.ts`、`use-leader-ruling-submit.ts`、`send-leader-ruling.ts` | 清單、一個單位、確認、結果；晚到的結果交給現在的頁面，做法照 `AW/exception/use-exception-submit.ts`                                                                           |
+| `TD/visible-tabs.ts`                                                               | 分頁開不開改成看角色；`isTabOpen` 多收角色                                                                                                                                    |
 
 ## 資料來源
 
@@ -106,8 +106,9 @@ TaskDetailPage                     改 frontend/src/pages/task-management-task-d
 - 每一項照 `RL/ruling-item.tsx`：是哪一項、審核員理由、理由欄、三個選項（兩邊的答案寫在選項上）
 - 自己還沒送出的單位也打得開：每一種輸出類型一行 `{type} · {n} 項，送出後顯示`，「確認裁定」停用，旁邊是 L8；不自動打開它
 - 還沒選完按「確認裁定」：`warning`「請完成所有爭議項目的裁定」，焦點到第一個沒選的；合不起來：寫在那幾項旁邊
-- 打開時先是骨架；讀不到只有那一塊有「重試」
+- 打開時先是骨架；讀不到只有那一塊有「重試」，重試期間按鈕寫載入中，成功之後那一句就不見；任何讀不到都不讓別的列或分頁按不動
 - 確認之後那一個離開。**只有他還停在原處時**（打開的仍是那一個、沒有視窗開著、分頁看得到）才打開下一個、焦點到它的標題，沒有了就到區塊標題
+- 清單比頁碼短了（別人也在裁、名冊變了）：到還有的最後一頁，打開的那一個不見了就打開它原本位置之後第一個開得了的；換頁與重讀期間按鈕不連著跳
 - **晚到的結果只動它自己的單位**：那一列離開、項數與通知更新；不收起他後來打開的，不搶焦點。「放棄未儲存的變更？」開著時視窗留著，裡面列出的單位跟著更新；都沒有要問的了就自己收起、頁籤不關。一次詢問恰好結束一次
 - 分頁列寫 `共 {n} 個審核單位`；每頁筆數的選項寫 `{n} / 頁`（`{n} / page`），兩塊都是，因為數的不是「筆」。用 `list-pagination.tsx` 既有的 `formatPageSizeOption` 給字，元件不改；別頁的「20 筆/頁」不變
 
@@ -133,12 +134,12 @@ TaskDetailPage                     改 frontend/src/pages/task-management-task-d
 
 ## 別處接上的字
 
-| 哪裡               | 字                                                                                                                            |
-| :----------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| 定稿卡、只能看的卡 | 規格 04-02 §定稿結果卡 第 9 條的四種依據                                                                                      |
-| 責任鏈             | `負責人裁定 A`、`負責人裁定 B`（原型的字；英文 `Leader adjudication A`、`Leader adjudication B`）；展開的角色是「專案負責人」 |
-| 流程抽屜           | 狀態軌的那一條線 `負責人裁定後`（`After leader ruling`），下面是 L7                                                           |
-| 例外處置           | `負責人裁定（……） · 兩者皆非理由：{reason}`，規格 04-02 §例外處置畫面的外殼 第 7 條                                           |
+| 哪裡               | 字                                                                                                                                                  |
+| :----------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 定稿卡、只能看的卡 | 規格 04-02 §定稿結果卡 第 9 條的四種依據                                                                                                            |
+| 責任鏈             | `負責人裁定 A`、`負責人裁定 B`（規格 04-02 §定稿結果卡 第 4 條；英文 `Leader adjudication A`、`Leader adjudication B`）；展開的角色是「專案負責人」 |
+| 流程抽屜           | 狀態軌的那一條線 `負責人裁定後`（`After leader ruling`），下面是 L7                                                                                 |
+| 例外處置           | `負責人裁定（……） · 兩者皆非理由：{reason}`，規格 04-02 §例外處置畫面的外殼 第 7 條                                                                 |
 
 ## 畫面狀態
 
@@ -186,7 +187,7 @@ TaskDetailPage                     改 frontend/src/pages/task-management-task-d
 
 ### 待維護者確認
 
-沒有。L1 到 L10 在開工之前給他看。
+沒有。L1 到 L10 維護者看過才開工。
 
 ## 元件與 design token
 
