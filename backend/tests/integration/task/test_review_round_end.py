@@ -130,7 +130,7 @@ async def test_an_item_nobody_annotates_keeps_the_round_open(
 async def test_a_task_is_completed_once_its_last_unit_is_settled(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
-    """[03-03-S202] 結案五條都滿足才完成, the dispute settled by an arbiter."""
+    """結案五條都滿足才完成, the dispute settled by an arbiter."""
     db = audit_db
     where = await court(audit_client, db, slots=2, kind="official_run")
     floor, jia = where.floor, where.jia

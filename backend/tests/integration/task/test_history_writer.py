@@ -71,7 +71,7 @@ def _item(slot: uuid.UUID, action: str, **values: Any) -> HistoryItem:
         "output_key": None if action in {"draft_saved", "submitted"} else "entity_recognition",
         "reason": "",
         # A ruling only has a snapshot when it changed the answer.
-        "answer_changed": action == "adjudicated",
+        "answer_changed": action in ("adjudicated", "exception_resolved"),
         "snapshot": None if action in {"draft_saved", "excluded"} else answer("positive"),
         "source_id": None,
     }

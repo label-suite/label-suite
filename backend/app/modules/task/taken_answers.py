@@ -172,7 +172,9 @@ def _entries(
         if is_open:
             open_places += [each.value for each in sides if each is not None]
     entries = tuple(left.values())
-    value = value_of(form.presentation, [each.value for each in entries])
+    # Scores are at least one: without any dimension left there is no answer.
+    is_none = form.presentation == "scores" and not entries
+    value = None if is_none else value_of(form.presentation, [each.value for each in entries])
     # What nobody changed is given back as it was submitted.
     output = submitted if not chosen else {**submitted, "value": value}
     return Taken(output, entries, tuple(open_places), is_open=bool(open_places))

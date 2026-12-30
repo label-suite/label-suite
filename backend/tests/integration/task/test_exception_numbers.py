@@ -18,9 +18,9 @@ from tests.integration.task.test_arbitration_numbers import DISPUTE, _completed,
 from tests.support.annotation_list import exclude_slot
 from tests.support.arbitration import ruled
 from tests.support.closing import run_state
-from tests.support.exceptions import leave_resolved
+from tests.support.exceptions import MARKED, answered, leader_of, leave_open
 from tests.support.review_sending import ONE, TEXT, THREE, TWO, running_of
-from tests.support.ruling import Court, court
+from tests.support.ruling import ENTITIES, RELATIONS, Court, court, marked_court, span
 from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
@@ -50,7 +50,7 @@ async def test_the_pools_say_what_is_left(
     await where.jia.sent(second, dict.fromkeys((ONE, TWO), DISPUTE))
     seen.append(await _pools(where.floor))
     for number in (2, 1, 3):
-        await leave_resolved(db, first, number, action="exclude" if number == 1 else B)
+        await leader_of(where.floor).decide(first, number, "exclude" if number == 1 else B)
         seen.append(await _pools(where.floor))
 
     assert seen == [(0, 0), (2, 3), (2, 2), (2, 1), (2, 0)]
@@ -62,16 +62,22 @@ async def test_resolving_takes_one_off_and_no_more(
     """Scenario: 收尾一次少一項: one of three, then an answer of his own that resolves two at once
     and takes the place of one an arbiter had decided."""
     db = account_db
-    where = await court(client, db, outputs=THREE, slots=2)
+    changed = [span("Bob"), span("Rome"), span("today")]
+    answer = answered(ENTITIES, {"spans": [span("Ann"), *changed]})
+    where = await marked_court(client, db, [[answer]] * 2, kind="official_run")
     one, two = where.floor.slots
-    await _left(where, one, NEITHER)
-    await _left(where, two, NEITHER, A, NEITHER)
+    for unit, gone, left in ((one, changed[2:], (0,)), (two, changed, (0, 2))):
+        kept = [each for each in answer["value"]["spans"] if each not in gone]
+        review = answered(ENTITIES, {"spans": kept}) | {"decision": "modify", "reason": "fewer"}
+        await where.jia.sent(unit, {ENTITIES: review})
+        await leave_open(where, unit, *left)
+    leader = leader_of(where.floor)
     seen = [await _pools(where.floor)]
 
-    await leave_resolved(db, one, 1)
+    await leader.decide(one, 1)
     seen.append(await _pools(where.floor))
     # The ruling that is replaced has a resolution too, and was never counted.
-    await leave_resolved(db, two, 1, 2, 3, action="custom")
+    await leader.decide(two, 3, "custom", own={"spans": [span("Ann")]})
     seen.append(await _pools(where.floor))
 
     assert seen == [(0, 3), (0, 2), (0, 0)]
@@ -80,13 +86,17 @@ async def test_resolving_takes_one_off_and_no_more(
 async def test_an_item_that_was_resolved_twice_counts_as_one(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """Resolved on its own and then with an answer of his own; the relation is still left."""
     db = account_db
-    where = await court(client, db, outputs=THREE)
+    where = await marked_court(client, db, [MARKED], kind="official_run")
     [unit] = where.floor.slots
-    await _left(where, unit, NEITHER, NEITHER, NEITHER)
+    review = answered(ENTITIES, {"spans": [span("Rome")]}) | {"decision": "modify", "reason": "x"}
+    await where.jia.sent(unit, {ENTITIES: review, RELATIONS: DISPUTE})
+    await leave_open(where, unit, 0, 1, 2, 3)
+    leader = leader_of(where.floor)
 
-    await leave_resolved(db, unit, 1)
-    await leave_resolved(db, unit, 1, 2, action="custom")
+    await leader.decide(unit, 1)
+    await leader.decide(unit, 2, "custom", own={"spans": [span("Ann")]})
 
     assert await _pools(where.floor) == (0, 1)
 
@@ -101,15 +111,16 @@ async def test_the_rounds_conditions_tell_units_and_items_apart(
     [unit] = where.floor.slots
     await _left(where, unit, NEITHER, NEITHER, NEITHER)
     seen = [await _open(where, db)]
+    leader = leader_of(where.floor)
     for number in (1, 2):
-        await leave_resolved(db, unit, number)
+        await leader.decide(unit, number)
         seen.append(await _open(where, db))
 
     assert seen == [ReviewCounts(0, disputed=1, exceptions=left) for left in (3, 2, 1)]
     running = await running_of(db, where.floor)
     assert (await run_state(db, running)).status == "dry_run_in_progress"
-    await leave_resolved(db, unit, 3)
-    assert await _open(where, db) == ReviewCounts(0, disputed=0, exceptions=0)
+    await leader.decide(unit, 3)
+    assert (await run_state(db, running)).status == "waiting_iaa_confirmation"
 
 
 async def test_completing_the_task_names_what_is_left(
@@ -124,12 +135,32 @@ async def test_completing_the_task_names_what_is_left(
     await where.jia.sent(second, {ONE: DISPUTE})
 
     both = assert_status(await _completed(where), 400, "TASK_CLOSURE_INVALID")
-    await leave_resolved(db, first, 1, 2, action="exclude")
+    for number in (1, 2):
+        await leader_of(where.floor).decide(first, number, "exclude")
     one = assert_status(await _completed(where), 400, "TASK_CLOSURE_INVALID")
 
     assert [each["code"] for each in both["errors"]] == ["disputes_open", "exceptions_open"]
     assert [each["code"] for each in one["errors"]] == ["disputes_open"]
     assert await _open(where, db) == ReviewCounts(0, disputed=1, exceptions=0)
+
+
+async def test_a_task_is_completed_once_everything_is_resolved(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """[03-03-S202] 結案五條都滿足才完成: refused while one item is left, which is named with its
+    number; completed after it was left out, although it has no answer."""
+    where = await court(audit_client, audit_db, kind="official_run")
+    [unit] = where.floor.slots
+    await _left(where, unit, NEITHER)
+    refused = assert_status(await _completed(where), 400, "TASK_CLOSURE_INVALID")
+
+    await leader_of(where.floor).decide(unit, 1, "exclude")
+    done = await _completed(where)
+
+    assert "exceptions_open" in [each["code"] for each in refused["errors"]]
+    assert done.status_code == 201, done.text
+    running = await running_of(audit_db, where.floor)
+    assert (await run_state(audit_db, running)).status == "completed"
 
 
 async def test_the_numbers_are_never_added_up(
@@ -142,7 +173,7 @@ async def test_the_numbers_are_never_added_up(
     first, second, _ = where.floor.slots
     await _left(where, first, NEITHER, NEITHER, NEITHER)
     await where.jia.sent(second, dict.fromkeys((ONE, TEXT), DISPUTE))
-    await leave_resolved(db, first, 2)
+    await leader_of(where.floor).decide(first, 2)
 
     left = await _open(where, db)
 
@@ -159,8 +190,8 @@ async def test_an_excluded_slot_and_another_run_do_not_count(
     for unit in where.floor.slots:
         await _left(where, unit, NEITHER, NEITHER)
     first, second, third = where.floor.slots
-    await leave_resolved(db, first, 1)
-    await leave_resolved(db, second, 1)
+    for unit in (first, second):
+        await leader_of(where.floor).decide(unit, 1)
     before = await _pools(where.floor)
 
     await exclude_slot(db, first)

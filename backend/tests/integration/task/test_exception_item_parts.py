@@ -24,7 +24,6 @@ from tests.support.exceptions import (
     answered,
     leader_of,
     leave_open,
-    leave_resolved,
 )
 from tests.support.review_sending import ONE
 from tests.support.review_workspace import rename
@@ -159,9 +158,9 @@ async def test_the_entities_to_connect_are_those_that_are_settled(
     of_bob, _, relations = await leader.ids()
     seen = [(await leader.item(relations))["connectableEntities"]]
 
-    await leave_resolved(db, unit, 1)
+    await leader.decide(unit, 1)
     seen.append((await leader.item(relations))["connectableEntities"])
-    await leave_resolved(db, unit, 2, action="exclude")
+    await leader.decide(unit, 2, "exclude")
     seen.append((await leader.item(relations))["connectableEntities"])
 
     assert seen == [[ANN], [ANN, BOB], [ANN, BOB]]

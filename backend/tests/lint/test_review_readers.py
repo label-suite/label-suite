@@ -31,6 +31,9 @@ ENTRIES = (
     "router/arbitration.py",
     "router/review_workspace.py",
     "service/arbitration.py",
+    "router/exceptions.py",
+    "service/exception_items.py",
+    "service/exception_resolution.py",
     "service/review_drafts.py",
     "service/review_guideline.py",
     "service/review_submission.py",
@@ -51,6 +54,8 @@ RULE, WRITE_RULING, DISPUTED = (
     "service/unit_rulings.py",
 )
 """Who sends a ruling, writes it and works out what is in dispute."""
+RESOLVE = "service/exception_resolution.py"
+"""Who resolves what was left to the project leader."""
 FRAME = "service/review_viewer.py"
 """Who the caller is, which the frame is made of."""
 ANSWER_DOOR = "service/reviewed_answer.py"
@@ -60,6 +65,7 @@ DOORS: Mapping[str, frozenset[str]] = {
     # For the last activity of the reviewer; ``MAY_USE`` keeps it from writing an answer.
     SEND: frozenset({"repository/annotation_writes.py"}),
     RULE: frozenset({"repository/annotation_writes.py"}),
+    RESOLVE: frozenset({"repository/annotation_writes.py"}),
     # Adds events, and reads none back.
     "service/history_writer.py": frozenset({"repository/history.py"}),
     # Decides what somebody may see of an event before it reads any.
@@ -79,10 +85,12 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     # The door itself, and the one that shows what comes through it.
     "AnnotationWorkRepository": frozenset({ANSWER_DOOR}),
     "submitted_record": frozenset({ANSWER_DOOR}),
+    "submitted_payloads": frozenset({ANSWER_DOOR}),
+    "reviewed_answers": frozenset({DISPUTED}),
     "reviewed_answer": frozenset({ONE_UNIT, SEND, DISPUTED}),
     "answer_payload": frozenset({ONE_UNIT, SEND, DISPUTED}),
     "ReviewDraftRepository": frozenset({ONE_UNIT, SAVE, SEND}),
-    "AnnotationWriteRepository": frozenset({SEND, RULE}),
+    "AnnotationWriteRepository": frozenset({SEND, RULE, RESOLVE}),
     # What was sent of a review.
     "AnnotationReviewRevision": frozenset({SENT}),
     "review_revisions": frozenset({SENT, SEND, SHOWN, DISPUTED}),
@@ -90,10 +98,10 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     # How somebody ruled, and what a unit ended with.
     "AnnotationArbitrationVote": frozenset({RULINGS, RESOLUTIONS, OPEN}),
     "AnnotationFinalAnswer": frozenset({RULINGS}),
-    "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, DISPUTED, SHOWN}),
+    "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, RESOLVE, DISPUTED, SHOWN}),
     # What a project leader decided of what was left to him.
     "AnnotationExceptionResolution": frozenset({RESOLUTIONS}),
-    "ResolutionRepository": frozenset({RESOLUTIONS, DISPUTED}),
+    "ResolutionRepository": frozenset({RESOLUTIONS, RESOLVE, DISPUTED}),
     # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
     # and of the history.
     "write_record": frozenset(),

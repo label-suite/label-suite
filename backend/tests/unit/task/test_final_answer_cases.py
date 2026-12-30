@@ -250,7 +250,13 @@ def test_every_resolution_is_written_whole(each: dict[str, Any]) -> None:
     assert (each["final"] is None) is is_open
     if each["final"] is not None:
         assert [one["outputType"] for one in each["final"]] == kinds
-        unanswered = {i["outputType"] for i in left_out if i["isWhole"]}
+        # Of scores nothing is left either when each dimension was left out.
+        touched = {i["outputType"] for i in left_out if i["isWhole"] or "scores" in str(i)}
+        unanswered = {
+            one["outputType"]
+            for one in each["final"]
+            if one["outputType"] in touched and one["value"] is None
+        }
         answered = [one for one in each["final"] if one["outputType"] not in unanswered]
         assert not answered or _wrong(answered, submitted=False) == ()
         for one in each["final"]:

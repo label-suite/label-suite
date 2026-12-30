@@ -28,11 +28,10 @@ from tests.support.exceptions import (
     Leader,
     call,
     leader_of,
-    leave_resolved,
     resolution_body,
 )
 from tests.support.history import submit_slot
-from tests.support.review_sending import ONE
+from tests.support.review_sending import ONE, kept
 from tests.support.ruling import Court, court
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
@@ -239,10 +238,29 @@ async def _left(client: httpx.AsyncClient, db: AsyncSession, **how: Any) -> tupl
     return where, item
 
 
-async def test_every_kind_of_person_reads_once(
+async def _both(who: Browser, task_id: uuid.UUID, item: object, **how: Any) -> list[httpx.Response]:
+    """Read an item and resolve it."""
+    body = resolution_body("reviewer", reason="CANARY-leader")
+    return [
+        await call(who, task_id, ITEM, item=item, **how),
+        await call(who, task_id, RESOLUTION, item=item, content=body, **how),
+    ]
+
+
+async def _also_leads(where: Court, party: Any) -> Leader:
+    """Make somebody of the floor a project leader as well."""
+    db, floor = where.floor.db, where.floor
+    user = await floor.user_of(party.member)
+    await add_membership(db, task_id=floor.ready.id, user_id=user, task_role="project_leader")
+    await db.commit()
+    return Leader(floor, party.browser)
+
+
+async def test_every_kind_of_person_once(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 每一種人處置一次, the reading: only the project leader of this task gets it."""
+    """Scenario: 每一種人處置一次: only a project leader of this task reads and resolves it, and
+    nothing is written for the others."""
     db = account_db
     where, item = await _left(client, db)
     floor = where.floor
@@ -255,14 +273,19 @@ async def test_every_kind_of_person_reads_once(
         await sign_in(client, db, "e@example.com", Role(elsewhere.id, "project_leader")),
         await sign_in(client, db, "x@example.com", Role(task_id, "project_leader", "disabled")),
     ]
+    before = (await kept(db)).written()
 
-    assert_status(await call(Browser(client), task_id, ITEM, item=item), 401, "AUTH_REQUIRED")
+    for response in await _both(Browser(client), task_id, item):
+        assert_status(response, 401, "AUTH_REQUIRED")
     for who in others:
-        _refused(await call(who, task_id, ITEM, item=item), 404, "NOT_FOUND")
-    seen = await call(floor.ready.leader, task_id, ITEM, item=item)
+        for response in await _both(who, task_id, item):
+            _refused(response, 404, "NOT_FOUND")
+    assert (await kept(db)).written() == before
+    read, resolved = await _both(floor.ready.leader, task_id, item)
 
-    assert seen.status_code == 200
-    assert "CANARY-arbiter" in seen.text
+    assert (read.status_code, resolved.status_code) == (200, 200)
+    assert "CANARY-arbiter" in read.text
+    assert "CANARY" not in resolved.text
 
 
 async def test_what_is_no_exception_of_the_stage_is_not_found(
@@ -280,50 +303,52 @@ async def test_what_is_no_exception_of_the_stage_is_not_found(
         )
     )
     await db.commit()
-    leader = leader_of(where.floor)
+    leader, task_id = where.floor.ready.leader, where.floor.ready.id
 
     refused = [
-        await leader.ask(ITEM, item=taken),
-        await leader.ask(ITEM, item=item, runType="official_run"),
+        *await _both(leader, task_id, taken),
+        *await _both(leader, task_id, item, runType="official_run"),
     ]
     await exclude_slot(db, where.floor.slots[0])
-    refused.append(await leader.ask(ITEM, item=item))
+    refused += await _both(leader, task_id, item)
 
     for response in refused:
         _refused(response, 404, "NOT_FOUND")
+    assert (await kept(db)).resolutions == []
 
 
 async def test_a_leader_who_had_a_part_in_the_unit_reads_it_too(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Scenario: 當事的專案負責人照樣能處置, the reading: he annotated, reviewed or ruled on it."""
-    db = account_db
-    where, item = await _left(client, db)
-    floor = where.floor
-    parties = (floor.annotators[0], where.jia.who, where.arbiter)
-    for party in parties:
-        user = await floor.user_of(party.member)
-        await add_membership(db, task_id=floor.ready.id, user_id=user, task_role="project_leader")
-        await db.commit()
-        assert (await Leader(floor, party.browser).item(item))["exceptionId"] == item
+    where, item = await _left(client, account_db)
+    for party in (where.floor.annotators[0], where.jia.who, where.arbiter):
+        assert (await (await _also_leads(where, party)).item(item))["exceptionId"] == item
 
 
 async def test_whoever_owes_the_annotation_gets_nothing(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 自己還沒送出標記的專案負責人什麼都沒有, the reading: he is refused in the same way
-    whether the item is open or resolved, and the list only says that he cannot open it."""
+    """Scenario: 自己還沒送出標記的專案負責人什麼都沒有: the refusal is the same whether the item is
+    open or resolved, and the list only says that he cannot open it."""
     db = account_db
     where, item = await _left(client, db)
-    unit, leader = where.floor.slots[0], leader_of(where.floor)
+    unit, leader, task_id = where.floor.slots[0], leader_of(where.floor), where.floor.ready.id
     owed = await leader.owes(unit)
+    another = await _also_leads(where, where.arbiter)
 
-    is_open = _refused(await leader.ask(ITEM, item=item), 409, "REVIEW_OWN_ITEM_PENDING")
+    async def refused() -> list[Any]:
+        return [
+            _refused(response, 409, "REVIEW_OWN_ITEM_PENDING")
+            for response in await _both(leader.browser, task_id, item)
+        ]
+
+    is_open = await refused()
     frame, rows = await leader.frame(), await leader.rows()
     await submit_slot(db, owed, status="saved")
-    draft = _refused(await leader.ask(ITEM, item=item), 409, "REVIEW_OWN_ITEM_PENDING")
-    await leave_resolved(db, unit, 1)
-    resolved = _refused(await leader.ask(ITEM, item=item), 409, "REVIEW_OWN_ITEM_PENDING")
+    draft = await refused()
+    await another.resolve(item)
+    resolved = await refused()
 
     assert is_open == draft == resolved
     assert (frame["pendingCount"], frame["firstId"]) == (1, None)
@@ -339,5 +364,6 @@ async def test_once_he_has_submitted_it_he_goes_on(
     owed = await leader.owes(where.floor.slots[0])
     await submit_slot(account_db, owed)
 
-    assert (await leader.item(item))["exceptionId"] == item
     assert (await leader.frame())["firstId"] == item
+    for response in await _both(leader.browser, where.floor.ready.id, item):
+        assert response.status_code == 200

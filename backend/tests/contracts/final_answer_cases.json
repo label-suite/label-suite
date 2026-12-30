@@ -9838,6 +9838,47 @@
       "undecidableWith": []
     },
     {
+      "name": "both scores left out, so there is no answer",
+      "of": "both scores corrected",
+      "choices": ["exclude", "exclude"],
+      "custom": [],
+      "errors": [],
+      "final": [
+        {
+          "outputType": "multi_dimension",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "excluded": [
+        {
+          "outputType": "multi_dimension",
+          "item": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 1
+              }
+            ]
+          }
+        },
+        {
+          "outputType": "multi_dimension",
+          "item": {
+            "scores": [
+              {
+                "dimension": "arousal",
+                "value": 0.5
+              }
+            ]
+          }
+        }
+      ],
+      "leaving": [],
+      "undecidableWith": []
+    },
+    {
       "name": "scores of his own",
       "of": "both scores corrected",
       "choices": ["custom", "custom"],

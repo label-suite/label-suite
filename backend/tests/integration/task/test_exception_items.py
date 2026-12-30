@@ -32,7 +32,6 @@ from tests.support.exceptions import (
     call,
     leader_of,
     leave_open,
-    leave_resolved,
     resolution_body,
 )
 from tests.support.frozen_settings import default_fragments
@@ -117,7 +116,7 @@ async def test_the_list_and_every_number_agree(
     assert [each["itemExceptionCount"] for each in rows] == [3, 3, 3, 1]
     assert await _numbers(leader) == (4, 4, 4, 4)
     assert (await leader.frame())["firstId"] == rows[0]["exceptionId"]
-    await leave_resolved(db, first, 1)
+    await leader.decide(first, 1)
     left = await leader.rows()
     assert [each["exceptionId"] for each in left] == [each["exceptionId"] for each in rows[1:]]
     assert [each["itemExceptionCount"] for each in left] == [2, 2, 1]
@@ -253,7 +252,7 @@ async def test_what_was_decided_so_far_comes_with_it(
     first, second = await leader.ids()
     before = await leader.item(second)
 
-    await leave_resolved(db, unit, 1, action="custom")
+    await leader.decide(unit, 1, "custom", own={})
     after = await leader.item(second)
 
     assert [each["outcome"] for each in before["items"]] == ["pending", "pending", "annotator"]
@@ -305,6 +304,10 @@ async def _everything(world: World, names: Mapping[str, str], who: str | Browser
         await asking.ask(ITEM, item="CANARY-ANSWER", locale=locale)
         await asking.ask(ITEM, item=ids[0], runType="gold", locale=locale)
         await asking.ask(ITEMS, limit=0, locale=locale)
+    # The last thing: each of them once, and once more.
+    for item in ids:
+        for note in ("first", "again"):
+            await asking.ask(RESOLUTION, item=item, content=resolution_body("reviewer"), note=note)
     return asking.told
 
 
@@ -328,13 +331,13 @@ async def test_nobody_who_leads_can_tell_that_there_is_a_test_set(
                 world.http, world.db, "alone@example.com", Role(world.task_id, "project_leader")
             )
             told.append(
-                [await _everything(world, names, who) for who in (alone, "leader who annotates")]
+                [await _everything(world, names, who) for who in ("leader who annotates", alone)]
             )
 
     plain, marked = told
     assert marked == plain
-    for one, seen in zip(("200", "409"), marked[0:1] + marked[1:2], strict=True):
-        assert any(text.startswith(one) for text in seen.values())
+    for seen in marked:
+        assert {"200", "400", "404", "409", "422"} <= {text[:3] for text in seen.values()}
     everything = "".join(text for seen in marked for text in seen.values())
     for shown in ("公開的文字", "ASP-0", "仲裁的人"):
         assert shown in everything

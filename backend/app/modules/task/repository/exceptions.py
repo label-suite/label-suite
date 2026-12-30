@@ -152,15 +152,15 @@ def _list_position() -> ScalarSelect[int]:
 
 def _author() -> ScalarSelect[uuid.UUID]:
     """Return who submitted the unit of a vote, by membership; see ``review_units.AUTHOR``."""
-    vote, record = AnnotationArbitrationVote, AnnotationRecord
+    vote = AnnotationArbitrationVote
     return (
-        select(record.author_membership_id)
+        select(AnnotationRecord.author_membership_id)
         .where(
-            record.run_id == vote.run_id,
-            record.assignment_id == vote.assignment_id,
-            record.status == constant("submitted"),
+            AnnotationRecord.run_id == vote.run_id,
+            AnnotationRecord.assignment_id == vote.assignment_id,
+            AnnotationRecord.status == constant("submitted"),
             # As in ``review_units``: SQLite needs it to use the index.
-            record.status != constant("abandoned"),
+            AnnotationRecord.status != constant("abandoned"),
         )
         .correlate(vote)
         .scalar_subquery()

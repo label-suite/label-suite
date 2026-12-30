@@ -11,16 +11,14 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from sqlalchemy import func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
-from app.modules.task.models import AnnotationReviewUnit, TaskMembership
-from app.modules.task.models.exceptions import AnnotationExceptionResolution
+from app.modules.task.models import TaskMembership
 from app.modules.task.models.rulings import AnnotationArbitrationVote
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_workspace import part_path
 from tests.support.annotation_writes import STARTED
-from tests.support.arbitration import RULED_AT, arbitration_body, ruled
+from tests.support.arbitration import arbitration_body, ruled
 from tests.support.browser import Browser
 from tests.support.history import add_slot_on
 from tests.support.review_floor import Floor
@@ -44,7 +42,6 @@ __all__ = [
     "Leader",
     "call",
     "leader_of",
-    "leave_resolved",
     "resolution_body",
 ]
 
@@ -221,50 +218,48 @@ class Leader:
         """Return one item."""
         return ok_data(await self.ask(ITEM, item=item, **how))
 
+    async def send(
+        self,
+        item: object,
+        action: str = "annotator",
+        *,
+        reason: str = "",
+        own: Mapping[str, Any] | None = None,
+        revision: int | None = None,
+        **how: Any,
+    ) -> httpx.Response:
+        """Resolve an item as the page would: with the revision it is read with now.
+
+        Args:
+            item: The item.
+            action: What is decided.
+            reason: Why.
+            own: The value of an answer of his own; ``{}`` for "unable to determine".
+            revision: What he had read, when that is not what there is now.
+            **how: More for ``ask``.
+        """
+        if revision is None:
+            revision = (await self.item(item))["resolutionRevision"]
+        custom = None if own is None else {"value": dict(own) or None, "bypassed": not own}
+        body = resolution_body(action, revision, reason=reason, customAnswer=custom)
+        return await self.ask(RESOLUTION, item=item, content=body, **how)
+
+    async def decide(
+        self, unit: uuid.UUID, number: int, action: str = "annotator", **how: Any
+    ) -> dict[str, Any]:
+        """Resolve the item of a unit with this number, from 1; ``how`` is of ``send``."""
+        vote, db = AnnotationArbitrationVote, self.floor.db
+        item = await db.scalar(
+            select(vote.id).where(vote.assignment_id == unit, vote.item_no == number)
+        )
+        await db.commit()
+        return await self.resolve(item, action, **how)
+
+    async def resolve(self, item: object, action: str = "annotator", **how: Any) -> dict[str, Any]:
+        """Resolve an item, which has to succeed; return the ``data``. ``how`` is of ``send``."""
+        return ok_data(await self.send(item, action, **how))
+
 
 def leader_of(floor: Floor) -> Leader:
     """Return the project leader who made the task."""
     return Leader(floor, floor.ready.leader)
-
-
-async def leave_resolved(
-    db: AsyncSession, unit_id: uuid.UUID, *numbers: int, action: str = "annotator"
-) -> None:
-    """Write that these items of a unit, from 1, were resolved with one confirmation; commit.
-
-    Nothing is checked and nothing else is left of it: no final answer and no history. The unit is
-    settled when no item is open any more. It is for tests of what follows from a resolution; what
-    makes one is ``updateExceptionResolution``.
-    """
-    vote, resolution = AnnotationArbitrationVote, AnnotationExceptionResolution
-    votes = list(
-        await db.scalars(select(vote).where(vote.assignment_id == unit_id).order_by(vote.item_no))
-    )
-    of_unit = resolution.assignment_id == unit_id
-    before = await db.scalar(select(func.max(resolution.batch_no)).where(of_unit)) or 0
-    db.add_all(
-        resolution(
-            task_id=votes[0].task_id,
-            run_id=votes[0].run_id,
-            assignment_id=unit_id,
-            vote_id=votes[number - 1].id,
-            batch_no=before + 1,
-            action=action,
-            reason="",
-            custom_answer={"value": None, "bypassed": True}
-            if action == "custom" and number == numbers[0]
-            else None,
-            request_digest="0" * 64,
-            resolved_by_membership_id=votes[0].ruled_by_membership_id,
-            resolved_at=RULED_AT,
-        )
-        for number in numbers
-    )
-    await db.flush()
-    done = set(await db.scalars(select(resolution.vote_id).where(of_unit)))
-    if all(each.choice != "neither" or each.id in done for each in votes):
-        unit = AnnotationReviewUnit
-        await db.execute(
-            update(unit).where(unit.assignment_id == unit_id).values(settled_at=RULED_AT)
-        )
-    await db.commit()

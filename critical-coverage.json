@@ -125,6 +125,8 @@
         "backend/app/modules/task/router/exceptions.py",
         "backend/app/modules/task/service/arbitration.py",
         "backend/app/modules/task/service/exception_items.py",
+        "backend/app/modules/task/service/exception_plan.py",
+        "backend/app/modules/task/service/exception_resolution.py",
         "backend/app/modules/task/service/exception_unit.py",
         "backend/app/modules/task/service/exception_viewer.py",
         "backend/app/modules/task/service/ruling_data.py",
