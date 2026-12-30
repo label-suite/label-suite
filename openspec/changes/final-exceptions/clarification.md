@@ -114,7 +114,7 @@
   5. B 那一側下面寫審核員理由。圖上沒有畫，但沒有它很難決定，規格也要求
   6. 瀏覽器標題「Label Suite — 例外處置」、`Label Suite — Exception Disposition`
   7. 只能看的卡上，自訂答案整份寫一次，其餘那幾項寫「自訂答案」與依據
-  8. 定稿卡上，看的人不能知道是哪一項的排除，一種輸出類型可以有好幾項的寫「{輸出類型}的一項：排除於資料集」、`One item of {type}: excluded from the dataset`；只有一項的寫「{輸出類型}：排除於資料集」。看答案的形狀，不看輸出類型的名稱
+  8. 定稿卡上，看的人不能知道是哪一項的排除，一種輸出類型可以有好幾項的寫「{輸出類型}的一項：排除於資料集」、`One item of {type}: excluded from the dataset`；整個輸出類型排除的寫「{輸出類型}：排除於資料集」（S372）。整個排除的沒有值、也不是略過；只排除一項的有值（可能是空的）或是略過。看答案的內容，不看輸出類型的名稱（2026-12-30 前端實作時更正）
   9. 共用層可以改的多五處：`app/router.tsx`、`app/annotation-workspace-shortcuts.ts`（只列兩個移動）、`components/answer-controls/` 的關係三個檔案、`AW/list-column.tsx`、`lib/annotation-address.ts` 與工作區的快取。`AnnotationRole` 不加值，另立工作區的角色型別
 - **影響**：群組 7；ui-design 的 V13 與左欄那一段照第 2 點讀
 
