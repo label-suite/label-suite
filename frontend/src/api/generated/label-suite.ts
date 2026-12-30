@@ -5855,7 +5855,7 @@ export function useGetNextReviewUnit<TData = Awaited<ReturnType<typeof getNextRe
  */
 export const getReviewGuidelineFile = (
     taskId: string,
-    actingRole: 'reviewer',
+    actingRole: 'reviewer' | 'project_leader',
     group: 'annotator' | 'reviewer',
     index: string,
     params: GetReviewGuidelineFileParams,
@@ -5875,7 +5875,7 @@ export const getReviewGuidelineFile = (
 
 
 export const getGetReviewGuidelineFileQueryKey = (taskId: string,
-    actingRole: 'reviewer',
+    actingRole: 'reviewer' | 'project_leader',
     group: 'annotator' | 'reviewer',
     index: string,
     params?: GetReviewGuidelineFileParams,) => {
@@ -5886,7 +5886,7 @@ export const getGetReviewGuidelineFileQueryKey = (taskId: string,
 
 
 export const getGetReviewGuidelineFileQueryOptions = <TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(taskId: string,
-    actingRole: 'reviewer',
+    actingRole: 'reviewer' | 'project_leader',
     group: 'annotator' | 'reviewer',
     index: string,
     params: GetReviewGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
@@ -5922,7 +5922,7 @@ export type GetReviewGuidelineFileQueryError = ErrorType<ErrorResponse>
  */
 export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
  taskId: string,
-    actingRole: 'reviewer',
+    actingRole: 'reviewer' | 'project_leader',
     group: 'annotator' | 'reviewer',
     index: string,
     params: GetReviewGuidelineFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>> & Pick<
@@ -5945,7 +5945,7 @@ export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getR
  */
 export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
  taskId: string,
-    actingRole: 'reviewer',
+    actingRole: 'reviewer' | 'project_leader',
     group: 'annotator' | 'reviewer',
     index: string,
     params: GetReviewGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>> & Pick<
@@ -5968,7 +5968,7 @@ export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getR
  */
 export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
  taskId: string,
-    actingRole: 'reviewer',
+    actingRole: 'reviewer' | 'project_leader',
     group: 'annotator' | 'reviewer',
     index: string,
     params: GetReviewGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
@@ -5985,7 +5985,7 @@ export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getR
  */
 export function useGetReviewGuidelineFile<TData = Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
  taskId: string,
-    actingRole: 'reviewer',
+    actingRole: 'reviewer' | 'project_leader',
     group: 'annotator' | 'reviewer',
     index: string,
     params: GetReviewGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}

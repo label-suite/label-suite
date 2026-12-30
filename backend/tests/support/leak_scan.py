@@ -30,6 +30,14 @@ from app.modules.task.models import AnnotationReviewUnit, TaskMembership
 from tests.factories.datasets import CANARIES, SourceFile, canary_file
 from tests.support.browser import Browser
 from tests.support.leak_calls import Operation, Target
+from tests.support.leak_exceptions import (
+    ADDS_RESOLUTION,
+    EXCEPTIONS,
+    LAST_REVIEWS,
+    RESOLUTIONS,
+    SENT_BEFORE,
+    VOTES_OF_UNIT,
+)
 from tests.support.leak_statements import (
     BOUND,
     FINAL_ANSWER,
@@ -79,7 +87,7 @@ _FORBIDDEN = re.compile(
     + _BATCH
     + r"|classification_manifest|content_digests|review_\w+)"
     r"|\bdecision_payload\b"
-    r"|annotation_final_answer|annotation_arbitration_vote"
+    r"|annotation_final_answer|annotation_arbitration_vote|annotation_exception_resolution"
 )
 """``decision_payload`` is refused by its name alone, whatever the table is called in the statement:
 what may be done with it is said as whole statements below. The same goes for the final answers and
@@ -139,10 +147,19 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
     "createTaskPublication": (_PUBLIC_LIST,),
-    "getReviewWorkspaceUnit": (OWN_DRAFT, OWN_REVIEW, LAST_REVIEW, VOTES, FINAL_ANSWER),
+    "getReviewWorkspaceUnit": (
+        *(OWN_DRAFT, OWN_REVIEW, LAST_REVIEW, VOTES, RESOLUTIONS, FINAL_ANSWER),
+    ),
     "updateReviewDraft": (OWN_DRAFT, *SAVES_DRAFT),
     "updateReviewSubmission": (OWN_REVIEW, SENDS_REVIEW, LEFT_TO_LEADER),
     "updateReviewArbitration": (LAST_REVIEW, VOTES, RULES_ON_IT, LEFT_TO_LEADER),
+    "getExceptionWorkspace": (LEFT_TO_LEADER, *EXCEPTIONS),
+    "listExceptionItems": (LEFT_TO_LEADER, *EXCEPTIONS, LAST_REVIEWS),
+    "getExceptionItem": (*EXCEPTIONS, LAST_REVIEW, VOTES, RESOLUTIONS),
+    "updateExceptionResolution": (
+        *(LEFT_TO_LEADER, *EXCEPTIONS, LAST_REVIEW, VOTES, RESOLUTIONS, SENT_BEFORE),
+        *(VOTES_OF_UNIT, ADDS_RESOLUTION, RULES_ON_IT),
+    ),
     "getTaskOverview": (LEFT_TO_LEADER,),
     "getTaskMemberOverview": (LEFT_TO_LEADER,),
     "createTaskCycleClosure": (LEFT_TO_LEADER,),
@@ -155,8 +172,9 @@ or use while editing a draft and, only for ``getTaskDataset``, the name and size
 a publication has to know whether the items' ``id`` is public in every file, because it prepares
 how the annotation list names them and what it is searched by (#1338). A reviewer reads and saves
 his own unsent decisions (#1228), and sends them and gets back what he sent (#1229); an
-arbiter reads both sides of a unit in dispute and rules on it (#1350). None of their operations
-may select anything of a dataset."""
+arbiter reads both sides of a unit in dispute and rules on it (#1350); a project leader
+reads them of what was left to him and resolves it (#1517). None of their operations may select
+anything of a dataset."""
 
 _NAMES_RECORDS = frozenset({"updateTaskBasicInfo", "updateTaskDataset"})
 _DECLARED = re.compile(r"payload\.dataset\.files\.\d+(?=\.|$)")

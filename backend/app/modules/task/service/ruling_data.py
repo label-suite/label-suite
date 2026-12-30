@@ -18,11 +18,25 @@ from app.modules.task.schemas.arbitration import (
     RelationUsesData,
     RulingData,
     RulingItemData,
+    SettledOutcome,
 )
 from app.modules.task.service.unit_rulings import UnitRulings
-from app.modules.task.work_states import ArbitrationChoice
+from app.modules.task.work_states import ArbitrationChoice, ExceptionAction
 
-__all__ = ["arbitration_data", "ruling_data"]
+__all__ = ["arbitration_data", "outcome_of", "ruling_data"]
+
+_OUTCOMES: Mapping[ArbitrationChoice | ExceptionAction, SettledOutcome] = {
+    "annotator": "annotator",
+    "reviewer": "reviewer",
+    "neither": "pending",
+    "custom": "custom",
+    "exclude": "excluded",
+}
+
+
+def outcome_of(choice: ArbitrationChoice | ExceptionAction) -> SettledOutcome:
+    """Return how a response calls what became of an item."""
+    return _OUTCOMES[choice]
 
 
 def _uses(uses: tuple[RelationUse, ...]) -> list[RelationUsesData]:
@@ -89,7 +103,7 @@ def ruling_data(unit: UnitRulings, *, sees_all: bool) -> RulingData:
                 output_type=item.output_type,
                 is_whole=item.is_whole,
                 item=_named(item, vote.choice, sees_all=sees_all),
-                outcome="pending" if vote.choice == "neither" else vote.choice,
+                outcome=outcome_of(vote.choice),
                 # Nothing is left to work out in advance, so no entity is spoken of any more.
                 value=None
                 if is_open

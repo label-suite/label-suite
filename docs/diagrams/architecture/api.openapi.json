@@ -21512,8 +21512,11 @@
             "name": "actingRole",
             "required": true,
             "schema": {
-              "const": "reviewer",
               "description": "The caller's task role to act in.",
+              "enum": [
+                "reviewer",
+                "project_leader"
+              ],
               "title": "Actingrole",
               "type": "string"
             }

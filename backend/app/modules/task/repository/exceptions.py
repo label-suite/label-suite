@@ -8,6 +8,7 @@ of this file, and nothing is written.
 """
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sqlalchemy import (
@@ -27,7 +28,9 @@ from sqlalchemy.orm import InstrumentedAttribute
 from app.core.db import constant
 from app.modules.task.models import (
     AnnotationRecord,
+    AnnotationReviewUnit,
     TaskAnnotationAssignment,
+    TaskMembership,
     TaskRun,
     TaskRunItem,
 )
@@ -42,6 +45,7 @@ __all__ = [
     "ExceptionRow",
     "LocatedException",
     "NextException",
+    "UnitPeople",
     "open_exceptions",
 ]
 
@@ -84,6 +88,7 @@ class LocatedException:
         id: The vote.
         assignment_id: The review unit.
         dataset_item_id: The item of the dataset.
+        list_position: Where that stands in the run's list, from 1.
         item_no: Which item of the unit it is, from 1.
         is_open: Whether nobody has resolved it.
     """
@@ -91,8 +96,26 @@ class LocatedException:
     id: uuid.UUID
     assignment_id: uuid.UUID
     dataset_item_id: uuid.UUID
+    list_position: int
     item_no: int
     is_open: bool
+
+
+@dataclass(frozen=True, slots=True)
+class UnitPeople:
+    """Who had a part in a unit that was ruled on, each by membership.
+
+    Attributes:
+        annotator: Who submitted it.
+        reviewer: Who sent its last review.
+        ruler: Who ruled on it.
+        users: The account of each membership.
+    """
+
+    annotator: uuid.UUID
+    reviewer: uuid.UUID
+    ruler: uuid.UUID
+    users: Mapping[uuid.UUID, uuid.UUID]
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,6 +283,7 @@ class ExceptionRepository:
                     vote.id,
                     vote.assignment_id,
                     _of_slot(TaskAnnotationAssignment.dataset_item_id),
+                    _list_position(),
                     vote.item_no,
                     is_unresolved(vote.run_id.expression, vote.id.expression),
                 ).where(
@@ -271,4 +295,26 @@ class ExceptionRepository:
                 )
             )
         ).one_or_none()
-        return None if row is None else LocatedException(*row[:4], is_open=bool(row[4]))
+        return None if row is None else LocatedException(*row[:5], is_open=bool(row[5]))
+
+    async def people(self, exception_id: uuid.UUID) -> UnitPeople:
+        """Return who had a part in the unit of an exception.
+
+        Raises:
+            sqlalchemy.exc.NoResultFound: There is no such vote; a fault of the caller.
+            RuntimeError: Nobody reviewed the unit or ruled on it; corrupt data.
+        """
+        vote, unit, member = AnnotationArbitrationVote, AnnotationReviewUnit, TaskMembership
+        row = await self._session.execute(
+            select(_author(), unit.reviewer_membership_id, unit.ruled_by_membership_id)
+            .select_from(vote)
+            .join(unit, unit.assignment_id == vote.assignment_id)
+            .where(vote.id == exception_id)
+        )
+        annotator, reviewer, ruler = row.one()
+        if reviewer is None or ruler is None:
+            raise RuntimeError("a unit that was ruled on has no reviewer or no ruler")
+        users = await self._session.execute(
+            select(member.id, member.user_id).where(member.id.in_((annotator, reviewer, ruler)))
+        )
+        return UnitPeople(annotator, reviewer, ruler, {each: user for each, user in users})

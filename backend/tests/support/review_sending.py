@@ -41,6 +41,7 @@ from tests.support.review_workspace import (
 
 __all__ = [
     "MANY",
+    "ANSWERS",
     "ONE",
     "TEXT",
     "THREE",
@@ -58,7 +59,7 @@ __all__ = [
 ONE, TWO, TEXT = "single_label", "multi_label", "free_text"
 THREE = (ONE, TWO, TEXT)
 MANY = output(TWO, {"paths": [["emotion"], ["surprise"]]})
-_ANSWERS: Mapping[str, dict[str, Any]] = {
+ANSWERS: Mapping[str, dict[str, Any]] = {
     ONE: label(),
     TWO: MANY,
     TEXT: output(TEXT, {"text": "made up"}),
@@ -178,7 +179,7 @@ async def desk(
     floor = await add_floor(client, db, outputs=outputs, **task)
     jia = await sender(client, floor, floor.reviewers[0])
     for slot in floor.slots:
-        response = await floor.write(slot, *(_ANSWERS[key] for key in outputs))
+        response = await floor.write(slot, *(ANSWERS[key] for key in outputs))
         assert response.status_code == 200, response.text
         await give_unit(db, slot, jia.who.member)
     return floor, jia

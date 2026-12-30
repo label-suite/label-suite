@@ -234,7 +234,13 @@ review-submission 「重送得到同一個結果」). It is one whole statement 
 
 RULINGS = {
     *("getReviewWorkspaceUnit", "updateReviewArbitration", "updateReviewSubmission"),
-    *("getTaskOverview", "getTaskMemberOverview", "createTaskCycleClosure"),
+    *("getExceptionWorkspace", "listExceptionItems", "getExceptionItem"),
+    *(
+        "updateExceptionResolution",
+        "getTaskOverview",
+        "getTaskMemberOverview",
+        "createTaskCycleClosure",
+    ),
 }
 """What reads a dispute and its ruling, or counts what was left to the project leader: whole
 statements, which ``tests/unit/test_leak_scan_rules.py`` has with what is refused next to them."""

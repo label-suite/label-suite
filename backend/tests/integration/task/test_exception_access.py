@@ -12,12 +12,28 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from tests.factories.tasks import add_task
-from tests.support.annotation_list import set_task
+from app.modules.task.models.rulings import AnnotationArbitrationVote
+from tests.factories.tasks import add_membership, add_task
+from tests.support.annotation_list import exclude_slot, set_task
+from tests.support.arbitration import ruled
 from tests.support.browser import Browser
-from tests.support.exceptions import ITEM, ITEMS, OPERATIONS, RESOLUTION, call, resolution_body
+from tests.support.exceptions import (
+    ITEM,
+    ITEMS,
+    OPERATIONS,
+    RESOLUTION,
+    Leader,
+    call,
+    leader_of,
+    leave_resolved,
+    resolution_body,
+)
+from tests.support.history import submit_slot
+from tests.support.review_sending import ONE
+from tests.support.ruling import Court, court
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
 from tests.support.trial_rounds import add_trial_round
@@ -208,3 +224,120 @@ async def test_the_body_is_read_after_the_grant_and_up_to_its_limit(
     assert_status(unsigned, 401, "AUTH_REQUIRED")
     assert_status(forged, 403, "CSRF_FAILED")
     assert_status(closed, 403, "PERMISSION_DENIED")
+
+
+# --- an item that is really there -----------------------------------------------------------
+
+
+async def _left(client: httpx.AsyncClient, db: AsyncSession, **how: Any) -> tuple[Court, Any]:
+    """Return a run with a unit whose one item an arbiter took neither side of, and the item."""
+    where = await court(client, db, **how)
+    unit = where.floor.slots[0]
+    await where.jia.sent(unit, {ONE: {"decision": "bypass", "reason": "CANARY-reviewer"}})
+    await where.settle(unit, ruled(choice="neither", reason="CANARY-arbiter"))
+    [item] = await leader_of(where.floor).ids()
+    return where, item
+
+
+async def test_every_kind_of_person_reads_once(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一種人處置一次, the reading: only the project leader of this task gets it."""
+    db = account_db
+    where, item = await _left(client, db)
+    floor = where.floor
+    elsewhere = await _task(db, await add_creator(db))
+    task_id = floor.ready.id
+    others = [
+        floor.annotators[0].browser,
+        where.jia.who.browser,
+        where.arbiter.browser,
+        await sign_in(client, db, "e@example.com", Role(elsewhere.id, "project_leader")),
+        await sign_in(client, db, "x@example.com", Role(task_id, "project_leader", "disabled")),
+    ]
+
+    assert_status(await call(Browser(client), task_id, ITEM, item=item), 401, "AUTH_REQUIRED")
+    for who in others:
+        _refused(await call(who, task_id, ITEM, item=item), 404, "NOT_FOUND")
+    seen = await call(floor.ready.leader, task_id, ITEM, item=item)
+
+    assert seen.status_code == 200
+    assert "CANARY-arbiter" in seen.text
+
+
+async def test_what_is_no_exception_of_the_stage_is_not_found(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The same scenario, the items: a vote for a side, one of another stage, an excluded slot."""
+    db = account_db
+    where, item = await _left(client, db, slots=2)
+    second = where.floor.slots[1]
+    await where.jia.sent(second, {ONE: {"decision": "bypass", "reason": ""}})
+    await where.settle(second, ruled(choice="reviewer"))
+    taken = await db.scalar(
+        select(AnnotationArbitrationVote.id).where(
+            AnnotationArbitrationVote.assignment_id == second
+        )
+    )
+    await db.commit()
+    leader = leader_of(where.floor)
+
+    refused = [
+        await leader.ask(ITEM, item=taken),
+        await leader.ask(ITEM, item=item, runType="official_run"),
+    ]
+    await exclude_slot(db, where.floor.slots[0])
+    refused.append(await leader.ask(ITEM, item=item))
+
+    for response in refused:
+        _refused(response, 404, "NOT_FOUND")
+
+
+async def test_a_leader_who_had_a_part_in_the_unit_reads_it_too(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 當事的專案負責人照樣能處置, the reading: he annotated, reviewed or ruled on it."""
+    db = account_db
+    where, item = await _left(client, db)
+    floor = where.floor
+    parties = (floor.annotators[0], where.jia.who, where.arbiter)
+    for party in parties:
+        user = await floor.user_of(party.member)
+        await add_membership(db, task_id=floor.ready.id, user_id=user, task_role="project_leader")
+        await db.commit()
+        assert (await Leader(floor, party.browser).item(item))["exceptionId"] == item
+
+
+async def test_whoever_owes_the_annotation_gets_nothing(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 自己還沒送出標記的專案負責人什麼都沒有, the reading: he is refused in the same way
+    whether the item is open or resolved, and the list only says that he cannot open it."""
+    db = account_db
+    where, item = await _left(client, db)
+    unit, leader = where.floor.slots[0], leader_of(where.floor)
+    owed = await leader.owes(unit)
+
+    is_open = _refused(await leader.ask(ITEM, item=item), 409, "REVIEW_OWN_ITEM_PENDING")
+    frame, rows = await leader.frame(), await leader.rows()
+    await submit_slot(db, owed, status="saved")
+    draft = _refused(await leader.ask(ITEM, item=item), 409, "REVIEW_OWN_ITEM_PENDING")
+    await leave_resolved(db, unit, 1)
+    resolved = _refused(await leader.ask(ITEM, item=item), 409, "REVIEW_OWN_ITEM_PENDING")
+
+    assert is_open == draft == resolved
+    assert (frame["pendingCount"], frame["firstId"]) == (1, None)
+    assert [(each["isBlocked"], each["item"]) for each in rows] == [(True, None)]
+    assert "CANARY" not in json.dumps([frame, rows])
+
+
+async def test_once_he_has_submitted_it_he_goes_on(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    where, item = await _left(client, account_db)
+    leader = leader_of(where.floor)
+    owed = await leader.owes(where.floor.slots[0])
+    await submit_slot(account_db, owed)
+
+    assert (await leader.item(item))["exceptionId"] == item
+    assert (await leader.frame())["firstId"] == item

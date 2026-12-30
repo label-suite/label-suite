@@ -38,6 +38,7 @@ __all__ = [
     "ACTING_GRANT",
     "ERROR",
     "EXCEPTION_GRANT",
+    "GUIDELINE_GRANT",
     "IDEMPOTENCY_KEY_HEADER",
     "NO_STORE",
     "NO_STORE_HEADER",
@@ -47,6 +48,8 @@ __all__ = [
     "ActingGrant",
     "DetailGrant",
     "ExceptionGrant",
+    "GuidelineGrant",
+    "GuidelineRolePath",
     "LeaderRolePath",
     "Limit",
     "Offset",
@@ -112,6 +115,23 @@ EXCEPTION_GRANT = require_acting_permission(
 """What a project leader does with the exceptions of a task. Every other acting role is not found,
 and what else he is in the task neither opens nor closes anything."""
 ExceptionGrant = Annotated[AccessGrant, Depends(EXCEPTION_GRANT)]
+GUIDELINE_GRANT = require_acting_permission(
+    {
+        "reviewer": PermissionKey.ANNOTATION_REVIEW,
+        "project_leader": PermissionKey.TASK_DETAIL_VIEW,
+    },
+    task_id_param="taskId",
+    acting_role_param="actingRole",
+    visible=TASK_PUBLISHED,
+)
+"""Who reads the instructions of both groups: a reviewer, and a project leader beside an exception.
+An annotator is not found, because the reviewers' instructions are none of his."""
+GuidelineGrant = Annotated[AccessGrant, Depends(GUIDELINE_GRANT)]
+GuidelineRolePath = Annotated[
+    Literal["reviewer", "project_leader"],
+    Path(alias="actingRole", description="The caller's task role to act in."),
+]
+"""The role in the path of a file of the instructions of both groups."""
 LeaderRolePath = Annotated[
     Literal["project_leader"],
     Path(alias="actingRole", description="The caller's task role to act in."),

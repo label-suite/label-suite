@@ -193,6 +193,24 @@ class ReviewRevisionRepository:
         )
         return SentRevision(*row.one())
 
+    async def latest_of(
+        self, assignment_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, SentRevision]:
+        """Return the last review of each of some units, as ``latest`` does for one.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        sent, unit = AnnotationReviewRevision, AnnotationReviewUnit
+        last = select(unit.review_version).where(unit.assignment_id == sent.assignment_id)
+        rows = await self._session.execute(
+            select(sent.assignment_id, sent.id, sent.version, sent.decision_payload).where(
+                sent.assignment_id.in_(assignment_ids),
+                sent.version == last.correlate(sent).scalar_subquery(),
+            )
+        )
+        return {assignment_id: SentRevision(*rest) for assignment_id, *rest in rows}
+
     async def items_to_rule_on(self, run_ids: Collection[uuid.UUID]) -> int:
         """Return how many items are in dispute in the units of some runs nobody has ruled on.
 

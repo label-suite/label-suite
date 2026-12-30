@@ -323,6 +323,27 @@ class AnnotationWorkRepository:
             )
         )
 
+    async def submitted_payloads(
+        self, run_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, dict[str, Any]]:
+        """Return the submitted answer of each of some slots; one without any is left out.
+
+        Only ``service/reviewed_answer.py`` uses it, like ``submitted_record``.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        record = AnnotationRecord
+        rows = await self._session.execute(
+            select(record.assignment_id, record.answer_payload).where(
+                record.run_id == run_id,
+                record.assignment_id.in_(assignment_ids),
+                record.status == constant("submitted"),
+                record.status != constant("abandoned"),
+            )
+        )
+        return {assignment_id: payload for assignment_id, payload in rows}
+
     async def _one(self, statement: Select[*_RecordColumns]) -> AnnotationRecordRow | None:
         row = (await self._session.execute(statement)).one_or_none()
         if row is None:

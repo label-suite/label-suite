@@ -271,6 +271,9 @@ def test_only_sending_may_write_one_and_gets_nothing_back(dialect: Dialect) -> N
 
 VOTE, FINAL = AnnotationArbitrationVote, AnnotationFinalAnswer
 RULES_ON = ("getReviewWorkspaceUnit", "updateReviewArbitration")
+RESOLVES = ("getExceptionItem", "updateExceptionResolution")
+"""What a project leader opens and resolves an exception with; both read one unit (#1517). What else
+they may is in ``test_leak_scan_exceptions.py``."""
 NO_RULING = sorted({each.id for each in operations(DOCUMENT)} - set(RULES_ON))
 
 
@@ -341,13 +344,18 @@ def test_only_ruling_may_write_one_and_gets_nothing_back(
 def test_nobody_else_may_read_a_ruling(operation: str, dialect: Dialect) -> None:
     """The left column, the frame, both drafts, sending a review, the list, the annotators' own
     pages and every other operation of the contract."""
-    for statement in (_last_review(), _votes(), _finals(), insert(VOTE), insert(FINAL)):
-        assert forbidden_statement(_said(statement, dialect), operation)
+    read = () if operation in RESOLVES else (_last_review(), _votes())
+    write = () if operation == RESOLVES[1] else (insert(FINAL),)
+    for statement in (*read, _finals(), insert(VOTE), *write):
+        assert forbidden_statement(_said(statement, dialect), operation) or (
+            statement.is_insert and operation == RESOLVES[1]
+        )
 
 
 COUNT_THEM = (
     *("getTaskOverview", "getTaskMemberOverview", "createTaskCycleClosure"),
     *("updateReviewSubmission", "updateReviewArbitration"),
+    *("getExceptionWorkspace", "listExceptionItems", "updateExceptionResolution"),
 )
 """Who shows how many items were left to the leader, or has to know whether a run is over."""
 

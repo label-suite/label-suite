@@ -9,7 +9,7 @@ loop, without a transaction.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +22,11 @@ from app.modules.task.repository.resolutions import ResolutionRepository, Resolu
 from app.modules.task.repository.review_revisions import ReviewRevisionRepository, SentRevision
 from app.modules.task.repository.rulings import RulingRepository, VoteRow
 from app.modules.task.service.annotation_tasks import frozen_settings
-from app.modules.task.service.reviewed_answer import AnnotationRecordRow, reviewed_answer
+from app.modules.task.service.reviewed_answer import (
+    AnnotationRecordRow,
+    reviewed_answer,
+    reviewed_answers,
+)
 from app.modules.task.taken_answers import Resolved
 from app.modules.task.work_states import ArbitrationChoice, ExceptionAction
 from app.modules.task.workspace_settings import (
@@ -164,6 +168,30 @@ class UnitRulingReader:
             await self._resolutions.of_unit(assignment_id) if votes else (),
             workspace_outputs(frozen_settings(row), self._catalog).outputs,
         )
+
+    async def read_disputes(
+        self, row: AnnotationTaskRow, run_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
+    ) -> list[DisputedUnit]:
+        """Read what is in dispute in some units, and nothing of what became of it.
+
+        Args:
+            row: The task as the caller sees it.
+            run_id: The run of the units.
+            assignment_ids: Units that were reviewed, at most a page of them.
+
+        Raises:
+            LookupError: A unit has no submitted annotation or no review; corrupt data.
+            Exception: Whatever a read raises, unchanged.
+        """
+        if not assignment_ids:
+            return []
+        outputs = workspace_outputs(frozen_settings(row), self._catalog).outputs
+        answers = await reviewed_answers(self._db, run_id, assignment_ids)
+        reviews = await self._revisions.latest_of(assignment_ids)
+        return [
+            DisputedUnit(each, answers[each]["outputs"], reviews[each], (), (), outputs)
+            for each in assignment_ids
+        ]
 
     def worked_out(self, read: DisputedUnit) -> UnitRulings:
         """Return what is in dispute; it can be slow and is not for the event loop."""
