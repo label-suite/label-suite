@@ -32,6 +32,8 @@ export interface AnswerRead {
   revision: string;
   /** What the task's settings hold, as one string. */
   settings: string;
+  /** The round it was read in (`roundOf`). */
+  round: string;
 }
 
 /** What the controls hold, twice: as they need it, and as it is sent. */
@@ -64,6 +66,8 @@ export interface KeptAnswer extends AnswerChange {
   revision: string;
   /** What the settings held. */
   settings: string;
+  /** The round it belongs to. */
+  round: string;
   /** The clock of this opening. */
   clock: LeadClock;
   /** What was sent last and has no known result; null when there is none. */
@@ -140,13 +144,13 @@ function differs(answer: KeptAnswer): boolean {
 }
 
 /**
- * Whether it belongs to other settings or to an earlier round (design D4). In
- * one round an item nobody saved has the same revision at every reading, so
- * another one says that the item was given out anew.
+ * Whether it belongs to other settings or to an earlier round (design D4), or
+ * the item was taken from him and given back within a round: an item nobody
+ * saved has the same revision at every reading until then.
  */
 function isOutdated(answer: KeptAnswer, read: AnswerRead): boolean {
-  const givenAnew = read.status === "pending" && read.revision !== answer.revision;
-  return givenAnew || read.settings !== answer.settings;
+  if (read.round !== answer.round || read.settings !== answer.settings) return true;
+  return read.status === "pending" && read.revision !== answer.revision;
 }
 
 /** The answer under `key`, saved or not; null when the item is not open and has nothing to keep. */
@@ -178,13 +182,15 @@ export function keptAnswer(key: string, read: AnswerRead): Reopened {
 export function startAnswer(key: string, start: AnswerStart): void {
   const before = getAnswer(key);
   if (before !== null && differs(before)) return;
-  const { outputs, content, position, revision, settings, clock } = start;
+  const { outputs, content, position, revision, settings, round, clock } = start;
   const sent = before !== null && !isOutdated(before, start) ? before.sent : null;
   const tabId = key.split(SEPARATOR)[0] ?? "";
   const kept = [...answers].filter(
     ([other, answer]) => !isOfTab(other, tabId) || answer.sent !== null || differs(answer),
   );
-  const opened = { outputs, content, position, base: content, revision, settings, clock, sent };
+  const opened = {
+    ...{ outputs, content, position, base: content, revision, settings, round, clock, sent },
+  };
   emit(new Map(kept).set(key, opened));
 }
 
@@ -197,7 +203,8 @@ export function refreshAnswer(key: string, read: Omit<AnswerStart, "clock">): vo
   const before = getAnswer(key);
   if (before === null || differs(before)) return;
   const { content, revision, settings, position } = read;
-  if (sameValue(before.content, content) && before.settings === settings) {
+  const isSame = before.round === read.round && before.settings === settings;
+  if (isSame && sameValue(before.content, content)) {
     if (before.revision !== revision) put(key, { ...before, base: content, revision, position });
     return;
   }

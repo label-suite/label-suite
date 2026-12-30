@@ -25,7 +25,7 @@ import {
   type WorkspaceRole,
 } from "@/lib/annotation-address";
 
-import type { FrameAnswer } from "./workspace-rules";
+import { roundOf, type FrameAnswer } from "./workspace-rules";
 
 /** Marks every key of the workspace. */
 const ROOT = "annotationWorkspace";
@@ -344,7 +344,8 @@ export async function showWritten(
     showInQueue(client, scope, item);
     if (!isFirstSubmission) return;
     client.setQueriesData<FrameAnswer>({ queryKey: frames }, (answered) => {
-      if (answered === undefined) return undefined;
+      if (answered === undefined || roundOf(answered.frame) !== roundOf(item.data))
+        return undefined;
       const { frame } = answered;
       const submittedCount = Math.min(frame.submittedCount + 1, frame.itemCount);
       return { ...answered, frame: { ...frame, submittedCount } };

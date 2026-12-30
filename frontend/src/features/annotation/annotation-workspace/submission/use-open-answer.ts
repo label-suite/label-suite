@@ -20,6 +20,7 @@ import { prefilledAnswer, startsOf, storedAnswer } from "../answering/output-sta
 import { useItemAnswer, type ItemAnswer, type OutputAnswer } from "../answering/use-item-answer";
 import type { ItemReading } from "../annotation-workspace-cache";
 import { IsReadingFirst } from "../guideline-files-context";
+import { roundOf } from "../workspace-rules";
 import { reviewLockOf, type ReviewLock } from "./answer-lock";
 import { sentAnswer } from "./sent-answer";
 import type { StoredOutput } from "./stored-answer";
@@ -108,7 +109,7 @@ function useOpening(
 ): void {
   const { answerKey: key, reading, confirmed, position, onLost, onLocked } = options;
   const { status, revision } = reading.data.answer;
-  const read: AnswerRead = { status, revision, settings };
+  const read: AnswerRead = { status, revision, settings, round: roundOf(reading.data) };
   const lock = reviewLockOf(reading.data.answer.lock);
   const lockBefore = useRef(lock);
 
@@ -118,7 +119,8 @@ function useOpening(
   };
   const startOver = () => {
     discardAnswer(key);
-    onLost(lock);
+    // What was sent of it is told once its answer is there.
+    if (writeUnderWay(key) === null) onLost(lock);
     start();
   };
   // The page is mounted anew for another item and for other settings, so this is the opening.
@@ -135,8 +137,9 @@ function useOpening(
     const isNews = lock !== null && lockBefore.current === null;
     lockBefore.current = lock;
     if (found.kind === "outdated" || (found.kind === "kept" && isGivenUp(reading))) {
-      // A write under way finds that out for itself, and tells it once.
-      if (writeUnderWay(key) === null) startOver();
+      // Within a round a write under way finds that out for itself.
+      const isOfRound = getAnswer(key)?.round === read.round;
+      if (writeUnderWay(key) === null || !isOfRound) startOver();
       return;
     }
     if (isNews && writeUnderWay(key) === null) onLocked(lock);

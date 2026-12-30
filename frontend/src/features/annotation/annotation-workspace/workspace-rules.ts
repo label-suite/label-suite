@@ -24,6 +24,17 @@ export interface FrameAnswer {
   frame: AnnotationWorkspaceData;
 }
 
+/**
+ * Names the round something was read in, within a stage of a task; it is never
+ * used again. Without a run, such as after going back to draft, it names none.
+ */
+export function roundOf({
+  cycleNo,
+  roundNo,
+}: Pick<AnnotationWorkspaceData, "cycleNo" | "roundNo">): string {
+  return `${String(cycleNo)}/${String(roundNo)}`;
+}
+
 /** The pages of the left column on the screen, first and last, from 0. */
 export interface PageRange {
   first: number;

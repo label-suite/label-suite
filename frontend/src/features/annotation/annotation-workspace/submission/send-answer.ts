@@ -19,6 +19,7 @@ import {
   type WorkspaceScope,
 } from "../annotation-workspace-cache";
 import { readItem } from "../workspace-reads";
+import { roundOf } from "../workspace-rules";
 import type { ReviewLock } from "./answer-lock";
 import type { AnswerError, AnswerErrorCode } from "./check-sent-answer";
 import type { StoredOutput, StoredStatus } from "./stored-answer";
@@ -86,6 +87,8 @@ export interface WriteOrder {
   content: readonly StoredOutput[];
   /** What the task's settings hold, as one string. */
   settings: string;
+  /** Whether what is read of the workspace by now is of the round of `reading`. */
+  isOfRound: () => Promise<boolean>;
 }
 
 const REFUSALS: Readonly<Record<string, WriteRefusal>> = {
@@ -136,8 +139,9 @@ function isRefused(error: unknown): boolean {
 }
 
 /** What a reading says of an answer, for the item to be told from another round's. */
-function readOf({ data: { answer } }: ItemReading, settings: string) {
-  return { status: answer.status, revision: answer.revision, settings };
+function readOf({ data }: ItemReading, settings: string) {
+  const { status, revision } = data.answer;
+  return { status, revision, settings, round: roundOf(data) };
 }
 
 /**
@@ -184,6 +188,8 @@ async function put(
     { revision, savedAt }: { revision: string; savedAt: string },
     meta: ItemReading["meta"],
   ) => {
+    // What was read of another round since is not touched: nothing of this one is in it.
+    if (!(await order.isOfRound())) return;
     const answer = { ...before.data.answer, status, revision, savedAt, outputs: [...content] };
     const item = { data: { ...before.data, answer }, meta, receivedAt: performance.now() };
     const isFirstSubmission = status === "submitted" && before.data.answer.status !== "submitted";

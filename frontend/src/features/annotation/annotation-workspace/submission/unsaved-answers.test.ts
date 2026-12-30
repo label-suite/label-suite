@@ -42,7 +42,12 @@ const KEY = answerKey(PLACE);
 const OTHER = answerKey({ ...PLACE, itemId: "item-2" });
 
 /** What the platform says of an item nobody saved. */
-const READ: AnswerRead = { status: "pending", revision: "r0", settings: "labels" };
+const READ: AnswerRead = {
+  status: "pending",
+  revision: "r0",
+  settings: "labels",
+  round: "1/1",
+};
 
 /** The one control's value, as it is sent. */
 function content(text: string): StoredOutput[] {

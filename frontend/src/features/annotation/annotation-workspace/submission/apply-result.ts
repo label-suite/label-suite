@@ -18,6 +18,7 @@ import {
 } from "../annotation-workspace-cache";
 import type { NotifyWorkspace, WorkspaceNotice } from "../workspace-notice";
 import { readItem } from "../workspace-reads";
+import { roundOf } from "../workspace-rules";
 import { lockLostNotice } from "./answer-lock";
 import type { WriteResult } from "./send-answer";
 import { discardAnswer, getAnswer } from "./unsaved-answers";
@@ -39,7 +40,7 @@ export interface WritePorts {
   /** All of his items are submitted: goes back to the list. */
   finish: () => void;
   /** Reads the frame again, for the item on the page by now. */
-  refresh: () => void;
+  refresh: () => Promise<unknown>;
   /** His share has changed: reads the frame again, and goes where it says. */
   askShare: () => Promise<Share>;
   /** Nothing of the task may be shown any more. */
@@ -63,8 +64,10 @@ export interface WrittenItem {
   /** The words of now. */
   t: () => TFunction<"annotationWorkspace">;
   notify: NotifyWorkspace;
-  /** Remembers that the round is over in which the item had this version. */
-  close: (revision: string) => void;
+  /** Remembers that a round of the item is over. */
+  close: (round: string) => void;
+  /** Whether what is read of the workspace by now is of the round he sent it in. */
+  isOfRound: () => Promise<boolean>;
 }
 
 /** What is told of a result; null for one the page shows by itself. */
@@ -124,27 +127,13 @@ function goOn(next: string | null | undefined, written: WrittenItem): void {
     }
     workspace.goOn(next);
   }
-  workspace.refresh();
-}
-
-/**
- * Whether the item was given out anew since he pressed, as far as it was read: in
- * one round an item nobody saved has the same version at every reading.
- */
-function isGivenAnew({ data: { answer: now } }: ItemReading, before: ItemReading): boolean {
-  return now.status === "pending" && now.revision !== before.data.answer.revision;
+  void workspace.refresh();
 }
 
 /** The item is not his any more, or was given out anew: what he holds of it goes. */
 async function leaveTaken(result: WriteResult, written: WrittenItem): Promise<void> {
   const { client, scope, key, reading, page, isHere } = written;
   const here = isHere();
-  const now = newestReading(client, scope, reading);
-  if (isGivenAnew(now, reading) && getAnswer(key)?.revision === now.data.answer.revision) {
-    // He has begun on it in the new round already, and that stays.
-    tell(result, here, written);
-    return;
-  }
   const workspace = page();
   const share = workspace === null ? null : await workspace.askShare();
   discardAnswer(key);
@@ -180,9 +169,32 @@ async function readSubmitted(
   }
 }
 
+/**
+ * The result of a round that is over for the page: it shows another one by now,
+ * so nothing there is changed and he stays where he is. He is told of the item
+ * by its name; what he still held of that round goes.
+ */
+async function tellOfOldRound(result: WriteResult, written: WrittenItem): Promise<void> {
+  const { client, scope, key, reading, isHere } = written;
+  const isStored = result.kind === "saved" || result.kind === "submitted";
+  if (isStored) dropAnnotationListReads(client, scope.taskId);
+  const isHeld = getAnswer(key)?.round === roundOf(reading.data);
+  if (isHeld) discardAnswer(key);
+  // Whatever kept it from being stored, nothing can be done about it any more.
+  tell(isStored ? result : { kind: "taken" }, false, written);
+  // The page has not read the item of the new round yet.
+  if (isHeld && isHere()) await startItemOver(client, scope, reading.data.datasetItemId);
+}
+
 /** Does what a result asks for. */
 export async function applyResult(result: WriteResult, written: WrittenItem): Promise<void> {
   const { isHere, page, close } = written;
+  // These two are not about the item: his session is over, or his cell is closed.
+  const isOfItem = result.kind !== "ended" && result.kind !== "denied";
+  if (isOfItem && !(await written.isOfRound())) {
+    await tellOfOldRound(result, written);
+    return;
+  }
   switch (result.kind) {
     case "saved":
       tell(result, isHere(), written);
@@ -207,17 +219,10 @@ export async function applyResult(result: WriteResult, written: WrittenItem): Pr
       tell(result, isHere(), written);
       await readSubmitted(null, written);
       return;
-    case "closed": {
-      const now = newestReading(written.client, written.scope, written.reading);
-      if (isGivenAnew(now, written.reading)) {
-        // It is the round he sent it in that has ended, not the one he is in.
-        await leaveTaken({ kind: "taken" }, written);
-        return;
-      }
-      close(now.data.answer.revision);
+    case "closed":
+      close(roundOf(written.reading.data));
       tell(result, isHere(), written);
       return;
-    }
     case "denied":
       page()?.deny();
       return;

@@ -119,7 +119,7 @@ function useWritePorts(
         if (hasUnsavedAnswers(tabId)) void askFrame();
         else setLed({ stage: id, to: null });
       },
-      refresh: () => void askFrame(),
+      refresh: askFrame,
       askShare: async () => {
         course.dropOnNextFrame();
         await askFrame();

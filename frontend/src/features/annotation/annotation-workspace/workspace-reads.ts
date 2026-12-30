@@ -25,7 +25,7 @@ import {
   type ItemReading,
   type WorkspaceScope,
 } from "./annotation-workspace-cache";
-import { PAGE_SIZE, type FrameAnswer } from "./workspace-rules";
+import { PAGE_SIZE, roundOf, type FrameAnswer } from "./workspace-rules";
 
 /** The only role these reads take; the hook asks for nothing in another one. */
 const ROLE = "annotator";
@@ -125,6 +125,16 @@ export function useFrameRead({ scope, language, enabled }: ReadOptions, sampleNo
 export function cachedSerial(client: QueryClient, scope: WorkspaceScope): number {
   const cached = client.getQueriesData<FrameAnswer>({ queryKey: frameKey(scope, "").slice(0, -1) });
   return Math.max(0, ...cached.map(([, answer]) => answer?.serial ?? 0));
+}
+
+/** The round of the newest frame in the cache, in any language; null when there is none. */
+export function cachedRound(client: QueryClient, scope: WorkspaceScope): string | null {
+  const newest = client
+    .getQueriesData<FrameAnswer>({ queryKey: frameKey(scope, "").slice(0, -1) })
+    .flatMap(([, answer]) => answer ?? [])
+    .sort((a, b) => b.serial - a.serial)
+    .at(0);
+  return newest === undefined ? null : roundOf(newest.frame);
 }
 
 /** The pages of the left column that are on the screen, one read each. */

@@ -10,6 +10,7 @@ import type { AnswerWrite } from "../submission/unsaved-answers";
 import { useAnswerFaults } from "../submission/use-answer-faults";
 import type { AnswerWrites } from "../submission/use-answer-writes";
 import { useOpenAnswer } from "../submission/use-open-answer";
+import { roundOf } from "../workspace-rules";
 import { AnnotationCard } from "./annotation-card";
 import { answerItem, type OutputType } from "./answer-blocks";
 import { questionParts } from "./output-controls";
@@ -104,7 +105,7 @@ export function ItemAnswering(props: ItemAnsweringProps) {
   useFirstTitle(card, titleRef);
 
   const { lock } = stored;
-  const closed = lock === "round_closed" || writes.isClosed(datasetItemId, stored.revision);
+  const closed = lock === "round_closed" || writes.isClosed(datasetItemId, roundOf(reading.data));
   const submitted = stored.status === "submitted";
   const locked =
     isHeld || lock !== null || closed || (submitted && !stored.changeableAfterSubmission);

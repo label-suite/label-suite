@@ -86,7 +86,7 @@ function Shown({ clock }: { clock: LeadClock | null }) {
 }
 
 describe("the time an item is looked at", () => {
-  const READ: AnswerRead = { status: "pending", revision: "r0", settings: "labels" };
+  const READ: AnswerRead = { status: "pending", revision: "r0", settings: "labels", round: "1/1" };
   const keyOf = (itemId: string) =>
     answerKey({ tabId: "tab-a", taskId: "task-1", runType: "dry_run", itemId });
   const content = (text: string): StoredOutput[] => [

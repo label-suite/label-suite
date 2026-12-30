@@ -10,22 +10,22 @@ export interface Flight {
   readonly led: Map<string, string | null>;
 }
 
-/** The submissions on their way, by the workspace they are of. */
+/** The submissions on their way, by the round they were sent in. */
 const flights = new Map<string, Set<Flight>>();
 
-/** A submission of a workspace goes out; {@link land} has to follow, whatever comes of it. */
-export function takeOff(workspace: string): Flight {
+/** A submission of a round goes out; {@link land} has to follow, whatever comes of it. */
+export function takeOff(round: string): Flight {
   const flight: Flight = { led: new Map() };
-  const all = flights.get(workspace) ?? new Set();
-  flights.set(workspace, all.add(flight));
+  const all = flights.get(round) ?? new Set();
+  flights.set(round, all.add(flight));
   return flight;
 }
 
 /** It is over: nothing is noted for it any more. */
-export function land(workspace: string, flight: Flight): void {
-  const all = flights.get(workspace);
+export function land(round: string, flight: Flight): void {
+  const all = flights.get(round);
   all?.delete(flight);
-  if (all?.size === 0) flights.delete(workspace);
+  if (all?.size === 0) flights.delete(round);
 }
 
 /**
@@ -36,20 +36,19 @@ export function land(workspace: string, flight: Flight): void {
  * is the one its own answer named, and so on; back at one that was passed already,
  * nothing is left.
  *
- * @param workspace The workspace.
+ * @param round The workspace with the round.
  * @param flight The submission.
  * @param itemId Its item.
  * @param next Where the platform said it leads.
  * @returns Where it leads by now; null when nothing is left.
  */
 export function nextByNow(
-  workspace: string,
+  round: string,
   flight: Flight,
   itemId: string,
   next: string | null,
 ): string | null {
-  for (const other of flights.get(workspace) ?? [])
-    if (other !== flight) other.led.set(itemId, next);
+  for (const other of flights.get(round) ?? []) if (other !== flight) other.led.set(itemId, next);
   const passed = new Set([itemId]);
   let at = next;
   while (at !== null && flight.led.has(at)) {
