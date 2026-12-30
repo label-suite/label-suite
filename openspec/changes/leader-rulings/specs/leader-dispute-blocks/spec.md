@@ -88,7 +88,7 @@ SHALL 一次只打開一個單位，其他各一列，寫樣本、標記員與�
 #### Scenario: 自己沒送出就不能裁定或處置例外
 
 - **WHEN** 專案負責人在試標也是標記員，某一筆還沒送出；王小明標記的同一筆分 (1) 有一項由專案負責人裁定；(2) 有一項在例外池，理由是「兩邊都不對」；中文與英文各一次；之後他送出自己的標記
-- **THEN** 兩種的那一項都在、數字不變；(1) 是「實體辨識 · 1 項，送出後顯示」（`Entity Recognition · 1 items, shown after you submit`），(2) 的理由是「送出後顯示」（`Shown after you submit`），按鈕停用；旁邊 (1) 是「先送出自己的標記，才能裁定這一筆」（`Submit your own annotation before ruling on this item`），(2) 是「先送出自己的標記，才能處置這一筆」（`Submit your own annotation before handling this item`）；收到的資料裡沒有答案與理由；送出之後照常
+- **THEN** 兩種的那一項都在、數字不變；(1) 是「實體辨識 · 1 項，送出後顯示」（`Entity Recognition · 1 item, shown after you submit`），(2) 的理由是「送出後顯示」（`Shown after you submit`），按鈕停用；旁邊 (1) 是「先送出自己的標記，才能裁定這一筆」（`Submit your own annotation before ruling on this item`），(2) 是「先送出自己的標記，才能處置這一筆」（`Submit your own annotation before handling this item`）；收到的資料裡沒有答案與理由；送出之後照常
 
 ### Requirement: 最終例外池一直在
 
