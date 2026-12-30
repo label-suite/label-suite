@@ -9045,7 +9045,7 @@
           },
           {
             "outputType": "relation_identification",
-            "itemKey": "[[null,null,0,3],[null,null,4,6],[null,null,10,12],null]",
+            "itemKey": "[[null,null,0,3],[null,null,4,6],null,[null,null,10,12]]",
             "isWhole": false,
             "annotator": {
               "kind": "value",

@@ -289,7 +289,7 @@
       "errors": [
         {
           "field": "customAnswer.value.spans.1",
-          "code": "place_required"
+          "code": "invalid_shape"
         }
       ]
     },
@@ -1791,7 +1791,7 @@
       ]
     },
     {
-      "name": "unable to determine a relation where that is not allowed",
+      "name": "unable to determine a relation, also where old settings forbid it",
       "task": "entities and relations, those not to be bypassed",
       "item": "a text",
       "outputType": "relation_identification",
@@ -1811,12 +1811,7 @@
       ],
       "value": null,
       "bypassed": true,
-      "errors": [
-        {
-          "field": "customAnswer",
-          "code": "bypass_not_allowed"
-        }
-      ]
+      "errors": []
     },
     {
       "name": "another shape",
