@@ -162,6 +162,7 @@
     "notStored": "Your latest input was not saved.",
     "alreadySubmitted": "This item has been submitted. To change it, edit your answer and press “Submit” again.",
     "closed": "This round has ended. You can no longer change or submit this item.",
+    "notKnown": "No response, so it may not have been saved.",
     "unsure": "No response, so it may not have been saved. Your input is still here. Please try again.",
     "invalid": "This answer does not match the task settings and was not saved.",
     "tooLarge": "This item's answer is too large and was not saved. Shorten it and try again.",

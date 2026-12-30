@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ItemReading } from "../annotation-workspace-cache";
@@ -72,6 +72,18 @@ function useAnnouncement(): [string, (sentence: string) => void] {
   return [said, announce];
 }
 
+/** Whether this opening of the item is on the page: a new one is mounted for every other. */
+function useStillOpen(): () => boolean {
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+  return useCallback(() => isOpen.current, []);
+}
+
 /**
  * One item being answered: its question, the answers, and the row that saves
  * and submits them (annotation-answering ui-design §中欄由上而下;
@@ -86,7 +98,7 @@ export function ItemAnswering(props: ItemAnsweringProps) {
   const { t } = useTranslation("annotationWorkspace");
   const [said, announce] = useAnnouncement();
   const open = useOpenAnswer({
-    answerKey: writes.keyOf(datasetItemId),
+    answerKey: writes.keyOf(datasetItemId, roundOf(reading.data)),
     reading,
     confirmed,
     outputs,
@@ -111,6 +123,7 @@ export function ItemAnswering(props: ItemAnsweringProps) {
     isHeld || lock !== null || closed || (submitted && !stored.changeableAfterSubmission);
   const note = useNote(stored, closed);
   const noticeId = useId();
+  const isStillOpen = useStillOpen();
   const press = async (action: AnswerWrite) => {
     const now = open.contentNow();
     const notice = marks.check(action, now);
@@ -118,7 +131,8 @@ export function ItemAnswering(props: ItemAnsweringProps) {
       writes.notify({ variant: "warning", ...notice });
       return;
     }
-    const refused = await writes.write({ reading, action, content: now, settings, position });
+    const order = { reading, action, content: now, settings, position, isStillOpen };
+    const refused = await writes.write(order);
     if (refused !== null) marks.refuse(action, now, refused);
   };
   return (

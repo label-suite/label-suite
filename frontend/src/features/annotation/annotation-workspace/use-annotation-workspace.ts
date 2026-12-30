@@ -17,23 +17,19 @@ import { useTranslation } from "react-i18next";
 
 import type { TaskAddress } from "@/lib/annotation-address";
 
-import {
-  dropQueue,
-  dropWorkspace,
-  scopeOf,
-  type WorkspaceScope,
-} from "./annotation-workspace-cache";
-import type { WritePorts } from "./submission/apply-result";
-import { discardTabAnswers, hasUnsavedAnswers } from "./submission/unsaved-answers";
+import { dropQueue, scopeOf, type WorkspaceScope } from "./annotation-workspace-cache";
+import { lossOf } from "./submission/round-rules";
+import { discardTabAnswers, keysOfTab } from "./submission/unsaved-answers";
 import {
   forgetTaken,
   useAnswerWrites,
   type AnswerWrites,
   type WorkspacePage,
 } from "./submission/use-answer-writes";
-import { lastFrame, useRecheck } from "./use-recheck";
+import { useRecheck } from "./use-recheck";
 import { useWorkspaceAddress } from "./use-workspace-address";
 import { useWorkspaceEvents } from "./use-workspace-events";
+import { useWritePorts, type Led } from "./use-write-ports";
 import { failPart, useWorkspaceStage, type ChangeStage, type Stage } from "./use-workspace-stage";
 import type { CoursePorts } from "./workspace-course";
 import type { QueueEdge, WorkspaceScreen } from "./workspace-model";
@@ -79,63 +75,11 @@ const NO_SCOPE: WorkspaceScope = { taskId: "", role: "annotator", runType: "dry_
 /** The parts Retry is under way for. */
 type RetryPart = "frame" | "item" | "queue";
 
-/** What a submission led to: another item, or the end of his share. */
-interface Led {
-  /** The stage it happened in. */
-  stage: string;
-  to: string | null;
-}
-
 /** All of his items are submitted: the page goes back to the list. */
 const DONE: WorkspaceScreen = { kind: "leave", isDone: true };
 
 function isDone(led: Led | null): boolean {
   return led !== null && led.to === null;
-}
-
-/** What the result of a write may do with the workspace. */
-function useWritePorts(
-  tabId: string,
-  scope: WorkspaceScope,
-  language: string,
-  stage: Stage,
-  change: ChangeStage,
-  askFrame: () => Promise<unknown>,
-  replace: (datasetItemId: string) => void,
-): { ports: WritePorts; led: Led | null } {
-  const client = useQueryClient();
-  const [led, setLed] = useState<Led | null>(null);
-  const { course, id } = stage;
-  const ports = useMemo<WritePorts>(
-    () => ({
-      sampleNow: () => course.sample,
-      goOn: (datasetItemId) => {
-        course.onMoved(datasetItemId, 1);
-        setLed({ stage: id, to: datasetItemId });
-        replace(datasetItemId);
-      },
-      finish: () => {
-        // The tab goes with the page, and what he changed in another item would go with it.
-        if (hasUnsavedAnswers(tabId)) void askFrame();
-        else setLed({ stage: id, to: null });
-      },
-      refresh: askFrame,
-      askShare: async () => {
-        course.dropOnNextFrame();
-        await askFrame();
-        const { failure, answer, isSeen } = lastFrame(client, scope, language);
-        if (!isSeen) return { isSeen, opened: null };
-        const opened = failure === null ? answer?.frame.currentItem : null;
-        return { isSeen: true, opened: opened?.datasetItemId ?? null };
-      },
-      deny: () => {
-        change(() => ({ refusal: "denied" }));
-        dropWorkspace(client, scope);
-      },
-    }),
-    [tabId, client, scope, language, course, id, change, askFrame, replace],
-  );
-  return { ports, led: led?.stage === id ? led : null };
 }
 
 /** What the course may ask for, wired to the reads, the address and the stage. */
@@ -247,15 +191,20 @@ function useNearEnds(standing: Standing | null, reach: (edge: QueueEdge) => void
 }
 
 /** The task may not be shown any more, or nothing of it is his: what he had not saved goes. */
-function useClosed(screen: WorkspaceScreen, tabId: string, tellLost: () => void): void {
+function useClosed(
+  screen: WorkspaceScreen,
+  tabId: string,
+  tellLost: AnswerWrites["tellLost"],
+): void {
   const { kind } = screen;
   const isDone = kind === "leave" && screen.isDone === true;
   const closed = !isDone && (kind === "leave" || kind === "notFound" || kind === "denied");
   useEffect(() => {
-    if (!closed || !hasUnsavedAnswers(tabId)) return;
+    const loss = closed ? lossOf(...keysOfTab(tabId)) : null;
+    if (loss === null) return;
     discardTabAnswers(tabId);
     // The other two say themselves that nothing can be done here.
-    if (kind === "leave") tellLost();
+    if (kind === "leave") tellLost(loss);
   }, [closed, kind, tabId, tellLost]);
 }
 
@@ -311,7 +260,7 @@ export function useAnnotationWorkspace(page: WorkspacePage = NO_PAGE): Annotatio
   const { keyOf, tellLost } = writes;
   const onTaken = useCallback(
     (datasetItemId: string) => {
-      forgetTaken(keyOf(datasetItemId), { tellLost });
+      forgetTaken(keyOf(datasetItemId, ""), { tellLost });
     },
     [keyOf, tellLost],
   );

@@ -37,17 +37,13 @@ const PLACE: AnswerPlace = {
   taskId: "task-1",
   runType: "dry_run",
   itemId: "item-1",
+  round: "1/1",
 };
 const KEY = answerKey(PLACE);
 const OTHER = answerKey({ ...PLACE, itemId: "item-2" });
 
 /** What the platform says of an item nobody saved. */
-const READ: AnswerRead = {
-  status: "pending",
-  revision: "r0",
-  settings: "labels",
-  round: "1/1",
-};
+const READ: AnswerRead = { status: "pending", revision: "r0", settings: "labels" };
 
 /** The one control's value, as it is sent. */
 function content(text: string): StoredOutput[] {

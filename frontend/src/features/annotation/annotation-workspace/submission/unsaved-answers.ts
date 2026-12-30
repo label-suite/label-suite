@@ -16,13 +16,15 @@ import type { OutputAnswer } from "../answering/use-item-answer";
 import type { StoredOutput, StoredStatus } from "./stored-answer";
 import type { LeadClock } from "./use-lead-time";
 
-/** Whose answer it is: the four together. */
+/** Whose answer it is: all of it together. An item of another round is another answer. */
 export interface AnswerPlace {
   /** The workspace tab. */
   tabId: string;
   taskId: string;
   runType: AnnotationRunType;
   itemId: string;
+  /** The round the item was read in (`roundOf`). */
+  round: string;
 }
 
 /** What was read of an item, to tell whether a kept answer still belongs to it. */
@@ -32,8 +34,6 @@ export interface AnswerRead {
   revision: string;
   /** What the task's settings hold, as one string. */
   settings: string;
-  /** The round it was read in (`roundOf`). */
-  round: string;
 }
 
 /** What the controls hold, twice: as they need it, and as it is sent. */
@@ -66,8 +66,6 @@ export interface KeptAnswer extends AnswerChange {
   revision: string;
   /** What the settings held. */
   settings: string;
-  /** The round it belongs to. */
-  round: string;
   /** The clock of this opening. */
   clock: LeadClock;
   /** What was sent last and has no known result; null when there is none. */
@@ -121,8 +119,8 @@ function forget(gone: (key: string, answer: KeptAnswer) => boolean): void {
 }
 
 /** The key of an item's answer. */
-export function answerKey({ tabId, taskId, runType, itemId }: AnswerPlace): string {
-  return [tabId, taskId, runType, itemId].join(SEPARATOR);
+export function answerKey({ tabId, taskId, runType, itemId, round }: AnswerPlace): string {
+  return [tabId, taskId, runType, itemId, round].join(SEPARATOR);
 }
 
 function isOfTab(key: string, tabId: string): boolean {
@@ -144,13 +142,13 @@ function differs(answer: KeptAnswer): boolean {
 }
 
 /**
- * Whether it belongs to other settings or to an earlier round (design D4), or
- * the item was taken from him and given back within a round: an item nobody
- * saved has the same revision at every reading until then.
+ * Whether it belongs to other settings, or the item was taken from him and given
+ * back within the round (design D4): an item nobody saved has the same revision
+ * at every reading until then.
  */
 function isOutdated(answer: KeptAnswer, read: AnswerRead): boolean {
-  if (read.round !== answer.round || read.settings !== answer.settings) return true;
-  return read.status === "pending" && read.revision !== answer.revision;
+  const givenAnew = read.status === "pending" && read.revision !== answer.revision;
+  return givenAnew || read.settings !== answer.settings;
 }
 
 /** The answer under `key`, saved or not; null when the item is not open and has nothing to keep. */
@@ -182,15 +180,13 @@ export function keptAnswer(key: string, read: AnswerRead): Reopened {
 export function startAnswer(key: string, start: AnswerStart): void {
   const before = getAnswer(key);
   if (before !== null && differs(before)) return;
-  const { outputs, content, position, revision, settings, round, clock } = start;
+  const { outputs, content, position, revision, settings, clock } = start;
   const sent = before !== null && !isOutdated(before, start) ? before.sent : null;
   const tabId = key.split(SEPARATOR)[0] ?? "";
   const kept = [...answers].filter(
     ([other, answer]) => !isOfTab(other, tabId) || answer.sent !== null || differs(answer),
   );
-  const opened = {
-    ...{ outputs, content, position, base: content, revision, settings, round, clock, sent },
-  };
+  const opened = { outputs, content, position, base: content, revision, settings, clock, sent };
   emit(new Map(kept).set(key, opened));
 }
 
@@ -203,8 +199,7 @@ export function refreshAnswer(key: string, read: Omit<AnswerStart, "clock">): vo
   const before = getAnswer(key);
   if (before === null || differs(before)) return;
   const { content, revision, settings, position } = read;
-  const isSame = before.round === read.round && before.settings === settings;
-  if (isSame && sameValue(before.content, content)) {
+  if (sameValue(before.content, content) && before.settings === settings) {
     if (before.revision !== revision) put(key, { ...before, base: content, revision, position });
     return;
   }
@@ -272,9 +267,22 @@ export function answerRefused(key: string, sent: SentAnswer): void {
   settle(key, sent, {});
 }
 
+/** The answers of the same item in every round, or in the others alone. */
+export function roundsOfItem(key: string, isOthersOnly = false): string[] {
+  const item = key.slice(0, key.lastIndexOf(SEPARATOR) + 1);
+  return [...answers.keys()].filter(
+    (other) => other.startsWith(item) && !(isOthersOnly && other === key),
+  );
+}
+
 /** Forgets one item's answer. */
 export function discardAnswer(key: string): void {
   forget((other) => other === key);
+}
+
+/** The keys of everything that is kept for a workspace tab. */
+export function keysOfTab(tabId: string): string[] {
+  return [...answers.keys()].filter((key) => isOfTab(key, tabId));
 }
 
 /** Forgets every answer of a workspace tab: the task may not be shown there any more. */
@@ -294,13 +302,18 @@ export function hasUnsavedAnswers(tabId?: string): boolean {
   );
 }
 
-/** The items of a workspace tab that are not saved, in the order of his list; unknown places come last. */
+/**
+ * The items of a workspace tab that are not saved, in the order of his list;
+ * unknown places come last. One that is not saved in two rounds is there once.
+ */
 export function unsavedAnswers(tabId: string): UnsavedItem[] {
   const placeOf = ({ position }: UnsavedItem) => position ?? Number.MAX_SAFE_INTEGER;
-  return [...answers]
+  const items = [...answers]
     .filter(([key, answer]) => isOfTab(key, tabId) && differs(answer))
-    .map(([key, { position }]) => ({ itemId: key.split(SEPARATOR)[3] ?? "", position }))
-    .sort((a, b) => placeOf(a) - placeOf(b));
+    .map(([key, { position }]) => ({ itemId: key.split(SEPARATOR)[3] ?? "", position }));
+  return [...new Map(items.map((item) => [item.itemId, item])).values()].sort(
+    (a, b) => placeOf(a) - placeOf(b),
+  );
 }
 
 /** What is being written of an item; null while nothing is. */

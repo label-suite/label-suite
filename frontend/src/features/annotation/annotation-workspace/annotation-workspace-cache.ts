@@ -273,6 +273,34 @@ export interface Written {
   item: ItemReading;
   /** It was not submitted before and is now, so his progress goes on by one. */
   isFirstSubmission: boolean;
+  /** When he pressed; a frame that came later may count it already. */
+  pressedAt?: number;
+}
+
+/** What is read of an item by now, and whether that is being read again; null when it is not kept. */
+export function itemNow(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  datasetItemId: string,
+): { reading: ItemReading | undefined; isReading: boolean } | null {
+  const state = client.getQueryState<ItemReading>(itemKey(scope, datasetItemId));
+  if (state === undefined) return null;
+  return { reading: state.data, isReading: state.fetchStatus !== "idle" };
+}
+
+/**
+ * Reads an item and the left column again where a page shows them: what they are
+ * by now is not known. What is being read may be older than the write and is given
+ * up; a copy that stands in for the item stays until then.
+ */
+export async function rereadItem(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  datasetItemId: string,
+): Promise<void> {
+  const keys = [itemKey(scope, datasetItemId), [...scopeKey(scope), "queue"]];
+  await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
+  for (const queryKey of keys) void client.invalidateQueries({ queryKey });
 }
 
 /**
@@ -328,28 +356,28 @@ function showInQueue(client: QueryClient, scope: WorkspaceScope, { data }: ItemR
  * @param client The app's query cache.
  * @param scope The task, the role and the stage.
  * @param written What the write changed.
- * @param settle Runs in the same turn as the change, so all of it is drawn together.
  */
 export async function showWritten(
   client: QueryClient,
   scope: WorkspaceScope,
-  { item, isFirstSubmission }: Written,
-  settle?: () => void,
+  { item, isFirstSubmission, pressedAt = Number.POSITIVE_INFINITY }: Written,
 ): Promise<void> {
   const frames = [...scopeKey(scope), "frame"];
   // Giving up puts back what was there before the read began, so it comes first.
   if (isFirstSubmission) await client.cancelQueries({ queryKey: frames });
   await putItem(client, scope, item, () => {
-    settle?.();
     showInQueue(client, scope, item);
     if (!isFirstSubmission) return;
-    client.setQueriesData<FrameAnswer>({ queryKey: frames }, (answered) => {
-      if (answered === undefined || roundOf(answered.frame) !== roundOf(item.data))
-        return undefined;
+    for (const { queryKey, state } of client.getQueryCache().findAll({ queryKey: frames })) {
+      const answered = state.data as FrameAnswer | undefined;
+      const updatedAt = state.dataUpdatedAt;
+      if (answered === undefined || updatedAt > pressedAt) continue;
       const { frame } = answered;
+      if (roundOf(frame) !== roundOf(item.data)) continue;
       const submittedCount = Math.min(frame.submittedCount + 1, frame.itemCount);
-      return { ...answered, frame: { ...frame, submittedCount } };
-    });
+      const counted: FrameAnswer = { ...answered, frame: { ...frame, submittedCount } };
+      client.setQueryData(queryKey, counted, { updatedAt });
+    }
   });
 }
 

@@ -86,9 +86,9 @@ function Shown({ clock }: { clock: LeadClock | null }) {
 }
 
 describe("the time an item is looked at", () => {
-  const READ: AnswerRead = { status: "pending", revision: "r0", settings: "labels", round: "1/1" };
+  const READ: AnswerRead = { status: "pending", revision: "r0", settings: "labels" };
   const keyOf = (itemId: string) =>
-    answerKey({ tabId: "tab-a", taskId: "task-1", runType: "dry_run", itemId });
+    answerKey({ tabId: "tab-a", taskId: "task-1", runType: "dry_run", itemId, round: "1/1" });
   const content = (text: string): StoredOutput[] => [
     { outputType: "a-text", value: { text }, bypassed: false, bypassReason: "" },
   ];

@@ -959,7 +959,8 @@ describe("退回草稿再發布之後，上一回合的結果才到", () => {
     const release = await submitAndReturn(() => refusal("INTERNAL_ERROR", 500), published);
     act(release);
 
-    await noticed(`樣本 1：${NOT_STORED["zh-TW"]}`, "warning");
+    await noticed("樣本 1：沒有收到回應，不確定有沒有存入。", "warning");
+    expect(notice()).not.toHaveTextContent("你填的內容還在");
     await settled();
     expect(status()).toBe(savedAt(SAVED_BY_ANOTHER));
   });
@@ -1012,6 +1013,93 @@ describe("退回草稿再發布之後，上一回合的結果才到", () => {
     expect(progress()).toBe("0 / 5 已送出");
     expect(row(1)).toHaveTextContent("待標記");
     await expectUsable();
+  });
+
+  it.each(["submission", "draft"] as const)(
+    "only the item he went on to is of the new round, and its %s gets no answer: what he filled in stays",
+    async (action) => {
+      await openChanged();
+      published();
+      await press("下一筆");
+      await screen.findByText("CANARY-題目 2");
+      await settled();
+      await userEvent.click(choice("negative"));
+      backend.answerWrite = () => refusal("INTERNAL_ERROR", 500);
+      await userEvent.click(button(action));
+
+      await noticed(UNSURE["zh-TW"], "error");
+      await settled();
+      expect(chosen()).toEqual(["negative"]);
+      expect(status()).toBe(CHANGED);
+      backend.answerWrite = null;
+      await userEvent.click(saveButton());
+      await noticed("已儲存", "success");
+      expect(backend.stored.get(2)?.outputs).toEqual(answer("negative"));
+    },
+  );
+
+  it.each(["submission", "draft"] as const)(
+    "the frame cannot be read when he is back: a %s of the old round changes nothing",
+    async (action) => {
+      await openChanged();
+      const release = backend.hold(({ part }) => part === action);
+      await userEvent.click(button(action));
+      await waitFor(() => {
+        expect(writesOf(backend)).toHaveLength(1);
+      });
+      await away(() => {
+        published();
+        backend.trouble.set("frame", "broken");
+      });
+      act(release);
+      await waitFor(() => {
+        expect(notice()).toHaveTextContent("樣本 1：");
+      });
+      await settled();
+
+      expect(currentQuery().get("sample_id")).toBe(idOf(1));
+      expect(status()).toBe(savedAt(SAVED_BY_ANOTHER));
+      expect(chosen()).not.toContain("negative");
+    },
+  );
+
+  it("his first save had no answer, and the round is over when he presses again: nobody knows", async () => {
+    await openChanged();
+    backend.losesAnswers = true;
+    await userEvent.click(saveButton());
+    await noticed(UNSURE["zh-TW"], "error");
+    backend.losesAnswers = false;
+    startRound();
+    await userEvent.click(saveButton());
+
+    await noticed("沒有收到回應，不確定有沒有存入。", "warning");
+    expect(notice()).not.toHaveTextContent("你填的內容還在");
+    expect(writesOf(backend)).toHaveLength(1);
+    await settled();
+    await expectUsable();
+  });
+
+  it("the old answer is still on its way: the item of the new round can be saved", async () => {
+    await openChanged();
+    const release = backend.hold(
+      ({ part, sent }) => part === "submission" && sent?.revision.startsWith("round-1:") === true,
+    );
+    await userEvent.click(submitButton());
+    await waitFor(() => {
+      expect(writesOf(backend)).toHaveLength(1);
+    });
+    await away(published);
+    expect(saveButton()).not.toHaveAttribute("aria-busy");
+    await userEvent.click(choice("negative"));
+    await userEvent.click(saveButton());
+    await noticed("已儲存", "success");
+    act(release);
+    await noticed("樣本 1：標記已送出", "success");
+    await settled();
+
+    expect(backend.stored.get(1)).toMatchObject({ status: "saved", outputs: answer("negative") });
+    expect(status()).toBe(savedAt(NOW));
+    expect(chosen()).toEqual(["negative"]);
   });
 
   it("the item it led to was submitted in the old round and is open in the new one", async () => {
