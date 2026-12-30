@@ -31,6 +31,9 @@ test.beforeEach(async ({ page }) => {
   await signIn(page, member("作答控制項負責人"));
 });
 
+// The slider may be judged in three rounds, each on a task of its own.
+test.describe.configure({ timeout: 180_000 });
+
 /** The first item of a task with `output` alone, open for an annotator. */
 async function openAlone(browser: Browser, leaderPage: Page, output: OutputSetting): Promise<Page> {
   const { task, team } = await answeringTask(leaderPage, {
@@ -182,7 +185,6 @@ test("[04-02-S86] 評分三者同步: the label and the box follow a dragged sli
   browser,
   page,
 }) => {
-  test.setTimeout(ROUNDS * 60_000);
   // A busy machine draws a frame late now and then, which says nothing of the product, so a round
   // that was late is done again. Every round is a page of its own, opened anew, and the same drags:
   // a product that lags, be it only in the first drag after opening, does so in each of them.
