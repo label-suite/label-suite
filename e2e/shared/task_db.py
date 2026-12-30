@@ -36,13 +36,15 @@ last time it was sent into the past, so a journey can meet an invitation past it
 A task gets its dataset through the real API: ``createTask`` carries it. A task made by
 ``add`` is only a row for the lists and has none; ``add-old-draft`` makes a draft from before
 #1200, whose settings the page can read although it has no dataset (design D11).
-Trial rounds are published and closed through the real API; ``finish-round`` and
-``set-pool`` write only what nothing can do yet (trial-rounds design D9): ending the latest
-round with its IAA status, until reviews can be finalized (#781), and a pool the settings
+Trial rounds are published, ended and closed through the real API; ``set-round-iaa`` and
+``set-pool`` write only what nothing else can make (trial-rounds design D9; annotation-arbitration
+design D9): an IAA result a journey needs to be a certain one, such as a computation that failed,
+is still running or has a given number, and a pool the settings
 API refuses to leave empty, which ``set-pool --use-up`` makes by putting every item that is
 left into the latest round's list (dataset-import design D7), as a sealed dataset's total
-can no longer be changed. The IAA values ``finish-round`` stores, one per output type of the
-cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
+can no longer be changed. ``set-round-iaa`` changes neither the round nor the task and refuses a
+round that has not ended; its values, one per output type of the cycle's configuration, are
+made-up numbers. ``submit-work`` and ``exclude-work`` write only
 slots of the run the task is on now (task-lifecycle system-design, test data): the first few
 as submitted (or, with ``--status draft``, saved) with a made-up answer, optionally only one
 member's and at a given time, and every one not submitted as excluded. ``move-items`` and
@@ -55,8 +57,8 @@ transaction: starting this script costs about a second, most of it loading the b
 account at a time made up over half of an annotation journey (#1353). It reads the people as
 JSON on standard input, because their passwords must not be arguments, and names the step that
 failed.
-``give-unit`` hands one review unit to a named reviewer, and ``review-unit`` leaves it disputed or
-finalized as sending a review will (annotation-review-unit task 9.1): nothing can send one yet.
+``give-unit`` hands one review unit nobody has reviewed to a named reviewer
+(annotation-review-unit task 9.1): no page reassigns a single unit.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -117,7 +119,6 @@ from app.modules.dataset.service.source import version_item_ids
 from app.modules.task.guideline_attachments import guideline_scope
 from app.modules.task.models import (
     AnnotationRecord,
-    AnnotationReviewRevision,
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
@@ -562,11 +563,12 @@ def _iaa_values(args: argparse.Namespace, outputs: list[str]) -> dict[str, float
     return {key: named.get(key) for key in outputs}
 
 
-async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
-    """End the current cycle's latest round and leave the task waiting for confirmation.
+async def _set_round_iaa(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store another IAA result for the latest round of the current cycle, which has ended.
 
-    A round that already ended gets the new IAA status instead, so one journey can go
-    through every status without a task for each.
+    One journey can go through every status that way without a task for each, and through
+    failures and numbers no computation gives. The round, the task and the reviews stay as they
+    are: a round ends by itself, with its last review.
     """
     task = await _task(db, args.task)
     latest = await db.scalar(
@@ -577,12 +579,13 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     )
     if latest is None:
         raise SystemExit(f"no round in task: {args.task}")
+    if latest.completed_at is None:
+        raise SystemExit(f"round {latest.round_no} has not ended in task: {args.task}")
     cycle = await db.get_one(TaskRunCycle, latest.task_run_cycle_id)
     config = await db.get_one(TaskConfigVersion, cycle.config_version_id)
     values = _iaa_values(args, config.config_payload["outputs"])
     now = datetime.now(UTC)
     computed = args.iaa in ("computed", "uncomputable")
-    latest.completed_at = latest.completed_at or now
     await db.execute(
         delete(TaskTrialIaaResult).where(TaskTrialIaaResult.trial_round_id == latest.id)
     )
@@ -608,8 +611,6 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
                 computed_at=now,
             )
         )
-    task.status = "waiting_iaa_confirmation"
-    task.updated_at = now
     await db.commit()
     return {"id": args.task, "round": latest.round_no, "iaa": args.iaa}
 
@@ -653,17 +654,18 @@ async def _open_slots(db: AsyncSession, task: Task) -> list[TaskAnnotationAssign
 
 
 async def _membership_of(db: AsyncSession, task: Task, email: str) -> uuid.UUID:
-    """Return the id of the active membership the account with ``email`` holds in the task."""
+    """Return the id of ``email``'s active annotator membership; items only go to annotators."""
     user_id = await _user_id(db, email)
     membership_id = await db.scalar(
         select(TaskMembership.id).where(
             TaskMembership.task_id == task.id,
             TaskMembership.user_id == user_id,
+            TaskMembership.task_role == "annotator",
             TaskMembership.membership_status == "active",
         )
     )
     if membership_id is None:
-        raise SystemExit(f"no active member in task: {email}")
+        raise SystemExit(f"no active annotator in task: {email}")
     return membership_id
 
 
@@ -830,29 +832,6 @@ async def _give_unit(db: AsyncSession, args: argparse.Namespace) -> object:
     await _hand_over(db, unit, reviewer)
     await db.commit()
     return {"id": args.task, "unit": args.unit, "to": args.to}
-
-
-async def _review_unit(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Leave one review of ``--unit`` by ``--to``, after which it is ``--state``."""
-    unit, reviewer = await _unit_and_reviewer(db, args)
-    if unit.review_version:
-        raise SystemExit(f"already reviewed: {args.unit}")
-    now = datetime.now(UTC)
-    await _hand_over(db, unit, reviewer)
-    unit.review_version = 1
-    unit.reviewed_at = now
-    unit.settled_at = now if args.state == "finalized" else None
-    db.add(
-        AnnotationReviewRevision(
-            assignment_id=unit.assignment_id,
-            version=1,
-            answer_version=1,
-            decision_payload={"outputs": []},
-            submitted_at=now,
-        )
-    )
-    await db.commit()
-    return {"id": args.task, "unit": args.unit, "state": args.state}
 
 
 async def _use_up_pool(db: AsyncSession, task: Task) -> int:
@@ -1049,18 +1028,18 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     records = commands.add_parser("isolation-records", help="read the isolation change records")
     records.add_argument("--task", required=True, help="the task's id")
     records.set_defaults(run=_isolation_records)
-    finish = commands.add_parser(
-        "finish-round", help="end the latest round; the task waits for the IAA confirmation"
+    iaa = commands.add_parser(
+        "set-round-iaa", help="store another IAA result for the latest round, which has ended"
     )
-    finish.add_argument("--task", required=True, help="the task's id")
-    finish.add_argument("--iaa", choices=_IAA_STATUSES, required=True)
-    finish.add_argument(
+    iaa.add_argument("--task", required=True, help="the task's id")
+    iaa.add_argument("--iaa", choices=_IAA_STATUSES, required=True)
+    iaa.add_argument(
         "--value",
         action="append",
         default=[],
         help="OUTPUT_TYPE=NUMBER with --iaa computed; an output type not named has no value",
     )
-    finish.set_defaults(run=_finish_round)
+    iaa.set_defaults(run=_set_round_iaa)
     submit = commands.add_parser("submit-work", help="submit slots of the current run")
     submit.add_argument("--task", required=True, help="the task's id")
     submit.add_argument("--count", type=int, required=True, help="how many, from the first")
@@ -1102,18 +1081,12 @@ def _add_named_items(commands: "argparse._SubParsersAction[argparse.ArgumentPars
         named.set_defaults(run=run)
 
 
-def _add_review_units(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    for name, run, text in (
-        ("give-unit", _give_unit, "hand a review unit to a reviewer"),
-        ("review-unit", _review_unit, "leave a review unit disputed or finalized"),
-    ):
-        unit = commands.add_parser(name, help=text)
-        unit.add_argument("--task", required=True, help="the task's id")
-        unit.add_argument("--unit", required=True, help="the review unit's id")
-        unit.add_argument("--to", required=True, help="whose it is from now on, by email")
-        if name == "review-unit":
-            unit.add_argument("--state", choices=("disputed", "finalized"), required=True)
-        unit.set_defaults(run=run)
+def _add_give_unit(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    unit = commands.add_parser("give-unit", help="hand a review unit to a reviewer")
+    unit.add_argument("--task", required=True, help="the task's id")
+    unit.add_argument("--unit", required=True, help="the review unit's id")
+    unit.add_argument("--to", required=True, help="whose it is from now on, by email")
+    unit.set_defaults(run=_give_unit)
 
 
 def _add_lose_guideline_file(
@@ -1180,7 +1153,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_add_team(commands)
     _add_trial_rounds(commands)
     _add_named_items(commands)
-    _add_review_units(commands)
+    _add_give_unit(commands)
     _add_lose_guideline_file(commands)
     return parser
 

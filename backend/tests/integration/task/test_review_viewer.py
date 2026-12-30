@@ -96,7 +96,7 @@ async def test_whoever_joined_again_is_one_account_with_two_memberships(
     viewer = await _viewer(db, scene, again)
 
     assert viewer.membership_ids == {before.membership_id, again.membership_id}
-    assert as_annotator.membership_id not in viewer.membership_ids
+    assert viewer.annotator_membership_ids == {as_annotator.membership_id}
     assert not viewer.on_roster
 
 

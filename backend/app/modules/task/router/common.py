@@ -37,6 +37,8 @@ from app.modules.task.work_states import RunType
 __all__ = [
     "ACTING_GRANT",
     "ERROR",
+    "EXCEPTION_GRANT",
+    "GUIDELINE_GRANT",
     "IDEMPOTENCY_KEY_HEADER",
     "NO_STORE",
     "NO_STORE_HEADER",
@@ -45,6 +47,10 @@ __all__ = [
     "WORKSPACE_GRANT",
     "ActingGrant",
     "DetailGrant",
+    "ExceptionGrant",
+    "GuidelineGrant",
+    "GuidelineRolePath",
+    "LeaderRolePath",
     "Limit",
     "Offset",
     "ReviewGrant",
@@ -100,6 +106,37 @@ ReviewerRolePath = Annotated[
 """The role in the path of whatever only a reviewer of the task asks for."""
 
 ReviewGrant = Annotated[AccessGrant, Depends(REVIEW_GRANT)]
+EXCEPTION_GRANT = require_acting_permission(
+    {"project_leader": PermissionKey.TASK_DETAIL_VIEW},
+    task_id_param="taskId",
+    acting_role_param="actingRole",
+    visible=TASK_PUBLISHED,
+)
+"""What a project leader does with the exceptions of a task. Every other acting role is not found,
+and what else he is in the task neither opens nor closes anything."""
+ExceptionGrant = Annotated[AccessGrant, Depends(EXCEPTION_GRANT)]
+GUIDELINE_GRANT = require_acting_permission(
+    {
+        "reviewer": PermissionKey.ANNOTATION_REVIEW,
+        "project_leader": PermissionKey.TASK_DETAIL_VIEW,
+    },
+    task_id_param="taskId",
+    acting_role_param="actingRole",
+    visible=TASK_PUBLISHED,
+)
+"""Who reads the instructions of both groups: a reviewer, and a project leader beside an exception.
+An annotator is not found, because the reviewers' instructions are none of his."""
+GuidelineGrant = Annotated[AccessGrant, Depends(GUIDELINE_GRANT)]
+GuidelineRolePath = Annotated[
+    Literal["reviewer", "project_leader"],
+    Path(alias="actingRole", description="The caller's task role to act in."),
+]
+"""The role in the path of a file of the instructions of both groups."""
+LeaderRolePath = Annotated[
+    Literal["project_leader"],
+    Path(alias="actingRole", description="The caller's task role to act in."),
+]
+"""The role in the path of whatever only a project leader of the task asks for."""
 RunTypeQuery = Annotated[RunType, Query(alias="runType", description="The annotation stage.")]
 Limit = Annotated[int, Query(ge=1, le=MAX_ANNOTATION_PAGE, description="Page size.")]
 Offset = Annotated[int, Query(ge=0, description="Rows to skip.")]

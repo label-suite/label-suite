@@ -225,13 +225,35 @@ OWN_DRAFTS = {"getReviewWorkspaceUnit", "updateReviewDraft"}
 dataset and no answer of anybody else: the exception is one whole statement with his membership."""
 
 
+OWN_REVIEWS = {"getReviewWorkspaceUnit", "updateReviewSubmission"}
+"""What reads the caller's own last review of one unit: the page shows it to him while the unit is
+in dispute, and sending compares all of it, because the same review again is no second one (spec
+review-submission 「重送得到同一個結果」). It is one whole statement with his account;
+``tests/unit/test_leak_scan_rules.py`` has what is refused next to it."""
+
+
+RULINGS = {
+    *("getReviewWorkspaceUnit", "updateReviewArbitration", "updateReviewSubmission"),
+    *("getExceptionWorkspace", "listExceptionItems", "getExceptionItem"),
+    *(
+        "updateExceptionResolution",
+        "getTaskOverview",
+        "getTaskMemberOverview",
+        "createTaskCycleClosure",
+    ),
+}
+"""What reads a dispute and its ruling, or counts what was left to the project leader: whole
+statements, which ``tests/unit/test_leak_scan_rules.py`` has with what is refused next to them."""
+OF_REVIEWS = OWN_DRAFTS | OWN_REVIEWS | RULINGS
+
+
 def test_no_other_operation_may_read_more() -> None:
-    assert set(MAY_SELECT) == set(MEMBERS) | OWN_DRAFTS
-    assert not OWN_DRAFTS & set(MEMBERS)
+    assert set(MAY_SELECT) == set(MEMBERS) | OF_REVIEWS
+    assert not OF_REVIEWS & set(MEMBERS)
 
 
 @pytest.mark.parametrize(
-    "operation", [*MEMBERS, *sorted(OWN_DRAFTS), "getTask", "getTaskSettingsDetail"]
+    "operation", [*MEMBERS, *sorted(OF_REVIEWS), "getTask", "getTaskSettingsDetail"]
 )
 def test_each_operation_reads_what_it_is_allowed_and_nothing_next_to_it(operation: str) -> None:
     """Every exception by itself, and then with each protected column selected beside it."""
@@ -317,7 +339,12 @@ def test_a_reviewer_reads_his_own_draft_and_nothing_next_to_it(operation: str) -
     ],
 )
 def test_the_decisions_are_refused_under_any_name(statement: str) -> None:
-    for operation in ("", "getTask", "getAnnotationWorkspaceItem", *sorted(OWN_DRAFTS)):
+    for operation in (
+        "",
+        "getTask",
+        "getAnnotationWorkspaceItem",
+        *sorted(OWN_DRAFTS | OWN_REVIEWS),
+    ):
         assert forbidden_statement(statement, operation)
 
 

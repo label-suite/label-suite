@@ -41,7 +41,7 @@ function openHref(option: AnnotationTaskOptionData): string {
 /**
  * One task in one role you can pick (annotation-list-shell ui-design §挑任務):
  * the name, the work stats, the output types, the role and the stage, 「進入」
- * and the progress bar. The whole card takes a mouse click; the keyboard and
+ * and an annotator's progress bar. The whole card takes a mouse click; the keyboard and
  * assistive technology use 「進入」, a link, so Ctrl or ⌘ opens a new browser
  * tab. Opening it asks the list to put focus on the task's name.
  */
@@ -113,12 +113,10 @@ export function TaskPickerCard({ option }: TaskPickerCardProps) {
             </Button>
           }
           progress={
-            // A reviewer's bar is empty and says nothing: no number is made up for it (decision 4).
-            <Progress
-              value={stats?.completionRate ?? 0}
-              aria-label={progressName}
-              aria-hidden={option.actingRole === "reviewer" ? true : undefined}
-            />
+            // A reviewer's card says nothing of progress yet (#736), and an empty bar would look like 0%.
+            option.actingRole === "reviewer" ? null : (
+              <Progress value={stats?.completionRate ?? 0} aria-label={progressName} />
+            )
           }
         />
       </Card>

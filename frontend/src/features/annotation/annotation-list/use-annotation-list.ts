@@ -11,6 +11,9 @@
  *   (`403 PERMISSION_DENIED`) is the denied screen, anything else is a
  *   failure with Retry. A read that fails again replaces the old numbers; they
  *   are never shown as the latest. A `401` is the HTTP boundary's business.
+ * - A reviewer's card waits for the summary of the task's reviews too, and what
+ *   is read of another round than the summary is not drawn under it
+ *   (reviewer-list-summary ui-design §兩個回應不是同一次執行).
  * - Every read follows the session it started under (guarded-read).
  */
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,10 +29,15 @@ import type { AnnotationTaskData } from "@/api/generated/label-suite.schemas";
 import { toTaskAddress, type AnnotationRole, type TaskAddress } from "@/lib/annotation-address";
 
 import { guardedRead } from "../guarded-read";
-import { failureOf } from "../read-failure";
+import { failureOf, type ReadFailure } from "../read-failure";
 import type { ListArea } from "./annotation-list-area";
 import { KEEP_UNTIL_TAB_CLOSES, type ListRead, type Read } from "./list-read";
 import { useReviewList } from "./review/use-review-list";
+import {
+  useReviewProgress,
+  type ReviewProgress,
+  type ReviewRead,
+} from "./review/use-review-progress";
 import type { AnnotationListParams } from "./use-annotation-list-params";
 import { useAnnotationListParams } from "./use-annotation-list-params";
 import { useItemList } from "./use-item-list";
@@ -71,6 +79,8 @@ export type AnnotationListScreen =
       task: AnnotationTaskData;
       /** What the address says. */
       address: TaskAddress;
+      /** The reviews of the whole task; null for an annotator. */
+      review: ReviewProgress | null;
       /** What the list shows. */
       area: ListArea;
       /** 「快速審核」 found nothing to review, and the address says so. */
@@ -100,9 +110,8 @@ export function useAnnotationList(): AnnotationListModel {
   const params = useAnnotationListParams();
   const { address } = params;
   const task = useMemo(() => toTaskAddress(address), [address]);
-  const taskId = task?.taskId ?? "";
-  const role = task?.role ?? "annotator";
-  const runType = task?.runType ?? "dry_run";
+  const target = task ?? NO_TASK;
+  const { taskId, role, runType } = target;
   const enabled = params.ready && task !== null;
 
   const taskParams = { runType };
@@ -122,16 +131,18 @@ export function useAnnotationList(): AnnotationListModel {
   });
 
   const pages = params.page.params;
-  const items = useItemList(task ?? NO_TASK, pages, enabled && role === "annotator");
-  const units = useReviewList(task ?? NO_TASK, pages, enabled && role === "reviewer");
-  const list = role === "reviewer" ? units : items;
+  const isReviewer = role === "reviewer";
+  const items = useItemList(target, pages, enabled && !isReviewer);
+  const units = useReviewList(target, pages, enabled && isReviewer);
+  const review = useReviewProgress(target, units, enabled && isReviewer);
+  const list = isReviewer ? units : items;
 
   const { correctOverflow } = params;
   useEffect(() => {
     if (list.isPastEnd) correctOverflow();
   }, [list.isPastEnd, correctOverflow]);
 
-  return foldAnnotationList({ params, task, taskQuery, list });
+  return foldAnnotationList({ params, task, taskQuery, list, review: isReviewer ? review : null });
 }
 
 /** What {@link foldAnnotationList} folds. */
@@ -141,51 +152,78 @@ interface Folded {
   taskQuery: Read<{ data: AnnotationTaskData }>;
   /** The list of the acting role. */
   list: ListRead;
+  /** The reviews of the whole task; null for an annotator. */
+  review: ReviewRead | null;
 }
 
-/** Decides the screen from the address and the two reads. */
-function foldAnnotationList({ params, task, taskQuery, list }: Folded): AnnotationListModel {
-  const { address } = params;
-  const base = { params, blocked: false, actingRole: null, settled: true } as const;
-  if (task === null) {
-    return { ...base, screen: { kind: address.entry ? "picker" : "notSelected" } };
-  }
-  const failures = [
-    taskQuery.isError ? failureOf(taskQuery.error) : null,
-    list.isError ? failureOf(list.error) : null,
-  ];
-  const refusal = failures.find((failure) => failure === "notFound" || failure === "denied");
-  if (refusal === "notFound") {
-    return { ...base, screen: { kind: "notFound", taskId: task.taskId }, blocked: true };
-  }
-  if (refusal === "denied") return { ...base, screen: { kind: "denied" }, blocked: true };
+/** What a read was refused or failed with; null when it was not. */
+function refusalOf(read: Pick<Read<unknown>, "error" | "isError">): ReadFailure | null {
+  return read.isError ? failureOf(read.error) : null;
+}
 
-  const reading = taskQuery.isFetching || list.isFetching;
-  const retryAll = () => {
-    void taskQuery.refetch();
-    list.refetch();
-  };
-  if (failures[0] === "failed") {
-    return {
-      ...base,
-      screen: { kind: "failed", retry: retryAll, retrying: reading },
+/** What the list shows; rows of another round than the card's are not drawn. */
+function areaUnder(review: ReviewRead | null, list: ListRead, task: AnnotationTaskData): ListArea {
+  return review?.isOtherList === true ? { kind: "skeleton" } : list.area(task);
+}
+
+/** What every screen of the page has in common. */
+const FINAL = { blocked: false, actingRole: null, settled: true } as const;
+
+/** Decides the screen from the address and the reads. */
+function foldAnnotationList(folded: Folded): AnnotationListModel {
+  const { params, task, taskQuery, list, review } = folded;
+  if (task === null) {
+    const kind = params.address.entry ? "picker" : "notSelected";
+    return { ...FINAL, params, screen: { kind } };
+  }
+  const card = [taskQuery, ...(review === null ? [] : [review.card])].map(refusalOf);
+  const rest = [list, ...(review === null ? [] : [review.entries])].map(refusalOf);
+  const refusal = [...card, ...rest].find(
+    (failure) => failure === "notFound" || failure === "denied",
+  );
+  if (refusal === "notFound") {
+    return { ...FINAL, params, screen: { kind: "notFound", taskId: task.taskId }, blocked: true };
+  }
+  if (refusal === "denied") return { ...FINAL, params, screen: { kind: "denied" }, blocked: true };
+
+  if (card.includes("failed") || review?.isOutOfStep === true) {
+    const retry = () => {
+      void taskQuery.refetch();
+      review?.refetch();
+      list.refetch();
     };
+    const retrying = taskQuery.isFetching || list.isFetching || review?.isReading === true;
+    return { ...FINAL, params, screen: { kind: "failed", retry, retrying } };
   }
-  if (taskQuery.data === undefined) {
-    return { ...base, screen: { kind: "loading", address: task }, settled: false };
+  return foldOpenTask(folded, task);
+}
+
+/** The task with its list, or the skeletons until the card's reads are all there. */
+function foldOpenTask(
+  { params, taskQuery, list, review }: Folded,
+  address: TaskAddress,
+): AnnotationListModel {
+  const progress = review === null ? null : review.progress;
+  if (taskQuery.data === undefined || progress === undefined) {
+    return { ...FINAL, params, screen: { kind: "loading", address }, settled: false };
   }
-  const area = list.area(taskQuery.data.data);
+  const task = taskQuery.data.data;
+  const area = areaUnder(review, list, task);
+  const reading = taskQuery.isFetching || list.isFetching || review?.card.isFetching === true;
+  const notice = address.role === "reviewer" ? address.notice : null;
   return {
-    ...base,
+    ...FINAL,
+    params,
     screen: {
       kind: "task",
-      task: taskQuery.data.data,
-      address: task,
+      task,
+      address,
+      review: progress,
       area,
-      noActionable: task.role === "reviewer" && task.notice === "no_actionable_review",
-      isOwnFirst: task.role === "reviewer" && task.notice === "own_annotation_first",
+      noActionable: notice === "no_actionable_review",
+      isOwnFirst: notice === "own_annotation_first",
     },
     settled: area.kind !== "skeleton" && !reading,
-    actingRole: task.role,
+    actingRole: address.role,
   };
 }

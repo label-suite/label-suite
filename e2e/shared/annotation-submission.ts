@@ -117,12 +117,13 @@ async function send(
   itemId: string,
   outputs: AnnotationOutputData[],
   action: "/annotation-draft" | "/annotation-submission",
+  leadTimeMs: number | null = null,
 ): Promise<unknown> {
   const { revision } = await readAnswer(page, context, itemId);
   const body: AnnotationWriteRequest = {
     revision,
     startedAt: new Date().toISOString(),
-    leadTimeMs: null,
+    leadTimeMs,
     outputs,
   };
   return write(page, "PUT", itemPath(context, itemId, action), body, 200);
@@ -138,12 +139,13 @@ export async function saveDraft(
   return (await send(page, context, itemId, outputs, "/annotation-draft")) as AnnotationWriteData;
 }
 
-/** Submits an answer, as the annotator signed in on `page`. */
+/** Submits an answer, as the annotator signed in on `page`, after `leadTimeMs` when that is known. */
 export async function submitAnswer(
   page: Page,
   context: Context,
   itemId: string,
   outputs: AnnotationOutputData[],
+  leadTimeMs: number | null = null,
 ): Promise<AnnotationSubmissionData> {
   return (await send(
     page,
@@ -151,6 +153,7 @@ export async function submitAnswer(
     itemId,
     outputs,
     "/annotation-submission",
+    leadTimeMs,
   )) as AnnotationSubmissionData;
 }
 

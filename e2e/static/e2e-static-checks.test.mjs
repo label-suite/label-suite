@@ -454,14 +454,14 @@ describe("the IAA stand-in setting in the resolved config", () => {
   const backendEnv = (/** @type {ReturnType<typeof resolveConfig>} */ config) =>
     config.webServer?.find((server) => server.name === "backend")?.env;
 
-  it("starts the backend with the stand-in on", () => {
+  it("starts the backend with the stand-in off", () => {
     const config = resolveConfig({}, ["E2E_TARGET", "IAA_STAND_IN_ENABLED"]);
-    assert.equal(backendEnv(config)?.IAA_STAND_IN_ENABLED, "true");
+    assert.equal(backendEnv(config)?.IAA_STAND_IN_ENABLED, "false");
   });
 
   it("does not let the surrounding environment override it", () => {
-    const config = resolveConfig({ IAA_STAND_IN_ENABLED: "false" }, ["E2E_TARGET"]);
-    assert.equal(backendEnv(config)?.IAA_STAND_IN_ENABLED, "true");
+    const config = resolveConfig({ IAA_STAND_IN_ENABLED: "true" }, ["E2E_TARGET"]);
+    assert.equal(backendEnv(config)?.IAA_STAND_IN_ENABLED, "false");
   });
 
   it("starts no server, so passes no stand-in value, when targeting compose", () => {

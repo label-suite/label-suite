@@ -1,14 +1,14 @@
-import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import type { SheetSide } from "@/components/ui/sheet";
-import { Tooltip, TooltipAnchor, TooltipContent } from "@/components/ui/tooltip";
 import type { AnnotationRunType } from "@/lib/annotation-address";
 import { cn } from "@/lib/utils";
 
 import { BANNER_BUTTON } from "../dimensions";
+import { PressTooltip } from "./press-tooltip";
 import { ReviewFlowSheet } from "./review-flow-sheet";
+import type { ReviewRoute } from "./review-route";
 import type { UnitState as UnitProgress } from "./review-status-track";
 
 /** Props of {@link UnitContext}. */
@@ -19,6 +19,10 @@ export interface UnitContextProps {
   roundNo: number | null;
   /** How far the unit is; null when the annotator has not submitted anything. */
   state: UnitProgress | null;
+  /** All of it was ruled on and the rest is left to the project leader. */
+  isWithLeader?: boolean;
+  /** Which way it went; null while the platform has not said. */
+  route?: ReviewRoute | null;
   /** He can decide on it, so what the decisions do is explained. */
   isReviewable: boolean;
   /** Which edge the panel with its way comes from. */
@@ -42,44 +46,18 @@ const STATES = {
  */
 function DecisionGuidance({ isDryRun }: { isDryRun: boolean }) {
   const { t } = useTranslation("annotationWorkspace");
-  const [open, setOpen] = useState(false);
-  /** Between the press and its click the tooltip would close and open again. */
-  const isPressed = useRef(false);
   const text = t("review.guidance.text");
   return (
-    <Tooltip
-      open={open}
-      onOpenChange={(next) => {
-        if (!isPressed.current) setOpen(next);
-      }}
-    >
-      <TooltipAnchor
-        onPointerDown={() => {
-          isPressed.current = true;
-        }}
-        onClick={(event) => {
-          // The tooltip's own answer to a press is to go away.
-          event.preventDefault();
-          isPressed.current = false;
-          setOpen(true);
-        }}
-        onPointerLeave={() => {
-          isPressed.current = false;
-        }}
+    <PressTooltip told={isDryRun ? t("review.guidance.dryRun", { text }) : text}>
+      <Button
+        type="button"
+        variant="outline"
+        data-testid="ws-decision-guidance"
+        className={BANNER_BUTTON}
       >
-        <Button
-          type="button"
-          variant="outline"
-          data-testid="ws-decision-guidance"
-          className={BANNER_BUTTON}
-        >
-          {t("review.guidance.open")}
-        </Button>
-      </TooltipAnchor>
-      <TooltipContent side="bottom" className="max-w-[min(520px,calc(100vw-48px))]">
-        {isDryRun ? t("review.guidance.dryRun", { text }) : text}
-      </TooltipContent>
-    </Tooltip>
+        {t("review.guidance.open")}
+      </Button>
+    </PressTooltip>
   );
 }
 
@@ -89,7 +67,8 @@ function DecisionGuidance({ isDryRun }: { isDryRun: boolean }) {
  * has not submitted anything, the unit has no way yet and nothing to decide.
  */
 export function UnitContext(props: UnitContextProps) {
-  const { runType, roundNo, state, isReviewable, sheetSide } = props;
+  const { runType, roundNo, state, route = null, isReviewable, sheetSide } = props;
+  const { isWithLeader = false } = props;
   const { t } = useTranslation(["annotationWorkspace", "common"]);
   const isDryRun = runType === "dry_run";
   const shown = state ?? "none";
@@ -106,11 +85,16 @@ export function UnitContext(props: UnitContextProps) {
       <span
         data-testid="ws-unit-state-pill"
         data-state={shown}
-        className={cn(BADGE, STATES[shown])}
+        // The longest words are wider than a small phone in English: there they take a second line.
+        className={cn(BADGE, "whitespace-normal", STATES[shown])}
       >
-        {t(`review.pill.${shown}`)}
+        {t(
+          shown === "disputed" && isWithLeader
+            ? "review.pill.awaitingLeader"
+            : `review.pill.${shown}`,
+        )}
       </span>
-      {state === null ? null : <ReviewFlowSheet state={state} route={null} side={sheetSide} />}
+      {state === null ? null : <ReviewFlowSheet state={state} route={route} side={sheetSide} />}
       {isReviewable ? <DecisionGuidance isDryRun={isDryRun} /> : null}
     </div>
   );

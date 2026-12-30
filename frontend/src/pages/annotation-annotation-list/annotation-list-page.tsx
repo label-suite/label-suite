@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AnnotationListView, useAnnotationList } from "@/features/annotation";
+import { AnnotationListView, useAnnotationList, workspaceNotify } from "@/features/annotation";
 import {
   reportCurrentTaskRoles,
+  showToast,
   useActiveTabBlocked,
   useActiveTabFresh,
 } from "@/features/app-shell";
@@ -12,6 +13,9 @@ import { useAnnotationListTabMarks } from "./use-annotation-list-tab-marks";
 
 const FRAME =
   "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-(--space-lg) px-(--space-md) pt-(--space-md) pb-(--space-xl) md:p-(--space-lg)";
+
+/** This page's notices stand where the workspace's do. */
+const notify = workspaceNotify(showToast);
 
 /**
  * /annotation/annotation-list (spec 04-01; annotation-list-shell ui-design
@@ -43,7 +47,7 @@ export function AnnotationListPage() {
 
   return (
     <div className={FRAME} data-testid="annotation-list-shell">
-      <AnnotationListView model={model} />
+      <AnnotationListView model={model} notify={notify} />
     </div>
   );
 }

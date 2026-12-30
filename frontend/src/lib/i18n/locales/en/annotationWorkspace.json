@@ -207,7 +207,8 @@
       "pending": "Pending review",
       "disputed": "Disputed · not finalized, awaiting arbitration",
       "finalized": "Finalized · locked",
-      "none": "No submission yet"
+      "none": "No submission yet",
+      "awaitingLeader": "Disputed · not finalized, awaiting the project leader"
     },
     "round": "Dry Run R{{round}}",
     "flow": {
@@ -216,10 +217,11 @@
       "close": "Close flow and current status",
       "description": "Shows this review unit’s current stage and possible routes.",
       "pending": "This unit is pending review; its next route has not been determined.",
-      "approved": "This unit was finalized directly through “Review approved”.",
+      "direct": "This unit was finalized directly through “Review approved”.",
       "disputed": "This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.",
       "arbitration": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.",
-      "exception": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition."
+      "exception": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.",
+      "revised": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything."
     },
     "track": {
       "label": "Review unit status",
@@ -253,20 +255,31 @@
     },
     "reason": {
       "label": "Reason (optional)",
-      "placeholder": "Explain the reason",
-      "visible": "After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers."
+      "placeholder": "Explain the reason"
     },
     "notice": {
       "reset": "The direct correction changed, so the matching review decision was reset — please re-confirm before submitting",
       "lost": "The direct correction was lost on reload, so the matching review decision was reset — please re-confirm before submitting",
       "outdated": "The annotator has changed this answer. Decisions to redo: {{n}}",
       "notSaved": "Your last decision wasn't saved and will be lost if you reload.",
-      "newer": "This unit has newer decisions from another tab, so nothing was saved this time. Please reload."
+      "newer": "This unit has newer decisions from another tab, so nothing was saved this time. Please reload.",
+      "submitted": "Review submitted",
+      "answerChanged": "The annotator has just changed this answer, so your review was not submitted. Reload and read the new answer before you decide.",
+      "elsewhere": "This unit was already submitted in another tab, so nothing was saved this time.",
+      "of": "{{place}}: {{message}}"
     },
-    "action": {
-      "region": "State of the review decisions",
-      "draft": "Your decisions are saved as a draft. You can't submit the review yet.",
-      "closed": "You can't submit the review yet."
+    "submit": {
+      "region": "Submit review",
+      "button": "Submit review",
+      "undecided": "No decision selected yet",
+      "disputed": "Submitting sends this item to the dispute pool for arbitration",
+      "finalized": "Submitting finalizes this item as the final answer",
+      "finalizedDryRun": "Submitting finalizes this item as the final answer (a dry run produces no final answer — it only counts toward agreement statistics)",
+      "blocked": {
+        "undecided": "Please decide on the following output types before submitting: {{list}}",
+        "empty": "The following output types have no answer. Fill in the answer: {{list}}",
+        "unchanged": "The following output types are marked Modify but the answer has not changed. Change the answer or choose another decision: {{list}}"
+      }
     },
     "unsaved": {
       "title": "Discard unsaved review changes?",
@@ -275,7 +288,8 @@
     "blocked": {
       "title": "Cannot submit review",
       "off_roster": "You are no longer on this task's reviewer roster. You can still view the units and history you reviewed, but you can no longer submit review decisions.",
-      "not_assigned": "This review unit is not assigned to you. You can view its content, but you cannot submit a review decision."
+      "not_assigned": "This review unit is not assigned to you. You can view its content, but you cannot submit a review decision.",
+      "annotated": "You annotated this unit, so you cannot arbitrate it."
     },
     "empty": {
       "title": "Nothing to review yet",
@@ -285,6 +299,118 @@
       "annotator": "For annotators",
       "reviewer": "For reviewers"
     },
-    "shortcuts": "Review"
+    "shortcuts": "Review",
+    "final": {
+      "title": "Review finalized",
+      "note": "This review unit is finalized; results are read-only.",
+      "remaining": "You have {{n}} actionable review units left on this task.",
+      "back": "Back to review list"
+    },
+    "result": {
+      "named": "{{name}}: ",
+      "original": "Annotator original:",
+      "final": "Final result:",
+      "conflicts": "Conflict history:",
+      "basis": "Finalization basis:",
+      "basisSeparator": "; ",
+      "oneExcluded": "One item of {{name}}: excluded from the dataset"
+    },
+    "chain": {
+      "annotator": "Annotated A",
+      "reviewer": "Reviewed B ({{decision}})",
+      "then": "then ",
+      "colon": ": ",
+      "arbiter": "Arbitrated {{choice}}",
+      "exception": "Exception settled ({{action}})",
+      "left": "{{relation}}: left out because an entity it uses is not in the final answer",
+      "action": {
+        "annotator": "Adopt annotator answer",
+        "reviewer": "Adopt reviewer answer",
+        "custom": "Custom answer",
+        "excluded": "Exclude from dataset"
+      },
+      "arbiterRole": "Arbiter"
+    },
+    "own": {
+      "title": "You already submitted a decision on this unit",
+      "note": "Your review has items that were modified, could not be adjudicated, or changed, so this unit is now disputed. The decisions and corrections below are what you submitted, shown read-only.",
+      "decision": "Your decision:",
+      "opened": " (Corrected value: ",
+      "closed": ")",
+      "value": "Corrected value: ",
+      "reason": "Reason (optional):",
+      "change": "Edit my decision",
+      "cancel": "Cancel, keep original decision",
+      "frozen": "This unit already has an arbitration vote, so you can no longer change your review."
+    },
+    "arbitration": {
+      "title": "Dispute arbitration",
+      "note": "This review unit is in the dispute pool. Decide each item as A (annotator), B (reviewer), or neither; arbitration does not re-annotate, it only settles a final value per disputed item.",
+      "agreed": "Annotation (read-only)",
+      "submit": "Submit arbitration",
+      "submitted": "Arbitration submitted",
+      "incomplete": "Please decide every dispute item first",
+      "alreadyRuled": "Someone has already ruled on this unit, so your ruling was not submitted.",
+      "reviewChanged": "The reviewer has just changed this review, so your ruling was not submitted. Reload and read it before you decide.",
+      "ruled": "This unit has been ruled on. Items awaiting the project leader: {{n}}."
+    }
+  },
+  "exception": {
+    "documentName": "Exception Disposition",
+    "previous": "Previous exception",
+    "next": "Next exception",
+    "place": "Exception item {{sample}} · {{annotator}}",
+    "progress": "{{n}} exceptions awaiting disposition",
+    "progressOne": "{{n}} exception awaiting disposition",
+    "list": {
+      "title": "Final exception pool",
+      "count": "{{n}} items",
+      "countOne": "{{n}} item",
+      "group": "{{n}} exceptions",
+      "groupOne": "{{n}} exception",
+      "groupName": "Sample {{sample}}, {{count}}",
+      "waiting": "Awaiting disposition"
+    },
+    "ownFirst": "Submit your own annotation before handling this item",
+    "title": "Exception pool disposition",
+    "note": "Dispute items arbitration marked neither side adoptable, decided one at a time by a project leader.",
+    "left": "{{n}} exceptions left in this review unit, including this one.",
+    "people": "Annotator: {{annotator}} · Reviewer: {{reviewer}}",
+    "ruler": "Arbiter: {{arbiter}} · Rejected because: {{reason}}",
+    "action": {
+      "annotator": "Adopt annotator answer",
+      "reviewer": "Adopt reviewer answer",
+      "custom": "Custom answer",
+      "exclude": "Exclude from dataset"
+    },
+    "reason": "Reason for this disposition (optional)",
+    "unchosen": "No final disposition selected yet",
+    "chosen": "Selected: {{action}}",
+    "chosenValue": "Selected: {{action}} · Final value: ",
+    "allLeave": "The final answer for {{relation}} will be empty.",
+    "custom": {
+      "replaces": "This answer replaces the whole {{output}} answer.",
+      "replacesOthers": "This answer replaces the whole {{output}} answer and also settles {{n}} other items of this review unit: ",
+      "replacesOther": "This answer replaces the whole {{output}} answer and also settles {{n}} other item of this review unit: ",
+      "settled": "{{n}} items already settled will also be replaced: ",
+      "settledOne": "{{n}} item already settled will also be replaced: ",
+      "refused": "An item of this {{output}} answer is already excluded from the dataset, so a custom answer cannot replace the whole answer.",
+      "noEntities": "There are no settled entities to connect yet. Handle the {{entity}} items first, or tick “Unable to determine (Bypass)”.",
+      "leaves": "left out because an entity it uses is not in the final answer"
+    },
+    "confirm": "Confirm disposition",
+    "reload": "Reload",
+    "changed": "Something changed. Reload before you confirm.",
+    "notice": {
+      "done": "Disposition recorded",
+      "changed": "Something in this review unit changed after you opened it, so nothing was saved. Reload and decide again.",
+      "entitiesChanged": "The entities used here changed after you opened this, so nothing was saved. The list is up to date now; check it and confirm again.",
+      "handled": "This exception was already handled. Here is another one.",
+      "empty": "Final exception pool is empty"
+    },
+    "unsaved": {
+      "description": "Exceptions with unsaved changes: {{n}} ({{list}}). These changes will be lost if you close this tab."
+    },
+    "heading": "Exception disposition: {{task}}, {{place}}"
   }
 }

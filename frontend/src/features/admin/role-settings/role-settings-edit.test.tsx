@@ -111,7 +111,7 @@ describe("edit mode", () => {
       "發布、退回 draft、結案、重試 IAA、停用資料隔離",
       "刪除 draft 任務",
       "最終例外池四種處置",
-      "arbiter_ids 為空時由專案負責人裁定爭議",
+      "沒有仲裁者可以裁定時，由專案負責人裁定爭議",
     ]) {
       const box = checkbox("專案負責人", description);
       expect(box).toBeEnabled();

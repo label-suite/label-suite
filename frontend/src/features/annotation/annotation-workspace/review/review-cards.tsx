@@ -10,7 +10,7 @@ import { ReviewCard } from "./review-card";
 import { decided, explained } from "./review-decisions";
 import type { KeptReview } from "./review-snapshot";
 import { changeDecisions } from "./unsaved-reviews";
-import { useCorrection, useReview } from "./use-review";
+import { useCorrection, useIsSending, useReview } from "./use-review";
 
 /** Props of {@link ReviewCards}. */
 export interface ReviewCardsProps {
@@ -46,6 +46,7 @@ function useEntities({ unit, item }: KeptReview): readonly AnswerSpan[] {
 function Cards({ review, ...props }: ReviewCardsProps & { review: KeptReview }) {
   const { reviewKey: key, outputTypes, isDryRun, notify, onReasonDone } = props;
   const answer = useCorrection(key, review, notify);
+  const isSending = useIsSending(key);
   const entities = useEntities(review);
   const [said, setSaid] = useState("");
   const announce = useCallback((sentence: string) => {
@@ -72,6 +73,7 @@ function Cards({ review, ...props }: ReviewCardsProps & { review: KeptReview }) 
           entities={entities}
           decisions={review.decisions}
           isDryRun={isDryRun}
+          readOnly={isSending}
           questionShown={isQuestionShown(outputTypes)}
           announced={block === first}
           announce={announce}

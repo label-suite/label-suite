@@ -22,7 +22,7 @@ import {
   openReviewList,
   reviewRows,
 } from "../shared/annotation-review-list.ts";
-import { LANGUAGES, reviewTask, reviewUnit, unitAt } from "../shared/annotation-review.ts";
+import { LANGUAGES, reviewTask, sendReview, unitAt } from "../shared/annotation-review.ts";
 import { answersTo } from "../shared/annotation-submission.ts";
 import { gate, type Gate } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
@@ -109,6 +109,12 @@ async function expectTable(page: Page, width: number): Promise<void> {
     )
     .toBeLessThanOrEqual(0);
   const table = page.getByRole("table");
+  // The page may stay while the table still has the width of the former frame.
+  await expect
+    .poll(() =>
+      table.evaluate((element) => element.closest("table")!.getBoundingClientRect().width),
+    )
+    .toBeCloseTo(TABLE_WIDTH, 0);
   const sizes = await table.evaluate((element) => {
     const frame = element.closest("table")!.parentElement!;
     const heads = [...element.querySelectorAll("th")];
@@ -219,8 +225,8 @@ test("九欄在桌面放得下: names, states, two dimensions, a deferred item a
   const { page, task, team, units } = person;
   expect(units).toHaveLength(12);
   markDeleted(team.annotators[2]!.email);
-  reviewUnit(task.id, unitAt(units, 1).unitId, team.reviewer, "disputed");
-  reviewUnit(task.id, unitAt(units, 2).unitId, team.reviewer, "finalized");
+  await sendReview(page, task.id, unitAt(units, 1).unitId, "disputed");
+  await sendReview(page, task.id, unitAt(units, 2).unitId, "finalized");
   await changeList(person.page, (items) => {
     items[0]!.lastAction = "adjudicated";
     items[1]!.lastAction = "modified";

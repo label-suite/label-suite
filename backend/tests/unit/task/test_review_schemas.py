@@ -11,8 +11,19 @@ import pytest
 from pydantic import BaseModel, TypeAdapter
 
 from app.modules.task.schemas.annotation_answers import AnswerMark
+from app.modules.task.schemas.review_submission import (
+    ReviewActionableData,
+    ReviewedOutputRequest,
+    ReviewNextUnitData,
+    ReviewSubmissionData,
+    ReviewSubmissionRequest,
+)
 from app.modules.task.schemas.review_workspace import (
+    OwnReviewData,
+    OwnReviewOutputData,
     ReviewAnnotatorData,
+    ReviewConflictData,
+    ReviewConflictStepData,
     ReviewCurrentUnitData,
     ReviewDecisionData,
     ReviewDecisionRequest,
@@ -21,7 +32,9 @@ from app.modules.task.schemas.review_workspace import (
     ReviewDraftSavedData,
     ReviewedAnswerData,
     ReviewedOutputData,
+    ReviewFinalCardData,
     ReviewGuidelineGroupData,
+    ReviewRemainingData,
     ReviewWorkspaceData,
     ReviewWorkspaceSampleData,
     ReviewWorkspaceUnitContentData,
@@ -75,7 +88,57 @@ FIELDS: dict[type[BaseModel], dict[str, bool]] = {
         "answer": False,
         "entities": False,
         "draft": True,
+        "reviewRevision": True,
+        "review": True,
+        "route": True,
+        "finalCard": True,
+        "arbitration": True,
+        "ruling": True,
     },
+    OwnReviewData: {"outputs": False},
+    OwnReviewOutputData: {
+        "outputType": False,
+        "decision": False,
+        "reason": False,
+        "value": True,
+        "bypassed": False,
+        "bypassReason": False,
+    },
+    ReviewFinalCardData: {
+        "conflicts": False,
+        "remaining": False,
+        "results": False,
+        "basis": False,
+        "leftOut": False,
+        "undecidableWith": False,
+    },
+    ReviewConflictData: {"outputType": False, "item": True, "steps": False},
+    ReviewConflictStepData: {
+        "role": False,
+        "name": True,
+        "deletedCode": True,
+        "at": False,
+        "decision": True,
+    },
+    ReviewRemainingData: {"count": False, "hasBlocked": False},
+    ReviewSubmissionRequest: {
+        "answerRevision": False,
+        "reviewRevision": False,
+        "startedAt": False,
+        "leadTimeMs": True,
+        "outputs": False,
+    },
+    ReviewedOutputRequest: {
+        "outputType": False,
+        "decision": True,
+        "reason": False,
+        "value": True,
+        "bypassed": False,
+        "bypassReason": False,
+    },
+    ReviewSubmissionData: {"state": False, "actionable": False},
+    ReviewActionableData: {"count": False, "hasBlocked": False, "next": True},
+    ReviewNextUnitData: {"unitId": False, "datasetItemId": False, "annotatorId": False},
     ReviewedAnswerData: {"revision": False, "outputs": False},
     ReviewedOutputData: {
         "outputType": False,
@@ -112,15 +175,17 @@ def test_a_schema_has_exactly_these_fields(model: type[BaseModel]) -> None:
     assert all(field.is_required() for field in model.model_fields.values())
 
 
-def test_there_are_six_branches_and_the_empty_unit_is_in_the_frame() -> None:
+def test_the_empty_unit_is_in_the_frame_and_no_branch_of_a_unit() -> None:
     branch = ReviewWorkspaceUnitContentData.model_fields["branch"].annotation
 
     assert set(typing.get_args(branch)) == {
         "reviewable",
         "arbitration",
+        "ruled",
         "own_dispute",
         "finalized",
         "off_roster",
+        "annotated",
         "not_assigned",
     }
 

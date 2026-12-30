@@ -22,6 +22,7 @@ function show(start: Partial<OutputDecision> = {}, isDryRun = true) {
     return (
       <DecisionRow
         name="單一標籤"
+        outputKey="a"
         isNamed={false}
         isDryRun={isDryRun}
         made={made}

@@ -1,10 +1,11 @@
 """The tasks somebody can annotate or review, and one of them in detail (spec 04-01).
 
 A row or a card belongs to one role of the caller and never mixes two. An annotator gets their
-own numbers from ``AnnotatorWorkReader``; for a reviewer they are ``None`` until #1479 counts
-review units, never 0. Each answer is one ``read_snapshot``, in which the task and the role are
-looked up again, so a member who was disabled or a task that was archived after the grant is
-"not found" and never a half answer. Nothing here knows how many items a stage has, who else
+own numbers from ``AnnotatorWorkReader``; for a reviewer they are ``None``, never 0, because the
+numbers of a whole task are read on their own, where nothing an annotator asks can reach them.
+Each answer is one ``read_snapshot``, in which the task and the role are looked up again, so a
+member who was disabled or a task that was archived after the grant is "not found" and never a
+half answer. Nothing here knows how many items a stage has, who else
 works on it or that a test set exists (Hard Rule 6).
 """
 
@@ -47,6 +48,8 @@ __all__ = [
     "frozen_settings",
     "get_annotation_task_service",
     "output_types_of",
+    "shown_round",
+    "stage_now",
 ]
 
 STATE_OF: Mapping[AnnotationItemStatus, SlotState] = {
@@ -95,6 +98,16 @@ def frozen_settings(row: AnnotationTaskRow) -> StoredSettings:
     )
 
 
+def shown_round(row: AnnotationTaskRow, run_type: RunType) -> tuple[int | None, int | None]:
+    """Return the cycle and the round a stage is shown with; the official run has neither.
+
+    A task that went back to draft shows its next cycle, and one without a round the first.
+    """
+    if run_type == "official_run":
+        return None, None
+    return row.cycle_no if row.is_current else row.cycle_no + 1, row.round_no or 1
+
+
 def _stats(stats: WorkStats | None) -> AnnotationWorkStatsData | None:
     if stats is None:
         return None
@@ -114,7 +127,7 @@ def _share(row: AnnotationTaskRow, run_type: RunType) -> ShareKey | None:
     return ShareKey(row.membership_id, run_id)
 
 
-def _stage_now(row: AnnotationTaskRow) -> RunType:
+def stage_now(row: AnnotationTaskRow) -> RunType:
     """Return the stage the task is in; a task that is a draft again goes on with a dry run."""
     return stage_of(as_task_status(row.status)) or "dry_run"
 
@@ -176,7 +189,7 @@ class AnnotationTaskService:
         now = self._clock()
         async with read_snapshot(self._db):
             page = await self._tasks.page(principal.user_id, roles, limit, offset)
-            shares = [_share(row, _stage_now(row)) for row in page.rows]
+            shares = [_share(row, stage_now(row)) for row in page.rows]
             work = await self._work.read([each for each in shares if each is not None], now=now)
         return PaginatedResponse[AnnotationTaskOptionData](
             items=[
@@ -184,7 +197,7 @@ class AnnotationTaskService:
                     task_id=row.task_id,
                     task_name=row.name,
                     acting_role=cast(ActingRole, row.role),
-                    run_type=_stage_now(row),
+                    run_type=stage_now(row),
                     output_types=output_types_of(row, self._catalog, locale),
                     work_stats=None if share is None else _stats(work[share].stats),
                 )
@@ -212,15 +225,15 @@ class AnnotationTaskService:
         async with read_snapshot(self._db):
             row = await find_granted_task(self._tasks, grant)
             count, stats, resume = await self._own(row, run_type, now)
-        dry = run_type == "dry_run"
+        cycle_no, round_no = shown_round(row, run_type)
         return AnnotationTaskData(
             task_id=row.task_id,
             task_name=row.name,
             acting_role=cast(ActingRole, row.role),
             run_type=run_type,
             output_types=output_types_of(row, self._catalog, locale),
-            cycle_no=(row.cycle_no if row.is_current else row.cycle_no + 1) if dry else None,
-            round_no=(row.round_no or 1) if dry else None,
+            cycle_no=cycle_no,
+            round_no=round_no,
             item_count=count,
             work_stats=_stats(stats),
             resume_dataset_item_id=resume,

@@ -4,8 +4,8 @@ The member list's open annotations and review load, the review assignment counts
 numbers in the disable and remove confirmations all read ``TASK_WORKLOAD``, so they come
 from one derivation. The shipped source is ``RecordedWorkload`` (submission-tables design
 D7): open annotations are read from the annotation work tables, the review numbers and the
-reviews nobody has from the review units, one statement each. Disputes and exceptions stay
-zero until arbitration (#1350, #1259) fills them in here without changing member management.
+reviews nobody has from the review units, the items in dispute from the last reviews and the
+items left to the project leader from the votes, one statement each.
 """
 
 import uuid
@@ -20,6 +20,8 @@ from app.modules.task.repository import (
     ReviewLoad,
     ReviewUnitRepository,
 )
+from app.modules.task.repository.review_revisions import ReviewRevisionRepository
+from app.modules.task.repository.rulings import RulingCounts
 
 __all__ = ["TASK_WORKLOAD", "OpenWork", "RecordedWorkload", "ReviewPools", "TaskWorkloadReader"]
 
@@ -45,8 +47,8 @@ class ReviewPools:
 
     Attributes:
         unassigned_reviews: Reviews waiting for a reviewer.
-        disputes_pending: Disputes waiting for an arbiter.
-        exceptions_pending: Exceptions waiting to be handled.
+        disputes_pending: Items in dispute in units nobody has ruled on.
+        exceptions_pending: Items that were left to the project leader and not settled yet.
     """
 
     unassigned_reviews: int
@@ -101,13 +103,18 @@ class RecordedWorkload:
         }
 
     async def review_pools(self, db: AsyncSession, task_id: uuid.UUID) -> ReviewPools:
-        """Return the reviews nobody has; nothing waits for an arbiter or the pool yet.
+        """Return the reviews nobody has and the items that wait for an arbiter or the leader.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        unassigned = await ReviewUnitRepository(db).unassigned_count(task_id)
-        return ReviewPools(unassigned_reviews=unassigned, disputes_pending=0, exceptions_pending=0)
+        units = ReviewUnitRepository(db)
+        runs = await units.current_runs(task_id)
+        return ReviewPools(
+            unassigned_reviews=await units.unassigned_count(task_id),
+            disputes_pending=await ReviewRevisionRepository(db).items_to_rule_on(runs),
+            exceptions_pending=await RulingCounts(db).open_exceptions(runs),
+        )
 
 
 TASK_WORKLOAD: TaskWorkloadReader = RecordedWorkload()

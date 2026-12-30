@@ -153,15 +153,24 @@ test("兩頁的單位集合一致；從工作區回來仍在同一個篩選與�
   await expect(page.getByRole("combobox", { name: "依審核狀態篩選" })).toHaveValue("pending");
 });
 
-/** Every answer of the platform that `page` received, as text, from now on. */
-function received(page: Page): () => Promise<string[]> {
-  const texts: string[] = [];
+/** One answer of the platform. */
+interface Received {
+  /** The path it was asked at. */
+  path: string;
+  /** Its body. */
+  text: string;
+}
+
+/** Every answer of the platform that `page` received, from now on. */
+function received(page: Page): () => Promise<Received[]> {
+  const texts: Received[] = [];
   const reading: Promise<void>[] = [];
   page.on("response", (response) => {
-    if (!new URL(response.url()).pathname.startsWith("/api/")) return;
+    const path = new URL(response.url()).pathname;
+    if (!path.startsWith("/api/")) return;
     reading.push(
       response.text().then(
-        (text) => void texts.push(text),
+        (text) => void texts.push({ path, text }),
         () => undefined,
       ),
     );
@@ -232,10 +241,12 @@ test("[04-01-S217] 自己沒送出就先不能審那一筆: the rows are there w
   const seen = await texts();
   // The answers themselves are marked, but the statistics hold none of the marks: the row says that
   // there is nothing of either.
-  const lists = seen.filter((text) => text.includes('"unitCount"')).map(unitsOf);
+  const lists = seen
+    .filter(({ path }) => path.endsWith("/review-units"))
+    .map(({ text }) => unitsOf(text));
   expect(lists.length).toBeGreaterThan(0);
   for (const units of lists) expect(units.map(({ review }) => review)).toEqual([null]);
-  expect(seen.filter((text) => text.includes("CANARY"))).toEqual([]);
+  expect(seen.filter(({ text }) => text.includes("CANARY"))).toEqual([]);
 
   await submitAnswer(page, context, own!.datasetItemId, answer);
   await openReviewList(page, task.id);

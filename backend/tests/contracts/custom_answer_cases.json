@@ -1,0 +1,1841 @@
+{
+  "about": [
+    "One list of answers a project leader writes himself in the exception pool, checked by the platform and by the browser (final-exceptions E11).",
+    "backend/tests/unit/task/test_custom_answer.py runs every case; the browser's custom-check reads the same file.",
+    "task and item: names in answer_check_cases.json. outputType: the one output type he answers; no other one is looked at. value and bypassed: what he sent, as customAnswer.",
+    "given: of relations, the entities that were ever given to him to choose from, with their type when it is known; null for everything else.",
+    "errors: everything that is wrong, each once; their order means nothing. field counts from 0. place_required and not_connectable are told of what an annotator may send and an empty control cannot make.",
+    "What an annotator may not send either is in answer_check_cases.json; here is at least one of each shape that is taken and one that is not.",
+    "start and end count Unicode code points, and end is not included. All content is made up. A text that begins with CANARY- must not come back in any error."
+  ],
+  "cases": [
+    {
+      "name": "one label",
+      "task": "one label",
+      "item": "a text",
+      "outputType": "single_label",
+      "given": null,
+      "value": {
+        "paths": [["neutral"]]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "one label that is not there",
+      "task": "one label",
+      "item": "a text",
+      "outputType": "single_label",
+      "given": null,
+      "value": {
+        "paths": [["CANARY-other"]]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.paths.0",
+          "code": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "nothing chosen",
+      "task": "one label",
+      "item": "a text",
+      "outputType": "single_label",
+      "given": null,
+      "value": null,
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "name": "an empty list of labels",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputType": "multi_label",
+      "given": null,
+      "value": {
+        "paths": []
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "name": "unable to determine, without a reason",
+      "task": "one label",
+      "item": "a text",
+      "outputType": "single_label",
+      "given": null,
+      "value": null,
+      "bypassed": true,
+      "errors": []
+    },
+    {
+      "name": "unable to determine where that is not allowed",
+      "task": "one label, bypass not allowed",
+      "item": "a text",
+      "outputType": "single_label",
+      "given": null,
+      "value": null,
+      "bypassed": true,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "bypass_not_allowed"
+        }
+      ]
+    },
+    {
+      "name": "two labels of a tree, one a branch",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputType": "multi_label",
+      "given": null,
+      "value": {
+        "paths": [["emotion"], ["neutral"]]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "one label more than allowed",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputType": "multi_label",
+      "given": null,
+      "value": {
+        "paths": [["emotion"], ["neutral"], ["emotion", "joy"]]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "too_many"
+        }
+      ]
+    },
+    {
+      "name": "a label twice",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputType": "multi_label",
+      "given": null,
+      "value": {
+        "paths": [["neutral"], ["neutral"]]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.paths.1",
+          "code": "duplicate"
+        }
+      ]
+    },
+    {
+      "name": "a label of a tree without its branch",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputType": "multi_label",
+      "given": null,
+      "value": {
+        "paths": [["joy"]]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.paths.0",
+          "code": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "both scores, one between two steps",
+      "task": "scores, one called split",
+      "item": "a text",
+      "outputType": "multi_dimension",
+      "given": null,
+      "value": {
+        "scores": [
+          {
+            "dimension": "split",
+            "value": 3.4
+          },
+          {
+            "dimension": "arousal",
+            "value": 0.3
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "one dimension missing",
+      "task": "scores, one called split",
+      "item": "a text",
+      "outputType": "multi_dimension",
+      "given": null,
+      "value": {
+        "scores": [
+          {
+            "dimension": "split",
+            "value": 3
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "name": "a score out of its range",
+      "task": "one score",
+      "item": "a text",
+      "outputType": "single_dimension",
+      "given": null,
+      "value": {
+        "scores": [
+          {
+            "dimension": "score",
+            "value": 5.5
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.scores.0",
+          "code": "out_of_range"
+        }
+      ]
+    },
+    {
+      "name": "one score",
+      "task": "one score",
+      "item": "a text",
+      "outputType": "single_dimension",
+      "given": null,
+      "value": {
+        "scores": [
+          {
+            "dimension": "score",
+            "value": 5
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "two tags",
+      "task": "tagging",
+      "item": "a text",
+      "outputType": "sequence_tagging",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "PER",
+            "text": "Ann",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "label": "LOC",
+            "text": "Rome",
+            "start": 20,
+            "end": 24
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "a tag without a place",
+      "task": "tagging",
+      "item": "a text",
+      "outputType": "sequence_tagging",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "PER",
+            "text": "Ann",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "label": "LOC",
+            "text": "Rome"
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.1",
+          "code": "invalid_shape"
+        }
+      ]
+    },
+    {
+      "name": "a tag past the end",
+      "task": "tagging",
+      "item": "a text",
+      "outputType": "sequence_tagging",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "LOC",
+            "text": "CANARY-away",
+            "start": 20,
+            "end": 31
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.0",
+          "code": "out_of_text"
+        }
+      ]
+    },
+    {
+      "name": "a tag with other words than its place",
+      "task": "tagging",
+      "item": "a text",
+      "outputType": "sequence_tagging",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "LOC",
+            "text": "Roma",
+            "start": 20,
+            "end": 24
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.0",
+          "code": "text_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "a tag that is not there",
+      "task": "tagging",
+      "item": "a text",
+      "outputType": "sequence_tagging",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "CANARY-tag",
+            "text": "Rome",
+            "start": 20,
+            "end": 24
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.0",
+          "code": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "an empty list of tags",
+      "task": "tagging",
+      "item": "a text",
+      "outputType": "sequence_tagging",
+      "given": null,
+      "value": {
+        "spans": []
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "name": "tags that share characters",
+      "task": "tagging",
+      "item": "a text",
+      "outputType": "sequence_tagging",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "PER",
+            "text": "Ann met",
+            "start": 0,
+            "end": 7
+          },
+          {
+            "label": "LOC",
+            "text": "met",
+            "start": 4,
+            "end": 7
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.1",
+          "code": "overlap"
+        }
+      ]
+    },
+    {
+      "name": "an entity",
+      "task": "entities",
+      "item": "a text",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "place",
+            "text": "Rome",
+            "start": 20,
+            "end": 24
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "an entity without a place",
+      "task": "entities",
+      "item": "a text",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "place",
+            "text": "Rome"
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.0",
+          "code": "place_required"
+        }
+      ]
+    },
+    {
+      "name": "entities that may overlap",
+      "task": "entities that may overlap",
+      "item": "a text",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann met",
+            "start": 0,
+            "end": 7
+          },
+          {
+            "label": "place",
+            "text": "met",
+            "start": 4,
+            "end": 7
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "entities that may not",
+      "task": "entities",
+      "item": "a text",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann met",
+            "start": 0,
+            "end": 7
+          },
+          {
+            "label": "place",
+            "text": "met",
+            "start": 4,
+            "end": 7
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.1",
+          "code": "overlap"
+        }
+      ]
+    },
+    {
+      "name": "entities in both texts of a pair",
+      "task": "entities",
+      "item": "a pair",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann",
+            "start": 0,
+            "end": 3,
+            "segment": 0
+          },
+          {
+            "label": "place",
+            "text": "Rome",
+            "start": 12,
+            "end": 16,
+            "segment": 1
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "an entity of a pair that does not say in which text",
+      "task": "entities",
+      "item": "a pair",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann",
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.0",
+          "code": "segment_missing"
+        }
+      ]
+    },
+    {
+      "name": "an entity of a conversation that does not say in which turn",
+      "task": "entities",
+      "item": "a dialogue",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann",
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.0",
+          "code": "segment_missing"
+        }
+      ]
+    },
+    {
+      "name": "an entity of a conversation",
+      "task": "entities",
+      "item": "a dialogue",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann",
+            "start": 0,
+            "end": 3,
+            "utterance": 1
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "an entity that only names its turn",
+      "task": "entities",
+      "item": "a dialogue",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann",
+            "utterance": 1
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.0",
+          "code": "place_required"
+        }
+      ]
+    },
+    {
+      "name": "nothing can be marked",
+      "task": "entities",
+      "item": "a list of objects nobody can read",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann",
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "not_markable"
+        }
+      ]
+    },
+    {
+      "name": "nothing can be marked, and he cannot determine it",
+      "task": "entities",
+      "item": "a list of objects nobody can read",
+      "outputType": "entity_recognition",
+      "given": null,
+      "value": null,
+      "bypassed": true,
+      "errors": []
+    },
+    {
+      "name": "a made-up output type",
+      "task": "made-up marks",
+      "item": "a text",
+      "outputType": "made_up_marks",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann",
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "a made-up output type without a place",
+      "task": "made-up marks",
+      "item": "a text",
+      "outputType": "made_up_marks",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "person",
+            "text": "Ann"
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.spans.0",
+          "code": "invalid_shape"
+        }
+      ]
+    },
+    {
+      "name": "a text",
+      "task": "text, ten characters",
+      "item": "a text",
+      "outputType": "free_text",
+      "given": null,
+      "value": {
+        "text": "In Rome"
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "a text that is too long",
+      "task": "text, ten characters",
+      "item": "a text",
+      "outputType": "free_text",
+      "given": null,
+      "value": {
+        "text": "CANARY-long"
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "too_long"
+        }
+      ]
+    },
+    {
+      "name": "a blank text",
+      "task": "text, ten characters",
+      "item": "a text",
+      "outputType": "free_text",
+      "given": null,
+      "value": {
+        "text": "  "
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "name": "a relation of two entities he was given",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "label": "person",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "label": "person",
+              "start": 11,
+              "end": 14
+            },
+            "type": "met"
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "an end that does not say its type",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "start": 11,
+              "end": 14
+            },
+            "type": "met"
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "a relation without a type",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "start": 11,
+              "end": 14
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "a type of relation that is not there",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "label": "person",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "label": "person",
+              "start": 11,
+              "end": 14
+            },
+            "type": "CANARY-type"
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "an empty list of relations",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": []
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "name": "words that are no entity",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "label": "person",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "label": "person",
+              "start": 11,
+              "end": 14
+            },
+            "type": "met"
+          },
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Rome",
+              "start": 20,
+              "end": 24
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.1",
+          "code": "not_connectable"
+        }
+      ]
+    },
+    {
+      "name": "an end that says another type than the entity has",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "label": "place",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "start": 11,
+              "end": 14
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "not_connectable"
+        }
+      ]
+    },
+    {
+      "name": "an end without a place",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann"
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "start": 11,
+              "end": 14
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "place_required"
+        }
+      ]
+    },
+    {
+      "name": "the words between without a place",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met"
+            },
+            "object": {
+              "text": "Bob",
+              "start": 11,
+              "end": 14
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "place_required"
+        }
+      ]
+    },
+    {
+      "name": "an end with a place that is not there",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "CANARY-far",
+              "start": 90,
+              "end": 100
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "out_of_text"
+        }
+      ]
+    },
+    {
+      "name": "no entity was given to him",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "label": "person",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "label": "person",
+              "start": 11,
+              "end": 14
+            },
+            "type": "met"
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "not_connectable"
+        }
+      ]
+    },
+    {
+      "name": "no entity, and he cannot determine it",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [],
+      "value": null,
+      "bypassed": true,
+      "errors": []
+    },
+    {
+      "name": "an entity without a place was given: its words",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob"
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "start": 11,
+              "end": 14
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "an entity without a place was given: other words",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob"
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Rome",
+              "start": 20,
+              "end": 24
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "not_connectable"
+        }
+      ]
+    },
+    {
+      "name": "the same words in the other text of a pair",
+      "task": "entities and relations",
+      "item": "a pair",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3,
+          "segment": 0
+        },
+        {
+          "label": "person",
+          "text": "met",
+          "start": 4,
+          "end": 7,
+          "segment": 0
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3,
+              "segment": 0
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7,
+              "segment": 0
+            },
+            "object": {
+              "text": "met",
+              "start": 5,
+              "end": 8,
+              "segment": 1
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "not_connectable"
+        }
+      ]
+    },
+    {
+      "name": "a relation across a pair",
+      "task": "entities and relations",
+      "item": "a pair",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3,
+          "segment": 0
+        },
+        {
+          "label": "place",
+          "text": "Rome",
+          "start": 12,
+          "end": 16,
+          "segment": 1
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3,
+              "segment": 0
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7,
+              "segment": 0
+            },
+            "object": {
+              "text": "Rome",
+              "start": 12,
+              "end": 16,
+              "segment": 1
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "a part of a relation in a pair that names no text",
+      "task": "entities and relations",
+      "item": "a pair",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3,
+          "segment": 0
+        },
+        {
+          "label": "place",
+          "text": "Rome",
+          "start": 12,
+          "end": 16,
+          "segment": 1
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3,
+              "segment": 0
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Rome",
+              "start": 12,
+              "end": 16,
+              "segment": 1
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "segment_missing"
+        }
+      ]
+    },
+    {
+      "name": "an entity that names its turn: that turn",
+      "task": "entities and relations",
+      "item": "a dialogue",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "utterance": 1
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 8,
+          "end": 11,
+          "utterance": 1
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3,
+              "utterance": 1
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7,
+              "utterance": 1
+            },
+            "object": {
+              "text": "Bob",
+              "start": 8,
+              "end": 11,
+              "utterance": 1
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "an entity that names its turn: another turn",
+      "task": "entities and relations",
+      "item": "a dialogue",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "met",
+          "utterance": 1
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 8,
+          "end": 11,
+          "utterance": 1
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "met",
+              "start": 5,
+              "end": 8,
+              "utterance": 2
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7,
+              "utterance": 1
+            },
+            "object": {
+              "text": "Bob",
+              "start": 8,
+              "end": 11,
+              "utterance": 1
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "not_connectable"
+        }
+      ]
+    },
+    {
+      "name": "a part of a relation in a conversation that names no turn",
+      "task": "entities and relations",
+      "item": "a dialogue",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3,
+          "utterance": 1
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 8,
+          "end": 11,
+          "utterance": 1
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3,
+              "utterance": 1
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "start": 8,
+              "end": 11,
+              "utterance": 1
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "segment_missing"
+        }
+      ]
+    },
+    {
+      "name": "a task of relations alone: a place the dataset gave",
+      "task": "relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "start": 11,
+              "end": 14
+            },
+            "type": "met"
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": []
+    },
+    {
+      "name": "a task of relations alone: a place the dataset did not give",
+      "task": "relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Rome",
+              "start": 20,
+              "end": 24
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "not_connectable"
+        }
+      ]
+    },
+    {
+      "name": "a task of relations alone: a type nobody gave",
+      "task": "relations",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": {
+        "triples": [
+          {
+            "subject": {
+              "text": "Ann",
+              "label": "person",
+              "start": 0,
+              "end": 3
+            },
+            "relation": {
+              "text": "met",
+              "start": 4,
+              "end": 7
+            },
+            "object": {
+              "text": "Bob",
+              "start": 11,
+              "end": 14
+            }
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value.triples.0",
+          "code": "not_connectable"
+        }
+      ]
+    },
+    {
+      "name": "unable to determine a relation, also where old settings forbid it",
+      "task": "entities and relations, those not to be bypassed",
+      "item": "a text",
+      "outputType": "relation_identification",
+      "given": [
+        {
+          "label": "person",
+          "text": "Ann",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "label": "person",
+          "text": "Bob",
+          "start": 11,
+          "end": 14
+        }
+      ],
+      "value": null,
+      "bypassed": true,
+      "errors": []
+    },
+    {
+      "name": "another shape",
+      "task": "one label",
+      "item": "a text",
+      "outputType": "single_label",
+      "given": null,
+      "value": {
+        "spans": [
+          {
+            "label": "place",
+            "text": "Rome",
+            "start": 20,
+            "end": 24
+          }
+        ]
+      },
+      "bypassed": false,
+      "errors": [
+        {
+          "field": "customAnswer.value",
+          "code": "invalid_shape"
+        }
+      ]
+    }
+  ]
+}

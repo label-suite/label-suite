@@ -20,12 +20,16 @@
     "today": "{{count}} done today",
     "speed": "Avg speed {{value}} min/item",
     "speedUnknown": "Avg speed Unknown",
-    "trial": "Cycle {{cycle}} · trial round R{{round}} · This round: {{count}} items",
-    "trialOne": "Cycle {{cycle}} · trial round R{{round}} · This round: {{count}} item",
-    "official": "{{count}} items total",
-    "officialOne": "{{count}} item total",
-    "progressName": "Completion of {{task}}",
-    "trialPlace": "Cycle {{cycle}} · trial round R{{round}}"
+    "trial": "Cycle {{cycle}} · trial round R{{round}} · This round: {{n}} items",
+    "trialOne": "Cycle {{cycle}} · trial round R{{round}} · This round: {{n}} item",
+    "official": "{{n}} items total",
+    "officialOne": "{{n}} item total",
+    "progressName": "Completion of {{task}}"
+  },
+  "unsubmitted": {
+    "note": "{{n}} sample(s) not yet submitted, excluded from this review list: ",
+    "entry": "View {{id}}",
+    "more": "Show more"
   },
   "picker": {
     "label": "Tasks you can pick",

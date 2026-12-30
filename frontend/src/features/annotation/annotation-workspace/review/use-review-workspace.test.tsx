@@ -166,10 +166,10 @@ describe("打開", () => {
     backend.units = [];
     const running = run();
     await waitFor(() => {
-      expect(running.screen()).toEqual({ kind: "leave", isOwed: false });
+      expect(running.screen()).toEqual({ kind: "leave", notice: null });
     });
     const bare = run(`/x?task_id=${TASK_ID}&role=reviewer`);
-    expect(bare.screen()).toEqual({ kind: "leave", isOwed: false });
+    expect(bare.screen()).toEqual({ kind: "leave", notice: null });
   });
 
   it("a unit nobody submitted is said by the frame, and no unit is read", async () => {
@@ -406,7 +406,7 @@ describe("外框的每一種錯誤", () => {
   it.each([
     ["notFound", { kind: "notFound" }],
     ["denied", { kind: "denied" }],
-    ["REVIEW_OWN_ITEM_PENDING", { kind: "leave", isOwed: true }],
+    ["REVIEW_OWN_ITEM_PENDING", { kind: "leave", notice: "own_annotation_first" }],
     ["broken", { kind: "failed" }],
     ["invalid", { kind: "failed" }],
     ["signedOut", { kind: "failed" }],
@@ -441,7 +441,7 @@ describe("外框的每一種錯誤", () => {
 describe("開著的時候情況變了", () => {
   it.each([
     ["denied", { kind: "denied" }],
-    ["REVIEW_OWN_ITEM_PENDING", { kind: "leave", isOwed: true }],
+    ["REVIEW_OWN_ITEM_PENDING", { kind: "leave", notice: "own_annotation_first" }],
   ] satisfies [ReviewTrouble, object][])(
     "失去角色與先送出自己的之後快取裡什麼都沒有: %s of the next unit",
     async (trouble, expected) => {
@@ -473,7 +473,7 @@ describe("開著的時候情況變了", () => {
       running.result.current.outcomes.owed();
     });
 
-    expect(running.screen()).toEqual({ kind: "leave", isOwed: true });
+    expect(running.screen()).toEqual({ kind: "leave", notice: "own_annotation_first" });
     expect(cached(running.client)).not.toContain("CANARY");
     expect(getReview(keyOf(1))).toBeNull();
   });

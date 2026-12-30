@@ -11,6 +11,7 @@ import {
   hasMarkedReviews,
   hasUnsavedAnswers,
   pruneUnsavedAnswers,
+  pruneUnsavedExceptions,
   pruneUnsavedReviews,
 } from "@/features/annotation";
 import {
@@ -54,6 +55,7 @@ export function dropPreviousAccount(): boolean {
   pruneUnsavedWork([]);
   pruneUnsavedAnswers([]);
   pruneUnsavedReviews([]);
+  pruneUnsavedExceptions([]);
   clearTaskNewDraft();
   clearListFocus();
   // An invitation link the previous account opened is not the new one's to use.

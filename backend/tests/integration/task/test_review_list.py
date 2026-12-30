@@ -12,9 +12,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.support.annotation_work import WHEN
 from tests.support.review_floor import Floor, add_floor
-from tests.support.review_list import another, leave_the_roster, listed, units_of, whole_list
-from tests.support.review_units import give_unit, review_unit
+from tests.support.review_list import (
+    another,
+    leave_the_roster,
+    listed,
+    make_arbiter,
+    units_of,
+    whole_list,
+)
+from tests.support.review_sending import really_review
+from tests.support.review_units import give_unit
 from tests.support.review_workspace import Reviewer, as_reviewer, rename
+from tests.support.ruling import really_rule
 
 pytestmark = pytest.mark.integration
 
@@ -108,8 +117,8 @@ async def test_only_what_is_mine_is_listed_and_counted(
     """[04-01-S174] 清單只列自己的單位: 4 of 15."""
     places = [JIA, YI, None, YI, JIA, *[YI] * 4, JIA, None, *[YI] * 3, JIA]
     floor, jia = await _floor(client, account_db, pending=places)
-    await review_unit(account_db, floor.prepared[1], floor.reviewers[YI])
-    await review_unit(account_db, floor.prepared[3], floor.reviewers[YI], settled=True)
+    await really_review(floor, floor.prepared[1], floor.reviewers[YI])
+    await really_review(floor, floor.prepared[3], floor.reviewers[YI], settled=True)
 
     page = await listed(jia)
 
@@ -121,28 +130,67 @@ async def test_only_what_is_mine_is_listed_and_counted(
 async def test_the_kinds_of_units_that_are_his(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[04-01-S233] 清單列出四種我的單位; #1350 adds what he ruled on."""
+    """[04-01-S233] 清單列出四種我的單位: his, one he reviewed under a membership he has no more,
+    one he can rule on and one he ruled on; the left column has the same."""
     db = account_db
     floor = await add_floor(
-        client, db, reviewers=1, arbiters=1, pending=[0, 1, 0, 0], slots=0, kind="dry_run"
+        client, db, reviewers=1, arbiters=1, pending=[0, 1, 0, 0, 1, 0], slots=0, kind="dry_run"
     )
     other, own = floor.reviewers
-    disputed, assigned, settled_elsewhere, pending_elsewhere = floor.prepared
-    await review_unit(db, disputed, other)
-    await review_unit(db, assigned, own, settled=True)
-    await review_unit(db, settled_elsewhere, other, settled=True)
+    disputed, assigned, settled_elsewhere, pending_elsewhere, before, ruled = floor.prepared
+    await really_review(floor, before, own, settled=True)
+    account = await floor.user_of(own)
+    await floor.remove(own)
+    own = await floor.join(account)
+    await make_arbiter(floor, own)
+    await really_review(floor, disputed, other)
+    await really_review(floor, assigned, own, settled=True)
+    await really_review(floor, settled_elsewhere, other, settled=True)
+    await really_review(floor, ruled, other)
     who = await as_reviewer(client, floor, own)
+    await really_rule(who, ruled)
 
     page = await listed(who)
 
     assert [(row["unitId"], row["state"], row["action"]) for row in page["items"]] == [
         (str(disputed), "disputed", "arbitrate"),
         (str(assigned), "finalized", "edit"),
+        (str(before), "finalized", "edit"),
+        (str(ruled), "finalized", "edit"),
     ]
-    assert (page["total"], page["unitCount"]) == (2, 2)
+    assert (page["total"], page["unitCount"]) == (4, 4)
+    assert units_of((await who.column())["items"]) == units_of(page["items"])
     assert str(pending_elsewhere) not in str(page)
     # Whose the disputed one is, is nobody's business.
     assert str(other) not in str(page)
+
+
+async def test_what_he_ruled_on_stays_on_his_list(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 裁定過的單位一直留在清單: settled, still waiting, and after he left the roster."""
+    floor = await add_floor(
+        client, account_db, reviewers=1, arbiters=1, pending=[0, 0, 0], slots=0, kind="dry_run"
+    )
+    other, own = floor.reviewers
+    settled, waiting, last = floor.prepared
+    for slot in floor.prepared:
+        await really_review(floor, slot, other)
+    who = await as_reviewer(client, floor, own)
+    for slot, choice in ((settled, "reviewer"), (waiting, "neither"), (last, "annotator")):
+        await really_rule(who, slot, choice)
+    before = units_of((await listed(who))["items"])
+    await leave_the_roster(floor, own)
+
+    after, column = await listed(who), await who.column()
+
+    assert before == units_of(after["items"]) == units_of(column["items"]) == list(floor.prepared)
+    assert (await who.unit(waiting))["branch"] == "ruled"
+    assert [(row["state"], row["action"]) for row in after["items"]] == [
+        ("finalized", "edit"),
+        ("disputed", "edit"),
+        ("finalized", "edit"),
+    ]
 
 
 async def test_the_list_and_the_left_column_have_the_same_units(
@@ -154,8 +202,8 @@ async def test_the_list_and_the_left_column_have_the_same_units(
         client, db, reviewers=1, arbiters=1, pending=[1, 0, 0, 1, 1, 0], slots=0, kind="dry_run"
     )
     other, own = floor.reviewers
-    await review_unit(db, floor.prepared[1], other)
-    await review_unit(db, floor.prepared[3], own)
+    await really_review(floor, floor.prepared[1], other)
+    await really_review(floor, floor.prepared[3], own)
     user = await floor.user_of(own)
     await floor.remove(own)
     again = await floor.join(user)
@@ -184,7 +232,7 @@ async def test_a_dispute_he_may_arbitrate_is_not_left_out(
         client, account_db, reviewers=1, arbiters=1, pending=[0, 0], slots=0, kind="dry_run"
     )
     other, arbiter = floor.reviewers
-    await review_unit(account_db, floor.prepared[1], other)
+    await really_review(floor, floor.prepared[1], other)
 
     page = await listed(await as_reviewer(client, floor, arbiter))
 
@@ -203,8 +251,8 @@ async def test_what_he_reviewed_stays_on_his_list(
         client, db, reviewers=2, pending=[JIA, JIA, YI], slots=0, kind="dry_run"
     )
     member = floor.reviewers[JIA]
-    await review_unit(db, floor.prepared[0], member)
-    await review_unit(db, floor.prepared[1], member, settled=True)
+    await really_review(floor, floor.prepared[0], member)
+    await really_review(floor, floor.prepared[1], member, settled=True)
     if how == "off the roster":
         await leave_the_roster(floor, member)
     else:
@@ -247,8 +295,8 @@ async def test_whoever_joined_again_has_what_he_reviewed_before(
     )
     first, second, third, _ = floor.prepared
     before = floor.reviewers[JIA]
-    await review_unit(db, first, before)
-    await review_unit(db, second, before, settled=True)
+    await really_review(floor, first, before)
+    await really_review(floor, second, before, settled=True)
     user = await floor.user_of(before)
     await floor.remove(before)
     again = await floor.join(user)
@@ -270,8 +318,8 @@ async def test_a_state_leaves_only_its_rows(
     units = floor.prepared
     none = await listed(jia, state="disputed")
     for unit in (units[1], units[4]):
-        await review_unit(db, unit, jia.member)
-    await review_unit(db, units[2], jia.member, settled=True)
+        await really_review(floor, unit, jia.member)
+    await really_review(floor, units[2], jia.member, settled=True)
 
     whole = await listed(jia)
     pages = {state: await listed(jia, state=state) for state in ("pending", "disputed")}

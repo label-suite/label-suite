@@ -8,8 +8,12 @@ import { cn } from "@/lib/utils";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { StoredPart, StoredRelation } from "../answering/answer-values";
-import { cutter, segmentOf } from "../answering/dialogue-values";
+import { segmentOf } from "../answering/dialogue-values";
 import { nodesFor, rulesOf } from "../answering/output-rules";
+import { useMarkWords } from "./use-mark-words";
+
+/** The part of an answer that is written. */
+export type ShownAnswer = Pick<ReviewedOutputData, "value" | "bypassed" | "bypassReason">;
 
 /** Props of {@link AnswerText}. */
 export interface AnswerTextProps {
@@ -18,7 +22,7 @@ export interface AnswerTextProps {
   /** The item. */
   item: AnswerItem;
   /** What the annotator submitted for it. */
-  answer: ReviewedOutputData;
+  answer: ShownAnswer;
   /** Another answer stands beside it, so its title says of which output type it is. */
   isNamed: boolean;
 }
@@ -29,10 +33,22 @@ type Span = StoredPart & { label: string };
 
 const VALUE = "text-(length:--text-label) leading-[1.8] text-foreground [overflow-wrap:anywhere]";
 
-/** The labels by the names the settings give them; the whole path is under the pointer. */
+/** The names that more than one node of a label tree has. */
+function sharedNames(nodes: readonly { name: string }[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { name } of nodes) (seen.has(name) ? shared : seen).add(name);
+  return shared;
+}
+
+/**
+ * The labels by the names the settings give them; the whole path is under the
+ * pointer, and stands there itself where the name alone could be another label's.
+ */
 function LabelNames({ output, paths }: { output: OutputType; paths: Labels }) {
   const { t } = useTranslation("annotationWorkspace");
   const nodes = useMemo(() => nodesFor(output), [output]);
+  const shared = useMemo(() => sharedNames(nodes), [nodes]);
   return paths.map((path, index) => {
     const id = path.at(-1) ?? "";
     const node = nodes.find((each) => each.idPath.join() === path.join());
@@ -40,7 +56,7 @@ function LabelNames({ output, paths }: { output: OutputType; paths: Labels }) {
       <Fragment key={path.join()}>
         {index === 0 ? null : t("review.original.separator")}
         <span title={path.length > 1 ? (node?.path ?? path.join(" › ")) : undefined}>
-          {node?.name ?? id}
+          {node === undefined ? id : shared.has(node.name) ? node.path : node.name}
         </span>
       </Fragment>
     );
@@ -55,22 +71,6 @@ function useScoreWords(output: OutputType, item: AnswerItem) {
     return scores
       .map(({ dimension, value }) => t("review.original.score", { name: dimension, value }))
       .join(t("review.original.separator"));
-  };
-}
-
-/** Writes a mark: its words from the text it is in, and where that is, as far as it is known. */
-function useMarkWords(item: AnswerItem) {
-  const { texts, places, placeNames } = item;
-  const cut = useMemo(() => cutter({ texts, places }), [texts, places]);
-  return (mark: StoredPart): { words: string; place: string } => {
-    const { text, start, end } = mark;
-    const segment = segmentOf(mark, places);
-    const name = segment === null ? "" : (placeNames[segment] ?? "");
-    if (start === undefined || end === undefined) return { words: text, place: name };
-    return {
-      words: cut({ segment, start, end }) || text,
-      place: [name, `(${String(start)}, ${String(end)})`].filter((part) => part !== "").join(" "),
-    };
   };
 }
 
@@ -101,17 +101,54 @@ function Entries({ count, isLined, children }: EntriesProps) {
   );
 }
 
-/** Marks with their type, their words and their place. */
-function SpanEntries({ item, spans }: { item: AnswerItem; spans: readonly Span[] }) {
+/** Writes a mark with its type, its words and its place. */
+function useSpanWords(item: AnswerItem): (span: Span) => string {
   const { t } = useTranslation("annotationWorkspace");
   const write = useMarkWords(item);
+  return (span) => {
+    const { words, place } = write(span);
+    return `${t("review.original.span", { label: span.label, text: words })}${place}`.trimEnd();
+  };
+}
+
+/** Writes a relation: its three parts, and its type when it has one. */
+function useRelationWords(item: AnswerItem): (triple: StoredRelation) => string {
+  const { t } = useTranslation("annotationWorkspace");
+  const write = useMarkWords(item);
+  const part = (mark: StoredPart) => {
+    const { words, place } = write(mark);
+    return place === "" ? words : `${words} ${place}`;
+  };
+  return ({ subject, relation, object, type }) => {
+    const line = [subject, relation, object].map(part).join(t("review.original.arrow"));
+    return type === undefined ? line : `${line}${t("review.original.type", { type })}`;
+  };
+}
+
+/**
+ * The marks by their place in the item, so that every card of a unit has the same
+ * order; those without a place come last, as they were stored.
+ */
+function inTextOrder(spans: readonly Span[], { places }: AnswerItem): readonly Span[] {
+  return spans
+    .map((span) => ({
+      span,
+      segment: span.start === undefined ? Number.MAX_SAFE_INTEGER : (segmentOf(span, places) ?? 0),
+      start: span.start ?? 0,
+    }))
+    .sort((a, b) => a.segment - b.segment || a.start - b.start)
+    .map(({ span }) => span);
+}
+
+/** Marks, one after the other. */
+function SpanEntries({ item, spans }: { item: AnswerItem; spans: readonly Span[] }) {
+  const write = useSpanWords(item);
+  const ordered = useMemo(() => inTextOrder(spans, item), [spans, item]);
   return (
-    <Entries count={spans.length} isLined={false}>
+    <Entries count={ordered.length} isLined={false}>
       {(index) => {
-        const span = spans[index];
-        if (span === undefined) return null;
-        const { words, place } = write(span);
-        return `${t("review.original.span", { label: span.label, text: words })}${place}`.trimEnd();
+        const span = ordered[index];
+        return span === undefined ? null : write(span);
       }}
     </Entries>
   );
@@ -125,20 +162,12 @@ function RelationEntries({
   item: AnswerItem;
   triples: readonly StoredRelation[];
 }) {
-  const { t } = useTranslation("annotationWorkspace");
-  const write = useMarkWords(item);
-  const part = (mark: StoredPart) => {
-    const { words, place } = write(mark);
-    return place === "" ? words : `${words} ${place}`;
-  };
+  const write = useRelationWords(item);
   return (
     <Entries count={triples.length} isLined>
       {(index) => {
         const triple = triples[index];
-        if (triple === undefined) return null;
-        const { subject, relation, object, type } = triple;
-        const line = [subject, relation, object].map(part).join(t("review.original.arrow"));
-        return type === undefined ? line : `${line}${t("review.original.type", { type })}`;
+        return triple === undefined ? null : write(triple);
       }}
     </Entries>
   );
@@ -195,8 +224,14 @@ function ScrollBox({ labelledBy, part = "value", isText = false, children }: Scr
   );
 }
 
+/** Props of {@link AnswerBody}. */
+type AnswerBodyProps = Omit<AnswerTextProps, "isNamed"> & {
+  /** The id of its title. */
+  titleId: string;
+};
+
 /** The value by its shape. */
-function AnswerValue({ output, item, answer, titleId }: AnswerTextProps & { titleId: string }) {
+function AnswerValue({ output, item, answer, titleId }: AnswerBodyProps) {
   const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
   const scoreWords = useScoreWords(output, item);
   const { value, bypassed } = answer;
@@ -230,6 +265,21 @@ function AnswerValue({ output, item, answer, titleId }: AnswerTextProps & { titl
   );
 }
 
+/** The value, and under one that was bypassed the reason, when one was given. */
+function AnswerBody(props: AnswerBodyProps) {
+  const { answer, titleId } = props;
+  return (
+    <>
+      <AnswerValue {...props} />
+      {answer.bypassed && answer.bypassReason !== "" ? (
+        <ScrollBox labelledBy={titleId} part="reason" isText>
+          {answer.bypassReason}
+        </ScrollBox>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * 「標記員原答案」 as text that cannot be changed (spec 04-02 §審核卡 第 9–11
  * 條; annotation-review-unit ui-design §原答案怎麼寫成文字). All of it is
@@ -238,7 +288,7 @@ function AnswerValue({ output, item, answer, titleId }: AnswerTextProps & { titl
  * and never by the output type's name (Hard Rule 5).
  */
 export function AnswerText(props: AnswerTextProps) {
-  const { output, answer, isNamed } = props;
+  const { output, item, answer, isNamed } = props;
   const { t } = useTranslation("annotationWorkspace");
   const title = useId();
   return (
@@ -249,12 +299,54 @@ export function AnswerText(props: AnswerTextProps) {
       >
         {isNamed ? t("review.original.named", { name: output.name }) : t("review.original.label")}
       </h3>
-      <AnswerValue {...props} titleId={title} />
-      {answer.bypassed && answer.bypassReason !== "" ? (
-        <ScrollBox labelledBy={title} part="reason" isText>
-          {answer.bypassReason}
-        </ScrollBox>
-      ) : null}
+      <AnswerBody {...{ output, item, answer }} titleId={title} />
     </div>
   );
+}
+
+/** Props of {@link AnswerLine}. */
+export interface AnswerLineProps extends Omit<AnswerTextProps, "isNamed"> {
+  /** What is written before the value. */
+  title: string;
+}
+
+/** An answer behind words of its own, where a card has the title of the whole part. */
+export function AnswerLine({ title, ...answer }: AnswerLineProps) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      <span id={id}>{title}</span>
+      <AnswerBody {...answer} titleId={id} />
+    </div>
+  );
+}
+
+/** Props of {@link AnswerEntry}. */
+export interface AnswerEntryProps extends Pick<AnswerTextProps, "output" | "item"> {
+  /** An answer that holds the one entry. */
+  value: NonNullable<ShownAnswer["value"]>;
+}
+
+/** One entry of an answer by what tells it from the others: a label, a mark, a relation, a dimension. */
+export function AnswerEntry({ output, item, value }: AnswerEntryProps) {
+  const spanWords = useSpanWords(item);
+  const relationWords = useRelationWords(item);
+  if ("paths" in value) return <LabelNames output={output} paths={value.paths} />;
+  if ("spans" in value) return value.spans.map(spanWords).join();
+  if ("triples" in value) return value.triples.map(relationWords).join();
+  return "scores" in value ? value.scores.map(({ dimension }) => dimension).join() : null;
+}
+
+/** The whole value in a line of text, where it stands inside a button or a sentence. */
+export function AnswerWords({ output, item, value }: AnswerEntryProps) {
+  const { t } = useTranslation("annotationWorkspace");
+  const scoreWords = useScoreWords(output, item);
+  const spanWords = useSpanWords(item);
+  const relationWords = useRelationWords(item);
+  if (Object.values(value).every((held: string | readonly unknown[]) => held.length === 0))
+    return t("review.original.none");
+  if ("paths" in value) return <LabelNames output={output} paths={value.paths} />;
+  if ("scores" in value) return scoreWords(value.scores);
+  if ("spans" in value) return value.spans.map(spanWords).join(t("review.original.separator"));
+  return "triples" in value ? value.triples.map(relationWords).join("\n") : value.text;
 }

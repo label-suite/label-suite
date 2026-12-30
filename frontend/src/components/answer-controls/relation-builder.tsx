@@ -139,6 +139,8 @@ export interface RelationBuilderProps extends RelationBuilderInput, TextNames {
   readOnly?: boolean;
   /** False where no triple can be built: those there are can still be given a type and deleted. */
   builds?: boolean;
+  /** What the page says of the triple at a place, from 0; null for nothing. */
+  noteOf?: (index: number) => string | null;
 }
 
 /** Props of {@link BuilderParts}. */
@@ -217,6 +219,7 @@ export function RelationBuilder(props: RelationBuilderProps) {
                   turnNumbers={turnNumbers}
                   place={steps.placeOf(index)}
                   readOnly={readOnly}
+                  note={props.noteOf?.(index)}
                   onType={(type) => {
                     builder.setType(index, type);
                   }}

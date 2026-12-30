@@ -15,12 +15,12 @@ import type { OutputAnswer } from "../answering/use-item-answer";
  *
  * @param outputTypes The task's output types, in order.
  * @param item The item.
- * @param reviewed What the annotator submitted.
+ * @param reviewed What the annotator submitted, or what he sent himself and changes now.
  */
 export function startOfCorrection(
   outputTypes: readonly OutputType[],
   item: AnswerItem,
-  reviewed: readonly ReviewedOutputData[],
+  reviewed: readonly Omit<ReviewedOutputData, "answerMark">[],
 ): OutputAnswer[] {
   // One that was submitted as bypassed has no value, so it starts over with nothing.
   return storedAnswer(outputTypes, item, [], reviewed).map((each) => ({

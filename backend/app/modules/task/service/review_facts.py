@@ -13,6 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.history_visibility import HistoryViewer, ReviewStanding
 from app.modules.task.repository import ReviewUnitRepository, ReviewUnitRow
+from app.modules.task.repository.arbitration_rules import history_standings
+from app.modules.task.repository.exceptions import left_to_the_leader
+from app.modules.task.repository.review_viewers import ReviewViewerRepository
 
 __all__ = [
     "RecordedStandings",
@@ -21,7 +24,6 @@ __all__ = [
     "lock_for_review",
     "lock_unit",
     "review_lock",
-    "reviewed_by",
 ]
 
 
@@ -98,20 +100,6 @@ async def lock_for_review(
     return await lock_unit(db, task_id, assignment_id)
 
 
-async def reviewed_by(
-    db: AsyncSession, assignment_ids: Collection[uuid.UUID]
-) -> Mapping[uuid.UUID, uuid.UUID]:
-    """Return the account that sent a review of each unit; the others are left out.
-
-    The account and not the membership: somebody who was removed and joined again still counts as
-    having reviewed it. Only for deciding what somebody may do; it must not go into a response.
-
-    Raises:
-        Exception: Whatever the read raises, unchanged.
-    """
-    return await ReviewUnitRepository(db).reviewed_by(assignment_ids)
-
-
 async def review_lock(db: AsyncSession, assignment_id: uuid.UUID) -> ReviewLock:
     """Return what the annotator's side may know; both are ``False`` before a submission.
 
@@ -123,23 +111,50 @@ async def review_lock(db: AsyncSession, assignment_id: uuid.UUID) -> ReviewLock:
 
 
 class RecordedStandings:
-    """Who reviews what, for the annotation history; a ``ReviewStandingSource``.
+    """Who reviews and arbitrates what, for the annotation history; a ``ReviewStandingSource``.
 
-    Only ``reviews`` is ever told: the unit is the viewer's, or his account reviewed it. Nobody
-    can arbitrate or rule yet (#1350, #1259), so these stay ``False``.
+    ``reviews``: the unit is the viewer's, or his account reviewed it. ``arbitrates`` and
+    ``arbitrated`` are those of ``arbitration_rules``. ``rules``: the viewer is a project leader and
+    the unit has an exception nobody resolved yet; his ruling where nobody arbitrates is not known
+    here yet (#1259).
     """
 
     async def standings(
         self, db: AsyncSession, viewer: HistoryViewer, assignment_ids: Collection[uuid.UUID]
     ) -> Mapping[uuid.UUID, ReviewStanding]:
-        """Return a standing for each slot a viewer acting as a reviewer reviews, in one read.
+        """Return the standing of a viewer on each unit.
+
+        It takes three reads for a reviewer and one for a project leader.
 
         Raises:
             Exception: Whatever the read raises, unchanged.
         """
+        if viewer.role == "project_leader":
+            left = await left_to_the_leader(db, viewer.task_id, assignment_ids)
+            return {each: ReviewStanding(rules=True) for each in left}
         if viewer.role != "reviewer":
             return {}
         own = await ReviewUnitRepository(db).reviewed_or_held(
             viewer.membership_id, viewer.user_id, assignment_ids
         )
-        return {assignment_id: ReviewStanding(reviews=True) for assignment_id in own}
+        reviewer = await ReviewViewerRepository(db).viewer(
+            viewer.task_id, viewer.user_id, viewer.membership_id
+        )
+        as_arbiter = await history_standings(db, reviewer, assignment_ids)
+        return {
+            assignment_id: ReviewStanding(assignment_id in own, arbitrates, arbitrated)
+            for assignment_id, (arbitrates, arbitrated) in as_arbiter.items()
+        }
+
+    async def is_settled(
+        self, db: AsyncSession, viewer: HistoryViewer, assignment_id: uuid.UUID
+    ) -> bool:
+        """Return whether a unit of the viewer's task is settled; only a reviewer is told.
+
+        Raises:
+            Exception: Whatever the read raises, unchanged.
+        """
+        if viewer.role != "reviewer":
+            return False
+        unit = await find_unit(db, viewer.task_id, assignment_id)
+        return unit is not None and unit.state == "finalized"

@@ -1,6 +1,7 @@
 /**
  * The reviewer's list of rows (reviewer-list-rows tasks 8.1, 8.2): opening it,
- * its rows and what a row holds, and how its texts are broken into lines. The
+ * its rows and what a row holds, and how its texts are broken into lines; and the
+ * card above it (reviewer-list-summary tasks 8.1, 8.2). The
  * units are made by annotation-review.ts. Waits are web-first assertions or
  * expect.poll; there is no fixed sleep.
  */
@@ -75,6 +76,37 @@ export function actionOf(row: Locator): Locator {
 export async function openReviewList(page: Page, taskId: string, more = ""): Promise<void> {
   await page.goto(listAddress({ taskId, role: "reviewer", more }));
   await expect(reviewRows(page).first()).toBeVisible();
+}
+
+/** The line that says how far the reviews of the whole task are. */
+export function reviewSummary(page: Page): Locator {
+  return page.getByTestId("list-review-summary");
+}
+
+/** 「快速審核」, in either language. */
+export function quickReview(page: Page): Locator {
+  return page.getByRole("button", { name: /^(快速審核|Quick Review)$/ });
+}
+
+/** The row of the samples nobody has submitted yet. */
+export function unsentNote(page: Page): Locator {
+  return page.getByTestId("list-not-submitted-note");
+}
+
+/** The ways to those samples. */
+export function unsentEntries(page: Page): Locator {
+  return page.getByTestId("list-not-submitted-entry");
+}
+
+/** 「顯示更多」. */
+export function moreEntries(page: Page): Locator {
+  return page.getByTestId("list-not-submitted-more");
+}
+
+/** Opens a reviewer's list and waits for its card; it may have no row. */
+export async function openReviewCard(page: Page, taskId: string, more = ""): Promise<void> {
+  await page.goto(listAddress({ taskId, role: "reviewer", more }));
+  await expect(reviewSummary(page)).toBeVisible();
 }
 
 /** The words of an element as they are broken into lines on the screen, blanks taken off. */

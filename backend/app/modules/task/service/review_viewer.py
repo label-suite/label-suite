@@ -14,14 +14,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import NotFoundError
 from app.modules.task.errors import ReviewOwnItemPendingError
 from app.modules.task.repository import AnnotationTaskRow, ReviewUnitRow
+from app.modules.task.repository.arbitration_rules import dispute_standings
 from app.modules.task.repository.review_viewers import ReviewViewerRepository
 from app.modules.task.review_branch import (
+    NO_DISPUTE,
     BranchFacts,
+    DisputeStanding,
     ReviewBranch,
     ReviewViewer,
     review_branch,
 )
-from app.modules.task.service.review_facts import find_unit, reviewed_by
+from app.modules.task.service.review_facts import find_unit
 
 __all__ = ["LocatedUnit", "ReviewViewer", "ReviewViewerReader"]
 
@@ -41,14 +44,15 @@ class LocatedUnit:
     branch: ReviewBranch
 
 
-def _branch(viewer: ReviewViewer, unit: ReviewUnitRow | None, *, reviewed: bool) -> ReviewBranch:
+def _branch(
+    viewer: ReviewViewer, unit: ReviewUnitRow | None, standing: DisputeStanding = NO_DISPUTE
+) -> ReviewBranch:
     return review_branch(
         BranchFacts(
             state=None if unit is None else unit.state,
             on_roster=viewer.on_roster,
-            can_arbitrate=viewer.can_arbitrate,
-            reviewed=reviewed,
             is_own=unit is not None and unit.reviewer_membership_id == viewer.membership_id,
+            standing=standing,
         )
     )
 
@@ -77,15 +81,7 @@ class ReviewViewerReader:
         Raises:
             Exception: Whatever the read raises, unchanged.
         """
-        found = await self._viewers.memberships(task_id, user_id)
-        present = [each for each in found if each.id == membership_id]
-        return ReviewViewer(
-            user_id=user_id,
-            membership_id=membership_id,
-            membership_ids=frozenset(each.id for each in found),
-            on_roster=any(each.on_roster for each in present),
-            can_arbitrate=any(each.can_arbitrate for each in present),
-        )
+        return await self._viewers.viewer(task_id, user_id, membership_id)
 
     async def own_open_items(
         self, run_id: uuid.UUID, user_id: uuid.UUID, item_ids: Collection[uuid.UUID]
@@ -109,7 +105,7 @@ class ReviewViewerReader:
             Exception: Whatever the read raises, unchanged.
         """
         if unit is None:
-            return _branch(viewer, None, reviewed=False)
+            return _branch(viewer, None)
         return (await self.branches(viewer, [unit]))[unit.assignment_id]
 
     async def branches(
@@ -121,12 +117,10 @@ class ReviewViewerReader:
             RuntimeError: A unit is assigned and reviewed in a way that cannot be.
             Exception: Whatever the read raises, unchanged.
         """
-        reviewed = [unit.assignment_id for unit in units if unit.reviewed]
-        by = await reviewed_by(self._db, reviewed) if reviewed else {}
+        disputed = [unit.assignment_id for unit in units if unit.state == "disputed"]
+        standings = await dispute_standings(self._db, viewer, disputed) if disputed else {}
         return {
-            unit.assignment_id: _branch(
-                viewer, unit, reviewed=by.get(unit.assignment_id) == viewer.user_id
-            )
+            unit.assignment_id: _branch(viewer, unit, standings.get(unit.assignment_id, NO_DISPUTE))
             for unit in units
         }
 

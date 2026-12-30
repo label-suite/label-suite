@@ -4,16 +4,18 @@
  * status badge and the quick entry, for an annotator and for a reviewer. The
  * numbers are the backend's and are only written out.
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigationType } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-import type { AnnotationTaskData } from "@/api/generated/label-suite.schemas";
+import type { AnnotationTaskData, ReviewSummaryData } from "@/api/generated/label-suite.schemas";
 import { readTaskAddress } from "@/lib/annotation-address";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { taskData, workStats } from "./annotation-fixtures.test-helper";
+import { REVIEWER_TASK, agreementOf, reviewSummary } from "./review/review-fixtures.test-helper";
 import { TaskInfoCard } from "./task-info-card";
 
 /** The URL and the way it was reached, for the quick review's notice. */
@@ -23,20 +25,35 @@ function Where() {
   return <output data-testid="where">{`${type} ${location.pathname}${location.search}`}</output>;
 }
 
-/** Draws the card for `task` at `query`. */
-function renderCard(task: AnnotationTaskData, query = "") {
+/** Draws the card for `task` at `query`; a reviewer's with `summary`. */
+function renderCard(
+  task: AnnotationTaskData,
+  query = "",
+  summary: ReviewSummaryData | null = task.actingRole === "reviewer" ? reviewSummary() : null,
+) {
   const search = new URLSearchParams(
     `task_id=${task.taskId}&role=${task.actingRole}&run_type=${task.runType}${query}`,
   );
   const address = readTaskAddress(search);
   if (address === null) throw new Error("the fixture names a task");
   return render(
-    <MemoryRouter initialEntries={[`/annotation/annotation-list?${search.toString()}`]}>
-      <TaskInfoCard task={task} address={address} />
-      <Where />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[`/annotation/annotation-list?${search.toString()}`]}>
+        <TaskInfoCard
+          task={task}
+          address={address}
+          review={summary && { summary, unsubmitted: { kind: "reading" } }}
+          notify={() => () => undefined}
+        />
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
+
+afterEach(async () => {
+  await changeInterfaceLanguage("zh-TW");
+});
 
 const OFFICIAL = { runType: "official_run", cycleNo: null, roundNo: null, itemCount: 80 } as const;
 
@@ -180,34 +197,113 @@ describe("快速繼續", () => {
 });
 
 describe("審核員的卡", () => {
-  const reviewer = {
-    actingRole: "reviewer",
-    itemCount: null,
-    workStats: null,
-    resumeDatasetItemId: null,
-  } as const;
+  const reviewer = REVIEWER_TASK;
 
-  it("in a dry run says only the cycle and round, with no number of items", () => {
-    renderCard(taskData({ ...reviewer, cycleNo: 1, roundNo: 2 }));
+  it("後面接這次執行的樣本筆數: the summary's round and items, never the task read's, nor his own units", () => {
+    renderCard(
+      taskData({ ...reviewer, cycleNo: 7, roundNo: 9 }),
+      "",
+      reviewSummary({ agreement: agreementOf(0.81) }),
+    );
 
-    expect(screen.getByText("第 1 輪 · 試標回合 R2")).toBeVisible();
-    expect(screen.queryByText(/筆/)).toBeNull();
-    expect(screen.queryByText(/完成率/)).toBeNull();
-    expect(screen.queryByText(/任務覆蓋/)).toBeNull();
+    expect(
+      screen.getByText(
+        "任務覆蓋 3 / 4 個審核單位 · 待審 1 個 · 爭議中 1 個 · IAA 0.81 · 第 1 輪 · 試標回合 R2 · 本回合清單 100 筆",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/完成率|第 7 輪/)).toBeNull();
   });
 
-  it("in the official run has no summary line at all, and the badge says in progress", () => {
-    renderCard(taskData({ ...reviewer, ...OFFICIAL, itemCount: null }));
+  it.each([
+    ["zh-TW", 1248, "共 1,248 筆資料"],
+    ["en", 1248, "1,248 items total"],
+    ["en", 1, "1 item total"],
+  ] as const)("in the official run (%s, %d) ends with the items", async (language, n, words) => {
+    await changeInterfaceLanguage(language);
+    renderCard(
+      taskData({ ...reviewer, ...OFFICIAL, itemCount: null }),
+      "",
+      reviewSummary({ ...OFFICIAL, itemCount: n }),
+    );
 
-    expect(screen.queryByText(/筆/)).toBeNull();
+    expect(screen.getByTestId("list-review-summary")).toHaveTextContent(new RegExp(` · ${words}$`));
+  });
+
+  it("without a round says 0 of 0, and is in progress", () => {
+    const none = { unitCount: 0, pendingCount: 0, disputedCount: 0, itemCount: 0, runId: null };
+    renderCard(
+      taskData({ ...reviewer }),
+      "",
+      reviewSummary({
+        ...none,
+        cycleNo: 2,
+        roundNo: 1,
+        coverageRate: 0,
+        agreement: { kind: "unavailable", value: null, metCount: null, thresholdCount: null },
+      }),
+    );
+
+    expect(
+      screen.getByText(
+        "任務覆蓋 0 / 0 個審核單位 · IAA 無法計算 · 第 2 輪 · 試標回合 R1 · 本回合清單 0 筆",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+    expect(screen.getByText("進行中")).toBeVisible();
+  });
+
+  it("[04-01-S141] 覆蓋率與完成率不同: two in dispute, the bar full, still in progress", () => {
+    renderCard(
+      taskData({ ...reviewer }),
+      "",
+      reviewSummary({ pendingCount: 0, disputedCount: 2, coverageRate: 100 }),
+    );
+
+    expect(screen.getByText(/任務覆蓋 4 \/ 4 個審核單位 · 爭議中 2 個/)).toBeVisible();
+    expect(screen.queryByText(/未定稿|待審/)).toBeNull();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText("進行中")).toHaveAttribute("data-variant", "info");
   });
 
-  it("has an empty bar that screen readers skip", () => {
-    renderCard(taskData({ ...reviewer }));
+  it.each([
+    ["only 3 of 100 items sent", 3, false, "進行中", "In Progress"],
+    ["everything sent and settled", 100, true, "已完成", "Completed"],
+    ["no unit at all", 0, false, "進行中", "In Progress"],
+  ])(
+    "[04-01-S227] 沒有送齊就不算已完成: %s",
+    async (_what, unitCount, isCompleted, chinese, english) => {
+      const summary = reviewSummary({
+        unitCount,
+        pendingCount: 0,
+        disputedCount: 0,
+        coverageRate: unitCount === 0 ? 0 : 100,
+        isCompleted,
+      });
+      const { unmount } = renderCard(taskData({ ...reviewer }), "", summary);
+      expect(screen.getByTestId("list-task-status")).toHaveTextContent(chinese);
+      unmount();
 
-    expect(screen.queryByRole("progressbar")).toBeNull();
-  });
+      await changeInterfaceLanguage("en");
+      renderCard(taskData({ ...reviewer }), "", summary);
+      expect(screen.getByTestId("list-task-status")).toHaveTextContent(english);
+    },
+  );
+
+  it.each([
+    ["zh-TW", "CANARY-任務甲 的審核覆蓋", "任務覆蓋 3 / 4 個審核單位"],
+    ["en", "Review coverage of CANARY-任務甲", "Task coverage 3 / 4 review units"],
+  ] as const)(
+    "the bar is the coverage, read out with its denominator (%s)",
+    async (language, name, text) => {
+      await changeInterfaceLanguage(language);
+      renderCard(taskData({ ...reviewer }));
+
+      const bar = screen.getByRole("progressbar", { name });
+      expect(bar).toHaveAttribute("aria-valuenow", "75");
+      expect(bar).toHaveAttribute("aria-valuetext", text);
+      expect(bar).not.toHaveAttribute("aria-hidden");
+    },
+  );
 
   it("按鈕文字跟著角色: 「快速審核」 is a button that can always be pressed", () => {
     renderCard(taskData({ ...reviewer }));
@@ -215,17 +311,6 @@ describe("審核員的卡", () => {
     const button = screen.getByRole("button", { name: "快速審核" });
     expect(button).not.toHaveAttribute("aria-disabled");
     expect(screen.queryByRole("link", { name: "快速審核" })).toBeNull();
-  });
-
-  it("pressing it adds the notice to the address by replacing, and focus stays on the button", async () => {
-    renderCard(taskData({ ...reviewer }), "&page=1");
-    const user = userEvent.setup();
-    const button = screen.getByRole("button", { name: "快速審核" });
-
-    await user.click(button);
-
-    expect(screen.getByTestId("where")).toHaveTextContent(/^REPLACE .*notice=no_actionable_review/);
-    expect(button).toHaveFocus();
   });
 
   it("names the card's region 任務資訊 and the task's name as its heading", () => {

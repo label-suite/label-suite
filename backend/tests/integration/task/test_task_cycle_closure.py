@@ -3,7 +3,7 @@
 "結案被擋時一次列出全部原因").
 
 Real login and the real route. The work of a run is rows; what the reviews have left is set by
-replacing ``REVIEW_PROGRESS``, because no review can be sent yet (#1229).
+replacing ``REVIEW_PROGRESS``. Real reviews are in ``test_review_round_end.py``.
 """
 
 import json
@@ -227,7 +227,7 @@ async def test_a_computation_under_way_ends_in_the_closed_cycle(
 async def test_a_task_is_completed_once_nothing_is_left(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, reviews: FixedReviews
 ) -> None:
-    """[03-03-S202] 結案五條都滿足才完成. Real reviews are #1229 and #781."""
+    """結案五條都滿足才完成. Real reviews are in ``test_review_round_end.py``."""
     task = await add_running_task(audit_client, audit_db, kind="official_run", held=2)
     await submit(audit_db, task, 0)
     before = await cycle_state(audit_db, task.id)
@@ -319,7 +319,7 @@ async def test_the_quality_must_be_computed(
 async def test_every_open_condition_is_named_at_once(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, reviews: FixedReviews
 ) -> None:
-    """[03-03-S205] 結案被擋要逐項列原因. Real disputes are #781."""
+    """Scenario: 結案被擋要逐項列原因; real disputes are in ``test_arbitration_numbers.py``."""
     task = await add_running_task(audit_client, audit_db, kind="official_run", held=2)
     await submit(audit_db, task, 0)
     await submit(audit_db, task, 1)

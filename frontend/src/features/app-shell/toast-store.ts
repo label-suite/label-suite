@@ -29,10 +29,18 @@ function publish(next: ToastEntry | null): void {
   for (const listener of listeners) listener();
 }
 
-/** Shows `request`, replacing the notice on show. */
-export function showToast(request: ToastRequest): void {
+/**
+ * Shows `request`, replacing the notice on show.
+ *
+ * @returns Closes this notice, and does nothing once another one is on show.
+ */
+export function showToast(request: ToastRequest): () => void {
   nextKey += 1;
-  publish({ ...request, key: nextKey });
+  const key = nextKey;
+  publish({ ...request, key });
+  return () => {
+    if (current?.key === key) publish(null);
+  };
 }
 
 /** Removes the notice on show. */

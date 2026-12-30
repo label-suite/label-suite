@@ -35,7 +35,8 @@
     "list-filter": "List Filter",
     "data-table": "Data Table",
     "sort-head": "Sortable Table Head",
-    "pagination": "Pagination"
+    "pagination": "Pagination",
+    "ruling": "裁定"
   },
   "count": {
     "variants": "variant × {{n}}",
@@ -275,5 +276,14 @@
     "body": "說明泡泡在觸發鈕上方，按 Esc 收起。",
     "navItem": "資料集分析",
     "navHint": "導覽項說明泡泡在項目右側，深底淺字。"
+  },
+  "ruling": {
+    "entity": "輸出類型 · 心房",
+    "mark": "心房",
+    "overlapping": "這是選項合不起來時的說明句。",
+    "reason": "這是審核員寫的理由。",
+    "relation": "輸出類型乙",
+    "entities": "輸出類型甲",
+    "triple": "左心耳→位於→心房"
   }
 }

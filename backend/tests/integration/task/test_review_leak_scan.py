@@ -27,17 +27,22 @@ from app.modules.task.work_states import RunType
 from tests.factories.datasets import CANARIES
 from tests.support.annotation_list import member_of, set_task
 from tests.support.browser import Browser
-from tests.support.leak_calls import Target
+from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_review import (
     REVIEWS,
     owe,
     read_list,
+    resolve_all,
     review,
     review_refused,
+    rule,
+    send,
+    with_arbiter,
     with_reviewer,
 )
 from tests.support.leak_scan import Scan, Watch, worker_messages
 from tests.support.leak_scene import (
+    DOCUMENT,
     annotate,
     marked_task,
     plain_task,
@@ -47,7 +52,6 @@ from tests.support.leak_scene import (
     write_once_reviewed,
 )
 from tests.support.publications import published
-from tests.support.review_units import review_unit
 from tests.support.task_list import Role, sign_in
 from tests.support.trial_rounds import add_official_run
 
@@ -79,17 +83,27 @@ async def owner(audit_client: httpx.AsyncClient, audit_db: AsyncSession) -> Brow
     return await sign_in(audit_client, audit_db, "owner@example.com")
 
 
-async def _settle(scan: Scan, target: Target, member: uuid.UUID, told: dict[str, Any]) -> None:
-    """Settle the unit, which locks the answer for its annotator, and read the list again.
+async def _settle(scan: Scan, target: Target, told: dict[str, Any]) -> list[dict[str, Any]]:
+    """Leave the unit in dispute, then settle it, and read everything of it after both reviews.
 
-    It says of the answers what it said before, and nothing of the lock.
+    The list says of the answers what it said before, and nothing of the lock.
     """
-    await review_unit(scan.db, target.unit, member, settled=True)
-    settled = await read_list(scan, target, state="finalized")
-    [row], [before] = (each["listReviewUnits"]["items"] for each in (settled, told))
-    assert (row["state"], before["state"]) == ("finalized", "pending")
-    assert row["review"] == before["review"]
-    assert "lock" not in json.dumps(settled)
+    [before] = told["listReviewUnits"]["items"]
+    assert before["state"] == "pending"
+    everything = []
+    for state in ("disputed", "finalized"):
+        sent = await send(scan, target, settled=state == "finalized")
+        listed = await read_list(scan, target, state=state)
+        [row] = listed["listReviewUnits"]["items"]
+        # The time the review took is new; the answers are not.
+        time = {"totalTime": before["review"]["totalTime"]}
+        assert (row["state"], row["review"] | time) == (state, before["review"])
+        assert "lock" not in json.dumps([listed["listReviewUnits"], listed["getReviewItem"]])
+        everything.append(sent | listed)
+    disputed, finalized = (each["getReviewWorkspaceUnit"] for each in everything)
+    assert disputed["review"] is not None
+    assert finalized["finalCard"] is not None
+    return everything
 
 
 @pytest.mark.parametrize("talks", [False, True], ids=["a text", "a dialogue"])
@@ -100,8 +114,8 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
     watch: Watch,
     talks: bool,
 ) -> None:
-    """Scenario: 全部端點的掃描: somebody whose review it is reaches all five, with the keys
-    of a task without a test set. Once he has the item to annotate himself, three are refused, and
+    """Scenario: 全部端點的掃描: somebody whose review it is reaches every one, with the keys
+    of a task without a test set. Once he has the item to annotate himself, four are refused, and
     the refusals and their statements give nothing away either."""
     http, db = audit_client, audit_db
     marked, shapes = await marked_task(owner, db, talks=talks, prefilled=True), []
@@ -119,7 +133,7 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
 
         scan = Scan(reviewing, db, watch.engine)
         told = await review(scan, target)
-        await _settle(scan, target, await member_of(db, task.id, email, "reviewer"), told)
+        settled = await _settle(scan, target, told)
         owing = Scan(reviewing, db, watch.engine)
         await owe(db, target, email)
         refused = await review_refused(owing, target)
@@ -131,7 +145,11 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
             "listReviewWorkspaceUnits": 200,
             "getReviewWorkspaceUnit": 409,
             "updateReviewDraft": 409,
+            "updateReviewSubmission": 409,
             "getReviewGuidelineFile": 200,
+            "getReviewSummary": 200,
+            "listUnsubmittedItems": 200,
+            "getNextReviewUnit": 200,
             "listReviewUnits": 200,
             "getReviewItem": 409,
         }
@@ -139,8 +157,8 @@ async def test_an_assigned_reviewer_reads_and_decides_like_any_other(
         assert (unit["branch"], unit["unitId"]) == ("reviewable", str(target.unit))
         assert unit["fields"] == pages["getAnnotationWorkspaceItem"]["fields"]
         assert unit["draft"] is not None
-        assert "CANARY" not in json.dumps(told)
-        shapes.append(shape_of(told))
+        assert "CANARY" not in json.dumps([told, settled])
+        shapes.append(shape_of([told, settled]))
     assert await watch.leaks() == []
 
     assert shapes[0] == shapes[1]
@@ -167,6 +185,7 @@ async def test_a_reviewers_page_that_gives_something_away_is_named(
     http.event_hooks["response"].append(give_away)
     scan = Scan(reviewing, db, watch.engine)
     await review(scan, target)
+    await send(scan, target, settled=False)
 
     assert {leak.split(":")[0] for leak in scan.leaks} == set(REVIEWS)
 
@@ -179,6 +198,8 @@ async def test_an_annotator_whose_answer_was_reviewed_learns_nothing_more(
     task = await marked_task(owner, db, prefilled=True)
     browser = await sign_in(http, db, "a@example.com", Role(task.id, "annotator"))
     member = await member_of(db, task.id, "a@example.com")
+    by_reviewer = await sign_in(http, db, "r@example.com", Role(task.id, "reviewer"))
+    reviewing = Scan(by_reviewer, db, watch.engine)
     await set_task(db, task.id, min_annotators=4, sampling_value=2)
     await published(task)
 
@@ -191,10 +212,11 @@ async def test_an_annotator_whose_answer_was_reviewed_learns_nothing_more(
             )
         )
         assert unit is not None
-        await review_unit(db, unit, task.reviewers[0], settled=settled)
+        target = await with_reviewer(db, replace(target, unit=unit), "r@example.com")
+        await send(reviewing, target, settled=settled, run_type=run_type)
         told = await read_pages(scan, target, run_type)
         codes = await write_once_reviewed(scan, target, told, run_type)
-        assert scan.leaks == []
+        assert (scan.leaks, reviewing.leaks) == ([], [])
         return told["getAnnotationWorkspaceItem"]["answer"]["lock"], codes
 
     drawn = await target_of(db, task, "a@example.com")
@@ -211,3 +233,68 @@ async def test_an_annotator_whose_answer_was_reviewed_learns_nothing_more(
         ["ANNOTATION_FINALIZED"] * 2,
     )
     assert await watch.leaks() == []
+
+
+async def _resolved(
+    scans: dict[str, Scan], target: Target, pages: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Resolve what the arbiter left and return what the leader and both reviewers are told; the
+    annotator is told what he was told before."""
+    told = [await resolve_all(scans["leader"], target, "exclude")]
+    told += [await read_list(scans[who], target, state="finalized") for who in "rj"]
+    assert await read_pages(scans["a"], target) == pages
+    return told
+
+
+@pytest.mark.parametrize("choice", ["neither", "reviewer"])
+async def test_an_arbiter_rules_like_any_other(
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    owner: Browser,
+    watch: Watch,
+    choice: str,
+) -> None:
+    """Scenario: 記號找不到, every operation on a unit that was really ruled on: the arbiter reads,
+    rules, sends it again and is refused another ruling, with the keys of a task without a test
+    set. Afterwards the reviewer and the annotator go through everything of theirs. What the arbiter
+    left goes to the project leader, who resolves it, and they go through everything again."""
+    http, db = audit_client, audit_db
+    marked, shapes = await marked_task(owner, db, prefilled=True), []
+    for task in (marked, await plain_task(owner, db)):
+        mails = {who: f"{who}{task.id.hex}@example.com" for who in ("a", "r", "j")}
+        people = {
+            who: await sign_in(
+                http, db, mail, Role(task.id, "annotator" if who == "a" else "reviewer")
+            )
+            for who, mail in mails.items()
+        }
+        await set_task(db, task.id, min_annotators=4)
+        await published(task)
+        scans = {who: Scan(browser, db, watch.engine) for who, browser in people.items()}
+        target = await target_of(db, task, mails["a"])
+        await annotate(scans["a"], target, await read_pages(scans["a"], target))
+        target = await with_reviewer(db, await target_of(db, task, mails["a"]), mails["r"])
+        await with_arbiter(db, target, mails["j"])
+        await send(scans["r"], target, settled=False)
+
+        told = await rule(scans["j"], target, choice)
+        refused = await scans["j"].call(
+            next(each for each in operations(DOCUMENT) if each.id == "updateReviewArbitration"),
+            target,
+            await CALLS["updateReviewArbitration"](target),
+        )
+        pages = await read_pages(scans["a"], target)
+        listed = [await read_list(scans[who], target, state=told["after"]["state"]) for who in "rj"]
+        codes = await write_once_reviewed(scans["a"], target, pages)
+
+        assert json.loads(refused)["code"] == "ARBITRATION_ALREADY_RULED"
+        assert told["after"]["state"] == ("finalized" if choice == "reviewer" else "disputed")
+        assert codes == ["ANNOTATION_IN_REVIEW"] * 2
+        if choice == "neither":
+            scans["leader"] = Scan(owner, db, watch.engine)
+            listed += await _resolved(scans, target, pages)
+        assert [scan.leaks for scan in scans.values()] == [[]] * len(scans)
+        assert "CANARY" not in json.dumps([told, pages, listed])
+        shapes.append(shape_of([told, pages, listed]))
+    assert await watch.leaks() == []
+    assert shapes[0] == shapes[1]

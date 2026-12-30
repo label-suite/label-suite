@@ -10,7 +10,7 @@
  *
  * Partial scenarios carry their ID and check this change's half only; the
  * title names the issue that takes the rest: completed reviews are 0 until
- * #1229 (S174, S326), the pools until #781 (S188), and the work handed back on
+ * #1229 (S174, S326), and the work handed back on
  * disable or enable until #772 (S179, S181). The review figures come from
  * items an annotator really submits in a published round (#1327). The moved S180 is not written here. Waits are web-first
  * assertions or expect.poll; there is no fixed sleep.
@@ -855,7 +855,7 @@ test.describe("review assignment", () => {
     ).toHaveCount(0);
   });
 
-  test("[03-03-S188] 爭議池與例外池兩列唯讀 (this change's half: the two rows, their order and wording with 0, no button; the real pool figures wait for #781)", async ({
+  test("爭議池與例外池兩列唯讀: the two rows, their order and wording with 0, no button; the figures are in backend/tests/integration/task/test_arbitration_numbers.py", async ({
     page,
   }) => {
     const { task } = await leaderWith(page);

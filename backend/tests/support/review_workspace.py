@@ -1,13 +1,13 @@
 """Reading and writing review units through the real routes (spec 04-02, #1228).
 
-``call`` sends one of the five operations a reviewer has in the workspace, and ``Reviewer`` is one
+``call`` sends one of the seven operations a reviewer has in the workspace, and ``Reviewer`` is one
 who is signed in to a run of ``review_floor``. The decisions are made
 up and hold no ground-truth answer (Hard Rule 6).
 """
 
 import json
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -21,25 +21,32 @@ from app.modules.task.models import TaskMembership
 from tests.factories.accounts import PLAIN
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_workspace import part_path
+from tests.support.annotation_writes import STARTED, label
+from tests.support.arbitration import arbitration_body
 from tests.support.browser import Browser
 from tests.support.history import add_person, add_slot_on, submit_slot
 from tests.support.review_floor import Floor
 
 __all__ = [
+    "ARBITRATION",
     "DRAFT",
     "FILE",
     "FRAME",
     "MARK",
     "NOBODYS_UNIT",
+    "NOT_REVIEWED",
     "OPERATIONS",
     "UNIT",
     "UNITS",
+    "SUBMISSION",
     "Reviewer",
     "as_reviewer",
     "call",
     "rename",
     "decision",
     "draft_body",
+    "review_body",
+    "reviewed",
 ]
 
 FRAME = "getReviewWorkspace"
@@ -47,7 +54,9 @@ UNITS = "listReviewWorkspaceUnits"
 UNIT = "getReviewWorkspaceUnit"
 DRAFT = "updateReviewDraft"
 FILE = "getReviewGuidelineFile"
-OPERATIONS = (FRAME, UNITS, UNIT, DRAFT, FILE)
+SUBMISSION = "updateReviewSubmission"
+ARBITRATION = "updateReviewArbitration"
+OPERATIONS = (FRAME, UNITS, UNIT, DRAFT, SUBMISSION, ARBITRATION, FILE)
 """What a reviewer can do with review units, by ``operationId``."""
 
 NOBODYS_UNIT = uuid.UUID(int=1228)
@@ -56,11 +65,16 @@ NOBODYS_UNIT = uuid.UUID(int=1228)
 MARK = "a" * 64
 """A mark of the right form that no answer has."""
 
+NOT_REVIEWED = "0"
+"""The ``reviewRevision`` of a unit nobody has sent a review of."""
+
 _PARTS: Mapping[str, str] = {
     FRAME: "review-workspace",
     UNITS: "review-workspace-units",
     UNIT: "review-workspace-units/{unit}",
     DRAFT: "review-workspace-units/{unit}/review-draft",
+    SUBMISSION: "review-workspace-units/{unit}/review-submission",
+    ARBITRATION: "review-workspace-units/{unit}/review-arbitration",
     FILE: "review-guideline-files/{group}/{index}",
 }
 
@@ -88,6 +102,37 @@ def draft_body(decisions: Sequence[dict[str, Any]] = (), revision: str = "none")
     return {"revision": revision, "decisions": list(decisions)}
 
 
+def reviewed(
+    answer: Mapping[str, Any] | None = None, chosen: str | None = "accept", *, reason: str = ""
+) -> dict[str, Any]:
+    """Return an output type with its decision as it is sent, on ``answer`` or a made-up label."""
+    return {"decision": chosen, "reason": reason, **(label() if answer is None else answer)}
+
+
+def review_body(
+    outputs: Sequence[dict[str, Any]] | None = None,
+    answer_revision: str = MARK,
+    review_revision: str = NOT_REVIEWED,
+    **changes: Any,
+) -> dict[str, Any]:
+    """Return the body that sends this review."""
+    return {
+        "answerRevision": answer_revision,
+        "reviewRevision": review_revision,
+        "startedAt": STARTED,
+        "leadTimeMs": 42_000,
+        "outputs": [reviewed()] if outputs is None else list(outputs),
+    } | changes
+
+
+_EMPTY: Mapping[str, Callable[[], dict[str, Any]]] = {
+    DRAFT: draft_body,
+    SUBMISSION: review_body,
+    ARBITRATION: arbitration_body,
+}
+"""The writes, each with a body it can read."""
+
+
 async def call(
     browser: Browser,
     task_id: uuid.UUID | str,
@@ -112,8 +157,8 @@ async def call(
         group: The group of instructions, for ``FILE``.
         index: The file's place in it.
         role: The acting role in the path.
-        content: The body of ``DRAFT``: raw bytes, or what is sent as JSON; without one no
-            decision is saved.
+        content: The body of a write: raw bytes, or what is sent as JSON; without one no decision
+            is saved, everything is accepted, and one made-up item is ruled on.
         csrf: Whether the CSRF header is sent.
         locale: The language of the page.
         **params: The query.
@@ -122,14 +167,16 @@ async def call(
     query = {"runType": "dry_run"} | params
     more: dict[str, Any] = {}
     headers = {"Accept-Language": locale}
-    if operation == DRAFT:
-        body = draft_body() if content is None else content
+    empty = _EMPTY.get(operation)
+    writes = empty is not None
+    if empty is not None:
+        body = empty() if content is None else content
         more["content"] = json.dumps(body) if isinstance(body, dict) else body
         headers["Content-Type"] = "application/json"
     return await browser.request(
-        "PUT" if operation == DRAFT else "GET",
+        "PUT" if writes else "GET",
         part_path(task_id, part, role),
-        csrf=csrf and operation == DRAFT,
+        csrf=csrf and writes,
         params={name: value for name, value in query.items() if value is not None},
         headers=headers,
         **more,

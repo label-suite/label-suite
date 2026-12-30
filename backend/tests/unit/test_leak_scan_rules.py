@@ -6,11 +6,24 @@ applies them to every request. Each exception here has its counter-example (#120
 """
 
 import re
+import uuid
 from itertools import count
+from typing import cast
 
 import pytest
+from sqlalchemy import Select, func, insert, select
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.engine import Dialect
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import constant
+from app.modules.task.models import AnnotationReviewUnit, TaskMembership
+from app.modules.task.models.review_revisions import AnnotationReviewRevision
+from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
+from app.modules.task.repository.rulings import RulingCounts
+from tests.support.leak_calls import operations
 from tests.support.leak_scan import forbidden_statement
+from tests.support.leak_scene import DOCUMENT
 
 BATCH = "dataset_import_batch"
 MANIFEST = f"{BATCH}.classification_manifest"
@@ -158,6 +171,9 @@ REVIEWS = (
     "getReviewGuidelineFile",
     "listReviewUnits",
     "getReviewItem",
+    "getReviewSummary",
+    "listUnsubmittedItems",
+    "getNextReviewUnit",
 )
 """What a reviewer does with review units."""
 DRAFT = "annotation_review_draft"
@@ -188,3 +204,194 @@ def test_only_reading_a_unit_and_saving_may_select_the_callers_own_draft(operati
 @pytest.mark.parametrize("operation", ["", "getAnnotationWorkspaceItem", "getTaskOverview"])
 def test_nobody_else_may_select_a_draft(operation: str) -> None:
     assert forbidden_statement(_select(f"{DRAFT}.decision_payload", DRAFT), operation)
+
+
+# --- What somebody has sent (#1229) -------------------------------------------------------
+
+SENT, UNIT, MEMBER = AnnotationReviewRevision, AnnotationReviewUnit, TaskMembership
+DIALECTS = [postgresql.asyncpg.dialect(), sqlite.dialect()]
+TWO = ("getReviewWorkspaceUnit", "updateReviewSubmission")
+ELSE = sorted({each.id for each in operations(DOCUMENT)} - set(TWO))
+
+
+def _said(statement: object, dialect: Dialect) -> str:
+    whole = {"render_postcompile": True}
+    text = str(statement.compile(dialect=dialect, compile_kwargs=whole))  # type: ignore[attr-defined]
+    return " ".join(text.split())
+
+
+def _own() -> Select[tuple[int, dict[str, object]]]:
+    """Return the statement that reads somebody's own last review."""
+    return (
+        select(SENT.version, SENT.decision_payload)
+        .join(UNIT, UNIT.assignment_id == SENT.assignment_id)
+        .join(MEMBER, MEMBER.id == UNIT.reviewer_membership_id)
+        .where(SENT.assignment_id == uuid.uuid4(), MEMBER.user_id == uuid.uuid4())
+        .order_by(SENT.version.desc())
+        .limit(1)
+    )
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+@pytest.mark.parametrize("operation", TWO)
+def test_the_two_may_read_the_callers_own_last_review_and_nothing_less(
+    operation: str, dialect: Dialect
+) -> None:
+    """Without the account in the condition, or with one more column or table, it is refused."""
+    own = _said(_own(), dialect)
+    wider = _said(select(SENT.version, SENT.decision_payload), dialect)
+
+    assert not forbidden_statement(own, operation)
+    assert forbidden_statement(wider, operation)
+    assert forbidden_statement(re.sub(r" AND task_membership\.user_id = \S+", "", own), operation)
+    assert forbidden_statement(own.replace("task_membership.user_id =", "1 ="), operation)
+    assert forbidden_statement(own + " UNION " + wider, operation)
+    assert forbidden_statement(own.replace("SELECT ", "SELECT 1, "), operation)
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+@pytest.mark.parametrize("operation", ELSE)
+def test_nobody_else_may_read_one(operation: str, dialect: Dialect) -> None:
+    """The left column, the frame, saving a draft and every other operation of the contract."""
+    assert forbidden_statement(_said(_own(), dialect), operation)
+    assert forbidden_statement(_said(insert(SENT), dialect), operation)
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+def test_only_sending_may_write_one_and_gets_nothing_back(dialect: Dialect) -> None:
+    written = _said(insert(SENT), dialect)
+
+    assert not forbidden_statement(written, "updateReviewSubmission")
+    assert forbidden_statement(written, "getReviewWorkspaceUnit")
+    back = f"{written} RETURNING annotation_review_submission_revision.decision_payload"
+    assert forbidden_statement(back, "updateReviewSubmission")
+
+
+# --- What an arbiter reads and writes (#1350) ---------------------------------------------
+
+VOTE, FINAL = AnnotationArbitrationVote, AnnotationFinalAnswer
+RULES_ON = ("getReviewWorkspaceUnit", "updateReviewArbitration")
+RESOLVES = ("getExceptionItem", "updateExceptionResolution")
+"""What a project leader opens and resolves an exception with; both read one unit (#1517). What else
+they may is in ``test_leak_scan_exceptions.py``."""
+NO_RULING = sorted({each.id for each in operations(DOCUMENT)} - set(RULES_ON))
+
+
+def _last_review() -> Select[tuple[uuid.UUID, int, dict[str, object]]]:
+    """Return the statement that reads the last review of a unit, whoever sent it."""
+    return (
+        select(SENT.id, SENT.version, SENT.decision_payload)
+        .where(SENT.assignment_id == uuid.uuid4())
+        .order_by(SENT.version.desc())
+        .limit(1)
+    )
+
+
+def _votes() -> Select[tuple[uuid.UUID, str, str, str, str]]:
+    return (
+        select(VOTE.id, VOTE.output_key, VOTE.item_key, VOTE.choice, VOTE.reason)
+        .where(VOTE.assignment_id == uuid.uuid4())
+        .order_by(VOTE.item_no)
+    )
+
+
+def _finals() -> Select[tuple[uuid.UUID, dict[str, object]]]:
+    ids = FINAL.assignment_id.in_([uuid.uuid4()])
+    return select(FINAL.assignment_id, FINAL.payload).where(ids)
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+@pytest.mark.parametrize("operation", RULES_ON)
+def test_whoever_opens_or_rules_on_a_unit_may_read_that_one(
+    operation: str, dialect: Dialect
+) -> None:
+    """Each as a whole statement: without the unit in it, or with more in it, it is refused."""
+    review, votes = _said(_last_review(), dialect), _said(_votes(), dialect)
+    one = r" WHERE \S+\.assignment_id = \S+"
+
+    for each in (review, votes):
+        assert not forbidden_statement(each, operation)
+        assert forbidden_statement(re.sub(one, "", each), operation)
+        assert forbidden_statement(each.replace("assignment_id =", "assignment_id >"), operation)
+        assert forbidden_statement(each.replace("SELECT ", "SELECT 1, "), operation)
+        assert forbidden_statement(f"{each} UNION {each}", operation)
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+def test_only_the_card_of_a_unit_may_read_its_final_answer(dialect: Dialect) -> None:
+    final = _said(_finals(), dialect)
+
+    assert not forbidden_statement(final, "getReviewWorkspaceUnit")
+    assert forbidden_statement(final, "updateReviewArbitration")
+    assert forbidden_statement(re.sub(r" WHERE .*", "", final), "getReviewWorkspaceUnit")
+    assert forbidden_statement(final + " OR 1 = 1", "getReviewWorkspaceUnit")
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+@pytest.mark.parametrize("table", [VOTE, FINAL])
+def test_only_ruling_may_write_one_and_gets_nothing_back(
+    table: type[VOTE | FINAL], dialect: Dialect
+) -> None:
+    written = _said(insert(table), dialect)
+
+    assert not forbidden_statement(written, "updateReviewArbitration")
+    assert forbidden_statement(written, "getReviewWorkspaceUnit")
+    assert forbidden_statement(f"{written} RETURNING *", "updateReviewArbitration")
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+@pytest.mark.parametrize("operation", NO_RULING)
+def test_nobody_else_may_read_a_ruling(operation: str, dialect: Dialect) -> None:
+    """The left column, the frame, both drafts, sending a review, the list, the annotators' own
+    pages and every other operation of the contract."""
+    read = () if operation in RESOLVES else (_last_review(), _votes())
+    write = () if operation == RESOLVES[1] else (insert(FINAL),)
+    for statement in (*read, _finals(), insert(VOTE), *write):
+        assert forbidden_statement(_said(statement, dialect), operation) or (
+            statement.is_insert and operation == RESOLVES[1]
+        )
+
+
+COUNT_THEM = (
+    *("getTaskOverview", "getTaskMemberOverview", "createTaskCycleClosure"),
+    *("updateReviewSubmission", "updateReviewArbitration"),
+    *("getExceptionWorkspace", "listExceptionItems", "updateExceptionResolution"),
+)
+"""Who shows how many items were left to the leader, or has to know whether a run is over."""
+
+
+async def _counted(runs: int) -> object:
+    """Return the statement the application counts them with."""
+    asked: list[object] = []
+
+    class Session:
+        async def scalar(self, statement: object) -> int:
+            asked.append(statement)
+            return 0
+
+    await RulingCounts(cast(AsyncSession, Session())).open_exceptions(
+        [uuid.uuid4() for _ in range(runs)]
+    )
+    [statement] = asked
+    return statement
+
+
+@pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
+async def test_how_many_were_left_to_the_leader_is_told_and_not_which(dialect: Dialect) -> None:
+    """The whole statement and by operation; the votes with that choice, one by one, by nobody."""
+    left = VOTE.choice == constant("neither")
+    rows = [
+        _said(select(column).where(left), dialect)
+        for column in (VOTE.choice, VOTE.assignment_id, VOTE.reason, func.count(VOTE.assignment_id))
+    ]
+    every = sorted({each.id for each in operations(DOCUMENT)})
+    assert set(COUNT_THEM) <= set(every)
+
+    for runs in (1, 2):
+        counted = _said(await _counted(runs), dialect)
+        allowed = [name for name in every if not forbidden_statement(counted, name)]
+        assert allowed == sorted(COUNT_THEM)
+        for name in COUNT_THEM:
+            assert forbidden_statement(re.sub(r"count\((.*?) END\)", r"\1 END", counted), name)
+            assert forbidden_statement(f"{counted} WHERE 1 = 1", name)
+    assert all(forbidden_statement(each, name) for each in rows for name in every)

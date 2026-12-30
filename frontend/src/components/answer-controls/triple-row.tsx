@@ -23,6 +23,8 @@ export interface TripleRowProps extends TextNames {
   place: RowPlace | undefined;
   /** What is wrong with the type just chosen; null for nothing. */
   error: string | null;
+  /** What the page says of the triple, such as that it will be left out. */
+  note?: string | null;
   /** Without 「類型」 and 「刪除」. */
   readOnly?: boolean;
 }
@@ -78,6 +80,7 @@ export function TripleRow({
   onDelete,
   place,
   error,
+  note = null,
   readOnly = false,
 }: TripleRowProps) {
   const { t } = useTranslation("answerControls");
@@ -115,6 +118,7 @@ export function TripleRow({
           </Button>
         </span>
       )}
+      {note === null ? null : <p className="basis-full text-warning">{note}</p>}
       {error === null || readOnly ? null : (
         <p role="alert" className="basis-full text-error">
           {error}

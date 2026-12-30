@@ -23,9 +23,15 @@ from tests.support.annotation_world import World, annotation_world, by_split, wo
 from tests.support.browser import Browser
 from tests.support.leak_scan import found_in, marked_file, reviewers_of, said, secrets_of
 from tests.support.review_list import ITEM, UNITS, ZONE, another, ask, own_floor, stored
-from tests.support.review_units import add_review_draft, review_unit
+from tests.support.review_sending import really_review
+from tests.support.review_units import add_review_draft
 from tests.support.review_workspace import Reviewer, rename
-from tests.support.review_world import set_up_review, units_of_run
+from tests.support.review_world import (
+    logged_lines,
+    set_up_review,
+    units_of_run,
+    without_now,
+)
 from tests.support.task_list import set_task_cell, sign_in
 
 pytestmark = pytest.mark.integration
@@ -64,7 +70,7 @@ async def _told(world: World, names: Mapping[str, str]) -> Told:
             text = text.replace(value, "-")
         for value, name in names.items():
             text = text.replace(value, name)
-        told[f"{operation} {how}"] = text
+        told[f"{operation} {how}"] = without_now(text)
 
     for how in _questions(TYPED + NOT_THERE):
         await keep(UNITS, **how)
@@ -76,21 +82,6 @@ async def _told(world: World, names: Mapping[str, str]) -> Told:
     return told
 
 
-_ID = re.compile(r"[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}")
-_DURATION = re.compile(r"(?i)(duration\w*[=:] ?)[0-9.]+")
-
-
-def _logged(caplog: pytest.LogCaptureFixture) -> list[str]:
-    """Return every line the platform logged, in order, without what is random; and forget them."""
-    lines = [
-        f"{r.levelname} {r.name} {r.getMessage()} {r.exc_text or ''}"
-        for r in caplog.records
-        if r.name.startswith("app")
-    ]
-    caplog.clear()
-    return [_DURATION.sub(r"\1-", _ID.sub("<id>", line)) for line in lines]
-
-
 def _hold_against_each_other(
     plain: list[str], marked: list[str], caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -99,7 +90,7 @@ def _hold_against_each_other(
     assert marked == plain
     caplog.clear()
     logging.getLogger("app.modules.task.service.review_list").info("listed is_test=%s", True)
-    [given_away] = _logged(caplog)
+    [given_away] = logged_lines(caplog)
     assert "is_test=True" in given_away
     assert [*marked, given_away] != plain
 
@@ -124,7 +115,7 @@ async def test_two_datasets_that_differ_in_the_answers_have_the_same_list(
             names = await set_up_review(world)
             caplog.clear()
             told.append(await _told(world, names))
-            logged.append(_logged(caplog))
+            logged.append(logged_lines(caplog))
             rows, tests, drawn = await _rows(world), await world.test_items(), await world.drawn()
             units = [str(slot) for slot, _, _ in await units_of_run(world.db)]
 
@@ -191,7 +182,7 @@ async def _marked(client: httpx.AsyncClient, db: AsyncSession) -> tuple[Reviewer
     await jia.owes(owed, "saved")
     await add_review_draft(db, mine, jia.member, mark="CANARY-OWN-REASON")
     await add_review_draft(db, theirs, other, mark="CANARY-REASON")
-    await review_unit(db, settled, jia.member, settled=True)
+    await really_review(jia.floor, settled, jia.member, settled=True)
     lonely, _ = await another(
         floor, third, "CANARY-ELSEWHERE", other, outputs=_answer("neutral", "x")
     )
@@ -273,7 +264,7 @@ async def test_an_annotator_gets_nothing_of_a_reviewers_list(
     await floor.write(slot, action="draft")
     outputs = _answer("negative", "somebody's answer")
     others, _ = await another(floor, slot, "李雅婷", jia.member, outputs=outputs)
-    await review_unit(db, others, jia.member, settled=True)
+    await really_review(jia.floor, others, jia.member, settled=True)
     item = await floor.item_of(slot)
 
     refused = [

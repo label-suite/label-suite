@@ -14,7 +14,10 @@ import {
   taskData,
   taskHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
-import { unitsPageHandler } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
+import {
+  reviewSummaryDataHandler,
+  unitsPageHandler,
+} from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import {
   ENTITY,
   FREE_TEXT,
@@ -68,6 +71,7 @@ beforeEach(() => {
       ),
     ),
     unitsPageHandler({ items: [] }),
+    reviewSummaryDataHandler(),
   );
 });
 afterEach(() => {
@@ -124,7 +128,7 @@ const decided = () =>
       (each) => within(each).queryAllByRole("button", { pressed: true })[0]?.textContent ?? null,
     );
 const actions = () => screen.queryByTestId("ws-action-row");
-const DRAFT = "你的決策會自動存成草稿，目前還不能送出審核。";
+const UNDECIDED = "尚未選擇決策";
 
 describe("打開", () => {
   it("[04-02-S12] 進度摘要（審核員）", async () => {
@@ -489,14 +493,13 @@ describe("畫面狀態", () => {
 });
 
 describe("操作列", () => {
-  it.each(["{Control>}s{/Control}", "{Meta>}s{/Meta}", "{Control>}{Enter}{/Control}"])(
+  it.each(["{Control>}s{/Control}", "{Meta>}s{/Meta}"])(
     "[04-02-S31] 審核員的存檔鍵無作用: %s only stops the browser",
     async (keys) => {
       await open();
       let isStopped = false;
       const watch = (event: KeyboardEvent) => {
-        if (event.key.toLowerCase() === "s" || event.key === "Enter")
-          isStopped = event.defaultPrevented;
+        if (event.key.toLowerCase() === "s") isStopped = event.defaultPrevented;
       };
       window.addEventListener("keydown", watch);
       await userEvent.keyboard(keys);
@@ -509,25 +512,23 @@ describe("操作列", () => {
   );
 
   it.each([
-    ["zh-TW", DRAFT],
-    ["en", "Your decisions are saved as a draft. You can't submit the review yet."],
-  ] as const)("[04-02-S168] 審核員看不到這個指示器 (%s)", async (language, words) => {
+    ["zh-TW", UNDECIDED, "送出審核"],
+    ["en", "No decision selected yet", "Submit review"],
+  ] as const)("[04-02-S168] 審核員看不到這個指示器 (%s)", async (language, words, submit) => {
     await open();
     await act(() => changeInterfaceLanguage(language));
 
     expect(screen.queryByTestId("ws-autosave-status")).toBeNull();
-    expect(actions()?.textContent).toBe(words);
-    expect(within(actions() ?? document.body).queryByRole("button")).toBeNull();
+    expect(actions()?.textContent).toBe(`${words}${submit}`);
+    expect(within(actions() ?? document.body).getAllByRole("button")).toHaveLength(1);
   });
 
-  it("沒存下來時不說會自動存, and takes it back once it is saved", async () => {
+  it("the line that a decision is not saved goes once it is saved", async () => {
     backend.trouble.set("draft", "offline");
     await open();
     await press("通過");
     const note = await screen.findByTestId("ws-action-note");
     expect(note).toHaveTextContent("剛才的決策沒有存下來，重新整理會不見。");
-    expect(screen.getByTestId("ws-action-words")).toHaveTextContent("目前還不能送出審核。");
-    expect(actions()).not.toHaveTextContent("自動存成草稿");
     expect(screen.getByTestId("ws-action-status")).toHaveTextContent(
       "剛才的決策沒有存下來，重新整理會不見。",
     );
@@ -540,7 +541,7 @@ describe("操作列", () => {
       expect(screen.queryByTestId("ws-action-note")).toBeNull();
     });
 
-    expect(actions()).toHaveTextContent(DRAFT);
+    expect(actions()).toHaveTextContent("送出後即定稿");
     expect(backend.unit(1).draft?.decisions[0]?.decision).toBe("accept");
   });
 
@@ -559,7 +560,7 @@ describe("操作列", () => {
     await screen.findByTestId("ws-review-card");
 
     expect(screen.queryByTestId("ws-action-note")).toBeNull();
-    expect(actions()).toHaveTextContent(DRAFT);
+    expect(actions()).toHaveTextContent(UNDECIDED);
   });
 });
 
@@ -641,6 +642,7 @@ describe("決策快捷鍵", () => {
     expect(rowsOf("工作區")).toEqual([
       ["上一筆", "Alt+←"],
       ["下一筆", "Alt+→"],
+      ["送出審核", "Ctrl/Cmd+Enter"],
     ]);
   });
 });

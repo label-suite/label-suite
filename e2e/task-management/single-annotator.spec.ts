@@ -1,12 +1,18 @@
 /**
- * One person alone takes a task from its draft to the official run, in a real
+ * One person alone takes a task from its draft to its completion, in a real
  * browser against the real back end (single-annotator task 5.2; spec 03-03
  * §抽樣設定 第 22、23 條, §概覽 第 36 條): the leader is the annotator and the
- * reviewer too. Only the end of the trial round is written by shared/task_db.py.
- * Waits are web-first assertions or expect.poll; there is no fixed sleep.
+ * reviewer too, and each step is his own work on the screen. Waits are web-first assertions or expect.poll; there is no fixed sleep.
  */
 import type { Page } from "@playwright/test";
 
+import {
+  decide,
+  finalCard,
+  readUnits,
+  sendButton,
+  unitAddress,
+} from "../shared/annotation-review.ts";
 import { LABELS } from "../shared/annotation-work.ts";
 import {
   answerBlock,
@@ -36,7 +42,7 @@ import {
   readSettings,
   startEdit,
 } from "../shared/task-settings.ts";
-import { addLeaderToTeam, finishRound, readOverview } from "../shared/trial-rounds.ts";
+import { addLeaderToTeam, readOverview } from "../shared/trial-rounds.ts";
 
 const NOTE = "只有 1 位標記員時，無法計算標記員之間的一致性（IAA）。";
 const NOTE_EN = "With only 1 annotator, agreement between annotators (IAA) can't be computed.";
@@ -56,6 +62,52 @@ async function publish(page: Page, action: string, confirm: string, done: string
   await expect(toast(page).filter({ hasText: done })).toHaveCount(1);
 }
 
+type RunType = "dry_run" | "official_run";
+
+/** Submits every item of a stage that is his, in the workspace, one after the other. */
+async function annotateAll(
+  page: Page,
+  taskId: string,
+  runType: RunType,
+  count: number,
+): Promise<void> {
+  const context = { taskId, runType };
+  const items = await readOwnItems(page, context);
+  expect(items).toHaveLength(count);
+  await openToAnswer(page, workspaceAddress(context, items[0]!.datasetItemId));
+  for (const { position } of items) {
+    await expectPlace(page, position, count);
+    const label = answerBlock(page, LABELS.block).getByRole("button", {
+      name: LABELS.first,
+      exact: true,
+    });
+    await label.click();
+    await expect(label).toHaveAttribute("aria-pressed", "true");
+    await submitButton(page).click();
+    await expect
+      .poll(async () => (await readOwnItems(page, context))[position - 1]?.status)
+      .toBe("submitted");
+  }
+}
+
+/** Approves every unit of a stage, in the workspace: each is settled and stays on the page. */
+async function reviewAll(
+  page: Page,
+  taskId: string,
+  runType: RunType,
+  count: number,
+): Promise<void> {
+  const units = await readUnits(page, taskId, runType);
+  expect(units).toHaveLength(count);
+  for (const unit of units) {
+    await page.goto(unitAddress(taskId, unit, "", runType));
+    await decide(page, LABELS.block, "approve");
+    await sendButton(page).click();
+    await expect(finalCard(page)).toBeVisible();
+  }
+  await expect(finalCard(page)).toContainText("這個任務沒有待你處理的審核");
+}
+
 /** The note under the minimum annotators, in the editor or the view. */
 function note(page: Page) {
   return page.getByTestId("single-annotator-note");
@@ -70,7 +122,7 @@ async function expectNoteFits(page: Page): Promise<void> {
   await expectNoSideScroll(page);
 }
 
-test("一個人的旅程: he sets the minimum to 1, annotates the trial round alone and starts the official run", async ({
+test("[03-03-S455] (3) 一個人兼三種角色走得完: he annotates and reviews alone, from the draft to 「標記完成」", async ({
   page,
 }) => {
   test.slow();
@@ -125,27 +177,14 @@ test("一個人的旅程: he sets the minimum to 1, annotates the trial round al
   });
 
   await test.step("every item of the round is his, and he submits them all in the workspace", async () => {
-    const context = { taskId: task.id };
-    const items = await readOwnItems(page, context);
-    expect(items).toHaveLength(SAMPLES);
-    await openToAnswer(page, workspaceAddress(context, items[0]!.datasetItemId));
-    for (const { position } of items) {
-      await expectPlace(page, position, SAMPLES);
-      const label = answerBlock(page, LABELS.block).getByRole("button", {
-        name: LABELS.first,
-        exact: true,
-      });
-      await label.click();
-      await expect(label).toHaveAttribute("aria-pressed", "true");
-      await submitButton(page).click();
-      await expect
-        .poll(async () => (await readOwnItems(page, context))[position - 1]?.status)
-        .toBe("submitted");
-    }
+    await annotateAll(page, task.id, "dry_run", SAMPLES);
   });
 
-  // Nobody can submit a review before #1229; then his real reviews end the round here.
-  finishRound(task.id);
+  await test.step("he reviews each of them himself, and the last review ends the round", async () => {
+    expect((await readOverview(page, task.id)).status).toBe("dry_run_in_progress");
+    await reviewAll(page, task.id, "dry_run", SAMPLES);
+    expect((await readOverview(page, task.id)).status).toBe("waiting_iaa_confirmation");
+  });
 
   await test.step("the overview says that there is no IAA and why, not that it failed", async () => {
     await openDetail(page, task.id, task.name);
@@ -169,5 +208,19 @@ test("一個人的旅程: he sets the minimum to 1, annotates the trial round al
     expect((await readOverview(page, task.id)).status).toBe("official_run_in_progress");
     const official = await readOwnItems(page, { taskId: task.id, runType: "official_run" });
     expect(official).toHaveLength(RECORDS - SAMPLES);
+  });
+
+  await test.step("he annotates and reviews those too, and completes the task without being asked again", async () => {
+    await annotateAll(page, task.id, "official_run", RECORDS - SAMPLES);
+    await openDetail(page, task.id, task.name);
+    const complete = nextStep(page).getByRole("button", { name: "標記完成" });
+    await expect(complete).toBeDisabled();
+    await reviewAll(page, task.id, "official_run", RECORDS - SAMPLES);
+    await openDetail(page, task.id, task.name);
+    await complete.click();
+
+    await expect(toast(page).filter({ hasText: "任務已標記完成" })).toHaveCount(1);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect((await readOverview(page, task.id)).status).toBe("completed");
   });
 });

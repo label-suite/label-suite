@@ -1,6 +1,7 @@
 /** The keys of the annotation workspace in the shortcut overview, by the role in the address. */
-import { DECISION_WORDS } from "@/features/annotation";
-import { readListAddress } from "@/lib/annotation-address";
+import { DECISION_WORDS, hasOpenRuling } from "@/features/annotation";
+import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
+import { readWorkspaceRole } from "@/lib/annotation-address";
 
 const MOVES = [
   { keys: ["Alt", "←"], labelKey: "annotationWorkspace:shortcuts.previous" },
@@ -22,7 +23,14 @@ const ANNOTATOR_GROUPS = [
 
 /** What a reviewer can press: he saves nothing himself, and decides on all output types at once. */
 const REVIEWER_GROUPS = [
-  { id: "annotationWorkspace", titleKey: "annotationWorkspace:shortcuts.group", shortcuts: MOVES },
+  {
+    id: "annotationWorkspace",
+    titleKey: "annotationWorkspace:shortcuts.group",
+    shortcuts: [
+      ...MOVES,
+      { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:review.submit.button" },
+    ],
+  },
   {
     id: "annotationReview",
     titleKey: "annotationWorkspace:review.shortcuts",
@@ -33,7 +41,38 @@ const REVIEWER_GROUPS = [
   },
 ];
 
-/** The groups of the workspace for the role its address names. */
+/**
+ * What a reviewer can press on a unit he rules on: the same key sends the
+ * ruling, and there is no decision to make for all output types at once.
+ */
+const ARBITER_GROUPS = [
+  {
+    id: "annotationWorkspace",
+    titleKey: "annotationWorkspace:shortcuts.group",
+    shortcuts: [
+      ...MOVES,
+      { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:review.arbitration.submit" },
+    ],
+  },
+];
+
+/** What a project leader can press: he only moves, for what he decides cannot be taken back. */
+const LEADER_GROUPS = [
+  {
+    id: "annotationWorkspace",
+    titleKey: "annotationWorkspace:shortcuts.group",
+    shortcuts: [
+      { keys: ["Alt", "←"], labelKey: "annotationWorkspace:exception.previous" },
+      { keys: ["Alt", "→"], labelKey: "annotationWorkspace:exception.next" },
+    ],
+  },
+];
+
+/** The groups of the workspace for the role its address names, and for what is open in it now. */
 export function annotationWorkspaceShortcutGroups(search: URLSearchParams) {
-  return readListAddress(search).role === "reviewer" ? REVIEWER_GROUPS : ANNOTATOR_GROUPS;
+  const role = readWorkspaceRole(search);
+  if (role === "project_leader") return LEADER_GROUPS;
+  if (role === "annotator") return ANNOTATOR_GROUPS;
+  const canRule = hasOpenRuling(getWorkspaceTabsSnapshot().state.activeId ?? "");
+  return canRule ? ARBITER_GROUPS : REVIEWER_GROUPS;
 }

@@ -10,8 +10,11 @@ import type { WorkspaceScope } from "../annotation-workspace-cache";
 import type { PageRange } from "../workspace-rules";
 import type { UnitPlace } from "./review-rules";
 
-/** Why nothing of the task may be shown any more; `owed` is an item he has to annotate first. */
-export type ReviewClosure = "notFound" | "denied" | "owed";
+/**
+ * Why nothing of the task may be shown any more; `owed` is an item he has to
+ * annotate first, and `finished` that nothing is left for him to review.
+ */
+export type ReviewClosure = "notFound" | "denied" | "owed" | "finished";
 
 /** What may be read again without being asked: once each, until it went well. */
 export interface ReadAgain {

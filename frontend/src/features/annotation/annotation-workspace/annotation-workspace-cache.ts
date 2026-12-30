@@ -19,9 +19,10 @@ import type {
 import {
   ANNOTATION_WORKSPACE_PATH,
   readTaskAddress,
-  type AnnotationRole,
+  readWorkspaceRole,
   type AnnotationRunType,
   type TaskAddress,
+  type WorkspaceRole,
 } from "@/lib/annotation-address";
 
 import type { FrameAnswer } from "./workspace-rules";
@@ -34,13 +35,15 @@ export interface WorkspaceScope {
   /** The task. */
   taskId: string;
   /** The acting role of the URL. */
-  role: AnnotationRole;
+  role: WorkspaceRole;
   /** The annotation stage of the URL. */
   runType: AnnotationRunType;
 }
 
 /** The scope a workspace address names. */
-export function scopeOf(address: Pick<TaskAddress, "taskId" | "role" | "runType">): WorkspaceScope {
+export function scopeOf(
+  address: Pick<TaskAddress, "taskId" | "runType"> & Pick<WorkspaceScope, "role">,
+): WorkspaceScope {
   return { taskId: address.taskId, role: address.role, runType: address.runType };
 }
 
@@ -160,8 +163,11 @@ export function releaseAnnotationWorkspaceCaches(
   for (const url of openUrls) {
     const [path, query] = url.split("?");
     if (path !== ANNOTATION_WORKSPACE_PATH) continue;
-    const address = readTaskAddress(new URLSearchParams(query));
-    if (address !== null) held.add(JSON.stringify(scopeKey(scopeOf(address))));
+    const search = new URLSearchParams(query);
+    const address = readTaskAddress(search);
+    if (address === null) continue;
+    const role = readWorkspaceRole(search);
+    held.add(JSON.stringify(scopeKey(scopeOf({ ...address, role }))));
   }
   client.removeQueries({
     queryKey: [ROOT],

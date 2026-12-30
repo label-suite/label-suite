@@ -2,8 +2,8 @@
 
 Spec ``task-overview`` 「每種輸出類型的 IAA 照同一套規則寫出來」 and ``task-publication`` 「發布
 當下的人數不夠就擋下」. Publishing, answering, reading the overview, starting the official run and
-completing the task go through the real routes, and the shipped measures compute. No review can be
-sent yet (#1229), so the units are settled by the test, and an empty closing action ends the round.
+completing the task go through the real routes, and the shipped measures compute. The units are
+settled by the test, and an empty closing action ends the round.
 """
 
 import uuid

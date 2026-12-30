@@ -35,7 +35,8 @@
     "list-filter": "List Filter",
     "data-table": "Data Table",
     "sort-head": "Sortable Table Head",
-    "pagination": "Pagination"
+    "pagination": "Pagination",
+    "ruling": "Ruling"
   },
   "count": {
     "variants": "variant × {{n}}",
@@ -275,5 +276,14 @@
     "body": "The bubble sits above its trigger; press Esc to hide it.",
     "navItem": "Dataset analysis",
     "navHint": "The nav-hint bubble sits to the item's right, light text on ink."
+  },
+  "ruling": {
+    "entity": "Sample type · atrium",
+    "mark": "atrium",
+    "overlapping": "This says why the choices do not fit together.",
+    "reason": "This is the reason a reviewer gave.",
+    "relation": "Sample type B",
+    "entities": "Sample type A",
+    "triple": "appendage→in→atrium"
   }
 }

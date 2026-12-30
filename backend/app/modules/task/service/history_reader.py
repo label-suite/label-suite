@@ -4,10 +4,10 @@
 and returns only what the level allows. It first reads the events without their content and
 then the content of those the viewer may see it of, so the rest never leaves the database.
 
-The facts of the review side come from ``REVIEW_STANDINGS``, which knows whose review a slot is.
-Arbitration and exceptions are not recorded yet, so of those it knows nothing and project leaders
-get the least there is. Whoever adds them does it there; no caller passes facts of its own
-(``tests/lint/test_history_access.py``).
+The facts of the review side come from ``REVIEW_STANDINGS``, which knows whose review a slot is
+and who arbitrates or arbitrated it. Exceptions are not handled yet, so of those it knows nothing
+and project leaders get the least there is. Whoever adds them does it there; no caller passes facts
+of its own (``tests/lint/test_history_access.py``).
 
 The annotation list is going to use this module, so it must not import what the list may not
 reach: the run progress, the work of a whole run or the dataset module
@@ -17,6 +17,7 @@ reach: the run progress, the work of a whole run or the dataset module
 import uuid
 from collections import defaultdict
 from collections.abc import Collection, Mapping
+from dataclasses import replace
 from typing import Any, Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -71,6 +72,15 @@ class ReviewStandingSource(Protocol):
 
         Answer ``False`` for whatever is not certain. Read only, and read all slots at once:
         the number of statements must not grow with them.
+        """
+        ...
+
+    async def is_settled(
+        self, db: AsyncSession, viewer: HistoryViewer, assignment_id: uuid.UUID
+    ) -> bool:
+        """Return whether the review of a slot is settled, as far as it may be told the viewer.
+
+        ``False`` for anybody who does not act as a reviewer, and whatever is not certain.
         """
         ...
 
@@ -137,7 +147,38 @@ class HistoryReader:
         units = await self._units(viewer, [assignment_id])
         if assignment_id not in units:
             return ()
-        seen = await self._seen(viewer, units, "timeline")
+        return await self._rows(await self._seen(viewer, units, "timeline"))
+
+    async def settled_chain(
+        self, viewer: HistoryViewer, assignment_id: uuid.UUID
+    ) -> tuple[HistoryContentRow, ...]:
+        """Return what was submitted and decided on a settled unit, the oldest first.
+
+        For the card of the unit alone: neither a reason nor a snapshot may go into a response, not
+        even to whoever wrote it (``conflict_chain``).
+
+        Args:
+            viewer: From ``viewer``.
+            assignment_id: The slot of the unit.
+
+        Returns:
+            Nothing while the unit is not settled, for a viewer who does not act as a reviewer and
+            for one who still has to submit his own annotation of the item.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
+        """
+        found = (await self._units(viewer, [assignment_id])).get(assignment_id)
+        if found is None:
+            return ()
+        row, facts = found
+        settled = await self._standings.is_settled(self._db, viewer, assignment_id)
+        only = {assignment_id: (row, replace(facts, settled=settled))}
+        rows = await self._rows(await self._seen(viewer, only, "settled"))
+        return tuple(each for each in reversed(rows) if isinstance(each, HistoryContentRow))
+
+    async def _rows(self, seen: list[tuple[EventHeader, HistoryLevel]]) -> tuple[HistoryRow, ...]:
+        """Return the rows of these events, the newest first, each with what its level allows."""
         if not seen:
             return ()
         contents = await self._events.contents(

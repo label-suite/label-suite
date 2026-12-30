@@ -11,6 +11,8 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { ARBITRATION_LIMIT, rulingOf } from "../arbitration-reads.mjs";
+import { EXCEPTION_LIMIT, LEFT, exceptionOnce, resolutionOf } from "../exception-reads.mjs";
 import {
   CASES,
   DIALOGUE_LIMITS,
@@ -19,12 +21,16 @@ import {
   MARKS,
   MEMORY_LIMIT,
   NEXT_ITEM_LIMIT,
+  SEND_LIMIT,
   STATES,
   UNIT_LIMIT,
+  countedOf,
   judge,
   roundsOf,
   settingsOf,
+  summaryOf,
   marksOf,
+  notes,
   ofRounds,
   report,
   triplesOf,
@@ -54,12 +60,14 @@ function problems(tier, change) {
           name: read.name,
           status: 200,
           seconds: Math.min(1, read.limit ?? 1),
-          total: read.total,
+          total: read.among?.[0] ?? read.total,
+          exceptions: [read.exceptions].flat()[0],
           submitted: read.submitted,
           shown: read.shown,
           turns: read.turns,
           marks: read.marks,
           branch: read.branch,
+          summary: read.summary,
           memory: read.memory,
           bytes: read.least ?? 1,
         })),
@@ -463,6 +471,83 @@ describe("the review of a unit", () => {
   });
 });
 
+describe("sending a review", () => {
+  const OFFICIAL = "send-review";
+  const TRIAL = "send-review-trial";
+  const index = (name, part) => CASES[name]("worked").findIndex((each) => each.name === part);
+  const slow = (name, part, seconds) => (measured) =>
+    (measured[name][index(name, part)].seconds = seconds);
+
+  test("the official run and opening what is settled have two seconds on both tiers", () => {
+    assert.equal(SEND_LIMIT, 2);
+    for (const [name, part] of [
+      [OFFICIAL, "send"],
+      [OFFICIAL, "unit, settled"],
+      [TRIAL, "unit, settled"],
+    ]) {
+      const found = [`${name} (worked), ${part}: 2.01 s, limit 2 s`];
+      assert.deepEqual(problems("lite", slow(name, part, 2.01)), found);
+    }
+  });
+
+  test("a dry run, which looks whether the round is over, has the limit of a read", () => {
+    assert.deepEqual(problems("lite", slow(TRIAL, "send", 9.9)), []);
+    assert.deepEqual(problems("lite", slow(TRIAL, "send", 10.1)), [
+      `${TRIAL} (worked), send: 10.10 s, limit 10 s`,
+    ]);
+  });
+
+  test("how long the locks are held is noted and has no limit, but may not be missing", () => {
+    for (const name of [OFFICIAL, TRIAL]) {
+      const held = CASES[name]("worked").filter((each) => each.name.startsWith("locks held"));
+      assert.equal(held.length, 3);
+      assert.deepEqual(problems("lite", slow(name, held[0].name, 60)), []);
+      assert.deepEqual(
+        problems("lite", (measured) => measured[name].splice(index(name, held[0].name), 1)),
+        [`${name} (worked), ${held[0].name}: not measured`],
+      );
+    }
+  });
+
+  test("each is done three times, the longest counts, and what is opened has to be settled", () => {
+    for (const name of [OFFICIAL, TRIAL])
+      for (const each of CASES[name]("worked").filter(({ url }) => url))
+        assert.deepEqual([each.times, each.worst], [3, true]);
+    const other = (measured) =>
+      (measured[OFFICIAL][index(OFFICIAL, "unit, settled")].branch = "reviewable");
+    assert.deepEqual(problems("lite", other), [
+      `${OFFICIAL} (worked), unit, settled: branch reviewable, expected finalized`,
+    ]);
+  });
+
+  test("whoever else counts the run is measured: the overview and completing the task", () => {
+    const names = (name) => CASES[name]("worked").map((each) => each.name);
+    assert.ok(names(TRIAL).includes("task overview"));
+    assert.ok(names(OFFICIAL).includes("task overview"));
+    assert.ok(names(OFFICIAL).includes("completing, refused"));
+    assert.ok(!names(TRIAL).includes("completing, refused"));
+    assert.deepEqual(problems("lite", slow(OFFICIAL, "completing, refused", 10.1)), [
+      `${OFFICIAL} (worked), completing, refused: 10.10 s, limit 10 s`,
+    ]);
+  });
+
+  test("only the refusal that counts the run is a measurement of completing", () => {
+    assert.equal(countedOf(400, { code: "TASK_CLOSURE_INVALID" }), 200);
+    assert.equal(countedOf(400, { code: "VALIDATION_FAILED" }), 400);
+    assert.equal(countedOf(409, { code: "TASK_LIFECYCLE_CONFLICT" }), 409);
+    assert.equal(countedOf(504, null), 504);
+  });
+
+  test("there are 200,000 items, and ten reviewers have 20,000 units each", () => {
+    const amount = "tasks=1, items=200_000, per_item=1, reviewers=10, leads=True";
+    assert.match(AMOUNTS, new RegExp(`"send-review": Case\\(\\s*${amount}\\s*\\)`));
+    assert.match(
+      AMOUNTS,
+      new RegExp(`"send-review-trial": Case\\(\\s*${amount}, trial=True\\s*\\)`),
+    );
+  });
+});
+
 describe("a reviewer's annotation list", () => {
   const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
   const urls = (name) => CASES[name]("worked").map(({ url }) => url(["T", "U", "I", "A"]));
@@ -634,6 +719,376 @@ describe("the cases of the workspace", () => {
       assert.ok(urls.some((url) => url.includes(`annotation-workspace-items/${item}?`)));
     for (const offset of [3, 53])
       assert.ok(urls.some((url) => url.endsWith(`limit=50&offset=${offset}`)));
+  });
+});
+
+describe("what a reviewer is told of a whole task", () => {
+  const names = Object.keys(CASES).filter((name) => name.startsWith("summary-"));
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+
+  test("three moments of both stages, and the exclusions of this run and of another task", () => {
+    assert.deepEqual(names, [
+      "summary-new",
+      "summary-late",
+      "summary-done",
+      "summary-trial-new",
+      "summary-trial-late",
+      "summary-trial-done",
+      "summary-excluded",
+      "summary-elsewhere",
+      "summary-trial-few",
+    ]);
+    for (const amount of [
+      "per_item=1, reviewers=10, open_items=200_000",
+      "per_item=1, reviewers=10, open_items=20)",
+      "per_item=1, reviewers=10, settled=200_000",
+      "per_item=3, reviewers=10, open_items=200_000",
+      "per_item=3, reviewers=10, open_items=20)",
+      "per_item=3, reviewers=10, settled=600_000",
+      "open_items=20, excluded=100_000",
+      "open_items=20, elsewhere=600_000",
+      "open_items=20, elsewhere=300",
+    ])
+      assert.ok(AMOUNTS.includes(amount), amount);
+  });
+
+  test("each read has the limit of its tier, three times, and the longest counts", () => {
+    for (const name of names)
+      for (const read of ["summary", "entries, first page", "entries, last page", "next unit"]) {
+        const slow = (measured) => (measured[name][at(name, read)].seconds = 10.01);
+
+        assert.deepEqual(problems("lite", slow), [
+          `${name} (worked), ${read}: 10.01 s, limit 10 s`,
+        ]);
+        const { times, worst } = CASES[name]("worked")[at(name, read)];
+        assert.deepEqual([times, worst], [3, true]);
+      }
+    const first = CASES["summary-late"]("worked")[0];
+    assert.deepEqual([first.name, first.fresh], ["summary of a new process", true]);
+  });
+
+  const LATER = [
+    "summary-late",
+    "summary-done",
+    "summary-trial-late",
+    "summary-trial-done",
+    "summary-trial-few",
+  ];
+  const slowNew =
+    (name, change = { seconds: 7.27 }) =>
+    (measured) =>
+      Object.assign(measured[name][at(name, "summary")], change);
+
+  test("without statistics only a run that was just published is held to the limit", () => {
+    for (const name of names) {
+      const held = [`${name} (new), summary: 7.27 s, limit 5 s`];
+
+      assert.deepEqual(problems("production", slowNew(name)), LATER.includes(name) ? [] : held);
+      // With statistics every one of them is, and SQLite has no such state at all.
+      const index = CASES[name]("new").length + at(name, "summary");
+      assert.deepEqual(
+        problems("production", (measured) => (measured[name][index].seconds = 5.01)),
+        [`${name} (worked), summary: 5.01 s, limit 5 s`],
+      );
+    }
+  });
+
+  test("what is not held to it is still measured, has to be right and is told", () => {
+    const [name] = LATER;
+    const what = `${name} (new), summary`;
+
+    assert.deepEqual(problems("production", slowNew(name, { seconds: NaN })), [
+      `${what}: not measured`,
+    ]);
+    assert.deepEqual(problems("production", slowNew(name, { summary: "1/1/1/false" })), [
+      `${what}: 1/1/1/false, expected 199980/199980/20/false`,
+    ]);
+    const slow = [
+      { state: "new", name: "summary", seconds: 7.27 },
+      { state: "new", name: "next unit", seconds: 4.99 },
+      { state: "worked", name: "summary", seconds: 1 },
+    ];
+    const told = "7.27 s without statistics, over the 5 s that hold with them; a known limit";
+    assert.deepEqual(notes("production", { [name]: slow }, [name]), [`${what}: ${told}`]);
+    assert.deepEqual(notes("lite", { [name]: slow }, [name]), []);
+  });
+
+  test("the numbers have to be those of the case", () => {
+    const expected = (name) => CASES[name]("worked")[at(name, "summary")].summary;
+
+    assert.deepEqual(names.map(expected), [
+      "0/0/200000/false",
+      "199980/199980/20/false",
+      "200000/0/0/true",
+      "0/0/200000/false",
+      "599940/599940/20/false",
+      "600000/0/0/true",
+      "99980/99980/20/false",
+      "199980/199980/20/false",
+      "599940/599940/20/false",
+    ]);
+    assert.deepEqual(
+      problems("lite", (measured) => {
+        measured["summary-done"][at("summary-done", "summary")].summary = "200000/0/0/false";
+      }),
+      ["summary-done (worked), summary: 200000/0/0/false, expected 200000/0/0/true"],
+    );
+    assert.deepEqual(
+      problems("lite", (measured) => (measured["summary-excluded"].at(4).total = 19_998)),
+      ["summary-excluded (worked), next unit: 19998 rows, expected 9998"],
+    );
+  });
+
+  test("the summary is told by its own numbers and nothing else by them", () => {
+    const data = { unitCount: 4, pendingCount: 1, unsubmittedItemCount: 96, isCompleted: false };
+
+    assert.equal(summaryOf({ ...data, coverageRate: 75 }), "4/1/96/false");
+    assert.equal(summaryOf({ total: 4, unitCount: 4 }), undefined);
+  });
+
+  test("the three counts are noted alone, from one run of the probe", () => {
+    for (const name of names) {
+      const alone = CASES[name]("worked").filter(({ probe }) => probe);
+
+      assert.deepEqual(
+        alone.map(({ probe, script, limit }) => [probe, script, limit]),
+        [
+          ["slot counts", "summary_probe.py", Infinity],
+          ["unit counts", undefined, Infinity],
+          ["item counts", undefined, Infinity],
+        ],
+      );
+    }
+  });
+
+  test("both ends of the entries are read, and the stage is the one of the case", () => {
+    const urls = CASES["summary-trial-new"]("new").map(({ url }) => url?.(["T"]));
+
+    assert.ok(urls[1].endsWith("/acting-roles/reviewer/review-summary?runType=dry_run"));
+    assert.ok(urls[2].endsWith("/unsubmitted-items?runType=dry_run&limit=100&offset=0"));
+    assert.ok(urls[3].endsWith("/unsubmitted-items?runType=dry_run&limit=100&offset=199900"));
+    assert.ok(urls[4].endsWith("/next-review-unit?runType=dry_run"));
+  });
+});
+
+describe("the cases of an arbiter", () => {
+  const names = Object.keys(CASES).filter((name) => name.startsWith("arbitrate"));
+  const at = (name, read) => CASES[name]("worked").findIndex((one) => one.name === read);
+  /** Where the read is among the measurements of PostgreSQL, which has both states. */
+  const inState = (name, read, state) =>
+    at(name, read) + (state === "worked" ? CASES[name]("new").length : 0);
+  const slow = (name, read, seconds, state = "worked") =>
+    problems("production", (measured) => {
+      measured[name][inState(name, read, state)].seconds = seconds;
+    });
+
+  test("the amounts are those of the design", () => {
+    assert.deepEqual(names, [
+      ...["arbitrate", "arbitrate-trial", "arbitrate-elsewhere", "arbitrate-new", "arbitrate-done"],
+    ]);
+    const shared = "items=200_000,\\s+per_item=1,\\s+reviewers=10,\\s+leads=True,\\s+";
+    assert.match(
+      AMOUNTS,
+      new RegExp(`"arbitrate": Case\\(\\s+tasks=1,\\s+${shared}disputed=20_000,`),
+    );
+    assert.match(AMOUNTS, /_DISPUTES = Rulings\(left=2_000, many=2, idle=True\)/);
+  });
+
+  test("two seconds for everything, but a ruling on a dry run has the limit of a read", () => {
+    assert.equal(ARBITRATION_LIMIT, 2);
+    for (const read of ["next unit", "list, last page", "the pools", "unit in dispute"])
+      for (const name of ["arbitrate", "arbitrate-trial", "arbitrate-elsewhere"])
+        assert.deepEqual(slow(name, read, 2.01), [`${name} (worked), ${read}: 2.01 s, limit 2 s`]);
+    for (const read of ["rule", "rule on 500 items"]) {
+      assert.deepEqual(slow("arbitrate", read, 2.01), [
+        `arbitrate (worked), ${read}: 2.01 s, limit 2 s`,
+      ]);
+      assert.deepEqual(slow("arbitrate-trial", read, 5), []);
+      assert.deepEqual(slow("arbitrate-trial", read, 5.01), [
+        `arbitrate-trial (worked), ${read}: 5.01 s, limit 5 s`,
+      ]);
+    }
+  });
+
+  test("without statistics only what counts the slots of a dry run loses its limit", () => {
+    const counting = ["task overview", "rule", "rule on 500 items"];
+    for (const name of names)
+      for (const { name: read, limit, probe } of CASES[name]("new")) {
+        const what = `${name}, ${read}`;
+        if (name === "arbitrate-trial" && counting.includes(read)) {
+          assert.equal(limit, Infinity, what);
+          assert.deepEqual(slow(name, read, 60, "new"), [], what);
+        } else if (!probe) {
+          assert.equal(limit, 2, what);
+          assert.deepEqual(slow(name, read, 2.01, "new"), [
+            `${name} (new), ${read}: 2.01 s, limit 2 s`,
+          ]);
+        }
+      }
+    for (const read of counting)
+      assert.deepEqual(slow("arbitrate-trial", read, 5.01), [
+        `arbitrate-trial (worked), ${read}: 5.01 s, limit 5 s`,
+      ]);
+  });
+
+  test("what is not held to its limit is told once it takes longer", () => {
+    const measured = {
+      "arbitrate-trial": [
+        { state: "new", name: "rule", seconds: 5.5 },
+        { state: "new", name: "task overview", seconds: 4.9 },
+        { state: "new", name: "locks held, time 1", seconds: 9 },
+      ],
+    };
+    assert.deepEqual(notes("production", measured, ["arbitrate-trial"]), [
+      "arbitrate-trial (new), rule: 5.50 s without statistics, over the 5 s that hold with them; a known limit",
+    ]);
+  });
+
+  test("the numbers have to be right, before the rulings and after them", () => {
+    const with_ = (read, change) =>
+      problems("lite", (measured) =>
+        Object.assign(measured.arbitrate[at("arbitrate", read)], change),
+      );
+
+    assert.deepEqual(with_("next unit", { total: 16_193 }), []);
+    assert.deepEqual(with_("next unit", { total: 0 }), [
+      "arbitrate (worked), next unit: 0 rows, expected 16200 or 16193",
+    ]);
+    assert.deepEqual(with_("the pools", { exceptions: 0 }), [
+      "arbitrate (worked), the pools: 0 left, expected 2000",
+    ]);
+    assert.deepEqual(with_("unit of 500 items", { branch: "finalized" }), [
+      "arbitrate (worked), unit of 500 items: branch finalized, expected arbitration",
+    ]);
+  });
+
+  test("each state rules on a large unit of its own, and reads it afterwards", () => {
+    const made = ["T", "U", "I", "A", "L1", "L2"];
+    const url = (state, read) =>
+      CASES.arbitrate(state)
+        [at("arbitrate", read)].url(made)
+        .match(/units\/(\w+)/)[1];
+
+    assert.equal(url("new", "unit in dispute"), "U");
+    for (const read of ["unit of 500 items", "rule on 500 items", "settled unit of 500 items"])
+      assert.deepEqual([url("new", read), url("worked", read)], ["L1", "L2"]);
+  });
+
+  test("a ruling answers everything that is in dispute", () => {
+    const items = ["a", "b"].map((itemKey) => ({ outputType: "x", itemKey, isWhole: false }));
+    const data = { reviewRevision: "1", arbitration: { items } };
+
+    assert.deepEqual(rulingOf(data, new Date(0)), {
+      reviewRevision: "1",
+      startedAt: "1970-01-01T00:00:00.000Z",
+      leadTimeMs: 0,
+      items: ["a", "b"].map((itemKey) => ({
+        ...{ outputType: "x", itemKey, choice: "reviewer", reason: "" },
+      })),
+    });
+  });
+});
+
+describe("the cases of the exception pool", () => {
+  const names = Object.keys(CASES).filter((name) => name.startsWith("resolve"));
+  const place = (name, read, state) =>
+    CASES[name]("worked").findIndex((one) => one.name === read) +
+    (state === "worked" ? CASES[name]("new").length : 0);
+  const slow = (name, read, seconds, state = "worked") =>
+    problems("production", (measured) => {
+      measured[name][place(name, read, state)].seconds = seconds;
+    });
+
+  test("the amounts are those of the design", () => {
+    assert.deepEqual(names, ["resolve", "resolve-trial", "resolve-elsewhere", "resolve-wide"]);
+    assert.match(AMOUNTS, /_LEFT = Rulings\(left=20_000, many=2, idle=True, resolved=10_000\)/);
+    assert.equal(LEFT, 10_998);
+    assert.match(AMOUNTS, /"resolve": Case\(\s+tasks=1,\s+items=200_000,/);
+  });
+
+  test("two seconds for everything, with and without statistics", () => {
+    assert.equal(EXCEPTION_LIMIT, 2);
+    for (const name of names)
+      for (const { name: read, probe } of CASES[name]("new")) {
+        if (probe || (name === "resolve-trial" && ["resolve", "task overview"].includes(read)))
+          continue;
+        for (const state of ["new", "worked"])
+          assert.deepEqual(slow(name, read, 2.01, state), [
+            `${name} (${state}), ${read}: 2.01 s, limit 2 s`,
+          ]);
+      }
+  });
+
+  test("a resolution in a dry run has the limit of a read, and none without statistics", () => {
+    for (const read of ["resolve", "task overview"]) {
+      assert.deepEqual(slow("resolve-trial", read, 5), []);
+      assert.deepEqual(slow("resolve-trial", read, 5.01), [
+        `resolve-trial (worked), ${read}: 5.01 s, limit 5 s`,
+      ]);
+      assert.deepEqual(slow("resolve-trial", read, 60, "new"), []);
+    }
+    const atOnce = CASES["resolve-trial"]("new").filter(({ name }) => name.includes("at once"));
+    assert.deepEqual(atOnce, []);
+  });
+
+  test("the numbers have to be right, before the resolutions and after them", () => {
+    const with_ = (name, read, change) =>
+      problems("lite", (measured) =>
+        Object.assign(measured[name][place(name, read, "new")], change),
+      );
+
+    assert.deepEqual(with_("resolve", "exceptions, first page", { total: 10_492 }), []);
+    assert.deepEqual(with_("resolve", "exceptions, first page", { total: 0 }), [
+      "resolve (worked), exceptions, first page: 0 rows, expected 10998 or 10492",
+    ]);
+    assert.deepEqual(with_("resolve-trial", "the pools", { exceptions: 20_998 }), [
+      "resolve-trial (worked), the pools: 20998 left, expected 10998 or 10992",
+    ]);
+  });
+
+  test("an answer of his own for many items, and the annotator's side for one", () => {
+    const spans = [{ text: "a" }, { text: "b" }];
+    const data = { resolutionRevision: 3, answer: [{ value: { spans } }] };
+    const same = { resolutionRevision: 3, reason: "", leadTimeMs: 0 };
+
+    const [one, many] = [1, 500].map((count) => resolutionOf(data, count, new Date(0)));
+
+    const startedAt = "1970-01-01T00:00:00.000Z";
+    assert.deepEqual(one, { ...same, startedAt, action: "annotator", customAnswer: null });
+    const customAnswer = { value: { spans: [{ text: "a" }] }, bypassed: false };
+    assert.deepEqual(many, { ...same, startedAt, action: "custom", customAnswer });
+  });
+
+  test("what was resolved is counted, and the unit is the one that was asked for", async (t) => {
+    const rows = {
+      0: [
+        { exceptionId: "O", unitId: "other" },
+        { exceptionId: "S", unitId: "small" },
+      ],
+      100: [{ exceptionId: "L", unitId: "large" }],
+    };
+    const asked = [];
+    let left = 9;
+    t.mock.method(globalThis, "fetch", async (url, { method = "GET" }) => {
+      asked.push(`${method} ${url}`);
+      const data = url.includes("limit=")
+        ? { total: 10, items: rows[new URL(url, "http://x").searchParams.get("offset")] ?? [] }
+        : { pendingCount: left, resolutionRevision: 0, answer: [{ value: { spans: [{}] } }] };
+      return { status: 200, text: async () => JSON.stringify({ data }) };
+    });
+    const made = ["T", "U", "I", "A", "large", "other"];
+    const go = (what) => exceptionOnce({ base: "" }, {}, "/exception-items?r=1", made, what);
+
+    assert.equal((await go({ send: 1 })).status, 200);
+    assert.deepEqual(asked.slice(1), [
+      "GET /exception-items/S?r=1",
+      "PUT /exception-items/S/exception-resolution?r=1",
+    ]);
+    await go({ unit: (all) => all[4] });
+    assert.equal(asked.at(-1), "GET /exception-items/L?r=1");
+    left = 10;
+    await assert.rejects(go({ send: 1 }), /0 items were resolved, not 1/);
+    await assert.rejects(go({ unit: () => "none" }), /is not in the list/);
   });
 });
 

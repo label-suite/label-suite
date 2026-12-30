@@ -279,7 +279,7 @@
         "name": "處置最終例外"
       },
       "annotationDisputeAdjudicate": {
-        "description": "arbiter_ids 為空時由專案負責人裁定爭議",
+        "description": "沒有仲裁者可以裁定時，由專案負責人裁定爭議",
         "name": "裁定爭議"
       },
       "datasetStatsView": {

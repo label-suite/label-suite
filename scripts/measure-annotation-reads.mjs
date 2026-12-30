@@ -11,6 +11,20 @@
 // their annotation list there, and in "review-trial", with three annotators to an item, and in
 // "review-left", with 5,000 annotators who left (reviewer-list-rows A-9). "review-large" has items
 // of 20 answers of 5 MiB: one of them alone may take 20 s, and the backend at most 700 MB.
+// "send-review" and "send-review-trial" send reviews that settle units, of the official run in 2 s
+// and of a dry run in the time of a read, open a settled one in 2 s, and note how long the task is
+// locked (annotation-review-submission A11). There the task's overview is read as well, and the
+// official run is asked to be completed, which is refused once everything was counted.
+// The "summary-" cases read what a reviewer is told of the whole task (reviewer-list-summary, "花多
+// 少"): right after a publication, with twenty items left and once everything is settled, for the
+// official run and for a dry run of 600,000 slots, and with very many excluded slots in this run or
+// in another task, or with three hundred: PostgreSQL would rather read so small a table whole.
+// The "arbitrate" cases are in arbitration-reads.mjs and the "resolve" cases in exception-reads.mjs.
+// Nobody works on those any more; "worked" has statistics and nothing else. A run that was just
+// published has to keep the limit without statistics as well. The later moments have to keep it
+// with them: autovacuum, which is off only here, has normally counted before hundreds of thousands
+// of rows are there, though PostgreSQL promises no time for it. How long they take without
+// is printed as a NOTE, because it is a known limit.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -34,6 +48,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
+import { arbitrationCases, ruleOnce } from "./arbitration-reads.mjs";
+import { exceptionCases, exceptionOnce } from "./exception-reads.mjs";
 import { Stack } from "./measure-dataset-import.mjs";
 import { ROOT } from "./sample-tasks/transform.mjs";
 
@@ -281,6 +297,35 @@ function readsOfAReview({ total, submitted, branch }) {
   ];
 }
 
+/**
+ * The most seconds to send a review of the official run and to open a settled unit, on either tier
+ * (annotation-review-submission A11).
+ */
+export const SEND_LIMIT = 2;
+
+/**
+ * A reviewer settles three of his 20,000 units, one after the other as he is led on, and opens the
+ * first of them. A probe inside the back-end container settles three more, because only there can
+ * be told how long the task is locked; that is noted and has no limit.
+ */
+function partsOfSending(runType, limit, more = []) {
+  const thrice = { times: TIMES, worst: true };
+  const url = (made) =>
+    `/api/v1/tasks/${made[0]}/acting-roles/reviewer/review-workspace-units/${made[1]}?runType=${runType}`;
+  return [
+    { name: "send", ...thrice, ...(limit && { limit }), review: true, url },
+    { name: "unit, settled", ...thrice, limit: SEND_LIMIT, branch: "finalized", url },
+    { name: "task overview", ...thrice, url: ([task]) => `/api/v1/tasks/${task}/task-overview` },
+    ...more.map((part) => ({ ...thrice, ...part })),
+    ...Array.from({ length: TIMES }, (_, index) => ({
+      name: `locks held, time ${index + 1}`,
+      limit: Infinity,
+      probe: "locks held",
+      script: "review_probe.py",
+    })),
+  ];
+}
+
 /** The most seconds the answers of one item may take alone, on either tier (A-9 there). */
 export const ITEM_LIMIT = 20;
 /** The most MB the backend may take while it reads the largest answers. */
@@ -365,6 +410,88 @@ function readsOfLargeAnswers() {
 /** Of ten items with 20 answers each every tenth unit is his; the first three items are large. */
 const LARGE_UNITS = 20;
 
+/**
+ * What a reviewer is told of the whole task: the summary, both ends of the items nobody submitted
+ * and the unit to go on with. The numbers have to be right, or the wrong data was measured. The
+ * three counts are also timed one by one inside the back-end container; those are only noted.
+ */
+function readsOfASummary(runType, { units, pending, open, next }) {
+  const thrice = { times: TIMES, worst: true };
+  const url = (part, more = "") => {
+    return (made) => `${reviewList(made, part)}?runType=${runType}${more}`;
+  };
+  const summary = {
+    ...thrice,
+    total: MINE,
+    summary: [units, pending, open, open === 0 && pending === 0].join("/"),
+    url: url("review-summary"),
+  };
+  const entries = (name, offset) => ({
+    name: `entries, ${name}`,
+    ...thrice,
+    total: open,
+    url: url("unsubmitted-items", `&limit=${PAGE}&offset=${offset}`),
+  });
+  const alone = ["slot counts", "unit counts", "item counts"];
+  return [
+    { name: "summary of a new process", fresh: true, ...summary },
+    { name: "summary", ...summary },
+    entries("first page", 0),
+    entries("last page", Math.max(open - PAGE, 0)),
+    { name: "next unit", ...thrice, total: next, url: url("next-review-unit") },
+    ...alone.map((probe, index) => ({
+      name: `${probe} alone`,
+      limit: Infinity,
+      probe,
+      ...(index === 0 && { script: "summary_probe.py" }),
+    })),
+  ];
+}
+
+const LEFT = 20;
+/** The reads of a later moment: before there are statistics their time is told and not judged. */
+const judgedWithStatistics = (state, reads) =>
+  state === "new"
+    ? reads.map((read) => ({ ...read, held: read.limit, limit: Infinity, noted: !read.probe }))
+    : reads;
+/** The three moments of a run whose items have so many slots; a tenth of the units is his. */
+const summaries = (runType, slots) => ({
+  new: () => readsOfASummary(runType, { units: 0, pending: 0, open: MINE, next: 0 }),
+  late: (state) => {
+    const units = (MINE - LEFT) * slots;
+    const numbers = { units, pending: units, open: LEFT, next: units / 10 };
+    return judgedWithStatistics(state, readsOfASummary(runType, numbers));
+  },
+  done: (state) => {
+    const numbers = { units: MINE * slots, pending: 0, open: 0, next: 0 };
+    return judgedWithStatistics(state, readsOfASummary(runType, numbers));
+  },
+});
+const OF_THE_OFFICIAL_RUN = summaries("official_run", 1);
+const OF_A_DRY_RUN = summaries("dry_run", 3);
+
+/** The cases nobody works on after they were loaded: what is there is what is measured. */
+const AS_LOADED = new Set([
+  "summary-new",
+  "summary-late",
+  "summary-done",
+  "summary-trial-new",
+  "summary-trial-late",
+  "summary-trial-done",
+  "summary-excluded",
+  "summary-elsewhere",
+  "summary-trial-few",
+  "arbitrate",
+  "arbitrate-trial",
+  "arbitrate-elsewhere",
+  "arbitrate-new",
+  "arbitrate-done",
+  "resolve",
+  "resolve-trial",
+  "resolve-elsewhere",
+  "resolve-wide",
+]);
+
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
   official: (state) => readsOfOneTask("official_run", state),
@@ -395,6 +522,32 @@ export const CASES = {
   "review-left": () =>
     readsOfAReviewList({ runType: "official_run", states: PENDING, byOne: 5_000 }),
   "review-large": () => readsOfLargeAnswers(),
+  "send-review": () =>
+    partsOfSending("official_run", SEND_LIMIT, [
+      {
+        name: "completing, refused",
+        complete: true,
+        url: ([task]) => `/api/v1/tasks/${task}/task-cycle-closures`,
+      },
+    ]),
+  "send-review-trial": () => partsOfSending("dry_run"),
+  "summary-new": OF_THE_OFFICIAL_RUN.new,
+  "summary-late": OF_THE_OFFICIAL_RUN.late,
+  "summary-done": OF_THE_OFFICIAL_RUN.done,
+  "summary-trial-new": OF_A_DRY_RUN.new,
+  "summary-trial-late": OF_A_DRY_RUN.late,
+  "summary-trial-done": OF_A_DRY_RUN.done,
+  "summary-excluded": () => {
+    const units = MINE / 2 - LEFT;
+    return readsOfASummary("official_run", { units, pending: units, open: LEFT, next: units / 10 });
+  },
+  "summary-elsewhere": () => {
+    const units = MINE - LEFT;
+    return readsOfASummary("official_run", { units, pending: units, open: LEFT, next: units / 10 });
+  },
+  "summary-trial-few": OF_A_DRY_RUN.late,
+  ...arbitrationCases(judgedWithStatistics),
+  ...exceptionCases(judgedWithStatistics),
 };
 
 /**
@@ -417,8 +570,12 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
         );
         if (read === undefined || !Number.isFinite(read.seconds)) return [`${what}: not measured`];
         if (read.status !== 200) return [`${what}: answered ${read.status}`];
-        if (read.total !== expected.total)
-          return [`${what}: ${read.total} rows, expected ${expected.total}`];
+        const { among = [expected.total] } = expected;
+        if (!among.includes(read.total))
+          return [`${what}: ${read.total} rows, expected ${among.join(" or ")}`];
+        const left = [expected.exceptions].flat();
+        if (!left.includes(read.exceptions))
+          return [`${what}: ${read.exceptions} left, expected ${left.join(" or ")}`];
         if (read.submitted !== expected.submitted)
           return [`${what}: ${read.submitted} submitted, expected ${expected.submitted}`];
         if (read.shown !== expected.shown)
@@ -429,6 +586,8 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
           return [`${what}: ${read.marks} marks, expected ${expected.marks}`];
         if (read.branch !== expected.branch)
           return [`${what}: branch ${read.branch}, expected ${expected.branch}`];
+        if (read.summary !== expected.summary)
+          return [`${what}: ${read.summary}, expected ${expected.summary}`];
         const { least, most } = expected;
         if (most !== undefined && !(read.bytes >= least && read.bytes <= most))
           return [`${what}: ${read.bytes} bytes, expected ${least} to ${most}`];
@@ -439,6 +598,25 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
         return [];
       }),
     ),
+  );
+}
+
+/** The reads that are not judged without statistics and took longer than what holds with them. */
+export function notes(tier, measured, cases) {
+  return cases.flatMap((name) =>
+    STATES[tier].flatMap((state) => {
+      const noted = CASES[name](state).filter((read) => read.noted);
+      return (measured[name] ?? [])
+        .filter((one) => one.state === state)
+        .map((one) => ({ ...one, expected: noted.find((read) => read.name === one.name) }))
+        .filter(({ expected }) => expected !== undefined)
+        .map((one) => ({ ...one, limit: one.expected.held ?? LIMITS[tier] }))
+        .filter(({ seconds, limit }) => seconds > limit)
+        .map(({ name: read, seconds, limit }) => {
+          const over = `over the ${limit} s that hold with them; a known limit`;
+          return `${name} (${state}), ${read}: ${seconds.toFixed(2)} s without statistics, ${over}`;
+        });
+    }),
   );
 }
 
@@ -544,6 +722,59 @@ async function saveOnce(stack, headers, url, round) {
   return { status: response.status, seconds: (performance.now() - started) / 1_000 };
 }
 
+/**
+ * Settles the unit the reviewer was led to, `made[1]` at first, and returns the seconds of sending
+ * alone. `made.next` is the unit to go on with.
+ */
+async function reviewOnce(stack, headers, url, made) {
+  const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
+  const here = url.replace(made[1], made.next ?? made[1]);
+  const read = await fetch(`${stack.base}${here}`, { headers: all });
+  const { data } = await read.json();
+  const outputs = data.answer.outputs.map(({ outputType, value, bypassed, bypassReason }) => ({
+    ...{ outputType, value, bypassed, bypassReason },
+    ...{ decision: "accept", reason: "" },
+  }));
+  const body = JSON.stringify({
+    answerRevision: data.answer.revision,
+    reviewRevision: data.reviewRevision,
+    startedAt: new Date().toISOString(),
+    leadTimeMs: 0,
+    outputs,
+  });
+  const started = performance.now();
+  const response = await fetch(`${stack.base}${here.replace("?", "/review-submission?")}`, {
+    method: "PUT",
+    headers: all,
+    body,
+  });
+  const text = await response.text();
+  const seconds = (performance.now() - started) / 1_000;
+  if (response.status !== 200) return { status: response.status, seconds };
+  const sent = JSON.parse(text).data;
+  if (sent.state !== "finalized") throw new Error(`a review left its unit ${sent.state}`);
+  made.next = sent.actionable.next.unitId;
+  return { status: 200, seconds };
+}
+
+/** The status to judge completing by: it was measured when it was refused for what is left. */
+export function countedOf(status, body) {
+  return status === 400 && body?.code === "TASK_CLOSURE_INVALID" ? 200 : status;
+}
+
+/** Asks for the task to be completed while units are waiting: all is counted, nothing changes. */
+async function completeOnce(stack, headers, url) {
+  const started = performance.now();
+  const response = await fetch(`${stack.base}${url}`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json", Connection: "close" },
+    body: JSON.stringify({ kind: "completed", cycleNo: 1, roundNo: 1, reason: "" }),
+  });
+  const body = await response.json().catch(() => null);
+  const seconds = (performance.now() - started) / 1_000;
+  return { status: countedOf(response.status, body), seconds };
+}
+
 /** Submits marks to the item at `url` and returns the status and the seconds of that alone. */
 async function sendOnce(stack, headers, url, spans) {
   const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
@@ -568,6 +799,13 @@ async function sendOnce(stack, headers, url, spans) {
   return { status: response.status, seconds };
 }
 
+/** The units, the pending ones, the items nobody submitted and "completed" of a summary. */
+export function summaryOf(data) {
+  if (data.coverageRate === undefined) return undefined;
+  const { unitCount, pendingCount, unsubmittedItemCount, isCompleted } = data;
+  return [unitCount, pendingCount, unsubmittedItemCount, isCompleted].join("/");
+}
+
 async function readOnce(stack, headers, url) {
   const started = performance.now();
   // A kept connection would lead to the stack of the case before, which is gone.
@@ -581,10 +819,13 @@ async function readOnce(stack, headers, url) {
   return {
     status: 200,
     seconds,
-    total: data.total ?? data.itemCount ?? data.unitCount,
+    total:
+      data.total ?? data.itemCount ?? data.unitCount ?? data.actionable?.count ?? data.pendingCount,
+    summary: summaryOf(data),
     ...triplesOf(data),
     ...turnsOf(data),
     submitted: data.submittedCount,
+    exceptions: data.reviewAssignments?.exceptionsPending,
     branch: data.branch,
     bytes: Buffer.byteLength(body),
   };
@@ -604,19 +845,17 @@ async function measureCase(stack, name, keptPlans) {
   const tasks = load(stack, name, email);
   const reads = [];
   if (production) await readAll(stack, name, headers, tasks, reads, "new");
-  load(stack, "records", email);
+  if (!AS_LOADED.has(name)) load(stack, "records", email);
   if (production) sql(stack, "ANALYZE;\n");
   await readAll(stack, name, headers, tasks, reads, "worked");
   return reads;
 }
 
-const PROBE = join(ROOT, "backend/tests/support/submission_probe.py");
-
-/** Submits once inside the back-end container and returns the seconds of each part. */
-function submitOnce(stack) {
+/** Runs a probe inside the back-end container, which submits once; the seconds of each part. */
+function submitOnce(stack, script = "submission_probe.py") {
   const output = stack.compose(
     ["exec", "-T", "backend", "python", "-"],
-    readFileSync(PROBE, "utf8"),
+    readFileSync(join(ROOT, "backend/tests/support", script), "utf8"),
   );
   return JSON.parse(output.trim().split("\n").at(-1));
 }
@@ -635,16 +874,21 @@ export async function roundsOf({ fresh, times = 1 }, renew, read) {
 async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
   for (const part of CASES[name](state)) {
-    const { name: read, url, probe, times = 1, send, save, worst } = part;
+    const { name: read, url, probe, script, times = 1, worst } = part;
+    const { send, save, review, complete, rule, exception } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
-    if (probe === "next item") parts = submitOnce(stack);
+    if (probe === "next item" || script) parts = submitOnce(stack, script);
     const renew = () => {
       restart(stack);
       stack.resetMemory();
     };
     const once = (round) => {
       if (send) return sendOnce(stack, headers, url(tasks), send(round));
+      if (exception) return exceptionOnce(stack, headers, url(tasks), tasks, exception);
+      if (rule) return ruleOnce(stack, headers, url(tasks), rule);
+      if (complete) return completeOnce(stack, headers, url(tasks));
+      if (review) return reviewOnce(stack, headers, url(tasks), tasks);
       if (save) return saveOnce(stack, headers, url(tasks), round);
       return readOnce(stack, headers, url(tasks));
     };
@@ -726,6 +970,7 @@ async function main(argv) {
     stack.removeImages();
     rmSync(dir, { recursive: true, force: true });
   }
+  for (const note of notes(tier, measured, chosen)) console.log(`NOTE: ${note}`);
   return report(judge(tier, measured, chosen), chosen);
 }
 

@@ -6,12 +6,10 @@ both, with every unit and every refusal in both languages, and everything he is 
 same text in the order it came: nothing here sorts before it compares.
 """
 
-import re
 import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -19,7 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_world import World, annotation_world, by_split, world_records
-from tests.support.leak_scan import said
 from tests.support.review_workspace import (
     DRAFT,
     FILE,
@@ -31,7 +28,7 @@ from tests.support.review_workspace import (
     decision,
     draft_body,
 )
-from tests.support.review_world import REVIEWER_MAIL, set_up_review, units_of_run
+from tests.support.review_world import REVIEWER_MAIL, Asking, set_up_review, units_of_run
 from tests.support.task_list import user_id_of
 
 pytestmark = pytest.mark.integration
@@ -39,50 +36,14 @@ pytestmark = pytest.mark.integration
 CONFIG = {"field_role_map": {"text": "input", "id": "evidence"}}
 LOCALES = ("zh-TW", "en")
 WHO = "reviewer"
-_REVISION = re.compile(r'"revision":"(?:[0-9a-f]{64}|[0-9a-f]{32}:\d+)"')
 
 type Told = dict[str, str]
 """Everything somebody was told, by what was asked."""
 
 
-class _Asking:
-    """Asks as the reviewer and keeps what he is told, without what is random."""
-
-    def __init__(self, world: World, names: Mapping[str, str]) -> None:
-        self._world, self._names = world, names
-        self.told: Told = {}
-
-    def _plain(self, response: httpx.Response) -> str:
-        body = response.json()
-        text = said(response)
-        for value in (str(self._world.task_id), body["timestamp"], body["traceId"]):
-            text = text.replace(value, "-")
-        for value, name in self._names.items():
-            text = text.replace(value, name)
-        text = re.sub(r'"guidelineId":"[0-9a-f-]{36}"', '"guidelineId":"-"', text)
-        return _REVISION.sub('"revision":"-"', text)
-
-    async def ask(self, operation: str, **how: Any) -> httpx.Response:
-        response = await call(self._world.people[WHO], self._world.task_id, operation, **how)
-        named = {
-            name: self._names.get(str(value), value)
-            for name, value in how.items()
-            if name != "content"
-        }
-        body = how.get("content")
-        if isinstance(body, dict):  # Its revision is random.
-            named["decisions"] = body["decisions"]
-        elif body is not None:
-            named["size"] = len(body)
-        key = f"{operation} {named}"
-        assert key not in self.told
-        self.told[key] = self._plain(response)
-        return response
-
-
 async def _everything(world: World, names: Mapping[str, str]) -> Told:
     """Do everything a reviewer can in both languages, and everything that is refused."""
-    asking = _Asking(world, names)
+    asking = Asking(world, names, WHO)
     ask, units = asking.ask, await units_of_run(world.db)
     assert WHO in world.people
     for locale in LOCALES:
@@ -138,7 +99,7 @@ def _is_left_alone(told: Told) -> Told:
 async def test_a_reviewer_cannot_tell_whether_there_is_a_test_set(
     app: FastAPI, migrated_engine: AsyncEngine
 ) -> None:
-    """[04-02-S313][03-02-S254] Scenarios: 哪一個角色都看不出測試集;
+    """[03-02-S254] Scenarios: 哪一個角色都看不出測試集;
     標記員與審核員拿不到受保護的資料; 兼任的人看到的相同; 比對真的抓得到差異."""
     told: list[tuple[Told, Told]] = []
     columns: list[list[dict[str, Any]]] = []
@@ -198,7 +159,7 @@ async def test_the_same_person_sees_the_same_when_he_leads_as_well(
         assert saved.status_code == 200
 
         async def seen() -> Told:
-            asking = _Asking(world, names)
+            asking = Asking(world, names, WHO)
             for operation in (FRAME, UNITS, UNIT):
                 await asking.ask(operation, unit=mine)
             again = draft_body([decision()], saved.json()["data"]["revision"])

@@ -354,21 +354,9 @@ async def _load(case: Case | None, email: str) -> list[str]:
             assert user_id is not None
             if case.reviewers:
                 # That module uses this one.
-                from tests.support.review_run_volume import add_large_review
+                from tests.support.review_cases import load_review
 
-                review = await add_large_review(
-                    db,
-                    user_id,
-                    items=case.items,
-                    reviewers=case.reviewers,
-                    settled=case.settled,
-                    disputed=case.disputed,
-                    per_item=case.per_item,
-                    trial=case.per_item > 1,
-                    left=case.left,
-                    large=case.large_answers,
-                )
-                return [str(each) for each in review.last]
+                return await load_review(db, case, user_id)
             others = [
                 (await add_user(db, email=f"other-{number}@example.com", plain=None)).id
                 for number in range(1, case.per_item + (case.mine is not None))

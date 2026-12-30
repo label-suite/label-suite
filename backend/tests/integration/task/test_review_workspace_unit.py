@@ -37,7 +37,7 @@ from tests.support.history import Person, add_person, membership_status
 from tests.support.leak_scan import sent_statements
 from tests.support.pause import read_during
 from tests.support.review_floor import Floor, add_floor
-from tests.support.review_units import REVIEWED_AT, give_unit, review_unit
+from tests.support.review_units import REVIEWED_AT, decided, give_unit, review_unit
 from tests.support.review_workspace import NOBODYS_UNIT, UNIT, UNITS, Reviewer, as_reviewer
 from tests.support.task_authz import assert_status
 from tests.support.trial_rounds import add_trial_round
@@ -46,7 +46,10 @@ pytestmark = pytest.mark.integration
 
 HASH = re.compile("[0-9a-f]{64}")
 BYPASSED = output("multi_label", bypassed=True, reason="看不懂")
-CONTENT = {"unitId", "datasetItemId", "state", "branch", "fields", "answer", "entities", "draft"}
+CONTENT = {
+    *("unitId", "datasetItemId", "state", "branch", "fields", "answer", "entities", "draft"),
+    *("reviewRevision", "review", "route", "finalCard", "arbitration", "ruling"),
+}
 
 
 async def _floor(client: httpx.AsyncClient, db: AsyncSession, **how: Any) -> tuple[Floor, Reviewer]:
@@ -114,7 +117,7 @@ async def test_what_each_branch_gets(client: httpx.AsyncClient, account_db: Asyn
     floor, jia = await _floor(client, db, reviewers=2, arbiters=1)
     [slot] = floor.slots
     await floor.write(slot, label())
-    _, yi, arbiter = floor.reviewers
+    yi, arbiter = floor.reviewers[1:]
     outside = await add_person(db, floor.ready.id, "reviewer")
     await give_unit(db, slot, jia.member)
     reviewable = await jia.unit(slot)
@@ -126,14 +129,13 @@ async def test_what_each_branch_gets(client: httpx.AsyncClient, account_db: Asyn
         "off_roster": await as_reviewer(client, floor, outside.membership_id),
     }
     told = {name: await people[name].unit(slot) for name in ("not_assigned", "off_roster")}
-    await review_unit(db, slot, jia.member)
-    told |= {"arbitration": await people["arbitration"].unit(slot)}
-    told |= {"own_dispute": await jia.unit(slot)}
-    await db.execute(AnnotationReviewDraft.__table__.delete())
-    await db.commit()
+    await review_unit(db, slot, jia.member, decided=decided(answer))
+    people["own_dispute"] = jia
+    told |= {name: await people[name].unit(slot) for name in ("arbitration", "own_dispute")}
     told |= {"finalized": await _settled(db, jia, slot)}
 
     assert reviewable["draft"] is not None
+    _of_the_review(reviewable, told)
     assert reviewable["answer"]["outputs"][0]["answerMark"]
     for branch, seen in told.items():
         assert seen["branch"] == branch
@@ -151,7 +153,29 @@ async def test_what_each_branch_gets(client: httpx.AsyncClient, account_db: Asyn
     ]
 
 
+def _of_the_review(reviewable: dict[str, Any], told: dict[str, dict[str, Any]]) -> None:
+    """Assert which branches have the four fields of a review that was sent."""
+    assert reviewable["reviewRevision"] == "0"
+    assert [reviewable[name] for name in ("review", "route", "finalCard")] == [None] * 3
+
+    def having(name: str) -> set[str]:
+        return {branch for branch, seen in told.items() if seen[name] is not None}
+
+    assert having("review") == {"own_dispute"}
+    assert having("reviewRevision") == {"own_dispute", "arbitration"}
+    assert having("finalCard") == having("route") == {"finalized"}
+    # The two sides are only there for who can rule, and nobody has ruled yet.
+    assert having("arbitration") == {"arbitration"}
+    assert (having("ruling"), reviewable["ruling"], reviewable["arbitration"]) == (
+        set(),
+        None,
+        None,
+    )
+    assert told["own_dispute"]["reviewRevision"] == "1"
+
+
 async def _settled(db: AsyncSession, jia: Reviewer, slot: uuid.UUID) -> dict[str, Any]:
+    await db.execute(AnnotationReviewDraft.__table__.delete())
     await db.execute(
         update(AnnotationReviewUnit)
         .where(AnnotationReviewUnit.assignment_id == slot)

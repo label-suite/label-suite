@@ -20,12 +20,16 @@
     "today": "今日完成 {{count}} 筆",
     "speed": "平均速度 {{value}} 分/筆",
     "speedUnknown": "平均速度 未知",
-    "trial": "第 {{cycle}} 輪 · 試標回合 R{{round}} · 本回合清單 {{count}} 筆",
-    "trialOne": "第 {{cycle}} 輪 · 試標回合 R{{round}} · 本回合清單 {{count}} 筆",
-    "official": "共 {{count}} 筆資料",
-    "officialOne": "共 {{count}} 筆資料",
-    "progressName": "{{task}} 的完成率",
-    "trialPlace": "第 {{cycle}} 輪 · 試標回合 R{{round}}"
+    "trial": "第 {{cycle}} 輪 · 試標回合 R{{round}} · 本回合清單 {{n}} 筆",
+    "trialOne": "第 {{cycle}} 輪 · 試標回合 R{{round}} · 本回合清單 {{n}} 筆",
+    "official": "共 {{n}} 筆資料",
+    "officialOne": "共 {{n}} 筆資料",
+    "progressName": "{{task}} 的完成率"
+  },
+  "unsubmitted": {
+    "note": "其中 {{n}} 筆尚未送出，不計入審核清單：",
+    "entry": "查看 {{id}}",
+    "more": "顯示更多"
   },
   "picker": {
     "label": "可挑的任務",

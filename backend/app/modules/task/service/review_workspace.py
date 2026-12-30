@@ -31,7 +31,6 @@ from app.modules.task.repository import (
     ReviewUnitRow,
 )
 from app.modules.task.repository.review_guidelines import (
-    GroupGuideline,
     ReviewGuidelineRepository,
     RunGuideline,
 )
@@ -42,11 +41,9 @@ from app.modules.task.repository.review_viewers import (
 )
 from app.modules.task.repository.reviewer_share import ReviewerShareRepository, ShareCounts
 from app.modules.task.repository.search_texts import SearchTextRepository
-from app.modules.task.schemas import GuidelineGroup
 from app.modules.task.schemas.review_workspace import (
     ReviewAnnotatorData,
     ReviewCurrentUnitData,
-    ReviewGuidelineGroupData,
     ReviewWorkspaceData,
     ReviewWorkspaceSampleData,
     ReviewWorkspaceUnitContentData,
@@ -56,11 +53,11 @@ from app.modules.task.service.annotation_tasks import find_granted_task, frozen_
 from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import AnnotatorName, annotator_names
+from app.modules.task.service.review_guideline import guideline_groups_data
 from app.modules.task.service.review_unit_reader import ReviewUnitReader
 from app.modules.task.service.review_viewer import ReviewViewer, ReviewViewerReader
 from app.modules.task.service.workspace_parts import (
     get_output_settings_catalog,
-    guideline_file_data,
     output_type_data,
 )
 from app.modules.task.work_states import RunType
@@ -113,12 +110,6 @@ def _as_id(value: str | None) -> uuid.UUID | None:
 
 def _annotator(membership_id: uuid.UUID, named: AnnotatorName) -> ReviewAnnotatorData:
     return ReviewAnnotatorData(annotator_id=membership_id, name=named.name, code=named.code)
-
-
-def _group(group: GuidelineGroup, told: GroupGuideline | None) -> ReviewGuidelineGroupData:
-    """Return the instructions of one group; it is there also when there are none."""
-    text, assets = ("", ()) if told is None else (told.text, told.assets)
-    return ReviewGuidelineGroupData(group=group, text=text, files=guideline_file_data(assets))
 
 
 class ReviewWorkspaceService:
@@ -184,10 +175,7 @@ class ReviewWorkspaceService:
             unit_count=counts.units,
             submitted_count=counts.submitted,
             guideline_id=None if guideline is None else guideline.version_id,
-            guideline_groups=[
-                _group("annotator", None if guideline is None else guideline.annotator),
-                _group("reviewer", None if guideline is None else guideline.reviewer),
-            ],
+            guideline_groups=guideline_groups_data(guideline),
             current=current,
         )
 
@@ -275,7 +263,7 @@ class ReviewWorkspaceService:
             for position, each in enumerate(units, start=offset + 1)
         ]
 
-    async def unit(
+    async def unit_content(
         self, grant: AccessGrant, run_type: RunType, unit_id: str
     ) -> ReviewWorkspaceUnitContentData:
         """Return one unit in full; it does not have to be the caller's.
@@ -300,7 +288,7 @@ class ReviewWorkspaceService:
             if wanted is None or run_id is None:
                 raise NotFoundError
             located = await self._viewers.locate(row, run_id, grant.principal.user_id, wanted)
-            read = await self._unit.read(row, run_id, located)
+            read = await self._unit.read_unit(row, run_id, located)
         return await self._unit.told(row, read)
 
     async def _wanted_item(

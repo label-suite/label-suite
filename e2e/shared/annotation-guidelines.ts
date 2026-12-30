@@ -22,7 +22,8 @@ import {
   type FilePart,
 } from "./task-settings.ts";
 import { runHelper } from "./tasks.ts";
-import { addTeam, closeCycle, finishRound, publishRound } from "./trial-rounds.ts";
+import { endRound } from "./round-end.ts";
+import { addTeam, alsoAnnotate, closeCycle, publishRound } from "./trial-rounds.ts";
 
 /** The colours of the pages of {@link guidePdf}, as red, green and blue. */
 export const PDF_COLOURS = [
@@ -126,6 +127,7 @@ export async function guidedTask(
   if (alsoAnnotating.length > 0) {
     const members = alsoAnnotating.flatMap(({ email }) => ["--member", `${email}:annotator`]);
     runHelper(["add-members", "--task", task.id, ...members]);
+    alsoAnnotate(task.id, alsoAnnotating);
   }
   await publishRound(leaderPage, task.id);
   return { task, team };
@@ -140,7 +142,7 @@ export async function replaceGuidelineFiles(
   taskId: string,
   files: readonly FilePart[],
 ): Promise<void> {
-  finishRound(taskId);
+  await endRound(leaderPage, taskId);
   await closeCycle(leaderPage, taskId);
   const settings = (await readSettings(leaderPage, taskId)) as {
     revision: string;

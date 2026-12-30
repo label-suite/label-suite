@@ -28,6 +28,12 @@ export interface ActionButtons {
   submit?: Ref<HTMLButtonElement>;
 }
 
+/** The words and the test id of the button that submits, where it is not 「送出標記」. */
+export interface SubmitButton {
+  words: string;
+  testId: string;
+}
+
 /** Props of {@link ActionRow}. */
 export interface ActionRowProps {
   /** The state of what he filled in; null for a reviewer, who has no drafts. */
@@ -44,6 +50,10 @@ export interface ActionRowProps {
   submitOff?: boolean;
   /** One of the two was pressed; absent, there is no button. */
   onPress?: (action: AnswerWrite) => void;
+  /** What submitting now would do, left of its button; it is not read out as it changes. */
+  consequence?: string;
+  /** Another button than 「送出標記」 to submit with. */
+  submit?: SubmitButton;
   /** What the row says itself, in the place of what is saved. */
   words?: string;
   /** The row's name; that of the two buttons when it is left out. */
@@ -109,7 +119,7 @@ function SaveStatus({ state, id }: { state: SaveState; id: string }): ReactNode 
 /** Props of {@link Buttons}. */
 interface ButtonsProps extends Pick<
   ActionRowProps,
-  "state" | "writing" | "saveOff" | "submitOff" | "buttons"
+  "state" | "writing" | "saveOff" | "submitOff" | "buttons" | "submit"
 > {
   /** One of the two was pressed. */
   onPress: (action: AnswerWrite) => void;
@@ -117,12 +127,17 @@ interface ButtonsProps extends Pick<
   noteId: string | undefined;
   /** The id of what is saved. */
   stateId: string;
+  /** The id of what submitting would do. */
+  consequenceId: string | undefined;
 }
 
-/** 「儲存草稿」, for who has drafts, and 「送出標記」. */
+const idsOf = (...ids: readonly (string | undefined)[]) =>
+  ids.filter((each) => each !== undefined).join(" ") || undefined;
+
+/** 「儲存草稿」, for who has drafts, and the one that submits. */
 function Buttons(props: ButtonsProps) {
   const { state, writing, saveOff = false, submitOff = false, onPress, buttons } = props;
-  const { noteId, stateId } = props;
+  const { noteId, stateId, consequenceId, submit } = props;
   const { t } = useTranslation("annotationWorkspace");
   const isBusy = writing !== null;
   return (
@@ -133,7 +148,7 @@ function Buttons(props: ButtonsProps) {
           type="button"
           variant="neutral-outline"
           data-testid="ws-save-btn"
-          aria-describedby={[stateId, noteId].filter((each) => each !== undefined).join(" ")}
+          aria-describedby={idsOf(stateId, noteId)}
           aria-disabled={saveOff || isBusy}
           loading={writing === "draft"}
           onClick={() => {
@@ -148,15 +163,15 @@ function Buttons(props: ButtonsProps) {
         ref={buttons?.submit}
         type="button"
         variant="cta"
-        data-testid="ws-submit-btn"
-        aria-describedby={noteId}
+        data-testid={submit?.testId ?? "ws-submit-btn"}
+        aria-describedby={idsOf(consequenceId, noteId)}
         aria-disabled={submitOff || isBusy}
         loading={writing === "submission"}
         onClick={() => {
           onPress("submission");
         }}
       >
-        {t("actions.submit")}
+        {submit?.words ?? t("actions.submit")}
       </Button>
     </>
   );
@@ -185,7 +200,7 @@ function useChangedNote(note: string | null): string {
  * hears why.
  */
 export function ActionRow(props: ActionRowProps) {
-  const { state, note, reasonIds, onPress, words, region } = props;
+  const { state, note, reasonIds, onPress, words, consequence, region } = props;
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const row = useRef<HTMLElement>(null);
@@ -193,6 +208,7 @@ export function ActionRow(props: ActionRowProps) {
   const changed = useChangedNote(note);
   const noteId = note === null ? undefined : `${id}-note`;
   const stateId = `${id}-state`;
+  const consequenceId = consequence === undefined ? undefined : `${id}-consequence`;
   return (
     <section
       ref={row}
@@ -225,8 +241,23 @@ export function ActionRow(props: ActionRowProps) {
             {words}
           </p>
         )}
+        {consequence === undefined ? null : (
+          <p
+            id={consequenceId}
+            data-testid="ws-review-submit-consequence"
+            className="min-w-0 text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground"
+          >
+            {consequence}
+          </p>
+        )}
         {onPress === undefined ? null : (
-          <Buttons {...props} onPress={onPress} noteId={noteId ?? reasonIds} stateId={stateId} />
+          <Buttons
+            {...props}
+            onPress={onPress}
+            noteId={noteId ?? reasonIds}
+            stateId={stateId}
+            consequenceId={consequenceId}
+          />
         )}
       </div>
     </section>

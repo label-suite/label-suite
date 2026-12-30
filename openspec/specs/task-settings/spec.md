@@ -1186,8 +1186,8 @@
 
 #### Scenario: 編輯區講明仲裁者不接新審核
 
-- **WHEN** 專案負責人在「審核設定」編輯狀態閱讀說明文字
-- **THEN** 有「被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。」
+- **WHEN** 專案負責人在「審核設定」編輯狀態閱讀仲裁者清單的說明文字；中文與英文各一次
+- **THEN** 有「被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己標記過或審過的那一單位。可留空，留空時由專案負責人裁定爭議。」；英文是 `Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they annotated or reviewed. Leave empty to have the project leader rule on disputes.`
 
 ### Requirement: 審核設定的編輯在畫面上擋下並說明空狀態與失效的人選
 

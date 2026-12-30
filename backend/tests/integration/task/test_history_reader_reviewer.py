@@ -11,13 +11,16 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.history_types import HistoryRow, HistoryTimedRow
+from app.core.permissions import TaskRole
+from app.modules.task.history_types import HistoryContentRow, HistoryRow, HistoryTimedRow
 from app.modules.task.service import REVIEW_STANDINGS, HistoryReader
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import exclude_slot
+from tests.support.annotation_writes import label
 from tests.support.history import (
     GivenStandings,
     HistoryScene,
+    add_person,
     add_scene,
     shown,
     submit_slot,
@@ -35,7 +38,9 @@ from tests.support.history_reading import (
 )
 from tests.support.leak_scan import sent_statements
 from tests.support.review_floor import Floor, add_floor
+from tests.support.review_sending import ONE, desk
 from tests.support.review_units import give_unit, review_unit
+from tests.support.review_workspace import as_reviewer
 
 pytestmark = pytest.mark.integration
 
@@ -203,7 +208,7 @@ async def test_whoever_reviewed_it_sees_it_after_joining_again(
     assert await _reads(floor, again, floor.slots[1]) == [HistoryRow]
 
 
-async def test_only_a_reviewer_has_a_standing_and_all_slots_are_one_read(
+async def test_only_a_reviewer_has_a_standing_and_all_slots_are_read_at_once(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Somebody who also leads the task gets nothing more while acting as its leader."""
@@ -221,9 +226,72 @@ async def test_only_a_reviewer_has_a_standing_and_all_slots_are_one_read(
 
     with sent_statements(account_db.get_bind().engine) as sent:
         found = await REVIEW_STANDINGS.standings(account_db, reviewer, floor.slots)
-        one = len(sent)
+        reads = len(sent)
         nothing = await REVIEW_STANDINGS.standings(account_db, leader, floor.slots)
 
     assert {slot for slot, each in found.items() if each.reviews} == set(floor.slots)
     assert not any(each.arbitrates or each.arbitrated or each.rules for each in found.values())
-    assert (one, dict(nothing)) == (1, {})
+    assert (reads, dict(nothing)) == (3, {})
+
+
+# --- the card of a settled unit ---------------------------------------------------------
+
+
+async def _chain(floor: Floor, member: uuid.UUID, role: TaskRole, slot: uuid.UUID) -> list[str]:
+    """Return the actions a member gets for the card of a unit, the oldest first."""
+    reader = HistoryReader(floor.db)
+    viewer = await reader.viewer(floor.ready.id, await floor.user_of(member), role)
+    assert viewer is not None
+    rows = await reader.settled_chain(viewer, slot)
+    await floor.db.commit()
+    assert {type(row) for row in rows} <= {HistoryContentRow}
+    return [row.action for row in rows]
+
+
+async def test_only_a_settled_unit_has_a_chain_and_only_for_a_reviewer(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 只有已定稿的單位有."""
+    db = account_db
+    floor, jia = await desk(client, db, slots=3, reviewers=3, arbiters=1)
+    pending, disputed, settled = floor.slots
+    assert (await floor.write(settled, label("neutral"))).status_code == 200
+    changed = {ONE: {**label("negative"), "decision": "modify", "reason": "one"}}
+    await jia.sent(disputed, changed)
+    await jia.sent(settled, changed)
+    await jia.sent(settled)
+    _, other, owing, arbiter = floor.reviewers
+    await (await as_reviewer(client, floor, owing)).owes(settled)
+    leads = (await add_person(db, floor.ready.id, "project_leader")).membership_id
+    people: list[tuple[uuid.UUID, TaskRole]] = [
+        (floor.reviewers[0], "reviewer"),
+        (other, "reviewer"),
+        (arbiter, "reviewer"),
+        (owing, "reviewer"),
+        (floor.annotators[0].member, "annotator"),
+        (leads, "project_leader"),
+    ]
+
+    told = {
+        unit: [await _chain(floor, member, role, unit) for member, role in people]
+        for unit in floor.slots
+    }
+
+    assert told[pending] == told[disputed] == [[]] * 6
+    assert told[settled] == [["submitted", "submitted", "modified", "accepted"]] * 3 + [[]] * 3
+
+
+async def test_the_other_uses_do_not_change_when_a_unit_is_settled(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 別的用途不變: another reviewer still sees rows, without a reason or an answer."""
+    floor, jia = await desk(client, account_db)
+    [slot] = floor.slots
+    _, other = floor.reviewers
+    await jia.sent(slot, {ONE: {"decision": "bypass", "reason": "one"}})
+
+    before = await _reads(floor, other, slot)
+    await jia.sent(slot)
+    after = await _reads(floor, other, slot)
+
+    assert (before, after) == ([HistoryRow] * 2, [HistoryRow] * 3)
