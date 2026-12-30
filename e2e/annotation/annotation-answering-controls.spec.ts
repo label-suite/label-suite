@@ -122,14 +122,21 @@ test("[04-02-S84] 四種關閉途徑: each closes it at 1440 and at 375, and onl
   }
 });
 
-/** How often the slider is dragged; the quickest drag is the one that is judged. */
-const DRAGS = 5;
+/** Where the slider is dragged in a round, in this order, and the value there. */
+const DRAGS = [
+  [1, "5"],
+  [0, "1"],
+  [1, "5"],
+  [0, "1"],
+  [1, "5"],
+] as const;
+/** How many rounds there may be; one in which every step was in time is enough. */
+const ROUNDS = 3;
+/** The most a step may take, in milliseconds. */
+const IN_TIME = 100;
 
-test("[04-02-S86] 評分三者同步: the label and the box follow a dragged slider within 100 ms", async ({
-  browser,
-  page,
-}) => {
-  const answering = await openAlone(browser, page, OUTPUTS.singleDimension);
+/** Drags the slider of a page just opened, and returns the slowest step of each drag. */
+async function dragRound(answering: Page): Promise<number[]> {
   const block = answerBlock(answering, "單維度");
   const slider = block.getByRole("slider", { name: "score" });
   await slider.evaluate((element) => {
@@ -150,30 +157,44 @@ test("[04-02-S86] 評分三者同步: the label and the box follow a dragged sli
       requestAnimationFrame(look);
     });
   });
-  /** What each step of the last drag took, once both have followed every one of them. */
-  const lagsOfDrag = async (): Promise<number[]> => {
-    const steps = () =>
-      answering.evaluate(() => [...(Reflect.get(window, "steps") as (number | null)[])]);
-    await expect.poll(async () => (await steps()).length).toBeGreaterThan(0);
-    await expect.poll(steps).not.toContain(null);
-    return answering.evaluate(
-      () => (Reflect.get(window, "steps") as (number | null)[]).splice(0) as number[],
-    );
-  };
+  const steps = () =>
+    answering.evaluate(() => [...(Reflect.get(window, "steps") as (number | null)[])]);
 
-  // A busy machine draws a frame late now and then, which says nothing of the product. A product
-  // that lags does so in every drag, so there has to be one drag whose every step was in time.
   const slowest: number[] = [];
-  for (let drag = 0; drag < DRAGS; drag += 1) {
-    const [share, value] = drag % 2 === 0 ? ([1, "5"] as const) : ([0, "1"] as const);
+  for (const [share, value] of DRAGS) {
     await slideTo(slider, share);
 
     await expect(slider).toHaveValue(value);
     await expect(block.getByRole("status")).toHaveText(value);
     await expect(block.getByRole("spinbutton")).toHaveValue(value);
-    slowest.push(Math.max(...(await lagsOfDrag())));
+    await expect.poll(async () => (await steps()).length).toBeGreaterThan(0);
+    // Both have followed every step of this drag.
+    await expect.poll(steps).not.toContain(null);
+    const lags = await answering.evaluate(
+      () => (Reflect.get(window, "steps") as (number | null)[]).splice(0) as number[],
+    );
+    slowest.push(Math.round(Math.max(...lags)));
   }
-  expect(Math.min(...slowest), `the slowest step of each drag: ${slowest.join(", ")}`).toBeLessThan(
-    100,
-  );
+  return slowest;
+}
+
+test("[04-02-S86] 評分三者同步: the label and the box follow a dragged slider within 100 ms", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(ROUNDS * 60_000);
+  // A busy machine draws a frame late now and then, which says nothing of the product, so a round
+  // that was late is done again. Every round is a page of its own, opened anew, and the same drags:
+  // a product that lags, be it only in the first drag after opening, does so in each of them.
+  const rounds: number[][] = [];
+  const isClean = (round: readonly number[]) => round.every((slowest) => slowest < IN_TIME);
+  while (rounds.length < ROUNDS && !rounds.some(isClean)) {
+    const answering = await openAlone(browser, page, OUTPUTS.singleDimension);
+    rounds.push(await dragRound(answering));
+    await answering.context().close();
+  }
+  expect(
+    rounds.some(isClean),
+    `the slowest step of each drag in ms, by round: ${rounds.map((round) => round.join(", ")).join(" | ")}`,
+  ).toBe(true);
 });
