@@ -2,7 +2,8 @@
 
 ``require_every_unit`` is the only place that says what is wrong with a run whose submissions and
 units do not match. ``RecordedReviews`` is ``REVIEW_PROGRESS``: it counts the review units, by the
-one expression that says what state a unit is in. Exceptions stay zero until #1350 records them.
+one expression that says what state a unit is in, and the items that were left to the project leader
+by the votes. A unit with such an item is still in dispute, so the two are not to be added up.
 """
 
 import uuid
@@ -16,6 +17,7 @@ from app.modules.task.repository import (
     UnitStateCounts,
     unit_state,
 )
+from app.modules.task.repository.rulings import RulingCounts
 from app.modules.task.run_progress import ReviewCounts
 
 __all__ = ["RecordedReviews", "require_every_unit"]
@@ -48,7 +50,10 @@ class RecordedReviews:
     async def counts(
         self, db: AsyncSession, task_id: uuid.UUID, run_id: uuid.UUID, submitted: int
     ) -> ReviewCounts:
-        """Return how many units are pending, whoever has them, and how many are in dispute.
+        """Return how many units are pending and in dispute, and how many items the leader has.
+
+        Pending are the units nobody has reviewed, whoever has them; the items are those that were
+        left to the project leader and are not settled.
 
         Raises:
             LookupError: As ``require_every_unit`` raises it.
@@ -56,4 +61,6 @@ class RecordedReviews:
         """
         units = (await ReviewUnitRepository(db).state_counts([run_id]))[run_id]
         require_every_unit(units, submitted)
-        return ReviewCounts(pending_review=units.pending, disputed=units.disputed, exceptions=0)
+        # A run without a dispute has none, and most checks of a round are of such a run.
+        left = await RulingCounts(db).open_exceptions([run_id]) if units.disputed else 0
+        return ReviewCounts(pending_review=units.pending, disputed=units.disputed, exceptions=left)

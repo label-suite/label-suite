@@ -14,6 +14,7 @@ from app.modules.task.models import TaskReviewerRosterMember, TaskRun
 from app.modules.task.work_states import RunType
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import member_of
+from tests.support.arbitration import arbitration_body, ruled
 from tests.support.history import add_slot_on
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import Scan
@@ -23,7 +24,17 @@ from tests.support.review_workspace import review_body
 from tests.support.task_create import PDF
 from tests.support.task_list import user_id_of
 
-__all__ = ["REVIEWS", "owe", "read_list", "review", "review_refused", "send", "with_reviewer"]
+__all__ = [
+    "REVIEWS",
+    "owe",
+    "read_list",
+    "review",
+    "review_refused",
+    "rule",
+    "send",
+    "with_arbiter",
+    "with_reviewer",
+]
 
 REVIEWS = (
     "getReviewWorkspace",
@@ -39,6 +50,20 @@ REVIEWS = (
     "getReviewItem",
 )
 """What a reviewer reads and does, in the order it is asked for here."""
+
+
+async def with_arbiter(db: AsyncSession, target: Target, email: str) -> None:
+    """Put the account on the roster as an arbiter who has no unit."""
+    member = await member_of(db, target.task_id, email, "reviewer")
+    await db.merge(
+        TaskReviewerRosterMember(
+            task_id=target.task_id,
+            reviewer_membership_id=member,
+            can_arbitrate=True,
+            sort_order=10,
+        )
+    )
+    await db.commit()
 
 
 async def with_reviewer(db: AsyncSession, target: Target, email: str) -> Target:
@@ -120,6 +145,33 @@ async def send(
     assert told["state"] == ("finalized" if settled else "disputed")
     again = json.loads(await scan.call(read, target, opened))["data"]
     return {"updateReviewSubmission": told, "getReviewWorkspaceUnit": again}
+
+
+async def rule(
+    scan: Scan, target: Target, choice: str, run_type: RunType = "dry_run"
+) -> dict[str, Any]:
+    """Rule on a unit in dispute as its arbiter, send it once more and open the unit again.
+
+    Returns:
+        What the unit told before, what the ruling told and what the unit tells now.
+    """
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    opened = {"params": {"runType": run_type}}
+    read, sends = known["getReviewWorkspaceUnit"], known["updateReviewArbitration"]
+    before = json.loads(await scan.call(read, target, opened))["data"]
+    items = [
+        ruled(each["outputType"], each["itemKey"], choice, reason="Made up.")
+        for each in before["arbitration"]["items"]
+    ]
+    body = arbitration_body(items, before["reviewRevision"])
+    first, again = [
+        json.loads(await scan.call(sends, target, opened | {"json": body}))["data"]
+        for _ in range(2)
+    ]
+    assert first == again
+    after = json.loads(await scan.call(read, target, opened))["data"]
+    assert first["state"] == after["state"]
+    return {"before": before, "ruling": first, "after": after}
 
 
 async def read_list(scan: Scan, target: Target, **params: str) -> dict[str, Any]:

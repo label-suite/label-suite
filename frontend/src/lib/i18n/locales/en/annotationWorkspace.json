@@ -207,7 +207,8 @@
       "pending": "Pending review",
       "disputed": "Disputed · not finalized, awaiting arbitration",
       "finalized": "Finalized · locked",
-      "none": "No submission yet"
+      "none": "No submission yet",
+      "awaitingLeader": "Disputed · not finalized, awaiting the project leader"
     },
     "round": "Dry Run R{{round}}",
     "flow": {
@@ -254,8 +255,7 @@
     },
     "reason": {
       "label": "Reason (optional)",
-      "placeholder": "Explain the reason",
-      "visible": "After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers."
+      "placeholder": "Explain the reason"
     },
     "notice": {
       "reset": "The direct correction changed, so the matching review decision was reset — please re-confirm before submitting",
@@ -288,7 +288,8 @@
     "blocked": {
       "title": "Cannot submit review",
       "off_roster": "You are no longer on this task's reviewer roster. You can still view the units and history you reviewed, but you can no longer submit review decisions.",
-      "not_assigned": "This review unit is not assigned to you. You can view its content, but you cannot submit a review decision."
+      "not_assigned": "This review unit is not assigned to you. You can view its content, but you cannot submit a review decision.",
+      "annotated": "You annotated this unit, so you cannot arbitrate it."
     },
     "empty": {
       "title": "Nothing to review yet",
@@ -309,13 +310,25 @@
       "named": "{{name}}: ",
       "original": "Annotator original:",
       "final": "Final result:",
-      "conflicts": "Conflict history:"
+      "conflicts": "Conflict history:",
+      "basis": "Finalization basis:",
+      "basisSeparator": "; "
     },
     "chain": {
       "annotator": "Annotated A",
       "reviewer": "Reviewed B ({{decision}})",
       "then": "then ",
-      "colon": ": "
+      "colon": ": ",
+      "arbiter": "Arbitrated {{choice}}",
+      "exception": "Exception settled ({{action}})",
+      "left": "{{relation}}: left out because an entity it uses is not in the final answer",
+      "action": {
+        "annotator": "Adopt annotator answer",
+        "reviewer": "Adopt reviewer answer",
+        "custom": "Custom answer",
+        "excluded": "Exclude from dataset"
+      },
+      "arbiterRole": "Arbiter"
     },
     "own": {
       "title": "You already submitted a decision on this unit",
@@ -325,9 +338,20 @@
       "closed": ")",
       "value": "Corrected value: ",
       "reason": "Reason (optional):",
-      "noReason": "No reason given",
       "change": "Edit my decision",
-      "cancel": "Cancel, keep original decision"
+      "cancel": "Cancel, keep original decision",
+      "frozen": "This unit already has an arbitration vote, so you can no longer change your review."
+    },
+    "arbitration": {
+      "title": "Dispute arbitration",
+      "note": "This review unit is in the dispute pool. Decide each item as A (annotator), B (reviewer), or neither; arbitration does not re-annotate, it only settles a final value per disputed item.",
+      "agreed": "Annotation (read-only)",
+      "submit": "Submit arbitration",
+      "submitted": "Arbitration submitted",
+      "incomplete": "Please decide every dispute item first",
+      "alreadyRuled": "Someone has already ruled on this unit, so your ruling was not submitted.",
+      "reviewChanged": "The reviewer has just changed this review, so your ruling was not submitted. Reload and read it before you decide.",
+      "ruled": "This unit has been ruled on. Items awaiting the project leader: {{n}}."
     }
   }
 }

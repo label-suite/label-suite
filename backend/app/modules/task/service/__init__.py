@@ -143,7 +143,6 @@ from app.modules.task.service.review_facts import (
     lock_for_review,
     lock_unit,
     review_lock,
-    reviewed_by,
 )
 from app.modules.task.service.review_guideline import (
     ReviewGuidelineService,
@@ -225,7 +224,6 @@ __all__ = [
     "lock_for_review",
     "lock_unit",
     "review_lock",
-    "reviewed_by",
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",
     "TaskDatasetReadingService",

@@ -9,16 +9,15 @@ from collections.abc import Iterator
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.modules.task.models import TaskAnnotationAssignment, TaskTrialRound
+from app.modules.task.models import TaskAnnotationAssignment
 from app.modules.task.run_progress import ReviewCounts
 from app.modules.task.service.run_progress_reader import REVIEW_PROGRESS
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import label
 from tests.support.closing import (
-    RunningTask,
     assert_review_counts_hold,
     assert_two_last_actions_complete_once,
     run_state,
@@ -26,9 +25,10 @@ from tests.support.closing import (
 from tests.support.lifecycle import closure, send_closure
 from tests.support.mail import PublishSpy
 from tests.support.publications import overview_path
-from tests.support.review_floor import Floor, add_floor
-from tests.support.review_sending import ONE, desk, sender
+from tests.support.review_floor import add_floor
+from tests.support.review_sending import ONE, desk, running_of, sender
 from tests.support.review_units import give_unit
+from tests.support.ruling import court
 from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
@@ -43,14 +43,6 @@ def _sent(monkeypatch: pytest.MonkeyPatch) -> Iterator[PublishSpy]:
     yield PublishSpy().install(monkeypatch)
 
 
-async def _running(db: AsyncSession, floor: Floor) -> RunningTask:
-    [round_id] = await db.scalars(
-        select(TaskTrialRound.id).where(TaskTrialRound.task_run_cycle_id == floor.work.cycle_id)
-    )
-    await db.commit()
-    return RunningTask(floor.ready, floor.kind, round_id, floor.work, floor.slots)
-
-
 async def test_the_last_two_reviews_end_the_round_once(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, migrated_engine: AsyncEngine
 ) -> None:
@@ -60,7 +52,7 @@ async def test_the_last_two_reviews_end_the_round_once(
     first, one, other = floor.slots
     yi = await sender(audit_client, floor, floor.reviewers[1])
     await give_unit(db, other, yi.who.member)
-    running = await _running(db, floor)
+    running = await running_of(db, floor)
     await jia.sent(first)
     assert (await run_state(db, running)).status == RUNNING
     bodies = [await jia.body(one), await yi.body(other)]
@@ -89,7 +81,7 @@ async def test_a_dispute_keeps_the_round_open_until_it_is_settled(
     db = audit_db
     floor, jia = await desk(audit_client, db, slots=2)
     disputed, waiting = floor.slots
-    running = await _running(db, floor)
+    running = await running_of(db, floor)
     await jia.sent(disputed, DISPUTE)
     await give_unit(db, waiting, None)
 
@@ -116,7 +108,7 @@ async def test_an_item_nobody_annotates_keeps_the_round_open(
     *submitted, unassigned = floor.slots
     jia = await sender(audit_client, floor, floor.reviewers[0])
     await floor.submit(0, 1)
-    running = await _running(db, floor)
+    running = await running_of(db, floor)
     await db.execute(
         update(TaskAnnotationAssignment)
         .where(TaskAnnotationAssignment.id == unassigned)
@@ -138,18 +130,19 @@ async def test_an_item_nobody_annotates_keeps_the_round_open(
 async def test_a_task_is_completed_once_its_last_unit_is_settled(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
-    """[03-03-S202] 結案五條都滿足才完成; real arbitration and exceptions are #1350's."""
+    """[03-03-S202] 結案五條都滿足才完成, the dispute settled by an arbiter."""
     db = audit_db
-    floor, jia = await desk(audit_client, db, slots=2, kind="official_run")
+    where = await court(audit_client, db, slots=2, kind="official_run")
+    floor, jia = where.floor, where.jia
     first, last = floor.slots
     leader, task_id = floor.ready.leader, floor.ready.id
-    running = await _running(db, floor)
+    running = await running_of(db, floor)
     await jia.sent(first)
     await jia.sent(last, DISPUTE)
 
     refused = await send_closure(leader, task_id, closure("completed"))
     between = await run_state(db, running)
-    await jia.sent(last)
+    await where.settle(last)
     done = await send_closure(leader, task_id, closure("completed"))
 
     body = assert_status(refused, 400, "TASK_CLOSURE_INVALID")

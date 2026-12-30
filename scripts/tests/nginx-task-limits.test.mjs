@@ -66,6 +66,7 @@ const WIDENED = {
   [`${ITEM}/annotation-draft`]: "6m",
   [`${ITEM}/annotation-submission`]: "6m",
   [`${TASK}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-submission`]: "6m",
+  [`${TASK}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-arbitration`]: "6m",
 };
 
 test("only the listed paths may send more than usual, each up to its own limit", () => {

@@ -29,7 +29,7 @@ from app.modules.task.history_types import (
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG, OutputSettingsCatalog
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 from app.modules.task.repository.history import HistoryRepository
-from app.modules.task.work_states import ANSWER_CHANGING_ACTIONS, HistoryAction
+from app.modules.task.work_states import SNAPSHOT_ACTIONS, HistoryAction
 
 __all__ = ["record_history"]
 
@@ -47,6 +47,7 @@ _WHOLE_SLOT: frozenset[HistoryAction] = frozenset({"draft_saved", "submitted"})
 """The actions on the whole answer: no output type, and no reason of their own."""
 
 _WITHOUT_SNAPSHOT: frozenset[HistoryAction] = frozenset({"draft_saved", "excluded"})
+_RULING: HistoryAction = "adjudicated"
 
 _PROTECTED_KEYS: Mapping[str, str] = {
     name.lower(): name
@@ -125,6 +126,7 @@ def _check_write(write: HistoryWrite, types: OutputTypeCatalog) -> None:
             raise HistoryEntryError("action_role", item.action)
         _check_fields(item, types)
         _check_snapshot(item)
+    _check_rulings(write.items)
 
 
 def _is_timing(timing: WorkTiming) -> bool:
@@ -150,8 +152,9 @@ def _check_fields(item: HistoryItem, types: OutputTypeCatalog) -> None:
 def _check_snapshot(item: HistoryItem) -> None:
     """Raise when a snapshot is missing, not allowed, or holds what it never may."""
     if item.snapshot is None:
-        changed = item.answer_changed and item.action not in _WITHOUT_SNAPSHOT
-        if changed or item.action in ANSWER_CHANGING_ACTIONS:
+        # Whether a ruling may be without one is told by all of its events together.
+        changed = item.answer_changed and item.action not in (*_WITHOUT_SNAPSHOT, _RULING)
+        if changed or item.action in SNAPSHOT_ACTIONS:
             raise HistoryEntryError("snapshot_required", item.action)
         return
     if item.action in _WITHOUT_SNAPSHOT:
@@ -162,6 +165,26 @@ def _check_snapshot(item: HistoryItem) -> None:
             raise HistoryEntryError("protected_key", item.action, name)
         if not _is_storable(key) or (isinstance(value, str) and not _is_storable(value)):
             raise HistoryEntryError("nul_text", item.action)
+
+
+def _check_rulings(items: tuple[HistoryItem, ...]) -> None:
+    """Raise unless one ruling keeps the answer once for each output type it changed.
+
+    The last event that changed the output type has it, as it is after the whole ruling; what the
+    others did can be told from their votes. A choice that changes nothing brings none.
+    """
+    last: dict[tuple[uuid.UUID, str | None], int] = {}
+    for place, item in enumerate(items):
+        if item.action == _RULING and item.answer_changed:
+            last[item.assignment_id, item.output_key] = place
+    for place, item in enumerate(items):
+        if item.action != _RULING:
+            continue
+        is_last = last.get((item.assignment_id, item.output_key)) == place
+        if item.snapshot is not None and not is_last:
+            raise HistoryEntryError("snapshot_forbidden", item.action)
+        if item.snapshot is None and is_last:
+            raise HistoryEntryError("snapshot_required", item.action)
 
 
 def _is_storable(text: str) -> bool:

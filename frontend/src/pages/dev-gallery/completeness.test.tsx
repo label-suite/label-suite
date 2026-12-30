@@ -44,6 +44,7 @@ import {
   paginationSampleValues,
   popoverSampleValues,
   progressSampleValues,
+  rulingSampleValues,
   sortHeadSampleValues,
   switchStateValues,
   textareaSampleValues,
@@ -145,6 +146,7 @@ const DECLARED: Declared[] = [
   { component: "empty", axis: "sample", values: emptySampleValues },
   { component: "progress", axis: "sample", values: progressSampleValues },
   { component: "blocked-screen", axis: "kind", values: blockedSampleValues },
+  { component: "ruling", axis: "sample", values: rulingSampleValues },
   { component: "trace-id-line", axis: "context", values: traceIdSampleValues },
 ];
 
@@ -411,6 +413,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Data Table",
       "Sortable Table Head",
       "Pagination",
+      "裁定",
       "無權限與找不到",
       "追蹤碼",
       "Token 對照",
@@ -426,7 +429,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
         (section) => within(section).getAllByRole("heading", { level: 2 })[0]?.textContent,
       ),
     ).toEqual(titles);
-    expect(titles).toHaveLength(30);
+    expect(titles).toHaveLength(31);
     for (const title of titles) {
       const region = screen.getByRole("region", { name: title });
       expect(region.tagName).toBe("SECTION");

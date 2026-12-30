@@ -1,5 +1,6 @@
 /** The keys of the annotation workspace in the shortcut overview, by the role in the address. */
-import { DECISION_WORDS } from "@/features/annotation";
+import { DECISION_WORDS, hasOpenRuling } from "@/features/annotation";
+import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { readListAddress } from "@/lib/annotation-address";
 
 const MOVES = [
@@ -40,7 +41,24 @@ const REVIEWER_GROUPS = [
   },
 ];
 
-/** The groups of the workspace for the role its address names. */
+/**
+ * What a reviewer can press on a unit he rules on: the same key sends the
+ * ruling, and there is no decision to make for all output types at once.
+ */
+const ARBITER_GROUPS = [
+  {
+    id: "annotationWorkspace",
+    titleKey: "annotationWorkspace:shortcuts.group",
+    shortcuts: [
+      ...MOVES,
+      { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:review.arbitration.submit" },
+    ],
+  },
+];
+
+/** The groups of the workspace for the role its address names, and for what is open in it now. */
 export function annotationWorkspaceShortcutGroups(search: URLSearchParams) {
-  return readListAddress(search).role === "reviewer" ? REVIEWER_GROUPS : ANNOTATOR_GROUPS;
+  if (readListAddress(search).role !== "reviewer") return ANNOTATOR_GROUPS;
+  const canRule = hasOpenRuling(getWorkspaceTabsSnapshot().state.activeId ?? "");
+  return canRule ? ARBITER_GROUPS : REVIEWER_GROUPS;
 }

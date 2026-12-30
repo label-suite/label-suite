@@ -18,7 +18,7 @@ from tests.factories.accounts import add_user
 from tests.support.query_plans import asked_of, tables_scanned, visits_of
 from tests.support.review_run_volume import add_large_review
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 ITEMS = 1_000
 

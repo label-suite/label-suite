@@ -8,30 +8,18 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.models import TaskTrialRound
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import label
-from tests.support.closing import RunningTask, assert_last_action_replays, run_state
+from tests.support.closing import assert_last_action_replays, run_state
 from tests.support.lifecycle import closure, send_closure
-from tests.support.review_floor import Floor
-from tests.support.review_sending import ONE, desk, kept
+from tests.support.review_sending import ONE, desk, kept, running_of
 from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
 
 DISPUTE = {ONE: {**label("negative"), "decision": "modify", "reason": "one"}}
-
-
-async def _running(db: AsyncSession, floor: Floor) -> RunningTask:
-    """Return the floor's run as the shared checks of closing actions take it."""
-    [round_id] = await db.scalars(
-        select(TaskTrialRound.id).where(TaskTrialRound.task_run_cycle_id == floor.work.cycle_id)
-    )
-    await db.commit()
-    return RunningTask(floor.ready, floor.kind, round_id, floor.work, floor.slots)
 
 
 @pytest.mark.parametrize("kind", ["dry_run", "official_run"])
@@ -50,7 +38,7 @@ async def test_the_review_that_ended_the_run_can_be_sent_again(
         done = await send_closure(floor.ready.leader, floor.ready.id, closure("completed"))
         assert done.status_code == 201, done.text
 
-    running = await _running(audit_db, floor)
+    running = await running_of(audit_db, floor)
     first = await send()
     if kind == "official_run":
         await complete()

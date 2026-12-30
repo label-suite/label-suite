@@ -1,25 +1,33 @@
 """The reviews that were sent (repository layer; annotation-review-submission D8).
 
-This is the only file that may import their model, and only sending a review and showing somebody
-his own one or the card of a settled unit may use it (``tests/lint/test_review_readers.py``): a
-decision of a unit in dispute is nobody's business but its author's (Hard Rule 6). A review is
+This is the only file that may import their model, and only sending a review, showing somebody his
+own one or the card of a settled unit, and working out what is in dispute may use it
+(``tests/lint/test_review_readers.py``): a decision on a unit in dispute is nobody's business but
+its author's and that of whoever can rule on it (Hard Rule 6). A review is
 added and never changed. Nothing commits: the caller owns the transaction.
 """
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy import CursorResult, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.closing import LockedRun
-from app.modules.task.models import AnnotationReviewUnit, TaskMembership
+from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationExclusion, TaskMembership
 from app.modules.task.models.review_revisions import AnnotationReviewRevision
+from app.modules.task.repository.review_units import beside_exclusions, in_state
 
-__all__ = ["ReviewRevisionRepository", "RevisionRow", "RevisionValues", "UnitStanding"]
+__all__ = [
+    "ReviewRevisionRepository",
+    "RevisionRow",
+    "RevisionValues",
+    "SentRevision",
+    "UnitStanding",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +58,21 @@ class RevisionRow:
         decision_payload: The decisions and the answers.
     """
 
+    version: int
+    decision_payload: Mapping[str, Any] = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class SentRevision:
+    """The last review of a unit, whoever sent it.
+
+    Attributes:
+        id: The review.
+        version: Which review of the unit it is, from 1.
+        decision_payload: The decisions and the answers.
+    """
+
+    id: uuid.UUID
     version: int
     decision_payload: Mapping[str, Any] = field(repr=False)
 
@@ -116,6 +139,8 @@ class ReviewRevisionRepository:
                 unit.reviewer_membership_id == run.membership_id,
                 unit.review_version == values.after,
                 unit.settled_at.is_(None),
+                # A review that was ruled on is not changed; a trigger refuses it as well.
+                unit.ruled_at.is_(None),
             )
             .values(
                 review_version=values.after + 1,
@@ -149,6 +174,56 @@ class ReviewRevisionRepository:
             )
         ).one_or_none()
         return None if row is None else RevisionRow(*row)
+
+    async def latest(self, assignment_id: uuid.UUID) -> SentRevision:
+        """Return the last review of a unit that was reviewed, whoever sent it.
+
+        Only what is in dispute may be made of it, and only for whoever may know that.
+
+        Raises:
+            sqlalchemy.exc.NoResultFound: Nobody has reviewed the unit.
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        sent = AnnotationReviewRevision
+        row = await self._session.execute(
+            select(sent.id, sent.version, sent.decision_payload)
+            .where(sent.assignment_id == assignment_id)
+            .order_by(sent.version.desc())
+            .limit(1)
+        )
+        return SentRevision(*row.one())
+
+    async def items_to_rule_on(self, run_ids: Collection[uuid.UUID]) -> int:
+        """Return how many items are in dispute in the units of some runs nobody has ruled on.
+
+        It is the number each last review was stored with. Excluded units do not count. The number
+        is looked up for each unit by the whole key of its last review, and the exclusions are gone
+        through once (``beside_exclusions``).
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        unit, sent = AnnotationReviewUnit, AnnotationReviewRevision
+        if not run_ids:
+            return 0
+        items = (
+            select(sent.dispute_count)
+            .where(sent.assignment_id == unit.assignment_id, sent.version == unit.review_version)
+            .correlate(unit)
+            .scalar_subquery()
+        )
+        waiting = (
+            select(unit.assignment_id, items.label("items"))
+            .where(unit.run_id.in_(run_ids), in_state("disputed"), unit.ruled_at.is_(None))
+            .subquery("units")
+        )
+        counted = case((TaskAnnotationExclusion.id.is_(None), waiting.c["items"]))
+        found = await self._session.scalar(
+            select(func.sum(counted)).select_from(
+                beside_exclusions(waiting, waiting.c.assignment_id)
+            )
+        )
+        return found or 0
 
     async def standing(self, assignment_id: uuid.UUID) -> UnitStanding:
         """Return how a unit was reviewed; it is there.

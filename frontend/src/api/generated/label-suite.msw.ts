@@ -94,6 +94,7 @@ import {
   getUpdateCurrentProfileAvatarResponseMock,
   getUpdateCurrentProfileResponseMock,
   getUpdateNotificationPreferencesResponseMock,
+  getUpdateReviewArbitrationResponseMock,
   getUpdateReviewDraftResponseMock,
   getUpdateReviewSubmissionResponseMock,
   getUpdateRoleMatrixResponseMock,
@@ -156,6 +157,7 @@ import type {
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
   RegistrationVerificationRequest,
+  ReviewArbitrationRequest,
   ReviewDraftRequest,
   ReviewDraftSavedDataResponse,
   ReviewListItemDataResponse,
@@ -216,7 +218,7 @@ import type {
   UserUpdateRequest
 } from './label-suite.schemas';
 
-export { getListAnnotationTasksResponseMock, getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getGetDashboardEntryAccessResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getGetTaskCreationOptionsResponseMock, getCreateTaskInvitationAcceptanceResponseMock, getGetTaskListAccessResponseMock, getGetTaskOutputTypeCatalogResponseMock, getGetTaskRoleSummaryResponseMock, getListTasksResponseMock, getCreateTaskResponseMock, getGetTaskResponseMock, getUpdateAnnotationGuidelineConfirmationResponseMock, getGetAnnotationGuidelineFileResponseMock, getListAnnotationItemsResponseMock, getGetAnnotationTaskResponseMock, getGetAnnotationWorkspaceResponseMock, getListAnnotationWorkspaceItemsResponseMock, getGetAnnotationWorkspaceItemResponseMock, getUpdateAnnotationDraftResponseMock, getUpdateAnnotationSubmissionResponseMock, getGetNextReviewUnitResponseMock, getGetReviewGuidelineFileResponseMock, getGetReviewItemResponseMock, getGetReviewSummaryResponseMock, getListReviewUnitsResponseMock, getGetReviewWorkspaceResponseMock, getListReviewWorkspaceUnitsResponseMock, getGetReviewWorkspaceUnitResponseMock, getUpdateReviewDraftResponseMock, getUpdateReviewSubmissionResponseMock, getListUnsubmittedItemsResponseMock, getUpdateTaskBasicInfoResponseMock, getCreateTaskBasicInfoImpactResponseMock, getCreateTaskCycleClosureResponseMock, getGetTaskDatasetResponseMock, getUpdateTaskDatasetResponseMock, getCreateTaskDatasetImpactResponseMock, getGetTaskDatasetLineageResponseMock, getGetTaskExportFileResponseMock, getUpdateTaskGuidelineResponseMock, getGetTaskGuidelineAttachmentResponseMock, getCreateTaskIaaRetryResponseMock, getUpdateTaskLabelConfigResponseMock, getGetTaskLabelPreviewResponseMock, getCreateTaskMemberInvitationResponseMock, getCreateTaskMemberInvitationMailResponseMock, getGetTaskMemberOverviewResponseMock, getGetTaskMemberSearchResponseMock, getGetTaskMembershipImpactResponseMock, getUpdateTaskMembershipStatusResponseMock, getCreateTaskMembershipResponseMock, getGetTaskOverviewResponseMock, getCreateTaskPublicationResponseMock, getGetTaskReviewRosterResponseMock, getUpdateTaskReviewRosterResponseMock, getUpdateTaskSamplingResponseMock, getGetTaskSettingsDetailResponseMock, getGetTaskSettingsOptionsResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
+export { getListAnnotationTasksResponseMock, getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getGetDashboardEntryAccessResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getGetTaskCreationOptionsResponseMock, getCreateTaskInvitationAcceptanceResponseMock, getGetTaskListAccessResponseMock, getGetTaskOutputTypeCatalogResponseMock, getGetTaskRoleSummaryResponseMock, getListTasksResponseMock, getCreateTaskResponseMock, getGetTaskResponseMock, getUpdateAnnotationGuidelineConfirmationResponseMock, getGetAnnotationGuidelineFileResponseMock, getListAnnotationItemsResponseMock, getGetAnnotationTaskResponseMock, getGetAnnotationWorkspaceResponseMock, getListAnnotationWorkspaceItemsResponseMock, getGetAnnotationWorkspaceItemResponseMock, getUpdateAnnotationDraftResponseMock, getUpdateAnnotationSubmissionResponseMock, getGetNextReviewUnitResponseMock, getGetReviewGuidelineFileResponseMock, getGetReviewItemResponseMock, getGetReviewSummaryResponseMock, getListReviewUnitsResponseMock, getGetReviewWorkspaceResponseMock, getListReviewWorkspaceUnitsResponseMock, getGetReviewWorkspaceUnitResponseMock, getUpdateReviewArbitrationResponseMock, getUpdateReviewDraftResponseMock, getUpdateReviewSubmissionResponseMock, getListUnsubmittedItemsResponseMock, getUpdateTaskBasicInfoResponseMock, getCreateTaskBasicInfoImpactResponseMock, getCreateTaskCycleClosureResponseMock, getGetTaskDatasetResponseMock, getUpdateTaskDatasetResponseMock, getCreateTaskDatasetImpactResponseMock, getGetTaskDatasetLineageResponseMock, getGetTaskExportFileResponseMock, getUpdateTaskGuidelineResponseMock, getGetTaskGuidelineAttachmentResponseMock, getCreateTaskIaaRetryResponseMock, getUpdateTaskLabelConfigResponseMock, getGetTaskLabelPreviewResponseMock, getCreateTaskMemberInvitationResponseMock, getCreateTaskMemberInvitationMailResponseMock, getGetTaskMemberOverviewResponseMock, getGetTaskMemberSearchResponseMock, getGetTaskMembershipImpactResponseMock, getUpdateTaskMembershipStatusResponseMock, getCreateTaskMembershipResponseMock, getGetTaskOverviewResponseMock, getCreateTaskPublicationResponseMock, getGetTaskReviewRosterResponseMock, getUpdateTaskReviewRosterResponseMock, getUpdateTaskSamplingResponseMock, getGetTaskSettingsDetailResponseMock, getGetTaskSettingsOptionsResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
 
 
 export const getListAnnotationTasksMockHandler = (overrideResponse?: AnnotationTaskOptionDataPageResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AnnotationTaskOptionDataPageResponse> | AnnotationTaskOptionDataPageResponse), options?: RequestHandlerOptions) => {
@@ -906,6 +908,18 @@ export const getGetReviewWorkspaceUnitMockHandler = (overrideResponse?: ReviewWo
   }, options)
 }
 
+export const getUpdateReviewArbitrationMockHandler = (overrideResponse?: ReviewSubmissionDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; unitId: string }, ReviewArbitrationRequest>>[0]) => Promise<ReviewSubmissionDataResponse> | ReviewSubmissionDataResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ taskId: string; actingRole: string; unitId: string }, ReviewArbitrationRequest>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/review-workspace-units/:unitId/review-arbitration', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; unitId: string }, ReviewArbitrationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateReviewArbitrationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getUpdateReviewDraftMockHandler = (overrideResponse?: ReviewDraftSavedDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; unitId: string }, ReviewDraftRequest>>[0]) => Promise<ReviewDraftSavedDataResponse> | ReviewDraftSavedDataResponse), options?: RequestHandlerOptions) => {
   return http.put<{ taskId: string; actingRole: string; unitId: string }, ReviewDraftRequest>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/review-workspace-units/:unitId/review-draft', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; unitId: string }, ReviewDraftRequest>>[0]) => {
 
@@ -1440,6 +1454,7 @@ export const getLabelSuiteAPIMock = () => [
   getGetReviewWorkspaceMockHandler(),
   getListReviewWorkspaceUnitsMockHandler(),
   getGetReviewWorkspaceUnitMockHandler(),
+  getUpdateReviewArbitrationMockHandler(),
   getUpdateReviewDraftMockHandler(),
   getUpdateReviewSubmissionMockHandler(),
   getListUnsubmittedItemsMockHandler(),

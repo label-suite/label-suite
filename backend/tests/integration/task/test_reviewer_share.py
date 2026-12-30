@@ -1,9 +1,9 @@
 """Which review units are a reviewer's, in the left column and on the list (annotation-review-unit;
 system-design §左欄有哪些).
 
-Assigned to him, reviewed by his account, open to his arbitration; those he ruled on join with
-#1350. The page, a position, the counts and the number per item all come from one condition, so
-every test asks for all of them together.
+Assigned to him, reviewed by his account, open to his arbitration; those he ruled on are in
+``test_arbitration_rules.py``. The page, a position, the counts and the number per item all come
+from one condition, so every test asks for all of them together.
 """
 
 import uuid

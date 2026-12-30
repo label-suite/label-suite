@@ -80,5 +80,33 @@
       "modified": "Modify",
       "bypassed": "Cannot adjudicate"
     }
+  },
+  "ruling": {
+    "annotator": "A · Annotator: ",
+    "reviewer": "B · Reviewer: ",
+    "neither": "Neither (reject both)",
+    "absent": "Don't mark this item",
+    "reviewerReason": "Reviewer's reason: {{reason}}",
+    "noReason": "No reason given",
+    "reason": "Reason for this decision (optional)",
+    "reasonVisible": "After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers.",
+    "reasonLimit": "You have reached the {{max}}-character limit",
+    "conflict": "These choices don't work together: {{reason}}. Change one of them.",
+    "overlap": "the selected ranges overlap",
+    "tooMany": "more than {{n}} labels are selected",
+    "leaving": "Relations that will also leave the final answer because they use these entities: {{n}} ({{list}})",
+    "separator": ", ",
+    "undecidableWith": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}.",
+    "colon": ": ",
+    "resting": " ({{basis}})",
+    "awaiting": "Neither, awaiting the project leader",
+    "excluded": "Exclude from dataset",
+    "basis": {
+      "arbitration_annotator": "Arbitration adopted the annotator answer",
+      "arbitration_reviewer": "Arbitration adopted the reviewer answer",
+      "exception_annotator": "Exception pool adopted the annotator answer",
+      "exception_reviewer": "Exception pool adopted the reviewer answer",
+      "exception_custom": "Exception pool adopted a custom answer"
+    }
   }
 }

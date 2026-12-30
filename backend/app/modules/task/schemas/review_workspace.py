@@ -22,10 +22,12 @@ from app.modules.task.schemas.annotation_workspace import (
     GuidelineFileData,
     ItemFieldData,
 )
+from app.modules.task.schemas.arbitration import ArbitrationData, RulingData
 from app.modules.task.schemas.settings import GuidelineGroup
-from app.modules.task.work_states import ReviewUnitState
+from app.modules.task.work_states import ArbitrationChoice, ReviewUnitState
 
 __all__ = [
+    "ConflictDecision",
     "REVIEW_DRAFT_REQUEST_MAX_BYTES",
     "REVIEW_REASON_MAX_LENGTH",
     "OwnReviewData",
@@ -40,15 +42,19 @@ __all__ = [
     "ReviewDraftRequest",
     "ReviewDraftSavedData",
     "ReviewFinalCardData",
+    "ReviewFinalResultData",
     "ReviewGuidelineGroupData",
+    "ReviewLeftOutData",
     "ReviewRemainingData",
     "ReviewRoute",
+    "ReviewUndecidableWithData",
     "ReviewWorkspaceData",
     "ReviewWorkspaceSampleData",
     "ReviewWorkspaceUnitContentData",
     "ReviewWorkspaceUnitData",
     "ReviewedAnswerData",
     "ReviewedOutputData",
+    "SettledBasis",
 ]
 
 REVIEW_DRAFT_REQUEST_MAX_BYTES = 256 * 1024
@@ -57,9 +63,21 @@ REVIEW_DRAFT_REQUEST_MAX_BYTES = 256 * 1024
 REVIEW_REASON_MAX_LENGTH = 500
 """The most characters of a reason, counted in Unicode code points."""
 
-type ReviewRoute = Literal["direct", "revised"]
-"""The way a unit was settled: its first review accepted everything, or its reviewer changed his
-review until it did. Arbitration and exceptions add their own (#1350, #1259)."""
+type ReviewRoute = Literal["direct", "revised", "arbitration", "exception"]
+"""The way a unit was settled: its first review accepted everything, its reviewer changed his
+review until it did, an arbiter ruled on it, or the project leader settled what was left (#1517)."""
+
+type SettledBasis = Literal[
+    "arbitration_annotator",
+    "arbitration_reviewer",
+    "exception_annotator",
+    "exception_reviewer",
+    "exception_custom",
+]
+"""What an item of the final answer rests on: who decided and whose answer was taken."""
+
+type ConflictDecision = Decision | ArbitrationChoice | Literal["custom", "excluded"]
+"""What a reviewer, an arbiter or the project leader decided on an item."""
 
 
 class ReviewAnnotatorData(ResponseModel):
@@ -285,11 +303,11 @@ class ReviewConflictStepData(ResponseModel):
         decision: What he decided; ``None`` for the annotator.
     """
 
-    role: Literal["annotator", "reviewer"]
+    role: Literal["annotator", "reviewer", "arbiter", "project_leader"]
     name: str | None
     deleted_code: str | None
     at: Timestamp
-    decision: Decision | None
+    decision: ConflictDecision | None
 
 
 class ReviewConflictData(ResponseModel):
@@ -319,16 +337,66 @@ class ReviewRemainingData(ResponseModel):
     has_blocked: bool
 
 
+class ReviewFinalResultData(ResponseModel):
+    """The final answer to one output type.
+
+    Attributes:
+        output_type: The output type.
+        value: The answer; ``None`` when it is "unable to determine".
+        bypassed: Whether it is.
+        bypass_reason: Why; an empty text when it is not, and when a reviewer could not decide.
+        excluded: The items that were left out for good (#1517).
+    """
+
+    output_type: str
+    value: AnswerValue
+    bypassed: bool
+    bypass_reason: str
+    excluded: list[AnswerValue]
+
+
+class ReviewLeftOutData(ResponseModel):
+    """A relation that left with an entity it uses.
+
+    Attributes:
+        output_type: The output type of the relation.
+        relation: The relation alone, in the shape of an answer.
+    """
+
+    output_type: str
+    relation: AnswerValue
+
+
+class ReviewUndecidableWithData(ResponseModel):
+    """An output type that is "unable to determine" because its entities are.
+
+    Attributes:
+        output_type: The output type.
+        source: The output type of the entities.
+    """
+
+    output_type: str
+    source: str
+
+
 class ReviewFinalCardData(ResponseModel):
     """What the card of a settled unit shows beside the answer.
 
     Attributes:
         conflicts: The items that were in dispute; none when the first review settled the unit.
         remaining: What the reviewer can still review, worked out for every read.
+        results: The final answer, one entry per output type in the settings' order.
+        basis: What it rests on, each once; none when nobody had to rule.
+        left_out: The relations that left with an entity.
+        undecidable_with: The output types that are "unable to determine" because of another.
     """
 
     conflicts: list[ReviewConflictData]
     remaining: ReviewRemainingData
+    results: list[ReviewFinalResultData]
+    basis: list[SettledBasis]
+    left_out: list[ReviewLeftOutData]
+    undecidable_with: list[ReviewUndecidableWithData]
 
 
 class ReviewWorkspaceUnitContentData(ResponseModel):
@@ -350,6 +418,9 @@ class ReviewWorkspaceUnitContentData(ResponseModel):
             when somebody else did, whether there is a review or not.
         route: The way a settled unit went; ``None`` for any other unit.
         final_card: The rest of the card of a settled unit; ``None`` for any other unit.
+        arbitration: What is in dispute; ``None`` unless the reviewer can rule on it now.
+        ruling: What became of a unit that was ruled on and is still in dispute; ``None`` for any
+            other unit.
     """
 
     unit_id: uuid.UUID
@@ -364,6 +435,8 @@ class ReviewWorkspaceUnitContentData(ResponseModel):
     review: OwnReviewData | None
     route: ReviewRoute | None
     final_card: ReviewFinalCardData | None
+    arbitration: ArbitrationData | None
+    ruling: RulingData | None
 
 
 class ReviewDecisionRequest(RequestModel):

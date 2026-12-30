@@ -163,6 +163,7 @@ export function ReviewWorkspaceView(props: ReviewWorkspaceViewProps) {
           notify={notify}
           onReasonDone={model.flush}
           onSubmit={model.submit}
+          onRule={model.rule}
           questionTitle={question}
           resultTitle={result}
           onRetry={ask}

@@ -68,6 +68,8 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "annotation_review_unit",
         "annotation_review_draft",
         "annotation_review_submission_revision",
+        "annotation_arbitration_vote",
+        "annotation_final_answer",
         "dataset",
         "dataset_version",
         "dataset_import_batch",

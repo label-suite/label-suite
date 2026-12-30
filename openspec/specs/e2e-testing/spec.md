@@ -339,27 +339,6 @@ e2e 套件中凡是在路由回呼內呼叫 `route.fetch()` 的 spec 檔，SHALL
 - **WHEN** 在本機對 `account/google-change.spec.ts` 與 `account/profile-avatar.spec.ts` 以 `--repeat-each=20 --retries=0` 執行
 - **THEN** 0 個失敗，輸出沒有 `Test ended`
 
-### Requirement: e2e 自起的後端打開 IAA 替身
-
-e2e 預設跑法自起的後端 SHALL 帶 `IAA_STAND_IN_ENABLED=true`，讓試標回合能走到算完；這個值 SHALL 寫在 e2e 設定檔，MUST NOT 讀自根目錄 `.env` 或執行時的環境。`E2E_TARGET=compose` 時 e2e 設定檔 MUST NOT 對容器傳入這個值。
-
-來源：testing-agent-rules T8；ADR-007 D4；iaa-calculation-interface clarification Q1；主規格 `runtime-config`「IAA 替身只在非正式層可開啟」。
-
-#### Scenario: e2e 自起的後端打開替身
-
-- **WHEN** 不設 `E2E_TARGET`，讀取 e2e 設定檔解析後的後端伺服器環境
-- **THEN** 環境中 `IAA_STAND_IN_ENABLED` 為 `true`
-
-#### Scenario: 執行時的環境不影響 e2e 的替身設定
-
-- **WHEN** 執行時的環境設 `IAA_STAND_IN_ENABLED=false`，不設 `E2E_TARGET`，讀取 e2e 設定檔解析後的後端伺服器環境
-- **THEN** 環境中 `IAA_STAND_IN_ENABLED` 仍為 `true`
-
-#### Scenario: 對準容器入口時不帶替身設定
-
-- **WHEN** 以 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080` 讀取 e2e 設定檔
-- **THEN** 設定中沒有任何自起的伺服器，也沒有任何地方帶 `IAA_STAND_IN_ENABLED`
-
 ### Requirement: e2e 的任務帶真的資料集
 
 需要發布試標的 e2e 旅程 SHALL 用經過同一套匯入與定版寫入的資料集，內容都是編造的；MUST NOT 直接插入資料集的資料列，也 MUST NOT 依賴任何假的資料來源設定。
@@ -402,3 +381,29 @@ e2e 預設跑法自起的後端 SHALL 帶 `IAA_STAND_IN_ENABLED=true`，讓試�
 
 - **WHEN** 測試準備一個沒有資料集的草稿，專案負責人打開它
 - **THEN** 檢視狀態的資料集是 `—`，發布的條件寫「這個任務還沒有資料集」；以 API 不帶資料集建立任務則是 `400`
+
+### Requirement: e2e 自起的後端用真的 IAA 算法
+
+e2e 預設跑法自起的後端 SHALL 帶 `IAA_STAND_IN_ENABLED=false`，試標回合的 IAA 由旅程真的送出的標記算出來；這個值 SHALL 寫在 e2e 設定檔，MUST NOT 讀自根目錄 `.env` 或執行時的環境。需要指定結果的旅程 SHALL 在回合真的算完之後才寫入那個結果。`E2E_TARGET=compose` 時 e2e 設定檔 MUST NOT 對容器傳入這個值。
+
+來源：testing-agent-rules T8；ADR-007 D4；`clarification.md` Q11；主規格 `runtime-config`「IAA 替身只在非正式層可開啟」。
+
+#### Scenario: e2e 自起的後端不開替身
+
+- **WHEN** 不設 `E2E_TARGET`，讀取 e2e 設定檔解析後的後端伺服器環境
+- **THEN** 環境中 `IAA_STAND_IN_ENABLED` 為 `false`
+
+#### Scenario: 執行時的環境不影響 e2e 的替身設定
+
+- **WHEN** 執行時的環境設 `IAA_STAND_IN_ENABLED=true`，不設 `E2E_TARGET`，讀取 e2e 設定檔解析後的後端伺服器環境
+- **THEN** 環境中 `IAA_STAND_IN_ENABLED` 仍為 `false`
+
+#### Scenario: 從試標走到正式標記看得到真的數值
+
+- **WHEN** 兩位標記員送出試標、審核與仲裁都完成，專案負責人打開任務詳情
+- **THEN** 那一回合的 IAA 是兩位小數的數值，不是「無法計算」
+
+#### Scenario: 對準容器入口時不帶替身設定
+
+- **WHEN** 以 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080` 讀取 e2e 設定檔
+- **THEN** 設定中沒有任何自起的伺服器，也沒有任何地方帶 `IAA_STAND_IN_ENABLED`

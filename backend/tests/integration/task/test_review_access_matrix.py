@@ -49,6 +49,8 @@ LOOKS = frozenset({"unitId", "datasetItemId", "state", "branch", "fields", "answ
 DECIDES = LOOKS | {"draft", "answerMark", "reviewRevision"}
 CHANGES = LOOKS | {"review", "reviewRevision"}
 """What whoever sent the review of a unit in dispute gets on top."""
+RULES = LOOKS | {"arbitration", "reviewRevision"}
+"""What an arbiter who is no party to a unit in dispute gets on top."""
 SETTLED = LOOKS | {"route", "finalCard"}
 FRAME_KEYS = frozenset(
     {
@@ -120,7 +122,7 @@ MATRIX: Mapping[str, _Row] = {
     "a reviewer, nobody took it": _reviewer(READS, CLOSED, CLOSED, listed=None),
     "not on the roster": _reviewer(READS, CLOSED, CLOSED, listed=None),
     "its reviewer, in dispute": _reviewer((200, CHANGES), CLOSED, SENT, listed="disputed"),
-    "an arbiter, in dispute": _reviewer(READS, CLOSED, CLOSED, listed="disputed"),
+    "an arbiter, in dispute": _reviewer((200, RULES), CLOSED, CLOSED, listed="disputed"),
     "another reviewer, in dispute": _reviewer(READS, CLOSED, CLOSED, listed=None),
     "its reviewer, finalized": _reviewer((200, SETTLED), CLOSED, CLOSED, listed="finalized"),
     "its reviewer, his own is open": _reviewer(OWN, OWN, OWN, listed="pending blocked", frame=OWN),

@@ -526,7 +526,7 @@
       "noReviewers": "No reviewers selected",
       "arbiterCount": "{{count}} arbiter(s)",
       "noArbiters": "No arbiter designated",
-      "arbiterNote": "Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they reviewed. Leave empty to have the project leader rule on disputes.",
+      "arbiterNote": "Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they annotated or reviewed. Leave empty to have the project leader rule on disputes.",
       "arbiterEmpty": "Select reviewers first; arbiters are chosen from them.",
       "arbiterDropped": "{{name}} is no longer a reviewer, so they were also removed as an arbiter. This takes effect when you save.",
       "noEligible": "This task has no active reviewers yet. Add reviewers in Member Management, then come back to select them.",

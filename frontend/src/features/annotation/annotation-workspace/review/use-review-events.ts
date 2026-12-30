@@ -25,12 +25,13 @@ import { isFinal, wasRefused } from "../workspace-screen";
 import type { ReviewOutcomes } from "./review-model";
 import type { ReviewFrameAnswer, ReviewReads, UnitReading, WantedUnit } from "./review-reads";
 import { addressOf, isSameUnit, type UnitPlace, type UnitStanding } from "./review-rules";
-import type { OpeningNotes } from "./review-snapshot";
+import { isOverruled, type OpeningNotes } from "./review-snapshot";
 import {
   discardReview,
   discardTabReviews,
   getReview,
   isOpenReview,
+  isSendingReview,
   leaveReview,
   openReview,
   placeReview,
@@ -136,6 +137,17 @@ function useFrameEvents(events: ReviewEvents): void {
   }, [serial, isPlaced, change]);
 }
 
+/** Tells that somebody else has ruled on the unit, when that takes his choices away. */
+function useOverruledNotice(notify: NotifyWorkspace) {
+  const { t } = useTranslation("annotationWorkspace");
+  return (key: string, unit: UnitReading["unit"]) => {
+    const kept = getReview(key);
+    // One that is on its way has an answer of its own.
+    if (kept === null || isSendingReview(key) || !isOverruled(kept, unit)) return;
+    notify({ variant: "error", message: t("review.arbitration.alreadyRuled") });
+  };
+}
+
 /** Tells once what of the saved decisions did not come back. */
 function useOpeningNotice(notify: NotifyWorkspace) {
   const { t } = useTranslation("annotationWorkspace");
@@ -159,6 +171,7 @@ function useUnitEvents(events: ReviewEvents) {
   const { taskId, role, runType } = events.scope;
   const { unit, frame } = reads;
   const tell = useOpeningNotice(events.notify);
+  const tellOverruled = useOverruledNotice(events.notify);
   const open = ({ unit: data, readAt }: UnitReading) => {
     const { data: answer } = frame;
     if (answer === undefined || place === null) return;
@@ -168,13 +181,14 @@ function useUnitEvents(events: ReviewEvents) {
     const title = { sampleId, annotator };
     tell(openReview(key, { unit: data, readAt, settings, outputTypes, item, title, position }));
   };
-  const latest = useRef({ open, reading: unit.data });
-  latest.current = { open, reading: unit.data };
+  const latest = useRef({ open, tellOverruled, reading: unit.data });
+  latest.current = { open, tellOverruled, reading: unit.data };
   const hasOutputs = (frame.data?.frame.outputTypes.length ?? 0) > 0;
   const data = closed === null && isFinal(unit) && hasOutputs ? unit.data?.unit : undefined;
   useEffect(() => {
     const { reading } = latest.current;
     if (data === undefined || reading === undefined) return;
+    latest.current.tellOverruled(key, data);
     if (!isOpenReview(key)) latest.current.open(reading);
     else if (getReview(key)?.settings === settings) refreshReview(key, data);
     else {

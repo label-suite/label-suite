@@ -5,15 +5,19 @@ It starts from the routes and services of a reviewer's side of the workspace and
 import. An answer comes through ``service/reviewed_answer.py`` alone and is only asked for with one
 unit; a reviewer's own draft is only used with one unit, when it is saved and when a review is sent;
 what anybody has sent of a review comes through its repository alone and is only used when one is
-sent and in ``service/sent_review.py``; an annotator's own rows are never written; and the dataset
-is reached through ``service/item_texts.py`` alone.
+sent, in ``service/sent_review.py`` and to work out what is in dispute; how somebody ruled on that
+comes through a repository of its own and is only used to rule and to show what became of it; an
+annotator's own rows are never written; and the dataset is reached through
+``service/item_texts.py`` alone.
 """
 
 import ast
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 import pytest
 
+from tests.lint import test_annotation_list_readers as annotation_list
+from tests.lint import test_review_list_readers as review_list
 from tests.support.reader_reach import (
     imports_dataset,
     names_in,
@@ -24,7 +28,9 @@ from tests.support.reader_reach import (
 )
 
 ENTRIES = (
+    "router/arbitration.py",
     "router/review_workspace.py",
+    "service/arbitration.py",
     "service/review_drafts.py",
     "service/review_guideline.py",
     "service/review_submission.py",
@@ -39,6 +45,12 @@ COLUMN, ONE_UNIT, SAVE, SEND = (
     "service/review_drafts.py",
     "service/review_submission.py",
 )
+RULE, WRITE_RULING, DISPUTED = (
+    "service/arbitration.py",
+    "service/ruling_writer.py",
+    "service/unit_rulings.py",
+)
+"""Who sends a ruling, writes it and works out what is in dispute."""
 FRAME = "service/review_viewer.py"
 """Who the caller is, which the frame is made of."""
 ANSWER_DOOR = "service/reviewed_answer.py"
@@ -47,6 +59,7 @@ DOORS: Mapping[str, frozenset[str]] = {
     ANSWER_DOOR: frozenset({"repository/annotation_work.py"}),
     # For the last activity of the reviewer; ``MAY_USE`` keeps it from writing an answer.
     SEND: frozenset({"repository/annotation_writes.py"}),
+    RULE: frozenset({"repository/annotation_writes.py"}),
     # Adds events, and reads none back.
     "service/history_writer.py": frozenset({"repository/history.py"}),
     # Decides what somebody may see of an event before it reads any.
@@ -55,20 +68,26 @@ DOORS: Mapping[str, frozenset[str]] = {
 """Who may import a file that reads or writes what is closed to everybody else."""
 SENT, SHOWN = "repository/review_revisions.py", "service/sent_review.py"
 """The one file that may name the reviews that were sent, and who shows somebody his own."""
+RULINGS = "repository/rulings.py"
+"""The one file that may name the votes and the final answers."""
 DATASET_DOOR = "service/item_texts.py"
 
 MAY_USE: Mapping[str, frozenset[str]] = {
     # The door itself, and the one that shows what comes through it.
     "AnnotationWorkRepository": frozenset({ANSWER_DOOR}),
     "submitted_record": frozenset({ANSWER_DOOR}),
-    "reviewed_answer": frozenset({ONE_UNIT, SEND}),
-    "answer_payload": frozenset({ONE_UNIT, SEND}),
+    "reviewed_answer": frozenset({ONE_UNIT, SEND, DISPUTED}),
+    "answer_payload": frozenset({ONE_UNIT, SEND, DISPUTED}),
     "ReviewDraftRepository": frozenset({ONE_UNIT, SAVE, SEND}),
-    "AnnotationWriteRepository": frozenset({SEND}),
+    "AnnotationWriteRepository": frozenset({SEND, RULE}),
     # What was sent of a review.
     "AnnotationReviewRevision": frozenset({SENT}),
-    "review_revisions": frozenset({SENT, SEND, SHOWN}),
-    "ReviewRevisionRepository": frozenset({SENT, SEND, SHOWN}),
+    "review_revisions": frozenset({SENT, SEND, SHOWN, DISPUTED}),
+    "ReviewRevisionRepository": frozenset({SENT, SEND, SHOWN, DISPUTED}),
+    # How somebody ruled, and what a unit ended with.
+    "AnnotationArbitrationVote": frozenset({RULINGS}),
+    "AnnotationFinalAnswer": frozenset({RULINGS}),
+    "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, DISPUTED, SHOWN}),
     # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
     # and of the history.
     "write_record": frozenset(),
@@ -196,6 +215,43 @@ def test_what_was_sent_is_read_in_two_places(path: str, behind: bool) -> None:
         f"{reads}: ReviewRevisionRepository",
         f"{reads}: review_revisions",
     }
+
+
+CLOSED_TO: Mapping[str, tuple[str, Callable[[Mapping[str, str]], list[str]]]] = {
+    "the column": (COLUMN, all_problems),
+    "the frame": (FRAME, all_problems),
+    "saving": (SAVE, all_problems),
+    "the list": (review_list.LIST, review_list.all_problems),
+    "an annotator's read": ("service/annotation_items.py", annotation_list.all_problems),
+}
+"""Where nobody may read a ruling, and the check that covers it."""
+
+
+@pytest.mark.parametrize("where", CLOSED_TO)
+@pytest.mark.parametrize("behind", [False, True], ids=["itself", "through a neutral file"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "from app.modules.task.repository.rulings import RulingRepository",
+        "from app.modules.task.models.rulings import AnnotationFinalAnswer",
+        "from app.modules.task.models.rulings import AnnotationArbitrationVote",
+    ],
+    ids=["the way", "the final answers", "the votes"],
+)
+def test_a_ruling_is_read_only_where_it_is_listed(where: str, behind: bool, line: str) -> None:
+    """Scenario: 讀票與最後的答案只有列出的地方. The program as it is passes all three checks."""
+    path, check = CLOSED_TO[where]
+    files, reads = program(), "service/handy.py" if behind else path
+    if behind:
+        files[path] += "\nfrom app.modules.task.service.handy import last\n"
+    files[reads] = f"{files.get(reads, '')}\n{line}\n"
+
+    told = check(files)
+
+    name = line.rpartition(" ")[2]
+    ways = (f"{reads}: {name}", f"{reads}: answers ({name})", "repository/rulings.py: the review")
+    assert set(ways) & set(told)
+    assert check(program()) == []
 
 
 def test_protected_data_read_by_a_neutral_helper_is_found() -> None:

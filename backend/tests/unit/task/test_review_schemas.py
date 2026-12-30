@@ -92,6 +92,8 @@ FIELDS: dict[type[BaseModel], dict[str, bool]] = {
         "review": True,
         "route": True,
         "finalCard": True,
+        "arbitration": True,
+        "ruling": True,
     },
     OwnReviewData: {"outputs": False},
     OwnReviewOutputData: {
@@ -102,7 +104,14 @@ FIELDS: dict[type[BaseModel], dict[str, bool]] = {
         "bypassed": False,
         "bypassReason": False,
     },
-    ReviewFinalCardData: {"conflicts": False, "remaining": False},
+    ReviewFinalCardData: {
+        "conflicts": False,
+        "remaining": False,
+        "results": False,
+        "basis": False,
+        "leftOut": False,
+        "undecidableWith": False,
+    },
     ReviewConflictData: {"outputType": False, "item": True, "steps": False},
     ReviewConflictStepData: {
         "role": False,
@@ -166,15 +175,17 @@ def test_a_schema_has_exactly_these_fields(model: type[BaseModel]) -> None:
     assert all(field.is_required() for field in model.model_fields.values())
 
 
-def test_there_are_six_branches_and_the_empty_unit_is_in_the_frame() -> None:
+def test_the_empty_unit_is_in_the_frame_and_no_branch_of_a_unit() -> None:
     branch = ReviewWorkspaceUnitContentData.model_fields["branch"].annotation
 
     assert set(typing.get_args(branch)) == {
         "reviewable",
         "arbitration",
+        "ruled",
         "own_dispute",
         "finalized",
         "off_roster",
+        "annotated",
         "not_assigned",
     }
 

@@ -12,6 +12,7 @@ from tests.support.review_floor import add_floor
 from tests.support.review_list import listed, make_arbiter, stored
 from tests.support.review_sending import ONE, really_review
 from tests.support.review_workspace import Reviewer, as_reviewer
+from tests.support.ruling import really_rule
 
 pytestmark = pytest.mark.integration
 
@@ -37,6 +38,24 @@ async def test_an_arbiter_who_did_not_review_it_arbitrates_a_dispute(
         ("pending", "edit"),
         ("finalized", "edit"),
     ]
+
+
+async def test_a_unit_that_was_ruled_on_is_edited_and_not_arbitrated(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """[04-01-S239] 裁定過的單位動作是編輯: for who ruled and for another arbiter."""
+    floor = await add_floor(
+        client, account_db, reviewers=1, arbiters=2, pending=[0], slots=0, kind="dry_run"
+    )
+    other, *arbiters = floor.reviewers
+    await really_review(floor, floor.prepared[0], other)
+    people = [await as_reviewer(client, floor, member) for member in arbiters]
+    before = [await _actions(who) for who in people]
+
+    await really_rule(people[0], floor.prepared[0], "neither")
+
+    assert before == [[("disputed", "arbitrate")]] * 2
+    assert [await _actions(who) for who in people] == [[("disputed", "edit")]] * 2
 
 
 @pytest.mark.parametrize("membership", ["present", "former"])

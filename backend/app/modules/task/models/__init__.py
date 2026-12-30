@@ -1,6 +1,6 @@
 """ORM models of the ``task`` module's tables (data-table-dictionary §五, §六, §七).
 
-Twenty-four tables land here, one file each. The ``task`` group: ``task`` (its first three
+Twenty-six tables land here, one file each. The ``task`` group: ``task`` (its first three
 batches of columns), ``task_config_version``, ``task_guideline_version``,
 ``task_membership``, ``task_reviewer_roster_member``, ``task_member_invitation``,
 ``task_member_invitation_trace``, ``task_creation_request`` and
@@ -10,7 +10,8 @@ batches of columns), ``task_config_version``, ``task_guideline_version``,
 ``annotation_history_event``. The IAA of a dry-run round: ``task_trial_iaa_result``. The
 irrevocable exclusion of a slot: ``task_annotation_exclusion``. The reviews:
 ``annotation_review_unit``, ``annotation_review_draft`` (imported by its own repository only, so
-not exported here) and ``annotation_review_submission_revision``. What an item of a list is
+not exported here) and ``annotation_review_submission_revision``. The rulings, not exported
+either: ``annotation_arbitration_vote`` and ``annotation_final_answer``. What an item of a list is
 found by: ``task_item_search_text``.
 
 Columns, nullability and constraints follow the dictionary. The ``task`` group and the

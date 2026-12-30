@@ -27,7 +27,7 @@ from tests.support.review_summary import NEXT, SUMMARY, UNSUBMITTED, ask
 from tests.support.review_workspace import FRAME, UNITS, call
 from tests.support.task_list import sign_in, user_id_of
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 ITEMS = 1_000
 LEFT = 20

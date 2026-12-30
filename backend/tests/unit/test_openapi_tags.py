@@ -212,6 +212,10 @@ EXPECTED_OPERATION_TAGS = {
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-submission",
     ): ["task"],
     (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-arbitration",
+    ): ["task"],
+    (
         "GET",
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}",
     ): ["task"],

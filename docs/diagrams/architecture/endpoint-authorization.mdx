@@ -150,9 +150,10 @@ updatedAt: '2026-12-28'
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `getReviewWorkspace` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，而且只收審核員，其他都是 `404`；自己也被指派標記網址那一筆、還沒送出時 `409` | `annotation.review`，格關掉 `403`；依任務角色：04 標記清單與標記工作區（審核與仲裁），審核員 `R/E`，用到 `R`。專案負責人在 PRD 也有這一格，這裡不收 | 標記員只有姓名與短碼，沒有 Email；不說單位歸誰、還有幾位沒送出、有沒有草稿；兩組說明都給；不讀資料集的分類（**答案：無**） | `task/router/review_workspace.py`、`ReviewWorkspaceService.open` |
 | `listReviewWorkspaceUnits` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units` | 同上 | 同上；只有歸他的、他的帳號審過的，與他有仲裁資格的爭議單位 | 同上 | 編號、姓名、狀態與摘要；沒有作答（**答案：無**） | 同上，`ReviewWorkspaceService.units` |
-| `getReviewWorkspaceUnit` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}` | 同上 | 同上；不歸他的也讀得到題目與已送出的作答，但沒有草稿；自己還沒送出同一筆時 `409` | 同上 | 決策草稿只給本人，別人看到的和沒有草稿相同；受審的答案只有已送出的那一份，哪一版只給雜湊，看不出存過幾次；自己送出的審核只給送出的那個帳號，而且只在定稿之前；已定稿時每一個開得了的人都有走過的路與定稿卡的責任鏈，有動作、姓名與時間，沒有理由，別人改過的值只給審過這個單位的人；爭議中只說狀態；題目與實體只來自用途是輸入或背景參考的公開欄位（**答案：無**） | 同上，`ReviewWorkspaceService.unit` |
+| `getReviewWorkspaceUnit` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}` | 同上 | 同上；不歸他的也讀得到題目與已送出的作答，但沒有草稿；自己還沒送出同一筆時 `409` | 同上 | 決策草稿只給本人，別人看到的和沒有草稿相同；受審的答案只有已送出的那一份，哪一版只給雜湊，看不出存過幾次；自己送出的審核只給送出的那個帳號，而且只在定稿之前；已定稿時每一個開得了的人都有走過的路與定稿卡的責任鏈，有動作、姓名與時間，沒有理由，別人改過的值只給審過這個單位的人；爭議中：還沒裁定時，兩邊、審核員的決策與理由只給有這個單位仲裁資格的人，裁定之後每一個開得了的人都有逐項結果，沒有裁定的理由與裁定的人，只有審核員那一側有而沒有被採用的只給當事審核員與裁定的人；題目與實體只來自用途是輸入或背景參考的公開欄位（**答案：無**） | 同上，`ReviewWorkspaceService.unit` |
 | `updateReviewDraft` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-draft` | 同上 | 同上；單位要歸他、待審、他在名冊上，否則 `409` | 同一格，用到 `E` | 只回修訂記號；不更新最後活動，也不寫歷程（**答案：無**） | 同上，`ReviewDraftService.save` |
 | `updateReviewSubmission` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-submission` | 同上 | 同上；自己還沒送出同一筆時 `409`；單位要歸他、他在名冊上，而且待審，或是自己審過而爭議中，否則 `409` | 同一格，用到 `E` | 只回狀態與他自己可處理的單位；不說爭議項的個數與回合有沒有結束（**答案：無**） | 同上，`ReviewSubmissionService.submit` |
+| `updateReviewArbitration` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-arbitration` | 同上 | 同上；自己還沒送出同一筆時 `409`；要在仲裁者名冊上、成員資格啟用中，而且帳號沒有審過也沒有標記過這個單位，單位在爭議中而還沒有人裁定，否則 `409` | 同一格，用到 `E` | 只回狀態與他自己可處理的單位；錯誤只說第幾項與代碼，不說鍵（**答案：無**） | `task/router/arbitration.py`、`ArbitrationService.submit` |
 | `getReviewGuidelineFile` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}` | 同上 | 只收審核員 | 同一格，用到 `R` | 兩組都給；只有那一次執行釘住的版本（**答案：無**） | 同上，`ReviewGuidelineService.file` |
 
 ### 審核員清單的端點
@@ -199,6 +200,8 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-30 | 送出仲裁的端點與讀單位多給的內容已落地並依實作校正：放行的角色與遮蔽的欄位和規劃相同；裁定的理由不在任何回應（[§審核工作區的端點](#審核工作區的端點)） | 規劃列的「規劃」 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
+| 2026-12-30 | 送出仲裁的端點與讀單位多給的內容（規劃，待實作後依程式校正）：只以審核員這個作用角色授權，再問這個單位的仲裁資格；待啟用的兩個鍵不拿來判斷（[§審核工作區的端點](#審核工作區的端點)） | 無 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-29 | 審核員任務摘要的三個端點已落地並依實作校正：放行的角色、對到的 PRD 格與遮蔽和規劃相同；端點總數 95 → 98（任務模組五十九）（[§審核員任務摘要的端點](#審核員任務摘要的端點)） | 規劃列的「規劃中」 | [#1479](https://github.com/label-suite/label-suite/issues/1479) |
 | 2026-12-29 | 審核員任務摘要的三個端點（規劃，待實作後依程式校正）：只以審核員這個作用角色授權；只有整個任務的個數（[§審核員任務摘要的端點](#審核員任務摘要的端點)） | 無 | [#1479](https://github.com/label-suite/label-suite/issues/1479) |
 | 2026-12-29 | 送出審核的端點已落地並依實作校正，併進 [§審核工作區的端點](#審核工作區的端點)：放行的角色、對到的 PRD 格與遮蔽和規劃相同；端點總數 94 → 95（任務模組五十六） | 規劃列與規劃中的小節 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |

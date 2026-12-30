@@ -39,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import Task
 from tests.factories.accounts import PLAIN
 from tests.support.agreement import sampling_body
+from tests.support.arbitration import arbitration_body, ruled
 from tests.support.browser import Browser
 from tests.support.lifecycle import RETRY, closure
 from tests.support.publications import FIRST_ROUND, end_round
@@ -127,6 +128,7 @@ PATHS: Mapping[str, Mapping[str, str]] = {
     "getReviewWorkspaceUnit": _AS_REVIEWER,
     "updateReviewDraft": _AS_REVIEWER,
     "updateReviewSubmission": _AS_REVIEWER,
+    "updateReviewArbitration": _AS_REVIEWER,
     "getReviewGuidelineFile": _AS_REVIEWER,
     "listReviewUnits": _AS_REVIEWER,
     "getReviewItem": _AS_REVIEWER,
@@ -319,6 +321,12 @@ async def _review(_target: Target) -> Request:
     return {"params": {"runType": "dry_run"}, "json": review_body([sent])}
 
 
+async def _ruling(_target: Target) -> Request:
+    """Rule on an item no unit has, so that nobody's ruling is written."""
+    sent = ruled(item_key="CANARY", reason="CANARY")
+    return {"params": {"runType": "dry_run"}, "json": arbitration_body([sent])}
+
+
 _token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
 _google = _json(code="not-a-code", state="not-a-state")
 
@@ -398,6 +406,7 @@ CALLS: Mapping[str, Build] = {
     # A reviewer's decisions, once somebody has submitted something.
     "updateReviewDraft": _decisions,
     "updateReviewSubmission": _review,
+    "updateReviewArbitration": _ruling,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),

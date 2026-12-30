@@ -22,6 +22,7 @@ from tests.support.review_floor import add_floor
 from tests.support.review_list import another, listed
 from tests.support.review_sending import ONE, TWO, desk, really_review
 from tests.support.review_workspace import Reviewer, as_reviewer
+from tests.support.ruling import really_rule
 
 pytestmark = pytest.mark.integration
 
@@ -129,24 +130,28 @@ async def test_events_without_any_time_are_unknown_and_no_event_is_nothing(
 async def test_who_may_not_know_the_time_is_not_told_that_there_is_one(
     client: httpx.AsyncClient, account_db: AsyncSession, locale: str
 ) -> None:
-    """[04-01-S232] 三種列不顯示累計耗時 (1) and (2); #1350 tests the third."""
+    """[04-01-S232] 三種列不顯示累計耗時: one he can rule on, one he still has to annotate himself,
+    and one that is not his and that he ruled on."""
     db = account_db
     floor = await add_floor(
-        client, db, reviewers=1, arbiters=1, pending=[0, 1], slots=0, kind="dry_run"
+        client, db, reviewers=1, arbiters=1, pending=[0, 1, 0], slots=0, kind="dry_run"
     )
     other, arbiter = floor.reviewers
     who = await as_reviewer(client, floor, arbiter)
-    disputed, owed = floor.prepared
+    disputed, owed, ruled = floor.prepared
     for slot in floor.prepared:
         await _worked(who, slot, (0, 45))
-    await really_review(floor, disputed, other)
+    for slot in (disputed, ruled):
+        await really_review(floor, slot, other)
+    await really_rule(who, ruled)
     await who.owes(owed)
 
     rows = (await listed(who, locale=locale))["items"]
 
-    assert [row["lastAction"] for row in rows] == ["bypassed", "submitted"]
+    assert [row["lastAction"] for row in rows] == ["bypassed", "submitted", "adjudicated"]
     assert all(row["lastActivityAt"] for row in rows)
     assert rows[0]["review"]["totalTime"] is None
+    assert (rows[2]["state"], rows[2]["review"]["totalTime"]) == ("finalized", None)
     assert rows[1]["review"] is None
     assert "leadTimeMs" not in str(rows)
 

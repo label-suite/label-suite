@@ -339,38 +339,6 @@ def _contents_of(case: Case) -> Iterable[str]:
     return (triples_content(),) if case.prefilled else ()
 
 
-async def _load_review(db: AsyncSession, case: Case, user_id: uuid.UUID) -> list[str]:
-    """Write a case of reviews; return what the script takes of it."""
-    # That module uses this one.
-    from tests.support.review_run_volume import add_large_review
-
-    if case.elsewhere:
-        other = await add_user(db, email="elsewhere@example.com", plain=None)
-        items = case.elsewhere // 3
-        gone = {"items": items, "excluded": items, "open_items": items, "per_item": 3}
-        await add_large_review(db, other.id, reviewers=1, trial=True, **gone)
-    review = await add_large_review(
-        db,
-        user_id,
-        items=case.items,
-        reviewers=case.reviewers,
-        settled=case.settled,
-        disputed=case.disputed,
-        per_item=case.per_item,
-        trial=case.trial or case.per_item > 1,
-        left=case.left,
-        large=case.large_answers,
-        open_items=case.open_items,
-        excluded=case.excluded,
-    )
-    if case.leads:
-        await add_membership(
-            db, task_id=review.task_id, user_id=user_id, task_role="project_leader"
-        )
-        await db.commit()
-    return [str(each) for each in review.last]
-
-
 async def _load(case: Case | None, email: str) -> list[str]:
     """Write a case for the account with ``email``, or the records of what is there already."""
     engine = create_engine(DatabaseSettings())
@@ -385,7 +353,10 @@ async def _load(case: Case | None, email: str) -> list[str]:
             user_id = await db.scalar(select(User.id).where(User.email == email))
             assert user_id is not None
             if case.reviewers:
-                return await _load_review(db, case, user_id)
+                # That module uses this one.
+                from tests.support.review_cases import load_review
+
+                return await load_review(db, case, user_id)
             others = [
                 (await add_user(db, email=f"other-{number}@example.com", plain=None)).id
                 for number in range(1, case.per_item + (case.mine is not None))

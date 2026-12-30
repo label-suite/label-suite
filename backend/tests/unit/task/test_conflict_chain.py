@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 
 from app.modules.task.answer_formats import AnswerFormat
-from app.modules.task.conflict_chain import Conflict, conflict_chain
+from app.modules.task.conflict_chain import Conflict, VotedItem, conflict_chain
 from app.modules.task.history_types import HistoryActor, HistoryContentRow
-from app.modules.task.work_states import HistoryAction
+from app.modules.task.work_states import ArbitrationChoice, HistoryAction
 
 FORMS = {
     "one": AnswerFormat("labels", max_paths=1),
@@ -24,6 +24,7 @@ FORMS = {
 SLOT, AT = uuid.UUID(int=1), datetime(2026, 12, 23, 3, 0, tzinfo=UTC)
 
 type Answers = dict[str, Any]
+type Votes = dict[uuid.UUID, VotedItem]
 type Decided = dict[str, tuple[HistoryAction, Any]]
 """By output type what was done, and the changed answer or ``None``."""
 
@@ -245,3 +246,84 @@ def test_a_deleted_account_is_told_by_its_code() -> None:
 def test_without_a_submission_there_is_nothing_to_tell() -> None:
     assert _chain([]) == ()
     assert _chain(_events({"words": {"text": "one"}}, {"words": ("bypassed", None)})[1:]) == ()
+
+
+# --- with a ruling ----------------------------------------------------------------------
+
+
+def _ruled(*taken: tuple[str, str, ArbitrationChoice]) -> tuple[list[HistoryContentRow], Votes]:
+    """Return the events of one ruling and its votes: output type, key and choice of each."""
+    votes = {
+        uuid.UUID(int=900 + n): VotedItem(key, choice) for n, (_, key, choice) in enumerate(taken)
+    }
+    actor = HistoryActor("arbiter", "Ada", None)
+    rows = [
+        _row(9, "Ada", "adjudicated", actor=actor, output_key=kind, source_id=vote)
+        for vote, (kind, _, _) in zip(votes, taken, strict=True)
+    ]
+    return rows, votes
+
+
+BOB, CAT = _span("Bob", 4), _span("Cat", 8)
+BOB_KEY, CAT_KEY = ('[[null,null,4,7],"ORG"]', '[[null,null,8,11],"ORG"]')
+
+
+def _one_for_another(
+    bob: ArbitrationChoice, cat: ArbitrationChoice, *, own: bool = True
+) -> tuple[Conflict, ...]:
+    """Return the chain after the reviewer put "Cat" in the place of "Bob"."""
+    answers = {"spans": {"spans": [_span("Ann"), BOB]}}
+    events = _events(answers, {"spans": ("modified", {"spans": [_span("Ann"), CAT]})})
+    rows, votes = _ruled(("spans", BOB_KEY, bob), ("spans", CAT_KEY, cat))
+    return conflict_chain([*events, *rows], FORMS.__getitem__, own=own, votes=votes)
+
+
+def test_every_item_goes_on_with_its_own_ruling() -> None:
+    """Scenario: 責任鏈接上仲裁: one was taken from each side."""
+    gone, new = _one_for_another("annotator", "reviewer")
+
+    assert (gone.item, new.item) == ({"spans": [BOB]}, {"spans": [CAT]})
+    for item, decision in ((gone, "annotator"), (new, "reviewer")):
+        assert [(step.role, step.name, step.decision) for step in item.steps] == [
+            ("annotator", "Ann", None),
+            ("reviewer", "Rae", "modify"),
+            ("arbiter", "Ada", decision),
+        ]
+    assert "CANARY" not in repr((gone, new))
+
+
+def test_what_nobody_took_is_told_to_nobody_else() -> None:
+    """What the reviewer added is named once it was taken, and to whoever may see it anyway."""
+    for cat, told in (("reviewer", {"spans": [CAT]}), ("annotator", None), ("neither", None)):
+        gone, new = _one_for_another("reviewer", cat, own=False)
+        assert (gone.item, new.item) == ({"spans": [BOB]}, told)
+        assert _one_for_another("reviewer", cat)[1].item == {"spans": [CAT]}
+
+
+def test_an_output_type_that_is_one_item_has_one_ruling() -> None:
+    answers = {"one": {"paths": [["positive"]]}, "words": {"text": "one"}}
+    events = _events(answers, {"one": ("bypassed", None), "words": ACCEPTED})
+    rows, votes = _ruled(("one", "whole", "neither"))
+
+    [only] = conflict_chain([*events, *rows], FORMS.__getitem__, own=False, votes=votes)
+
+    assert (only.output_type, only.item) == ("one", None)
+    assert [step.decision for step in only.steps] == [None, "bypass", "neither"]
+
+
+def test_an_item_that_was_settled_before_the_ruling_has_none() -> None:
+    """The first review had "Cat" too; the last one, which was ruled on, only took "Bob" away."""
+    answers = {"spans": {"spans": [_span("Ann"), BOB]}}
+    events = _events(
+        answers,
+        {"spans": ("modified", {"spans": [_span("Ann"), BOB, CAT]})},
+        {"spans": ("modified", {"spans": [_span("Ann")]})},
+    )
+    rows, votes = _ruled(("spans", BOB_KEY, "reviewer"))
+
+    chain = conflict_chain([*events, *rows], FORMS.__getitem__, own=True, votes=votes)
+
+    assert [(each.item, len(each.steps)) for each in chain] == [
+        ({"spans": [CAT]}, 3),
+        ({"spans": [BOB]}, 4),
+    ]

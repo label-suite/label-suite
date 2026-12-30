@@ -19,6 +19,7 @@
 // 少"): right after a publication, with twenty items left and once everything is settled, for the
 // official run and for a dry run of 600,000 slots, and with very many excluded slots in this run or
 // in another task, or with three hundred: PostgreSQL would rather read so small a table whole.
+// The "arbitrate" cases are in arbitration-reads.mjs.
 // Nobody works on those any more; "worked" has statistics and nothing else. A run that was just
 // published has to keep the limit without statistics as well. The later moments have to keep it
 // with them: autovacuum, which is off only here, has normally counted before hundreds of thousands
@@ -47,6 +48,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
+import { arbitrationCases, ruleOnce } from "./arbitration-reads.mjs";
 import { Stack } from "./measure-dataset-import.mjs";
 import { ROOT } from "./sample-tasks/transform.mjs";
 
@@ -448,7 +450,9 @@ function readsOfASummary(runType, { units, pending, open, next }) {
 const LEFT = 20;
 /** The reads of a later moment: before there are statistics their time is told and not judged. */
 const judgedWithStatistics = (state, reads) =>
-  state === "new" ? reads.map((read) => ({ ...read, limit: Infinity, noted: !read.probe })) : reads;
+  state === "new"
+    ? reads.map((read) => ({ ...read, held: read.limit, limit: Infinity, noted: !read.probe }))
+    : reads;
 /** The three moments of a run whose items have so many slots; a tenth of the units is his. */
 const summaries = (runType, slots) => ({
   new: () => readsOfASummary(runType, { units: 0, pending: 0, open: MINE, next: 0 }),
@@ -476,6 +480,11 @@ const AS_LOADED = new Set([
   "summary-excluded",
   "summary-elsewhere",
   "summary-trial-few",
+  "arbitrate",
+  "arbitrate-trial",
+  "arbitrate-elsewhere",
+  "arbitrate-new",
+  "arbitrate-done",
 ]);
 
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
@@ -532,6 +541,7 @@ export const CASES = {
     return readsOfASummary("official_run", { units, pending: units, open: LEFT, next: units / 10 });
   },
   "summary-trial-few": OF_A_DRY_RUN.late,
+  ...arbitrationCases(judgedWithStatistics),
 };
 
 /**
@@ -554,8 +564,11 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
         );
         if (read === undefined || !Number.isFinite(read.seconds)) return [`${what}: not measured`];
         if (read.status !== 200) return [`${what}: answered ${read.status}`];
-        if (read.total !== expected.total)
-          return [`${what}: ${read.total} rows, expected ${expected.total}`];
+        const { among = [expected.total] } = expected;
+        if (!among.includes(read.total))
+          return [`${what}: ${read.total} rows, expected ${among.join(" or ")}`];
+        if (read.exceptions !== expected.exceptions)
+          return [`${what}: ${read.exceptions} left, expected ${expected.exceptions}`];
         if (read.submitted !== expected.submitted)
           return [`${what}: ${read.submitted} submitted, expected ${expected.submitted}`];
         if (read.shown !== expected.shown)
@@ -583,14 +596,16 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
 
 /** The reads that are not judged without statistics and took longer than what holds with them. */
 export function notes(tier, measured, cases) {
-  const limit = LIMITS[tier];
   return cases.flatMap((name) =>
     STATES[tier].flatMap((state) => {
       const noted = CASES[name](state).filter((read) => read.noted);
       return (measured[name] ?? [])
-        .filter((one) => one.state === state && one.seconds > limit)
-        .filter((one) => noted.some((read) => read.name === one.name))
-        .map(({ name: read, seconds }) => {
+        .filter((one) => one.state === state)
+        .map((one) => ({ ...one, expected: noted.find((read) => read.name === one.name) }))
+        .filter(({ expected }) => expected !== undefined)
+        .map((one) => ({ ...one, limit: one.expected.held ?? LIMITS[tier] }))
+        .filter(({ seconds, limit }) => seconds > limit)
+        .map(({ name: read, seconds, limit }) => {
           const over = `over the ${limit} s that hold with them; a known limit`;
           return `${name} (${state}), ${read}: ${seconds.toFixed(2)} s without statistics, ${over}`;
         });
@@ -802,6 +817,7 @@ async function readOnce(stack, headers, url) {
     ...triplesOf(data),
     ...turnsOf(data),
     submitted: data.submittedCount,
+    exceptions: data.reviewAssignments?.exceptionsPending,
     branch: data.branch,
     bytes: Buffer.byteLength(body),
   };
@@ -851,7 +867,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
   for (const part of CASES[name](state)) {
     const { name: read, url, probe, script, times = 1, worst } = part;
-    const { send, save, review, complete } = part;
+    const { send, save, review, complete, rule } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
     if (probe === "next item" || script) parts = submitOnce(stack, script);
@@ -861,6 +877,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     };
     const once = (round) => {
       if (send) return sendOnce(stack, headers, url(tasks), send(round));
+      if (rule) return ruleOnce(stack, headers, url(tasks), rule);
       if (complete) return completeOnce(stack, headers, url(tasks));
       if (review) return reviewOnce(stack, headers, url(tasks), tasks);
       if (save) return saveOnce(stack, headers, url(tasks), round);

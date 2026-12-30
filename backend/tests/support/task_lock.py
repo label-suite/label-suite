@@ -22,17 +22,23 @@ from contextvars import ContextVar, copy_context
 from typing import Any
 
 import pytest
-from sqlalchemy import Engine, Update, event, text, update
+from sqlalchemy import Engine, Update, event, select, text, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.util import await_only
 
 from app.core.clock import utc_now
 from app.core.db import Base
-from app.modules.task.models import Task
+from app.modules.task.models import (
+    AnnotationReviewUnit,
+    Task,
+    TaskAnnotationAssignment,
+    TaskMembership,
+)
 
 __all__ = [
     "WAIT_SECONDS",
     "held_task",
+    "held_unit",
     "in_turn",
     "start_waiting",
     "touch",
@@ -243,3 +249,24 @@ async def held_task(engine: AsyncEngine, *changes: Update) -> AsyncIterator[None
 def touch(task_id: uuid.UUID, **values: Any) -> Update:
     """Return the ``UPDATE`` that locks the task, with ``values`` on top."""
     return update(Task).where(Task.id == task_id).values(updated_at=utc_now(), **values)
+
+
+@asynccontextmanager
+async def held_unit(
+    engine: AsyncEngine, task_id: uuid.UUID, slot: uuid.UUID
+) -> AsyncIterator[None]:
+    """Hold what a review and a ruling lock on another connection, and give it back unchanged."""
+    unit, assignment, member = AnnotationReviewUnit, TaskAnnotationAssignment, TaskMembership
+    async with engine.connect() as conn:
+        await conn.execute(touch(task_id))
+        await conn.execute(
+            select(member.id).where(member.task_id == task_id).with_for_update(key_share=True)
+        )
+        await conn.execute(select(assignment.id).where(assignment.id == slot).with_for_update())
+        await conn.execute(
+            update(unit)
+            .where(unit.assignment_id == slot)
+            .values(review_version=unit.review_version)
+        )
+        yield
+        await conn.rollback()

@@ -24,7 +24,8 @@ class AnnotationReviewRevision(Base):
     """The whole content of one sent review; the only authority on what was decided.
 
     Rows are only appended: triggers on both tiers refuse to change or delete one, because an
-    arbitration refers to the review it saw. A migration that rebuilds this table on SQLite must
+    arbitration refers to the review it saw. Another one refuses a new review of a unit that was
+    ruled on. A migration that rebuilds this table on SQLite must
     create the triggers again.
     """
 

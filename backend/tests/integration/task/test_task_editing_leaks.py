@@ -232,13 +232,22 @@ review-submission 「重送得到同一個結果」). It is one whole statement 
 ``tests/unit/test_leak_scan_rules.py`` has what is refused next to it."""
 
 
+RULINGS = {
+    *("getReviewWorkspaceUnit", "updateReviewArbitration", "updateReviewSubmission"),
+    *("getTaskOverview", "getTaskMemberOverview", "createTaskCycleClosure"),
+}
+"""What reads a dispute and its ruling, or counts what was left to the project leader: whole
+statements, which ``tests/unit/test_leak_scan_rules.py`` has with what is refused next to them."""
+OF_REVIEWS = OWN_DRAFTS | OWN_REVIEWS | RULINGS
+
+
 def test_no_other_operation_may_read_more() -> None:
-    assert set(MAY_SELECT) == set(MEMBERS) | OWN_DRAFTS | OWN_REVIEWS
-    assert not (OWN_DRAFTS | OWN_REVIEWS) & set(MEMBERS)
+    assert set(MAY_SELECT) == set(MEMBERS) | OF_REVIEWS
+    assert not OF_REVIEWS & set(MEMBERS)
 
 
 @pytest.mark.parametrize(
-    "operation", [*MEMBERS, *sorted(OWN_DRAFTS | OWN_REVIEWS), "getTask", "getTaskSettingsDetail"]
+    "operation", [*MEMBERS, *sorted(OF_REVIEWS), "getTask", "getTaskSettingsDetail"]
 )
 def test_each_operation_reads_what_it_is_allowed_and_nothing_next_to_it(operation: str) -> None:
     """Every exception by itself, and then with each protected column selected beside it."""

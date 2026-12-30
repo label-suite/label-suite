@@ -40,6 +40,12 @@ def _own(kind: str, decision: str, reason: str, answer: dict[str, Any]) -> dict[
     return {"outputType": kind, "decision": decision, "reason": reason, **kept}
 
 
+def _ending(told: dict[str, Any]) -> tuple[Any, ...]:
+    """Return what the card says the unit ended with, and why."""
+    card = told["finalCard"]
+    return card["results"], card["basis"], card["leftOut"], card["undecidableWith"]
+
+
 async def test_whoever_sent_a_review_reads_it_back_while_it_is_in_dispute(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
@@ -99,7 +105,9 @@ async def test_a_unit_that_was_accepted_at_once_went_the_direct_way(
             "finalized",
             "direct",
         )
-        assert told["finalCard"] == {"conflicts": [], "remaining": NOTHING_LEFT}
+        assert told["finalCard"]["conflicts"] == []
+        assert told["finalCard"]["remaining"] == NOTHING_LEFT
+        assert _ending(told) == ([label() | {"excluded": []}], [], [], [])
         assert (told["review"], told["reviewRevision"], told["draft"]) == (None, None, None)
         assert told["answer"]["outputs"][0]["value"] == label()["value"]
 
@@ -126,20 +134,23 @@ async def test_a_unit_whose_review_was_changed_tells_who_decided_what(
         return named | {"at": at(moment), "decision": decision}
 
     assert mine["route"] == his["route"] == "revised"
-    assert mine["finalCard"] == {
-        "conflicts": [
-            {
-                "outputType": ONE,
-                "item": label()["value"],
-                "steps": [
-                    step("annotator", "Ann", submitted.occurred_at, None),
-                    step("reviewer", "Rae", now.revisions[0].submitted_at, "modify"),
-                    step("reviewer", "Rae", now.revisions[1].submitted_at, "accept"),
-                ],
-            }
-        ],
-        "remaining": NOTHING_LEFT,
-    }
+    assert mine["finalCard"]["conflicts"] == [
+        {
+            "outputType": ONE,
+            "item": label()["value"],
+            "steps": [
+                step("annotator", "Ann", submitted.occurred_at, None),
+                step("reviewer", "Rae", now.revisions[0].submitted_at, "modify"),
+                step("reviewer", "Rae", now.revisions[1].submitted_at, "accept"),
+            ],
+        }
+    ]
+    assert mine["finalCard"]["remaining"] == NOTHING_LEFT
+    assert _ending(mine)[1:] == ([], [], [])
+    assert _ending(mine)[0] == [
+        {name: value for name, value in each.items() if name != "answerMark"} | {"excluded": []}
+        for each in mine["answer"]["outputs"]
+    ]
     assert his["finalCard"] == mine["finalCard"]
     for told in (mine, his):
         text = str(told)
@@ -187,10 +198,10 @@ async def test_what_is_left_is_counted_at_every_read(
     assert await left(other) == {"count": 1, "hasBlocked": False}
 
 
-async def test_a_unit_somebody_else_settled_has_no_route_yet(
+async def test_a_way_nobody_knows_is_not_named(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Arbitration and exceptions bring their own (#1350, #1259); until then none is named."""
+    """Settled neither by a review nor by a ruling: nothing is said of what it ended with."""
     _, rae, _, unit = await _named(client, account_db)
     await rae.sent(unit, {ONE: {"decision": "bypass"}})
     row = AnnotationReviewUnit
@@ -202,5 +213,6 @@ async def test_a_unit_somebody_else_settled_has_no_route_yet(
     told = await rae.who.unit(unit)
 
     assert (told["branch"], told["route"], told["review"]) == ("finalized", None, None)
+    assert _ending(told) == ([], [], [], [])
     [conflict] = told["finalCard"]["conflicts"]
     assert (conflict["item"], len(conflict["steps"])) == (None, 2)

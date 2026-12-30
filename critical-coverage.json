@@ -113,6 +113,15 @@
         "backend/app/modules/task/service/sent_review.py",
         "backend/app/modules/task/router/review_workspace.py",
         "backend/app/modules/task/conflict_chain.py",
+        "backend/app/modules/task/dispute_items.py",
+        "backend/app/modules/task/final_answer.py",
+        "backend/app/modules/task/repository/arbitration_rules.py",
+        "backend/app/modules/task/repository/rulings.py",
+        "backend/app/modules/task/router/arbitration.py",
+        "backend/app/modules/task/service/arbitration.py",
+        "backend/app/modules/task/service/ruling_data.py",
+        "backend/app/modules/task/service/ruling_writer.py",
+        "backend/app/modules/task/service/unit_rulings.py",
         "backend/app/modules/task/name_search.py",
         "backend/app/modules/task/decision_payload.py",
         "backend/app/modules/task/repository/review_drafts.py",
@@ -148,11 +157,16 @@
         "frontend/src/features/annotation/annotation-workspace/answering/dialogue-values.ts",
         "frontend/src/features/annotation/annotation-workspace/answering/read-prefill.ts",
         "frontend/src/features/annotation/annotation-workspace/answering/undrawn-marks.ts",
+        "frontend/src/features/annotation/annotation-workspace/review/arbitration/disputes.ts",
+        "frontend/src/features/annotation/annotation-workspace/review/arbitration/send-arbitration.ts",
+        "frontend/src/features/annotation/annotation-workspace/review/arbitration/unsaved-rulings.ts",
+        "frontend/src/features/annotation/annotation-workspace/review/arbitration/use-arbitration-submit.ts",
         "frontend/src/features/annotation/annotation-workspace/review/draft-saver.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-cache.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-check.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-decisions.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-snapshot.ts",
+        "frontend/src/features/annotation/annotation-workspace/review/review-ports.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-reads.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-rules.ts",
         "frontend/src/features/annotation/annotation-workspace/review/review-screen.ts",
@@ -178,7 +192,9 @@
         "frontend/src/features/annotation/annotation-workspace/use-workspace-stage.ts",
         "frontend/src/features/annotation/annotation-workspace/workspace-course.ts",
         "frontend/src/features/annotation/annotation-workspace/workspace-reads.ts",
-        "frontend/src/features/annotation/annotation-workspace/workspace-screen.ts"
+        "frontend/src/features/annotation/annotation-workspace/workspace-screen.ts",
+        "frontend/src/lib/answer-entries.ts",
+        "frontend/src/lib/final-answer.ts"
       ]
     }
   ]

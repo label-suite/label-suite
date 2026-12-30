@@ -23,11 +23,14 @@ from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
 from tests.support.annotation_list import pick, set_task
 from tests.support.annotation_work import WorkRun
+from tests.support.arbitration import ruled
 from tests.support.browser import Browser
 from tests.support.closing import Closer, RunningTask, add_running_task, exclusion_of, run_state
 from tests.support.iaa import worker_app
 from tests.support.mail import PublishSpy
 from tests.support.publications import ReadyTask
+from tests.support.review_sending import ONE, running_of
+from tests.support.ruling import court
 from tests.support.task_list import (
     BASE_TIME,
     Role,
@@ -101,6 +104,28 @@ async def test_a_card_does_not_move_when_a_review_is_sent(
     assert await _cards(annotator) == before
     assert (state.exclusions, state.status) == (1, "dry_run_in_progress")
     assert state.updated_at == OLDER
+
+
+@pytest.mark.parametrize("choice", ["reviewer", "neither"])
+async def test_a_ruling_does_not_move_the_time_of_the_task(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, choice: str
+) -> None:
+    """Scenario: 送出審核不換任務卡的位置, of a ruling through its real route."""
+    where = await court(audit_client, audit_db, slots=2)
+    unit, _ = where.floor.slots
+    await where.jia.sent(unit, {ONE: {"decision": "bypass"}})
+    task_id = where.floor.ready.id
+    last, member = (await _two_tasks(audit_client, audit_db))[1:]
+    card = await sign_in(audit_client, audit_db, "cards@example.com", Role(task_id, "annotator"))
+    await set_task(audit_db, task_id, updated_at=OLDER)
+    before = await _cards(member), await _cards(card)
+
+    await where.settle(unit, ruled(choice=choice))
+
+    state = await run_state(audit_db, await running_of(audit_db, where.floor))
+    assert (state.updated_at, state.status) == (OLDER, "dry_run_in_progress")
+    assert (await _cards(member), await _cards(card)) == before
+    assert str(last.id) in before[0]
 
 
 async def test_the_time_of_the_list_and_the_settings_is_that_of_a_change_to_the_task(

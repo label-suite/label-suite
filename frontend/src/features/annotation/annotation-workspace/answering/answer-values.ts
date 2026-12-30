@@ -7,6 +7,7 @@
  */
 import type { PlacedText } from "@/components/answer-controls/relation-triples";
 import type { SpanRange } from "@/components/answer-controls/span-rules";
+import type { AnswerMark, AnswerRelation, AnswerValue as AnswerShape } from "@/lib/answer-entries";
 
 import { cutter, segmentOf, whereOf, type PlacedTexts, type Places } from "./dialogue-values";
 
@@ -102,30 +103,13 @@ export interface AnswerContext extends PlacedTexts {
 }
 
 /** A piece of the text as it is stored. */
-export interface StoredPart {
-  text: string;
-  label?: string;
-  start?: number;
-  end?: number;
-  segment?: number;
-  utterance?: number;
-}
+export type StoredPart = AnswerMark;
 
 /** One relation as it is stored. */
-export interface StoredRelation {
-  subject: StoredPart;
-  relation: StoredPart;
-  object: StoredPart;
-  type?: string;
-}
+export type StoredRelation = AnswerRelation;
 
 /** The five shapes. */
-export type StoredValue =
-  | { paths: string[][] }
-  | { scores: { dimension: string; value: number }[] }
-  | { spans: (StoredPart & { label: string })[] }
-  | { triples: StoredRelation[] }
-  | { text: string };
+export type StoredValue = AnswerShape;
 
 /** The value of a control nobody has touched. */
 export function emptyValue(

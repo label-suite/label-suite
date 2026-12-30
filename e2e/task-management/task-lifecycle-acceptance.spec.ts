@@ -26,11 +26,12 @@ import {
 } from "../shared/task-detail-page.ts";
 import { DESKTOP, mainNav, member, toast } from "../shared/task-list-page.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { endRound } from "../shared/round-end.ts";
 import {
   closeCycle,
   createReadyTask,
   excludeWork,
-  finishRound,
+  setRoundIaa,
   publishRound,
   readOverview,
   startOfficialRun,
@@ -56,7 +57,8 @@ test.afterEach(async ({ page }) => {
 async function waitingTask(page: Page, iaa: RoundIaa = "failed"): Promise<TestTask> {
   const task = await createReadyTask(page, 10);
   await publishRound(page, task.id);
-  finishRound(task.id, iaa);
+  await endRound(page, task.id);
+  setRoundIaa(task.id, iaa);
   await openDetail(page, task.id, task.name);
   return task;
 }
@@ -65,7 +67,7 @@ async function waitingTask(page: Page, iaa: RoundIaa = "failed"): Promise<TestTa
 async function finishedRun(page: Page): Promise<TestTask> {
   const task = await createReadyTask(page, 10);
   await publishRound(page, task.id);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await startOfficialRun(page, task.id);
   excludeWork(task.id);
   await openDetail(page, task.id, task.name);
@@ -349,7 +351,8 @@ test("切換語言時輸出類型的名稱跟著換: changed while the page is b
   const { name, ...payload } = taskWithOutputs("entity_recognition", "sequence_tagging");
   const task = await createReadyTask(page, 10, payload);
   await publishRound(page, task.id);
-  finishRound(task.id, { entity_recognition: 0.84, sequence_tagging: 0.66 });
+  await endRound(page, task.id);
+  setRoundIaa(task.id, { entity_recognition: 0.84, sequence_tagging: 0.66 });
   await openDetail(page, task.id, task.name);
   const names = page.getByTestId("round-output-line");
   await expect(names.first(), name).toHaveText("實體辨識 0.84");

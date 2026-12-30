@@ -100,6 +100,7 @@ import type {
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
   RegistrationVerificationRequest,
+  ReviewArbitrationRequest,
   ReviewDraftRequest,
   ReviewDraftSavedDataResponse,
   ReviewListItemDataResponse,
@@ -157,6 +158,7 @@ import type {
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
+  UpdateReviewArbitrationParams,
   UpdateReviewDraftParams,
   UpdateReviewSubmissionParams,
   UpdateTaskDatasetBody,
@@ -6359,6 +6361,95 @@ export function useGetReviewWorkspaceUnit<TData = Awaited<ReturnType<typeof getR
 
 
 
+
+/**
+ * Rule on every item of a unit in dispute at once; a ruling cannot be changed.
+ *
+ * The unit is settled unless an item is left to the project leader. An item that was not decided
+ * and choices that do not fit together are all reported at once. The same ruling again changes
+ * nothing. Only an arbiter who neither annotated nor reviewed the unit is let in, and he has to
+ * have submitted his own annotation of the item. A ruling on a unit that somebody ruled on, and
+ * one on a review that has changed since, are refused. The result names the caller's next unit.
+ * A unit that is not in this stage and a task that cannot be seen are both reported as not found.
+ * @summary Update Review Arbitration
+ */
+export const updateReviewArbitration = (
+    taskId: string,
+    actingRole: 'reviewer',
+    unitId: string,
+    reviewArbitrationRequest: BodyType<ReviewArbitrationRequest>,
+    params: UpdateReviewArbitrationParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ReviewSubmissionDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/review-workspace-units/${unitId}/review-arbitration`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewArbitrationRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateReviewArbitrationMutationKey = () => ['updateReviewArbitration'] as const;
+
+export const getUpdateReviewArbitrationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewArbitration>>, TError,UpdateReviewArbitrationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateReviewArbitration>>, TError,UpdateReviewArbitrationMutationVariables, TContext> => {
+
+const mutationKey = getUpdateReviewArbitrationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateReviewArbitration>>, UpdateReviewArbitrationMutationVariables> = (props) => {
+          const {taskId,actingRole,unitId,data,params} = props ?? {};
+
+          return  updateReviewArbitration(taskId,actingRole,unitId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateReviewArbitrationMutationResult = NonNullable<Awaited<ReturnType<typeof updateReviewArbitration>>>
+    export type UpdateReviewArbitrationMutationBody = BodyType<ReviewArbitrationRequest>
+    export type UpdateReviewArbitrationMutationError = ErrorType<ErrorResponse>
+    export type UpdateReviewArbitrationMutationVariables = {taskId: string;actingRole: 'reviewer';unitId: string;data: BodyType<ReviewArbitrationRequest>;params: UpdateReviewArbitrationParams}
+
+    /**
+ * Rule on every item of a unit in dispute at once; a ruling cannot be changed.
+ *
+ * The unit is settled unless an item is left to the project leader. An item that was not decided
+ * and choices that do not fit together are all reported at once. The same ruling again changes
+ * nothing. Only an arbiter who neither annotated nor reviewed the unit is let in, and he has to
+ * have submitted his own annotation of the item. A ruling on a unit that somebody ruled on, and
+ * one on a review that has changed since, are refused. The result names the caller's next unit.
+ * A unit that is not in this stage and a task that cannot be seen are both reported as not found.
+ * @summary Update Review Arbitration
+ */
+export const useUpdateReviewArbitration = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReviewArbitration>>, TError,UpdateReviewArbitrationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateReviewArbitration>>,
+        TError,
+        UpdateReviewArbitrationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateReviewArbitrationMutationOptions(options), queryClient);
+    }
 
 /**
  * Save all of the caller's decisions on a unit, in the place of those saved before.

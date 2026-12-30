@@ -62,7 +62,7 @@ __all__ = [
 ]
 
 ReviewUnitColumns = tuple[
-    uuid.UUID, uuid.UUID, int, int, uuid.UUID, uuid.UUID | None, ReviewUnitState, bool
+    uuid.UUID, uuid.UUID, int, int, uuid.UUID, uuid.UUID | None, ReviewUnitState, bool, bool
 ]
 """The columns of ``review_units``, in the order of ``ReviewUnitRow``'s fields."""
 
@@ -80,6 +80,7 @@ class ReviewUnitRow:
         reviewer_membership_id: Whose review it is; ``None`` when nobody took it.
         state: How far it is.
         reviewed: Whether a review was sent.
+        ruled: Whether somebody ruled on it.
     """
 
     assignment_id: uuid.UUID
@@ -90,6 +91,7 @@ class ReviewUnitRow:
     reviewer_membership_id: uuid.UUID | None
     state: ReviewUnitState
     reviewed: bool
+    ruled: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,6 +247,7 @@ def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
             unit.reviewer_membership_id,
             _state(unit),
             unit.review_version > 0,
+            unit.ruled_at.is_not(None),
         )
         .where(unit.task_id == task_id, AUTHOR.is_not(None))
         .order_by(LIST_POSITION, SLOT_NO)
@@ -291,22 +294,6 @@ class ReviewUnitRepository:
             await self._session.execute(query.where(unit.assignment_id == assignment_id))
         ).one_or_none()
         return (False, False) if row is None else (bool(row[0]), bool(row[1]))
-
-    async def reviewed_by(
-        self, assignment_ids: Collection[uuid.UUID]
-    ) -> dict[uuid.UUID, uuid.UUID]:
-        """Return the account that sent a review of each unit; the others are left out.
-
-        Raises:
-            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
-        """
-        unit = AnnotationReviewUnit
-        rows = await self._session.execute(
-            select(unit.assignment_id, TaskMembership.user_id)
-            .join(TaskMembership, TaskMembership.id == unit.reviewer_membership_id)
-            .where(unit.assignment_id.in_(assignment_ids), unit.review_version > 0)
-        )
-        return {assignment_id: user_id for assignment_id, user_id in rows.tuples()}
 
     async def reviewed_or_held(
         self, membership_id: uuid.UUID, user_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
@@ -373,7 +360,7 @@ class ReviewUnitRepository:
         """
         unit = AnnotationReviewUnit
         reviewed = case((unit.review_version > 0, 1), else_=0)
-        runs = await self._current_runs(task_id)
+        runs = await self.current_runs(task_id)
         rows = await self._session.execute(
             select(unit.reviewer_membership_id, func.count(), func.sum(reviewed))
             .where(
@@ -395,7 +382,7 @@ class ReviewUnitRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         unit = AnnotationReviewUnit
-        runs = await self._current_runs(task_id)
+        runs = await self.current_runs(task_id)
         count = await self._session.scalar(
             select(func.count())
             .select_from(unit)
@@ -444,12 +431,15 @@ class ReviewUnitRepository:
         )
         return cast("CursorResult[Any]", found).rowcount == 1
 
-    async def _current_runs(self, task_id: uuid.UUID) -> Sequence[uuid.UUID]:
+    async def current_runs(self, task_id: uuid.UUID) -> Sequence[uuid.UUID]:
         """Return the runs of the cycle the task points at.
 
         Not the open one: completing a task closes its cycle and keeps pointing at it, and its
         reviewers' work must still be there to see. They are read on their own, because within
         the statement about the units PostgreSQL may go through the units of every task.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         found = await self._session.scalars(
             select(TaskRun.id)

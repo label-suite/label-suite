@@ -242,7 +242,7 @@ async def test_a_referenced_session_only_loses_its_source_information(
 async def test_a_scrubbed_session_keeps_the_times_its_duration_needs(
     worker: LabelSuiteCelery, account_db: AsyncSession
 ) -> None:
-    # 01-05-S42, data side only: the duration display itself is verified by #781.
+    # 01-05-S42, data side only: the duration display itself is verified by #1351.
     user = await add_user(account_db)
     session_id = await _session(account_db, user, ended=_months_ago(14), logged_out=True)
     before = await _row(account_db, session_id)

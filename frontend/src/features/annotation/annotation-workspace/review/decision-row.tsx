@@ -101,7 +101,7 @@ type ReasonProps = Pick<DecisionRowProps, "isDryRun" | "readOnly" | "onReason" |
  * said, too.
  */
 function Reason({ value, isDryRun, readOnly, onReason, onReasonDone }: ReasonProps) {
-  const { t } = useTranslation("annotationWorkspace");
+  const { t } = useTranslation(["annotationWorkspace", "common"]);
   const id = useId();
   const limited = useLimitedText(value, onReason, REASON_MAX_LENGTH);
   const hint = "text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground";
@@ -126,7 +126,7 @@ function Reason({ value, isDryRun, readOnly, onReason, onReasonDone }: ReasonPro
       />
       {isDryRun ? (
         <p id={`${id}-visible`} data-testid="ws-reason-visible" className={hint}>
-          {t("review.reason.visible")}
+          {t("ruling.reasonVisible", { ns: "common" })}
         </p>
       ) : null}
       {textLength(value) >= REASON_MAX_LENGTH ? (

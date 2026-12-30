@@ -22,6 +22,7 @@ from collections.abc import Mapping
 import pytest
 
 from tests.support.reader_reach import (
+    DECIDED,
     MODULE,
     RECORD,
     imports_dataset,
@@ -86,7 +87,10 @@ REVIEW = frozenset(
         "answer_statistics.py",
         "answer_tones.py",
         "decision_payload.py",
+        "dispute_items.py",
+        "final_answer.py",
         "name_search.py",
+        "repository/arbitration_rules.py",
         "repository/review_drafts.py",
         "repository/review_guidelines.py",
         "repository/review_list_answers.py",
@@ -94,18 +98,25 @@ REVIEW = frozenset(
         "repository/review_viewers.py",
         "repository/reviewer_search.py",
         "repository/reviewer_share.py",
+        "repository/rulings.py",
         "repository/unsubmitted_items.py",
         "review_branch.py",
         "review_entities.py",
         "review_outcome.py",
         "review_summary_rules.py",
+        "router/arbitration.py",
         "router/review_list.py",
         "router/review_summary.py",
         "router/review_workspace.py",
+        "schemas/arbitration.py",
         "schemas/review_list.py",
         "schemas/review_submission.py",
         "schemas/review_summary.py",
         "schemas/review_workspace.py",
+        "service/arbitration.py",
+        "service/ruling_data.py",
+        "service/ruling_writer.py",
+        "service/unit_rulings.py",
         "service/review_actionable.py",
         "service/review_drafts.py",
         "service/review_events.py",
@@ -127,12 +138,15 @@ REVIEW = frozenset(
 
 FACTS = "service/review_facts.py"
 """What the rest of the program may ask about a review."""
+BEHIND_THE_FACTS = frozenset(
+    {"repository/arbitration_rules.py", "repository/review_viewers.py", "review_branch.py"}
+)
+"""Who arbitrates, which the history asks for a viewer who acts as a reviewer."""
 MAY_ASK: Mapping[str, frozenset[str]] = {
     "service/answer_lock.py": frozenset({"review_lock"}),
     "service/history_reader.py": frozenset({"RecordedStandings"}),
 }
-"""Who here may ask, and for what. The first says why the caller's own answer cannot be changed
-and gets two yes or no; the second is for a viewer who acts as a reviewer."""
+"""Who may ask, and for what: two yes or no about the caller's own answer, and for a reviewer."""
 
 
 def _columns_of_reviewers(tree: ast.Module) -> set[str]:
@@ -183,7 +197,7 @@ def problems(path: str, source: str) -> list[str]:
     tree = parsed(source)
     said = {name for node in ast.walk(tree) for name in names_in(node)}
     allowed = {"answer_payload", "current_record"} if path == ANSWER_DOOR else set()
-    found = [f"{path}: answers ({name})" for name in sorted((said & ANSWERS) - allowed)]
+    found = [f"{path}: answers ({name})" for name in sorted((said & (ANSWERS | DECIDED)) - allowed)]
     if path != ANSWER_DOOR and _uses_own_answer(path, tree):
         found.append(f"{path}: answers ({OWN_ANSWER})")
     found += [f"{path}: the whole run ({name})" for name in sorted(said & WHOLE_RUN)]
@@ -197,7 +211,8 @@ def problems(path: str, source: str) -> list[str]:
 
 
 def _reached(files: Mapping[str, str]) -> set[str]:
-    return reachable(files, ENTRIES, {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR})
+    doors = {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR, FACTS: BEHIND_THE_FACTS}
+    return reachable(files, ENTRIES, doors)
 
 
 def all_problems(files: Mapping[str, str]) -> list[str]:
@@ -227,7 +242,7 @@ def test_the_lock_of_an_answer_is_reached_and_asks_for_two_facts() -> None:
     files = program()
 
     assert _reached(files) >= {"service/answer_lock.py", FACTS}
-    assert _facts(files) >= {"find_unit", "lock_unit", "review_lock", "reviewed_by"}
+    assert _facts(files) >= {"find_unit", "lock_unit", "review_lock"}
     assert "review_lock" in files["service/answer_lock.py"]
 
 
@@ -242,7 +257,7 @@ def test_the_lock_of_an_answer_is_reached_and_asks_for_two_facts() -> None:
 )
 def test_the_lock_of_an_answer_gets_two_facts_and_no_more(path: str, line: str) -> None:
     """Scenario: 標記員的讀取只問得到兩個是非: any other function of the same file."""
-    names = ("find_unit", "lock_unit", "reviewed_by", "RecordedStandings")
+    names = ("find_unit", "lock_unit", "lock_for_review", "RecordedStandings")
     files = program()
     files[path] += "".join(f"\n{line.format(name=name)}\n" for name in names)
 
@@ -258,6 +273,14 @@ def test_what_a_reviewer_sent_is_found_two_files_away() -> None:
     )
 
     assert "repository/review_revisions.py: the review" in all_problems(files)
+
+
+@pytest.mark.parametrize("behind", sorted(BEHIND_THE_FACTS))
+def test_who_arbitrates_is_asked_through_the_facts_alone(behind: str) -> None:
+    """The door is one file wide: any other file of the pages that opens these is found."""
+    files, module = program(), behind.removesuffix(".py").replace("/", ".")
+    files["service/annotation_items.py"] += f"\nimport app.modules.task.{module}\n"
+    assert f"{behind}: the review" in all_problems(files)
 
 
 def test_nothing_else_asks_whether_an_answer_was_reviewed() -> None:

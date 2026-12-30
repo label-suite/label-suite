@@ -125,6 +125,41 @@ export interface AccountStatusUpdateRequest {
   status: AccountStatusUpdateRequestStatus;
 }
 
+export type RelationUsesDataEndsItem = typeof RelationUsesDataEndsItem[keyof typeof RelationUsesDataEndsItem];
+
+
+export const RelationUsesDataEndsItem = {
+  subject: 'subject',
+  object: 'object',
+} as const;
+
+/**
+ * Which ends of one relation use an entity of the answer the relation is from.
+ *
+ * Attributes:
+ *     index: Which relation, from 0, in the value it comes with.
+ *     ends: The ends that use one, at least one of the two.
+ */
+export interface RelationUsesData {
+  /** @minItems 1 */
+  ends: RelationUsesDataEndsItem[];
+  /** @minimum 0 */
+  index: number;
+}
+
+/**
+ * The relations of an output type nobody disputes that use an entity.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     relation_uses: Which of them, counted in the submitted answer; at least one.
+ */
+export interface AgreedRelationsData {
+  outputType: string;
+  /** @minItems 1 */
+  relationUses: RelationUsesData[];
+}
+
 export type AnnotationAnswerDataStatus = typeof AnnotationAnswerDataStatus[keyof typeof AnnotationAnswerDataStatus];
 
 
@@ -1056,6 +1091,75 @@ export interface AnnotationWriteRequest {
   startedAt: string;
 }
 
+export type DisputeSideDataKind = typeof DisputeSideDataKind[keyof typeof DisputeSideDataKind];
+
+
+export const DisputeSideDataKind = {
+  value: 'value',
+  absent: 'absent',
+  undecidable: 'undecidable',
+} as const;
+
+/**
+ * What one of the two has for an item.
+ *
+ * Attributes:
+ *     kind: Whether there is a value, the item is not there, or it is "unable to determine".
+ *     value: The item alone in the shape of an answer, or the whole answer when the output type
+ *         is one item; ``None`` unless ``kind`` is ``value``.
+ *     relation_uses: Of a value of relations, those that use an entity; one that is not named
+ *         stays whatever becomes of the entities.
+ */
+export interface DisputeSideData {
+  kind: DisputeSideDataKind;
+  relationUses: RelationUsesData[];
+  value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+}
+
+export type ArbitrationItemDataReviewerDecision = typeof ArbitrationItemDataReviewerDecision[keyof typeof ArbitrationItemDataReviewerDecision];
+
+
+export const ArbitrationItemDataReviewerDecision = {
+  accept: 'accept',
+  modify: 'modify',
+  bypass: 'bypass',
+} as const;
+
+/**
+ * One item in dispute.
+ *
+ * Attributes:
+ *     output_type: The output type; to be sent back.
+ *     item_key: Which item of it; to be sent back and not to be read.
+ *     is_whole: Whether a value here is the whole answer to the output type, which then has no
+ *         other item: one value, one dimension to score, or not decided.
+ *     annotator: What the annotator has.
+ *     reviewer: What the reviewer has.
+ *     reviewer_decision: What the reviewer decided on the output type.
+ *     reviewer_reason: Why; an empty text without one, ``None`` when he accepted it.
+ */
+export interface ArbitrationItemData {
+  annotator: DisputeSideData;
+  isWhole: boolean;
+  itemKey: string;
+  outputType: string;
+  reviewer: DisputeSideData;
+  reviewerDecision: ArbitrationItemDataReviewerDecision;
+  reviewerReason: string | null;
+}
+
+/**
+ * What can be ruled on.
+ *
+ * Attributes:
+ *     items: The items in dispute, by output type and then in the order of the differences.
+ *     agreed_relations: What is needed to tell which other relations leave with an entity.
+ */
+export interface ArbitrationData {
+  agreedRelations: AgreedRelationsData[];
+  items: ArbitrationItemData[];
+}
+
 /**
  * A switch.
  */
@@ -1089,6 +1193,17 @@ export interface ChoiceField {
   options: TaskSettingChoice[];
   required: boolean;
 }
+
+export const ConflictDecision = {  accept: 'accept',
+  modify: 'modify',
+  bypass: 'bypass',
+  annotator: 'annotator',
+  reviewer: 'reviewer',
+  neither: 'neither',
+  custom: 'custom',
+  excluded: 'excluded',
+} as const
+export type ConflictDecision = typeof ConflictDecision[keyof typeof ConflictDecision];
 
 export type CreatedUserDataSetupMail = typeof CreatedUserDataSetupMail[keyof typeof CreatedUserDataSetupMail];
 
@@ -1479,6 +1594,32 @@ export interface HealthDataResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+export type ItemRulingRequestChoice = typeof ItemRulingRequestChoice[keyof typeof ItemRulingRequestChoice] | null;
+
+
+export const ItemRulingRequestChoice = {
+  annotator: 'annotator',
+  reviewer: 'reviewer',
+  neither: 'neither',
+} as const;
+
+/**
+ * The ruling on one item.
+ *
+ * Attributes:
+ *     output_type: Its output type, as it was read.
+ *     item_key: Its key, as it was read.
+ *     choice: Whose answer is taken; ``null`` when nothing was decided, which cannot be sent.
+ *     reason: Why; an empty text without one.
+ */
+export interface ItemRulingRequest {
+  choice: ItemRulingRequestChoice;
+  itemKey: string;
+  outputType: string;
+  /** @maxLength 500 */
+  reason: string;
 }
 
 /**
@@ -2171,14 +2312,23 @@ export interface ReviewAnnotatorData {
   name: string | null;
 }
 
-export type ReviewConflictStepDataDecision = typeof ReviewConflictStepDataDecision[keyof typeof ReviewConflictStepDataDecision] | null;
-
-
-export const ReviewConflictStepDataDecision = {
-  accept: 'accept',
-  modify: 'modify',
-  bypass: 'bypass',
-} as const;
+/**
+ * The ruling on a whole unit.
+ *
+ * Attributes:
+ *     review_revision: The ``review_revision`` the unit was read with.
+ *     started_at: When the unit was opened, by the platform's clock.
+ *     lead_time_ms: How long the page was visible since then; ``null`` when it was not
+ *         measured. A number that cannot be right counts as not measured.
+ *     items: Every item in dispute exactly once, in any order.
+ */
+export interface ReviewArbitrationRequest {
+  items: ItemRulingRequest[];
+  leadTimeMs: number | null;
+  /** @maxLength 128 */
+  reviewRevision: string;
+  startedAt: string;
+}
 
 export type ReviewConflictStepDataRole = typeof ReviewConflictStepDataRole[keyof typeof ReviewConflictStepDataRole];
 
@@ -2186,6 +2336,8 @@ export type ReviewConflictStepDataRole = typeof ReviewConflictStepDataRole[keyof
 export const ReviewConflictStepDataRole = {
   annotator: 'annotator',
   reviewer: 'reviewer',
+  arbiter: 'arbiter',
+  project_leader: 'project_leader',
 } as const;
 
 /**
@@ -2200,7 +2352,7 @@ export const ReviewConflictStepDataRole = {
  */
 export interface ReviewConflictStepData {
   at: string;
-  decision: ReviewConflictStepDataDecision;
+  decision: ConflictDecision | null;
   deletedCode: string | null;
   name: string | null;
   role: ReviewConflictStepDataRole;
@@ -2354,6 +2506,29 @@ export interface ReviewDraftSavedDataResponse {
   traceId: string;
 }
 
+export type SettledBasis = typeof SettledBasis[keyof typeof SettledBasis];
+
+
+export const SettledBasis = {
+  arbitration_annotator: 'arbitration_annotator',
+  arbitration_reviewer: 'arbitration_reviewer',
+  exception_annotator: 'exception_annotator',
+  exception_reviewer: 'exception_reviewer',
+  exception_custom: 'exception_custom',
+} as const;
+
+/**
+ * A relation that left with an entity it uses.
+ *
+ * Attributes:
+ *     output_type: The output type of the relation.
+ *     relation: The relation alone, in the shape of an answer.
+ */
+export interface ReviewLeftOutData {
+  outputType: string;
+  relation: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+}
+
 /**
  * How much the reviewer can still review in this stage.
  *
@@ -2368,15 +2543,53 @@ export interface ReviewRemainingData {
 }
 
 /**
+ * The final answer to one output type.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     value: The answer; ``None`` when it is "unable to determine".
+ *     bypassed: Whether it is.
+ *     bypass_reason: Why; an empty text when it is not, and when a reviewer could not decide.
+ *     excluded: The items that were left out for good (#1517).
+ */
+export interface ReviewFinalResultData {
+  bypassReason: string;
+  bypassed: boolean;
+  excluded: (AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null)[];
+  outputType: string;
+  value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+}
+
+/**
+ * An output type that is "unable to determine" because its entities are.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     source: The output type of the entities.
+ */
+export interface ReviewUndecidableWithData {
+  outputType: string;
+  source: string;
+}
+
+/**
  * What the card of a settled unit shows beside the answer.
  *
  * Attributes:
  *     conflicts: The items that were in dispute; none when the first review settled the unit.
  *     remaining: What the reviewer can still review, worked out for every read.
+ *     results: The final answer, one entry per output type in the settings' order.
+ *     basis: What it rests on, each once; none when nobody had to rule.
+ *     left_out: The relations that left with an entity.
+ *     undecidable_with: The output types that are "unable to determine" because of another.
  */
 export interface ReviewFinalCardData {
+  basis: SettledBasis[];
   conflicts: ReviewConflictData[];
+  leftOut: ReviewLeftOutData[];
   remaining: ReviewRemainingData;
+  results: ReviewFinalResultData[];
+  undecidableWith: ReviewUndecidableWithData[];
 }
 
 export type ReviewGuidelineGroupDataGroup = typeof ReviewGuidelineGroupDataGroup[keyof typeof ReviewGuidelineGroupDataGroup];
@@ -2624,6 +2837,8 @@ export type ReviewRoute = typeof ReviewRoute[keyof typeof ReviewRoute];
 export const ReviewRoute = {
   direct: 'direct',
   revised: 'revised',
+  arbitration: 'arbitration',
+  exception: 'exception',
 } as const;
 
 export type ReviewSubmissionDataState = typeof ReviewSubmissionDataState[keyof typeof ReviewSubmissionDataState];
@@ -2901,9 +3116,11 @@ export type ReviewWorkspaceUnitContentDataBranch = typeof ReviewWorkspaceUnitCon
 export const ReviewWorkspaceUnitContentDataBranch = {
   reviewable: 'reviewable',
   arbitration: 'arbitration',
+  ruled: 'ruled',
   own_dispute: 'own_dispute',
   finalized: 'finalized',
   off_roster: 'off_roster',
+  annotated: 'annotated',
   not_assigned: 'not_assigned',
 } as const;
 
@@ -2946,6 +3163,60 @@ export interface ReviewedAnswerData {
   revision: string;
 }
 
+export type SettledBy = typeof SettledBy[keyof typeof SettledBy];
+
+
+export const SettledBy = {
+  arbiter: 'arbiter',
+  exception_pool: 'exception_pool',
+} as const;
+
+export type SettledOutcome = typeof SettledOutcome[keyof typeof SettledOutcome];
+
+
+export const SettledOutcome = {
+  annotator: 'annotator',
+  reviewer: 'reviewer',
+  custom: 'custom',
+  excluded: 'excluded',
+  pending: 'pending',
+} as const;
+
+/**
+ * What became of one item.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     is_whole: Whether it is one item.
+ *     item: The item alone in the shape of an answer; ``None`` when it is the whole output type,
+ *         and for one that only the reviewer had and that was not taken, unless the caller
+ *         reviewed the unit or ruled on it.
+ *     outcome: What became of it.
+ *     value: What holds now; ``None`` while it is left to the project leader or was left out.
+ *     by: What that rests on.
+ */
+export interface RulingItemData {
+  by: SettledBy;
+  isWhole: boolean;
+  item: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+  outcome: SettledOutcome;
+  outputType: string;
+  value: DisputeSideData | null;
+}
+
+/**
+ * What became of a unit that was ruled on and is not settled.
+ *
+ * Attributes:
+ *     pending_count: How many items are left to the project leader.
+ *     items: Every item, in the order it was ruled on.
+ */
+export interface RulingData {
+  items: RulingItemData[];
+  /** @minimum 0 */
+  pendingCount: number;
+}
+
 /**
  * One unit in full.
  *
@@ -2965,9 +3236,13 @@ export interface ReviewedAnswerData {
  *         when somebody else did, whether there is a review or not.
  *     route: The way a settled unit went; ``None`` for any other unit.
  *     final_card: The rest of the card of a settled unit; ``None`` for any other unit.
+ *     arbitration: What is in dispute; ``None`` unless the reviewer can rule on it now.
+ *     ruling: What became of a unit that was ruled on and is still in dispute; ``None`` for any
+ *         other unit.
  */
 export interface ReviewWorkspaceUnitContentData {
   answer: ReviewedAnswerData;
+  arbitration: ArbitrationData | null;
   branch: ReviewWorkspaceUnitContentDataBranch;
   datasetItemId: string;
   draft: ReviewDraftData | null;
@@ -2977,6 +3252,7 @@ export interface ReviewWorkspaceUnitContentData {
   review: OwnReviewData | null;
   reviewRevision: string | null;
   route: ReviewRoute | null;
+  ruling: RulingData | null;
   state: ReviewWorkspaceUnitContentDataState;
   unitId: string;
 }
@@ -6101,6 +6377,19 @@ export type GetReviewWorkspaceUnitRunType = typeof GetReviewWorkspaceUnitRunType
 
 
 export const GetReviewWorkspaceUnitRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type UpdateReviewArbitrationParams = {
+  /** The annotation stage. */
+  runType: UpdateReviewArbitrationRunType;
+};
+
+export type UpdateReviewArbitrationRunType = typeof UpdateReviewArbitrationRunType[keyof typeof UpdateReviewArbitrationRunType];
+
+
+export const UpdateReviewArbitrationRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;

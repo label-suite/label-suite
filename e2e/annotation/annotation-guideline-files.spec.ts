@@ -167,8 +167,13 @@ for (const [where, viewport] of [
             await person.page.keyboard.press("Tab");
             await expect(shown.locator(":focus")).toHaveCount(1);
           }
-          await close();
-          await expect(guidelineWindow(person.page)).toHaveCount(0);
+          // The dialog library starts to listen for a press beside the window only a moment after
+          // it opened, and a press within those 20 ms or so is lost. Nobody presses that fast, and
+          // a second press closes it, so the way is taken again until the window is gone.
+          await expect(async () => {
+            if (await guidelineWindow(person.page).isVisible()) await close();
+            await expect(guidelineWindow(person.page)).toHaveCount(0, { timeout: 1_000 });
+          }).toPass();
           await expect(fileRow(place, name)).toBeFocused();
           if (isPhone)
             await expect(drawerHandle(person.page)).toHaveAttribute("aria-expanded", "true");
