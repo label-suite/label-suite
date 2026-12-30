@@ -89,7 +89,7 @@
 
 - [x] 9.1 `e2e/shared/annotation-exception.ts`：「留下一個例外項」「處置一項」，走真的端點或畫面。新增 `e2e/annotation/annotation-exception.spec.ts`：以網址進來、採用、正式標記的自訂（一般、關係、只有關係的任務）、排除、兩個瀏覽器的兩位專案負責人（兩種變動）、最後一項回任務詳情、`[04-02-S494]`、`[04-02-S495]`（三種；四顆處置真的量位置）、「選自訂答案時畫面不跳」、「三種寬度都處置得完」「只用鍵盤處置」、標記員在另一個瀏覽器看不出來、審核員看到定稿卡。驗證：以自己的埠、`--repeat-each=3`；`pnpm --filter e2e test:static`（等 8.1） [@frontend-developer]
 - [x] 9.2 另一半的路：新增 `e2e/task-management/trial-to-official-exception.spec.ts`，和 #1350 的 `trial-to-official.spec.ts` 相同而試標與正式標記各有一項經例外池收尾：回合自己結束（重跑 03-03-S197）、標記完成先被擋再成立。全程只用畫面與真的端點。驗證：`--repeat-each=3`；檔案裡沒有用到 `task_db.py` 的狀態指令；一段超過 CI 的時限就停下回報（等 9.1） [@frontend-developer]
-- [ ] 9.3 校正 1.6 的 `style-map.json` 的前端 selector、網址與步驟；啟動自己的前後端跑 `node scripts/compare-prototype-impl.mjs openspec/changes/final-exceptions/style-map.json --frontend <網址>`，除了例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文，V1 到 V13 逐張和維護者看過的圖比。沒有依據的差異停下回報。驗證：結束碼 0，回報輸出（等 9.2） [@frontend-developer]
+- [x] 9.3 校正 1.6 的 `style-map.json` 的前端 selector、網址與步驟；啟動自己的前後端跑 `node scripts/compare-prototype-impl.mjs openspec/changes/final-exceptions/style-map.json --frontend <網址>`，除了例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文，V1 到 V13 逐張和維護者看過的圖比。沒有依據的差異停下回報。驗證：結束碼 0，回報輸出（等 9.2） [@frontend-developer]
 
 ## 10. 最後核對
 
