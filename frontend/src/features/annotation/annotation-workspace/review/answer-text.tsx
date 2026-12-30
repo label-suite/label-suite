@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { StoredPart, StoredRelation } from "../answering/answer-values";
+import { segmentOf } from "../answering/dialogue-values";
 import { nodesFor, rulesOf } from "../answering/output-rules";
 import { useMarkWords } from "./use-mark-words";
 
@@ -124,13 +125,29 @@ function useRelationWords(item: AnswerItem): (triple: StoredRelation) => string 
   };
 }
 
+/**
+ * The marks by their place in the item, so that every card of a unit has the same
+ * order; those without a place come last, as they were stored.
+ */
+function inTextOrder(spans: readonly Span[], { places }: AnswerItem): readonly Span[] {
+  return spans
+    .map((span) => ({
+      span,
+      segment: span.start === undefined ? Number.MAX_SAFE_INTEGER : (segmentOf(span, places) ?? 0),
+      start: span.start ?? 0,
+    }))
+    .sort((a, b) => a.segment - b.segment || a.start - b.start)
+    .map(({ span }) => span);
+}
+
 /** Marks, one after the other. */
 function SpanEntries({ item, spans }: { item: AnswerItem; spans: readonly Span[] }) {
   const write = useSpanWords(item);
+  const ordered = useMemo(() => inTextOrder(spans, item), [spans, item]);
   return (
-    <Entries count={spans.length} isLined={false}>
+    <Entries count={ordered.length} isLined={false}>
       {(index) => {
-        const span = spans[index];
+        const span = ordered[index];
         return span === undefined ? null : write(span);
       }}
     </Entries>

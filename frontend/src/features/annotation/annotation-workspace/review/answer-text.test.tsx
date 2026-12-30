@@ -95,6 +95,23 @@ describe("五種形狀", () => {
     expect(entries()).toEqual(["ORG「台積電」(0, 3)", "PER「魏哲家」"]);
   });
 
+  it("entities by their place in the text, however they were stored; one without a place comes last", () => {
+    const at = (text: string, start: number) => ({ label: "ORG", text, start, end: start + 2 });
+    show(
+      ENTITY,
+      reviewed(ENTITY, {
+        spans: [{ label: "PER", text: "魏哲家" }, at("設廠", 6), at("台積", 0), at("台北", 4)],
+      }),
+    );
+
+    expect(entries()).toEqual([
+      "ORG「台積」(0, 2)",
+      "ORG「台北」(4, 6)",
+      "ORG「設廠」(6, 8)",
+      "PER「魏哲家」",
+    ]);
+  });
+
   it("the words are those of the text, whatever was noted with the place", () => {
     show(ENTITY, reviewed(ENTITY, { spans: [{ ...ORG, text: "別的字" }] }));
 
