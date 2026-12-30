@@ -23,10 +23,17 @@ export interface ExceptionStage {
   failed: string | null;
   /** The open exception, once it is known that others have settled it; he stays at it. */
   settled: string | null;
+  /** The open exception, when the left column does not have it and its place could not be read. */
+  lost: string | null;
   /** Set once nothing may be shown any more; it stays until the page is entered again. */
   closed: ExceptionClosure | null;
   /** The left column may be read again without being asked: once, until it agreed with the frame. */
   may: { agree: boolean };
+}
+
+/** Whether it is known that the open exception's place could not be read. */
+export function isLost({ lost }: ExceptionStage, exceptionId: string | null): boolean {
+  return exceptionId !== null && lost === exceptionId;
 }
 
 /** Changes a stage; it is not called for a stage that has ended. */
@@ -35,7 +42,15 @@ export type ChangeExceptionStage = (
 ) => void;
 
 const begin = (id: string): ExceptionStage => ({
-  ...{ id, range: null, failed: null, settled: null, closed: null, may: { agree: true } },
+  ...{
+    id,
+    range: null,
+    failed: null,
+    settled: null,
+    lost: null,
+    closed: null,
+    may: { agree: true },
+  },
 });
 
 /** The stage of the scope, and the way to change it. */

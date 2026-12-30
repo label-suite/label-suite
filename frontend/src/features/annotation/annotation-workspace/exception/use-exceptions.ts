@@ -41,6 +41,7 @@ import { useExceptionAddress } from "./use-exception-address";
 import { useExceptionSubmit } from "./use-exception-submit";
 import { useExceptionEvents } from "./use-exception-events";
 import {
+  isLost,
   useExceptionStage,
   type ChangeExceptionStage,
   type ExceptionStage,
@@ -85,7 +86,7 @@ function useRetries(change: ChangeExceptionStage, { frame, item, pages }: Except
   const part = (name: RetryPart, read: () => Promise<unknown>): Omit<PartFailed, "kind"> => ({
     retrying: retrying === name,
     retry: () => {
-      change(() => ({ failed: null }));
+      change(() => ({ failed: null, lost: null }));
       setRetrying(name);
       void read().finally(() => {
         setRetrying((now) => (now === name ? null : now));
@@ -221,7 +222,7 @@ export function useExceptions(page: WorkspacePage = NO_PAGE): ExceptionWorkspace
   const closed = task === null ? null : closureOf(stage, reads);
   const retries = useRetries(change, reads);
   const reach = useReach(reads.pages, answer?.pendingCount ?? 0, change);
-  const queue = foldQueue(reads, retries.queue, reach);
+  const queue = foldQueue(reads, isLost(stage, exceptionId), retries.queue, reach);
   const rows = queue.kind === "rows" ? queue.rows : [];
   const row = rows.find((each) => each.exceptionId === exceptionId);
   const snapshot = useSnapshot(page, scope, answer ?? NOTHING_SET, exceptionId);

@@ -16,7 +16,6 @@ import { pageOf } from "../workspace-rules";
 import { isFinal } from "../workspace-screen";
 import {
   exceptionKey,
-  readException,
   refusalOf,
   type ExceptionFrameAnswer,
   type ExceptionReads,
@@ -27,9 +26,9 @@ import {
   discardTabExceptions,
   leaveException,
   openException,
-  tellOf,
 } from "./unsaved-exceptions";
 import { useIsSendingException } from "./use-exception";
+import { useLocating } from "./use-locating";
 import type { ChangeExceptionStage, ExceptionClosure, ExceptionStage } from "./use-exception-stage";
 
 /** What happened, and what to do it with. */
@@ -185,39 +184,6 @@ function useOpening(events: ExceptionEvents): void {
     }
     before.current = exceptionId === null ? null : { key, exceptionId };
   }, [key, exceptionId, client, taskId, role, runType]);
-}
-
-/**
- * Finds the open exception again when the left column was read and does not have
- * it: what others settled before it moves it to another page. When it is not left
- * any more itself, he stays with what he wrote and has to read it again.
- */
-function useLocating(events: ExceptionEvents, version: string | null): void {
-  const { scope, exceptionId, key, isOpen, isListed, closed, change } = events;
-  const client = useQueryClient();
-  const isSending = useIsSendingException(key);
-  const isAbsent = closed === null && isOpen && !isListed && !isSending;
-  useEffect(() => {
-    if (!isAbsent || version === null || exceptionId === null) return;
-    const given = new AbortController();
-    readException(client, scope, exceptionId, given.signal).then(
-      ({ content }) => {
-        if (given.signal.aborted) return;
-        const page = pageOf(content.position);
-        change(() => ({ range: { first: page, last: page } }));
-      },
-      (error: unknown) => {
-        if (given.signal.aborted) return;
-        const refusal = refusalOf({ isError: true, error });
-        if (refusal !== "handled" && refusal !== "unknown") return;
-        tellOf(key, { isChanged: true });
-        change(() => ({ settled: exceptionId }));
-      },
-    );
-    return () => {
-      given.abort();
-    };
-  }, [isAbsent, version, exceptionId, key, client, scope, change]);
 }
 
 /** The left column: more of it near an end, and read again, once, when it and the frame count differently. */

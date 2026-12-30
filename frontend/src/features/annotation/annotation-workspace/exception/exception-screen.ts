@@ -31,14 +31,15 @@ export function closureOf(stage: ExceptionStage, reads: ExceptionReads): Excepti
   return frame.isError && failureOf(frame.error) === "notFound" ? { kind: "notFound" } : null;
 }
 
-/** The left column: its rows, or why there are none. */
+/** The left column: its rows, or why there are none. Without the place of the open one it has failed. */
 export function foldQueue(
   { frame, pages }: ExceptionReads,
+  isLost: boolean,
   retry: Omit<PartFailed, "kind">,
   reach: (edge: QueueEdge) => void,
 ): ExceptionQueueState {
-  if (retry.retrying || pages.some((page) => page.isError && failureOf(page.error) !== "pending"))
-    return { kind: "failed", ...retry };
+  const isBroken = pages.some((page) => page.isError && failureOf(page.error) !== "pending");
+  if (retry.retrying || isLost || isBroken) return { kind: "failed", ...retry };
   const loaded = pages.flatMap(({ data }) => data?.data ?? []);
   if (frame.data === undefined || loaded.length === 0) return { kind: "loading" };
   return {

@@ -5,7 +5,7 @@
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dragSelect } from "@/components/answer-controls/answer-controls.test-helper";
 import {
@@ -754,6 +754,119 @@ describe("清單變短之後目前這一項換了頁", () => {
     });
     await press("下一項");
     await goneOnTo(exceptionIdOf(72));
+  });
+
+  describe("looking for it fails", () => {
+    const FAILED = "清單載入失敗";
+    const PLACES = {
+      "the left column": "ws-sample-column",
+      "the middle, on a phone": "ws-content-scroll",
+    };
+    const inPlace = (name: keyof typeof PLACES) => within(screen.getByTestId(PLACES[name]));
+    /** Thirty before it are settled, and the place of the open one cannot be read. */
+    async function loseIt(trouble: "broken" | "offline"): Promise<void> {
+      await openAt71();
+      await adopt();
+      await userEvent.type(reason(), "CANARY-理由");
+      for (let n = 1; n <= 30; n += 1) backend.resolveElsewhere(n, 1, { action: "exclude" });
+      backend.trouble.set("resolution", "EXCEPTION_ALREADY_RESOLVED");
+      backend.trouble.set(exceptionIdOf(71), trouble);
+      await confirm();
+      await inPlace("the left column").findByText(FAILED);
+    }
+
+    it.each([
+      ["broken", "the left column"],
+      ["offline", "the middle, on a phone"],
+    ] as const)("%s: %s says so, and after 「重試」 the moves work", async (trouble, name) => {
+      await loseIt(trouble);
+      const place = inPlace(name);
+      expect(place.getByText(FAILED)).toBeVisible();
+      expect(reason()).toHaveValue("CANARY-理由");
+      // It fails once more, and can be tried again.
+      await userEvent.click(place.getByRole("button", { name: "重試" }));
+      await settled();
+      await waitFor(() => {
+        expect(place.getByRole("button", { name: "重試" })).toBeEnabled();
+      });
+      backend.trouble.clear();
+      await userEvent.click(place.getByRole("button", { name: "重試" }));
+      await waitFor(() => {
+        expect(button("下一項")).not.toHaveAttribute("aria-disabled", "true");
+      });
+      expect(screen.queryByText(FAILED)).toBeNull();
+      expect(document.body).not.toHaveFocus();
+      expect(reason()).toHaveValue("CANARY-理由");
+      await press("下一項");
+      await goneOnTo(exceptionIdOf(72));
+    });
+
+    it("no answer ever comes: the time-out is a failure like the others", async () => {
+      const real = globalThis.setTimeout;
+      const timeOuts: (() => void)[] = [];
+      await openAt71();
+      const before = backend.count("item", exceptionIdOf(71));
+      const release = backend.hold(({ part }) => part === "item");
+      // The time-out of a request is the one timer that is so long.
+      const timers = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+        run: () => void,
+        ms?: number,
+      ) => {
+        if (ms === 15_000) timeOuts.push(run);
+        return real(run, ms);
+      }) as typeof setTimeout);
+      try {
+        await shortenBy(30);
+        await waitFor(() => {
+          expect(backend.count("item", exceptionIdOf(71))).toBeGreaterThan(before);
+        });
+        expect(screen.queryByText(FAILED)).toBeNull();
+        act(() => {
+          timeOuts.at(-1)?.();
+        });
+
+        expect(await inPlace("the left column").findByText(FAILED)).toBeVisible();
+      } finally {
+        timers.mockRestore();
+        release();
+      }
+    });
+  });
+
+  it("it comes back to the page he has while it is looked for: that page is read again", async () => {
+    await openAt71();
+    const before = backend.count("item", exceptionIdOf(71));
+    const release = backend.delay(({ part }) => part === "item");
+    await shortenBy(30);
+    await waitFor(() => {
+      expect(backend.count("item", exceptionIdOf(71))).toBeGreaterThan(before);
+    });
+    await settled();
+    // Twenty others are ruled on before it: the forty-first is the sixty-first.
+    const others = Array.from({ length: 20 }, (_, index) => exceptionUnit({ n: index + 121 }));
+    backend.units = [...others, ...backend.units];
+    release();
+    await waitFor(() => {
+      expect(button("下一項")).not.toHaveAttribute("aria-disabled", "true");
+    });
+    await press("下一項");
+    await goneOnTo(exceptionIdOf(72));
+  });
+
+  it("the left column itself cannot be read: a phone, which has none, says so too", async () => {
+    await openAt71();
+    backend.trouble.set("queue", "broken");
+    backend.trouble.set("resolution", "EXCEPTION_ALREADY_RESOLVED");
+    await adopt();
+    await confirm();
+    const middle = within(screen.getByTestId("ws-content-scroll"));
+
+    expect(await middle.findByText("清單載入失敗")).toBeVisible();
+    backend.trouble.clear();
+    await userEvent.click(middle.getByRole("button", { name: "重試" }));
+    await waitFor(() => {
+      expect(button("下一項")).not.toHaveAttribute("aria-disabled", "true");
+    });
   });
 
   it("another window settled this one, too: he stays, is told, and can go on", async () => {

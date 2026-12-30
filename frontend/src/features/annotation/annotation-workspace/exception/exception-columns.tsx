@@ -1,6 +1,7 @@
 import { useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 import {
@@ -21,10 +22,11 @@ import { retrying } from "../retrying";
 import { SampleNavigation } from "../sample-navigation";
 import type { SampleShortcut } from "../use-sample-shortcuts";
 import type { RetryTarget } from "../use-workspace-attention";
+import { WorkspaceLoadError } from "../workspace-load-error";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { ExceptionArea } from "./exception-area";
 import { ExceptionColumn } from "./exception-column";
-import type { OpenExceptionWorkspace } from "./exception-model";
+import type { ExceptionQueueState, OpenExceptionWorkspace } from "./exception-model";
 import type { ExceptionWorkspaceModel } from "./use-exceptions";
 
 /** Props of {@link ExceptionColumns}. */
@@ -54,6 +56,30 @@ const NOTHING_YET = {
   canGoBack: false,
   canGoOn: false,
 } as const;
+
+/** Props of {@link PhoneQueueFailure}. */
+interface PhoneQueueFailureProps {
+  /** The left column's state. */
+  queue: ExceptionQueueState;
+}
+
+/**
+ * A phone has no left column to say that it could not be read, and without it
+ * nothing leads on: it stands with the two moves, which stay in sight.
+ */
+function PhoneQueueFailure({ queue }: PhoneQueueFailureProps) {
+  const { t } = useTranslation("annotationWorkspace");
+  if (queue.kind !== "failed") return null;
+  return (
+    <Card className="mt-(--space-sm) min-w-0 p-(--space-sm) md:hidden">
+      <WorkspaceLoadError
+        title={t("samples.loadError")}
+        onRetry={queue.retry}
+        retrying={queue.retrying}
+      />
+    </Card>
+  );
+}
 
 /** How many are left, in place of a progress: he annotates nothing here. */
 function useCount(open: OpenExceptionWorkspace | null) {
@@ -105,21 +131,28 @@ export function ExceptionColumns(props: ExceptionColumnsProps) {
             data-testid="ws-content-scroll"
             className={cn(CONTENT_PLACE, DRAWER_ROOM[drawerOpen ? "open" : "closed"])}
           >
-            <SampleNavigation
-              className={NAVIGATION_PLACE}
-              previousRef={buttons.previous}
-              nextRef={buttons.next}
-              words={{ previous: t("exception.previous"), next: t("exception.next") }}
-              canGoBack={shown.canGoBack}
-              canGoOn={shown.canGoOn}
-              {...count}
-              hasBar={false}
-              onStep={(by) => open?.step(by)}
-              guideOpen={guideOpen}
-              onToggleGuide={() => {
-                setGuideOpen(!guideOpen);
-              }}
-            />
+            <div className={cn(NAVIGATION_PLACE, "bg-background")}>
+              <SampleNavigation
+                previousRef={buttons.previous}
+                nextRef={buttons.next}
+                words={{ previous: t("exception.previous"), next: t("exception.next") }}
+                canGoBack={shown.canGoBack}
+                canGoOn={shown.canGoOn}
+                {...count}
+                hasBar={false}
+                onStep={(by) => open?.step(by)}
+                guideOpen={guideOpen}
+                onToggleGuide={() => {
+                  setGuideOpen(!guideOpen);
+                }}
+              />
+              <PhoneQueueFailure
+                queue={retrying(shown.queue, () => {
+                  // What it brings is not to be seen on a phone, so the focus goes to the item.
+                  onRetry("question");
+                })}
+              />
+            </div>
             <ExceptionArea
               {...{ outputTypes, itemNames, runType, titleRef }}
               onConfirm={props.onConfirm}
