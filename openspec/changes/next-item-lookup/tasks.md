@@ -12,7 +12,7 @@
 
 ## 1. 核對
 
-- [ ] 1.1 併入最新的 `origin/main`，確認 #1259 在裡面，沒有就停下。核對並把「相同／不同」寫進 issue #1483，**不同就停下回報**：(1) `next_unsubmitted`、`own_slots`、`has_no_exclusion`、`of_submission`、`slot_counts` 和 sd 寫的相同；(2) D §和其他單的重疊 的 #1259 各列；#1258 有沒有合併，合併了就連 `excluded` 一起數；(3) `clarification.md` Q1 到 Q5 都有決議，不同於建議的先改本 change；(4) `specs/` 的 MODIFIED 和 `openspec/specs/annotation-submission` 逐條比，Scenario 一個不少。驗證：`cd backend && uv run alembic heads` 只有一個，記下它；`pnpm check:specs`；`pnpm exec openspec validate next-item-lookup --strict` 通過，沒有「Archive would refuse」 [@backend-developer]
+- [ ] 1.1 併入最新的 `origin/main`，確認 #1259 在裡面，沒有就停下。核對並把「相同／不同」寫進 issue #1483，**不同就停下回報**：(1) `next_unsubmitted`、`own_slots`、`has_no_exclusion`、`of_submission`、`slot_counts` 和 sd 寫的相同；(2) D §和其他單的重疊 的 #1259 各列；#1258 有沒有合併，合併了就連 `excluded` 一起數；(3) `specs/` 的 MODIFIED 和 `openspec/specs/annotation-submission` 逐條比，Scenario 一個不少。驗證：`cd backend && uv run alembic heads` 只有一個，記下它；`pnpm check:specs`；`pnpm exec openspec validate next-item-lookup --strict` 通過，沒有「Archive would refuse」 [@backend-developer]
 
 ## 2. 後端
 

@@ -95,7 +95,7 @@ classDiagram
 
 PostgreSQL 在一張表改了 10% 才重新統計。平台累積到約 600 萬列之後，一個 60 萬份的任務做完它可能還不知道，審核員的摘要會由 2.4 秒變成 7.6 秒（#1479 量的，上限 5 秒）。
 
-- 一個 revision：`task_annotation_assignment`、`annotation_record`、`annotation_review_unit` 設 `autovacuum_analyze_scale_factor`，建議 `0.01`（Q4）
+- 一個 revision：`task_annotation_assignment`、`annotation_record`、`annotation_review_unit` 設 `autovacuum_analyze_scale_factor = 0.01`（Q4）
 - 只在 PostgreSQL 執行，SQLite 什麼都不做，但版本照樣前進；降版以 `RESET` 還原成資料庫的預設
 - 這個設定不鎖讀寫，也不動任何一列。Alembic 的比對看不到它，由遷移的測試讀 `pg_class.reloptions` 守著，並在三個 model 的類別說明各寫一句
 
