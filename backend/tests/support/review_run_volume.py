@@ -218,6 +218,8 @@ async def add_large_review(
     ]
     # When nothing of it can be reviewed, any one of them stands for the unit to open.
     mine = [each for each in units if each.reviewer == team[-1] and not each.reviewed_at] or units
+    # Where everything was ruled on, the last one that was in dispute stands for it.
+    theirs = theirs or [each for each in units if each.reviewed_at]
     last = [each for each in theirs if each.reviewer != team[-1]][-1] if disputed else mine[-1]
     last = mine[0] if large else last
     run_type: RunType = "dry_run" if trial else "official_run"

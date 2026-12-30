@@ -35,6 +35,7 @@ class Case:
         elsewhere: How many slots of another task are excluded, three to an item.
         rulings: What was ruled on; the measured reviewer arbitrates then.
         ruled_elsewhere: How many units of another task a ruling settled.
+        resolved_elsewhere: How many units of another task the project leader settled.
     """
 
     tasks: int
@@ -59,10 +60,14 @@ class Case:
     elsewhere: int = 0
     rulings: Rulings | None = None
     ruled_elsewhere: int = 0
+    resolved_elsewhere: int = 0
 
 
 _DISPUTES = Rulings(left=2_000, many=2, idle=True)
 """Of 20,000 units in dispute two have 500 items, and one item of 2,000 is left to the leader."""
+
+_LEFT = Rulings(left=20_000, many=2, idle=True, resolved=10_000)
+"""Of 20,000 units an arbiter took neither side of half are resolved, and two have 500 items."""
 
 CASES = {
     "official": Case(tasks=1, items=200_000, per_item=1, official=True),
@@ -148,6 +153,44 @@ CASES = {
         leads=True,
         settled=200_000,
         rulings=Rulings(settled=20_000),
+    ),
+    "resolve": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_LEFT,
+    ),
+    "resolve-trial": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_LEFT,
+        trial=True,
+    ),
+    "resolve-elsewhere": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_LEFT,
+        resolved_elsewhere=200_000,
+    ),
+    "resolve-wide": Case(
+        tasks=1,
+        items=2_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=1_000,
+        rulings=Rulings(left=1_000, many=100, idle=True, one_left=True),
     ),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

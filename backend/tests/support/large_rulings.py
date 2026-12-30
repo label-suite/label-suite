@@ -21,6 +21,7 @@ from app.modules.task.models import (
     AnnotationRecord,
     AnnotationReviewUnit,
 )
+from app.modules.task.models.exceptions import AnnotationExceptionResolution
 from app.modules.task.models.review_revisions import AnnotationReviewRevision
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 from tests.support.large_records import WHEN, write_rows
@@ -28,6 +29,7 @@ from tests.support.large_records import WHEN, write_rows
 __all__ = [
     "ENTITIES",
     "MANY",
+    "RESOLVED_FROM",
     "NO_RULING",
     "Choice",
     "Outcome",
@@ -48,7 +50,7 @@ RULED_AT = WHEN + timedelta(hours=2)
 _WORD = "made-up text "
 """What the text of every item repeats, see ``annotation_volume``."""
 
-type Choice = Literal["reviewer", "neither"]
+type Choice = Literal["annotator", "reviewer", "neither"]
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,9 @@ class Outcome:
             it is whether he chose another label. 0 when he accepted everything.
         ruler: Who ruled on it, if anybody did.
         choice: Whose side he took, or neither.
+        only_first: Whether he took neither side of the first item alone, and the annotator's of
+            the others.
+        resolved: Whether the project leader took the annotator's side of what was left.
     """
 
     slot: uuid.UUID
@@ -69,6 +74,12 @@ class Outcome:
     dropped: int
     ruler: uuid.UUID | None = None
     choice: Choice = "neither"
+    only_first: bool = False
+    resolved: bool = False
+
+    def choice_of(self, number: int) -> Choice:
+        """Return what he chose of an item, from 1."""
+        return "annotator" if self.only_first and number > 1 else self.choice
 
 
 @dataclass(frozen=True)
@@ -81,12 +92,17 @@ class Rulings:
         many: How many units in dispute have ``MANY`` items. The task then asks for entities, and
             nothing may be settled by a review.
         idle: Whether nothing waits for the review of the measured reviewer.
+        resolved: How many of the units that were left, from the ``RESOLVED_FROM``-th in dispute,
+            the project leader resolved, which settled them. They have one item each.
+        one_left: Whether of the units with ``MANY`` items only the first one was left to him.
     """
 
     settled: int = 0
     left: int = 0
     many: int = 0
     idle: bool = False
+    resolved: int = 0
+    one_left: bool = False
 
 
 NO_RULING = Rulings()
@@ -113,6 +129,8 @@ def marked_answer(count: int) -> dict[str, Any]:
 MARKED, MARKED_MOST = marked_answer(8), marked_answer(MANY + 1)
 _MANY_FROM = 40
 """Where the units with ``MANY`` items begin, so that a few small ones are ruled on before them."""
+RESOLVED_FROM = 200
+"""Where the units begin that the project leader resolved, behind the small and the large ones."""
 
 
 def contents_of(rulings: Rulings) -> list[str]:
@@ -153,7 +171,14 @@ def outcome_at(
         return Outcome(uuid.uuid4(), answer, dropped)
     # The last one on the roster rules, but not on what he reviewed.
     ruler = team[-2] if next_of(team, place) == team[-1] else team[-1]
-    return Outcome(uuid.uuid4(), answer, 1, ruler, "reviewer" if is_closed else "neither")
+    if is_closed:
+        return Outcome(uuid.uuid4(), answer, dropped or 1, ruler, "reviewer")
+    since = place - settled - RESOLVED_FROM
+    return Outcome(
+        *(uuid.uuid4(), answer, dropped or 1, ruler, "neither"),
+        only_first=rulings.one_left and dropped > 1,
+        resolved=0 <= since < rulings.resolved,
+    )
 
 
 def _reviewed(unit: Outcome) -> dict[str, Any]:
@@ -222,6 +247,45 @@ async def _tell(
     await db.commit()
 
 
+def _resolutions(
+    task_id: uuid.UUID, run_id: uuid.UUID, units: list[Outcome]
+) -> Iterator[dict[str, Any]]:
+    """Return what the project leader decided of the units he resolved."""
+    for each in units:
+        if each.resolved:
+            yield {
+                "id": uuid.uuid4(),
+                "task_id": task_id,
+                "run_id": run_id,
+                "assignment_id": each.slot,
+                # Such a unit has one item, whose vote is called like the unit.
+                "vote_id": each.slot,
+                "batch_no": 1,
+                "action": "annotator",
+                "reason": "",
+                "request_digest": "0" * 64,
+                "resolved_by_membership_id": each.ruler,
+                "resolved_at": RULED_AT,
+            }
+
+
+def _finals(units: list[Outcome]) -> Iterator[dict[str, Any]]:
+    """Return the final answer of each unit that a ruling or a resolution settled."""
+    for each in units:
+        if each.ruler and (each.choice == "reviewer" or each.resolved):
+            rests_on = "exception_annotator" if each.resolved else "arbitration_reviewer"
+            more = {"left_out": [], "undecidable_with": [], "basis": [rests_on]}
+            [submitted] = each.answer["outputs"]
+            yield {
+                "assignment_id": each.slot,
+                "payload": {
+                    "outputs": [submitted if each.resolved else _reviewed(each)],
+                    **more,
+                },
+                "settled_at": RULED_AT,
+            }
+
+
 async def write_outcomes(
     db: AsyncSession, task_id: uuid.UUID, run_id: uuid.UUID, units: Iterable[Outcome]
 ) -> None:
@@ -256,7 +320,7 @@ async def write_outcomes(
         for each in units:
             for number, key in enumerate(_keys(each) if each.ruler else (), start=1):
                 yield {
-                    "id": uuid.uuid4(),
+                    "id": each.slot if each.resolved else uuid.uuid4(),
                     "task_id": task_id,
                     "run_id": run_id,
                     "assignment_id": each.slot,
@@ -265,26 +329,17 @@ async def write_outcomes(
                     "output_key": each.answer["outputs"][0]["kind"],
                     "item_key": key,
                     "item_digest": hashlib.sha256(key.encode()).hexdigest(),
-                    "choice": each.choice,
+                    "choice": each.choice_of(number),
                     "reason": "",
                     "ruled_by_membership_id": each.ruler,
                     "ruled_at": RULED_AT,
                 }
 
-    def finals() -> Iterator[dict[str, Any]]:
-        for each in units:
-            if each.ruler and each.choice == "reviewer":
-                more = {"left_out": [], "undecidable_with": [], "basis": ["arbitration_reviewer"]}
-                yield {
-                    "assignment_id": each.slot,
-                    "payload": {"outputs": [_reviewed(each)], **more},
-                    "settled_at": RULED_AT,
-                }
-
     for model, rows in (
         (AnnotationReviewRevision, sent()),
         (AnnotationArbitrationVote, votes()),
-        (AnnotationFinalAnswer, finals()),
+        (AnnotationExceptionResolution, _resolutions(task_id, run_id, units)),
+        (AnnotationFinalAnswer, _finals(units)),
     ):
         await write_rows(db, model, rows)
         await db.commit()
@@ -298,6 +353,14 @@ async def write_outcomes(
         update(unit)
         .where(unit.assignment_id.in_(ruled))
         .values(ruled_at=RULED_AT, ruled_by_membership_id=first.scalar_subquery())
+        .execution_options(synchronize_session=False)
+    )
+    resolution = AnnotationExceptionResolution
+    settled = select(resolution.assignment_id).where(resolution.run_id == run_id)
+    await db.execute(
+        update(unit)
+        .where(unit.assignment_id.in_(settled))
+        .values(settled_at=RULED_AT)
         .execution_options(synchronize_session=False)
     )
     await db.commit()

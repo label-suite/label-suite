@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership
-from tests.support.large_rulings import Rulings
+from tests.support.large_rulings import RESOLVED_FROM, Rulings
 from tests.support.review_run_volume import add_large_review
 from tests.support.volume_cases import Case
 
@@ -36,6 +36,21 @@ async def load_review(db: AsyncSession, case: Case, user_id: uuid.UUID) -> list[
         all_of_them = Rulings(settled=many)
         await add_large_review(
             db, other.id, items=many, reviewers=10, settled=many, rulings=all_of_them
+        )
+    if case.resolved_elsewhere:
+        other, many = (
+            await add_user(db, email="resolved@example.com", plain=None),
+            case.resolved_elsewhere,
+        )
+        # The first units, which ``RESOLVED_FROM`` passes over, stay open there.
+        left = Rulings(left=many + RESOLVED_FROM, resolved=many)
+        await add_large_review(
+            db,
+            other.id,
+            items=many + RESOLVED_FROM,
+            reviewers=10,
+            disputed=many + RESOLVED_FROM,
+            rulings=left,
         )
     review = await add_large_review(
         db,
