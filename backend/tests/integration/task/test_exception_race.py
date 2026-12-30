@@ -11,7 +11,6 @@ after that only points at the unit.
 """
 
 import asyncio
-import uuid
 from collections.abc import Coroutine, Iterator
 from typing import Any
 
@@ -21,8 +20,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.modules.task.models import TaskAnnotationAssignment, TaskMembership
-from app.modules.task.repository import AnnotationWriteRepository
+from app.modules.task.models import TaskMembership
 from tests.support.annotation_list import ok_data
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.closing import run_state
@@ -34,9 +32,11 @@ from tests.support.exceptions import (
     leave_open,
     resolution_body,
 )
+from tests.support.history import add_slot_on
 from tests.support.leak_scan import sent_statements
 from tests.support.mail import PublishSpy
 from tests.support.overlap import overlapping
+from tests.support.pause import read_during
 from tests.support.review_sending import ONE, TWO, Kept, kept, running_of
 from tests.support.review_workspace import ARBITRATION
 from tests.support.ruling import Court, court
@@ -259,34 +259,23 @@ async def test_the_locks_are_taken_in_one_order(
 
 
 async def test_what_he_owes_by_then_is_asked_under_the_lock(
-    client: httpx.AsyncClient, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine
 ) -> None:
-    """Handing out an annotation does not lock the task, so it can come after everything else was
-    looked at. It is written here in his own transaction, which sees it like a committed one."""
+    """Handing out an annotation does not lock the task, so on PostgreSQL it can come after
+    everything else was looked at again. SQLite has one writer, so there it comes right before."""
     where, leader, _ = await _left(client, account_db)
-    unit = where.floor.slots[0]
     [item, _] = await leader.ids()
+    # Joining does lock the task, so he is an annotator before.
     himself = await where.floor.join(await leader.user_id(), "annotator")
-    slot = await account_db.get_one(TaskAnnotationAssignment, unit)
-    values = {
-        "task_id": slot.task_id,
-        "task_run_id": slot.task_run_id,
-        "dataset_item_id": slot.dataset_item_id,
-        "slot_no": 9,
-        "assignee_membership_id": himself,
-        "created_at": slot.created_at,
-        "updated_at": slot.updated_at,
-    }
-    await account_db.commit()
-    touch = AnnotationWriteRepository.touch_membership
+    at = BEGINS if engine.dialect.name == "sqlite" else "UPDATE task_membership SET"
 
-    async def handed_out(self: AnnotationWriteRepository, *given: Any) -> Any:
-        self._session.add(TaskAnnotationAssignment(id=uuid.uuid4(), **values))
-        await self._session.flush()
-        return await touch(self, *given)
-
-    monkeypatch.setattr(AnnotationWriteRepository, "touch_membership", handed_out)
-    refused = await _resolve(leader, item)
+    async with asyncio.timeout(3 * WAIT_SECONDS):
+        refused = await read_during(
+            engine.sync_engine,
+            at,
+            _resolve(leader, item),
+            lambda: add_slot_on(account_db, where.floor.slots[0], himself),
+        )
 
     assert_status(refused, 409, "REVIEW_OWN_ITEM_PENDING")
     assert _written(await kept(account_db)) == (0, 0, 0)

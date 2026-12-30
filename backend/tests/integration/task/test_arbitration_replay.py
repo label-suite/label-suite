@@ -10,15 +10,16 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.service.arbitration import ArbitrationService
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import label
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.closing import assert_last_action_replays, run_state
 from tests.support.exceptions import leader_of
 from tests.support.lifecycle import closure, send_closure
+from tests.support.pause import read_during
 from tests.support.review_sending import ONE, TWO, kept, running_of
 from tests.support.review_workspace import ARBITRATION
 from tests.support.ruling import Court, court
@@ -160,7 +161,7 @@ async def test_a_ruling_is_the_same_after_what_it_left_was_resolved(
 
 
 async def test_a_ruling_that_is_found_under_the_lock_is_the_first_one_too(
-    client: httpx.AsyncClient, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
 ) -> None:
     """The same scenario, the other place: nobody had ruled when this one was looked at, and before
     it got the task's lock the same ruling was stored and what it left was resolved."""
@@ -168,17 +169,15 @@ async def test_a_ruling_that_is_found_under_the_lock_is_the_first_one_too(
     unit, _ = where.floor.slots
     await where.jia.sent(unit, DISPUTE)
     body = arbitration_body([ruled(choice="neither", reason="why")])
-    send, told = ArbitrationService._send, []
+    told: list[Any] = []
 
-    async def later(self: ArbitrationService, *given: Any) -> Any:
-        monkeypatch.setattr(ArbitrationService, "_send", send)
+    async def meanwhile() -> None:
         told.append(await _send(where, unit, body))
         await leader_of(where.floor).decide(unit, 1)
         told.append((await kept(account_db)).written())
-        return await send(self, *given)
 
-    monkeypatch.setattr(ArbitrationService, "_send", later)
-    second = await _send(where, unit, body)
+    engine = app.state.engine.sync_engine
+    second = await read_during(engine, "UPDATE task SET", _send(where, unit, body), meanwhile)
 
     first, written = told
     assert first["state"] == second["state"] == "disputed"
