@@ -209,7 +209,9 @@ function useLocating(events: ExceptionEvents, version: string | null): void {
       (error: unknown) => {
         if (given.signal.aborted) return;
         const refusal = refusalOf({ isError: true, error });
-        if (refusal === "handled" || refusal === "unknown") tellOf(key, { isChanged: true });
+        if (refusal !== "handled" && refusal !== "unknown") return;
+        tellOf(key, { isChanged: true });
+        change(() => ({ settled: exceptionId }));
       },
     );
     return () => {

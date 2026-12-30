@@ -737,6 +737,25 @@ describe("清單變短之後目前這一項換了頁", () => {
     await goneOnTo(exceptionIdOf(72));
   });
 
+  it("until it is found again nothing leads on: the next row he has is not the next exception", async () => {
+    await openAt71();
+    const reads = () => backend.count("item", exceptionIdOf(71));
+    const before = reads();
+    const release = backend.hold(({ part }) => part === "item");
+    await shortenBy(30);
+    await waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
+    await press("下一項");
+    expect(at()).toBe(exceptionIdOf(71));
+    release();
+    await waitFor(() => {
+      expect(button("下一項")).not.toHaveAttribute("aria-disabled", "true");
+    });
+    await press("下一項");
+    await goneOnTo(exceptionIdOf(72));
+  });
+
   it("another window settled this one, too: he stays, is told, and can go on", async () => {
     await openAt71();
     await adopt();

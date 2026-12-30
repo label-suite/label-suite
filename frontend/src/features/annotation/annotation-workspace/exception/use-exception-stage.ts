@@ -21,6 +21,8 @@ export interface ExceptionStage {
   range: PageRange | null;
   /** The exception that was refused, and nothing says where to go instead. */
   failed: string | null;
+  /** The open exception, once it is known that others have settled it; he stays at it. */
+  settled: string | null;
   /** Set once nothing may be shown any more; it stays until the page is entered again. */
   closed: ExceptionClosure | null;
   /** The left column may be read again without being asked: once, until it agreed with the frame. */
@@ -33,7 +35,7 @@ export type ChangeExceptionStage = (
 ) => void;
 
 const begin = (id: string): ExceptionStage => ({
-  ...{ id, range: null, failed: null, closed: null, may: { agree: true } },
+  ...{ id, range: null, failed: null, settled: null, closed: null, may: { agree: true } },
 });
 
 /** The stage of the scope, and the way to change it. */

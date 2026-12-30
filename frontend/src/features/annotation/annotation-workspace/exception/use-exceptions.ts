@@ -227,7 +227,8 @@ export function useExceptions(page: WorkspacePage = NO_PAGE): ExceptionWorkspace
   const snapshot = useSnapshot(page, scope, answer ?? NOTHING_SET, exceptionId);
   const { key, isOpen } = snapshot;
   const content = isOpen ? getException(key)?.content : undefined;
-  const place = content?.position ?? null;
+  // One that is only missing is looked for: the place it had is not one among the rows of now.
+  const place = stage.settled === exceptionId ? (content?.position ?? null) : null;
   const standing = exceptionStanding(rows, exceptionId, place);
   const close = useExceptionEvents({
     ...{ scope, language, ...page, ...snapshot, stage, change, reads, closed, exceptionId },
