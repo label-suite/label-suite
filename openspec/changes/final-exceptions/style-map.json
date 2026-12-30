@@ -1,0 +1,899 @@
+{
+  "views": [
+    {
+      "name": "例外處置，沒選 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "左欄的標題",
+          "prototype": "#sampleListTitle",
+          "frontend": "[data-testid=ws-sample-title]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左欄的項數",
+          "prototype": "#sampleListCount",
+          "frontend": "[data-testid=ws-sample-count]"
+        },
+        {
+          "name": "分組的樣本編號",
+          "prototype": "[data-testid=ws-exception-sample-group-id] >> nth=0",
+          "frontend": "[data-testid=ws-exception-sample-group-id] >> nth=0"
+        },
+        {
+          "name": "分組的項數",
+          "prototype": "[data-testid=ws-exception-sample-group-count] >> nth=0",
+          "frontend": "[data-testid=ws-exception-sample-group-count] >> nth=0"
+        },
+        {
+          "name": "分組的摘要",
+          "prototype": "[data-testid=ws-exception-sample-group-snippet] >> nth=0",
+          "frontend": "[data-testid=ws-exception-sample-group-snippet] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "左欄的一項（開著的）",
+          "prototype": "[data-testid=ws-exception-queue-item] >> nth=0",
+          "frontend": "[data-testid=ws-exception-queue-item][aria-current=true]"
+        },
+        {
+          "name": "左欄的序號（開著的）",
+          "prototype": "[data-testid=ws-exception-queue-item] >> nth=0 >> .sample-index",
+          "frontend": "[data-testid=ws-exception-queue-item][aria-current=true] >> [data-testid=ws-sample-position]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "左欄的標記員",
+          "prototype": "[data-testid=ws-exception-queue-item] >> nth=0 >> .sample-unit-annotator",
+          "frontend": "[data-testid=ws-exception-queue-item][aria-current=true] >> [data-testid=ws-unit-annotator]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "左欄的輸出類型",
+          "prototype": "[data-testid=ws-exception-queue-output] >> nth=0",
+          "frontend": "[data-testid=ws-exception-queue-output] >> nth=0"
+        },
+        {
+          "name": "左欄的待處置",
+          "prototype": "[data-testid=ws-exception-queue-status] >> nth=0",
+          "frontend": "[data-testid=ws-exception-queue-status] >> nth=0"
+        },
+        {
+          "name": "進度",
+          "prototype": "[data-testid=ws-progress-text]",
+          "frontend": "[data-testid=ws-progress-text]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "例外卡",
+          "prototype": "[data-testid=ws-exception-pool]",
+          "frontend": "[data-testid=ws-exception-pool]"
+        },
+        {
+          "name": "例外卡的標題",
+          "prototype": "[data-testid=ws-exception-pool] >> h3",
+          "frontend": "[data-testid=ws-exception-pool] >> h3"
+        },
+        {
+          "name": "例外卡的說明",
+          "prototype": "[data-testid=ws-exception-pool] >> p >> nth=0",
+          "frontend": "[data-testid=ws-exception-pool-note]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "一項",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0"
+        },
+        {
+          "name": "是哪一項",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> css=div >> nth=0",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-item-name]"
+        },
+        {
+          "name": "兩位當事人",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-people]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-people]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "一邊的值",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-side] >> nth=0",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-side] >> nth=0"
+        },
+        {
+          "name": "仲裁者與理由",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-origin]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-origin]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "處置（沒選）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+        },
+        {
+          "name": "排除（沒選）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]"
+        },
+        {
+          "name": "處置理由",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-reason]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-reason]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "14px",
+                "padding": "12px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "彙整（沒選）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-summary]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-summary]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "確認處置（停用）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]"
+        }
+      ]
+    },
+    {
+      "name": "例外處置，沒選 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "進度（手機）",
+          "prototype": "[data-testid=ws-progress-text]",
+          "frontend": "[data-testid=ws-progress-text]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "例外卡（手機）",
+          "prototype": "[data-testid=ws-exception-pool]",
+          "frontend": "[data-testid=ws-exception-pool]"
+        },
+        {
+          "name": "例外卡的標題（手機）",
+          "prototype": "[data-testid=ws-exception-pool] >> h3",
+          "frontend": "[data-testid=ws-exception-pool] >> h3"
+        },
+        {
+          "name": "例外卡的說明（手機）",
+          "prototype": "[data-testid=ws-exception-pool] >> p >> nth=0",
+          "frontend": "[data-testid=ws-exception-pool-note]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "一項（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0"
+        },
+        {
+          "name": "是哪一項（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> css=div >> nth=0",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-item-name]"
+        },
+        {
+          "name": "兩位當事人（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-people]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-people]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "一邊的值（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-side] >> nth=0",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-side] >> nth=0"
+        },
+        {
+          "name": "仲裁者與理由（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-origin]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-origin]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "處置（沒選）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+        },
+        {
+          "name": "排除（沒選）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]"
+        },
+        {
+          "name": "處置理由（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-reason]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-reason]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "14px",
+                "padding": "12px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "彙整（沒選）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-summary]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-summary]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "確認處置（停用）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]"
+        }
+      ]
+    },
+    {
+      "name": "左欄，不是開著的 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-002&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "左欄的一項（其他）",
+          "prototype": "[data-testid=ws-exception-queue-item] >> nth=0",
+          "frontend": "[data-testid=ws-exception-queue-item]:not([aria-current]) >> nth=0"
+        },
+        {
+          "name": "左欄的序號（其他）",
+          "prototype": "[data-testid=ws-exception-queue-item] >> nth=0 >> .sample-index",
+          "frontend": "[data-testid=ws-exception-queue-item]:not([aria-current]) >> nth=0 >> [data-testid=ws-sample-position]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "例外處置，選了採用 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "處置（已選）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+        },
+        {
+          "name": "彙整（已選）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-summary]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-summary]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "確認處置",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]"
+        }
+      ]
+    },
+    {
+      "name": "例外處置，選了採用 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "處置（已選）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+        },
+        {
+          "name": "彙整（已選）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-summary]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-summary]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "確認處置（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]"
+        }
+      ]
+    },
+    {
+      "name": "例外處置，選了排除 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "排除（已選）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]"
+        },
+        {
+          "name": "處置（換選之後）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+        }
+      ]
+    },
+    {
+      "name": "例外處置，選了排除 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "排除（已選）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-exclude_from_dataset]"
+        },
+        {
+          "name": "處置（換選之後）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+        }
+      ]
+    },
+    {
+      "name": "例外處置，選了自訂 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-custom_answer]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-custom_answer]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "自訂答案（已選）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-custom_answer]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-custom_answer]"
+        },
+        {
+          "name": "自訂答案的作答控制項",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-custom-answer]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-custom-answer]"
+        }
+      ]
+    },
+    {
+      "name": "例外處置，選了自訂 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-custom_answer]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=OPEN_TASK&run_type=official_run&exception_id=OPEN_EXCEPTION",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-custom_answer]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "自訂答案（已選）（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-custom_answer]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-custom_answer]"
+        },
+        {
+          "name": "自訂答案的作答控制項（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-custom-answer]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-custom-answer]"
+        }
+      ]
+    },
+    {
+      "name": "已有一項排除 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exception_excluded",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=EXCLUDED_TASK&run_type=official_run&exception_id=EXCLUDED_EXCEPTION",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "不提供自訂答案的原因",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-custom-blocked]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-custom-blocked]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "已有一項排除 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exception_excluded",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=EXCLUDED_TASK&run_type=official_run&exception_id=EXCLUDED_EXCEPTION",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "不提供自訂答案的原因（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-custom-blocked]",
+          "frontend": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-custom-blocked]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "合不起來 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T007&sample_id=entity-recognition-001&annotator_id=113450022&sim_state=exception_conflict",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+          },
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=CLASH_TASK&run_type=official_run&exception_id=CLASH_EXCEPTION",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+          },
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "合不起來的說明",
+          "prototype": "[data-testid=ws-ruling-conflict] >> nth=0",
+          "frontend": "[data-testid=ws-ruling-conflict] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "合不起來 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=official_run&task_id=T007&sample_id=entity-recognition-001&annotator_id=113450022&sim_state=exception_conflict",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+          },
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=CLASH_TASK&run_type=official_run&exception_id=CLASH_EXCEPTION",
+        "steps": [
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-action-adopt_annotator]"
+          },
+          {
+            "click": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-confirm]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "合不起來的說明（手機）",
+          "prototype": "[data-testid=ws-ruling-conflict] >> nth=0",
+          "frontend": "[data-testid=ws-ruling-conflict] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "試標的例外處置 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=dry_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=TRIAL_TASK&run_type=dry_run&exception_id=TRIAL_EXCEPTION",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "試標的說明",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-reason-visible]",
+          "frontend": "[data-testid=ws-arbitration-reason-visible]"
+        }
+      ]
+    },
+    {
+      "name": "試標的例外處置 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=project_leader&run_type=dry_run&task_id=T010&sample_id=med-001&annotator_id=113450022&sim_state=exceptions_many",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=project_leader&task_id=TRIAL_TASK&run_type=dry_run&exception_id=TRIAL_EXCEPTION",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "試標的說明（手機）",
+          "prototype": "[data-testid=ws-exception-pool-item] >> nth=0 >> [data-testid=ws-exception-pool-reason-visible]",
+          "frontend": "[data-testid=ws-arbitration-reason-visible]"
+        }
+      ]
+    },
+    {
+      "name": "收尾定稿 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=finalized_excluded",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=SETTLED_TASK&run_type=official_run&sample_id=SETTLED_ITEM&annotator_id=SETTLED_ANNOTATOR",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "最終結果的一行",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-value >> nth=0",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-value] >> nth=0"
+        },
+        {
+          "name": "排除的那一列",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-value:has-text(\"排除於資料集\")",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-value]:has-text(\"排除於資料集\")"
+        },
+        {
+          "name": "定稿依據",
+          "prototype": "[data-testid=ws-finalized-basis]",
+          "frontend": "[data-testid=ws-finalized-basis]"
+        },
+        {
+          "name": "有例外收尾的歷程",
+          "prototype": "[data-testid=ws-finalized-trace-row] >> nth=0",
+          "frontend": "[data-testid=ws-finalized-trace-row] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "收尾定稿 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=reviewer&run_type=official_run&task_id=T010&sample_id=med-001&annotator_id=113450022&reviewer_id=reviewer_chen&sim_state=finalized_excluded",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/annotation/annotation-workspace?role=reviewer&task_id=SETTLED_TASK&run_type=official_run&sample_id=SETTLED_ITEM&annotator_id=SETTLED_ANNOTATOR",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "最終結果的一行（手機）",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-value >> nth=0",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-value] >> nth=0"
+        },
+        {
+          "name": "排除的那一列（手機）",
+          "prototype": "[data-testid=ws-finalized-result] >> .rv-finalized-summary-value:has-text(\"排除於資料集\")",
+          "frontend": "[data-testid=ws-finalized-result] >> [data-testid=ws-result-value]:has-text(\"排除於資料集\")"
+        },
+        {
+          "name": "定稿依據（手機）",
+          "prototype": "[data-testid=ws-finalized-basis]",
+          "frontend": "[data-testid=ws-finalized-basis]"
+        },
+        {
+          "name": "有例外收尾的歷程（手機）",
+          "prototype": "[data-testid=ws-finalized-trace-row] >> nth=0",
+          "frontend": "[data-testid=ws-finalized-trace-row] >> nth=0"
+        }
+      ]
+    }
+  ]
+}
