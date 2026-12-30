@@ -186,12 +186,9 @@ async function put(
   ) => {
     const answer = { ...before.data.answer, status, revision, savedAt, outputs: [...content] };
     const item = { data: { ...before.data, answer }, meta, receivedAt: performance.now() };
-    await putItem(client, scope, item, () => {
+    const isFirstSubmission = status === "submitted" && before.data.answer.status !== "submitted";
+    await showWritten(client, scope, { item, isFirstSubmission }, () => {
       answerSaved(key, sent, revision);
-      showWritten(client, scope, {
-        item,
-        isFirstSubmission: status === "submitted" && before.data.answer.status !== "submitted",
-      });
     });
   };
   try {

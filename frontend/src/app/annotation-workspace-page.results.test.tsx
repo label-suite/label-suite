@@ -744,6 +744,55 @@ describe("回應之前到別的頁籤又回來", () => {
   });
 });
 
+describe("框架較早的回應在寫入之後才到", () => {
+  const progress = () => screen.getByTestId("ws-progress-text").textContent;
+  /** Holds the next answer to a read of the frame that was asked before anything was submitted. */
+  function holdOldFrame(): () => void {
+    let isFirst = true;
+    return backend.hold(({ part }) => {
+      if (part !== "frame" || !isFirst) return false;
+      isFirst = false;
+      return true;
+    });
+  }
+
+  it("the page is still there: the progress does not go back", async () => {
+    await openChanged();
+    const releaseFrame = holdOldFrame();
+    // Coming back reads the frame again, and what was read before is drawn meanwhile.
+    await away(() => undefined);
+    await userEvent.click(submitButton());
+    await noticed("標記已送出", "success");
+    await settled();
+    expect(progress()).toBe("1 / 5 已送出");
+    act(releaseFrame);
+    await settled();
+
+    expect(progress()).toBe("1 / 5 已送出");
+  });
+
+  it("he left and came back before the answer: the same", async () => {
+    await openChanged();
+    const releaseWrite = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await waitFor(() => {
+      expect(backend.submitted.has(1)).toBe(true);
+    });
+    const releaseFrame = holdOldFrame();
+    // The frame is asked for before the write reaches the platform.
+    await away(() => backend.submitted.delete(1));
+    backend.submitted.add(1);
+    act(releaseWrite);
+    await waitFor(() => {
+      expect(progress()).toBe("1 / 5 已送出");
+    });
+    act(releaseFrame);
+    await settled();
+
+    expect(progress()).toBe("1 / 5 已送出");
+  });
+});
+
 describe("平台關掉標記員的寫入", () => {
   it.each([
     ["denied", "無法開啟標記工作區"],
