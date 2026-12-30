@@ -11,6 +11,7 @@ import {
   ENTITY,
   FREE_TEXT,
   RELATION,
+  SCORE,
 } from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
 import {
   exceptionBackend,
@@ -323,6 +324,29 @@ describe("填到一半的也留著", () => {
 
       expect(slots().join()).not.toContain("左心耳");
     });
+  });
+
+  it("a score that is still being typed when he moves with the keys counts as when he leaves the field", async () => {
+    const value = { scores: [{ dimension: "score", value: 4 }] };
+    backend.outputTypes = [SCORE];
+    backend.units = [1, 2].map((n) =>
+      exceptionUnit({
+        n,
+        answer: [reviewed(SCORE, value, { answerMark: null })],
+        disputes: [{ ...dispute(SCORE, sideWith(value), ABSENT), isWhole: true }],
+      }),
+    );
+    await openException(backend);
+    await choose("custom_answer");
+    await userEvent.type(custom().getByRole("spinbutton"), "9");
+    await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
+    await waitFor(() => {
+      expect(at()).toBe(exceptionIdOf(2));
+    });
+    await settled();
+    await go("上一項", exceptionIdOf(1));
+
+    expect(custom().getByRole("spinbutton")).toHaveValue(5);
   });
 });
 

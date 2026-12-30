@@ -143,6 +143,8 @@ function usePlace(change: ChangeExceptionStage, address: ReturnType<typeof useEx
   }
   const go = (to: string) => {
     if (to === at.current) return;
+    // A number that is still being typed counts once its field is left, and a key leaves none.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     at.current = to;
     change(() => ({ failed: null }));
     replace(to);
