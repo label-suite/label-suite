@@ -217,6 +217,7 @@ async function publish(
   findings = NOTES.priorRoundFindings,
 ): Promise<void> {
   const { currentCycleNo, currentRoundNo } = await readOverview(page, taskId);
+  iaaEnded.delete(taskId);
   await write(
     page,
     "POST",
@@ -245,8 +246,16 @@ export async function startOfficialRun(page: Page, taskId: string): Promise<void
   await publish(page, taskId, "official_run");
 }
 
+/** The tasks whose latest round has ended and whose IAA was computed. */
+const iaaEnded = new Set<string>();
+
+/** Notes that the computation of a round's IAA has ended; `endRound` waits for that. */
+export function noteIaaEnded(taskId: string): void {
+  iaaEnded.add(taskId);
+}
+
 /**
- * Stores another IAA result for the latest round, which has ended: a status no
+ * Stores another IAA result for the latest round, which `endRound` has ended: a status no
  * journey can bring about, or a number that has to be a certain one. Neither the
  * round nor the task changes. With numbers by output type key instead of a
  * status, an output type left out has no value; `"computed"` gives every one the
@@ -256,6 +265,7 @@ export function setRoundIaa(
   taskId: string,
   iaa: RoundIaa | Readonly<Record<string, number>>,
 ): void {
+  if (!iaaEnded.has(taskId)) throw new Error("its computation may still write over this result");
   const status = typeof iaa === "string" ? iaa : "computed";
   const values = typeof iaa === "string" ? [] : Object.entries(iaa);
   runHelper([

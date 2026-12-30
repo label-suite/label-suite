@@ -17,7 +17,7 @@ import { submitAnswer } from "./annotation-submission.ts";
 import { readOwnItems, readWorkspace } from "./annotation-workspace-page.ts";
 import { expect } from "./fixtures/index.ts";
 import { apiOrigin, useOrigin } from "./task-settings.ts";
-import { readOverview, teamOf } from "./trial-rounds.ts";
+import { noteIaaEnded, readOverview, teamOf } from "./trial-rounds.ts";
 
 /** An answer that says nothing about the item: 「無法判定」, or the first label where that is off. */
 function anyAnswer({
@@ -56,8 +56,10 @@ async function sessionOf(leaderPage: Page, account: TestAccount): Promise<Page> 
 
 /**
  * Ends the running round as its people do: every annotator submits what she has
- * left, the reviewer approves all of it, also what he had disputed, and the platform itself ends the round
- * with the last review; the task then waits for the IAA confirmation. Everybody
+ * left, the reviewer approves all of it, also what he had disputed, and the
+ * platform itself ends the round with the last review; the task then waits for the
+ * IAA confirmation. It returns once the computation of the IAA has ended, so that
+ * nothing writes over what `setRoundIaa` stores afterwards. Everybody
  * works through the platform with a session of his own. What an annotator had
  * submitted stays as it is.
  *
@@ -89,4 +91,5 @@ export async function endRound(leaderPage: Page, taskId: string): Promise<void> 
       return [status, rounds.at(-1)?.iaaStatus === "pending"];
     })
     .toEqual(["waiting_iaa_confirmation", false]);
+  noteIaaEnded(taskId);
 }

@@ -3,7 +3,7 @@
  * of his own (annotation-arbitration task 9.3, taken over from #1419; spec 03-03
  * §試標完成條件, §結案條件): two annotators, a reviewer who approves some and
  * corrects one, an arbiter who settles what is in dispute, and the project leader
- * who reads what became of the agreement and starts the official run. The task moves on by
+ * who reads the agreement and starts the official run. The task moves on by
  * itself; nothing here writes a state, a round or a number. Waits are web-first
  * assertions or expect.poll; there is no fixed sleep.
  */
@@ -131,18 +131,16 @@ test("從試標走到正式標記到完成: annotated, reviewed and ruled on by 
     expect(await status()).toBe("dry_run_in_progress");
   });
 
-  await test.step("the arbiter settles the last one: the round is over, and its agreement was computed", async () => {
+  await test.step("the arbiter settles the last one: the round is over, and its agreement is a real number", async () => {
     await rule(arbiter, task.id, "dry_run");
     await expect.poll(status).toBe("waiting_iaa_confirmation");
     await expect
       .poll(async () => (await readOverview(leader, task.id)).rounds[0]?.iaaStatus)
-      .not.toBe("pending");
+      .toBe("computed");
     await openDetail(leader, task.id, task.name);
     const cells = leader.getByTestId("trial-round-row").locator("td");
     await expect(cells.nth(0)).toHaveText("R1");
-    // This run computes with the stand-in, which never gives a number (spec e2e-testing
-    // 「IAA 替身」); with the real measures the same journey shows one here.
-    await expect(cells.nth(3)).toHaveText("無法計算");
+    await expect(cells.nth(3)).toHaveText(/^-?\d\.\d{2}$/);
   });
 
   await test.step("the official run: annotated, reviewed and ruled on once more", async () => {
