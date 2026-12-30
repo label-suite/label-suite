@@ -100,11 +100,16 @@ class ExceptionUnit:
         items = self.rulings.disputes.items
         return [number for number, item in enumerate(items) if item.output_type == kind]
 
-    def custom_refusal(self, run_type: RunType) -> CustomRefusal | None:
-        """Return why no answer of his own is taken now, ``None`` when one is."""
+    def custom_refusal(self, run_type: RunType, until: int | None = None) -> CustomRefusal | None:
+        """Return why no answer of his own is taken, ``None`` when one is.
+
+        Args:
+            run_type: The stage.
+            until: The confirmation after which it is looked at, from 0; ``None`` for now.
+        """
         if run_type == "dry_run":
             return "dry_run"
-        choices = self.rulings.standing().choices
+        choices = self.rulings.standing(until).choices
         left_out = any(choices[number] == "exclude" for number in self.of_opened_type())
         return "excluded" if left_out else None
 

@@ -264,6 +264,66 @@ async def test_an_entity_he_used_is_gone(
     assert [each["relation"] for each in final.payload["left_out"]] == _to(BOB)["triples"]
 
 
+@pytest.mark.parametrize("action", [A, B, OUT])
+@pytest.mark.parametrize("kind", ["dry_run", OFFICIAL])
+async def test_the_entities_he_was_given_have_changed(
+    client: httpx.AsyncClient, account_db: AsyncSession, kind: Any, action: str
+) -> None:
+    """The same scenario, whatever he does with the relation: somebody settled an entity that no
+    relation uses, so nothing would leave, but what he was given to connect is not the same. In a
+    dry run he is given no entities, because he cannot answer himself; so there it is written."""
+    where = await marked_court(client, account_db, [MARKED], kind=kind)
+    [unit] = where.floor.slots
+    review = answered(ENTITIES, {"spans": [ANN, BOB, ROME]}) | {"decision": "modify", "reason": "x"}
+    await where.jia.sent(unit, {ENTITIES: review, RELATIONS: BYPASS})
+    await leave_open(where, unit, 0, 1)
+    leader = leader_of(where.floor)
+    entities, item = await leader.ids()
+    given = (await leader.item(item))["connectableEntities"]
+    await (await another_leader(where)).resolve(entities, B)
+    before = (await kept(account_db)).written()
+
+    sent = await leader.send(item, action, revision=0)
+
+    if kind != OFFICIAL:
+        assert given is None
+        assert ok_data(sent)["pendingCount"] == 0
+        return
+    assert given == [ANN, BOB]
+    assert_status(sent, 409, MOVED)
+    assert (await kept(account_db)).written() == before
+    assert (await leader.item(item))["connectableEntities"] == [ANN, BOB, ROME]
+    await leader.resolve(item, action)
+
+
+async def test_entities_he_was_not_given_do_not_count(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Something of the relations was left out before he read it, so he could not answer himself and
+    was given no entities; one that is settled since is none of his."""
+    answer = [
+        answered(ENTITIES, {"spans": [ANN, BOB]}),
+        answered(RELATIONS, {"triples": [RELATION]}),
+    ]
+    where = await marked_court(client, account_db, [answer], kind=OFFICIAL)
+    [unit] = where.floor.slots
+    turned = RELATION | {"subject": RELATION["object"], "object": RELATION["subject"]}
+    review = {
+        ENTITIES: answered(ENTITIES, {"spans": [ANN, BOB, ROME]}),
+        RELATIONS: answered(RELATIONS, {"triples": [turned]}),
+    }
+    how = {"decision": "modify", "reason": "x"}
+    await where.jia.sent(unit, {kind: each | how for kind, each in review.items()})
+    await leave_open(where, unit, 0, 1, 2)
+    leader = leader_of(where.floor)
+    entities, one, other = await leader.ids()
+    await leader.resolve(one, OUT)
+    assert (await leader.item(other))["connectableEntities"] is None
+    await (await another_leader(where)).resolve(entities, B)
+
+    assert ok_data(await leader.send(other, A, revision=1))["pendingCount"] == 0
+
+
 async def test_a_relation_nobody_disputes_would_leave_now(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:

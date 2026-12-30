@@ -8,8 +8,9 @@ order, whether it is asked before or under the lock:
 2. the decision is not possible: no answer of his own is taken here, it does not fit, or the side he
    takes does not fit together with what was decided before,
 3. what would leave with it has changed since he read it: the relations that leave with an entity,
-   or the entities he could choose from. The platform works out both times itself, from the number
-   of the confirmation he had read, so nothing of what the browser showed has to be believed.
+   or the entities he was given to choose from, whatever he decides. The platform works out both
+   times itself, from the number of the confirmation he had read, so nothing of what the browser
+   showed has to be believed.
 
 Working it out can be slow and is not for the event loop. An error names a place and a code and
 nothing that anyone wrote.
@@ -123,11 +124,16 @@ class _Decision:
         unit, (choices, resolved) = self.unit.rulings, self.after(then)
         return ruled_answer(unit.annotator, unit.disputes, choices, unit.rules, resolved)
 
-    def consequences(self, until: int) -> tuple[object, ...]:
-        """Return what he was told would come with it after a confirmation, to compare."""
+    def consequences(self, until: int, *, with_entities: bool) -> tuple[object, ...]:
+        """Return what he was told would come with it after a confirmation, to compare.
+
+        Args:
+            until: The confirmation, from 0.
+            with_entities: Whether he was given entities to choose from, which then count whatever
+                he decides.
+        """
         final = self.final(self.unit.rulings.standing(until))
-        # Only an answer of his own is made of the entities he is given.
-        given = None if self.custom is None else self.unit.connectable(until)
+        given = self.unit.connectable(until) if with_entities else None
         return final.left_out, final.undecidable_with, given
 
 
@@ -217,10 +223,13 @@ def plan_resolution(
     if wrong:
         raise _invalid([each.code for each in wrong])
     seen = request.resolution_revision
-    if seen != rulings.revision and (
-        decision.consequences(seen) != decision.consequences(rulings.revision)
-    ):
-        raise ExceptionEntitiesChangedError
+    if seen != rulings.revision:
+        given = unit.custom_refusal(run_type, seen) is None
+        before, after = (
+            decision.consequences(each, with_entities=given) for each in (seen, rulings.revision)
+        )
+        if before != after:
+            raise ExceptionEntitiesChangedError
     final = decision.final(now)
     ids = {rulings.votes[number].id: uuid.uuid4() for number in numbers}
     return ResolutionPlan(
