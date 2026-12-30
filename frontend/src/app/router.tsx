@@ -34,7 +34,7 @@ import {
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
 import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
-import { ANNOTATION_WORKSPACE_PATH } from "@/lib/annotation-address";
+import { ANNOTATION_WORKSPACE_PATH, WORKSPACE_ROLES } from "@/lib/annotation-address";
 import {
   ANNOTATION_LIST_PATH,
   PROFILE_HREF,
@@ -212,6 +212,7 @@ function annotationWorkspaceRoute(): RouteObject {
             values: {
               annotator: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
               reviewer: { key: "workspaceTabs.chip.review", tone: "info" },
+              project_leader: { key: "workspaceTabs.chip.exceptionDisposition", tone: "neutral" },
             },
             fallback: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
           },
@@ -220,10 +221,7 @@ function annotationWorkspaceRoute(): RouteObject {
         taskIdParam: { query: "task_id" },
         iconNavKey: "annotation",
         identity: {
-          params: [
-            "task_id",
-            { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
-          ],
+          params: ["task_id", { name: "role", values: WORKSPACE_ROLES, default: "annotator" }],
         },
         reportsUnsaved: true,
       },

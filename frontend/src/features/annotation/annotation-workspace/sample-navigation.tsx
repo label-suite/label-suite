@@ -28,6 +28,13 @@ export interface SampleNavigationProps {
   progress: SampleProgress | null;
   /** The progress in other words; they have a line of their own on a phone. */
   progressText?: string;
+  /** Whether the progress has a bar; without one its words go below on a phone only when they are long. */
+  hasBar?: boolean;
+  /** What the two buttons say; 「上一筆」 and 「下一筆」 when it is left out. */
+  words?: {
+    previous: string;
+    next: string;
+  };
   /** Moves one item back or on. */
   onStep: (by: -1 | 1) => void;
   /** The guidelines are shown. */
@@ -49,6 +56,9 @@ export interface SampleNavigationProps {
  */
 const SHORT_TEXT = 13;
 
+/** The same for a phone, where the text has about 150px beside two short buttons. */
+const SHORT_TEXT_ON_PHONE = 20;
+
 function widthOf(text: string): number {
   return text.length + (text.match(/[\u2e80-\uffff]/g)?.length ?? 0);
 }
@@ -63,10 +73,12 @@ interface ProgressSummaryProps {
   long: boolean;
   /** It stands under the buttons on a phone. */
   below: boolean;
+  /** There is a bar under the words. */
+  hasBar: boolean;
 }
 
 /** The progress in words above its bar. */
-function ProgressSummary({ progress, text, long, below }: ProgressSummaryProps) {
+function ProgressSummary({ progress, text, long, below, hasBar }: ProgressSummaryProps) {
   const { t } = useTranslation("annotationWorkspace");
   return (
     <div
@@ -92,10 +104,12 @@ function ProgressSummary({ progress, text, long, below }: ProgressSummaryProps) 
           >
             {text}
           </span>
-          <Progress
-            value={progress.total === 0 ? 0 : (progress.submitted / progress.total) * 100}
-            aria-label={t("navigation.progressName")}
-          />
+          {hasBar ? (
+            <Progress
+              value={progress.total === 0 ? 0 : (progress.submitted / progress.total) * 100}
+              aria-label={t("navigation.progressName")}
+            />
+          ) : null}
         </>
       )}
     </div>
@@ -133,6 +147,8 @@ export function SampleNavigation({
   canGoOn,
   progress,
   progressText,
+  hasBar = true,
+  words,
   onStep,
   guideOpen,
   onToggleGuide,
@@ -149,7 +165,7 @@ export function SampleNavigation({
           done: countText(progress.submitted),
           total: countText(progress.total),
         }));
-  const below = progressText !== undefined;
+  const below = hasBar ? progressText !== undefined : widthOf(text) > SHORT_TEXT_ON_PHONE;
   const long = widthOf(text) > SHORT_TEXT;
 
   return (
@@ -176,9 +192,9 @@ export function SampleNavigation({
         }}
       >
         <ChevronLeft aria-hidden="true" className="size-3.25" />
-        {t("navigation.previous")}
+        {words?.previous ?? t("navigation.previous")}
       </Button>
-      <ProgressSummary progress={progress} text={text} long={long} below={below} />
+      <ProgressSummary {...{ progress, text, long, below, hasBar }} />
       <Button
         ref={nextRef}
         type="button"
@@ -195,7 +211,7 @@ export function SampleNavigation({
           onStep(1);
         }}
       >
-        {t("navigation.next")}
+        {words?.next ?? t("navigation.next")}
         <ChevronRight aria-hidden="true" className="size-3.25" />
       </Button>
       <GuideToggle open={guideOpen} onToggle={onToggleGuide} />

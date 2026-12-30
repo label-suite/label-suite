@@ -8,6 +8,8 @@ import type { PartFailed } from "./workspace-model";
 
 /** Props of {@link ListColumn}. */
 export interface ListColumnProps {
+  /** What the column is called; 「標記清單」 when it is left out. */
+  title?: string;
   /** Whether the rows are there, or why not. */
   queue: { kind: "loading" } | PartFailed | { kind: "rows" };
   /** How many there are, in words; null while it is not known. */
@@ -21,11 +23,12 @@ export interface ListColumnProps {
 }
 
 /**
- * The frame of the left column, 「標記清單」 (annotation-workspace-open ui-design
+ * The frame of the left column (annotation-workspace-open ui-design
  * §左欄; annotation-review-unit ui-design §左欄): its title, the count, and the
  * rows or why there are none. What a row is, is its caller's.
  */
-export function ListColumn({ queue, count, skeleton, children, className }: ListColumnProps) {
+export function ListColumn(props: ListColumnProps) {
+  const { queue, count, skeleton, children, className } = props;
   const { t } = useTranslation("annotationWorkspace");
   const title = useId();
 
@@ -47,7 +50,7 @@ export function ListColumn({ queue, count, skeleton, children, className }: List
           data-testid="ws-sample-title"
           className="text-(length:--text-label) font-bold tracking-wide text-muted-foreground uppercase"
         >
-          {t("samples.title")}
+          {props.title ?? t("samples.title")}
         </h2>
         {count === null ? null : (
           <span

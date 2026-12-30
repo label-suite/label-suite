@@ -20,30 +20,35 @@ export interface RulingReasonProps {
   readOnly?: boolean;
   /** The id of what says who will read it. */
   audienceId?: string;
+  /** What is asked for; 「裁定理由（選填）」 when it is left out. */
+  label?: string;
+  /** Names the field for the tests and the comparison with the prototype. */
+  testId?: string;
 }
 
 /**
- * 「裁定理由（選填）」. At the limit nothing more goes in, and that is said, as for
+ * The reason of a ruling, or of what a project leader decides. At the limit nothing more goes in, and that is said, as for
  * the reason of a review.
  */
 export function RulingReason(props: RulingReasonProps) {
   const { nameId, value, onChange, readOnly, audienceId } = props;
   const { t } = useTranslation("common");
+  const { label = t("ruling.reason"), testId = "ws-arbitration-reason" } = props;
   const id = useId();
   const limited = useLimitedText(value, onChange, RULING_REASON_MAX_LENGTH);
   const isFull = textLength(value) >= RULING_REASON_MAX_LENGTH;
   return (
     <div className="mb-(--space-sm) flex min-w-0 flex-col gap-(--space-xs)">
       <span id={id} className="sr-only">
-        {t("ruling.reason")}
+        {label}
       </span>
       <Textarea
         rows={2}
-        data-testid="ws-arbitration-reason"
+        data-testid={testId}
         className="min-h-0"
         aria-labelledby={`${nameId} ${id}`}
         aria-describedby={audienceId}
-        placeholder={t("ruling.reason")}
+        placeholder={label}
         readOnly={readOnly}
         value={limited.shown}
         {...limited.handlers}

@@ -1259,7 +1259,11 @@ describe("createAppRouter in a production build", () => {
       identity: {
         params: [
           "task_id",
-          { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
+          {
+            name: "role",
+            values: ["annotator", "reviewer", "project_leader"],
+            default: "annotator",
+          },
         ],
       },
       reportsUnsaved: true,

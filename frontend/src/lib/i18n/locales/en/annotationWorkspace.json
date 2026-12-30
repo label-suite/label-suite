@@ -353,5 +353,66 @@
       "reviewChanged": "The reviewer has just changed this review, so your ruling was not submitted. Reload and read it before you decide.",
       "ruled": "This unit has been ruled on. Items awaiting the project leader: {{n}}."
     }
+  },
+  "exception": {
+    "documentName": "Exception Disposition",
+    "previous": "Previous exception",
+    "next": "Next exception",
+    "place": "Exception item {{sample}} · {{annotator}}",
+    "progress": "{{n}} exceptions awaiting disposition",
+    "progressOne": "{{n}} exception awaiting disposition",
+    "list": {
+      "title": "Final exception pool",
+      "count": "{{n}} items",
+      "countOne": "{{n}} item",
+      "group": "{{n}} exceptions",
+      "groupOne": "{{n}} exception",
+      "groupName": "Sample {{sample}}, {{count}}",
+      "row": "Annotator {{annotator}}, {{output}}, {{status}}",
+      "rowItem": "Annotator {{annotator}}, {{output}}, {{item}}, {{status}}",
+      "blocked": "{{name}}, {{reason}}",
+      "waiting": "Awaiting disposition"
+    },
+    "ownFirst": "Submit your own annotation before handling this item",
+    "title": "Exception pool disposition",
+    "note": "Dispute items arbitration marked neither side adoptable, decided one at a time by a project leader.",
+    "left": "{{n}} exceptions left in this review unit, including this one.",
+    "people": "Annotator: {{annotator}} · Reviewer: {{reviewer}}",
+    "ruler": "Arbiter: {{arbiter}} · Rejected because: {{reason}}",
+    "action": {
+      "annotator": "Adopt annotator answer",
+      "reviewer": "Adopt reviewer answer",
+      "custom": "Custom answer",
+      "exclude": "Exclude from dataset"
+    },
+    "reason": "Reason for this disposition (optional)",
+    "unchosen": "No final disposition selected yet",
+    "chosen": "Selected: {{action}}",
+    "chosenValue": "Selected: {{action}} · Final value: ",
+    "none": "(none)",
+    "allLeave": "The final answer for {{relation}} will be empty.",
+    "custom": {
+      "replaces": "This answer replaces the whole {{output}} answer.",
+      "replacesOthers": "This answer replaces the whole {{output}} answer and also settles {{n}} other items of this review unit: ",
+      "replacesOther": "This answer replaces the whole {{output}} answer and also settles {{n}} other item of this review unit: ",
+      "settled": "{{n}} items already settled will also be replaced: ",
+      "settledOne": "{{n}} item already settled will also be replaced: ",
+      "refused": "An item of this {{output}} answer is already excluded from the dataset, so a custom answer cannot replace the whole answer.",
+      "noEntities": "There are no settled entities to connect yet. Handle the {{entity}} items first, or tick “Unable to determine (Bypass)”.",
+      "leaves": "left out because an entity it uses is not in the final answer"
+    },
+    "confirm": "Confirm disposition",
+    "reload": "Reload",
+    "changed": "Something changed. Reload before you confirm.",
+    "notice": {
+      "done": "Disposition recorded",
+      "changed": "Something in this review unit changed after you opened it, so nothing was saved. Reload and decide again.",
+      "entitiesChanged": "The entities used here changed after you opened this, so nothing was saved. The list is up to date now; check it and confirm again.",
+      "handled": "This exception was already handled. Here is another one.",
+      "empty": "Final exception pool is empty"
+    },
+    "unsaved": {
+      "description": "Exceptions with unsaved changes: {{n}} ({{list}}). These changes will be lost if you close this tab."
+    }
   }
 }

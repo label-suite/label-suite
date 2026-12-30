@@ -15,6 +15,12 @@
  *   platform and never guessed: what a reviewer marked before he could not
  *   decide is not to be seen here.
  * - When the entities are 「無法判定」 the relations are, too.
+ * - What a project leader makes of an item nobody took a side of is two more
+ *   choices (final-exceptions E2): an item that is left out is on neither side,
+ *   and an answer he wrote takes the place of the whole output type. A relation
+ *   he wrote uses an entity with both ends, by its place or, of an entity
+ *   without one, by its words. An output type that was left out as a whole has
+ *   no answer and follows nothing.
  *
  * Only shapes and settings are looked at, never an output type's name (Hard
  * Rule 5).
@@ -29,6 +35,9 @@ import {
 
 /** Whose side of an item is taken; neither leaves it to the project leader. */
 export type RulingChoice = "annotator" | "reviewer" | "neither";
+
+/** The same, or what else a project leader makes of an item. */
+export type ItemChoice = RulingChoice | "custom" | "exclude";
 
 /** Which ends of one relation use an entity of the answer it is from. */
 export interface RelationUse {
@@ -121,14 +130,19 @@ interface Taken extends AnsweredOutput {
   isOpen: boolean;
   /** The whole output type is open. */
   isUnknown: boolean;
+  /** The project leader wrote it. */
+  isCustom?: boolean;
+  /** It was left out as a whole. */
+  isLeftOut?: boolean;
 }
 
 /** An item with its number and what was chosen. */
 interface Chosen {
   number: number;
   item: DisputedItem;
-  /** The side that was taken; null while the item is open. */
+  /** The side that was taken; null while the item is open, and of one that was left out. */
   side: DisputeSide | null;
+  isExcluded: boolean;
 }
 
 const NO_ENDS: RelationUse["ends"] = [];
@@ -142,8 +156,12 @@ function valueWith(like: AnswerValue, entries: readonly unknown[]): AnswerValue 
   return { [shape]: [...entries] } as unknown as AnswerValue;
 }
 
-function wholeOf(submitted: AnsweredOutput, { number, side }: Chosen): Taken {
+function wholeOf(submitted: AnsweredOutput, { number, side, isExcluded }: Chosen): Taken {
   const nothing = { ...submitted, held: [], open: [] };
+  if (isExcluded) {
+    const none = { value: null, bypassed: false, isOpen: false, isUnknown: false };
+    return { ...nothing, ...none, isLeftOut: true };
+  }
   if (side === null) return { ...nothing, isOpen: true, isUnknown: true };
   const ends = endsOf(side.relationUses);
   const held = [...entriesOf(side.value).values()].map((entry, index) => ({
@@ -156,12 +174,33 @@ function wholeOf(submitted: AnsweredOutput, { number, side }: Chosen): Taken {
   return { ...nothing, value: side.value, bypassed, held, isOpen: false, isUnknown: false };
 }
 
+/** What the project leader wrote; nobody disputes any of it. */
+function customOf(written: AnsweredOutput): Taken {
+  const held = [...entriesOf(written.value).values()].map((entry) => ({
+    ...{ entry, ends: NO_ENDS, item: null, isOpen: false },
+  }));
+  return { ...written, held, open: [], isOpen: false, isUnknown: false, isCustom: true };
+}
+
 /** The one entry a side has, under its key; null when it has none. */
 function entryOf(side: DisputeSide, number: number, isOpen: boolean): [string, Held] | null {
   const [found] = entriesOf(side.value);
   if (found === undefined) return null;
   const ends = endsOf(side.relationUses).get(0) ?? NO_ENDS;
   return [found[0], { entry: found[1], ends, item: number, isOpen }];
+}
+
+/** The value those entries make; null when it has to have one and there is none. */
+function valueOf(submitted: AnswerValue | null, chosen: readonly Chosen[], held: readonly Held[]) {
+  const like =
+    submitted ?? chosen.find(({ item }) => item.reviewer.value)?.item.reviewer.value ?? null;
+  if (chosen.length === 0 || like === null) return submitted;
+  // Scores are at least one: without any dimension left there is no answer.
+  if ("scores" in like && held.length === 0) return null;
+  return valueWith(
+    like,
+    held.map(({ entry }) => entry),
+  );
 }
 
 function entriesTaken(
@@ -177,29 +216,22 @@ function entriesTaken(
     ]),
   );
   const open: unknown[] = [];
-  for (const { number, item, side } of chosen) {
-    const isOpen = side === null;
+  let hasOpen = false;
+  for (const { number, item, side, isExcluded } of chosen) {
+    const isOpen = side === null && !isExcluded;
     const annotators = entryOf(item.annotator, number, isOpen);
     const reviewers = entryOf(item.reviewer, number, isOpen);
+    const both = [annotators, reviewers].filter((each) => each !== null);
     // Until somebody decides the answer is what it was.
-    const taken = side === item.reviewer ? reviewers : annotators;
+    const taken = isExcluded ? null : side === item.reviewer ? reviewers : annotators;
     if (taken !== null) left.set(...taken);
-    else if (reviewers !== null) left.delete(reviewers[0]);
-    else if (annotators !== null) left.delete(annotators[0]);
-    if (isOpen) open.push(...[annotators, reviewers].flatMap((each) => each?.[1].entry ?? []));
+    else for (const [key] of both) left.delete(key);
+    if (isOpen) open.push(...both.map(([, { entry }]) => entry));
+    hasOpen ||= isOpen;
   }
   const held = [...left.values()];
-  const like =
-    submitted.value ?? chosen.find(({ item }) => item.reviewer.value)?.item.reviewer.value;
-  const value =
-    chosen.length === 0 || like == null
-      ? submitted.value
-      : valueWith(
-          like,
-          held.map(({ entry }) => entry),
-        );
-  const isOpen = chosen.some(({ side }) => side === null);
-  return { ...submitted, value, held, open, isOpen, isUnknown: false };
+  const value = valueOf(submitted.value, chosen, held);
+  return { ...submitted, value, held, open, isOpen: hasOpen, isUnknown: false };
 }
 
 /** The items of an output type that share characters with another range. */
@@ -242,6 +274,50 @@ function misfitsOf({ value, held, isUnknown }: Taken, rules: RuledOutputType): M
 const positionsOf = (marks: readonly unknown[]) =>
   marks.flatMap((mark) => positionKey(mark as AnswerMark) ?? []);
 
+/** Tells which entities an end of a relation connects to. */
+export interface Connector {
+  /** The types of those entities, null for one without a type; none when it connects to nothing. */
+  typesOf: (end: AnswerMark) => ReadonlySet<string | null>;
+}
+
+const wordsKey = (text: string, utterance?: number) => JSON.stringify([text, utterance ?? null]);
+
+/**
+ * Some entities, for the relations of a whole answer. An end connects to one
+ * that has its place; one without a place is known by its words, and by its turn
+ * when it names one (`Connectable` in the platform's `custom_answer.py`).
+ */
+export function connector(entities: readonly AnswerMark[]): Connector {
+  const known = new Map<string, Set<string | null>>();
+  for (const each of entities) {
+    const key = positionKey(each) ?? wordsKey(each.text, each.utterance);
+    known.set(key, (known.get(key) ?? new Set()).add(each.label ?? null));
+  }
+  return {
+    typesOf: (end) => {
+      const at = [positionKey(end), wordsKey(end.text), wordsKey(end.text, end.utterance)];
+      return new Set(at.flatMap((key) => (key === null ? [] : [...(known.get(key) ?? [])])));
+    },
+  };
+}
+
+/** Says of a relation whether an entity it uses is not there any more. */
+function goneFrom(entities: Taken, isCustom: boolean): (held: Held) => boolean {
+  const marks = [...entities.held.map(({ entry }) => entry), ...entities.open];
+  if (isCustom) {
+    const { typesOf } = connector(marks as AnswerMark[]);
+    return ({ entry }) => {
+      const { subject, object } = entry as AnswerRelation;
+      return [subject, object].some((end) => typesOf(end).size === 0);
+    };
+  }
+  const there = new Set(positionsOf(marks));
+  return ({ entry, ends, isOpen }) => {
+    const relation = entry as AnswerRelation;
+    return !isOpen && positionsOf(ends.map((end) => relation[end])).some((at) => !there.has(at));
+  };
+}
+
 /** An output type after it followed the one its entities come from. */
 interface Followed {
   output: AnsweredOutput;
@@ -253,20 +329,13 @@ interface Followed {
 function follow(own: Taken, entities: Taken | undefined): Followed {
   const { outputType, value, bypassed } = own;
   const asItIs = { output: { outputType, value, bypassed }, left: [], isBypassed: false };
-  if (entities === undefined || entities.isUnknown) return asItIs;
+  if (entities === undefined || entities.isUnknown || own.isLeftOut === true) return asItIs;
   if (entities.bypassed) {
     const output = { outputType, value: null, bypassed: true };
     return { output, left: [], isBypassed: own.isUnknown || !bypassed };
   }
   if (own.isUnknown || value === null) return asItIs;
-  const there = new Set(
-    positionsOf([...entities.held.map(({ entry }) => entry), ...entities.open]),
-  );
-  const isGone = ({ entry, ends, isOpen }: Held) => {
-    const relation = entry as AnswerRelation;
-    return !isOpen && positionsOf(ends.map((end) => relation[end])).some((at) => !there.has(at));
-  };
-  const gone = new Set(own.held.filter(isGone));
+  const gone = new Set(own.held.filter(goneFrom(entities, own.isCustom === true)));
   if (gone.size === 0) return asItIs;
   const kept = own.held.filter((held) => !gone.has(held)).map(({ entry }) => entry);
   return {
@@ -284,16 +353,20 @@ function follow(own: Taken, entities: Taken | undefined): Followed {
  * @param disputes What is in dispute.
  * @param choices What was chosen for each item, in their order; null while nothing is.
  * @param outputTypes What the settings ask, in the task's order.
+ * @param custom The answers a project leader wrote; every item of such an output
+ *   type has the choice `custom`.
  */
 export function finalAnswer(
   answer: readonly AnsweredOutput[],
   disputes: Disputes,
-  choices: readonly (RulingChoice | null)[],
+  choices: readonly (ItemChoice | null)[],
   outputTypes: readonly RuledOutputType[],
+  custom: readonly AnsweredOutput[] = [],
 ): FinalAnswer {
   const chosen = disputes.items.map((item, number): Chosen => {
     const choice = choices[number] ?? "neither";
-    return { number, item, side: choice === "neither" ? null : item[choice] };
+    const side = choice === "annotator" || choice === "reviewer" ? item[choice] : null;
+    return { number, item, side, isExcluded: choice === "exclude" };
   });
   const taken = new Map<string, Taken>();
   for (const { key } of outputTypes) {
@@ -301,6 +374,11 @@ export function finalAnswer(
     if (found === undefined) continue;
     const { value, bypassed } = found;
     const submitted = { outputType: key, value, bypassed };
+    const written = custom.find(({ outputType }) => outputType === key);
+    if (written !== undefined) {
+      taken.set(key, customOf(written));
+      continue;
+    }
     const own = chosen.filter(({ item }) => item.outputType === key);
     const agreed = disputes.agreedRelations.find(({ outputType }) => outputType === key);
     const whole = own.find(({ item }) => item.isWhole);
