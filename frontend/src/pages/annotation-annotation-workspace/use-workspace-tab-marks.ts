@@ -11,7 +11,11 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
-import type { AnnotationWorkspaceModel, ReviewWorkspaceModel } from "@/features/annotation";
+import type {
+  AnnotationWorkspaceModel,
+  ExceptionWorkspaceModel,
+  ReviewWorkspaceModel,
+} from "@/features/annotation";
 import {
   consumeFresh,
   getWorkspaceTabsSnapshot,
@@ -23,12 +27,16 @@ import {
 import { listHrefFromWorkspace, listHrefWithNotice } from "@/lib/annotation-address";
 import { ANNOTATION_LIST_PATH } from "@/lib/route-paths";
 
+/** What a role's hook decided, as far as the tab goes by it. */
+type Marked = Pick<
+  AnnotationWorkspaceModel | ReviewWorkspaceModel | ExceptionWorkspaceModel,
+  "screen"
+> & { task: unknown };
+
 /** The task's list; it says why a reviewer has nothing to do here. */
-function listOf(
-  screen: ReviewWorkspaceModel["screen"] | { kind: string },
-  search: URLSearchParams,
-) {
-  const notice = "notice" in screen ? screen.notice : null;
+function listOf(screen: Marked["screen"], search: URLSearchParams) {
+  // A project leader has no list, and what he is told is a notice of the page.
+  const notice = "notice" in screen && typeof screen.notice === "string" ? screen.notice : null;
   return notice === null ? listHrefFromWorkspace(search) : listHrefWithNotice(search, notice);
 }
 
@@ -37,19 +45,18 @@ function listOf(
  * a blocked screen, and the end of "freshly opened".
  *
  * @param model What the workspace's hook decided.
+ * @param backTo Where a role without a list goes back to: only then, and never because the task
+ *   cannot be seen.
  * @returns Whether the page is about to go to the list.
  */
-export function useWorkspaceTabMarks({
-  task,
-  screen,
-}: Pick<AnnotationWorkspaceModel | ReviewWorkspaceModel, "task" | "screen">): boolean {
+export function useWorkspaceTabMarks({ task, screen }: Marked, backTo?: string): boolean {
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const fresh = useActiveTabFresh();
   const { kind } = screen;
-  const leaving = kind === "leave" || (kind === "notFound" && fresh);
+  const leaving = kind === "leave" || (kind === "notFound" && fresh && backTo === undefined);
   // Without a task the list itself says that none was chosen; its entry mark would list tasks instead.
-  const listHref = task === null ? ANNOTATION_LIST_PATH : listOf(screen, search);
+  const listHref = backTo ?? (task === null ? ANNOTATION_LIST_PATH : listOf(screen, search));
 
   useEffect(() => {
     if (!leaving) return;

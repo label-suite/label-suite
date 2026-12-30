@@ -368,9 +368,6 @@
       "group": "{{n}} 項例外",
       "groupOne": "{{n}} 項例外",
       "groupName": "樣本 {{sample}}，{{count}}",
-      "row": "標記員 {{annotator}}，{{output}}，{{status}}",
-      "rowItem": "標記員 {{annotator}}，{{output}}，{{item}}，{{status}}",
-      "blocked": "{{name}}，{{reason}}",
       "waiting": "待處置"
     },
     "ownFirst": "先送出自己的標記，才能處置這一筆",
@@ -413,6 +410,7 @@
     },
     "unsaved": {
       "description": "還沒存下來的有 {{n}} 項例外：{{list}}。關閉後這些內容就沒了。"
-    }
+    },
+    "heading": "例外處置：{{task}}，{{place}}"
   }
 }

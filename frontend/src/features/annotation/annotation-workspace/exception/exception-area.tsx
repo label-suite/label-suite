@@ -1,0 +1,74 @@
+import { CircleAlert } from "lucide-react";
+import type { RefObject } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
+
+import type { OutputType } from "../answering/answer-blocks";
+import { QuestionCard } from "../question-card";
+import { QuestionSkeleton } from "../question-skeleton";
+import { WorkspaceLoadError } from "../workspace-load-error";
+import { ExceptionCard } from "./exception-card";
+import type { ExceptionState } from "./exception-model";
+import { useException } from "./use-exception";
+
+const CARD = "min-w-0 p-(--space-lg)";
+
+/** Props of {@link ExceptionArea}. */
+export interface ExceptionAreaProps {
+  /** The exception, or why it is not there. */
+  exception: ExceptionState;
+  /** The task's output types with their names in the language of now, in order. */
+  outputTypes: readonly OutputType[];
+  /** The names of a pair's texts; empty when the item is not a pair. */
+  itemNames: readonly string[];
+  /** The item's name, for the page that places the focus. */
+  titleRef: RefObject<HTMLHeadingElement | null>;
+}
+
+/** The question above and the one card of the exception below. */
+function OpenedException(props: ExceptionAreaProps & { exceptionKey: string }) {
+  const { exceptionKey: key, outputTypes, itemNames, titleRef } = props;
+  const exception = useException(key);
+  if (exception === null) return null;
+  return (
+    <>
+      <QuestionCard fields={exception.content.item} itemNames={itemNames} />
+      <ExceptionCard {...{ exception, outputTypes, titleRef }} />
+    </>
+  );
+}
+
+/** The exception in the middle column, or why it is not there. */
+export function ExceptionArea(props: ExceptionAreaProps) {
+  const { exception } = props;
+  const { t } = useTranslation("annotationWorkspace");
+  switch (exception.kind) {
+    case "loading":
+      return (
+        <Card aria-hidden="true" className={CARD}>
+          <QuestionSkeleton />
+        </Card>
+      );
+    case "failed":
+      return (
+        <Card className={CARD}>
+          <WorkspaceLoadError
+            title={t("question.loadError")}
+            onRetry={exception.retry}
+            retrying={exception.retrying}
+          />
+        </Card>
+      );
+    case "incomplete":
+      return (
+        <Alert variant="error" data-testid="ws-task-incomplete">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>{t("question.incomplete")}</AlertDescription>
+        </Alert>
+      );
+    case "ready":
+      return <OpenedException {...props} exceptionKey={exception.key} />;
+  }
+}

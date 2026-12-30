@@ -368,9 +368,6 @@
       "group": "{{n}} exceptions",
       "groupOne": "{{n}} exception",
       "groupName": "Sample {{sample}}, {{count}}",
-      "row": "Annotator {{annotator}}, {{output}}, {{status}}",
-      "rowItem": "Annotator {{annotator}}, {{output}}, {{item}}, {{status}}",
-      "blocked": "{{name}}, {{reason}}",
       "waiting": "Awaiting disposition"
     },
     "ownFirst": "Submit your own annotation before handling this item",
@@ -413,6 +410,7 @@
     },
     "unsaved": {
       "description": "Exceptions with unsaved changes: {{n}} ({{list}}). These changes will be lost if you close this tab."
-    }
+    },
+    "heading": "Exception disposition: {{task}}, {{place}}"
   }
 }
