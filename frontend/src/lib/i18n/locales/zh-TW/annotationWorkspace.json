@@ -312,7 +312,8 @@
       "final": "最終結果：",
       "conflicts": "衝突歷程：",
       "basis": "定稿依據：",
-      "basisSeparator": "；"
+      "basisSeparator": "；",
+      "oneExcluded": "{{name}}的一項：排除於資料集"
     },
     "chain": {
       "annotator": "標記 A",
@@ -386,7 +387,6 @@
     "unchosen": "尚未選擇最終處置",
     "chosen": "已選擇：{{action}}",
     "chosenValue": "已選擇：{{action}}，定稿值：",
-    "none": "（無）",
     "allLeave": "{{relation}}的最終答案會是空的。",
     "custom": {
       "replaces": "這個答案會取代「{{output}}」的整份答案。",

@@ -267,6 +267,62 @@ describe("定案值怎麼寫", () => {
   });
 });
 
+describe("收尾一部分之後少一項", () => {
+  const own = settled(ENTITY, { outcome: "custom", by: "exception_pool" });
+
+  it("one that was settled says so, and only the others still wait", () => {
+    show("ruled", {
+      ruling: {
+        pendingCount: 1,
+        items: [
+          settled(ENTITY, {
+            item: { spans: [entity("心房")] },
+            ...{ outcome: "annotator", by: "exception_pool" },
+            value: sideWith({ spans: [entity("心房")] }),
+          }),
+          settled(ENTITY, { item: { spans: [entity("左心耳")] }, outcome: "pending" }),
+        ],
+      },
+    });
+    const card = screen.getByTestId("ws-arbitration-card");
+
+    expect(within(card).getAllByTestId("ws-arbitration-finalized")).toHaveLength(1);
+    expect(within(card).getAllByTestId("ws-arbitration-awaiting")).toHaveLength(1);
+    expect(rowsIn(card)[0]).toMatch(/（例外池採用標記員答案）$/);
+  });
+
+  it.each([
+    ["zh-TW", "自訂答案", "（例外池採用自訂答案）", "載入失敗"],
+    ["en", "Custom answer", " (Exception pool adopted a custom answer)", "Couldn't load"],
+  ] as const)(
+    "an answer of his own is written once, and the other items say that it was one (%s)",
+    async (language, words, basis, failed) => {
+      await changeInterfaceLanguage(language);
+      show("ruled", {
+        ruling: {
+          pendingCount: 1,
+          items: [
+            {
+              ...own,
+              item: { spans: [entity("心房")] },
+              value: sideWith({ spans: [entity("淤滯"), entity("左心耳")] }),
+            },
+            // The platform gives the whole answer with the first item alone.
+            { ...own, item: { spans: [entity("左心耳")] } },
+            settled(SINGLE, { isWhole: true, outcome: "pending" }),
+          ],
+        },
+      });
+      const [first, second] = rowsIn(screen.getByTestId("ws-arbitration-card"));
+
+      expect(first).toContain("淤滯");
+      expect(first?.endsWith(basis)).toBe(true);
+      expect(second?.endsWith(`${words}${basis}`)).toBe(true);
+      expect(document.body).not.toHaveTextContent(failed);
+    },
+  );
+});
+
 describe("while it is open", () => {
   it("ruled on by somebody else, the focus goes to the title of what stands", () => {
     show("arbitration", {

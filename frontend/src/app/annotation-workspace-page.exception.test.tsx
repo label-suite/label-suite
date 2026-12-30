@@ -528,6 +528,68 @@ describe("讀不到", () => {
   });
 });
 
+describe("別人同時在處置", () => {
+  it("the column and the count differ: both are read again, and then say the same", async () => {
+    server.use(...backend.handlers);
+    let isFirst = true;
+    // Between the frame and the column another window settles one.
+    const release = backend.hold(({ part }) => part === "queue" && isFirst);
+    openAt(exceptionUrl());
+    await screen.findByTestId("ws-exception-pool-item-name");
+    backend.resolveElsewhere(2, 1, { action: "exclude" });
+    isFirst = false;
+    release();
+    await act(() => changeInterfaceLanguage("en"));
+    await waitFor(() => {
+      expect(screen.getByTestId("ws-progress-text")).toHaveTextContent(
+        "2 exceptions awaiting disposition",
+      );
+    });
+
+    await waitFor(() => {
+      expect(rows()).toHaveLength(2);
+    });
+  });
+
+  it("an item that is refused and still the first: it cannot be read, and 「重試」 asks again", async () => {
+    backend.trouble.set(FIRST, "EXCEPTION_ALREADY_RESOLVED");
+    server.use(...backend.handlers);
+    openAt(exceptionUrl());
+    const middle = await screen.findByTestId("ws-content-scroll");
+    const retry = await within(middle).findByRole("button", { name: "重試" });
+    expect(at()).toBe(FIRST);
+    backend.trouble.clear();
+    await userEvent.click(retry);
+
+    expect(await screen.findByTestId("ws-exception-pool-item-name")).toBeVisible();
+  });
+
+  it("the frame cannot be read after an item was refused: he can ask again", async () => {
+    await openException(backend);
+    backend.trouble.set(SECOND, "EXCEPTION_ALREADY_RESOLVED");
+    backend.trouble.set("frame", "broken");
+    await press("下一項");
+    const middle = screen.getByTestId("ws-content-scroll");
+
+    expect(await within(middle).findByRole("button", { name: "重試" })).toBeVisible();
+    expect(at()).toBe(SECOND);
+  });
+
+  it("the other stage of the task is another list", async () => {
+    await openException(backend);
+    await act(() => currentRouter().navigate(exceptionUrl(null, "dry_run")));
+    await waitFor(() => {
+      expect(crumbs()[1]).toHaveTextContent("試標");
+    });
+    await settled();
+
+    expect(backend.asked.some(({ url }) => url.includes("exception-items?runType=dry_run"))).toBe(
+      true,
+    );
+    expect(at()).toBe(FIRST);
+  });
+});
+
 describe("右欄", () => {
   const GROUPS = [
     { group: "annotator" as const, name: "a.md" },

@@ -312,7 +312,8 @@
       "final": "Final result:",
       "conflicts": "Conflict history:",
       "basis": "Finalization basis:",
-      "basisSeparator": "; "
+      "basisSeparator": "; ",
+      "oneExcluded": "One item of {{name}}: excluded from the dataset"
     },
     "chain": {
       "annotator": "Annotated A",
@@ -386,7 +387,6 @@
     "unchosen": "No final disposition selected yet",
     "chosen": "Selected: {{action}}",
     "chosenValue": "Selected: {{action}} · Final value: ",
-    "none": "(none)",
     "allLeave": "The final answer for {{relation}} will be empty.",
     "custom": {
       "replaces": "This answer replaces the whole {{output}} answer.",

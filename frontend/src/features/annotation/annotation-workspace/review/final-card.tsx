@@ -34,6 +34,34 @@ function filled(result: ReviewFinalResultData): ReviewFinalResultData {
   return isFilled ? result : { ...result, value: null };
 }
 
+/**
+ * What was left out of the dataset for good. Without an item it is the whole
+ * output type when that has no answer at all; else it is one of several, which
+ * whoever had no part in the unit is not told (Q17). An output type that became
+ * 「無法判定」 with its entities has no value either, but says so.
+ */
+function LeftOut({
+  output,
+  item,
+  entry,
+  result: { value, bypassed },
+}: Pick<PartProps, "item"> & {
+  output: OutputType;
+  entry: ReviewFinalResultData["excluded"][number];
+  result: ReviewFinalResultData;
+}) {
+  const { t } = useTranslation(["annotationWorkspace", "common"]);
+  if (entry === null && (value !== null || bypassed))
+    return t("review.result.oneExcluded", { name: output.name });
+  return (
+    <>
+      <ItemName {...{ output, item, entry }} />
+      {t("ruling.colon", { ns: "common" })}
+      {t("ruling.excluded", { ns: "common" })}
+    </>
+  );
+}
+
 /** 「最終結果」: every output type under its name, and what was left out of the dataset for good. */
 function FinalResults({
   outputTypes,
@@ -61,9 +89,7 @@ function FinalResults({
             )}
             {answer.excluded.map((entry, index) => (
               <div key={index} data-testid="ws-result-value" className="min-w-0">
-                <ItemName {...{ output, item, entry }} />
-                {t("ruling.colon", { ns: "common" })}
-                {t("ruling.excluded", { ns: "common" })}
+                <LeftOut {...{ output, item, entry }} result={found} />
               </div>
             ))}
           </Fragment>

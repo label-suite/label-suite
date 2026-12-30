@@ -357,7 +357,9 @@ describe.each(LANGUAGES)("另一個視窗先收尾時整批不寫入 (%s)", (lan
     expect(screen.getByRole("group", { name: itemName().textContent })).toHaveAccessibleDescription(
       words.overlap,
     );
-    expect(action("adopt_annotator")).toHaveFocus();
+    await waitFor(() => {
+      expect(action("adopt_annotator")).toHaveFocus();
+    });
     expect(backend.sent()).toEqual([]);
     await choose("exclude_from_dataset");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -377,7 +379,9 @@ describe("自訂答案不合法", () => {
     expect(backend.sent()).toEqual([]);
     expect(notices()).not.toBe("");
     expect(custom().querySelector("[data-fault]")).not.toBeNull();
-    expect(custom().contains(document.activeElement)).toBe(true);
+    await waitFor(() => {
+      expect(custom().contains(document.activeElement)).toBe(true);
+    });
     mark("心房");
     await userEvent.click(within(custom()).getByRole("button", { name: /^ORG/ }));
     expect(custom().querySelector("[data-fault]")).toBeNull();
