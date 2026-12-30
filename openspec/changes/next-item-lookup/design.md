@@ -42,7 +42,7 @@ sd §重新統計、Q4。寫在遷移裡，每一個部署都一樣，不必記�
 
 ### D5 前端疑點以測試為準
 
-先寫會失敗的測試。紅了才改，做法照審核員那一側已修的 `review-cache.ts` 的 `showReviewed`（先取消正在讀的，再改數字）與 `send-review.ts`；一次就綠，就把測試留下、寫明沒有重現、不改程式。不為了讓它紅而造出產品裡不會有的順序。
+先寫會失敗的測試。紅了才改，數字的那一個照審核員那一側的 `review-cache.ts` 的 `showReviewed`（先取消正在讀的，再改數字）；離開又回來的那一個照例外處置已修的做法（`exception/use-exception-submit.ts`，main 的 `a2a9d8a5a`）：結果交給**現在顯示這個任務的那一頁**，不是按下去的那一頁。按下去的那一頁拆掉之後，它的 `page()`、`isHere()` 與 `close()` 都只認得舊的那一次，再問一次也沒有用；一次就綠，就把測試留下、寫明沒有重現、不改程式。不為了讓它紅而造出產品裡不會有的順序。
 
 ## 共用層
 
@@ -50,16 +50,16 @@ sd §重新統計、Q4。寫在遷移裡，每一個部署都一樣，不必記�
 
 ## 和其他單的重疊
 
-| 單                                                                   | 重疊的地方                                                                                                                    | 怎麼對齊                                                                                          |
-| :------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| **#1259 負責人裁定**（先合併；依 `openspec/changes/leader-rulings`） | 遷移：它替裁定的票加一欄，本單接在它的 revision 後面                                                                          | 1.1 記下當時唯一的 head                                                                           |
-|                                                                      | `slot_counts`：負責人的裁定經 `ClosingActionRunner` 判斷回合完成，會用到改寫後的那一句。它不改 `run_progress.py`              | 它的 `IT/test_leader_ruling_round_end.py`、`test_leader_ruling_volume.py` 在 2.2 一起跑，斷言不改 |
-|                                                                      | `IT/test_run_progress_volume.py`、`BT/support/volume_cases.py`、`scripts/measure-annotation-reads.mjs`、`table_statistics.py` | 各加各的案例；本單在它的版本上改                                                                  |
-|                                                                      | `backend-modules.mdx`、`data-table-dictionary.mdx`、`CHANGELOG.md`                                                            | 不同的節；決策紀錄照日期                                                                          |
-|                                                                      | 前端：它改審核員的卡片與任務詳情，不改 `submission/` 與 `annotation-workspace-cache.ts`                                       | 沒有衝突；合併後核對一次                                                                          |
-| **#1258 標記進度與結果**（沒有先後）                                 | `SlotCounts` 加 `excluded`                                                                                                    | 新的寫法裡排除已經自成一種，後合併的多數一個就好，不改查詢的形狀                                  |
-|                                                                      | 重新指派、排除、作廢已送出的                                                                                                  | 名額上沒有存位置（Q1），沒有要維護的；它的規劃已拿掉 `open_position`                              |
-|                                                                      | `release_unsubmitted`、名額的兩欄、遷移                                                                                       | 沒有重疊的程式；遷移後合併的改接                                                                  |
+| 單                                                                       | 重疊的地方                                                                                                                    | 怎麼對齊                                                             |
+| :----------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------- |
+| **#1259 負責人裁定**（在本單之後；依 `openspec/changes/leader-rulings`） | 遷移：本單接在 `a3f6d08b27c1` 後面，它替裁定的票加一欄，接在本單的 revision 後面                                              | 它的 `tasks.md` 2.1 現在寫 `a3f6d08b27c1`，改成本單的                |
+|                                                                          | `slot_counts`：負責人的裁定經 `ClosingActionRunner` 判斷回合完成，用到改寫後的那一句。它不改 `run_progress.py`                | 介面不變；它的回合與資料量測試在它那一張跑                           |
+|                                                                          | `IT/test_run_progress_volume.py`、`BT/support/volume_cases.py`、`table_statistics.py`、`scripts/measure-annotation-reads.mjs` | 本單先加；它在上面加自己的案例                                       |
+|                                                                          | `backend-modules.mdx`、`data-table-dictionary.mdx`、`CHANGELOG.md`                                                            | 不同的節；決策紀錄照日期                                             |
+|                                                                          | 前端：它改審核員的卡片與任務詳情，不改 `submission/` 與 `annotation-workspace-cache.ts`                                       | 沒有衝突                                                             |
+| **#1258 標記進度與結果**（沒有先後）                                     | `SlotCounts` 加 `excluded`                                                                                                    | 新的寫法裡排除已經自成一種，後合併的多數一個就好，不改查詢的形狀     |
+|                                                                          | 重新指派、排除、作廢已送出的                                                                                                  | 名額上沒有存位置（Q1），沒有要維護的；它的規劃已拿掉 `open_position` |
+|                                                                          | `release_unsubmitted`、名額的兩欄、遷移                                                                                       | 沒有重疊的程式；遷移後合併的改接                                     |
 
 不和同一個後端模組的單同時做。
 
