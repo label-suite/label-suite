@@ -240,13 +240,13 @@ updatedAt: '2026-12-28'
 
 ### task 的最終例外
 
-**規劃中，由 [#1517](https://github.com/label-suite/label-suite/issues/1517) 落地並校正。** 拒絕時什麼都沒有寫入。先後是 `REVIEW_OWN_ITEM_PENDING`、`EXCEPTION_ALREADY_RESOLVED`、`EXCEPTION_INVALID`、`EXCEPTION_ENTITIES_CHANGED`，都在拿鎖之前判斷；鎖住任務之後、問執行還在不在進行之前再查一次。
+拒絕時什麼都沒有寫入。先後是 `REVIEW_OWN_ITEM_PENDING`、`EXCEPTION_ALREADY_RESOLVED`、`EXCEPTION_INVALID`、`EXCEPTION_ENTITIES_CHANGED`，都在拿鎖之前判斷；鎖住任務之後、問執行還在不在進行之前再查一次。
 
 | 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 | 哪些端點 |
 | :--- | :--- | :--- | :--- | :--- |
-| `EXCEPTION_ALREADY_RESOLVED` | 409 | `task.exception_already_resolved` | `service/exception_viewer.py`：那一項已經收尾；`service/exception_resolution.py`：自訂答案時，同一種輸出類型在他讀到之後有任何收尾 | `getExceptionItem`、`updateExceptionResolution` |
-| `EXCEPTION_ENTITIES_CHANGED` | 409 | `task.exception_entities_changed` | `service/exception_resolution.py`：會一起不列入的關係，或給他選的實體，在他讀到之後變了 | `updateExceptionResolution` |
-| `EXCEPTION_INVALID` | 400 | `task.exception_invalid` | `service/exception_resolution.py`：自訂答案不合法或不提供、採用的那一邊合不起來；`errors` 只有位置與代碼 | `updateExceptionResolution` |
+| `EXCEPTION_ALREADY_RESOLVED` | 409 | `task.exception_already_resolved` | `service/exception_items.py`、`service/exception_resolution.py`：那一項已經收尾；`service/exception_plan.py`：自訂答案時，同一種輸出類型在他讀到之後有任何收尾，或送來的次數比現在還大 | `getExceptionItem`、`updateExceptionResolution` |
+| `EXCEPTION_ENTITIES_CHANGED` | 409 | `task.exception_entities_changed` | `service/exception_plan.py`：會一起不列入的關係，或給他選的實體，在他讀到之後變了 | `updateExceptionResolution` |
+| `EXCEPTION_INVALID` | 400 | `task.exception_invalid` | `service/exception_plan.py`：自訂答案不合法或不提供（`custom_not_offered`）、採用的那一邊合不起來（`overlap`、`too_many`）；自訂答案的代碼和標記作答相同，另有沒有位置（`place_required`）與不是給過他的實體（`not_connectable`）；`errors` 只有位置與代碼 | `updateExceptionResolution` |
 | `EXCEPTION_CONFLICT` | 409 | `task.exception_conflict` | `service/closing_actions.py`：那一次執行不再進行，或資料庫放棄了同時的寫入 | `updateExceptionResolution` |
 
 - 另外回 `REVIEW_OWN_ITEM_PENDING`，與內容超過 5 MiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）；也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`。
@@ -311,6 +311,7 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-30 | 最終例外已落地並依實作校正：四個碼、HTTP 狀態、訊息鍵與先後和規劃相同；補上每一個在哪裡產生，與自訂答案的兩個代碼（[§task 的最終例外](#task-的最終例外)） | 規劃列的「規劃中」 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 最終例外（規劃，待實作後依程式校正）：四個新的碼；那一項變了與只是用到的實體變了各有自己的碼，理由是畫面一個要重新選、一個看過就能再確認（[§task 的最終例外](#task-的最終例外)） | 無 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 仲裁已落地並依實作校正：五個碼、HTTP 狀態、訊息鍵與先後和規劃相同；補上哪幾個在鎖住之後再查（[§task 的仲裁](#task-的仲裁)） | 規劃列的「規劃中」 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-30 | 仲裁（規劃，待實作後依程式校正）：五個新的碼；已經有人裁定與審核改過各有自己的碼，理由是畫面要做的事不同（[§task 的仲裁](#task-的仲裁)） | 無 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |

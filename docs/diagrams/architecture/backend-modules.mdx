@@ -4008,7 +4008,7 @@ sequenceDiagram
 - **自動轉換**：五條都滿足時，回合的完成時間、狀態、一筆操作者是系統的紀錄與一份計算工作，和收尾動作在同一個交易成立。計算工作的觸發成員是動手的那一列成員資格。送出在 commit 之後，那之後的失敗只記一行 log（任務、回合與例外型別），不影響已經成立的收尾動作；送不出去照 [§試標 IAA 計算](#試標-iaa-計算) 記為算失敗；行程在送出之前中斷時由每日收尾記為算失敗，再由專案負責人重試。
 - **五種數字只有一處**：`RunProgressReader.read` 讀未指派、未送出、待審核、爭議中與例外，概覽、完成檢查與標記完成共用；範圍是一次執行。名額以一句 SQL 數完，依「已排除、已提交、未指派、未送出」的順序分類。紀錄由名額自己去查，不另外比對任務：完成檢查拿著任務的鎖，還沒有統計資料的資料庫否則會替每一個名額走完整個任務。沒有正在進行的執行或一個名額都沒有時回 `None`，不當成 0：概覽與標記完成把那幾條算成沒滿足，自動轉換則丟 `RunStateError`、連同收尾動作一起 rollback。
 - **還沒有審核資料**：這一次執行還沒有任何一筆送出、又不是全部被排除時（`review_data_exists`），概覽把「審核全部定稿」與「爭議都已仲裁」給成沒滿足、沒有個數，因為 0 會被讀成做完了。只改顯示：自動轉換與標記完成照樣數 0，這時一定還有沒送出的作業，結論不會不同。
-- **審核的接點**：待審核、爭議中與例外由模組層常數 `REVIEW_PROGRESS` 提供，它是 `RecordedReviews`，由審核單位數（[§審核的指派與單位狀態](#審核的指派與單位狀態)）；沒有人接手的也是待審核。單位比已提交的少時丟錯，不當成沒有待審的，否則回合會提早結束。例外是裁定為兩者皆非的票。審核的個數一定在名額之後讀，中間有人提交時才不會提早轉換。
+- **審核的接點**：待審核、爭議中與例外由模組層常數 `REVIEW_PROGRESS` 提供，它是 `RecordedReviews`，由審核單位數（[§審核的指派與單位狀態](#審核的指派與單位狀態)）；沒有人接手的也是待審核。單位比已提交的少時丟錯，不當成沒有待審的，否則回合會提早結束。例外是裁定為兩者皆非、還沒收尾的票。審核的個數一定在名額之後讀，中間有人提交時才不會提早轉換。
 - **提交不鎖任務**：標記員提交照 [§已知限制](#已知限制) 的順序鎖成員列與名額。還沒 commit 的提交算「還沒送出」，所以完成檢查不會因此提早轉換；提交之後也不必檢查。
 - **三個動作**：都用發布的那一把鎖，都帶畫面上看到的輪與回合，對不上回 `409`，沒有重送鍵。退回草稿只看狀態；標記完成一次列出全部沒滿足的條件；退回原因去掉頭尾空白後至多 500 字，只存在那一輪，不進紀錄與 log；重試只收最新一個已結束而且算失敗的回合，不改任務狀態、不寫狀態紀錄，佇列連不上時仍是成功、`queued` 是 `false`。
 - **達標**：`round_agreement` 是純函式，門檻取自回合發布時的快照，不看輸出類型的名稱；快照裡沒有這種輸出類型是資料壞了，丟 `LookupError`。沒有留存指標的類型是「沒有自動指標」，不看有沒有結果。名稱取自平台名單，依請求語言；名單已經沒有的類型用它的鍵。
@@ -4888,7 +4888,7 @@ classDiagram
 - **寫票只有 `RulingWriter`**：拿著鎖才能呼叫，誰能裁由呼叫的人先判斷。票存選擇與理由，不存值；單位記什麼時候、誰裁定。
 - **最後的答案在定稿那一刻算一次**：純函式 `final_answer.py`，連同一起不列入的關係與連帶「無法判定」的類型存進 `annotation_final_answer`。沒有經過仲裁的單位不存，最後的答案就是最近一次審核的那一份。瀏覽器的預覽和它跑同一份 `backend/tests/contracts/final_answer_cases.json`。
 - **有票之後不能改判**：送出審核自己先拒絕，資料庫的觸發器再擋一次。
-- **讀票與最後的答案只經 `repository/rulings.py`**，只給寫裁定、讀裁定的結果與定稿卡用；`tests/lint/test_review_readers.py` 等三份檢查擋其他檔案。別處只拿得到兩者皆非有幾項（`RulingCounts`）。
+- **讀票與最後的答案只經 `repository/rulings.py`**，只給寫裁定、讀裁定的結果、處置例外與定稿卡用；`tests/lint/test_review_readers.py` 等三份檢查擋其他檔案。別處只拿得到還有幾項等專案負責人（`RulingCounts`），收尾過的不算。
 - **開一個單位與裁定它的工作量**只跟它有幾個爭議項有關；下一個可處理的隨爭議中的單位變多。四種「我的單位」各查一次、各走自己的索引，裁定過的那一種用 `(run_id, ruled_by_membership_id)` 的部分索引。
 
 | 層 | 檔案 | 做什麼 |
@@ -4963,25 +4963,30 @@ sequenceDiagram
 
 ### 04-02 最終例外池
 
-**規劃中，由 [#1517](https://github.com/label-suite/label-suite/issues/1517) 落地並校正。**
-
 仲裁為兩者皆非的項目由專案負責人收尾，一次一項：採標記員、採審核員、自訂答案或排除。收完單位就定稿。清單的入口與負責人裁定不在這一節。
 
-- **例外項就是那張票**：識別碼是票的 `id`。選了兩者皆非、還沒收尾、名額沒有被排除的，只有 `repository/exceptions.py` 說得出來；清單、位置、下一項與個數用同一份條件。
+- **例外項就是那張票**：識別碼是票的 `id`。選了兩者皆非、還沒收尾、名額沒有被排除的，只有 `repository/exceptions.py` 的 `open_exceptions` 說得出來；清單、位置與下一項都用它。個數由 `RulingCounts` 數，和成員管理、概覽、完成檢查同一個。
 - **存選擇，不存值**：一次確認是一個 `batch_no`，在單位的鎖裡取；一項目前的結果是它最大的那一次，沒有就看票。自訂答案收尾那一種輸出類型的每一項，答案只存在他打開的那一項那一列。
-- **每一項目前的結果只算在一處**：`service/unit_rulings.py` 讀票與收尾，算得到第幾次；`final_answer.py` 多「排除」與「自訂」兩種結果，兩者都沒有時和仲裁逐字相同。
+- **每一項目前的結果只算在一處**：`UnitRulings.standing(until)`，算得到第幾次。`final_answer.py` 多「排除」與「自訂」兩種結果，兩者都沒有時和仲裁逐字相同；每一種輸出類型先取到什麼在 `taken_answers.py`。評分的每一個維度都排除時沒有答案。
 - **平台自己算他那時看到什麼**：畫面只送回看到第幾次；同一個純函式把那時與現在各算一次，會一起不列入的關係或給他選的實體不同時就不寫入。
 - **自訂答案先單獨檢查**：純函式 `custom_answer.py`，只看他送來的那一種輸出類型；關係的兩端要是給過他的實體。
-- **一條路**：`ExceptionResolutionService.resolve`，在 `ClosingActionRunner.run` 裡成立。拒絕先於任何鎖；鎖住任務之後、問執行還在不在進行之前，先分出重送與變動。重送認請求的摘要，不看中間有沒有別人的收尾。
-- **上鎖的順序**：和仲裁相同：任務 → 自己的成員資格 → 名額與單位（`lock_for_review`）→ 收尾、單位、最後的答案、歷程。
-- **誰能處置**：每一位啟用中的專案負責人，不看是不是當事人；只擋自己還沒送出同一筆標記的。
+- **一條路**：`ExceptionResolutionService.resolve`，在 `ClosingActionRunner.run` 裡成立。能不能寫與寫什麼由 `exception_plan.py` 一次算好，算在任何鎖之前；鎖住任務之後、問執行還在不在進行之前再查一次，那個單位在這中間有別的收尾時才重算。重送認請求的摘要，不看中間有沒有別人的收尾。
+- **上鎖的順序**：和仲裁相同：任務 → 自己的成員資格 → 名額 → 單位（`lock_for_review`）→ 收尾、單位、最後的答案、歷程。自己還欠不欠標記在單位鎖住之後再問一次，因為指派標記不鎖任務。
+- **誰能處置**：每一位啟用中的專案負責人，不看是不是當事人；只擋自己還沒送出同一筆標記的。鎖住時已經不是專案負責人的是 `404`，不論他在任務裡還有沒有別的角色。
+- **讀收尾只經 `repository/resolutions.py`**，只給處置例外、讀裁定的結果與定稿卡用，理由不在任何讀取裡；`tests/lint/test_review_readers.py` 等三份檢查擋其他檔案，洩漏掃描預設拒絕任何讀這張表的句子。
+- **仲裁的重送從票算**：`ruled_state.py`。裁定之後單位可以因為收尾而定稿，現在的狀態就不是第一次的結果。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
 | Router | `router/exceptions.py` | 四個端點；body 在授權之後才讀 |
-| Service | `service/exception_viewer.py`、`service/exception_items.py`、`service/exception_resolution.py` | 任務、階段、那一項與他欠不欠標記；外框、清單與一項；確認處置 |
-| 純函式 | `custom_answer.py`、`final_answer.py` | 自訂答案合不合法、哪些實體給過他；最後的答案 |
-| Repository | `repository/exceptions.py` | 收尾的唯一讀寫處 |
+| Service | `service/exception_viewer.py` | 任務、階段、那一項與他欠不欠標記；讀與寫問同一組 |
+| Service | `service/exception_items.py` | 外框、清單與一項 |
+| Service | `service/exception_unit.py` | 那個單位目前的結果、能不能自訂、給他選的實體；讀與寫共用 |
+| Service | `service/exception_plan.py` | 一個處置能不能成立、會留下什麼；不碰資料庫 |
+| Service | `service/exception_resolution.py` | 確認處置：重送、鎖、寫入、下一項 |
+| Service | `service/exception_problems.py` | 自訂答案的錯誤怎麼變成回應的 `errors` |
+| 純函式 | `custom_answer.py`、`final_answer.py`、`taken_answers.py`、`ruled_state.py` | 見上 |
+| Repository | `repository/exceptions.py`、`repository/resolutions.py` | 還開著的例外項；收尾的唯一讀寫處 |
 | Models | `models/exceptions.py` | `AnnotationExceptionResolution` |
 
 ```mermaid
@@ -5002,7 +5007,16 @@ classDiagram
   class UnitRulingReader {
     <<service>>
   }
+  class ExceptionUnitReader {
+    <<service>>
+  }
+  class exception_plan {
+    <<service 模組層函式>>
+  }
   class ExceptionRepository {
+    <<repository>>
+  }
+  class ResolutionRepository {
     <<repository>>
   }
   class RulingRepository {
@@ -5015,15 +5029,19 @@ classDiagram
     <<純函式>>
   }
   ExceptionItemService --> ExceptionViewerReader
-  ExceptionItemService --> UnitRulingReader
-  ExceptionItemService ..> custom_answer
+  ExceptionItemService --> ExceptionUnitReader
+  ExceptionItemService --> ExceptionRepository
   ExceptionResolutionService --> ExceptionViewerReader
+  ExceptionResolutionService --> ExceptionUnitReader
   ExceptionResolutionService --> ClosingActionRunner
-  ExceptionResolutionService --> UnitRulingReader
-  ExceptionResolutionService ..> custom_answer
-  ExceptionResolutionService ..> final_answer
+  ExceptionResolutionService --> ResolutionRepository
+  ExceptionResolutionService --> RulingRepository
+  ExceptionResolutionService ..> exception_plan
+  exception_plan ..> custom_answer
+  exception_plan ..> final_answer
   ExceptionViewerReader --> ExceptionRepository
-  UnitRulingReader --> ExceptionRepository
+  ExceptionUnitReader --> UnitRulingReader
+  UnitRulingReader --> ResolutionRepository
   UnitRulingReader --> RulingRepository
 ```
 
@@ -5057,12 +5075,12 @@ sequenceDiagram
 
 ### 標記歷程
 
-`annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有自己的端點：存草稿、送出、送出審核與送出仲裁已在自己的交易裡呼叫寫入函式，例外收尾由它的功能照同樣的方式接上。經讀取出口取得資料的是兩種標記清單的最後動作，審核員那一種的累計耗時，與已定稿單位的定稿卡。
+`annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有自己的端點：存草稿、送出、送出審核與送出仲裁已在自己的交易裡呼叫寫入函式，例外收尾也一樣。經讀取出口取得資料的是兩種標記清單的最後動作，審核員那一種的累計耗時，與已定稿單位的定稿卡。
 
-- **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；五種形狀的例子在 `backend/tests/contracts/answer_value_cases.json`。只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對輸出類型、順序與評分的維度。一次送出裡的仲裁定案，每一種改變過的輸出類型恰好最後一筆改變答案的帶快照，採標記員與兩者皆非不帶。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，同內容重送時不呼叫；審核員送出之前改過再送，多寫一筆「已送出」。耗時不合理時由呼叫端改記成未知，不擋作答。
+- **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；五種形狀的例子在 `backend/tests/contracts/answer_value_cases.json`。只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對輸出類型、順序與評分的維度。一次送出裡的仲裁定案，與按一次「確認處置」的例外收尾，每一種改變過的輸出類型恰好最後一筆改變答案的帶快照，採標記員與兩者皆非不帶。先前排除過東西的輸出類型，例外收尾的快照可以缺那一份（`HistoryWrite.left_out`），其他動作不行。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，同內容重送時不呼叫；審核員送出之前改過再送，多寫一筆「已送出」。耗時不合理時由呼叫端改記成未知，不擋作答。
 - **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event, *, use)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、他自己有沒有還沒送出的同一筆標記、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。名額「已送出」看的是作答紀錄，所以送出之後才被排除的名額，歷程照樣看得到。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；操作紀錄與清單的規則不變。清單（`use="activity"`）和操作紀錄只有兩處不同：標記員只算自己的動作；審核員自己還沒送出同一筆的標記時，歷程是空的，清單仍有動作與時間、沒有累計。定稿卡（`use="settled"`）只在單位已定稿時看得到內容，沒有累計耗時。
 - **讀取**：`service/history_reader.py` 的 `HistoryReader`。`viewer(...)` 自己查有效的成員資格，查不到回 `None`；`timeline(viewer, assignment_id)` 讀一筆資料在同一次執行裡的事件；`activity(viewer, assignment_ids)` 一次讀一頁至多 100 個名額的最後動作、最後活動時間與累計耗時（累計只給這個單位自己的審核員），並把同一筆資料的其他名額算進判斷，用的事實和 `timeline` 一樣。先只讀不含內容的欄位、判完級別，才讀看得到內容的那幾筆的快照與理由，所以看不到的內容不離開資料庫。回傳型別分三層，看不到的欄位在型別上就不存在，不以空值代替；看得到內容的才另有來源識別與只在那一次回應有效、以帳號為準的操作者序號，端點不輸出這兩項。
-- **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，它是 `service/review_facts.py` 的 `RecordedStandings`：`is_settled` 回答單位定稿了沒有，`standings` 回答單位歸不歸檢視者或他的帳號送出過它的審核、爭議中時他有沒有仲裁資格、定稿之後是不是他的帳號裁定的，仲裁的兩件取自 `repository/arbitration_rules.py`；全部名額一次查完，三次查詢。裁定過而還沒定稿的單位只看仲裁資格。負責人的裁定與例外還沒有來源，一律當成不成立；那個功能只改這個實作，`HistoryReader` 與判斷規則不動。標記員的讀取到得了這個檔案，`tests/lint/test_annotation_list_readers.py` 只准經它問誰能仲裁。
+- **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，它是 `service/review_facts.py` 的 `RecordedStandings`：`is_settled` 回答單位定稿了沒有，`standings` 回答單位歸不歸檢視者或他的帳號送出過它的審核、爭議中時他有沒有仲裁資格、定稿之後是不是他的帳號裁定的，仲裁的兩件取自 `repository/arbitration_rules.py`；全部名額一次查完，三次查詢。裁定過而還沒定稿的單位只看仲裁資格。檢視者是專案負責人時只回答一件：那個單位有沒有還開著的例外項（`repository/exceptions.py` 的 `left_to_the_leader`），一次查詢；收完就看不到。負責人的裁定還沒有來源。標記員的讀取到得了這個檔案，`tests/lint/test_annotation_list_readers.py` 只准經它問誰能仲裁。
 - **揭露**：`round_reveal.py` 的 `is_round_revealed(run_type, completed_at)`。試標回合的 `completed_at` 有值就是已揭露；04-01 的試標歷史回饋與歷程共用這一個函式。
 - **只有一個出口**：`tests/lint/test_history_access.py` 掃描 `app/`，`AnnotationHistoryEvent` 只准出現在它自己的 model 檔與 `repository/history.py`，docstring 以外的字串 `annotation_history_event` 只准在 model；`HistoryRepository` 只准 `history_writer.py`、`history_reader.py`、`history_session_references.py` import，而且各自只准用列在檢查裡的那幾個方法；`HistoryViewer` 只准 `history_reader.py` 建立，`app/` 不得給 `HistoryReader` 傳 `standings=`。
 - **登入紀錄的引用**：`service/history_session_references.py` 的 `HistorySessionReferences.referenced(db, session_ids)` 用 worker 的同步 Session，只回被引用的登入紀錄識別碼。`app/worker.py` 的 `SESSION_REFERENCE_SOURCES` 以字串登記它，`account` 的每日工作載入；兩個模組不互相 import，不加 `ignore_imports`。
@@ -5354,7 +5372,7 @@ sequenceDiagram
   end
 ```
 
-**送出審核的接點**：`lock_for_review` 先以 `FOR UPDATE` 鎖名額、再鎖單位。呼叫它的只有送出審核（[§04-02 送出審核與定稿](#04-02-送出審核與定稿)）與送出仲裁（[§04-02 仲裁](#04-02-仲裁)），在鎖住任務與自己的成員資格之後，接著才以另一句讀受審的答案，比對審核員看到的那一版。和標記員用同一個順序，所以兩邊同時動時只有先完成的成立。拿到單位之後不再鎖執行、任務或成員資格，也不呼叫 `ReviewAssignment`，才不會和分派互相等。
+**送出審核的接點**：`lock_for_review` 先以 `FOR UPDATE` 鎖名額、再鎖單位。呼叫它的只有送出審核（[§04-02 送出審核與定稿](#04-02-送出審核與定稿)）、送出仲裁（[§04-02 仲裁](#04-02-仲裁)）與確認處置（[§04-02 最終例外池](#04-02-最終例外池)），都在鎖住任務與自己的成員資格之後；送出審核接著才以另一句讀受審的答案，比對審核員看到的那一版。和標記員用同一個順序，所以兩邊同時動時只有先完成的成立。拿到單位之後不再鎖執行、任務或成員資格，也不呼叫 `ReviewAssignment`，才不會和分派互相等。
 
 每一個寫入的人拿列鎖的順序（數字是先後）：
 
@@ -7157,6 +7175,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-30 | 最終例外池已落地並依實作校正：收尾的讀寫另成 `repository/resolutions.py`，理由是只列得出還開著哪些的檔案不該有路讀到決定了什麼；那個單位目前的樣子與一個處置會留下什麼各有一個檔案（[§04-02 最終例外池](#04-02-最終例外池)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；兩者皆非的項沒有人能收尾 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 最終例外池（規劃，待實作後依程式校正）：存選擇與第幾次，不存值；畫面只送回看到第幾次，平台自己算那時與現在，理由是不必信任瀏覽器送來的清單（[§04-02 最終例外池](#04-02-最終例外池)） | 兩者皆非的項沒有人能收尾 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 仲裁已落地並依實作校正：分層與規劃相同，多一個組回應的 `service/ruling_data.py`；審核的分支由六個變八個；歷程的 `RecordedStandings` 答得出誰能仲裁與誰裁定過；裁定過而還沒定稿時只看仲裁資格，理由是離開仲裁者名冊的人不該因為裁定過就看得到還在爭議的內容（[§04-02 仲裁](#04-02-仲裁)、[§04-02 開啟與審核一個單位](#04-02-開啟與審核一個單位)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；待仲裁與例外固定是 0 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-30 | 仲裁（規劃，待實作後依程式校正）：誰能裁只有一處 SQL 條件；票存選擇，最後的答案定稿時算一次並存下，理由是匯出與回饋不必重算；拒絕先於任何鎖（[§04-02 仲裁](#04-02-仲裁)）。表的歸屬補上 `annotation_final_answer` 與漏列的兩張頭像的表 | 爭議中的單位沒有人能裁定；51 張表只列了 49 張 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
