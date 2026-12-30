@@ -24,6 +24,7 @@ from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.output_types import get_output_type_catalog
 from app.modules.task.service.dataset_sources import get_dataset_item_source
 from tests.integration.conftest import reset_audit_schema
+from tests.support import table_statistics
 from tests.support.agreement import catalog_with
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.registration import mail_settings, serve
@@ -84,6 +85,16 @@ async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
         yield db_engine
     finally:
         await reset_audit_schema(db_engine)
+
+
+@pytest.fixture
+async def counted_by_hand(migrated_engine: AsyncEngine) -> AsyncIterator[None]:
+    """Let PostgreSQL know nothing of the tables and count none until the test says so.
+
+    For every test about plans that is to hold without statistics or with old ones.
+    """
+    async with table_statistics.counted_by_hand(migrated_engine):
+        yield
 
 
 @pytest.fixture
