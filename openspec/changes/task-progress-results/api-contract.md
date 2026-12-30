@@ -472,7 +472,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | query | `runType`         | `"dry_run"` \| `"official_run"`                     | 否   | 標記階段；不帶是全部                                                            |
 | query | `status`          | `"submitted"` \| `"draft"` \| `"pending"`           | 否   | 樣本的完成狀態                                                                  |
 | query | `annotatorId`     | string（UUID），可重複                              | 否   | 成員資格識別碼，最多 100 個；任一個人有這筆樣本就留下。找不到的不會符合任何樣本 |
-| query | `reviewerId`      | string（UUID）                                      | 否   | 成員資格識別碼；#1259 之前沒有人符合                                            |
+| query | `reviewerId`      | string（UUID）                                      | 否   | 成員資格識別碼；#1531 之前沒有人符合                                            |
 | query | `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"`        | 否   | 任一份的審核狀態符合就留下                                                      |
 | query | `sort`            | `sample_id`、`completed_at`，各加 `.asc` 或 `.desc` | 否   | 預設 `completed_at.desc`                                                        |
 | query | `limit`、`offset` | integer                                             | 否   | 1–100、0 以上                                                                   |
@@ -492,7 +492,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `cycleNo`          | integer                           | 是       | 第幾輪；沒有目前這一輪時 `null`                                                                               |
 | `hasSubmissions`   | boolean                           | 否       | 這一輪有沒有任何一份提交，**不受篩選影響**。`false`：「尚無標記結果」；`true` 而 `total` 是 0：篩選後沒有     |
 | `annotatorOptions` | `TaskResultAnnotatorOptionData[]` | 否       | `TaskMemberRefData` 加 `status`；啟用中的，加上這一輪送出過的已停用或已移除的人。依加入時間舊到新、再依識別碼 |
-| `reviewerOptions`  | `TaskMemberRefData[]`             | 否       | #1259 之前是空陣列                                                                                            |
+| `reviewerOptions`  | `TaskMemberRefData[]`             | 否       | #1531 之前是空陣列                                                                                            |
 | `reviewStates`     | string[]                          | 否       | 三個狀態，依選單的順序                                                                                        |
 
 `items` 的一筆（`TaskAnnotationResultData`）：

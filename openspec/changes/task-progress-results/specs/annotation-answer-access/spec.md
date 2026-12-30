@@ -65,7 +65,7 @@
 #### Scenario: 送出之後看得到別人的答案
 
 - **WHEN** 他送出那一筆，再重新讀取
-- **THEN** `answersWithheld` 是 `false`，看得到統計與另外兩位的標記值，沒有那一句說明（審核歷程交 #1259）
+- **THEN** `answersWithheld` 是 `false`，看得到統計與另外兩位的標記值，沒有那一句說明（審核歷程交 #1531）
 
 #### Scenario: 沒指派給自己的資料照看
 
