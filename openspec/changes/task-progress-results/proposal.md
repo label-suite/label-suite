@@ -45,6 +45,7 @@
 - `annotation-answer-format`：形狀與檢查 #774 已經寫進主規格，本單只加一條：存著的作答不合形狀時明確失敗
 - `task-detail`：「尚未開放的分頁只顯示一句暫時說明」只剩工時紀錄；「網址只記檢視座標且無效值安靜退回」加上兩個分頁認領的參數
 - `task-overview`：五種條件一起有「前往標記進度」（#1259 先給兩種）
+- `leader-dispute-blocks`（#1259）：拿掉暫時的兩句，兩塊排進其他四塊之間
 - `task-members`：「停用與移除在同一個動作裡交給作業與審核的後續處理」加上記下來源成員與原因；未完成的作業數扣掉已排除的，已提交的繼續計入標記進度
 - `iaa-calculation`：#1147 改寫後的「計算狀態與結果只給專案負責人與審核員」寫明只出現在概覽的回合列，要加上標記進度的階段列，介面描述的名單多一處；看得到的角色不變
 - `database-migration`：`task_annotation_assignment` 的兩欄、`annotation_record` 的一個索引、`task_item_search_text` 的排序值，在兩種資料庫上可升可降

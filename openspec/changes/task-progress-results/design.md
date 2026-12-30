@@ -143,6 +143,23 @@ ui §概覽的「前往標記進度」。#1414 的 `visible-tabs.ts` 是「哪�
 
 - **代價**：標記進度提交之後，分支上的概覽就有連結；因為內容在同一個 commit，不會連到空的頁
 
+#### #1259 暫時放的，本單全部拿掉
+
+#1259 先上線，留下幾樣只到本單為止的東西。同一個 commit 拿掉，少一樣畫面就會說錯話：
+
+| 暫時的                                                                     | 在哪裡                                                                                                                                                                                                                             | 本單改成                                                                                   |
+| :------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- |
+| 分頁最上面的 `每位成員的進度之後開放，這裡先處理裁定與例外。`，中英文      | `TD/progress/progress-tab.tsx`、兩份 `taskDetail.json`                                                                                                                                                                             | 沒有這一行，語言檔的鍵也刪掉                                                               |
+| 草稿時的 `發布之後，這裡會列出要裁定與處置的項目。`，中英文                | `TD/progress/progress-empty.tsx`、兩份 `taskDetail.json`                                                                                                                                                                           | `尚無成員進度資料` 與 `回到概覽`（S252），舊的鍵刪掉                                       |
+| 審核員仍看到「這個分頁尚未開放」                                           | `TD/visible-tabs.ts` 看角色的條件                                                                                                                                                                                                  | 審核員也打開；兩塊仍只給專案負責人                                                         |
+| 「前往標記進度」少三種：作業未指派、標註未送出、審核單位未定稿             | `TD/overview/completion-conditions.ts`                                                                                                                                                                                             | 五種一起有                                                                                 |
+| 守著上面四樣的斷言                                                         | `TD/progress/progress-tab.test.tsx`、`TD/visible-tabs.test.ts`、`TD/overview/completion-conditions.test.ts`、`frontend/src/app/task-detail-page.progress.test.tsx`、`e2e/task-management/leader-rulings.spec.ts`；都註明由本單拿掉 | 改成新的樣子，不是刪掉就算                                                                 |
+| OpenSpec 的條文                                                            | `leader-dispute-blocks`「兩塊只給專案負責人而且位置固定」、`task-detail`「尚未開放的分頁只顯示一句暫時說明」、`task-overview`「標記進度開放之後才有前往標記進度」                                                                  | 三份 MODIFIED 都在本 change                                                                |
+| 規格 03-03 §標記進度 的交付註記（「#1258 完成時，整個拿掉這一則」）        | `docs/specs/03-task-management/03-task-detail.mdx`                                                                                                                                                                                 | 整則拿掉。產品的 PR 不改規格頁的條文，另開 `[Docs]` 單，緊接本單合併；本單的 PR 本文列出來 |
+| `frontend-routes.mdx`、`CHANGELOG.md` 裡「標記進度只有裁定與例外池」的說法 | `docs/diagrams/architecture/`、根目錄                                                                                                                                                                                              | 照實作改                                                                                   |
+
+做完以 `git grep -nE '之後開放，這裡先處理|這裡會列出要裁定|comes later\. For now|items to rule on and handle' -- frontend e2e openspec/specs` 沒有輸出證明；歸檔之後再跑一次。
+
 ### D14 頁面留著，就不另寫焦點的繞道
 
 #1395 之後，只換檢視狀態時頁面不重新掛載。排序、篩選與回合切換的焦點自己留在原位，展開的列記在元件裡，舊的列用 `lib/use-keeps-old-rows.ts` 留到新的回來。前提是換資料時不把篩選列、表頭與排序按鈕換掉。原本規劃的 `TD/list-focus.ts` 不做，需要指定焦點時用既有的 `lib/list-focus.ts`。
