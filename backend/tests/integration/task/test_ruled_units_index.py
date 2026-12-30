@@ -58,6 +58,9 @@ async def test_what_he_ruled_on_is_found_without_the_rest_of_the_run(
     )
 
     if engine.dialect.name == "postgresql":
+        # The entries of rows other tests deleted stay in the indexes, and make one look so large
+        # that PostgreSQL would rather read a table of this size whole for the tenth that is his.
+        await account_db.execute(text(f"REINDEX TABLE {UNIT}"))
         await account_db.execute(text("ANALYZE"))
         await account_db.commit()
     with asked_of(engine.sync_engine) as asked:
