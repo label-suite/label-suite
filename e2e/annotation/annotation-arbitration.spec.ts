@@ -10,7 +10,7 @@
 import type { Browser, Page } from "@playwright/test";
 
 import type { TestAccount } from "../shared/accounts.ts";
-import { OUTPUTS, questions } from "../shared/annotation-answering.ts";
+import { OUTPUTS, SENTENCE, questions } from "../shared/annotation-answering.ts";
 import {
   addArbiter,
   arbitrationCard,
@@ -28,10 +28,8 @@ import {
   DESKTOP,
   PHONE,
   TABLET,
-  listAddress,
-  listRows,
   listTable,
-  openAnnotationList,
+  openListed,
   signedInPerson,
 } from "../shared/annotation-list-page.ts";
 import { actionOf, openReviewList, rowOf } from "../shared/annotation-review-list.ts";
@@ -92,6 +90,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 const told = (page: Page) => toast(page).locator("[data-slot=toast-text]");
+/** The words of the question, in its card or in the control that needs them. */
+const question = (page: Page) => page.getByTestId("ws-content-scroll").getByText(SENTENCE);
 const pill = (page: Page) => page.getByTestId("ws-unit-state-pill");
 
 async function speak(page: Page, language: Language): Promise<void> {
@@ -401,12 +401,12 @@ test("標記員只看到規格准的: nothing of the dispute, the ruling or the 
   /** What her list and her item say in a stage. */
   const seen = async (itemId: string, runType: "dry_run" | "official_run") => {
     const context = { taskId: task.id, runType };
-    await openAnnotationList(hers, listAddress(context));
-    await expect(listRows(hers).first()).toBeVisible();
+    await openListed(hers, context);
     const list = await listTable(hers).innerText();
     await hers.goto(workspaceAddress(context, itemId));
     await expect(annotationCard(hers)).toBeVisible();
     await expect(hers.getByTestId("ws-lock-notice")).toBeVisible();
+    await expect(question(hers).first()).toBeVisible();
     const workspace = await hers.getByTestId("ws-content-scroll").innerText();
     for (const words of [list, workspace]) expect(words).not.toMatch(TELLING);
     return { list, workspace, lock: (await readAnswer(hers, context, itemId)).lock };
@@ -444,6 +444,7 @@ test("標記員只看到規格准的: nothing of the dispute, the ruling or the 
     const words = async () => {
       await page.goto(workspaceAddress(context, item!.datasetItemId));
       await expect(page.getByTestId("ws-lock-notice")).toBeVisible();
+      await expect(question(page).first()).toBeVisible();
       return page.getByTestId("ws-content-scroll").innerText();
     };
     expect(await words()).toContain("審核中");
