@@ -9,7 +9,7 @@ import type { RelationMaterial } from "../answering/control-adapters";
 import { OutputBlock } from "../answering/output-block";
 import { useItemAnswer, type UpdateAnswer } from "../answering/use-item-answer";
 import { faultsOfCustom } from "./custom-faults";
-import { changeCustom, type KeptException } from "./unsaved-exceptions";
+import { changeCustom, changeDraft, type KeptException } from "./unsaved-exceptions";
 import { useIsSendingException } from "./use-exception";
 import { spansOf } from "./written-answer";
 
@@ -31,9 +31,9 @@ export interface CustomAnswerProps {
 
 /** What his relations may connect, and what is said when there is nothing or one of them leaves. */
 function useMaterial(props: CustomAnswerProps): RelationMaterial | undefined {
-  const { exception, output, outputTypes, written, leaving } = props;
+  const { exceptionKey: key, exception, output, outputTypes, written, leaving } = props;
   const { t } = useTranslation("annotationWorkspace");
-  const { content, item } = exception;
+  const { content, item, draft } = exception;
   const { connectableEntities, items } = content;
   return useMemo(() => {
     if (connectableEntities === null) return undefined;
@@ -58,8 +58,12 @@ function useMaterial(props: CustomAnswerProps): RelationMaterial | undefined {
           ? t("exception.custom.leaves")
           : null;
       },
+      draft,
+      onDraft: (next) => {
+        changeDraft(key, next);
+      },
     };
-  }, [connectableEntities, items, item, output, outputTypes, written, leaving, t]);
+  }, [key, connectableEntities, items, item, draft, output, outputTypes, written, leaving, t]);
 }
 
 /**

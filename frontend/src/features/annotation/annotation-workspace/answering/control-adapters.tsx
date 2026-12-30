@@ -17,6 +17,7 @@ import { FreeTextControl } from "@/components/answer-controls/free-text-control"
 import { RelationControl } from "@/components/answer-controls/relation-control";
 import { ScoreControl } from "@/components/answer-controls/score-control";
 import { SequenceControl } from "@/components/answer-controls/sequence-control";
+import type { RelationDraft } from "@/components/answer-controls/use-relation-builder";
 import { SingleChoiceControl } from "@/components/answer-controls/single-choice-control";
 import { TaxonomySelector } from "@/components/answer-controls/taxonomy-selector";
 import { EvidenceBlock } from "@/components/sample-content/evidence-block";
@@ -52,6 +53,9 @@ export interface RelationMaterial {
   noneWords: string;
   /** What is said in the row of a relation, by its place from 0; null for nothing. */
   noteOf: (index: number) => string | null;
+  /** The parts of a relation he has not added yet, which are kept with the answer; null for none. */
+  draft: RelationDraft | null;
+  onDraft: (draft: RelationDraft) => void;
 }
 
 /** Props of every control of the table. */
@@ -238,6 +242,9 @@ function givenEntities({ entities, material }: AnswerControlProps) {
   return { marked: material.entities, listed: material.isListed ? material.entities : undefined };
 }
 
+/** What the list and the slots of an answer of his own are given. */
+const builderOf = ({ noteOf, draft, onDraft }: RelationMaterial) => ({ noteOf, draft, onDraft });
+
 /** Relations between the entities the item came with. */
 export function RelationAnswer(props: AnswerControlProps) {
   const { output, item, answer, onChange, announced, notes, readOnly, material } = props;
@@ -272,7 +279,7 @@ export function RelationAnswer(props: AnswerControlProps) {
       notice={
         hasNone && material === undefined ? <NoEntities words={t("answer.noEntities")} /> : null
       }
-      {...(material === undefined ? {} : { builds: !hasNone, noteOf: material.noteOf })}
+      {...(material === undefined ? {} : { builds: !hasNone, ...builderOf(material) })}
       headingLevel={3}
       omitted={<MissingContent fields={item.missing} announced={announced} />}
       notes={

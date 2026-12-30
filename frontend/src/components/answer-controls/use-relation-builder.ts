@@ -15,7 +15,9 @@ export const SLOTS = ["e1", "rel", "e2"] as const;
 /** One of {@link SLOTS}. */
 export type SlotName = (typeof SLOTS)[number];
 
-type Draft = Record<SlotName, TextSlot | null>;
+/** What is in the slots of a triple that is not added yet. */
+export type RelationDraft = Record<SlotName, TextSlot | null>;
+type Draft = RelationDraft;
 const EMPTY: Draft = { e1: null, rel: null, e2: null };
 
 /** What {@link useRelationBuilder} works on. */
@@ -36,6 +38,10 @@ export interface RelationBuilderInput {
   duplicateMessage?: string;
   /** Hears that a triple was added or deleted. */
   onAnnounce?: Announce;
+  /** What is in the slots, where the page keeps it itself; null for nothing. */
+  draft?: RelationDraft | null;
+  /** The slots changed. With `draft` alone they are not the builder's own state. */
+  onDraft?: (draft: RelationDraft) => void;
 }
 
 /** Where a sentence is said: under the steps while that selection stands, or in a triple's row. */
@@ -56,7 +62,9 @@ function kept(draft: Draft, exists: RelationBuilderInput["exists"]): Draft {
 export function useRelationBuilder(input: RelationBuilderInput) {
   const { triples, onTriples, selection, duplicateMessage, onAnnounce } = input;
   const { t } = useTranslation("answerControls");
-  const [held, setDraft] = useState<Draft>(EMPTY);
+  const [own, setOwn] = useState<Draft>(EMPTY);
+  const held = input.onDraft === undefined ? own : (input.draft ?? EMPTY);
+  const setDraft = input.onDraft ?? setOwn;
   const [notice, setNotice] = useState<Notice | null>(null);
   const draft = kept(held, input.exists);
   // An entity marked on the same place later is another one.

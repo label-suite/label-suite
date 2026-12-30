@@ -7,6 +7,7 @@
  * console, and nothing of it is sent before he confirms.
  */
 import type { AnswerMarkData, ExceptionItemContentData } from "@/api/generated/label-suite.schemas";
+import type { RelationDraft } from "@/components/answer-controls/use-relation-builder";
 import type { AnnotationRunType } from "@/lib/annotation-address";
 import type { Misfit } from "@/lib/final-answer";
 import { sameValue } from "@/lib/same-value";
@@ -47,6 +48,8 @@ export interface KeptException extends ExceptionStart {
    * that is not there any more is still an end he may have drawn. Null for anything else.
    */
   offered: readonly AnswerMarkData[] | null;
+  /** The parts of a relation he has not added yet; null for none. */
+  draft: RelationDraft | null;
   /** Why the side he takes did not fit when he last confirmed; null while nothing is said. */
   misfit: Misfit["code"] | null;
   /** What was wrong with the answer he writes when he last confirmed. */
@@ -102,7 +105,8 @@ export function isOpenException(key: string): boolean {
 }
 
 /** Whether he has filled in any of an answer of his own, also while another decision is chosen. */
-function hasWritten({ custom }: KeptException): boolean {
+function hasWritten({ custom, draft }: KeptException): boolean {
+  if (draft !== null && Object.values(draft).some((slot) => slot !== null)) return true;
   return custom !== null && (custom.bypassed || !sameValue(custom.value, custom.start.value));
 }
 
@@ -122,12 +126,15 @@ export interface UnsavedException extends Pick<
 function begun(start: ExceptionStart, before: KeptException | null): KeptException {
   const { connectableEntities, customAnswer } = start.content;
   if (before === null || !isHeld(before)) {
-    const nothing = { action: null, reason: "", custom: null, offered: connectableEntities };
-    return { ...start, clock: leadClock(start.readAt), ...nothing, ...UNTOLD };
+    const nothing = { action: null, reason: "", custom: null, draft: null };
+    const fresh = { clock: leadClock(start.readAt), offered: connectableEntities };
+    return { ...start, ...fresh, ...nothing, ...UNTOLD };
   }
   const { clock, reason } = before;
   // The controls of other settings do not fit what he filled in.
-  const custom = before.settings === start.settings ? before.custom : null;
+  const isSame = before.settings === start.settings;
+  const custom = isSame ? before.custom : null;
+  const draft = isSame ? before.draft : null;
   // An answer of his own is not offered any more once an item of its output type is left out.
   const isOffered = custom !== null && customAnswer.isOffered;
   // After a change he decides again, with what he wrote still there.
@@ -137,7 +144,7 @@ function begun(start: ExceptionStart, before: KeptException | null): KeptExcepti
     connectableEntities === null
       ? before.offered
       : [...(before.offered ?? []), ...connectableEntities];
-  return { ...start, clock, reason, action, custom, offered, ...UNTOLD };
+  return { ...start, clock, reason, action, custom, draft, offered, ...UNTOLD };
 }
 
 /** The output type of the item he settles. */
@@ -207,9 +214,21 @@ export function changeCustom(
   key: string,
   by: (outputs: readonly OutputAnswer[]) => readonly OutputAnswer[],
 ): void {
-  change(key, ({ custom }) =>
-    custom === null ? {} : { custom: by([custom])[0] ?? custom, faults: [] },
-  );
+  change(key, ({ custom, draft }) => {
+    if (custom === null) return {};
+    const next = by([custom])[0] ?? custom;
+    // 「無法判定」 starts the controls over, and what was half drawn in them goes.
+    return {
+      custom: next,
+      draft: next.bypassed === custom.bypassed ? draft : null,
+      faults: [],
+    };
+  });
+}
+
+/** He filled or emptied a part of a relation he has not added yet. */
+export function changeDraft(key: string, draft: RelationDraft): void {
+  change(key, () => ({ draft }));
 }
 
 /** What was found when he confirmed: it stands with what it is about until that changes. */

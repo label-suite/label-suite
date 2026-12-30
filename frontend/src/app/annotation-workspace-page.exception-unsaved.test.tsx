@@ -6,9 +6,11 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { dragSelect } from "@/components/answer-controls/answer-controls.test-helper";
 import {
   ENTITY,
   FREE_TEXT,
+  RELATION,
 } from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
 import {
   exceptionBackend,
@@ -24,7 +26,10 @@ import {
 } from "@/features/annotation/annotation-workspace/exception/unsaved-exceptions";
 import {
   ABSENT,
+  TEXT,
   dispute,
+  entity,
+  relationTo,
   sideWith,
 } from "@/features/annotation/annotation-workspace/review/arbitration/arbitration-fixtures.test-helper";
 import {
@@ -204,6 +209,8 @@ describe("關了不會不見的就不問", () => {
 });
 
 describe("填到一半的也留著", () => {
+  const custom = () => within(screen.getByTestId("ws-exception-pool-custom-answer"));
+
   it("an answer without a reason, after somebody was first: it is asked about and is still there", async () => {
     await openException(backend);
     await choose("custom_answer");
@@ -228,6 +235,94 @@ describe("填到一半的也留著", () => {
     await choose("custom_answer");
 
     expect(own()).toHaveValue("自己寫的");
+  });
+
+  describe("a relation he has not added yet", () => {
+    beforeEach(() => {
+      const triples = [relationTo("左心房")];
+      const relation = { ...dispute(RELATION, sideWith({ triples }), ABSENT), isWhole: true };
+      const answer = [
+        reviewed(
+          ENTITY,
+          { spans: ["左心耳", "左心房", "淤滯"].map((text) => entity(text)) },
+          { answerMark: null },
+        ),
+        reviewed(RELATION, { triples }, { answerMark: null }),
+      ];
+      backend.outputTypes = [ENTITY, RELATION];
+      backend.units = [1, 2].map((n) => exceptionUnit({ n, answer, disputes: [relation] }));
+    });
+    const slots = () =>
+      custom()
+        .getAllByText(/^(E1|Rel|E2)：/)
+        .map(({ textContent }) => textContent);
+    async function fill(text: string, step: string): Promise<void> {
+      const paragraph = screen
+        .getByTestId("ws-exception-pool-custom-answer")
+        .querySelector<HTMLElement>("[data-testid=preview-segment] p, p");
+      if (paragraph === null) throw new Error("no text");
+      const from = TEXT.indexOf(text);
+      dragSelect(paragraph, from, from + text.length);
+      await userEvent.click(custom().getByRole("button", { name: step }));
+    }
+
+    it("stays with its item: another decision, another item, another tab, and back", async () => {
+      await openException(backend);
+      await choose("custom_answer");
+      await fill("左心耳", "E1/Arg1");
+      await fill("位於", "Relation");
+      const filled = slots();
+      expect(filled[0]).toContain("左心耳");
+      expect(filled[1]).toContain("位於");
+      await choose("adopt_annotator");
+      await choose("custom_answer");
+      expect(slots()).toEqual(filled);
+
+      await go("下一項", exceptionIdOf(2));
+      await choose("custom_answer");
+      expect(slots().join()).not.toMatch(/左心耳|位於/);
+      await go("上一項", exceptionIdOf(1));
+      expect(slots()).toEqual(filled);
+      await act(() => currentRouter().navigate(DASHBOARD_PATH));
+      await waitFor(() => {
+        expect(screen.queryByTestId("ws-root")).toBeNull();
+      });
+      await userEvent.click(await screen.findByRole("tab", { name: /CANARY-任務甲/ }));
+      await screen.findByTestId("ws-exception-pool-custom-answer");
+      expect(slots()).toEqual(filled);
+      await fill("淤滯", "E2/Arg2");
+      await userEvent.click(custom().getByRole("button", { name: "新增" }));
+
+      expect(custom().getAllByTestId("relation-triple-row")).toHaveLength(1);
+      expect(slots().join()).not.toMatch(/左心耳|位於|淤滯/);
+    });
+
+    it("counts as something to lose, also when no decision is chosen", async () => {
+      await openException(backend);
+      await choose("custom_answer");
+      await fill("左心耳", "E1/Arg1");
+      backend.trouble.set("resolution", "EXCEPTION_ALREADY_RESOLVED");
+      await choose("adopt_annotator");
+      await userEvent.click(screen.getByTestId("ws-exception-pool-confirm"));
+      await userEvent.click(await screen.findByRole("button", { name: "重新載入" }));
+      await waitFor(() => {
+        expect(pressed("adopt_annotator")).toBe("false");
+      });
+      await closeTab();
+
+      expect(await screen.findByRole("alertdialog")).toBeVisible();
+    });
+
+    it("「無法判定」 takes it away, as it does for an annotator", async () => {
+      await openException(backend);
+      await choose("custom_answer");
+      await fill("左心耳", "E1/Arg1");
+      const tick = () => custom().getByRole("button", { name: "無法判定 (Bypass)" });
+      await userEvent.click(tick());
+      await userEvent.click(tick());
+
+      expect(slots().join()).not.toContain("左心耳");
+    });
   });
 });
 
