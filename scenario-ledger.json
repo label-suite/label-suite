@@ -2449,9 +2449,9 @@
     },
     {
       "id": "04-02-S362",
-      "status": "moved",
-      "issue": 1517,
-      "note": "Added by a spec change (#1236); no test yet. #1517 builds the exception pool."
+      "status": "partial",
+      "issue": 1351,
+      "note": "The final-exceptions change (#1517) verifies that the three leave together and one event each is stored (test_exception_resolution.py); the history tab goes to #1351."
     },
     {
       "id": "04-02-S363",
@@ -2497,9 +2497,9 @@
     },
     {
       "id": "04-02-S356",
-      "status": "moved",
-      "issue": 1517,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1517 builds the exception pool."
+      "status": "partial",
+      "issue": 1351,
+      "note": "The final-exceptions change (#1517) verifies the final answer, the kept votes and resolutions, the events that are stored and the final card (test_exception_resolution.py); the rows of the history tab go to #1351."
     },
     {
       "id": "04-02-S357",
@@ -2509,9 +2509,9 @@
     },
     {
       "id": "04-02-S358",
-      "status": "moved",
-      "issue": 1517,
-      "note": "Added by a spec change (#1236); no test yet. #1517 builds the exception pool."
+      "status": "partial",
+      "issue": 1351,
+      "note": "The final-exceptions change (#1517) verifies that the same request again writes nothing (test_exception_replay.py); the three rows of the history tab go to #1351."
     },
     {
       "id": "03-03-S386",
@@ -2545,9 +2545,10 @@
     },
     {
       "id": "04-02-S372",
+      "owner": "unit",
       "status": "moved",
       "issue": 1517,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1517 builds the exception pool."
+      "note": "The backend unit test (test_final_answer.py) works out the final answer of (2) and (3), and the final card test (final-card.test.tsx) shows all three in both languages; unit owns it because the Then is what the reviewer reads on the card."
     },
     {
       "id": "03-03-S261",
@@ -2869,9 +2870,9 @@
     },
     {
       "id": "04-02-S18",
-      "status": "moved",
-      "issue": 1517,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #1517 builds the exception pool. The list it goes back to is built by #1259."
+      "status": "partial",
+      "issue": 1259,
+      "note": "The final-exceptions change (#1517) verifies the way back, the task's progress tab at the place of the pool (annotation-workspace-page.exception.test.tsx); that the pool is there to see goes to #1259."
     },
     {
       "id": "04-02-S05",
@@ -3191,9 +3192,9 @@
     },
     {
       "id": "03-03-S253",
-      "status": "moved",
+      "status": "partial",
       "issue": 1258,
-      "note": "No test yet. #1350 makes the number of disputed items come from one place, the one the member management reads (test_arbitration_numbers.py); #1258 shows it in the annotation progress, and #1517 completes it with the numbers after a disposition."
+      "note": "The numbers of disputes (#1350, test_arbitration_numbers.py) and of exceptions after a disposition (#1517, test_exception_numbers.py) come from one place each; #1258 shows them in the annotation progress."
     },
     {
       "id": "03-03-S440",
@@ -3788,9 +3789,9 @@
     },
     {
       "id": "04-02-S268",
-      "status": "moved",
-      "issue": 1517,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1517 builds the exception pool. The two wordings for a ruling of the project leader go to #1259."
+      "status": "partial",
+      "issue": 1259,
+      "note": "The final-exceptions change (#1517) verifies the names of the three and the arbiter's reason (exception-card.test.tsx); the two wordings for a ruling of the project leader go to #1259."
     },
     {
       "id": "03-03-S288",
@@ -3875,21 +3876,21 @@
     },
     {
       "id": "04-02-S485",
-      "status": "moved",
+      "status": "partial",
       "issue": 1351,
-      "note": "Added by a spec change (#1529); no test yet. #1517 verifies what is stored; #1351 completes it with the history tab."
+      "note": "The final-exceptions change (#1517) verifies which event stores a snapshot (test_exception_resolution.py); what the history tab shows goes to #1351."
     },
     {
       "id": "04-02-S486",
-      "status": "moved",
-      "issue": 1517,
-      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+      "status": "partial",
+      "issue": 1259,
+      "note": "The final-exceptions change (#1517) verifies (1) and the way back and the notice of (2) (annotation-workspace-page.exception.test.tsx); that the pool itself says it is empty, and only there, goes to #1259."
     },
     {
       "id": "04-02-S487",
-      "status": "moved",
-      "issue": 1517,
-      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+      "status": "partial",
+      "issue": 1351,
+      "note": "The final-exceptions change (#1517) verifies that all three can, and the part that is stored with the event (test_exception_resolution.py); the history tab goes to #1351."
     },
     {
       "id": "04-02-S488",
@@ -3923,9 +3924,10 @@
     },
     {
       "id": "04-02-S493",
+      "owner": "unit",
       "status": "moved",
       "issue": 1517,
-      "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+      "note": "The backend integration test (test_review_guideline_files.py) serves both files to the project leader, and the frontend page test (annotation-workspace-page.exception.test.tsx) shows both instructions, both files and no editing control; unit owns it because the Then is what he sees on screen."
     },
     {
       "id": "04-02-S494",
@@ -4019,9 +4021,9 @@
     },
     {
       "id": "04-02-S270",
-      "status": "moved",
-      "issue": 1517,
-      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool. That the pool shows it is empty is verified by #1259."
+      "status": "partial",
+      "issue": 1259,
+      "note": "The final-exceptions change (#1517) verifies that he is led back to the pool's place after the last item (annotation-workspace-page.exception-confirm.test.tsx); that the pool shows it is empty goes to #1259."
     },
     {
       "id": "04-02-S271",
