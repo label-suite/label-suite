@@ -185,12 +185,13 @@ body 和 `updateReviewArbitration` 相同（`ReviewArbitrationRequest`），授�
 
 ### Response
 
-| 欄位                                     | 多的值                                                                                                                                                      |
-| :--------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `finalCard.basis[]`、`ruling` 各項的依據 | `leader_annotator_no_arbiter`、`leader_reviewer_no_arbiter`、`leader_annotator_arbiters_involved`、`leader_reviewer_arbiters_involved`                      |
-| `ruling.items[].by`                      | `leader_no_arbiter`、`leader_arbiters_involved`                                                                                                             |
-| `ruledAs`（新的欄位）                    | `"arbiter"`、`"project_leader"` 或 `null`（還沒有人裁定）；還沒定稿時也有。`route` 不加值：負責人裁定而定稿的仍是 `arbitration`，例外收尾的仍是 `exception` |
-| `finalCard.conflicts[].steps[].role`     | 裁定那一段是 `project_leader`，`decision` 是 `annotator`、`reviewer`、`neither`                                                                             |
+| 欄位                                                          | 多的值                                                                                                                                                      |
+| :------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finalCard.basis[]`、`ruling` 各項的依據                      | `leader_annotator_no_arbiter`、`leader_reviewer_no_arbiter`、`leader_annotator_arbiters_involved`、`leader_reviewer_arbiters_involved`                      |
+| `ruling.items[].by`                                           | `leader_no_arbiter`、`leader_arbiters_involved`                                                                                                             |
+| `ruledAs`（新的欄位）                                         | `"arbiter"`、`"project_leader"` 或 `null`（還沒有人裁定）；還沒定稿時也有。`route` 不加值：負責人裁定而定稿的仍是 `arbitration`，例外收尾的仍是 `exception` |
+| `finalCard.conflicts[].steps[].role`                          | 裁定那一段是 `project_leader`，`decision` 是 `annotator`、`reviewer`、`neither`                                                                             |
+| `finalCard.conflicts[].steps[].isRuling`（新的欄位，boolean） | 這一段是裁定（仲裁者的與專案負責人的）；例外收尾、審核與標記是 `false`。專案負責人採某一邊時，只看角色分不出是裁定還是例外收尾                              |
 
 ### 欄位遮蔽
 

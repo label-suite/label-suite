@@ -52,20 +52,20 @@ classDiagram
   FinalExceptionService --> ExceptionRepository
 ```
 
-| 檔案                                                                                              | 做什麼                                                                                                                        |
-| :------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------- |
-| `T/repository/leader_rulings.py`                                                                  | 開放給專案負責人的單位：清單、項數、一個單位還開不開                                                                          |
-| `T/service/leader_rulings.py`                                                                     | 三個端點；讀與寫                                                                                                              |
-| `T/service/final_exceptions.py`                                                                   | 例外池的表：`ExceptionRepository.page` 的列，加上 `people_of`、`RulingRepository` 的理由與身分                                |
-| 修改 `T/repository/exceptions.py`、`T/repository/rulings.py`                                      | 一頁單位的三個人一次讀（現在的 `people` 一次只讀一項）；一批票的理由、時間與 `ruled_as`                                       |
-| `T/router/leader_rulings.py`、`T/schemas/leader_rulings.py`                                       | 端點與欄位                                                                                                                    |
-| 修改 `T/repository/arbitration_rules.py`                                                          | `Arbiters`（能用的仲裁者與他們在這個任務的全部成員資格）、`open_to_leader`                                                    |
-| 新增 `T/service/ruling_request.py`                                                                | 把 `arbitration.py` 的 `_Order`、`_prepared`、`ArbitrationItemsError` 搬出來，兩個 service 同一份；行為不變                   |
-| 修改 `T/service/arbitration.py`                                                                   | 等鎖時不再是審核員：`ClosingActionRunner` 丟的 `PermissionDeniedError` 換成 `NotFoundError`，做法同 `exception_resolution.py` |
-| 修改 `T/service/ruling_writer.py`、`T/repository/rulings.py`、`T/models/rulings.py`               | `ruled_as`                                                                                                                    |
-| 修改 `T/service/ruling_data.py`、`sent_review.py`、`review_unit_reader.py`、`T/conflict_chain.py` | 依據、決定者、`ruledAs` 與責任鏈的負責人裁定。`_step` 現在把每一筆 `adjudicated` 都寫成仲裁者，改看事件的角色                 |
-| 修改 `T/service/exception_items.py`（#1517）                                                      | `ExceptionRulerData` 現在只有 `role: "arbiter"`；加 `project_leader` 與 `ruledAs`                                             |
-| 修改 `T/service/review_facts.py`                                                                  | `RecordedStandings` 對專案負責人已經用 `left_to_the_leader`；再加上開放給他裁定的單位                                         |
+| 檔案                                                                                              | 做什麼                                                                                                                                                                                            |
+| :------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `T/repository/leader_rulings.py`                                                                  | 開放給專案負責人的單位：清單、項數、一個單位還開不開                                                                                                                                              |
+| `T/service/leader_rulings.py`                                                                     | 三個端點；讀與寫                                                                                                                                                                                  |
+| `T/service/final_exceptions.py`                                                                   | 例外池的表：`ExceptionRepository.page` 的列，加上三個人的姓名（新的 `ExceptionRepository.people_of(exception_ids)`，再用既有的 `submitters`、`annotator_names`）、`RulingRepository` 的理由與身分 |
+| 修改 `T/repository/exceptions.py`、`T/repository/rulings.py`                                      | 新增 `people_of`，一頁的三個人一次讀（現在的 `people` 一次只讀一項）；一批票的理由、時間與 `ruled_as`                                                                                             |
+| `T/router/leader_rulings.py`、`T/schemas/leader_rulings.py`                                       | 端點與欄位                                                                                                                                                                                        |
+| 修改 `T/repository/arbitration_rules.py`                                                          | `Arbiters`（能用的仲裁者與他們在這個任務的全部成員資格）、`open_to_leader`                                                                                                                        |
+| 新增 `T/service/ruling_request.py`                                                                | 把 `arbitration.py` 的 `_Order`、`_prepared`、`ArbitrationItemsError` 搬出來，兩個 service 同一份；行為不變                                                                                       |
+| 修改 `T/service/arbitration.py`                                                                   | 等鎖時不再是審核員：`ClosingActionRunner` 丟的 `PermissionDeniedError` 換成 `NotFoundError`，做法同 `exception_resolution.py`                                                                     |
+| 修改 `T/service/ruling_writer.py`、`T/repository/rulings.py`、`T/models/rulings.py`               | `ruled_as`                                                                                                                                                                                        |
+| 修改 `T/service/ruling_data.py`、`sent_review.py`、`review_unit_reader.py`、`T/conflict_chain.py` | 依據、決定者、`ruledAs` 與責任鏈的負責人裁定。`_step` 現在把每一筆 `adjudicated` 都寫成仲裁者，改看事件的角色                                                                                     |
+| 修改 `T/service/exception_items.py`（#1517）                                                      | `ExceptionRulerData` 現在只有 `role: "arbiter"`；加 `project_leader` 與 `ruledAs`                                                                                                                 |
+| 修改 `T/service/review_facts.py`                                                                  | `RecordedStandings` 對專案負責人已經用 `left_to_the_leader`；再加上開放給他裁定的單位                                                                                                             |
 
 ## 開放給專案負責人的條件
 
@@ -114,6 +114,27 @@ classDiagram
 ### 四、等鎖的時候身分變了
 
 `ClosingActionRunner.run` 在任務的鎖底下再讀一次成員資格，不符時丟 `PermissionDeniedError`。只有路徑上的作用角色算數，所以兩個 service 都換成 `404`：#1350 的仲裁現在在「還有別的角色」時回 `403`，本單一起改。平台關掉那一格仍是請求一開始的 `403`。
+
+## 看來源、路線或角色的地方
+
+負責人裁定讓三種東西多了值：`SettledBy`（`T/schemas/arbitration.py`）、依據，與「角色是專案負責人的 `adjudicated` 事件」。用「不是仲裁者就是例外池」這種寫法的地方都會說錯，全部列在這裡：
+
+| 位置                                                                                                | 現在                                                          | 改成                                     | task     |
+| :-------------------------------------------------------------------------------------------------- | :------------------------------------------------------------ | :--------------------------------------- | :------- |
+| `T/service/ruling_data.py` `ruling_data` 的 `by`                                                    | 不是例外池就是 `arbiter`                                      | 由票的 `ruled_as`                        | 4.4      |
+| `T/conflict_chain.py` `_step`                                                                       | `adjudicated` 一律是仲裁者                                    | 看事件的角色；另給 `is_ruling`           | 4.4      |
+| `T/service/sent_review.py` 的依據                                                                   | 存下的 `arbitration_*` 直接給                                 | 由 `ruled_as` 換成四種                   | 4.4      |
+| `T/service/exception_items.py` 的 `ruler`                                                           | `role="arbiter"` 寫死                                         | 由 `ruled_as`                            | 3.3      |
+| `AW/review/arbitration/ruling-results.tsx` `basisOf`                                                | 不是 `arbiter` 就是例外池採用                                 | 逐一對，沒有「其他」；認不得的不寫依據   | 7.6      |
+| `AW/review/conflict-chain.tsx` `useStepWords`                                                       | `neither` 一律「仲裁」；採 A、採 B 不是仲裁者就是「例外收尾」 | 看 `isRuling` 與角色                     | 7.6      |
+| 同檔 `stepWithout` 的 `isRuled`                                                                     | 只認仲裁者                                                    | 看 `isRuling`                            | 7.6      |
+| `AW/review/review-status-track.tsx`、`review-flow-sheet.tsx`、`unit-context.tsx`、`review-unit.tsx` | 只有 `route`                                                  | 多傳 `ruledAs`                           | 7.6      |
+| `AW/exception/dispute-sides.tsx`                                                                    | 一律「仲裁者：姓名」                                          | 三種來源                                 | 7.6      |
+| `RL/ruled-rows.tsx` 的 `RulingBasis`、`final-card.tsx` 的 `Basis`                                   | 五種依據直接當語言檔的鍵                                      | 加四種與兩種語言的字；型別從產生的列舉來 | 1.5、7.6 |
+
+**看過、不必改**，因為 `route` 不加值、事件的種類不變：`_route`、`review-snapshot.ts` 與 `send-arbitration.ts` 判斷裁定過沒有、`review_unit_reader.py` 與 `review_list.py` 看的是分支、`history_types.acting_as`（專案負責人的事件本來就回專案負責人）、`history_writer` 允許的角色、`repository/history.py` 的來源欄位、`history-actions.ts`。`history_visibility.py` 看事件角色的三處由 5.2 以負責人裁定的事件各驗一次。
+
+這幾個前端的對照都寫成逐一列出的 `switch` 或 `satisfies Record<…>`，少一種時型別檢查就失敗；1.5 產生新的型別時會先在這裡紅。
 
 ## 同時發生
 

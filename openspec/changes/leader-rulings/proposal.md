@@ -38,7 +38,7 @@
 - `review-result`：責任鏈接上負責人裁定
 - `exception-workspace`：入口與「已清空」；定案來源的兩種字
 - `review-workspace`：狀態軌寫得出「負責人裁定後」
-- `review-arbitration`：等鎖時失去審核員資格一律是找不到（#1517 後端記下的）
+- `review-arbitration`：只能看的卡寫得出負責人裁定；等鎖時失去審核員資格一律是找不到（#1517 後端記下的）
 - `backend-code-boundaries`：讀票的地方多兩處
 - `database-migration`：票多一欄
 
