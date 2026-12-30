@@ -44,6 +44,7 @@ export interface ExceptionColumnsProps {
 const NOTHING_YET = {
   outputTypes: [],
   itemNames: [],
+  runType: "official_run",
   exceptionId: null,
   exception: { kind: "loading" },
   queue: { kind: "loading" },
@@ -72,7 +73,7 @@ export function ExceptionColumns(props: ExceptionColumnsProps) {
   const [guideOpen, setGuideOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const shown = open ?? NOTHING_YET;
-  const { outputTypes, itemNames } = shown;
+  const { outputTypes, itemNames, runType } = shown;
   const count = useCount(open);
   const guide =
     open === null
@@ -117,7 +118,8 @@ export function ExceptionColumns(props: ExceptionColumnsProps) {
               }}
             />
             <ExceptionArea
-              {...{ outputTypes, itemNames, titleRef }}
+              {...{ outputTypes, itemNames, runType, titleRef }}
+              onConfirm={() => undefined}
               exception={retrying(shown.exception, () => {
                 onRetry("question");
               })}

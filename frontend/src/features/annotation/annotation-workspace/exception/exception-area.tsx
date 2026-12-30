@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 
+import type { AnnotationRunType } from "@/lib/annotation-address";
+
 import type { OutputType } from "../answering/answer-blocks";
 import { QuestionCard } from "../question-card";
 import { QuestionSkeleton } from "../question-skeleton";
@@ -23,19 +25,24 @@ export interface ExceptionAreaProps {
   outputTypes: readonly OutputType[];
   /** The names of a pair's texts; empty when the item is not a pair. */
   itemNames: readonly string[];
+  /** The stage. */
+  runType: AnnotationRunType;
+  /** 「確認處置」 was pressed. */
+  onConfirm: () => void;
   /** The item's name, for the page that places the focus. */
   titleRef: RefObject<HTMLHeadingElement | null>;
 }
 
 /** The question above and the one card of the exception below. */
 function OpenedException(props: ExceptionAreaProps & { exceptionKey: string }) {
-  const { exceptionKey: key, outputTypes, itemNames, titleRef } = props;
+  const { exceptionKey: key, itemNames } = props;
   const exception = useException(key);
   if (exception === null) return null;
   return (
     <>
       <QuestionCard fields={exception.content.item} itemNames={itemNames} />
-      <ExceptionCard {...{ exception, outputTypes, titleRef }} />
+      {/* Another exception is another card: nothing of the one before is still open in it. */}
+      <ExceptionCard key={key} {...props} exception={exception} />
     </>
   );
 }

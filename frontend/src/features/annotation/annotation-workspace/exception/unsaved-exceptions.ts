@@ -11,6 +11,7 @@ import type { AnnotationRunType } from "@/lib/annotation-address";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import { leadClock, type LeadClock, type ReadAt } from "../submission/use-lead-time";
+import type { ExceptionAction } from "./exception-outcome";
 
 /** An exception as it is opened. */
 export interface ExceptionStart {
@@ -28,8 +29,12 @@ export interface ExceptionStart {
 
 /** Everything of one exception. */
 export interface KeptException extends ExceptionStart {
-  /** How long he has looked at it. */
+  /** How long he has looked at it; it goes on as long as what he holds of it does. */
   clock: LeadClock;
+  /** What he has chosen; null while nothing is. */
+  action: ExceptionAction | null;
+  /** Why; empty without a reason. */
+  reason: string;
 }
 
 /** Whose exception it is: the four together. */
@@ -71,12 +76,45 @@ export function isOpenException(key: string): boolean {
   return opened.get(scopeOfKey(key)) === key && kept.has(key);
 }
 
-/** Opens an exception with a reading that was made for this opening. */
+/** Whether he has begun to decide. */
+const isHeld = ({ action, reason }: KeptException) => action !== null || reason.trim() !== "";
+
+/** An exception nobody has begun on, or what he had of it with what it is now. */
+function begun(start: ExceptionStart, before: KeptException | null): KeptException {
+  const fresh = { ...start, clock: leadClock(start.readAt), action: null, reason: "" };
+  if (before === null || !isHeld(before)) return fresh;
+  const { clock, reason, action } = before;
+  // An answer of his own is not offered any more once an item of its output type is left out.
+  const isOffered = action !== "custom" || start.content.customAnswer.isOffered;
+  return { ...start, clock, reason, action: isOffered ? action : null };
+}
+
+/**
+ * Opens an exception with a reading that was made for this opening. What he
+ * holds of it stays; the tab's others that hold nothing are forgotten.
+ */
 export function openException(key: string, start: ExceptionStart): void {
   opened.set(scopeOfKey(key), key);
   const tabId = key.split(SEPARATOR)[0] ?? "";
-  const others = [...kept].filter(([other]) => !isOfTab(other, tabId));
-  emit(new Map(others).set(key, { ...start, clock: leadClock(start.readAt) }));
+  const next = begun(start, getException(key));
+  const others = [...kept].filter(([other, each]) => !isOfTab(other, tabId) || isHeld(each));
+  emit(new Map(others).set(key, next));
+}
+
+/** Changes what he holds of an exception. */
+function change(key: string, by: (exception: KeptException) => Partial<KeptException>): void {
+  const exception = getException(key);
+  if (exception !== null) emit(new Map(kept).set(key, { ...exception, ...by(exception) }));
+}
+
+/** He chose one of the four; nothing is sent. */
+export function chooseAction(key: string, action: ExceptionAction): void {
+  change(key, () => ({ action }));
+}
+
+/** He wrote why. */
+export function writeReason(key: string, reason: string): void {
+  change(key, () => ({ reason }));
 }
 
 /** The exception is not on the page any more: when he comes back to it, it is opened anew. */

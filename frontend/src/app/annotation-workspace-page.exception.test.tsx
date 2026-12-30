@@ -8,6 +8,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ENTITY,
+  RELATION,
+  SCORES,
+} from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
+import {
   TASK_ID,
   exceptionBackend,
   exceptionIdOf,
@@ -16,6 +21,13 @@ import {
   left,
   type ExceptionBackend,
 } from "@/features/annotation/annotation-workspace/exception/exception-fixtures.test-helper";
+import {
+  ABSENT,
+  RELATED,
+  dispute,
+  sideWith,
+} from "@/features/annotation/annotation-workspace/review/arbitration/arbitration-fixtures.test-helper";
+import { reviewed } from "@/features/annotation/annotation-workspace/review/review-unit-data.test-helper";
 import {
   reviewBackend,
   reviewUrl,
@@ -209,6 +221,82 @@ describe("外殼", () => {
     expect(tabNames()).toHaveLength(2);
     expect(tabNames()[0]).toContain("例外處置");
     expect(tabNames()[1]).toContain("審核");
+  });
+});
+
+describe("左欄與卡片說的是同一項", () => {
+  const entry = (row: HTMLElement | undefined) =>
+    within(row ?? document.body).queryByTestId("ws-exception-queue-entry")?.textContent ?? null;
+
+  it.each([
+    ["zh-TW", "實體辨識 · ", "這個審核單位還有 3 項待處置（含這一項）。"],
+    ["en", "實體辨識 · ", "3 exceptions left in this review unit, including this one."],
+  ] as const)("[04-02-S489] 左側清單分得出是哪一項 (%s)", async (language, type, leftOver) => {
+    const relation = sideWith(RELATED.answers[1].value);
+    backend.outputTypes = [ENTITY, RELATION];
+    backend.units = [
+      exceptionUnit({
+        n: 1,
+        answer: [...RELATED.answers],
+        disputes: [
+          left("心房"),
+          left("左心房"),
+          { ...dispute(RELATION, relation, ABSENT), isWhole: true },
+        ],
+      }),
+      exceptionUnit({
+        n: 2,
+        item: 1,
+        annotator: { annotatorId: "other", name: "李小華", code: null },
+        disputes: [left("淤滯")],
+      }),
+    ];
+    await openException(backend, exceptionUrl(), language);
+
+    expect(rows()).toHaveLength(4);
+    const [first, second, whole] = rows();
+    expect(entry(first)).toMatch(/[「“]心房[」”]/);
+    expect(entry(second)).toContain("左心房");
+    expect(entry(whole)).toBeNull();
+    expect(whole).toHaveTextContent(RELATION.name);
+    expect(itemName().textContent).toBe(`${type}${entry(first) ?? ""}`);
+    expect(first).toHaveAccessibleName(new RegExp(`王小明.*心房`));
+    expect(screen.getAllByTestId("ws-exception-pool-item")).toHaveLength(1);
+    expect(screen.getByText(leftOver)).toBeVisible();
+
+    await userEvent.click(rows()[3] ?? document.body);
+    await waitFor(() => {
+      expect(itemName()).toHaveTextContent("淤滯");
+    });
+    expect(itemName().textContent).toBe(`${type}${entry(rows()[3]) ?? ""}`);
+    expect(screen.queryByTestId("ws-exception-pool-left")).toBeNull();
+  });
+
+  it("of a score the dimension is written and not the number", async () => {
+    const scores = (value: number) => sideWith({ scores: [{ dimension: "流暢度", value }] });
+    backend.outputTypes = [SCORES];
+    backend.units = [
+      exceptionUnit({
+        n: 1,
+        answer: [
+          reviewed(
+            SCORES,
+            {
+              scores: [
+                { dimension: "流暢度", value: 4 },
+                { dimension: "忠實度", value: 2 },
+              ],
+            },
+            { answerMark: null },
+          ),
+        ],
+        disputes: [dispute(SCORES, scores(4), scores(1))],
+      }),
+    ];
+    await openException(backend);
+
+    expect(entry(rows()[0])).toBe("流暢度");
+    expect(itemName()).toHaveTextContent(/^多維度 · 流暢度$/);
   });
 });
 
