@@ -2,15 +2,20 @@
 
 ``scripts/measure-annotation-reads.mjs`` sends this file to ``python -`` in the measured back-end
 container, so it imports the application and nothing of the tests. It submits a changed answer to
-the first item of the only run there is, as the annotator who holds it, through the service that
-the route calls, and prints three times in seconds: finding the next item, the whole submission,
-and how long its locks were held.
+an item of the only run there is, as the annotator who holds it, through the service that the route
+calls: the first of the list, or the one at the place that is given, ``python - 2``. It prints four
+times in seconds: finding the next item from the call to its answer, which includes building and
+compiling the statements, as every run is a new process; what the database took of that; the whole
+submission; and how long its locks were held.
 """
 
 import asyncio
 import json
+import sys
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 
@@ -33,6 +38,7 @@ from app.modules.task.models import (
 )
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from app.modules.task.repository.next_item import NextItemRepository
 from app.modules.task.schemas import AnnotationWriteRequest
 from app.modules.task.service import AnnotationWriteService
 from app.modules.task.workspace_settings import WorkspaceCatalog
@@ -70,8 +76,27 @@ class Stopwatch:
         self.released_at = time.perf_counter()
 
 
-async def _first(db: AsyncSession, task_id: uuid.UUID | None) -> Any:
-    """Return the first item of the list with its slot, its holder and its record."""
+@contextmanager
+def _timed_search() -> Iterator[list[float]]:
+    """Time every search for the next item from its call to its answer."""
+    search, took = NextItemRepository.next_unsubmitted, list[float]()
+
+    async def timed(self: NextItemRepository, *given: Any) -> uuid.UUID | None:
+        started = time.perf_counter()
+        try:
+            return await search(self, *given)
+        finally:
+            took.append(time.perf_counter() - started)
+
+    NextItemRepository.next_unsubmitted = timed  # type: ignore[method-assign, assignment]
+    try:
+        yield took
+    finally:
+        NextItemRepository.next_unsubmitted = search  # type: ignore[method-assign]
+
+
+async def _first(db: AsyncSession, task_id: uuid.UUID | None, place: int) -> Any:
+    """Return the item at a place of the list with its slot, its holder and its record."""
     of_task = [] if task_id is None else [TaskAnnotationAssignment.task_id == task_id]
     slot = TaskAnnotationAssignment
     return (
@@ -87,7 +112,7 @@ async def _first(db: AsyncSession, task_id: uuid.UUID | None) -> Any:
             .join(TaskRunItem, TaskRunItem.dataset_item_id == slot.dataset_item_id)
             .join(TaskMembership, TaskMembership.id == slot.assignee_membership_id)
             .join(AnnotationRecord, AnnotationRecord.assignment_id == slot.id)
-            .where(TaskRunItem.list_position == 1, *of_task)
+            .where(TaskRunItem.list_position == place, *of_task)
         )
     ).one()
 
@@ -99,20 +124,21 @@ async def _session_of(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
 
 
 async def submit_once(
-    engine: AsyncEngine, task_id: uuid.UUID | None = None
+    engine: AsyncEngine, task_id: uuid.UUID | None = None, place: int = 1
 ) -> tuple[dict[str, float], int]:
-    """Submit a changed answer to the first item once.
+    """Submit a changed answer to one item once.
 
     Args:
         engine: An engine on the database; its statements are watched from now on.
         task_id: The task; may be left out when there is only one.
+        place: The place of the item in the list, from 1; it was submitted before.
 
     Returns:
-        The three times in seconds, and how many statements were sent.
+        The four times in seconds, and how many statements were sent.
     """
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     async with sessions() as db:
-        first = await _first(db, task_id)
+        first = await _first(db, task_id, place)
         session_id = await _session_of(db, first.user_id)
     label = ("positive", "neutral", "negative")[first.version % 3]
     body = AnnotationWriteRequest.model_validate(
@@ -146,13 +172,15 @@ async def submit_once(
         catalog = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG)
         service = AnnotationWriteService(db, catalog=catalog)
         started = time.perf_counter()
-        outcome = await service.write(
-            grant, "dry_run", str(first.dataset_item_id), body, "submission"
-        )
+        with _timed_search() as searches:
+            outcome = await service.write(
+                grant, "dry_run", str(first.dataset_item_id), body, "submission"
+            )
         took = time.perf_counter() - started
     assert outcome.next_item_id is not None
     return {
-        "next item": watch.finding,
+        "next item": sum(searches),
+        "next item, database": watch.finding,
         "submission": took,
         "locks held": watch.released_at - watch.locked_at,
     }, watch.statements
@@ -162,7 +190,7 @@ async def main() -> dict[str, float]:
     """Submit once to the only run of the configured database and return the times."""
     engine = create_engine(DatabaseSettings())
     try:
-        times, _ = await submit_once(engine)
+        times, _ = await submit_once(engine, place=int(sys.argv[1]) if sys.argv[1:] else 1)
         return times
     finally:
         await engine.dispose()

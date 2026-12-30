@@ -12,6 +12,7 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ARBITRATION_LIMIT, rulingOf } from "../arbitration-reads.mjs";
+import { RECOUNT_LIMIT, SHARED_LIMIT, countingTime, recount } from "../next-item-reads.mjs";
 import { EXCEPTION_LIMIT, LEFT, exceptionOnce, resolutionOf } from "../exception-reads.mjs";
 import {
   CASES,
@@ -105,15 +106,18 @@ describe("judge", () => {
     assert.equal(NEXT_ITEM_LIMIT, 2);
     const names = CASES.submit("worked").map(({ name }) => name);
     assert.equal(names.filter((name) => name.startsWith("next item")).length, 3);
+    const third = (measured, name) =>
+      measured.submit.findLast((read) => read.name === `${name}, time 3`);
     for (const tier of ["lite", "production"])
       assert.deepEqual(
-        problems(tier, (measured) => (measured.submit.at(-3).seconds = 2.01)),
+        problems(tier, (measured) => (third(measured, "next item").seconds = 2.01)),
         ["submit (worked), next item, time 3: 2.01 s, limit 2 s"],
       );
     assert.deepEqual(
       problems("production", (measured) => {
-        measured.submit.at(-2).seconds = 4;
-        measured.submit.at(-1).seconds = 5.5;
+        third(measured, "the database's part").seconds = 9;
+        third(measured, "submission").seconds = 4;
+        third(measured, "locks held").seconds = 5.5;
       }),
       ["submit (worked), locks held, time 3: 5.50 s, limit 5 s"],
     );
@@ -986,6 +990,87 @@ describe("the cases of an arbiter", () => {
         ...{ outputType: "x", itemKey, choice: "reviewer", reason: "" },
       })),
     });
+  });
+});
+
+describe("the next item of a run that many share", () => {
+  const cases = ["next-item", "next-item-more"];
+  const slow = (name, read, seconds, state = "worked", tier = "production") =>
+    problems(tier, (measured) => {
+      const all = measured[name].filter((one) => one.state === state);
+      all.find((one) => one.name === read).seconds = seconds;
+    });
+
+  test("the amounts are those of the design", () => {
+    assert.match(AMOUNTS, /"next-item": Case\(tasks=1, items=200_000, per_item=1, people=50\)/);
+    assert.match(
+      AMOUNTS,
+      /"next-item-more": Case\(tasks=1, items=200_000, per_item=1, people=20\)/,
+    );
+    assert.match(AMOUNTS, /"recount": Case\(tasks=1, items=200_000, per_item=1, submitted=True\)/);
+  });
+
+  test("with 4,000 each a tenth of a second holds, however far and with what statistics", () => {
+    assert.equal(SHARED_LIMIT, 0.1);
+    const searches = CASES["next-item"]("worked").filter(({ name }) => name.startsWith("next"));
+    assert.equal(searches.length, 9);
+    assert.deepEqual([...new Set(searches.map(({ args }) => args[0]))], ["1", "2", "3"]);
+    for (const { name } of searches) {
+      for (const state of ["new", "worked"])
+        assert.deepEqual(slow("next-item", name, 0.104, state), [
+          `next-item (${state}), ${name}: 0.104 s, limit 0.1 s`,
+        ]);
+      assert.deepEqual(slow("next-item", name, 0.104, "worked", "lite").length, 1);
+      assert.deepEqual(slow("next-item-more", name, 5), []);
+    }
+  });
+
+  test("it is the time from the call to the answer that is judged", () => {
+    const [search, database] = CASES["next-item"]("worked");
+    assert.deepEqual([search.probe, database.probe], ["next item", "next item, database"]);
+    assert.deepEqual(slow("next-item", database.name, 5), []);
+    // The database was quick and all else was not.
+    assert.equal(slow("next-item", search.name, 0.2).length, 1);
+  });
+
+  test("what was not measured is a problem in each of them", () => {
+    for (const name of cases)
+      assert.deepEqual(
+        problems("lite", (measured) => measured[name].splice(0, 1)),
+        [`${name} (worked), next item, the last one left, time 1: not measured`],
+      );
+  });
+
+  test("counting is timed by the database and comes after the searches without statistics", () => {
+    const last = CASES["next-item"]("new").at(-1);
+    assert.match(
+      last.counting,
+      /ANALYZE task_annotation_assignment, annotation_record, annotation_review_unit;/,
+    );
+    assert.equal(
+      CASES["next-item"]("worked").some(({ counting }) => counting),
+      false,
+    );
+    assert.equal(countingTime("Timing is on.\nANALYZE\nTime: 412.500 ms\n"), 0.4125);
+    assert.equal(countingTime("ANALYZE\nTime: 1412.500 ms (00:01.413)\n"), 1.4125);
+    assert.throws(() => countingTime("ANALYZE\n"), /did not say/);
+  });
+
+  test("PostgreSQL has to count again in time, and SQLite has nothing to count", () => {
+    assert.deepEqual(CASES.recount("worked"), []);
+    const calls = [];
+    const reads = recount(
+      () => calls.push("load"),
+      () => (calls.push("check"), { "counted again": 61, "not without the setting": 180 }),
+    );
+    assert.deepEqual(calls, ["load", "check"]);
+    const other = problems("production", (measured) => (measured.recount = reads));
+    assert.deepEqual(other, []);
+    reads[0].seconds = RECOUNT_LIMIT + 1;
+    assert.deepEqual(
+      problems("production", (measured) => (measured.recount = reads)),
+      ["recount (new), counted again after 3,000 rows: 201.00 s, limit 200 s"],
+    );
   });
 });
 
