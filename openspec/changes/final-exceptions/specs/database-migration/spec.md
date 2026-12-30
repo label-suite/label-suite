@@ -4,7 +4,7 @@
 
 ### Requirement: 例外收尾的表可升可降
 
-新的遷移 SHALL 建立例外收尾一張表，兩種資料庫相同，MUST NOT 改變其他的表。同一次確認裡一張票 SHALL 至多一列；處置 SHALL 只有四種；自訂的答案 SHALL 只在自訂時有值。收尾 MUST NOT 能修改或刪除。存著任何一筆時降到前一版 MUST 失敗並說明原因，什麼都不改；沒有時 SHALL 降得回去。
+新的遷移 SHALL 建立例外收尾一張表，兩種資料庫相同，MUST NOT 改變其他的表。同一次確認裡一張票 SHALL 至多一列；處置 SHALL 只有四種；自訂的答案 SHALL 只在自訂時有值；每一列 SHALL 有請求的摘要。收尾 MUST NOT 能修改或刪除。存著任何一筆時降到前一版 MUST 失敗並說明原因，什麼都不改；沒有時 SHALL 降得回去。
 
 來源：規格 04-02 §最終例外池是最後一道出口 第 5、7、11 條、§跨回合、凍結與併發 第 8 條；ADR-003 D7；backend-agent-rules B5、B6；`system-design.md` §資料模型異動。
 

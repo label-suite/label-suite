@@ -109,21 +109,21 @@ path 與 `runType`。
 
 ### Response
 
-| 欄位                                                 | 型別                                               | nullable | 說明                                                                                          |
-| :--------------------------------------------------- | :------------------------------------------------- | :------- | :-------------------------------------------------------------------------------------------- |
-| `exceptionId`、`unitId`、`datasetItemId`、`sampleId` | string                                             | 否       |                                                                                               |
-| `position`                                           | integer                                            | 否       | 在清單裡是第幾項，從 1                                                                        |
-| `item`                                               | 同 `getReviewWorkspaceUnit` 的題目                 | 否       | 遮蔽相同                                                                                      |
-| `answer`                                             | 同左的 `answer.outputs`                            | 否       | 標記員送出的整份                                                                              |
-| `annotator`、`reviewer`、`ruler`                     | `{ name, shortCode, deletedCode }`                 | 否       | 三個人；`ruler` 另有 `role`，現在一律 `arbiter`，#1259 加 `project_leader`                    |
-| `rulingReason`                                       | string                                             | 否       | 可以是空的                                                                                    |
-| `resolutionRevision`                                 | integer                                            | 否       | 這個單位收尾過幾次；確認時送回                                                                |
-| `openItem`                                           | integer                                            | 否       | 打開的是 `items` 的第幾項，從 0                                                               |
-| `items[]`                                            | `ArbitrationItemData` 去掉 `itemKey`，加 `outcome` | 否       | 這個單位的**每一項**；`outcome` 同 `SettledOutcome`                                           |
-| `agreedRelations`                                    | 同 `ArbitrationData`                               | 否       |                                                                                               |
-| `settledCustom`                                      | `{ outputType, value, bypassed }[]`                | 否       | 已經用自訂答案換掉的輸出類型                                                                  |
-| `settledEntities`                                    | `AnswerValue`                                      | 是       | 這個單位目前已定案的實體；打開的那一項不是關係、或任務沒有實體時 `null`；一個都沒有是空的清單 |
-| `customAnswer`                                       | `{ isOffered, refusedBecause }`                    | 否       | `refusedBecause`：`"dry_run"`、`"excluded"` 或 `null`                                         |
+| 欄位                                                 | 型別                                                    | nullable | 說明                                                                                                                                                              |
+| :--------------------------------------------------- | :------------------------------------------------------ | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exceptionId`、`unitId`、`datasetItemId`、`sampleId` | string                                                  | 否       |                                                                                                                                                                   |
+| `position`                                           | integer                                                 | 否       | 在清單裡是第幾項，從 1                                                                                                                                            |
+| `item`                                               | 同 `getReviewWorkspaceUnit` 的題目                      | 否       | 遮蔽相同                                                                                                                                                          |
+| `answer`                                             | 同左的 `answer.outputs`                                 | 否       | 標記員送出的整份                                                                                                                                                  |
+| `annotator`、`reviewer`、`ruler`                     | `{ name, shortCode, deletedCode }`                      | 否       | 三個人；`ruler` 另有 `role`，現在一律 `arbiter`，#1259 加 `project_leader`                                                                                        |
+| `rulingReason`                                       | string                                                  | 否       | 可以是空的                                                                                                                                                        |
+| `resolutionRevision`                                 | integer                                                 | 否       | 這個單位收尾過幾次；確認時送回                                                                                                                                    |
+| `openItem`                                           | integer                                                 | 否       | 打開的是 `items` 的第幾項，從 0                                                                                                                                   |
+| `items[]`                                            | `ArbitrationItemData` 去掉 `itemKey`，加 `outcome`      | 否       | 這個單位的**每一項**；`outcome` 同 `SettledOutcome`                                                                                                               |
+| `agreedRelations`                                    | 同 `ArbitrationData`                                    | 否       |                                                                                                                                                                   |
+| `settledCustom`                                      | `{ outputType, value, bypassed }[]`                     | 否       | 已經用自訂答案換掉的輸出類型                                                                                                                                      |
+| `connectableEntities`                                | 同審核單位 `entities` 的每一項（`text`、`label`、位置） | 是       | 關係的自訂答案可以拉的實體。任務也有實體時是目前已定案的；只有關係時是資料集提供、標記員看得到的。打開的不是關係、或不提供自訂答案時 `null`；一個都沒有是空的清單 |
+| `customAnswer`                                       | `{ isOffered, refusedBecause }`                         | 否       | `refusedBecause`：`"dry_run"`、`"excluded"` 或 `null`                                                                                                             |
 
 畫面用 `answer`、`items`、`agreedRelations` 與 `settledCustom` 算合不合得起來、會取代哪幾項、哪些關係會不列入。
 
@@ -135,7 +135,7 @@ path 與 `runType`。
   "rulingReason": "兩邊的範圍都不對",
   "ruler": { "name": "李雅婷", "shortCode": null, "deletedCode": null, "role": "arbiter" },
   "settledCustom": [],
-  "settledEntities": null,
+  "connectableEntities": null,
   "customAnswer": { "isOffered": true, "refusedBecause": null }
 }
 ```
@@ -197,7 +197,7 @@ body 授權之後才讀，最多 5 MiB（`frontend/nginx.conf` 的 6m 路徑加�
 | `nextId`       | string（UUID） | 是       | 同一個單位的下一項，再照清單順序；`null` 是沒有開得了的 |
 | `hasBlocked`   | boolean        | 否       | 剩下的都是他自己還沒送出標記的                          |
 
-內容和他自己送出過的相同：`200`，沒有寫入，三個欄位重算。不說單位有沒有定稿、回合有沒有結束。
+同一個人的同一份請求（那一項、`resolutionRevision`、處置、理由與自訂的答案都相同；`startedAt` 與 `leadTimeMs` 不算）：`200`，沒有寫入，三個欄位重算。中間別人處置過別的項也一樣。不說單位有沒有定稿、回合有沒有結束。
 
 ### 欄位遮蔽
 
@@ -255,11 +255,13 @@ body 授權之後才讀，最多 5 MiB（`frontend/nginx.conf` 的 6m 路徑加�
 
 `EXCEPTION_INVALID` 的 `errors`，`field` 只寫位置，不含鍵、標籤或文字：
 
-| `field`         | `code`                                                         | 意思                                 |
-| :-------------- | :------------------------------------------------------------- | :----------------------------------- |
-| `action`        | `overlap`、`too_many`                                          | 採用的那一邊和已定案的合不起來       |
-| `action`        | `custom_not_offered`                                           | 試標，或同一種輸出類型已經有一項排除 |
-| `customAnswer…` | #1317 的 `ANNOTATION_INVALID` 那一組，不含「無法判定要寫理由」 | 自訂答案不合法，位置寫到哪一筆       |
+| `field`                    | `code`                                                         | 意思                                                                   |
+| :------------------------- | :------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `action`                   | `overlap`、`too_many`                                          | 採用的那一邊和已定案的合不起來                                         |
+| `action`                   | `custom_not_offered`                                           | 試標，或同一種輸出類型已經有一項排除                                   |
+| `customAnswer…`            | #1317 的 `ANNOTATION_INVALID` 那一組，不含「無法判定要寫理由」 | 自訂答案不合法，位置寫到哪一筆；不因為別的輸出類型是「無法判定」而略過 |
+| `customAnswer.value.….<n>` | `place_required`                                               | 那一筆範圍、或關係的某一個部分沒有位置                                 |
+| `customAnswer.value.….<n>` | `not_connectable`                                              | 主體或客體不是給過他選的實體，或帶的類型不是那個實體的                 |
 
 ## 一定不會出現的
 
