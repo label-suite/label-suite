@@ -5,7 +5,7 @@
  * entities and relations, two leaders at once, a tab that is left before its answer
  * comes, a phone, the keyboard alone, and what the others may see. Which decisions are
  * let through and what they make of the answers is proved by the backend's tests.
- * Requests are only ever delayed, never answered by a journey. Waits are web-first
+ * Requests are only ever delayed or dropped, never answered by a journey. Waits are web-first
  * assertions or expect.poll; there is no fixed sleep.
  */
 import type { Browser, Locator, Page } from "@playwright/test";
@@ -577,18 +577,31 @@ test("手機上別人先處置了前面的項也走得下去: the open one is fo
   const other = await secondLeader(browser, page, made);
   for (const each of left.slice(0, SETTLED)) await resolve(other, made, each, "annotator");
 
+  // Where the open one is by then cannot be found out at first: the request gets no answer.
+  const itsRead = `**/exception-items/${open.exceptionId}?*`;
+  await page.route(itsRead, (route) => route.abort());
   // An answer of his own would replace what the other settled, so it is not stored and all is read again.
-  const found = page.waitForResponse((response) => {
-    const { pathname, searchParams } = new URL(response.url());
-    return pathname.endsWith("/exception-items") && searchParams.get("offset") === "0";
-  });
   await confirmButton(page).click();
   await expect(told(page)).toHaveText(WORDS["zh-TW"].changed);
   await expect(page.getByTestId("ws-progress-text")).toHaveText(
     WORDS["zh-TW"].progress(COUNT + 1 - SETTLED),
   );
   await expect(page.getByTestId("ws-sample-column")).toBeHidden();
+  await expect(moveButton(page, "next")).toHaveAttribute("aria-disabled", "true");
+  const failure = page.getByTestId("ws-content-scroll").getByTestId("ws-load-error");
+  await expect(failure).toContainText("清單載入失敗");
+  // He is at the end of the card, and the way on is in sight there.
+  await expect(failure.getByRole("button", { name: "重試" })).toBeInViewport({ ratio: 1 });
+  await expectNoSideScroll(page);
+  await expect(markRows(customAnswer(page))).toHaveCount(1);
+  await page.unroute(itsRead);
+
   // It was on the second page of the list and is on the first now; until that is read nothing moves.
+  const found = page.waitForResponse((response) => {
+    const { pathname, searchParams } = new URL(response.url());
+    return pathname.endsWith("/exception-items") && searchParams.get("offset") === "0";
+  });
+  await failure.getByRole("button", { name: "重試" }).click();
   await found;
   await expect(moveButton(page, "previous")).toBeEnabled();
   await expect(moveButton(page, "next")).toBeEnabled();
@@ -626,9 +639,21 @@ for (const language of LANGUAGES) {
   });
 }
 
-/** Where the first of the decisions stands on the screen. */
-async function topOf(button: Locator): Promise<number> {
-  return (await button.boundingBox())!.y;
+/** Where each of the four decisions stands on the screen. */
+async function placesOf(page: Page): Promise<{ x: number; y: number }[]> {
+  await expect(actionButtons(page)).toHaveCount(4);
+  const boxes = await Promise.all(
+    (await actionButtons(page).all()).map((each) => each.boundingBox()),
+  );
+  return boxes.map((box) => ({ x: box!.x, y: box!.y }));
+}
+
+/** Expects none of the four to have moved, down or aside. */
+async function expectUnmoved(page: Page, before: readonly { x: number; y: number }[]) {
+  for (const [index, { x, y }] of (await placesOf(page)).entries()) {
+    expect(Math.abs(x - before[index]!.x), `x of decision ${String(index)}`).toBeLessThanOrEqual(1);
+    expect(Math.abs(y - before[index]!.y), `y of decision ${String(index)}`).toBeLessThanOrEqual(1);
+  }
 }
 
 test("[04-02-S495] 例外處置的題目文字只出現一次", async ({ browser, page }) => {
@@ -661,11 +686,11 @@ test("[04-02-S495] 例外處置的題目文字只出現一次", async ({ browser
     const button = actionButton(page, "custom");
     // Brings it into sight as the press would, and only then looks where it is.
     await button.click({ trial: true });
-    const before = await topOf(button);
+    const before = await placesOf(page);
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await expect(customAnswer(page).getByRole("textbox").first()).toBeVisible();
-    expect(Math.abs((await topOf(button)) - before)).toBeLessThanOrEqual(1);
+    await expectUnmoved(page, before);
     await expect(questionText(page)).toHaveCount(0);
     await expect(textsOnPage(page)).toHaveCount(1);
     await markEntity(customAnswer(page), [1, 4], "ORG");
@@ -717,12 +742,12 @@ test("選自訂答案時畫面不跳: a long and a short text, two widths, with 
             for (const button of [custom, adopt]) {
               if (by === "mouse") await button.click({ trial: true });
               else await button.focus();
-              const before = await topOf(button);
+              const before = await placesOf(page);
               if (by === "mouse") await button.click();
               else await page.keyboard.press("Enter");
               await expect(button).toHaveAttribute("aria-pressed", "true");
               await expect(customAnswer(page)).toHaveCount(button === custom ? 1 : 0);
-              expect(Math.abs((await topOf(button)) - before)).toBeLessThanOrEqual(1);
+              await expectUnmoved(page, before);
               await expect(button).toBeFocused();
             }
           });

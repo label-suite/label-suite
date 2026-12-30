@@ -285,13 +285,12 @@ export async function openException(
   await expectException(page, exception);
 }
 
-/** Decides without confirming. A press the page did not take while it was drawn is made again. */
+/** Decides without confirming, with one press: one that is lost is a fault of the page. */
 export async function decideOn(page: Page, action: Action): Promise<void> {
   const button = actionButton(page, action);
-  await expect(async () => {
-    if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true", { timeout: 1_000 });
-  }).toPass();
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
 }
 
 /** Expects to be where the task's exception pool is. */
