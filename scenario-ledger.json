@@ -4070,6 +4070,96 @@
       "status": "moved",
       "issue": 1517,
       "note": "Added by a spec change (#1529); no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S256",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S257",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S258",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S259",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S260",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S261",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S262",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S263",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S264",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S265",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S266",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S267",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S269",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
+    },
+    {
+      "id": "04-02-S270",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool. That the pool shows it is empty is verified by #1259."
+    },
+    {
+      "id": "04-02-S271",
+      "status": "moved",
+      "issue": 1517,
+      "note": "Handed over by the split of #1350; no test yet. #1517 builds the exception pool."
     }
   ]
 }
