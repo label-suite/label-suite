@@ -32,9 +32,11 @@ _FIELDS = {
     "outputs",
     "decisions",
     "items",
+    "custom_answer",
 }
 """The request fields that become part of a task, next to the names in ``field_roles``, of an
-annotator's answer, of a reviewer's decisions or of a ruling; other texts have their own rules."""
+annotator's answer, of a reviewer's decisions, of a ruling or of a project leader's own answer; the
+reason of the latter is looked at by its model, and other texts have their own rules."""
 
 
 def _unstorable(value: object, path: _Path) -> Iterator[_Path]:

@@ -57,6 +57,8 @@ function useSamples(): Record<RulingSample, ReactNode> {
         rows={[
           { name: t("ruling.entity"), value: t("ruling.mark"), basis: "arbitration_annotator" },
           { name: t("ruling.relation"), value: null, basis: null },
+          { name: t("ruling.entity"), value: t("ruling.mark"), basis: "exception_custom" },
+          { name: t("ruling.entity"), value: t("ruling.excluded", { ns: "common" }), basis: null },
         ]}
       />
     ),

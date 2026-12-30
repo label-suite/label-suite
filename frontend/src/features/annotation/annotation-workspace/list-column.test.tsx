@@ -54,3 +54,14 @@ it("shows the skeleton it is given while the rows are read", () => {
   expect(screen.getByText("骨架")).toBeInTheDocument();
   expect(screen.queryByText("列")).toBeNull();
 });
+
+it("has the title its caller gives", () => {
+  render(
+    <ListColumn title="最終例外池" count="3 項" queue={{ kind: "loading" }} skeleton={<p>骨架</p>}>
+      <Rows />
+    </ListColumn>,
+  );
+
+  expect(screen.getByRole("navigation", { name: "最終例外池" })).toHaveTextContent("3 項");
+  expect(screen.queryByText("標記清單")).toBeNull();
+});

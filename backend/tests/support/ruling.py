@@ -15,8 +15,9 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.task.work_states import RunType
 from tests.factories.datasets import source_file
-from tests.support.annotation_list import ok_data, set_config
+from tests.support.annotation_list import ok_data, set_config, set_task
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.frozen_settings import default_fragments
 from tests.support.invented_outputs import LIKE
@@ -24,7 +25,7 @@ from tests.support.review_floor import Floor, add_floor
 from tests.support.review_sending import ONE, Sender, desk, sender
 from tests.support.review_units import give_unit
 from tests.support.review_workspace import ARBITRATION, Reviewer, as_reviewer
-from tests.support.trial_rounds import add_trial_round
+from tests.support.trial_rounds import add_official_run, add_trial_round
 
 __all__ = [
     "ENTITIES",
@@ -120,18 +121,25 @@ async def marked_court(
     answers: Sequence[Sequence[dict[str, Any]]],
     *,
     settings: Mapping[str, Mapping[str, Any]] | None = None,
+    kind: RunType = "dry_run",
+    records: Sequence[Mapping[str, Any]] | None = None,
+    roles: Mapping[str, str] | None = None,
 ) -> Court:
-    """Return a dry run with one submitted unit of ``TEXT`` for each of ``answers``.
+    """Return a run with one submitted unit for each of ``answers``.
 
     Args:
         client: The test client of the app.
         db: The test session; committed.
         answers: The whole answer to each item, every output type; also one of ``LIKE``.
         settings: What differs from the declared settings, by output type.
+        kind: The stage; the official run follows an ended round.
+        records: What each item has, one more than there are answers; ``TEXT`` without any.
+        roles: The role of each column of ``records``.
     """
     kinds = [each["outputType"] for each in answers[0]]
     # One record alone is no dataset.
-    file = source_file([{"text": TEXT}] * (len(answers) + 1), public=["text"])
+    items = records or [{"text": TEXT}] * (len(answers) + 1)
+    file = source_file([dict(each) for each in items], public=list(items[0]))
     floor = await add_floor(
         client, db, reviewers=1, arbiters=2, slots=0, kind="dry_run", files=[file]
     )
@@ -139,9 +147,17 @@ async def marked_court(
     fragments = {
         key: declared[LIKE.get(key, key)] | dict((settings or {}).get(key, {})) for key in kinds
     }
-    await set_config(db, floor.ready.id, outputs=kinds, output_configs=fragments)
-    who = floor.annotators[0]
-    run = await add_trial_round(db, floor.ready.id, holders=[who.member] * len(answers))
+    more = {} if roles is None else {"field_role_map": dict(roles), "field_order": list(roles)}
+    await set_config(db, floor.ready.id, outputs=kinds, output_configs=fragments, **more)
+    who, task_id = floor.annotators[0], floor.ready.id
+    holders = [who.member] * len(answers)
+    if kind == "dry_run":
+        run = await add_trial_round(db, task_id, holders=holders)
+    else:
+        trial = await add_trial_round(db, task_id, ended=True, iaa_status="done")
+        run = await add_official_run(db, task_id, holders=holders, round_id=trial.round_id)
+        await set_task(db, task_id, status="official_run_in_progress")
+        floor.kind = kind
     floor.slots, floor.holders = run.slots, dict.fromkeys(run.slots, who)
     floor.work = type(floor.work)(floor.ready.id, run.cycle_id, run.run_id)
     jia = await sender(client, floor, floor.reviewers[0])

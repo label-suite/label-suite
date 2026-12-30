@@ -32,6 +32,7 @@ from tests.support.reader_reach import (
     reachable,
     takes_a_whole_record,
 )
+from tests.support.review_files import REVIEW
 
 ENTRIES = (
     "router/annotation_guideline.py",
@@ -79,69 +80,19 @@ WHOLE_RUN = frozenset(
 )
 BOTH_GROUPS = frozenset({"TaskSectionRepository", "find_guideline"})
 """What reads the instructions for annotators and for reviewers together."""
-REVIEW = frozenset(
-    {
-        "answer_diff.py",
-        "answer_excerpt.py",
-        "answer_names.py",
-        "answer_statistics.py",
-        "answer_tones.py",
-        "decision_payload.py",
-        "dispute_items.py",
-        "final_answer.py",
-        "name_search.py",
-        "repository/arbitration_rules.py",
-        "repository/review_drafts.py",
-        "repository/review_guidelines.py",
-        "repository/review_list_answers.py",
-        "repository/review_revisions.py",
-        "repository/review_viewers.py",
-        "repository/reviewer_search.py",
-        "repository/reviewer_share.py",
-        "repository/rulings.py",
-        "repository/unsubmitted_items.py",
-        "review_branch.py",
-        "review_entities.py",
-        "review_outcome.py",
-        "review_summary_rules.py",
-        "router/arbitration.py",
-        "router/review_list.py",
-        "router/review_summary.py",
-        "router/review_workspace.py",
-        "schemas/arbitration.py",
-        "schemas/review_list.py",
-        "schemas/review_submission.py",
-        "schemas/review_summary.py",
-        "schemas/review_workspace.py",
-        "service/arbitration.py",
-        "service/ruling_data.py",
-        "service/ruling_writer.py",
-        "service/unit_rulings.py",
-        "service/review_actionable.py",
-        "service/review_drafts.py",
-        "service/review_events.py",
-        "service/review_guideline.py",
-        "service/review_list.py",
-        "service/review_list_answers.py",
-        "service/review_list_search.py",
-        "service/review_problems.py",
-        "service/review_submission.py",
-        "service/review_summary.py",
-        "service/review_unit_reader.py",
-        "service/review_viewer.py",
-        "service/review_workspace.py",
-        "service/reviewed_answer.py",
-        "service/sent_review.py",
-    }
-)
-"""A reviewer's side of both pages, which has files of its own so that nothing here uses it."""
 
 FACTS = "service/review_facts.py"
 """What the rest of the program may ask about a review."""
 BEHIND_THE_FACTS = frozenset(
-    {"repository/arbitration_rules.py", "repository/review_viewers.py", "review_branch.py"}
+    {
+        "repository/arbitration_rules.py",
+        "repository/exceptions.py",
+        "repository/resolutions.py",
+        "repository/review_viewers.py",
+        "review_branch.py",
+    }
 )
-"""Who arbitrates, which the history asks for a viewer who acts as a reviewer."""
+"""Who arbitrates and what is left to a project leader, which the history asks for the two."""
 MAY_ASK: Mapping[str, frozenset[str]] = {
     "service/answer_lock.py": frozenset({"review_lock"}),
     "service/history_reader.py": frozenset({"RecordedStandings"}),

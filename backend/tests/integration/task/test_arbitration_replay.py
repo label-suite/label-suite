@@ -10,13 +10,16 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import label
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.closing import assert_last_action_replays, run_state
+from tests.support.exceptions import leader_of
 from tests.support.lifecycle import closure, send_closure
+from tests.support.pause import read_during
 from tests.support.review_sending import ONE, TWO, kept, running_of
 from tests.support.review_workspace import ARBITRATION
 from tests.support.ruling import Court, court
@@ -128,3 +131,54 @@ async def test_a_review_that_changed_since_takes_no_ruling(
     if not settles:
         assert (await where.settle(unit, revision="2"))["state"] == "finalized"
         assert (await kept(account_db)).votes[0].review_revision_id is not None
+
+
+@pytest.mark.parametrize("ends", [False, True], ids=["the round goes on", "the round is over"])
+async def test_a_ruling_is_the_same_after_what_it_left_was_resolved(
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    ends: bool,
+) -> None:
+    """Scenario: 例外收尾之後重送裁定仍是第一次的結果, found before the lock; the unit is
+    settled by now and the round may be over."""
+    where = await court(audit_client, audit_db, slots=1 if ends else 2)
+    unit = where.floor.slots[0]
+    await where.jia.sent(unit, DISPUTE)
+    body = arbitration_body([ruled(choice="neither", reason="why")])
+    running = await running_of(audit_db, where.floor)
+    first = await _send(where, unit, body)
+
+    await leader_of(where.floor).decide(unit, 1, "reviewer")
+    before = (await kept(audit_db)).written()
+    again = await _send(where, unit, body)
+
+    assert first["state"] == again["state"] == "disputed"
+    assert (await where.jia.who.unit(unit))["state"] == "finalized"
+    assert (await kept(audit_db)).written() == before
+    assert (await run_state(audit_db, running)).status == (
+        "waiting_iaa_confirmation" if ends else "dry_run_in_progress"
+    )
+
+
+async def test_a_ruling_that_is_found_under_the_lock_is_the_first_one_too(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """The same scenario, the other place: nobody had ruled when this one was looked at, and before
+    it got the task's lock the same ruling was stored and what it left was resolved."""
+    where = await court(client, account_db, slots=2)
+    unit, _ = where.floor.slots
+    await where.jia.sent(unit, DISPUTE)
+    body = arbitration_body([ruled(choice="neither", reason="why")])
+    told: list[Any] = []
+
+    async def meanwhile() -> None:
+        told.append(await _send(where, unit, body))
+        await leader_of(where.floor).decide(unit, 1)
+        told.append((await kept(account_db)).written())
+
+    engine = app.state.engine.sync_engine
+    second = await read_during(engine, "UPDATE task SET", _send(where, unit, body), meanwhile)
+
+    first, written = told
+    assert first["state"] == second["state"] == "disputed"
+    assert (await kept(account_db)).written() == written

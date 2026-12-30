@@ -23,6 +23,7 @@ from app.modules.task.models import (
     TaskMembership,
     TaskTrialRound,
 )
+from app.modules.task.models.exceptions import AnnotationExceptionResolution
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 from tests.support.annotation_list import ok_data, set_config
@@ -41,6 +42,7 @@ from tests.support.review_workspace import (
 
 __all__ = [
     "MANY",
+    "ANSWERS",
     "ONE",
     "TEXT",
     "THREE",
@@ -58,7 +60,7 @@ __all__ = [
 ONE, TWO, TEXT = "single_label", "multi_label", "free_text"
 THREE = (ONE, TWO, TEXT)
 MANY = output(TWO, {"paths": [["emotion"], ["surprise"]]})
-_ANSWERS: Mapping[str, dict[str, Any]] = {
+ANSWERS: Mapping[str, dict[str, Any]] = {
     ONE: label(),
     TWO: MANY,
     TEXT: output(TEXT, {"text": "made up"}),
@@ -178,7 +180,7 @@ async def desk(
     floor = await add_floor(client, db, outputs=outputs, **task)
     jia = await sender(client, floor, floor.reviewers[0])
     for slot in floor.slots:
-        response = await floor.write(slot, *(_ANSWERS[key] for key in outputs))
+        response = await floor.write(slot, *(ANSWERS[key] for key in outputs))
         assert response.status_code == 200, response.text
         await give_unit(db, slot, jia.who.member)
     return floor, jia
@@ -186,13 +188,14 @@ async def desk(
 
 @dataclass(frozen=True)
 class Kept:
-    """Everything sending a review or a ruling can touch, as committed now and in a fixed order.
+    """Everything a review, a ruling or a resolution can touch, as committed now, in a fixed order.
 
     ``members`` are the memberships without their last activity, ``active`` that alone.
     """
 
     revisions: list[AnnotationReviewRevision]
     votes: list[AnnotationArbitrationVote]
+    resolutions: list[AnnotationExceptionResolution]
     finals: list[AnnotationFinalAnswer]
     units: list[AnnotationReviewUnit]
     drafts: list[AnnotationReviewDraft]
@@ -214,6 +217,7 @@ class Kept:
         return (
             plain(self.revisions),
             plain(self.votes),
+            plain(self.resolutions),
             plain(self.finals),
             plain(self.units),
             plain(self.drafts),
@@ -238,11 +242,14 @@ async def kept(db: AsyncSession) -> Kept:
         return sorted((tuple(row) for row in await db.execute(select(*columns))), key=repr)
 
     revision, unit, event = AnnotationReviewRevision, AnnotationReviewUnit, AnnotationHistoryEvent
-    vote = AnnotationArbitrationVote
+    vote, resolution = AnnotationArbitrationVote, AnnotationExceptionResolution
     active = await db.execute(select(TaskMembership.id, TaskMembership.last_activity_at))
     found = Kept(
         revisions=await every(revision, revision.assignment_id, revision.version),
         votes=await every(vote, vote.assignment_id, vote.item_no),
+        resolutions=await every(
+            resolution, resolution.assignment_id, resolution.batch_no, resolution.vote_id
+        ),
         finals=await every(AnnotationFinalAnswer, AnnotationFinalAnswer.assignment_id),
         units=await every(unit, unit.assignment_id),
         drafts=await every(AnnotationReviewDraft, AnnotationReviewDraft.id),

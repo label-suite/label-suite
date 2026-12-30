@@ -575,4 +575,161 @@ describe("經仲裁定稿", () => {
     expect(lines("ws-finalized-basis")).toEqual(["例外池採用自訂答案"]);
     expect(chains()[0]).toHaveTextContent("例外收尾（排除於資料集）");
   });
+
+  /** The project leader has settled what the arbiter took neither side of. */
+  const settledBy = (decision: ReviewConflictData["steps"][number]["decision"]) => [
+    { ...ARBITER, decision: "neither" as const },
+    step({ role: "project_leader", name: "林專案", at: "2026-12-23T07:00:00.000Z", decision }),
+  ];
+  const result = (
+    outputType: string,
+    more: Partial<ReviewFinalCardData["results"][number]>,
+  ): ReviewFinalCardData["results"][number] => ({
+    ...{ outputType, value: null, bypassed: false, bypassReason: "", excluded: [], ...more },
+  });
+
+  describe.each([
+    ["zh-TW", "：", "排除於資料集", "無法判定 (Bypass)", "（無）"],
+    ["en", ": ", "Exclude from dataset", "Unable to determine (Bypass)", "(none)"],
+  ] as const)(
+    "[04-02-S372] 有一項排除時其餘收尾後仍會定稿 (%s)",
+    (language, colon, excluded, undecidable, none) => {
+      beforeEach(() => changeInterfaceLanguage(language));
+
+      it("(1) one entity was taken and the other left out", () => {
+        showRuled({
+          basis: ["exception_annotator"],
+          results: [
+            result(ENTITY.key, { value: { spans: [KEPT] }, excluded: [{ spans: [REMOVED] }] }),
+            result(RELATION.key, { value: { triples: [] } }),
+          ],
+        });
+
+        const [kept, out] = lines("ws-finalized-result");
+        expect(kept).toContain("左心耳");
+        expect(out).toMatch(new RegExp(`左心房.*${colon}${excluded}$`));
+      });
+
+      it("(2) the relations were left out as a whole and do not become undecidable", () => {
+        showRuled({
+          results: [
+            result(ENTITY.key, { bypassed: true }),
+            result(RELATION.key, { excluded: [null] }),
+          ],
+        });
+
+        const [entities, relations] = lines("ws-finalized-result");
+        expect(entities).toContain(undecidable);
+        expect(relations).toBe(`關係識別${colon}${excluded}`);
+      });
+
+      it("(3) the entities were left out as a whole, and every relation with them", () => {
+        showRuled({
+          results: [
+            result(ENTITY.key, { excluded: [null] }),
+            result(RELATION.key, { value: { triples: [] } }),
+          ],
+        });
+
+        const [entities, relations] = lines("ws-finalized-result");
+        expect(entities).toBe(`實體辨識${colon}${excluded}`);
+        expect(relations).toContain(none);
+      });
+    },
+  );
+
+  describe("看的人不能知道是哪一項的排除", () => {
+    it.each([
+      ["zh-TW", "實體辨識的一項：排除於資料集"],
+      ["en", "One item of 實體辨識: excluded from the dataset"],
+    ] as const)("one of several is said to be one item (%s)", async (language, words) => {
+      await changeInterfaceLanguage(language);
+      showRuled({
+        results: [
+          result(ENTITY.key, { value: { spans: [KEPT] }, excluded: [null] }),
+          result(RELATION.key, { value: { triples: [] } }),
+        ],
+      });
+
+      expect(lines("ws-finalized-result")[1]).toBe(words);
+    });
+
+    it("also when nothing else is in the answer, or it became undecidable with its entities", () => {
+      showRuled({
+        results: [
+          result(ENTITY.key, { value: { spans: [] }, excluded: [null] }),
+          result(RELATION.key, { bypassed: true, excluded: [null] }),
+        ],
+      });
+
+      const told = lines("ws-finalized-result");
+      expect(told).toContain("實體辨識的一項：排除於資料集");
+      expect(told).toContain("關係識別的一項：排除於資料集");
+    });
+  });
+
+  it.each([
+    [
+      "zh-TW",
+      ["exception_annotator", "exception_reviewer", "exception_custom"],
+      "例外池採用標記員答案；例外池採用審核員答案；例外池採用自訂答案",
+    ],
+    [
+      "en",
+      ["exception_annotator", "exception_reviewer", "exception_custom"],
+      "Exception pool adopted the annotator answer; Exception pool adopted the reviewer answer; Exception pool adopted a custom answer",
+    ],
+  ] as const)("收尾的定稿卡寫出依據 (%s)", async (language, basis, words) => {
+    await changeInterfaceLanguage(language);
+    showRuled({ basis: [...basis] });
+
+    expect(lines("ws-finalized-basis")).toEqual([words]);
+  });
+
+  describe.each([
+    [
+      "zh-TW",
+      { annotator: "例外收尾（採用標記員答案）", excluded: "例外收尾（排除於資料集）" },
+      "例外收尾（自訂答案）",
+      "仲裁 B",
+      "專案負責人",
+    ],
+    [
+      "en",
+      {
+        annotator: "Exception settled (Adopt annotator answer)",
+        excluded: "Exception settled (Exclude from dataset)",
+      },
+      "Exception settled (Custom answer)",
+      "Arbitrated B",
+      "Project leader",
+    ],
+  ] as const)("責任鏈接上例外收尾 (%s)", (language, last, custom, ruled, leader) => {
+    beforeEach(() => changeInterfaceLanguage(language));
+
+    it("the last part says what the project leader decided, and under the pointer who and when", async () => {
+      showRuled({
+        conflicts: [removedBy(...settledBy("annotator")), removedBy(...settledBy("excluded"))],
+      });
+      const [first, second] = chains();
+      expect(first?.textContent.endsWith(last.annotator)).toBe(true);
+      expect(second?.textContent.endsWith(last.excluded)).toBe(true);
+      await userEvent.hover(first ?? document.body);
+
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(
+        new RegExp(`${leader} · 林專案 · 2026-12-23 \\d\\d:00`),
+      );
+      expect(document.body).not.toHaveTextContent(/理由|reason/i);
+    });
+
+    it("an answer of his own that took the place of a ruling still has the ruling before it", () => {
+      const [, settled] = settledBy("custom");
+      if (settled === undefined) throw new Error("two steps");
+      showRuled({ conflicts: [removedBy(ARBITER, settled)] });
+
+      expect(chains()[0]?.textContent).toMatch(
+        new RegExp(`${ruled}.*${custom.replace(/[()]/g, "\\$&")}$`),
+      );
+    });
+  });
 });

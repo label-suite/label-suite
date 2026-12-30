@@ -22,7 +22,7 @@ from tests.support.avatars import png
 from tests.support.history import add_person
 from tests.support.leak_scan import sent_statements
 from tests.support.review_floor import add_floor
-from tests.support.review_workspace import FILE, Reviewer, as_reviewer
+from tests.support.review_workspace import FILE, Reviewer, as_reviewer, call
 from tests.support.task_authz import assert_status
 from tests.support.task_create import PDF, stored_files
 from tests.support.trial_rounds import add_trial_round, close_current_cycle
@@ -163,6 +163,29 @@ async def test_a_reviewer_who_is_not_on_the_roster_reads_them_too(
     other = await as_reviewer(client, jia.floor, outside.membership_id)
 
     assert (await _open(other, version, "reviewer", 0)).content == SECRET
+
+
+async def test_a_project_leader_reads_both_groups_of_the_pinned_version(
+    client: httpx.AsyncClient, account_db: AsyncSession, uploads: Path
+) -> None:
+    """[04-02-S493] 例外處置看得到兩組說明, the files: only of the version of the run, and only as
+    the leader he is; an annotator still finds nothing."""
+    jia, version = await _reviewer(client, account_db, uploads)
+    leader, task_id = jia.floor.ready.leader, jia.floor.ready.id
+
+    async def opened(group: str, wanted: str = version, role: str = "project_leader") -> Any:
+        how: dict[str, Any] = {"group": group, "index": 0, "guidelineId": wanted, "role": role}
+        return await call(leader, task_id, FILE, **how)
+
+    assert (await opened("annotator")).content == PDF
+    assert (await opened("reviewer")).content == SECRET
+    await save_guideline(account_db, task_id, annotator="later")
+    for refused in (
+        await opened("reviewer", await _next_version(jia, task_id)),
+        await opened("reviewer", role="reviewer"),
+        await opened("reviewer", role="annotator"),
+    ):
+        assert_status(refused, 404, "NOT_FOUND")
 
 
 async def test_a_file_the_storage_lost_is_not_found_and_a_broken_storage_a_fault(

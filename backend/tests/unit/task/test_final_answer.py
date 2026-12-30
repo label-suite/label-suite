@@ -19,13 +19,15 @@ from app.modules.task.dispute_items import Disputes, dispute_items
 from app.modules.task.final_answer import (
     FinalAnswer,
     ItemChoice,
+    Resolved,
     final_answer,
     misfits,
     ruled_answer,
+    settled_entities,
 )
 from tests.unit.task.test_answer_check import _invented, _rules
-from tests.unit.task.test_dispute_items import disputes_of, reviewed, rules_of, stored
-from tests.unit.task.test_final_answer_cases import BY_NAME, CASES
+from tests.unit.task.test_dispute_items import _told, disputes_of, reviewed, rules_of, stored
+from tests.unit.task.test_final_answer_cases import BY_NAME, CASES, RESOLUTIONS, UNITS
 
 ENTITIES, RELATIONS = "entity_recognition", "relation_identification"
 A, B, NEITHER = "annotator", "reviewer", "neither"
@@ -265,3 +267,158 @@ def test_an_output_type_nobody_ships_ends_like_any_other() -> None:
     assert misfits(answers, disputes, (B, A), rules) == ()
     assert [each.output_type for each in disputes.items] == task["outputs"]
     assert [each.output_type for each in final.left_out] == [task["outputs"][1]]
+
+
+# --- what the project leader makes of an item nobody took a side of (final-exceptions E2) ------
+
+
+def _resolved(each: Mapping[str, Any]) -> Resolved:
+    """Return what the leader decided in a case; whatever he did not is a ruling."""
+    items = {at for at, how in enumerate(each["choices"]) if how in ("exclude", "custom")}
+    customs = {
+        one["outputType"]: stored({**one, "bypassReason": ""}) for one in each.get("custom", ())
+    }
+    return Resolved(frozenset(items), customs)
+
+
+def _settled(each: Mapping[str, Any]) -> FinalAnswer:
+    unit = UNITS[each["of"]]
+    return final_answer(
+        _answers(unit), disputes_of(unit), each["choices"], rules_of(unit["task"]), _resolved(each)
+    )
+
+
+@pytest.mark.parametrize("each", RESOLUTIONS, ids=lambda each: each["name"])
+def test_every_resolution_of_the_shared_list(each: dict[str, Any]) -> None:
+    """Scenarios: 收尾之後每一種形狀都組得出來; 有一項排除時其餘收尾後仍會定稿, what it ends with;
+    [04-02-S356], [04-02-S372] are in the names."""
+    unit, before = UNITS[each["of"]], copy.deepcopy(UNITS[each["of"]])
+    rules, disputes = rules_of(unit["task"]), disputes_of(unit)
+
+    final = _settled(each)
+    found = misfits(_answers(unit), disputes, each["choices"], rules, _resolved(each))
+
+    assert [(one.item, one.code) for one in found] == [
+        (one["item"], one["code"]) for one in each["errors"]
+    ]
+    if not each["errors"]:
+        wanted = each["final"] and [stored(one) for one in each["final"]]
+        assert (None if final.outputs is None else list(final.outputs)) == wanted
+    assert [
+        {"outputType": one.output_type, "relation": {"triples": [one.relation]}}
+        for one in final.left_out
+    ] == each["leaving"]
+    assert [
+        {"outputType": kind, "source": source} for kind, source in final.undecidable_with
+    ] == each["undecidableWith"]
+    assert [{"outputType": o.output_type, "item": o.item} for o in final.excluded] == (
+        each["excluded"]
+    )
+    assert unit == before
+
+
+@pytest.mark.parametrize("unit", UNITS.values(), ids=UNITS)
+def test_every_unit_of_the_shared_list_is_disputed_as_it_says(unit: dict[str, Any]) -> None:
+    assert _told(disputes_of(unit)) == unit["arbitration"]
+
+
+def test_leaving_out_goes_before_undecidable() -> None:
+    """[04-02-S372] (2), (3): what was left out as a whole has no answer; the relations that were
+    left out keep that, and without any entity the others leave and are not undecidable."""
+    by_name = {each["name"]: _settled(each) for each in RESOLUTIONS}
+    kept = by_name[
+        "relations left out stay left out when the entities are undecidable (04-02-S372 (2))"
+    ]
+    gone = by_name["entities left out as a whole take every relation with them (04-02-S372 (3))"]
+
+    assert kept.outputs is not None and gone.outputs is not None
+    assert [(o["value"], o["bypassed"]) for o in kept.outputs] == [(None, True), (None, False)]
+    assert kept.undecidable_with == ()
+    assert [(o["value"], o["bypassed"]) for o in gone.outputs] == [
+        (None, False),
+        ({"triples": []}, False),
+    ]
+
+
+def test_what_is_stored_names_what_was_left_out_and_the_rest_only_then() -> None:
+    """Without a resolution the stored answer is what it was before there were any."""
+    ruled = _final(BY_NAME[FOLLOWS], (B, A))
+    left_out = _settled(next(e for e in RESOLUTIONS if e["name"] == "a tag of both sides left out"))
+
+    assert set(ruled.payload) == {"outputs", "left_out", "undecidable_with", "basis"}
+    assert ruled.basis == ("arbitration_annotator", "arbitration_reviewer")
+    assert [(e["only_reviewer"], bool(e["item"])) for e in left_out.payload["excluded"]] == [
+        (False, True),
+        (True, True),
+    ]
+    assert left_out.basis == ()
+
+
+@pytest.mark.parametrize(
+    ("choices", "items", "basis"),
+    [
+        ((A, B), {1}, ("arbitration_annotator", "exception_reviewer")),
+        ((A, B), {0, 1}, ("exception_annotator", "exception_reviewer")),
+        ((A, "exclude"), {1}, ("arbitration_annotator",)),
+        (("custom", "custom"), {0, 1}, ("exception_custom",)),
+    ],
+)
+def test_who_decided_what_is_told(
+    choices: Sequence[ItemChoice], items: set[int], basis: tuple[str, ...]
+) -> None:
+    """Scenario: 收尾的定稿卡寫出依據: a ruling the leader took the place of is none any more."""
+    unit = BY_NAME["a tag that became longer"]
+    customs = {"sequence_tagging": _answers(unit)[0]} if "custom" in choices else {}
+
+    final = final_answer(
+        *(_answers(unit), disputes_of(unit), choices, rules_of(unit["task"])),
+        Resolved(frozenset(items), customs),
+    )
+
+    assert final.basis == basis
+
+
+@pytest.mark.parametrize(
+    ("choices", "wanted"),
+    [
+        ((A, A), ["左心耳", "心房", "淤滯"]),
+        ((B, A), ["左心耳", "淤滯"]),
+        (("exclude", A), ["左心耳", "淤滯"]),
+        ((NEITHER, A), ["左心耳", "淤滯"]),
+        ((None, A), ["左心耳", "淤滯"]),
+    ],
+)
+def test_the_entities_to_choose_from_are_the_settled_ones(
+    choices: Sequence[ItemChoice], wanted: list[str]
+) -> None:
+    """Scenario: 自訂的關係看給他選的實體, what he is given: none that is open or gone."""
+    unit = BY_NAME[FOLLOWS]
+
+    found = settled_entities(
+        RELATIONS, _answers(unit), disputes_of(unit), choices, rules_of(unit["task"])
+    )
+
+    assert found is not None
+    assert [each["text"] for each in found] == wanted
+
+
+@pytest.mark.parametrize("choice", [NEITHER, B, "exclude", "custom"])
+def test_entities_that_are_one_item_give_nothing_to_choose(choice: ItemChoice) -> None:
+    unit = BY_NAME[UNDECIDED]
+    undecidable = {"kind": ENTITIES, "value": None, "bypassed": True, "bypass_reason": ""}
+    resolved = Resolved(frozenset({0}), {ENTITIES: undecidable} if choice == "custom" else {})
+    given = (_answers(unit), disputes_of(unit), [choice], rules_of(unit["task"]), resolved)
+
+    assert settled_entities(RELATIONS, *given) == ()
+    assert settled_entities(ENTITIES, *given) is None
+
+
+def test_a_task_of_relations_alone_has_no_entities_of_its_own() -> None:
+    unit = BY_NAME["relations of a task without entities use none"]
+
+    assert (
+        settled_entities(
+            RELATIONS, _answers(unit), disputes_of(unit), (A, A), rules_of(unit["task"])
+        )
+        is None
+    )

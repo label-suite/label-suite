@@ -29,6 +29,9 @@ ANSWER_DOOR = "service/review_list_answers.py"
 """The one file that may read an answer, and only one that was submitted."""
 ANSWERS = "repository/review_list_answers.py"
 DATASET_DOOR = "service/item_texts.py"
+RESOLUTIONS, OPEN = "repository/resolutions.py", "repository/exceptions.py"
+"""Which units have something left to the project leader, which ``review_facts`` asks for the
+history; neither gives a vote out."""
 
 MAY_USE: Mapping[str, frozenset[str]] = {
     "ReviewListAnswerRepository": frozenset({ANSWER_DOOR}),
@@ -37,12 +40,14 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     # Nobody: every other way to an answer, and what the reviewers decided.
     "AnnotationWorkRepository": frozenset(),
     "AnnotationReviewRevision": frozenset(),
-    "AnnotationArbitrationVote": frozenset(),
+    "AnnotationArbitrationVote": frozenset({RESOLUTIONS, OPEN}),
+    "AnnotationExceptionResolution": frozenset({RESOLUTIONS}),
     "AnnotationFinalAnswer": frozenset(),
     "AnnotationReviewDraft": frozenset(),
     "AnswerReader": frozenset(),
     "IaaAnswerRepository": frozenset(),
     "ReviewDraftRepository": frozenset(),
+    "ResolutionRepository": frozenset({RESOLUTIONS}),
     "RulingRepository": frozenset(),
     "answer_access": frozenset(),
     "current_record": frozenset(),

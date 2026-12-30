@@ -34,6 +34,8 @@ export function RulingResults({ ruling, outputTypes, item }: RulingResultsProps)
   const valueOf = (settled: RulingItemData, output: OutputType | undefined): ReactNode | null => {
     if (settled.outcome === "pending") return null;
     if (settled.outcome === "excluded") return t("ruling.excluded", { ns: "common" });
+    // An answer the project leader wrote is given whole, with the first item it settled.
+    if (settled.outcome === "custom" && settled.value === null) return t("exception.action.custom");
     // What cannot be written is said to be so, and never to be nothing.
     if (output === undefined || settled.value === null) return t("question.loadError");
     return <SideWords {...{ output, item }} side={settled.value} />;

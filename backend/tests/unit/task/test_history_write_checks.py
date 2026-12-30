@@ -52,7 +52,7 @@ def _item(action: str, **values: Any) -> HistoryItem:
         "output_key": None if action in WHOLE else "single_label",
         "reason": "",
         # A ruling only has a snapshot when it changed the answer.
-        "answer_changed": action == "adjudicated",
+        "answer_changed": action in ("adjudicated", "exception_resolved"),
         "snapshot": None if action in {"draft_saved", "excluded"} else answer("positive"),
         "source_id": None,
     }
@@ -148,21 +148,26 @@ async def test_a_draft_and_an_exclusion_bring_no_snapshot(action: str) -> None:
     assert (error.reason, error.action) == ("snapshot_forbidden", action)
 
 
-def _rulings(*events: tuple[str, bool, bool]) -> HistoryWrite:
-    """Return one ruling: the output type, whether it changed the answer, whether it has one."""
+def _together(action: str, *events: tuple[str, bool, bool]) -> HistoryWrite:
+    """Return one ruling or one resolution: by event the output type, whether it changed the answer
+    and whether it has one."""
     slot = uuid.uuid4()
     return _write(
         *(
             _item(
-                "adjudicated",
+                action,
                 assignment_id=slot,
                 output_key=output,
                 answer_changed=changed,
                 snapshot=answer("positive") if has else None,
             )
             for output, changed, has in events
-        )
+        ),
+        actor_task_role="project_leader",
     )
+
+
+of_many = pytest.mark.parametrize("action", ["adjudicated", "exception_resolved"])
 
 
 ONE, OTHER = "single_label", "entity_recognition"
@@ -177,11 +182,12 @@ ONE, OTHER = "single_label", "entity_recognition"
         pytest.param([(ONE, False, False), (OTHER, False, False)], id="nothing was changed"),
     ],
 )
+@of_many
 async def test_a_ruling_keeps_one_snapshot_per_output_type(
-    events: list[tuple[str, bool, bool]],
+    action: str, events: list[tuple[str, bool, bool]]
 ) -> None:
-    """Scenario: 一次裁定每種輸出類型只存一份快照."""
-    await _passes_the_checks(_rulings(*events))
+    """Scenarios: 一次裁定每種輸出類型只存一份快照; 一次處置每種輸出類型只存一份快照."""
+    await _passes_the_checks(_together(action, *events))
 
 
 @pytest.mark.parametrize(
@@ -199,13 +205,26 @@ async def test_a_ruling_keeps_one_snapshot_per_output_type(
         ),
     ],
 )
+@of_many
 async def test_a_ruling_with_any_other_snapshots_is_refused(
-    events: list[tuple[str, bool, bool]], reason: str
+    action: str, events: list[tuple[str, bool, bool]], reason: str
 ) -> None:
-    """Scenario: 改過答案卻沒有快照時拒絕, a group of rulings."""
-    error = await _refused(_rulings(*events))
+    """Scenario: 改過答案卻沒有快照時拒絕, a group of rulings and one of resolutions."""
+    error = await _refused(_together(action, *events))
 
-    assert (error.reason, error.action) == (reason, "adjudicated")
+    assert (error.reason, error.action) == (reason, action)
+
+
+async def test_only_a_resolution_may_say_that_something_was_left_out() -> None:
+    """What was left out may be missing from its snapshot, so nobody else can claim it."""
+    left = {"left_out": frozenset({OTHER})}
+    await _passes_the_checks(
+        _write(_item("exception_resolved"), actor_task_role="project_leader", **left)
+    )
+
+    for action in ("adjudicated", "excluded"):
+        write = _write(_item(action), actor_task_role="project_leader", **left)
+        assert (await _refused(write)).reason == "snapshot_shape"
 
 
 async def test_the_rulings_on_two_slots_are_looked_at_apart() -> None:

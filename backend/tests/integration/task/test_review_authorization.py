@@ -46,6 +46,14 @@ each_operation = pytest.mark.parametrize("operation", OPERATIONS)
 NAME = "CANARY-TASK-NAME"
 
 
+def _shut(operation: str) -> tuple[str, ...]:
+    """Return the acting roles for which an operation does not exist, asked nothing further.
+
+    A project leader reads the files of the instructions beside an exception, and nothing else here.
+    """
+    return ("annotator", "owner") if operation == FILE else ("annotator", "project_leader", "owner")
+
+
 async def _task(db: AsyncSession, creator: uuid.UUID, *, published: bool = True) -> Task:
     task = await add_task(db, created_by=creator, name=NAME, status="dry_run_in_progress")
     if published:
@@ -97,6 +105,7 @@ async def test_everybody_who_is_not_a_reviewer_of_the_task_finds_nothing(
     await set_task(db, archived.id, archived_at=archived.updated_at, archived_by_user_id=creator)
     people = [
         await sign_in(client, db, "a@example.com", Role(task.id, "annotator")),
+        # Of the files he may ask as a project leader, but not as a reviewer.
         await sign_in(client, db, "l@example.com", Role(task.id, "project_leader")),
         await sign_in(client, db, "d@example.com", Role(task.id, "reviewer", "disabled")),
         await sign_in(client, db, "g@example.com", Role(task.id, "reviewer", "removed")),
@@ -127,7 +136,8 @@ async def test_only_the_acting_role_of_the_path_counts(
     matrix_db: AsyncEngine,
     operation: str,
 ) -> None:
-    """Somebody with all three roles gets in as a reviewer alone, by the reviewer's own cell."""
+    """Somebody with all three roles gets in as a reviewer alone, by the reviewer's own cell; of the
+    files also as a project leader, which the next test looks at."""
     task = await _task(account_db, await add_creator(account_db))
     caller = await sign_in(
         client,
@@ -141,7 +151,7 @@ async def test_only_the_acting_role_of_the_path_counts(
     with sent_statements(app.state.engine.sync_engine) as sent:
         told = [
             _refusal(await call(caller, task.id, operation, role=role), 404, "NOT_FOUND")
-            for role in ("annotator", "project_leader", "owner")
+            for role in _shut(operation)
         ]
     await set_task_cell(matrix_db, "annotator", "annotation.annotate", allowed=False)
     still_in = await call(caller, task.id, operation, runType="final")
@@ -153,6 +163,37 @@ async def test_only_the_acting_role_of_the_path_counts(
     assert_status(still_in, 422, "VALIDATION_FAILED")
     _refusal(refused, 403, "PERMISSION_DENIED")
     assert await _nothing_is_written(account_db)
+
+
+async def test_a_project_leader_gets_to_the_files_by_his_own_cell(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """He passes the grant, which a wrong stage shows, whatever a reviewer may do; without his own
+    cell he is forbidden, and a task he does not lead or that was never published is not found."""
+    db, creator = account_db, await add_creator(account_db)
+    task, unpublished = await _task(db, creator), await _task(db, creator, published=False)
+    other = await _task(db, creator)
+    caller = await sign_in(
+        client,
+        db,
+        "l@example.com",
+        Role(task.id, "project_leader"),
+        Role(unpublished.id, "project_leader"),
+        Role(other.id, "reviewer"),
+    )
+
+    async def ask(task_id: uuid.UUID, **how: Any) -> httpx.Response:
+        return await call(caller, task_id, FILE, role="project_leader", **how)
+
+    await set_task_cell(matrix_db, "reviewer", "annotation.review", allowed=False)
+    assert_status(await ask(task.id, runType="final"), 422, "VALIDATION_FAILED")
+    # Beyond the grant there is only a file that does not exist.
+    _refusal(await ask(task.id), 404, "NOT_FOUND")
+    for task_id in (unpublished.id, other.id):
+        _refusal(await ask(task_id, runType="final"), 404, "NOT_FOUND")
+    await set_task_cell(matrix_db, "project_leader", "task.detail.view", allowed=False)
+    _refusal(await ask(task.id), 403, "PERMISSION_DENIED")
+    assert await _nothing_is_written(db)
 
 
 @each_operation

@@ -58,6 +58,7 @@ from app.modules.task.models import (
     TaskTrialIaaResult,
     TaskTrialRound,
 )
+from app.modules.task.models.exceptions import AnnotationExceptionResolution
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
@@ -121,6 +122,8 @@ DATASET_TABLES = tuple(
     for model in (DatasetVersion, DatasetImportBatch, DatasetItem, DatasetItemPrivate)
 )
 """The dataset tables that have a CHECK; every one of them is compared below."""
+EXCEPTION_MIGRATION = VERSIONS_DIR / "20261230_2000_a3f6d08b27c1_add_exception_resolutions.py"
+EXCEPTION_TABLES = (AnnotationExceptionResolution.__table__,)
 RULING_TABLES = (AnnotationArbitrationVote.__table__, AnnotationFinalAnswer.__table__)
 EXPORT_TABLES = (TaskExport.__table__, TaskExportRun.__table__)
 ANNOTATION_WORK_TABLES = tuple(
@@ -289,6 +292,7 @@ def model_check_text(table: Table, constraint_name: str) -> str:
                     (EXPORT_TABLES, EXPORT_MIGRATION),
                     (REVIEW_TABLES, REVIEW_MIGRATION),
                     (RULING_TABLES, RULING_MIGRATION),
+                    (EXCEPTION_TABLES, EXCEPTION_MIGRATION),
                 )
                 for table in tables
                 for constraint in table.constraints
@@ -348,6 +352,7 @@ def test_the_dataset_tuples_and_types_hold_the_same_values() -> None:
         (EXPORT_TABLES, 13),
         (REVIEW_TABLES, 9),
         (RULING_TABLES, 2),
+        (EXCEPTION_TABLES, 3),
     ],
 )
 def test_every_check_of_the_table_groups_is_compared(

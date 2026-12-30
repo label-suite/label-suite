@@ -4,7 +4,8 @@ A package rather than one file so each file stays within the 400-line limit (B11
 task-list routes live in ``listing``, the New Task routes in ``creation``, the task
 detail in ``detail``, a draft's dataset in ``dataset``, the annotation list in
 ``annotation_list``, the annotation workspace in ``annotation_workspace``, its instructions in
-``annotation_guideline``, the writes of an answer in ``annotation_writes``, a reviewer's side of
+``annotation_guideline``, the writes of an answer in ``annotation_writes``, the exceptions a
+project leader resolves in ``exceptions``, a reviewer's side of
 the workspace in ``review_workspace``, his list in ``review_list`` and what he reads of the whole
 task in ``review_summary``, the task settings in ``settings`` and its guideline, sampling and
 review sections in ``settings_sections``, the overview in ``overview``, publishing in
@@ -43,6 +44,8 @@ from app.modules.task.router.dataset import REQUEST_MODELS as DATASET_REQUEST_MO
 from app.modules.task.router.dataset import router as dataset_router
 from app.modules.task.router.dataset_lineage import router as dataset_lineage_router
 from app.modules.task.router.detail import router as detail_router
+from app.modules.task.router.exceptions import REQUEST_MODELS as EXCEPTION_REQUEST_MODELS
+from app.modules.task.router.exceptions import router as exceptions_router
 from app.modules.task.router.exports import router as exports_router
 from app.modules.task.router.lifecycle import REQUEST_MODELS as LIFECYCLE_REQUEST_MODELS
 from app.modules.task.router.lifecycle import router as lifecycle_router
@@ -98,6 +101,7 @@ router.include_router(annotation_writes_router)
 router.include_router(annotation_guideline_router)
 router.include_router(review_workspace_router)
 router.include_router(arbitration_router)
+router.include_router(exceptions_router)
 router.include_router(review_list_router)
 router.include_router(review_summary_router)
 router.include_router(exports_router)
@@ -120,6 +124,7 @@ OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (
     *GUIDELINE_REQUEST_MODELS,
     *REVIEW_REQUEST_MODELS,
     *ARBITRATION_REQUEST_MODELS,
+    *EXCEPTION_REQUEST_MODELS,
 )
 """Request models the task routes read from their bodies themselves; the assembly point
 registers them as OpenAPI components so the frontend gets their types."""

@@ -473,7 +473,8 @@ test("測試集看不出來: neither the split nor a mark of a test item is on t
     await searchBox(person.page).fill(word);
     const response = await asked;
     await expect(person.page.locator("[data-slot=empty]")).toBeVisible();
-    await expect(region).not.toHaveAttribute("aria-busy", "true");
+    // What says that it is still being read is inside the region.
+    await expect(region.locator('[aria-busy="true"]')).toHaveCount(0);
     const { timestamp, traceId, ...body } = (await response.json()) as Record<string, unknown>;
     expect([typeof timestamp, typeof traceId]).toEqual(["string", "string"]);
     const { date, "x-correlation-id": request, ...headers } = await response.allHeaders();

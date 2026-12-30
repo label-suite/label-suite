@@ -1,7 +1,7 @@
 /** The keys of the annotation workspace in the shortcut overview, by the role in the address. */
 import { DECISION_WORDS, hasOpenRuling } from "@/features/annotation";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
-import { readListAddress } from "@/lib/annotation-address";
+import { readWorkspaceRole } from "@/lib/annotation-address";
 
 const MOVES = [
   { keys: ["Alt", "←"], labelKey: "annotationWorkspace:shortcuts.previous" },
@@ -56,9 +56,23 @@ const ARBITER_GROUPS = [
   },
 ];
 
+/** What a project leader can press: he only moves, for what he decides cannot be taken back. */
+const LEADER_GROUPS = [
+  {
+    id: "annotationWorkspace",
+    titleKey: "annotationWorkspace:shortcuts.group",
+    shortcuts: [
+      { keys: ["Alt", "←"], labelKey: "annotationWorkspace:exception.previous" },
+      { keys: ["Alt", "→"], labelKey: "annotationWorkspace:exception.next" },
+    ],
+  },
+];
+
 /** The groups of the workspace for the role its address names, and for what is open in it now. */
 export function annotationWorkspaceShortcutGroups(search: URLSearchParams) {
-  if (readListAddress(search).role !== "reviewer") return ANNOTATOR_GROUPS;
+  const role = readWorkspaceRole(search);
+  if (role === "project_leader") return LEADER_GROUPS;
+  if (role === "annotator") return ANNOTATOR_GROUPS;
   const canRule = hasOpenRuling(getWorkspaceTabsSnapshot().state.activeId ?? "");
   return canRule ? ARBITER_GROUPS : REVIEWER_GROUPS;
 }

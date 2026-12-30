@@ -215,6 +215,19 @@ export function listRows(page: Page): Locator {
   return listTable(page).locator("tbody tr");
 }
 
+/**
+ * Opens the list of a context and waits until it shows what the platform lists for `page`'s
+ * person, each item by its id. The rows are there before that: placeholders stand in their
+ * places while it is read.
+ */
+export async function openListed(page: Page, context: Context): Promise<void> {
+  // First, because finding out where the API answers may lead the page somewhere else.
+  const { items } = await readItems(page, context);
+  expect(items.length).toBeGreaterThan(0);
+  await openAnnotationList(page, listAddress(context));
+  await expect(listRows(page)).toContainText(items.map(({ sampleId }) => sampleId));
+}
+
 /** The annotator's filter row. */
 export function filterRow(page: Page): Locator {
   return page.getByRole("search", { name: "標記清單搜尋與篩選", exact: true });

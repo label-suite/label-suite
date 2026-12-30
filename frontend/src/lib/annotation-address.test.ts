@@ -11,11 +11,16 @@ import {
   ANNOTATOR_STATUSES,
   REVIEW_STATES,
   annotatorStatusFilter,
+  exceptionHref,
+  exceptionPoolHref,
   listHref,
   listHrefFromWorkspace,
   listHrefWithNotice,
+  readExceptionAddress,
   readListAddress,
   readTaskAddress,
+  readWorkspaceRole,
+  replaceException,
   replaceSample,
   replaceUnit,
   reviewEntryHref,
@@ -678,5 +683,55 @@ describe("快速審核的去處", () => {
     expect(query.has("reviewer_id")).toBe(false);
     // It is the list's tidy form already, so the page does not write it again.
     expect(tidyListSearch(query).toString()).toBe(query.toString());
+  });
+});
+
+describe("例外處置的網址", () => {
+  const EXCEPTION = "33333333-3333-4333-8333-333333333333";
+  const query = `task_id=${TASK}&role=project_leader&run_type=official_run&exception_id=${EXCEPTION}`;
+  const of = (text: string) => new URLSearchParams(text);
+
+  it("names the task, the stage and the exception, and reads what it wrote", () => {
+    const named = { taskId: TASK, runType: "official_run", exceptionId: EXCEPTION } as const;
+
+    expect(exceptionHref(named)).toBe(`${ANNOTATION_WORKSPACE_PATH}?${query}`);
+    expect(readExceptionAddress(of(query))).toEqual(named);
+    expect(exceptionHref({ ...named, exceptionId: null })).toBe(
+      `${ANNOTATION_WORKSPACE_PATH}?${query.split("&exception_id")[0] ?? ""}`,
+    );
+  });
+
+  it("without a task it names nothing; without an exception or a stage it names the first of the dry run", () => {
+    expect(readExceptionAddress(of("role=project_leader"))).toBeNull();
+    expect(readExceptionAddress(of(`task_id=${TASK}&run_type=odd&exception_id=`))).toEqual({
+      ...{ taskId: TASK, runType: "dry_run", exceptionId: null },
+    });
+  });
+
+  it("another exception takes its place and nothing else changes", () => {
+    const before = of(`${query}&from=mail`);
+
+    expect(replaceException(before, "next").toString()).toBe(
+      `${query.replace(EXCEPTION, "next")}&from=mail`,
+    );
+    expect(before.get("exception_id")).toBe(EXCEPTION);
+  });
+
+  it("the workspace knows three roles, and tidies none of them away", () => {
+    expect(readWorkspaceRole(of("role=project_leader"))).toBe("project_leader");
+    expect(readWorkspaceRole(of("role=reviewer"))).toBe("reviewer");
+    expect(readWorkspaceRole(of("role=owner"))).toBe("annotator");
+    expect(tidyWorkspaceSearch(of(query)).toString()).toBe(query);
+  });
+
+  it("the list still knows two, so no list is ever a project leader's", () => {
+    expect(read(query).role).toBe("annotator");
+    expect(tidyListSearch(of(query)).get("role")).toBe("annotator");
+  });
+
+  it("goes back to where the task lists its exceptions", () => {
+    expect(exceptionPoolHref(TASK)).toBe(
+      `/task-management/task-detail?task_id=${TASK}&tab=annotation-progress#final-exception-pool`,
+    );
   });
 });

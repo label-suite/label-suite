@@ -12,6 +12,7 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ARBITRATION_LIMIT, rulingOf } from "../arbitration-reads.mjs";
+import { EXCEPTION_LIMIT, LEFT, exceptionOnce, resolutionOf } from "../exception-reads.mjs";
 import {
   CASES,
   DIALOGUE_LIMITS,
@@ -60,7 +61,7 @@ function problems(tier, change) {
           status: 200,
           seconds: Math.min(1, read.limit ?? 1),
           total: read.among?.[0] ?? read.total,
-          exceptions: read.exceptions,
+          exceptions: [read.exceptions].flat()[0],
           submitted: read.submitted,
           shown: read.shown,
           turns: read.turns,
@@ -985,6 +986,109 @@ describe("the cases of an arbiter", () => {
         ...{ outputType: "x", itemKey, choice: "reviewer", reason: "" },
       })),
     });
+  });
+});
+
+describe("the cases of the exception pool", () => {
+  const names = Object.keys(CASES).filter((name) => name.startsWith("resolve"));
+  const place = (name, read, state) =>
+    CASES[name]("worked").findIndex((one) => one.name === read) +
+    (state === "worked" ? CASES[name]("new").length : 0);
+  const slow = (name, read, seconds, state = "worked") =>
+    problems("production", (measured) => {
+      measured[name][place(name, read, state)].seconds = seconds;
+    });
+
+  test("the amounts are those of the design", () => {
+    assert.deepEqual(names, ["resolve", "resolve-trial", "resolve-elsewhere", "resolve-wide"]);
+    assert.match(AMOUNTS, /_LEFT = Rulings\(left=20_000, many=2, idle=True, resolved=10_000\)/);
+    assert.equal(LEFT, 10_998);
+    assert.match(AMOUNTS, /"resolve": Case\(\s+tasks=1,\s+items=200_000,/);
+  });
+
+  test("two seconds for everything, with and without statistics", () => {
+    assert.equal(EXCEPTION_LIMIT, 2);
+    for (const name of names)
+      for (const { name: read, probe } of CASES[name]("new")) {
+        if (probe || (name === "resolve-trial" && ["resolve", "task overview"].includes(read)))
+          continue;
+        for (const state of ["new", "worked"])
+          assert.deepEqual(slow(name, read, 2.01, state), [
+            `${name} (${state}), ${read}: 2.01 s, limit 2 s`,
+          ]);
+      }
+  });
+
+  test("a resolution in a dry run has the limit of a read, and none without statistics", () => {
+    for (const read of ["resolve", "task overview"]) {
+      assert.deepEqual(slow("resolve-trial", read, 5), []);
+      assert.deepEqual(slow("resolve-trial", read, 5.01), [
+        `resolve-trial (worked), ${read}: 5.01 s, limit 5 s`,
+      ]);
+      assert.deepEqual(slow("resolve-trial", read, 60, "new"), []);
+    }
+    const atOnce = CASES["resolve-trial"]("new").filter(({ name }) => name.includes("at once"));
+    assert.deepEqual(atOnce, []);
+  });
+
+  test("the numbers have to be right, before the resolutions and after them", () => {
+    const with_ = (name, read, change) =>
+      problems("lite", (measured) =>
+        Object.assign(measured[name][place(name, read, "new")], change),
+      );
+
+    assert.deepEqual(with_("resolve", "exceptions, first page", { total: 10_492 }), []);
+    assert.deepEqual(with_("resolve", "exceptions, first page", { total: 0 }), [
+      "resolve (worked), exceptions, first page: 0 rows, expected 10998 or 10492",
+    ]);
+    assert.deepEqual(with_("resolve-trial", "the pools", { exceptions: 20_998 }), [
+      "resolve-trial (worked), the pools: 20998 left, expected 10998 or 10992",
+    ]);
+  });
+
+  test("an answer of his own for many items, and the annotator's side for one", () => {
+    const spans = [{ text: "a" }, { text: "b" }];
+    const data = { resolutionRevision: 3, answer: [{ value: { spans } }] };
+    const same = { resolutionRevision: 3, reason: "", leadTimeMs: 0 };
+
+    const [one, many] = [1, 500].map((count) => resolutionOf(data, count, new Date(0)));
+
+    const startedAt = "1970-01-01T00:00:00.000Z";
+    assert.deepEqual(one, { ...same, startedAt, action: "annotator", customAnswer: null });
+    const customAnswer = { value: { spans: [{ text: "a" }] }, bypassed: false };
+    assert.deepEqual(many, { ...same, startedAt, action: "custom", customAnswer });
+  });
+
+  test("what was resolved is counted, and the unit is the one that was asked for", async (t) => {
+    const rows = {
+      0: [
+        { exceptionId: "O", unitId: "other" },
+        { exceptionId: "S", unitId: "small" },
+      ],
+      100: [{ exceptionId: "L", unitId: "large" }],
+    };
+    const asked = [];
+    let left = 9;
+    t.mock.method(globalThis, "fetch", async (url, { method = "GET" }) => {
+      asked.push(`${method} ${url}`);
+      const data = url.includes("limit=")
+        ? { total: 10, items: rows[new URL(url, "http://x").searchParams.get("offset")] ?? [] }
+        : { pendingCount: left, resolutionRevision: 0, answer: [{ value: { spans: [{}] } }] };
+      return { status: 200, text: async () => JSON.stringify({ data }) };
+    });
+    const made = ["T", "U", "I", "A", "large", "other"];
+    const go = (what) => exceptionOnce({ base: "" }, {}, "/exception-items?r=1", made, what);
+
+    assert.equal((await go({ send: 1 })).status, 200);
+    assert.deepEqual(asked.slice(1), [
+      "GET /exception-items/S?r=1",
+      "PUT /exception-items/S/exception-resolution?r=1",
+    ]);
+    await go({ unit: (all) => all[4] });
+    assert.equal(asked.at(-1), "GET /exception-items/L?r=1");
+    left = 10;
+    await assert.rejects(go({ send: 1 }), /0 items were resolved, not 1/);
+    await assert.rejects(go({ unit: () => "none" }), /is not in the list/);
   });
 });
 

@@ -21,6 +21,15 @@ import {
   taskHandler as listTaskHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import {
+  exceptionBackend,
+  exceptionUnit,
+  exceptionUrl,
+} from "@/features/annotation/annotation-workspace/exception/exception-fixtures.test-helper";
+import {
+  hasUnsavedExceptions,
+  pruneUnsavedExceptions,
+} from "@/features/annotation/annotation-workspace/exception/unsaved-exceptions";
+import {
   reviewBackend,
   reviewUrl,
 } from "@/features/annotation/annotation-workspace/review/review-fixtures.test-helper";
@@ -910,6 +919,33 @@ describe("the review of a unit", () => {
     await waitFor(() => {
       expect(notices()).toHaveLength(1);
     });
+  });
+});
+
+describe("the exceptions of a project leader", () => {
+  afterEach(() => {
+    pruneUnsavedExceptions([]);
+  });
+
+  it("what he had not confirmed goes with one notice, and the other account sees none of it", async () => {
+    const user = userEvent.setup();
+    const backend = exceptionBackend([exceptionUnit({ n: 1 }), exceptionUnit({ n: 2 })]);
+    server.use(...backend.handlers);
+    openAt(exceptionUrl());
+    await user.click(await screen.findByTestId("ws-exception-pool-action-exclude_from_dataset"));
+    await user.type(screen.getByTestId("ws-exception-pool-reason"), "CANARY-處置理由");
+    await screen.findByTestId("ws-exception-queue");
+    expect(hasUnsavedExceptions()).toBe(true);
+    signInElsewhere(OTHER);
+    await user.click(screen.getByRole("button", { name: "下一項" }));
+    await waitFor(() => {
+      expect(hasUnsavedExceptions()).toBe(false);
+    });
+
+    await waitFor(() => {
+      expect(notices()).toHaveLength(1);
+    });
+    expect(document.body).not.toHaveTextContent("CANARY-處置理由");
   });
 });
 
