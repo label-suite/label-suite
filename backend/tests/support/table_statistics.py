@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-__all__ = ["LOCK_SECONDS", "TablesHeldError", "counted_by_hand"]
+__all__ = ["LOCK_SECONDS", "WORK", "TablesHeldError", "counted_by_hand", "taken_for_empty"]
 
 LOCK_SECONDS = 5
 """How long cleaning may wait for a table; without a limit it waits for ever for a session that is
@@ -93,6 +93,36 @@ async def counted_by_hand(engine: AsyncEngine) -> AsyncIterator[None]:
         await _alone(engine, *_AS_JUST_MADE)
     finally:
         await _alone(engine, _EACH_TABLE.format(change="RESET (autovacuum_enabled)"))
+
+
+WORK = (
+    "annotation_history_event",
+    "annotation_review_unit",
+    "annotation_record",
+    "task_annotation_exclusion",
+    "task_annotation_assignment",
+)
+"""What publishing and annotating a run write, in an order that leaves no row without its slot."""
+
+
+async def taken_for_empty(engine: AsyncEngine) -> None:
+    """Delete all work there is and let PostgreSQL count the tables, which keep their pages.
+
+    It takes them to stay empty from then on, whatever is written, until it counts again: the worst
+    it can know, because every index looks as good as any other then. Call it within
+    ``counted_by_hand``, which makes the tables as new at its end. SQLite counts nothing.
+
+    Args:
+        engine: An engine on the test database, as a superuser: some of these rows are never
+            deleted, so what refuses it is switched off for this one transaction.
+    """
+    if engine.dialect.name == "sqlite":
+        return
+    async with engine.begin() as conn:
+        await conn.execute(text("SET LOCAL session_replication_role = replica"))
+        for name in WORK:
+            await conn.execute(text(f"DELETE FROM {name}"))  # noqa: S608 - names of our own
+    await _alone(engine, *(f"ANALYZE {name}" for name in WORK))
 
 
 async def _alone(engine: AsyncEngine, *statements: str) -> None:

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.conftest import TEST_DATABASE_URL
 from tests.support import table_statistics
-from tests.support.table_statistics import TablesHeldError, counted_by_hand
+from tests.support.table_statistics import WORK, TablesHeldError, counted_by_hand, taken_for_empty
 
 pytestmark = [
     pytest.mark.integration,
@@ -70,6 +70,22 @@ async def test_a_table_is_as_if_just_made_before_and_after(engine: AsyncEngine) 
             raise RuntimeError("inside")
 
     assert await _known(engine) == (-1, 0, 2, True)
+
+
+async def test_deleted_work_is_remembered_as_empty_tables(migrated_engine: AsyncEngine) -> None:
+    """``taken_for_empty`` leaves what it says: no rows on some pages, for every table of ``WORK``.
+
+    One that never had a row has no page either, and is judged by its size.
+    """
+    asked = "SELECT relname, reltuples FROM pg_class WHERE relname = ANY(:names)"
+    async with counted_by_hand(migrated_engine):
+        await taken_for_empty(migrated_engine)
+        async with migrated_engine.connect() as conn:
+            known = {
+                name: rows for name, rows in await conn.execute(text(asked), {"names": [*WORK]})
+            }
+
+    assert known == dict.fromkeys(WORK, 0)
 
 
 HOLDS = f"UPDATE {PROBE} SET id = id"  # noqa: S608 - a constant of this file
