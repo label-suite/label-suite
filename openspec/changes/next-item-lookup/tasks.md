@@ -31,7 +31,7 @@
 
 ## 4. 整體檢查
 
-- [ ] 4.1 併入最新的 `origin/main`，照 D §和其他單的重疊 對齊，遷移只有一個 head。跑「後端檢查」、有改前端時「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate next-item-lookup --strict`；`pnpm --filter e2e exec playwright test annotation/annotation-submission.spec.ts`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/`。其餘由 PR 的 CI 證明 [@backend-developer]
+- [x] 4.1 併入最新的 `origin/main`，照 D §和其他單的重疊 對齊，遷移只有一個 head。跑「後端檢查」、有改前端時「前端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate next-item-lookup --strict`；`pnpm --filter e2e exec playwright test annotation/annotation-submission.spec.ts`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/`。其餘由 PR 的 CI 證明 [@backend-developer]
 
 ## Workflow follow-up
 
