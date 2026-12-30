@@ -909,20 +909,37 @@ describe("the cases of an arbiter", () => {
     }
   });
 
-  test("without statistics only a run that was just published is held to it", () => {
-    assert.deepEqual(slow("arbitrate", "next unit", 60, "new"), []);
-    assert.deepEqual(slow("arbitrate-new", "next unit", 2.01, "new"), [
-      "arbitrate-new (new), next unit: 2.01 s, limit 2 s",
-    ]);
+  test("without statistics only what counts the slots of a dry run loses its limit", () => {
+    const counting = ["task overview", "rule", "rule on 500 items"];
+    for (const name of names)
+      for (const { name: read, limit, probe } of CASES[name]("new")) {
+        const what = `${name}, ${read}`;
+        if (name === "arbitrate-trial" && counting.includes(read)) {
+          assert.equal(limit, Infinity, what);
+          assert.deepEqual(slow(name, read, 60, "new"), [], what);
+        } else if (!probe) {
+          assert.equal(limit, 2, what);
+          assert.deepEqual(slow(name, read, 2.01, "new"), [
+            `${name} (new), ${read}: 2.01 s, limit 2 s`,
+          ]);
+        }
+      }
+    for (const read of counting)
+      assert.deepEqual(slow("arbitrate-trial", read, 5.01), [
+        `arbitrate-trial (worked), ${read}: 5.01 s, limit 5 s`,
+      ]);
+  });
+
+  test("what is not held to its limit is told once it takes longer", () => {
     const measured = {
-      arbitrate: [
-        { state: "new", name: "next unit", seconds: 2.5 },
-        { state: "new", name: "unit in dispute", seconds: 1.9 },
+      "arbitrate-trial": [
+        { state: "new", name: "rule", seconds: 5.5 },
+        { state: "new", name: "task overview", seconds: 4.9 },
         { state: "new", name: "locks held, time 1", seconds: 9 },
       ],
     };
-    assert.deepEqual(notes("production", measured, ["arbitrate"]), [
-      "arbitrate (new), next unit: 2.50 s without statistics, over the 2 s that hold with them; a known limit",
+    assert.deepEqual(notes("production", measured, ["arbitrate-trial"]), [
+      "arbitrate-trial (new), rule: 5.50 s without statistics, over the 5 s that hold with them; a known limit",
     ]);
   });
 

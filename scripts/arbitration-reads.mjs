@@ -1,9 +1,10 @@
 // arbitration-reads.mjs — what measure-annotation-reads.mjs measures of ruling on disputes (#1350;
 // annotation-arbitration system-design, "花多少"): 200,000 units with 20,000 in dispute, 2,000
-// items left to the project leader and units of 500 items. An answer about the official run may
-// take 2 s, and a ruling on a dry run, which looks whether the round is over, as long as a read.
+// items left to the project leader and units of 500 items. Everything about the official run may
+// take 2 s, and what counts the slots of a dry run, a ruling because it looks whether the round is
+// over, as long as a read. Only that is not held to it without statistics (#1479 Q7).
 
-/** The most seconds anything of an arbiter may take, but for a ruling on a dry run. */
+/** The most seconds anything may take, but for what counts the slots of a dry run. */
 export const ARBITRATION_LIMIT = 2;
 
 const TIMES = 3;
@@ -14,7 +15,7 @@ const RULED_BEFORE = 1 + 2 * TIMES;
 const at = ([task], part, query) => `/api/v1/tasks/${task}/acting-roles/reviewer/${part}?${query}`;
 
 /** What an arbiter who also leads the task reads of a run, with the numbers that have to be right. */
-function reads(runType, { units, next, exceptions }, more = {}) {
+function reads(runType, { units, next, exceptions }, counting) {
   const thrice = { times: TIMES, worst: true, limit: ARBITRATION_LIMIT };
   const run = `runType=${runType}`;
   const page = (name, offset) => ({
@@ -44,26 +45,25 @@ function reads(runType, { units, next, exceptions }, more = {}) {
       exceptions,
       url: ([task]) => `/api/v1/tasks/${task}/task-member-overview`,
     },
-    { name: "task overview", times: TIMES, worst: true, ...more, url: overview },
+    { name: "task overview", times: TIMES, worst: true, ...counting, url: overview },
   ];
 }
 const overview = ([task]) => `/api/v1/tasks/${task}/task-overview`;
 
-/** Opening units and ruling on them; `limit` is that of a ruling, or of any read without one. */
-function rulings(runType, limit, state) {
+/** Opening units and ruling on them. */
+function rulings(runType, counting, state) {
   const thrice = { times: TIMES, worst: true };
   const run = `runType=${runType}`;
   const unit = (id) => (made) => at(made, `review-workspace-units/${id(made)}`, run);
   // The loader gives the last unit in dispute second, and two large ones from the fifth on.
   const small = unit((made) => made[1]);
   const large = unit((made) => made[state === "worked" ? 5 : 4]);
-  const allowed = limit && { limit };
   const opened = { ...thrice, limit: ARBITRATION_LIMIT };
   return [
     { name: "unit in dispute", ...opened, branch: "arbitration", url: small },
     { name: "unit of 500 items", ...opened, branch: "arbitration", url: large },
-    { name: "rule", ...thrice, ...allowed, rule: "next", url: small },
-    { name: "rule on 500 items", ...allowed, rule: "this", url: large },
+    { name: "rule", ...thrice, ...counting, rule: "next", url: small },
+    { name: "rule on 500 items", ...counting, rule: "this", url: large },
     { name: "settled unit of 500 items", ...opened, branch: "finalized", url: large },
     ...Array.from({ length: TIMES }, (_, index) => ({
       name: `locks held, time ${index + 1}`,
@@ -75,28 +75,31 @@ function rulings(runType, limit, state) {
 }
 
 /**
- * The cases, by name. Somebody has worked on most of these runs, so they are held to the limits
- * with statistics (`judged`); one that was just published is without them as well.
+ * The cases, by name. Everything is held to its limit with and without statistics, but what counts
+ * the slots of a dry run somebody has worked on: that is only told without them (`judged`).
  *
  * @param {(state: string, reads: object[]) => object[]} judged
  */
 export function arbitrationCases(judged) {
-  const disputes = (runType, limit) => (state) => {
+  const official = { limit: ARBITRATION_LIMIT };
+  const disputes = (runType, counting) => (state) => {
     const open = 16_200;
     const numbers = {
       units: 20_000,
       next: { among: [open, open - RULED_BEFORE] },
       exceptions: 2_000,
     };
-    return judged(state, [...reads(runType, numbers), ...rulings(runType, limit, state)]);
+    const all = [...reads(runType, numbers, counting), ...rulings(runType, counting, state)];
+    return all.flatMap((read) => (read.slots ? judged(state, [read]) : [read]));
   };
-  const quiet = (units) => reads("official_run", { units, next: { total: 0 }, exceptions: 0 });
+  const quiet = (units) =>
+    reads("official_run", { units, next: { total: 0 }, exceptions: 0 }, official);
   return {
-    arbitrate: disputes("official_run", ARBITRATION_LIMIT),
-    "arbitrate-trial": disputes("dry_run"),
-    "arbitrate-elsewhere": disputes("official_run", ARBITRATION_LIMIT),
+    arbitrate: disputes("official_run", official),
+    "arbitrate-trial": disputes("dry_run", { slots: true }),
+    "arbitrate-elsewhere": disputes("official_run", official),
     "arbitrate-new": () => quiet(0),
-    "arbitrate-done": (state) => judged(state, quiet(38_000)),
+    "arbitrate-done": () => quiet(38_000),
   };
 }
 
