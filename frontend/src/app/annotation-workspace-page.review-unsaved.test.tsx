@@ -23,6 +23,10 @@ import {
   SINGLE,
 } from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
 import {
+  dispute,
+  sideWith,
+} from "@/features/annotation/annotation-workspace/review/arbitration/arbitration-fixtures.test-helper";
+import {
   itemIdOf,
   reviewBackend,
   reviewUrl,
@@ -357,5 +361,144 @@ describe("清掉", () => {
       Object.entries(sessionStorage),
     ];
     expect(JSON.stringify(stored)).not.toMatch(/改過|理由|原來的回答/);
+  });
+});
+
+describe("還沒送出的裁定", () => {
+  const ITEM = dispute(
+    SINGLE,
+    sideWith({ paths: [["negative"]] }, []),
+    sideWith({ paths: [["positive"]] }, []),
+    { isWhole: true, itemKey: "whole" },
+  );
+  const TWO = { items: [ITEM, { ...ITEM, itemKey: "CANARY-鍵" }], agreedRelations: [] };
+  const rows = () => screen.getAllByTestId("ws-arbitration-item").map((each) => within(each));
+  const chosenNow = () =>
+    rows().map((each) => each.queryByRole("button", { pressed: true })?.textContent ?? null);
+  const choose = async (index: number, side: "a" | "b" | "reject") => {
+    const button = rows()[index]?.getByTestId(`ws-arbitration-choose-${side}`);
+    await userEvent.click(button ?? document.body);
+  };
+  const openDispute = async (item = 1) => {
+    openAt(reviewUrl(item, 1));
+    await screen.findByTestId("ws-arbitration-card");
+    await screen.findByTestId("ws-unit-list");
+    await settled();
+  };
+  const go = async (name: "上一筆" | "下一筆" | "Next" | "Previous") => {
+    await userEvent.click(screen.getByRole("button", { name }));
+    await settled();
+  };
+  /** Everything the page wrote where it could be found later. */
+  const written = () =>
+    JSON.stringify([
+      window.location.href,
+      currentRouter().state.location,
+      window.localStorage,
+      window.sessionStorage,
+    ]);
+
+  beforeEach(async () => {
+    await changeInterfaceLanguage("zh-TW");
+    serve(3, 1);
+    backend.dispute(1, TWO);
+    const second = backend.unit(2);
+    second.annotator = { ...second.annotator, name: "李小華" };
+  });
+  afterEach(() => changeInterfaceLanguage("zh-TW"));
+
+  it("[04-02-S476] 沒送出的選擇換單位還在: nothing is asked, and the platform got nothing", async () => {
+    await openDispute();
+    await choose(0, "b");
+    await choose(1, "reject");
+    await userEvent.type(rows()[0]?.getByRole("textbox") ?? document.body, "CANARY-裁定理由");
+    await waitFor(() => {
+      expect(reviewTab()?.unsaved).toBe(true);
+    });
+    await go("下一筆");
+    await screen.findByTestId("ws-review-card");
+    expect(dialog()).toBeNull();
+    expect(browserAsks()).toBe(true);
+    await go("上一筆");
+    await screen.findByTestId("ws-arbitration-card");
+
+    expect(chosenNow()).toEqual(["B · 審核員：positive", "兩者皆非"]);
+    expect(rows()[0]?.getByRole("textbox")).toHaveValue("CANARY-裁定理由");
+    expect(backend.count("ruling")).toBe(0);
+    expect(backend.count("draft")).toBe(0);
+    expect(written()).not.toMatch(/CANARY-(鍵|裁定理由)/);
+  });
+
+  it.each(LANGUAGES)("[04-02-S477] 關閉頁籤先問沒送出的裁定與處置 (%s)", async (language) => {
+    const words = WORDS[language];
+    await changeInterfaceLanguage(language);
+    await openDispute();
+    await choose(0, "a");
+    await go(language === "en" ? "Next" : "下一筆");
+    await screen.findByTestId("ws-review-card");
+    await correct();
+    await closeTab();
+    const both = await screen.findByRole("alertdialog", { name: words.title });
+    expect(both).toHaveAccessibleDescription(
+      words.says(2, ["s-1 · 王小明", "s-2 · 李小華"].join(words.separator)),
+    );
+    await userEvent.click(within(both).getByRole("button", { name: words.keep }));
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+    });
+    await userEvent.click(label("negative"));
+    await closeTab();
+    const one = await screen.findByRole("alertdialog", { name: words.title });
+    expect(one).toHaveAccessibleDescription(words.says(1, "s-1 · 王小明"));
+    await userEvent.click(within(one).getByRole("button", { name: words.discard }));
+    await waitFor(() => {
+      expect(reviewTab()).toBeNull();
+    });
+    await act(() => currentRouter().navigate(reviewUrl(1)));
+    await screen.findByTestId("ws-arbitration-card");
+    await settled();
+
+    expect(chosenNow()).toEqual([null, null]);
+    expect(backend.count("ruling")).toBe(0);
+  });
+
+  it("看過新的審核之後從頭選: he comes back to the unit, and the items are the new ones", async () => {
+    await openDispute();
+    await choose(0, "b");
+    backend.dispute(1, { ...TWO, items: [ITEM] });
+    await go("下一筆");
+    await screen.findByTestId("ws-review-card");
+    await go("上一筆");
+    await screen.findByTestId("ws-arbitration-card");
+
+    expect(chosenNow()).toEqual([null]);
+    expect(hasLosableReviews()).toBe(false);
+  });
+
+  it("another language and another tab leave it as it is", async () => {
+    await openDispute();
+    await choose(0, "b");
+    await act(() => changeInterfaceLanguage("en"));
+    expect(chosenNow()).toEqual(["B · Reviewer: positive", null]);
+    await act(() => changeInterfaceLanguage("zh-TW"));
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+    await userEvent.click(await screen.findByRole("tab", { name: /CANARY-任務甲/ }));
+    await screen.findByTestId("ws-arbitration-card");
+
+    expect(chosenNow()).toEqual(["B · 審核員：positive", null]);
+  });
+
+  it("登入結束時清掉", async () => {
+    await openDispute();
+    await choose(0, "b");
+    expect(hasLosableReviews()).toBe(true);
+    act(() => {
+      commitWorkspaceTabs({ ...getWorkspaceTabsSnapshot().state, tabs: [], activeId: null });
+    });
+
+    expect(hasLosableReviews()).toBe(false);
   });
 });
