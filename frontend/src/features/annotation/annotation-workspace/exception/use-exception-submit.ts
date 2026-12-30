@@ -7,7 +7,7 @@
  */
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { WorkspaceScope } from "../annotation-workspace-cache";
@@ -28,6 +28,7 @@ import {
   getException,
   tellOf,
   updateException,
+  workspaceOf,
   writtenOf,
   type KeptException,
 } from "./unsaved-exceptions";
@@ -184,6 +185,13 @@ function reportElsewhere(
 const MOVES_ON: readonly ResolutionResult["kind"][] = ["stands", "changed", "gone"];
 
 /**
+ * The page that shows each tab's task and stage now. A result goes to it and not
+ * to the page that asked: he may have left the tab and opened it again before
+ * the answer came, and nothing else would take him on from what is settled.
+ */
+const shown = new Map<string, RefObject<ExceptionSubmitOptions>>();
+
+/**
  * Confirms the decision on the exception on the page.
  *
  * @returns Called when 「確認處置」 is pressed; it is given what to do when
@@ -194,20 +202,19 @@ export function useExceptionSubmit(
 ): (onBlocked: () => void) => void {
   const { scope, key, isOpen } = options;
   const client = useQueryClient();
-  const { t } = useTranslation("annotationWorkspace");
-  const { t: shared } = useTranslation("common");
+  const { i18n } = useTranslation("annotationWorkspace");
   const exception = useException(key);
   useLeadTime(isOpen ? (exception?.clock ?? null) : null);
 
-  const latest = useRef({ ...options, t, shared });
-  latest.current = { ...options, t, shared };
-  const mounted = useRef(false);
+  const latest = useRef(options);
+  latest.current = options;
+  const workspace = workspaceOf(key);
   useEffect(() => {
-    mounted.current = true;
+    shown.set(workspace, latest);
     return () => {
-      mounted.current = false;
+      if (shown.get(workspace) === latest) shown.delete(workspace);
     };
-  }, []);
+  }, [workspace]);
 
   return useCallback(
     (onBlocked) => {
@@ -216,9 +223,14 @@ export function useExceptionSubmit(
       const problem = problemOf(drawn);
       if (problem?.kind === "misfit") tellOf(key, { misfit: problem.code });
       if (problem?.kind === "invalid") tellOf(key, { faults: problem.errors });
+      // The language may be another one once the answer comes.
+      const words = () => ({
+        t: i18n.getFixedT(i18n.language, "annotationWorkspace"),
+        shared: i18n.getFixedT(i18n.language, "common"),
+      });
       if (problem !== null) {
-        const { page, t: words } = latest.current;
-        const notice = noticeOf(problem, drawn, words);
+        const { page } = latest.current;
+        const notice = noticeOf(problem, drawn, words().t);
         if (notice !== null) page.notify(notice);
         onBlocked();
         return;
@@ -229,15 +241,14 @@ export function useExceptionSubmit(
         await settle(client, scope, key, sent, result);
         // Nothing of him is to be told or shown any more.
         if (result.kind === "ended") return;
-        const { scope: now, key: shown } = latest.current;
-        // The page may be gone, or show another task by now.
-        const isOfPage =
-          mounted.current && now.taskId === scope.taskId && now.runType === scope.runType;
-        if (isOfPage && shown === key) reportHere(result, sent, latest.current, onBlocked);
-        else reportElsewhere(result, sent, latest.current, isOfPage);
+        // The page that asked may be gone, and the tab may have been opened again since.
+        const now = shown.get(workspace)?.current ?? null;
+        const told = { ...(now ?? latest.current), ...words() };
+        if (now?.key === key) reportHere(result, sent, told, onBlocked);
+        else reportElsewhere(result, sent, told, now !== null);
         if (MOVES_ON.includes(result.kind)) rereadExceptions(client, scope);
       });
     },
-    [client, scope, key],
+    [client, scope, key, workspace, i18n],
   );
 }

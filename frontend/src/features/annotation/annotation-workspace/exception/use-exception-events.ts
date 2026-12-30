@@ -27,6 +27,7 @@ import {
   leaveException,
   openException,
 } from "./unsaved-exceptions";
+import { useIsSendingException } from "./use-exception";
 import type { ChangeExceptionStage, ExceptionClosure, ExceptionStage } from "./use-exception-stage";
 
 /** What happened, and what to do it with. */
@@ -109,7 +110,9 @@ function useLeading(events: ExceptionEvents, close: (why: ExceptionClosure) => v
     if (answer !== undefined && exceptionId === null) latest.current.lead(answer, null, false);
   }, [answer, exceptionId]);
 
-  const refusal = closed === null && !item.isFetching ? refusalOf(item) : null;
+  // While his own decision is on its way, what became of the item is the result's to tell.
+  const isSending = useIsSendingException(key);
+  const refusal = closed === null && !item.isFetching && !isSending ? refusalOf(item) : null;
   const { error } = item;
   useEffect(() => {
     if (refusal === null) return;
@@ -121,14 +124,18 @@ function useLeading(events: ExceptionEvents, close: (why: ExceptionClosure) => v
       return;
     }
     const { exceptionId: refused } = latest.current;
+    let isCurrent = true;
     // The frame may be older than what became of it.
     void latest.current.frame.refetch().then(() => {
-      if (latest.current.exceptionId !== refused) return;
+      if (!isCurrent || latest.current.exceptionId !== refused) return;
       const now = client.getQueryState<ExceptionFrameAnswer>(frameKey(scope, language));
       if (now?.data !== undefined && now.error === null)
         latest.current.lead(now.data, refused, refusal === "handled");
       else change(() => ({ failed: refused }));
     });
+    return () => {
+      isCurrent = false;
+    };
   }, [refusal, error, key, change, client, scope, language]);
 }
 

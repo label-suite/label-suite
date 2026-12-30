@@ -201,6 +201,8 @@ export interface ExceptionBackend {
   ) => void;
   /** Holds back the answers to the matching requests until the function it returns is called. */
   hold: (matches: (asked: ExceptionAsked) => boolean) => () => void;
+  /** The same, but until then the requests have not even arrived: nothing is stored or looked up. */
+  delay: (matches: (asked: ExceptionAsked) => boolean) => () => void;
   handlers: HttpHandler[];
 }
 
@@ -272,7 +274,17 @@ export function left(text: string, more: Partial<FixtureDispute> = {}): FixtureD
 export function exceptionBackend(
   units: FixtureUnit[] = [exceptionUnit({ n: 1 })],
 ): ExceptionBackend {
-  const gates: { matches: (asked: ExceptionAsked) => boolean; open: Promise<void> }[] = [];
+  type Gate = { matches: (asked: ExceptionAsked) => boolean; open: Promise<void> };
+  const gates: Gate[] = [];
+  const delays: Gate[] = [];
+  const gateIn = (list: Gate[]) => (matches: Gate["matches"]) => {
+    let release: () => void = () => undefined;
+    const open = new Promise<void>((resolveGate) => {
+      release = resolveGate;
+    });
+    list.push({ matches, open });
+    return release;
+  };
   const pending = () =>
     backend.units.flatMap((unit) => {
       const { choices } = standing(unit);
@@ -303,6 +315,7 @@ export function exceptionBackend(
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const asked = { part, id, offset, url: `${url.pathname}${url.search}`, sent };
     backend.asked.push(asked);
+    for (const gate of delays) if (gate.matches(asked)) await gate.open;
     const trouble = backend.access ?? backend.trouble.get(part) ?? backend.trouble.get(id ?? "");
     const response = trouble === undefined ? answer(asked) : troubleResponse(trouble);
     for (const gate of gates) if (gate.matches(asked)) await gate.open;
@@ -531,14 +544,8 @@ export function exceptionBackend(
       const whole = { resolutionRevision, reason, customAnswer, startedAt, leadTimeMs };
       store(at, { ...whole, action: request.action }, "elsewhere");
     },
-    hold: (matches) => {
-      let release: () => void = () => undefined;
-      const open = new Promise<void>((resolveGate) => {
-        release = resolveGate;
-      });
-      gates.push({ matches, open });
-      return release;
-    },
+    hold: gateIn(gates),
+    delay: gateIn(delays),
     handlers: [
       http.post(`${TEST_API_BASE_URL}/api/v1/session-refreshes`, () =>
         errorResponse("AUTH_REQUIRED", 401),

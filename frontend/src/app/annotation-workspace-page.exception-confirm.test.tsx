@@ -39,6 +39,7 @@ import {
   taskData,
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
 import {
@@ -546,6 +547,116 @@ describe("結果回來時已經換到別的項", () => {
     await goneOnTo(exceptionIdOf(1, 2));
 
     expect(pressed()).toEqual([]);
+  });
+});
+
+describe("回應之前切走又切回來", () => {
+  const comeBack = async () => {
+    await userEvent.click(await screen.findByRole("tab", { name: /例外處置 CANARY-任務甲/ }));
+    await screen.findByTestId("ws-root");
+    await settled();
+  };
+  const leaveTab = async () => {
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+  };
+
+  // The item is read again before the platform has the decision, so nothing tells the new page yet.
+  it.each(["delay", "hold"] as const)(
+    "the page that is there now goes on to the next (%s)",
+    async (how) => {
+      await openException(backend);
+      await adopt();
+      const release = backend[how](({ part }) => part === "resolution");
+      await confirm();
+      await leaveTab();
+      await comeBack();
+      release();
+      await goneOnTo(exceptionIdOf(1, 2));
+
+      expect(notices()).toBe(ZH.done);
+      expect(itemName()).toBeVisible();
+      expect(itemName()).toHaveFocus();
+    },
+  );
+
+  it.each(["delay", "hold"] as const)(
+    "the last one: he goes back to the task, with one notice (%s)",
+    async (how) => {
+      backend.units = [exceptionUnit({ n: 1 })];
+      await openException(backend);
+      await adopt();
+      const release = backend[how](({ part }) => part === "resolution");
+      await confirm();
+      await leaveTab();
+      await comeBack();
+      release();
+      await atPool();
+
+      expect(notices()).toBe(ZH.done);
+    },
+  );
+
+  it("no answer came, and it was stored: he is led on once that is known", async () => {
+    await openException(backend);
+    await adopt();
+    backend.losesAnswers = true;
+    const release = backend.hold(({ part }) => part === "resolution");
+    await confirm();
+    await leaveTab();
+    await comeBack();
+    release();
+    await goneOnTo(exceptionIdOf(1, 2));
+
+    expect(itemName()).toBeVisible();
+  });
+
+  it("somebody was first: the page that is there says so and lets him read it again", async () => {
+    await openException(backend);
+    await adopt();
+    backend.trouble.set("resolution", "EXCEPTION_ALREADY_RESOLVED");
+    const release = backend.hold(({ part }) => part === "resolution");
+    await confirm();
+    await leaveTab();
+    await comeBack();
+    release();
+
+    expect(await screen.findByText(ZH.changed)).toBeVisible();
+    expect(button(ZH.reload)).toBeVisible();
+  });
+
+  it("the interface speaks another language by then, and so does the notice", async () => {
+    await openException(backend);
+    await adopt();
+    const release = backend.hold(({ part }) => part === "resolution");
+    await confirm();
+    await leaveTab();
+    await act(() => changeInterfaceLanguage("en"));
+    release();
+
+    expect(await screen.findByText(`Exception item s-1 · 王小明: ${WORDS.en.done}`)).toBeVisible();
+  });
+});
+
+describe("重新載入只關那一項的事", () => {
+  it("he goes on while it is read again, and what comes back is not told of the other one", async () => {
+    await openException(backend);
+    await adopt();
+    backend.trouble.set("resolution", "EXCEPTION_ALREADY_RESOLVED");
+    await confirm();
+    await screen.findByText(ZH.changed);
+    backend.trouble.clear();
+    backend.trouble.set(exceptionIdOf(1, 1), "broken");
+    const release = backend.hold(({ part, id }) => part === "item" && id === exceptionIdOf(1, 1));
+    await press(ZH.reload);
+    await userEvent.click(rows()[1] ?? document.body);
+    await goneOnTo(exceptionIdOf(1, 2));
+    release();
+    await settled();
+
+    expect(notices()).not.toContain("載入失敗");
   });
 });
 

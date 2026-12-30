@@ -86,7 +86,9 @@ export function exceptionKeyOf({ tabId, taskId, runType, exceptionId }: Exceptio
 
 const isOfTab = (key: string, tabId: string) => key.startsWith(`${tabId}${SEPARATOR}`);
 /** The tab, the task and the stage of a key. */
-const scopeOfKey = (key: string) => key.slice(0, key.lastIndexOf(SEPARATOR));
+export function workspaceOf(key: string): string {
+  return key.slice(0, key.lastIndexOf(SEPARATOR));
+}
 
 /** What is kept of an exception; null when it was not opened. */
 export function getException(key: string): KeptException | null {
@@ -95,7 +97,7 @@ export function getException(key: string): KeptException | null {
 
 /** Whether it is the one on the page of its tab, also while that tab is not shown. */
 export function isOpenException(key: string): boolean {
-  return opened.get(scopeOfKey(key)) === key && kept.has(key);
+  return opened.get(workspaceOf(key)) === key && kept.has(key);
 }
 
 /** Whether he has begun to decide. */
@@ -157,7 +159,7 @@ export function writtenOf(exception: KeptException): Written | null {
  * holds of it stays; the tab's others that hold nothing are forgotten.
  */
 export function openException(key: string, start: ExceptionStart): void {
-  opened.set(scopeOfKey(key), key);
+  opened.set(workspaceOf(key), key);
   const tabId = key.split(SEPARATOR)[0] ?? "";
   const next = begun(start, getException(key));
   const others = [...kept].filter(([other, each]) => !isOfTab(other, tabId) || isHeld(each));
@@ -242,7 +244,7 @@ export function writeReason(key: string, reason: string): void {
 
 /** The exception is not on the page any more: when he comes back to it, it is opened anew. */
 export function leaveException(key: string): void {
-  if (opened.get(scopeOfKey(key)) === key) opened.delete(scopeOfKey(key));
+  if (opened.get(workspaceOf(key)) === key) opened.delete(workspaceOf(key));
 }
 
 /** Forgets every exception `gone` says yes to. */
