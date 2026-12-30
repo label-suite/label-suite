@@ -15,7 +15,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,7 @@ from app.modules.task.dispute_items import DisputeItem
 from app.modules.task.final_answer import final_answer, ruled_answer
 from app.modules.task.history_types import HistoryItem, HistoryWrite
 from app.modules.task.repository.rulings import RulingRepository, VoteValues
+from app.modules.task.ruled_state import RuledState, ruled_state
 from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.unit_rulings import UnitRulings
 from app.modules.task.work_states import ArbitrationChoice
@@ -139,7 +140,7 @@ class RulingWriter:
 
     async def write(
         self, locked: LockedRun, unit: UnitRulings, ruling: Ruling, by: RuledBy
-    ) -> Literal["finalized", "disputed"]:
+    ) -> RuledState:
         """Write the votes, the unit, the final answer when nothing is left, and the history.
 
         Args:
@@ -149,7 +150,7 @@ class RulingWriter:
             by: Who rules.
 
         Returns:
-            The state of the unit now.
+            The state it left the unit in.
 
         Raises:
             RuntimeError: The unit is not as it was found, so nobody held the lock.
@@ -180,4 +181,4 @@ class RulingWriter:
             types=self._catalog.types,
             settings=self._catalog.settings,
         )
-        return "finalized" if settled else "disputed"
+        return ruled_state(vote.choice for vote in ruling.votes)
