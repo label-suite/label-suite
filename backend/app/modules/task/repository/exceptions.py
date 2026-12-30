@@ -8,7 +8,7 @@ of this file, and nothing is written.
 """
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
 from sqlalchemy import (
@@ -46,6 +46,7 @@ __all__ = [
     "LocatedException",
     "NextException",
     "UnitPeople",
+    "left_to_the_leader",
     "open_exceptions",
 ]
 
@@ -199,6 +200,32 @@ def open_exceptions(run_id: uuid.UUID) -> Select[*ExceptionColumns]:
 
 def _order(rows: Subquery) -> tuple[ColumnElement[int], ColumnElement[int], ColumnElement[int]]:
     return rows.c.list_position, rows.c.slot_no, rows.c.item_no
+
+
+async def left_to_the_leader(
+    db: AsyncSession, task_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """Return which of these units of a task have something left to resolve, in one statement.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The statement failed.
+    """
+    vote = AnnotationArbitrationVote
+    if not assignment_ids:
+        return frozenset()
+    found = await db.scalars(
+        select(vote.assignment_id)
+        .where(
+            vote.assignment_id.in_(assignment_ids),
+            # Through a function, which no index serves: the votes are found by their units.
+            func.coalesce(vote.task_id, vote.task_id) == task_id,
+            vote.choice == constant("neither"),
+            is_unresolved(vote.run_id.expression, vote.id.expression),
+            has_no_exclusion(vote.assignment_id.expression),
+        )
+        .distinct()
+    )
+    return frozenset(found)
 
 
 class ExceptionRepository:

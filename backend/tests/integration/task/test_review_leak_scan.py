@@ -32,6 +32,7 @@ from tests.support.leak_review import (
     REVIEWS,
     owe,
     read_list,
+    resolve_all,
     review,
     review_refused,
     rule,
@@ -234,6 +235,17 @@ async def test_an_annotator_whose_answer_was_reviewed_learns_nothing_more(
     assert await watch.leaks() == []
 
 
+async def _resolved(
+    scans: dict[str, Scan], target: Target, pages: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Resolve what the arbiter left and return what the leader and both reviewers are told; the
+    annotator is told what he was told before."""
+    told = [await resolve_all(scans["leader"], target, "exclude")]
+    told += [await read_list(scans[who], target, state="finalized") for who in "rj"]
+    assert await read_pages(scans["a"], target) == pages
+    return told
+
+
 @pytest.mark.parametrize("choice", ["neither", "reviewer"])
 async def test_an_arbiter_rules_like_any_other(
     audit_client: httpx.AsyncClient,
@@ -244,7 +256,8 @@ async def test_an_arbiter_rules_like_any_other(
 ) -> None:
     """Scenario: 記號找不到, every operation on a unit that was really ruled on: the arbiter reads,
     rules, sends it again and is refused another ruling, with the keys of a task without a test
-    set. Afterwards the reviewer and the annotator go through everything of theirs."""
+    set. Afterwards the reviewer and the annotator go through everything of theirs. What the arbiter
+    left goes to the project leader, who resolves it, and they go through everything again."""
     http, db = audit_client, audit_db
     marked, shapes = await marked_task(owner, db, prefilled=True), []
     for task in (marked, await plain_task(owner, db)):
@@ -277,7 +290,10 @@ async def test_an_arbiter_rules_like_any_other(
         assert json.loads(refused)["code"] == "ARBITRATION_ALREADY_RULED"
         assert told["after"]["state"] == ("finalized" if choice == "reviewer" else "disputed")
         assert codes == ["ANNOTATION_IN_REVIEW"] * 2
-        assert [scan.leaks for scan in scans.values()] == [[], [], []]
+        if choice == "neither":
+            scans["leader"] = Scan(owner, db, watch.engine)
+            listed += await _resolved(scans, target, pages)
+        assert [scan.leaks for scan in scans.values()] == [[]] * len(scans)
         assert "CANARY" not in json.dumps([told, pages, listed])
         shapes.append(shape_of([told, pages, listed]))
     assert await watch.leaks() == []
