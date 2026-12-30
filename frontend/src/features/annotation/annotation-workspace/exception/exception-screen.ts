@@ -34,13 +34,17 @@ export function closureOf(stage: ExceptionStage, reads: ExceptionReads): Excepti
 /** The left column: its rows, or why there are none. Without the place of the open one it has failed. */
 export function foldQueue(
   { frame, pages }: ExceptionReads,
-  isLost: boolean,
+  lostId: string | null,
   retry: Omit<PartFailed, "kind">,
   reach: (edge: QueueEdge) => void,
 ): ExceptionQueueState {
   const isBroken = pages.some((page) => page.isError && failureOf(page.error) !== "pending");
-  if (retry.retrying || isLost || isBroken) return { kind: "failed", ...retry };
   const loaded = pages.flatMap(({ data }) => data?.data ?? []);
+  // It may have been found in another way since, such as by reading it again.
+  const isLost =
+    lostId !== null &&
+    !loaded.some(({ items }) => items.some(({ exceptionId }) => exceptionId === lostId));
+  if (retry.retrying || isLost || isBroken) return { kind: "failed", ...retry };
   if (frame.data === undefined || loaded.length === 0) return { kind: "loading" };
   return {
     kind: "rows",

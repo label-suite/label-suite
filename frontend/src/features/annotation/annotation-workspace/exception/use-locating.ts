@@ -31,8 +31,11 @@ export function useLocating(events: ExceptionEvents, version: string | null): vo
   /** The page it should be on was read again already, and still did not have it. */
   const hasReread = useRef(false);
   useEffect(() => {
-    if (!isAbsent) hasReread.current = false;
-  }, [isAbsent, exceptionId]);
+    if (isAbsent) return;
+    hasReread.current = false;
+    // The next time it is missing it is looked for first.
+    change((now) => (now.lost === null ? {} : { lost: null }));
+  }, [isAbsent, exceptionId, change]);
 
   useEffect(() => {
     if (!isAbsent || version === null || exceptionId === null) return;

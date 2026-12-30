@@ -31,9 +31,9 @@ export interface ExceptionStage {
   may: { agree: boolean };
 }
 
-/** Whether it is known that the open exception's place could not be read. */
-export function isLost({ lost }: ExceptionStage, exceptionId: string | null): boolean {
-  return exceptionId !== null && lost === exceptionId;
+/** The open exception when its place could not be read; null otherwise. */
+export function lostIn({ lost }: ExceptionStage, exceptionId: string | null): string | null {
+  return lost === exceptionId ? lost : null;
 }
 
 /** Changes a stage; it is not called for a stage that has ended. */

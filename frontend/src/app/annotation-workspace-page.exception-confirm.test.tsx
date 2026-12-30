@@ -801,6 +801,31 @@ describe("清單變短之後目前這一項換了頁", () => {
       await goneOnTo(exceptionIdOf(72));
     });
 
+    it("「重新載入」 on the card finds it, too: the list is there and the moves work", async () => {
+      await loseIt("broken");
+      backend.trouble.clear();
+      await press(ZH.reload);
+      await waitFor(() => {
+        expect(button("下一項")).not.toHaveAttribute("aria-disabled", "true");
+      });
+      expect(screen.queryByText(FAILED)).toBeNull();
+      expect(rows().some((row) => row.getAttribute("aria-current") === "true")).toBe(true);
+      expect(reason()).toHaveValue("CANARY-理由");
+      await press("下一項");
+      await goneOnTo(exceptionIdOf(72));
+    });
+
+    it("「重新載入」 on the card, and others have settled it: he is led to one that is left", async () => {
+      await loseIt("broken");
+      backend.trouble.clear();
+      backend.resolveElsewhere(71, 1, { action: "exclude" });
+      await press(ZH.reload);
+      await goneOnTo(exceptionIdOf(31));
+
+      expect(screen.queryByText(FAILED)).toBeNull();
+      expect(button("下一項")).not.toHaveAttribute("aria-disabled", "true");
+    });
+
     it("no answer ever comes: the time-out is a failure like the others", async () => {
       const real = globalThis.setTimeout;
       const timeOuts: (() => void)[] = [];
