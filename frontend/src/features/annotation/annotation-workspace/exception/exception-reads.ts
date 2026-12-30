@@ -91,6 +91,18 @@ export function refusalOf({
   return isApiError(error) ? (REFUSALS[error.code ?? ""] ?? null) : null;
 }
 
+/** Reads the frame. */
+export async function readFrame(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  signal: AbortSignal,
+): Promise<ExceptionWorkspaceData> {
+  const { data } = await guardedRead(client, signal, (guarded) =>
+    getExceptionWorkspace(scope.taskId, ROLE, { runType: scope.runType }, undefined, guarded),
+  );
+  return data;
+}
+
 /** The frame; moving on does not read it again. */
 export function useExceptionFrameRead({
   scope,
@@ -104,10 +116,7 @@ export function useExceptionFrameRead({
   const read = useQuery<ExceptionFrameAnswer>({
     queryKey,
     queryFn: async ({ signal }) => {
-      const { data } = await guardedRead(client, signal, (guarded) =>
-        getExceptionWorkspace(scope.taskId, ROLE, { runType: scope.runType }, undefined, guarded),
-      );
-      return { frame: data };
+      return { frame: await readFrame(client, scope, signal) };
     },
     enabled,
     ...READ_ON_MOUNT,

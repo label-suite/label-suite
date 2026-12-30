@@ -550,6 +550,49 @@ describe("結果回來時已經換到別的項", () => {
   });
 });
 
+describe("兩個決定同時在路上", () => {
+  const [first, second, third] = [exceptionIdOf(1), exceptionIdOf(2), exceptionIdOf(3)];
+  /** Confirms the first and then the second, returns to the first, and lets the second answer before it. */
+  async function answerInTurn(): Promise<void> {
+    await openException(backend);
+    const releases = [first, second].map((id) =>
+      backend.hold((asked) => asked.part === "resolution" && asked.id === id),
+    );
+    await adopt();
+    await confirm();
+    await userEvent.click(rows()[1] ?? document.body);
+    await goneOnTo(second);
+    await adopt();
+    await confirm();
+    await userEvent.click(rows()[0] ?? document.body);
+    await waitFor(() => {
+      expect(at()).toBe(first);
+    });
+    releases[1]?.();
+    await screen.findByText(`例外項目 s-2 · 王小明：${ZH.done}`);
+    releases[0]?.();
+  }
+
+  it("what the late answer leads to is settled by now: he goes on to one that is left", async () => {
+    backend.units = [1, 2, 3].map((n) => exceptionUnit({ n }));
+    await answerInTurn();
+    await goneOnTo(third);
+
+    expect(backend.count("item", second)).toBe(1);
+    expect(notices()).toContain(ZH.done);
+    expect(notices()).not.toContain("已經處置過了");
+  });
+
+  it("nothing is left by now: he goes back, told that it is done", async () => {
+    backend.units = [1, 2].map((n) => exceptionUnit({ n }));
+    await answerInTurn();
+    await atPool();
+
+    expect(notices()).toContain(ZH.done);
+    expect(notices()).not.toContain("最終例外池已清空");
+  });
+});
+
 describe("回應之前切走又切回來", () => {
   const comeBack = async () => {
     await userEvent.click(await screen.findByRole("tab", { name: /例外處置 CANARY-任務甲/ }));

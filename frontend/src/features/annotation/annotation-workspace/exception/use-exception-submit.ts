@@ -10,6 +10,8 @@ import type { TFunction } from "i18next";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
+import { NEVER_GIVEN_UP } from "../../guarded-read";
+import { failureOf } from "../../read-failure";
 import type { WorkspaceScope } from "../annotation-workspace-cache";
 import type { WorkspacePage } from "../submission/use-answer-writes";
 import { useLeadTime } from "../submission/use-lead-time";
@@ -17,7 +19,7 @@ import type { WorkspaceNotice } from "../workspace-notice";
 import { faultsOfCustom } from "./custom-faults";
 import { dropSettled, rereadExceptions } from "./exception-cache";
 import { outcomeOf } from "./exception-outcome";
-import { exceptionKey } from "./exception-reads";
+import { exceptionKey, readFrame } from "./exception-reads";
 import { personName } from "./exception-rules";
 import { misfitOf } from "./misfit-of";
 import { sendResolution, type ResolutionResult } from "./send-resolution";
@@ -181,6 +183,29 @@ function reportElsewhere(
   if (isOfPage && result.kind === "denied") ports.close({ kind: "denied" });
 }
 
+/** How many decisions of each tab's task and stage were stored, as far as their answers came. */
+const stored = new Map<string, number>();
+
+/**
+ * Where a decision leads to was found out when it was stored. When another one
+ * was answered while it was on its way, that may be settled by now, so it is
+ * asked for again; when that fails, the page finds out as it opens it.
+ */
+async function broughtUpToDate(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  result: ResolutionResult,
+): Promise<ResolutionResult> {
+  if (result.kind !== "stands") return result;
+  try {
+    const { firstId, pendingCount } = await readFrame(client, scope, NEVER_GIVEN_UP);
+    const hasBlocked = pendingCount > 0 && firstId === null;
+    return { ...result, nextId: firstId, pendingCount, hasBlocked };
+  } catch (error: unknown) {
+    return failureOf(error) === "pending" ? { kind: "ended" } : result;
+  }
+}
+
 /** The results after which what was read of the workspace is out of date. */
 const MOVES_ON: readonly ResolutionResult["kind"][] = ["stands", "changed", "gone"];
 
@@ -237,7 +262,12 @@ export function useExceptionSubmit(
       }
       const sent = beginException(key);
       if (sent === null) return;
-      void sendResolution(client, scope, sent).then(async (result) => {
+      const before = stored.get(workspace) ?? 0;
+      void sendResolution(client, scope, sent).then(async (answered) => {
+        const others = stored.get(workspace) ?? 0;
+        if (answered.kind === "stands") stored.set(workspace, others + 1);
+        const result =
+          others === before ? answered : await broughtUpToDate(client, scope, answered);
         await settle(client, scope, key, sent, result);
         // Nothing of him is to be told or shown any more.
         if (result.kind === "ended") return;
