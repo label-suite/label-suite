@@ -100,7 +100,8 @@ async def test_a_ruling_settles_the_unit(
 async def test_what_could_not_be_decided_does_not_bring_the_annotation_back(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[04-02-S251] 採 B 不回填原答案, where an annotator may not answer that himself."""
+    """採 B 不回填原答案, where an annotator may not answer that himself: an arbiter's ruling; the
+    project leader's is in ``test_exception_resolution.py``."""
     where = await court(client, account_db)
     [unit] = where.floor.slots
     fragments = default_fragments(ONE)

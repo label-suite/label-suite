@@ -19,7 +19,7 @@
 // 少"): right after a publication, with twenty items left and once everything is settled, for the
 // official run and for a dry run of 600,000 slots, and with very many excluded slots in this run or
 // in another task, or with three hundred: PostgreSQL would rather read so small a table whole.
-// The "arbitrate" cases are in arbitration-reads.mjs.
+// The "arbitrate" cases are in arbitration-reads.mjs and the "resolve" cases in exception-reads.mjs.
 // Nobody works on those any more; "worked" has statistics and nothing else. A run that was just
 // published has to keep the limit without statistics as well. The later moments have to keep it
 // with them: autovacuum, which is off only here, has normally counted before hundreds of thousands
@@ -49,6 +49,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { arbitrationCases, ruleOnce } from "./arbitration-reads.mjs";
+import { exceptionCases, exceptionOnce } from "./exception-reads.mjs";
 import { Stack } from "./measure-dataset-import.mjs";
 import { ROOT } from "./sample-tasks/transform.mjs";
 
@@ -485,6 +486,10 @@ const AS_LOADED = new Set([
   "arbitrate-elsewhere",
   "arbitrate-new",
   "arbitrate-done",
+  "resolve",
+  "resolve-trial",
+  "resolve-elsewhere",
+  "resolve-wide",
 ]);
 
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
@@ -542,6 +547,7 @@ export const CASES = {
   },
   "summary-trial-few": OF_A_DRY_RUN.late,
   ...arbitrationCases(judgedWithStatistics),
+  ...exceptionCases(judgedWithStatistics),
 };
 
 /**
@@ -567,8 +573,9 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
         const { among = [expected.total] } = expected;
         if (!among.includes(read.total))
           return [`${what}: ${read.total} rows, expected ${among.join(" or ")}`];
-        if (read.exceptions !== expected.exceptions)
-          return [`${what}: ${read.exceptions} left, expected ${expected.exceptions}`];
+        const left = [expected.exceptions].flat();
+        if (!left.includes(read.exceptions))
+          return [`${what}: ${read.exceptions} left, expected ${left.join(" or ")}`];
         if (read.submitted !== expected.submitted)
           return [`${what}: ${read.submitted} submitted, expected ${expected.submitted}`];
         if (read.shown !== expected.shown)
@@ -812,7 +819,8 @@ async function readOnce(stack, headers, url) {
   return {
     status: 200,
     seconds,
-    total: data.total ?? data.itemCount ?? data.unitCount ?? data.actionable?.count,
+    total:
+      data.total ?? data.itemCount ?? data.unitCount ?? data.actionable?.count ?? data.pendingCount,
     summary: summaryOf(data),
     ...triplesOf(data),
     ...turnsOf(data),
@@ -867,7 +875,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
   for (const part of CASES[name](state)) {
     const { name: read, url, probe, script, times = 1, worst } = part;
-    const { send, save, review, complete, rule } = part;
+    const { send, save, review, complete, rule, exception } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
     if (probe === "next item" || script) parts = submitOnce(stack, script);
@@ -877,6 +885,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     };
     const once = (round) => {
       if (send) return sendOnce(stack, headers, url(tasks), send(round));
+      if (exception) return exceptionOnce(stack, headers, url(tasks), tasks, exception);
       if (rule) return ruleOnce(stack, headers, url(tasks), rule);
       if (complete) return completeOnce(stack, headers, url(tasks));
       if (review) return reviewOnce(stack, headers, url(tasks), tasks);

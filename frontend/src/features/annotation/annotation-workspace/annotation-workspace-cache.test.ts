@@ -154,6 +154,22 @@ describe("releaseAnnotationWorkspaceCaches", () => {
   });
 });
 
+describe("a project leader's workspace", () => {
+  it("is its own: neither the annotator's tab of the task holds it, nor it the annotator's reads", () => {
+    const client = new QueryClient();
+    const LEADER: WorkspaceScope = { ...DRY, role: "project_leader" };
+    fill(client, DRY);
+    fill(client, LEADER);
+
+    releaseAnnotationWorkspaceCaches(client, [
+      `${WORKSPACE}?task_id=${A}&role=project_leader&run_type=dry_run&exception_id=e1`,
+    ]);
+
+    expect(count(client, LEADER)).toBe(ALL);
+    expect(count(client, DRY)).toBe(0);
+  });
+});
+
 describe("dropWorkspace", () => {
   it("leaves nothing of the task in that role: both languages, both stages, the item read ahead", () => {
     const client = new QueryClient();

@@ -17,6 +17,7 @@ import { FreeTextControl } from "@/components/answer-controls/free-text-control"
 import { RelationControl } from "@/components/answer-controls/relation-control";
 import { ScoreControl } from "@/components/answer-controls/score-control";
 import { SequenceControl } from "@/components/answer-controls/sequence-control";
+import type { RelationDraft } from "@/components/answer-controls/use-relation-builder";
 import { SingleChoiceControl } from "@/components/answer-controls/single-choice-control";
 import { TaxonomySelector } from "@/components/answer-controls/taxonomy-selector";
 import { EvidenceBlock } from "@/components/sample-content/evidence-block";
@@ -41,6 +42,21 @@ import { undrawnMarks } from "./undrawn-marks";
 import { useControlWords } from "./use-control-words";
 import type { OutputAnswer } from "./use-item-answer";
 import { useSources } from "./use-sources";
+
+/** What the relations of an answer of his own may connect: the platform gives it, not a prefill. */
+export interface RelationMaterial {
+  /** The entities, in the text's order. */
+  entities: readonly AnswerSpan[];
+  /** Whether they are listed under the text, too. */
+  isListed: boolean;
+  /** Said when there are none. */
+  noneWords: string;
+  /** What is said in the row of a relation, by its place from 0; null for nothing. */
+  noteOf: (index: number) => string | null;
+  /** The parts of a relation he has not added yet, which are kept with the answer; null for none. */
+  draft: RelationDraft | null;
+  onDraft: (draft: RelationDraft) => void;
+}
 
 /** Props of every control of the table. */
 export interface AnswerControlProps {
@@ -67,6 +83,8 @@ export interface AnswerControlProps {
    * the ones the item came with. Only relations look at it.
    */
   entities?: readonly AnswerSpan[];
+  /** The same for an answer of his own, with what is said about it. Only relations look at it. */
+  material?: RelationMaterial;
 }
 
 /** One of several labels. */
@@ -208,18 +226,39 @@ export function EntityAnswer(props: AnswerControlProps) {
   );
 }
 
+/** That there is nothing to connect; the item may be without content, which is said by itself. */
+function NoEntities({ words }: { words: string }) {
+  return (
+    <Alert variant="info" role="note" data-testid="ws-no-entities">
+      <Info aria-hidden="true" />
+      <AlertDescription>{words}</AlertDescription>
+    </Alert>
+  );
+}
+
+/** The entities to mark in the text and those to list under it; undefined for the prefill's own. */
+function givenEntities({ entities, material }: AnswerControlProps) {
+  if (material === undefined) return { marked: entities, listed: entities };
+  return { marked: material.entities, listed: material.isListed ? material.entities : undefined };
+}
+
+/** What the list and the slots of an answer of his own are given. */
+const builderOf = ({ noteOf, draft, onDraft }: RelationMaterial) => ({ noteOf, draft, onDraft });
+
 /** Relations between the entities the item came with. */
 export function RelationAnswer(props: AnswerControlProps) {
-  const { output, item, answer, onChange, announced, notes, readOnly, entities: listed } = props;
+  const { output, item, answer, onChange, announced, notes, readOnly, material } = props;
+  const { marked, listed } = givenEntities(props);
   const { t } = useTranslation("annotationWorkspace");
   const { keyboardSelect, duplicateMessage, onAnnounce } = useControlWords(props.announce);
   const sources = useSources(item);
   const given = answer.start.value;
   const entities = useMemo(() => {
-    if (listed === undefined) return given.kind === "triples" ? entitiesOf(given.triples) : [];
-    return placedSpans({ spans: listed }).map((each) => ({ ...each, text: each.text ?? "" }));
-  }, [given, listed]);
+    if (marked === undefined) return given.kind === "triples" ? entitiesOf(given.triples) : [];
+    return placedSpans({ spans: marked }).map((each) => ({ ...each, text: each.text ?? "" }));
+  }, [given, marked]);
   if (answer.value.kind !== "triples") return null;
+  const hasNone = (listed ?? entities).length === 0 && item.missing.length === 0;
   return (
     <RelationControl
       readOnly={readOnly}
@@ -238,16 +277,18 @@ export function RelationAnswer(props: AnswerControlProps) {
         onChange({ kind: "triples", triples });
       }}
       notice={
-        (listed ?? entities).length === 0 && item.missing.length === 0 ? (
-          <Alert variant="info" role="note" data-testid="ws-no-entities">
-            <Info aria-hidden="true" />
-            <AlertDescription>{t("answer.noEntities")}</AlertDescription>
-          </Alert>
-        ) : null
+        hasNone && material === undefined ? <NoEntities words={t("answer.noEntities")} /> : null
       }
+      {...(material === undefined ? {} : { builds: !hasNone, ...builderOf(material) })}
       headingLevel={3}
       omitted={<MissingContent fields={item.missing} announced={announced} />}
-      notes={notes}
+      notes={
+        <>
+          {notes}
+          {/* Of an answer of his own it stands where the controls would, which could do nothing. */}
+          {hasNone && material !== undefined ? <NoEntities words={material.noneWords} /> : null}
+        </>
+      }
     />
   );
 }

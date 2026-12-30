@@ -31,6 +31,9 @@ ENTRIES = (
     "router/arbitration.py",
     "router/review_workspace.py",
     "service/arbitration.py",
+    "router/exceptions.py",
+    "service/exception_items.py",
+    "service/exception_resolution.py",
     "service/review_drafts.py",
     "service/review_guideline.py",
     "service/review_submission.py",
@@ -51,6 +54,8 @@ RULE, WRITE_RULING, DISPUTED = (
     "service/unit_rulings.py",
 )
 """Who sends a ruling, writes it and works out what is in dispute."""
+RESOLVE = "service/exception_resolution.py"
+"""Who resolves what was left to the project leader."""
 FRAME = "service/review_viewer.py"
 """Who the caller is, which the frame is made of."""
 ANSWER_DOOR = "service/reviewed_answer.py"
@@ -60,6 +65,7 @@ DOORS: Mapping[str, frozenset[str]] = {
     # For the last activity of the reviewer; ``MAY_USE`` keeps it from writing an answer.
     SEND: frozenset({"repository/annotation_writes.py"}),
     RULE: frozenset({"repository/annotation_writes.py"}),
+    RESOLVE: frozenset({"repository/annotation_writes.py"}),
     # Adds events, and reads none back.
     "service/history_writer.py": frozenset({"repository/history.py"}),
     # Decides what somebody may see of an event before it reads any.
@@ -69,25 +75,33 @@ DOORS: Mapping[str, frozenset[str]] = {
 SENT, SHOWN = "repository/review_revisions.py", "service/sent_review.py"
 """The one file that may name the reviews that were sent, and who shows somebody his own."""
 RULINGS = "repository/rulings.py"
-"""The one file that may name the votes and the final answers."""
+"""The one file that may name the final answers, and that gives out the votes."""
+RESOLUTIONS, OPEN = "repository/resolutions.py", "repository/exceptions.py"
+"""The one file that may name what a project leader decided, and the list of what is left to him.
+Both look at votes, one to compare them with the unit and the other to list them."""
 DATASET_DOOR = "service/item_texts.py"
 
 MAY_USE: Mapping[str, frozenset[str]] = {
     # The door itself, and the one that shows what comes through it.
     "AnnotationWorkRepository": frozenset({ANSWER_DOOR}),
     "submitted_record": frozenset({ANSWER_DOOR}),
+    "submitted_payloads": frozenset({ANSWER_DOOR}),
+    "reviewed_answers": frozenset({DISPUTED}),
     "reviewed_answer": frozenset({ONE_UNIT, SEND, DISPUTED}),
     "answer_payload": frozenset({ONE_UNIT, SEND, DISPUTED}),
     "ReviewDraftRepository": frozenset({ONE_UNIT, SAVE, SEND}),
-    "AnnotationWriteRepository": frozenset({SEND, RULE}),
+    "AnnotationWriteRepository": frozenset({SEND, RULE, RESOLVE}),
     # What was sent of a review.
     "AnnotationReviewRevision": frozenset({SENT}),
     "review_revisions": frozenset({SENT, SEND, SHOWN, DISPUTED}),
     "ReviewRevisionRepository": frozenset({SENT, SEND, SHOWN, DISPUTED}),
     # How somebody ruled, and what a unit ended with.
-    "AnnotationArbitrationVote": frozenset({RULINGS}),
+    "AnnotationArbitrationVote": frozenset({RULINGS, RESOLUTIONS, OPEN}),
     "AnnotationFinalAnswer": frozenset({RULINGS}),
-    "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, DISPUTED, SHOWN}),
+    "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, RESOLVE, DISPUTED, SHOWN}),
+    # What a project leader decided of what was left to him.
+    "AnnotationExceptionResolution": frozenset({RESOLUTIONS}),
+    "ResolutionRepository": frozenset({RESOLUTIONS, RESOLVE, DISPUTED, SHOWN}),
     # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
     # and of the history.
     "write_record": frozenset(),
@@ -224,7 +238,7 @@ CLOSED_TO: Mapping[str, tuple[str, Callable[[Mapping[str, str]], list[str]]]] = 
     "the list": (review_list.LIST, review_list.all_problems),
     "an annotator's read": ("service/annotation_items.py", annotation_list.all_problems),
 }
-"""Where nobody may read a ruling, and the check that covers it."""
+"""Where nobody may read a ruling or a resolution, and the check that covers it."""
 
 
 @pytest.mark.parametrize("where", CLOSED_TO)
@@ -252,6 +266,42 @@ def test_a_ruling_is_read_only_where_it_is_listed(where: str, behind: bool, line
     ways = (f"{reads}: {name}", f"{reads}: answers ({name})", "repository/rulings.py: the review")
     assert set(ways) & set(told)
     assert check(program()) == []
+
+
+@pytest.mark.parametrize("where", CLOSED_TO)
+@pytest.mark.parametrize("behind", [False, True], ids=["itself", "through a neutral file"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "from app.modules.task.repository.resolutions import ResolutionRepository",
+        "from app.modules.task.models.exceptions import AnnotationExceptionResolution",
+    ],
+    ids=["the way", "the resolutions"],
+)
+def test_a_resolution_is_read_only_where_it_is_listed(where: str, behind: bool, line: str) -> None:
+    """Scenario: 讀例外收尾只有列出的地方."""
+    path, check = CLOSED_TO[where]
+    files, reads = program(), "service/handy.py" if behind else path
+    if behind:
+        files[path] += "\nfrom app.modules.task.service.handy import last\n"
+    files[reads] = f"{files.get(reads, '')}\n{line}\n"
+
+    told = check(files)
+
+    name = line.rpartition(" ")[2]
+    ways = (f"{reads}: {name}", f"{reads}: answers ({name})")
+    assert {*ways, "repository/resolutions.py: the review"} & set(told)
+    assert check(program()) == []
+
+
+def test_the_leaders_reads_go_through_the_same_doors() -> None:
+    """Scenario: 讀例外收尾只有列出的地方, the other way round: showing somebody an exception reads
+    no annotator's record on its own."""
+    files, shows = program(), "service/exception_items.py"
+    files[shows] += "\nfrom app.modules.task.models import AnnotationRecord\n"
+    files[shows] += "row = select(AnnotationRecord.answer_payload)\n"
+
+    assert all_problems(files) == [f"{shows}: answer_payload"]
 
 
 def test_protected_data_read_by_a_neutral_helper_is_found() -> None:

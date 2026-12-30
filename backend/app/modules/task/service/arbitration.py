@@ -14,7 +14,8 @@ and a saved draft do not take the task's lock. From then on neither the run, the
 membership is locked, and nothing is assigned.
 
 - The same ruling on the same review by the same account is the first result again and writes
-  nothing, also when the unit is settled and the round is over by now.
+  nothing, also when the unit is settled and the round is over by now. That result is told by the
+  votes, because the unit goes on when what the ruling left is resolved (``ruled_state``).
 - A ruling cannot be changed: any other content is told that somebody has ruled.
 - What was sent is compared with what is in dispute. A place is named by its number, and never its
   key, which holds text of the answer.
@@ -49,10 +50,10 @@ from app.modules.task.repository import (
     AnnotationTaskRepository,
     AnnotationTaskRow,
     AnnotationWriteRepository,
-    ReviewUnitRow,
 )
 from app.modules.task.repository.arbitration_rules import ruling_facts
 from app.modules.task.repository.rulings import RulingRepository
+from app.modules.task.ruled_state import RuledState, ruled_state
 from app.modules.task.schemas.arbitration import ItemRulingRequest, ReviewArbitrationRequest
 from app.modules.task.schemas.review_submission import ReviewSubmissionData
 from app.modules.task.service.annotation_tasks import find_granted_task
@@ -81,7 +82,6 @@ __all__ = ["ArbitrationItemsError", "ArbitrationService", "get_arbitration_servi
 
 _log = logging.getLogger(__name__)
 
-type _Sent = Literal["finalized", "disputed"]
 type _Place = tuple[int | None, Literal["unknown_option", "duplicate", "required"]]
 type _Code = Literal["ruling_required"] | MisfitCode
 
@@ -114,24 +114,13 @@ class _Unit:
         row: The task as he sees it.
         run_id: The unit's run.
         located: The unit and who he is.
-        earlier: The state of the unit when this very ruling was sent already.
+        earlier: What this very ruling answered when it was sent before.
     """
 
     row: AnnotationTaskRow
     run_id: uuid.UUID
     located: LocatedUnit
-    earlier: _Sent | None
-
-
-def _state(unit: ReviewUnitRow) -> _Sent:
-    """Return the state of a unit that was ruled on.
-
-    Raises:
-        RuntimeError: Nobody reviewed it, so nobody can have ruled on it.
-    """
-    if unit.state == "pending":
-        raise RuntimeError("a unit that was ruled on is pending")
-    return unit.state
+    earlier: RuledState | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,7 +242,7 @@ class ArbitrationService:
             request: The ruling.
 
         Returns:
-            The state of the unit now and where the caller can go on.
+            The state the ruling left the unit in and where the caller can go on.
 
         Raises:
             NotFoundError: The task or the role cannot be seen any more, or the stage has no such
@@ -273,17 +262,15 @@ class ArbitrationService:
             wanted = uuid.UUID(unit_id)
         except ValueError:
             raise NotFoundError from None
-        read: DisputedUnit | None = None
         async with read_snapshot(self._db):
             found = await self._open_unit(grant, run_type, wanted, request)
-            if found.earlier is None:
-                read = await self._units.read(found.row, found.run_id, wanted)
-        if read is None:
-            state = _state(found.located.unit)
-        else:
-            unit = await asyncio.to_thread(self._units.worked_out, read)
+            known = found.earlier or await self._units.read(found.row, found.run_id, wanted)
+        if isinstance(known, DisputedUnit):
+            unit = await asyncio.to_thread(self._units.worked_out, known)
             prepared = await asyncio.to_thread(_prepared, unit, request.items)
             state = await self._send(grant, run_type, request, found, prepared)
+        else:
+            state = known
         actionable = await self._left.after_sending(
             found.located.viewer, found.row.task_id, found.run_id
         )
@@ -309,8 +296,10 @@ class ArbitrationService:
         facts = await ruling_facts(self._db, located.viewer, unit_id)
         # A unit that was ruled on is never reviewed again, so its last review is the one.
         has_seen = request.review_revision == str(facts.review_version)
-        if facts.ruled_by_him and has_seen and await self._is_same(unit_id, request):
-            return _Unit(row, run_id, located, _state(unit))
+        if facts.ruled_by_him and has_seen:
+            earlier = await self._first_answer(unit_id, request)
+            if earlier is not None:
+                return _Unit(row, run_id, located, earlier)
         if facts.is_party:
             raise ArbitrationNotAllowedError
         if unit.ruled:
@@ -319,12 +308,18 @@ class ArbitrationService:
             raise ArbitrationReviewChangedError
         return _Unit(row, run_id, located, None)
 
-    async def _is_same(self, unit_id: uuid.UUID, request: ReviewArbitrationRequest) -> bool:
-        """Return whether the ruling on a unit is the one that was sent, whatever its order."""
+    async def _first_answer(
+        self, unit_id: uuid.UUID, request: ReviewArbitrationRequest
+    ) -> RuledState | None:
+        """Return what the ruling on a unit answered when it is the one that was sent again.
+
+        Its order does not matter; ``None`` when it is another one.
+        """
         votes = await self._rulings.votes(unit_id)
         stored = {(v.output_key, v.item_key): (v.choice, v.reason) for v in votes}
         sent = {(e.output_type, e.item_key): (e.choice, e.reason) for e in request.items}
-        return len(sent) == len(request.items) and sent == stored
+        is_same = len(sent) == len(request.items) and sent == stored
+        return ruled_state(vote.choice for vote in votes) if is_same else None
 
     async def _send(
         self,
@@ -333,16 +328,16 @@ class ArbitrationService:
         request: ReviewArbitrationRequest,
         found: _Unit,
         prepared: _Prepared,
-    ) -> _Sent:
+    ) -> RuledState:
         """Store the ruling as a closing action; the round may end with it, which is not told."""
         unit_id = prepared.unit.assignment_id
 
-        async def replay(_membership_id: uuid.UUID) -> Replayed[_Sent] | None:
+        async def replay(_membership_id: uuid.UUID) -> Replayed[RuledState] | None:
             """Look again under the task's lock, before it is asked whether the run goes on."""
             earlier = (await self._open_unit(grant, run_type, unit_id, request)).earlier
             return None if earlier is None else Replayed(earlier)
 
-        async def write(locked: LockedRun) -> _Sent:
+        async def write(locked: LockedRun) -> RuledState:
             return await self._write(locked, grant, run_type, request, prepared)
 
         action = ClosingAction(
@@ -369,7 +364,7 @@ class ArbitrationService:
         run_type: RunType,
         request: ReviewArbitrationRequest,
         prepared: _Prepared,
-    ) -> _Sent:
+    ) -> RuledState:
         """Lock, look again and write; the runner commits."""
         unit_id = prepared.unit.assignment_id
         member = await AnnotationWriteRepository(self._db).touch_membership(

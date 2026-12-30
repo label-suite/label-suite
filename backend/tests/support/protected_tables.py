@@ -16,6 +16,7 @@ from app.modules.task.models import (
     AnnotationReviewRevision,
     AnnotationReviewUnit,
 )
+from app.modules.task.models.exceptions import AnnotationExceptionResolution
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 
@@ -26,8 +27,10 @@ APPEND_ONLY = (
     AnnotationReviewRevision,
     AnnotationArbitrationVote,
     AnnotationFinalAnswer,
+    AnnotationExceptionResolution,
 )
 REVIEW_MODELS = (
+    AnnotationExceptionResolution,
     AnnotationFinalAnswer,
     AnnotationArbitrationVote,
     AnnotationReviewRevision,

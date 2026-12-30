@@ -9,6 +9,8 @@ from typing import Any
 from sqlalchemy import Connection, Engine, event, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.core.db import Base
+
 __all__ = [
     "LARGE",
     "Asked",
@@ -17,6 +19,7 @@ __all__ = [
     "read_whole",
     "rows_visited",
     "run_walked_per_row",
+    "scanned_per_row",
     "tables_scanned",
     "text_sent",
     "visits_of",
@@ -299,6 +302,48 @@ def run_walked_per_row(conn: Connection, asked: Asked) -> set[str]:
         if by_the_run and (is_inner or is_repeated(step)):
             found.add(named.get(words[1], words[1]))
     return found & LARGE
+
+
+def scanned_per_row(conn: Connection, asked: Asked, tables: Collection[str] = LARGE) -> list[str]:
+    """Return what SQLite would go through from end to end again for each row of something else.
+
+    Joining what a subquery gives is like that when SQLite makes no index of it, as in a full join;
+    it has no hash join. The time then grows with the product of both. Unlike ``run_walked_per_row``
+    this looks at what subqueries give as well.
+
+    Args:
+        conn: A connection like the one that sent it; rolled back.
+        asked: The statement.
+        tables: The tables that grow. Others, like the runs of a task, are overlooked.
+    """
+    statement, values = asked
+    known = "|".join(sorted(Base.metadata.tables))
+    named = {alias: table for table, alias in re.findall(rf"\b({known}) AS \"?(\w+)", statement)}
+    overlooked = Base.metadata.tables.keys() - set(tables)
+    try:
+        rows = conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", values).all()
+    finally:
+        conn.rollback()
+    details = {row[0]: (row[1], str(row[-1])) for row in rows}
+
+    def is_correlated(step: int) -> bool:
+        while step in details:
+            step, detail = details[step]
+            if detail.startswith("CORRELATED"):
+                return True
+        return False
+
+    found, begun = list[str](), set[int]()
+    for step, parent, _, detail in rows:
+        kind, what, *_ = str(detail).split()
+        if kind not in ("SCAN", "SEARCH"):
+            continue
+        # The first one under a parent is the outer loop; whatever stands beside it is inside.
+        is_inner = parent in begun or is_correlated(step)
+        if kind == "SCAN" and is_inner and named.get(what, what) not in overlooked:
+            found.append(str(detail))
+        begun.add(parent)
+    return found
 
 
 async def text_sent(engine: AsyncEngine, asked: list[Asked]) -> int:

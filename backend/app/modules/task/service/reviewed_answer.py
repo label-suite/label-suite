@@ -6,12 +6,14 @@ that the reviewer may see it (Hard Rule 6; security-agent-rules S4).
 """
 
 import uuid
+from collections.abc import Collection, Mapping
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.repository import AnnotationRecordRow, AnnotationWorkRepository
 
-__all__ = ["AnnotationRecordRow", "reviewed_answer"]
+__all__ = ["AnnotationRecordRow", "reviewed_answer", "reviewed_answers"]
 
 
 async def reviewed_answer(
@@ -32,3 +34,23 @@ async def reviewed_answer(
     if record is None:
         raise LookupError("a review unit has no submitted annotation")
     return record
+
+
+async def reviewed_answers(
+    db: AsyncSession, run_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
+) -> Mapping[uuid.UUID, Mapping[str, Any]]:
+    """Return what was submitted for each of some units, as ``reviewed_answer`` does for one.
+
+    Args:
+        db: The caller's session, in the transaction the units were found in.
+        run_id: Their run.
+        assignment_ids: The units, at most a page of them.
+
+    Raises:
+        LookupError: A unit has no submitted record; corrupt data.
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    found = await AnnotationWorkRepository(db).submitted_payloads(run_id, assignment_ids)
+    if set(assignment_ids) - found.keys():
+        raise LookupError("a review unit has no submitted annotation")
+    return found

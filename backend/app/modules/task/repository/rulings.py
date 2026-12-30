@@ -14,13 +14,14 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, case, func, select, update
+from sqlalchemy import CursorResult, case, func, literal_column, select, union_all, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import constant
 from app.modules.task.closing import LockedRun
 from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationExclusion
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
+from app.modules.task.repository.resolutions import resolved_votes
 from app.modules.task.repository.review_units import beside_exclusions
 from app.modules.task.work_states import ArbitrationChoice
 
@@ -214,10 +215,13 @@ class RulingCounts:
         self._session = session
 
     async def open_exceptions(self, run_ids: Collection[uuid.UUID]) -> int:
-        """Return how many items of some runs were left to the project leader.
+        """Return how many items of some runs are left to the project leader.
 
-        Every one of them is still open: nothing settles one yet (#1517). Excluded units do not
-        count, and the exclusions are gone through once (``beside_exclusions``).
+        One that was resolved does not count, nor does an excluded unit. The votes and the
+        resolutions are put one below the other and grouped by the vote, so each is gone through
+        once. Joining them would not do: SQLite has no index of what a subquery gives and would go
+        through all resolutions for every vote. The exclusions, which have one, stand beside it in a
+        full join (``beside_exclusions``).
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
@@ -225,10 +229,18 @@ class RulingCounts:
         vote = AnnotationArbitrationVote
         if not run_ids:
             return 0
+        votes = select(vote.id.label("vote_id"), vote.assignment_id).where(
+            vote.run_id.in_(run_ids), vote.choice == constant("neither")
+        )
+        every = union_all(
+            votes.add_columns(literal_column("0").label("is_resolved")),
+            resolved_votes(run_ids).add_columns(literal_column("1")),
+        ).subquery("every")
         left = (
-            select(vote.assignment_id)
-            .where(vote.run_id.in_(run_ids), vote.choice == constant("neither"))
-            .subquery("votes")
+            select(every.c.assignment_id)
+            .group_by(every.c.vote_id, every.c.assignment_id)
+            .having(func.max(every.c.is_resolved) == literal_column("0"))
+            .subquery("open")
         )
         counted = case((TaskAnnotationExclusion.id.is_(None), left.c.assignment_id))
         found = await self._session.scalar(

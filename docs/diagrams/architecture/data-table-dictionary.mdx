@@ -1,6 +1,6 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '52 張候選資料表、442 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張、資料集組的 5 張、任務組的 9 張、發布與執行組的 10 張、標記組的 2 張、審核組的 5 張與匯出組的 2 張已落地，其餘仍是規劃結構。'
+description: '52 張候選資料表、438 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張、資料集組的 5 張、任務組的 9 張、發布與執行組的 10 張、標記組的 2 張、審核組的 6 張與匯出組的 2 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
@@ -13,10 +13,10 @@ import PluginView from '@/components/PluginView.astro';
 
 [候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)由本文件產生，兩邊不一致時是圖要重新產生。複合 FK 與只能在應用層擋的限制只記在這裡：各組的「組的關聯與限制」小節（[`admin`](#admin-組的關聯與限制)、[`dataset`](#dataset-組的關聯與限制)、[`run`](#run-組的關聯與限制)、[`annotation` 與 `review`](#annotation-與-review-組的關聯與限制)），以及 `task_reviewer_roster_member` 與 `task_trial_round` 自己的限制表；**圖上沒有線不代表沒有限制**。
 
-:::warning{title="還有五張表沒有落地"}
-目前四十七張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），ORM model 都在 `backend/app/modules/account/models/`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）與 `audit_events`（Alembic revision `bf7c320e6b58`，ORM model 在 `backend/app/core/audit.py`）；以及 `task` 組的 `task`（第一至六批十八欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`）、`task_annotation_exclusion`（Alembic revision `a7d3e5f1b208`）與 `task_item_search_text`（Alembic revision `d1a7c4e90b35`），以及 `task` 組的 `task_member_invitation_trace`（Alembic revision `c3f1a9d07e52`，同一個 revision 補上 `task_member_invitation` 的 `resent_at`）與 `task_guideline_confirmation`（Alembic revision `d8b4f6a21c95`），以及 `review` 組的 `annotation_review_unit`、`annotation_review_draft`、`annotation_review_submission_revision`（Alembic revision `e5a8c1d74f20`）與 `annotation_arbitration_vote`、`annotation_final_answer`（Alembic revision `c4a7e19d5b83`），以及 `export` 組的 `task_export` 與 `task_export_run`（Alembic revision `671e782c4693`），這四組的 ORM model 都在 `backend/app/modules/task/models/`；以及 `dataset` 組的五張（Alembic revision `a7c3e5190b42`，同一個 revision 補上 `task` 的第六批一欄），ORM model 在 `backend/app/modules/dataset/models/`。**其餘 5 張仍是候選設計**，沒有 revision 也沒有 model。
+:::warning{title="還有四張表沒有落地"}
+目前四十八張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），ORM model 都在 `backend/app/modules/account/models/`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）與 `audit_events`（Alembic revision `bf7c320e6b58`，ORM model 在 `backend/app/core/audit.py`）；以及 `task` 組的 `task`（第一至六批十八欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`）、`task_annotation_exclusion`（Alembic revision `a7d3e5f1b208`）與 `task_item_search_text`（Alembic revision `d1a7c4e90b35`），以及 `task` 組的 `task_member_invitation_trace`（Alembic revision `c3f1a9d07e52`，同一個 revision 補上 `task_member_invitation` 的 `resent_at`）與 `task_guideline_confirmation`（Alembic revision `d8b4f6a21c95`），以及 `review` 組的 `annotation_review_unit`、`annotation_review_draft`、`annotation_review_submission_revision`（Alembic revision `e5a8c1d74f20`）與 `annotation_arbitration_vote`、`annotation_final_answer`（Alembic revision `c4a7e19d5b83`）與 `annotation_exception_resolution`（Alembic revision `a3f6d08b27c1`），以及 `export` 組的 `task_export` 與 `task_export_run`（Alembic revision `671e782c4693`），這四組的 ORM model 都在 `backend/app/modules/task/models/`；以及 `dataset` 組的五張（Alembic revision `a7c3e5190b42`，同一個 revision 補上 `task` 的第六批一欄），ORM model 在 `backend/app/modules/dataset/models/`。**其餘 4 張仍是候選設計**，沒有 revision 也沒有 model。
 
-表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那四十七張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
+表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那四十八張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
 :::
 
 <PluginView src="diagrams/architecture/database-schema.er.json" caption="候選資料表 ER 圖（52 張表，從本文件產生）" />
@@ -36,15 +36,15 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **52 張候選表、442 欄、58 個單欄 FK**；其中 47 張已落地，其餘是規劃結構。
+字典收 **52 張候選表、438 欄、59 個單欄 FK**；其中 48 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
 | 候選表 | **52 張** | 分成九個領域，見[§九個領域分組](#九個領域分組) |
-| 欄位 | **442 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
-| 單欄 FK | **58** | 畫在 ER 圖上 |
+| 欄位 | **438 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
+| 單欄 FK | **59** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
-| 已落地 | **47 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`、`task`（第一至六批十八欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_member_invitation_trace`、`task_creation_request`、`task_guideline_confirmation`、`task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`、`task_trial_iaa_result`、`task_annotation_exclusion`、`annotation_review_unit`、`annotation_review_draft`、`annotation_review_submission_revision`、`annotation_arbitration_vote`、`annotation_final_answer`、`task_item_search_text`、`task_export`、`task_export_run`、`dataset`、`dataset_version`、`dataset_import_batch`、`dataset_item`、`dataset_item_private`；落地的標法見開頭的警示框 |
+| 已落地 | **48 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`、`task`（第一至六批十八欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_member_invitation_trace`、`task_creation_request`、`task_guideline_confirmation`、`task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`、`task_trial_iaa_result`、`task_annotation_exclusion`、`annotation_review_unit`、`annotation_review_draft`、`annotation_review_submission_revision`、`annotation_arbitration_vote`、`annotation_final_answer`、`annotation_exception_resolution`、`task_item_search_text`、`task_export`、`task_export_run`、`dataset`、`dataset_version`、`dataset_import_batch`、`dataset_item`、`dataset_item_private`；落地的標法見開頭的警示框 |
 
 ### 收錄原則
 
@@ -1228,7 +1228,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後改動 | `timestamptz` | NOT NULL | — | — |
 
-**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:747`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1214`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:747`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1237`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **沒有 `status` 欄，這是刻意的。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。
 
@@ -1359,7 +1359,7 @@ import PluginView from '@/components/PluginView.astro';
 
 兩組合在同一章讀，是因為它們共用同一組審核單位鍵、而且審核的每一段都接在標記紀錄後面；但**分組不同**，ER 圖上是兩欄。
 
-**這九張裡有四張共用同一組三欄審核單位鍵**（`annotation_review_draft`、`annotation_review_submission_revision`、`annotation_review_decision`、`annotation_arbitration_vote` 與 `annotation_final_answer` 例外：五張都以 `assignment_id` 的單欄 FK 指向 `annotation_review_unit`） `(task_id, run_id, assignment_id)`，指向 `task_annotation_assignment` 的唯一鍵 `(task_id, task_run_id, id)`。理由還是同一個：單欄 FK 擋不住「這個指派名額屬於另一個任務或另一次執行」。
+**這九張裡有三張共用同一組三欄審核單位鍵**（`annotation_review_draft`、`annotation_review_submission_revision`、`annotation_review_decision`、`annotation_arbitration_vote`、`annotation_exception_resolution` 與 `annotation_final_answer` 例外：六張都以 `assignment_id` 的單欄 FK 指向 `annotation_review_unit`） `(task_id, run_id, assignment_id)`，指向 `task_annotation_assignment` 的唯一鍵 `(task_id, task_run_id, id)`。理由還是同一個：單欄 FK 擋不住「這個指派名額屬於另一個任務或另一次執行」。
 
 ### `annotation_record` — 標記草稿與提交嘗試
 
@@ -1606,31 +1606,36 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_exception_resolution` — 例外池收尾
 
-**規劃，由 [#1517](https://github.com/label-suite/label-suite/issues/1517) 落地並校正。** **一次收尾新增一列，只新增、不更新也不刪除。** 一個子項目前的處置，是它 `version_no` 最大的那一列；一列都沒有就是還沒收尾。
+**已落地**：Alembic revision `a3f6d08b27c1`
+
+按一次「確認處置」是單位的下一次收尾，每一個被收尾的爭議項各新增一列，只新增、不更新也不刪除。一個爭議項目前的處置，是 `batch_no` 最大的那一列；一列都沒有就是還沒收尾。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 不可變收尾主鍵 | `uuid` | NOT NULL | **PK** | — |
-| `task_id` `run_id` `assignment_id` | 三欄審核單位鍵 | `uuid` ×3 | NOT NULL | **複合 FK** 同上 | — |
-| `output_key` `item_key` | 被收尾的爭議子項 | `varchar(120)` / `text` | NOT NULL | 複合鍵寫在 `version_no` 與 `resolution_batch_id` 兩列 | 一個子項可以有不只一列：[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#最終例外池是最後一道出口) 第 11 條，自訂答案會取代已經定案的項目 |
-| `version_no` | 這個子項的第幾次收尾 | `integer` | NOT NULL | **唯一 `(run_id, assignment_id, output_key, item_key, version_no)`**；CHECK `>= 1` | 寫入「畫面讀到的最大值 ＋ 1」，沒有收尾過就是 1。兩個視窗讀到同一個狀態就會寫同一個號碼，第二個被這個限制擋下 |
-| `arbitration_vote_id` | 這個子項的仲裁票 | `uuid` | NOT NULL | **FK → `annotation_arbitration_vote.id`，RESTRICT** | 三種裁定都可以：待處置的子項是「兩者皆非」票，被自訂答案取代的可能是採 A 或採 B |
-| `resolved_by_membership_id` | 確認的專案負責人 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`** | — |
-| `action` | 四種處置 | `varchar(32)` | NOT NULL | CHECK 限四值 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：採標記員答案、採審核員答案、自訂答案、排除於資料集 |
+| `task_id` `run_id` | 那個單位的任務與執行 | `uuid` ×2 | NOT NULL | 索引 `(run_id, vote_id)`：數一次執行裡還開著的例外項 | 由寫入的程式從單位抄過來 |
+| `assignment_id` | 所屬審核單位 | `uuid` | NOT NULL | **FK → `annotation_review_unit.assignment_id`，RESTRICT**；**唯一 `(assignment_id, batch_no, vote_id)`** | 同一次確認裡一張票至多一列 |
+| `vote_id` | 這個爭議項的仲裁票 | `uuid` | NOT NULL | **FK → `annotation_arbitration_vote.id`，RESTRICT** | 三種裁定都可以：待處置的是「兩者皆非」票，被自訂答案取代的可能是採 A 或採 B。輸出類型與子項鍵從票來，不再存一份 |
+| `batch_no` | 這個單位的第幾次收尾 | `integer` | NOT NULL | CHECK `>= 1` | 在單位的鎖裡取現在最大的加一。[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#最終例外池是最後一道出口) 第 11 條：自訂答案會取代已經定案的項目，所以一張票可以有不只一列 |
+| `action` | 四種處置 | `varchar(16)` | NOT NULL | CHECK 限四值：`annotator`、`reviewer`、`custom`、`exclude` | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：採標記員答案、採審核員答案、自訂答案、排除於資料集 |
 | `reason` | 處置理由 | `text` | **NOT NULL，允許空字串** | — | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：選填，**但欄位本身必須隨每筆收尾寫入** |
-| `has_finalized_value` | 是否有定案值 | `boolean` | NOT NULL | **CHECK** `has_finalized_value = (action <> 'exclude')` | 合法的 JSON 空值也算有值，所以和 `finalized_value` 分開；[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#最終例外池是最後一道出口) 第 7 條：採用與自訂答案必須帶定案值，**排除沒有定案值也算已收尾** |
-| `finalized_value` | 採用或自訂的答案 | `json` | **可空** | — | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**排除不產生最終答案**；採用「無法裁決」時定案值就是空的 |
+| `custom_answer` | 專案負責人填的答案 | `json` | **可空** | CHECK `custom_answer IS NULL OR action = 'custom'` | 只存在他打開的那一項那一列；同一次的其他項是空的。空值是 SQL `NULL`，不是 JSON 的 `null` |
+| `request_digest` | 請求內容的摘要 | `char(64)` | NOT NULL | — | SHA-256，不含送出的時間。[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#跨回合凍結與併發) 第 8 條：重送用它找回同一次；不進回應、log 與錯誤 |
+| `resolved_by_membership_id` | 確認的專案負責人 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`** | — |
 | `resolved_at` | 確認時間 | `timestamptz` | NOT NULL | — | — |
-| `resolution_batch_id` | 按一次「確認處置」的冪等 ID | `uuid` | NOT NULL | **唯一 `(resolution_batch_id, run_id, assignment_id, output_key, item_key)`** | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#跨回合凍結與併發) 第 8 條：重送帶同一個 ID，先用它找到第一次寫的那一批，回傳原結果 |
-| `resolution_batch_digest` | 該批次內容摘要 | `char(64)` | NOT NULL | — | 同一個批次 ID 但內容不同時要擋下 |
 
-**自訂答案一批寫好幾列。** 那個單位在那個輸出類型的每一個爭議子項各一列，同一個 `resolution_batch_id`、同一個定案值與理由，在同一個交易寫入。其中任何一個子項在畫面讀到之後被別人收尾，`version_no` 就會撞號，整批都不寫入。採用標記員答案、採用審核員答案與排除，一批只有一列。
+**收尾存選擇，不存定案值。** 採用的答案由票、標記員的答案與那一次審核算得出來，排除沒有定案值也算已收尾。
 
-**被排除的子項不再有下一列**（[04-02 Q53](../../specs/04-annotation/02-annotation-workspace.mdx#已確認決議)）。這個條件要讀那個子項最新的一列，CHECK 看不到別列，所以在**應用層**：寫入前鎖住任務再讀一次。畫面讀到之後才被排除的，另有 `version_no` 擋下。
+**自訂答案一次寫好幾列。** 那個單位在那個輸出類型的每一個爭議項各一列，`batch_no`、理由與摘要都相同，在同一個交易寫入。採用標記員答案、採用審核員答案與排除，一次只有一列。
+
+**被排除的爭議項不再有下一列。** 這個條件要讀別列最新的處置，CHECK 看不到別列，所以在**應用層**：鎖住任務再讀一次才寫。
 
 | | |
 | :--- | :--- |
-| **不可變** | **整列不可變，只能追加** |
+| **寫入者** | 專案負責人確認處置時 |
+| **讀取權限** | 標記員看不到處置的有無與時間；理由只經操作紀錄給 |
+| **不可變** | **整列不可變，由觸發器擋**（兩種資料庫），做法同仲裁票 |
+| **保留** | 永不刪除 |
 
 **「自訂答案只適用正式標記」擋不進這張表的 CHECK**——`run_type` 在 `task_run` 上，CHECK 看不到另一張表。**應用層**。
 
@@ -1706,21 +1711,21 @@ import PluginView from '@/components/PluginView.astro';
 
 | 限制 | 層級 | 內容 |
 | :--- | :--- | :--- |
-| 四張表的單位歸屬 | **DB** | 三欄複合 FK → `task_annotation_assignment(task_id, task_run_id, id)`。這一章有九張表，另外五張**不宣告這組複合 FK**：`annotation_review_draft`、`annotation_review_submission_revision`、`annotation_review_decision`、`annotation_arbitration_vote` 與 `annotation_final_answer` 都以 `assignment_id` 的單欄 FK 指向 `annotation_review_unit` |
+| 三張表的單位歸屬 | **DB** | 三欄複合 FK → `task_annotation_assignment(task_id, task_run_id, id)`。這一章有九張表，另外六張**不宣告這組複合 FK**：`annotation_review_draft`、`annotation_review_submission_revision`、`annotation_review_decision`、`annotation_arbitration_vote`、`annotation_exception_resolution` 與 `annotation_final_answer` 都以 `assignment_id` 的單欄 FK 指向 `annotation_review_unit` |
 | 一個審核單位一列，至多一位審核員 | **DB** | `annotation_review_unit` 的主鍵就是 `assignment_id` |
 | 審核員、次數、時間與定稿互相一致 | **DB** | 三條 CHECK on `annotation_review_unit` |
 | 審核的修訂只能追加 | **DB** | 觸發器，兩種資料庫各一套 |
 | 裁定的時間與人同時有值，而且審核過 | **DB** | 兩條 CHECK on `annotation_review_unit` |
 | 裁定過的單位不得再有審核的修訂 | **DB** | `annotation_review_submission_revision` 的新增觸發器，兩種資料庫各一套；前一版的程式也擋得住 |
 | 仲裁票與最後的答案只能追加 | **DB** | 觸發器，兩種資料庫各一套 |
+| 例外收尾只能追加 | **DB** | 觸發器，兩種資料庫各一套 |
 | 一個指派名額至多一份沒有放棄的標記紀錄 | **DB** | 部分唯一 `(run_id, assignment_id) WHERE status <> 'abandoned'` on `annotation_record`；接手的人只能新增自己的紀錄，前任的草稿已轉 `abandoned` |
 | 每項至多一張仲裁票 | **DB** | 唯一 `(assignment_id, output_key, item_digest)`；`item_digest` 是 `item_key` 的 SHA-256 |
-| 同一個狀態只能收尾一次（擋兩個視窗） | **DB** | 唯一 `(run_id, assignment_id, output_key, item_key, version_no)` on exception_resolution；號碼是畫面讀到的最大值 ＋ 1 |
-| 同一批對同一個子項只寫一次（重送） | **DB** | 唯一 `(resolution_batch_id, run_id, assignment_id, output_key, item_key)` |
+| 同一次確認裡一張票至多一列 | **DB** | 唯一 `(assignment_id, batch_no, vote_id)` on `annotation_exception_resolution` |
 | 審核草稿每審核員每單位最多一份有效 | **DB** | 部分唯一 `WHERE invalidated_at IS NULL` |
 | 逐輸出決策每輸出一筆 | **DB** | 唯一 `(assignment_id, output_key)` |
 | 修正時修正值不得為空 | **DB** | CHECK |
-| 只有排除沒有定案值 | **DB** | CHECK |
+| 自訂的答案只在自訂時有值 | **DB** | CHECK on `annotation_exception_resolution` |
 | 四個來源欄至多一個非空 | **DB** | CHECK |
 | 歷程只能追加 | **DB** | 兩層資料庫的觸發器，見 `annotation_history_event` 的「不可變」 |
 | 改答案的事件必須有快照 | **DB** | CHECK |
@@ -1729,7 +1734,7 @@ import PluginView from '@/components/PluginView.astro';
 | **仲裁資格**（名冊勾選且在該單位沒有自己的審核提交、也不是它的標記員） | **應用層** | 跨表條件 |
 | **自訂答案只適用正式標記** | **應用層** | `run_type` 在另一張表 |
 | **排除之後不得再收尾**，同一單位同一輸出類型也不得再用自訂答案 | **應用層** | 要讀別列最新的處置 |
-| **收尾紀錄只能追加** | **應用層**（可加觸發器） | DB 擋不住 UPDATE 與 DELETE |
+| **同一個狀態只能收尾一次**（兩個視窗），同一次確認的重送不再寫 | **應用層** | 鎖住任務之後比他看到的是第幾次，重送以 `request_digest` 找回 |
 | **首票後禁止改判** | **應用層** | — |
 | **審核員首次提交後凍結標記來源** | **應用層** | — |
 | **快照排除原始文本與資料集欄位** | **應用層** | JSON 內容的約束 |
@@ -1809,7 +1814,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **約束名稱**：`uq_task_export_run_export_id_position`、`fk_task_export_run_task_export`、`fk_task_export_run_task_run`、`ck_task_export_run_position_positive`。
 
-**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1224`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1247`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **這張表是反推出來的六項之一**（[盤點總帳§二](./data-field-inventory.mdx#二九條流程的反推)）：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的畫面只顯示一個匯出時間，但「請求被接受」與「實際讀取結果」是兩個時刻，而一次匯出可以納入多次執行——所以要有這張表記順序。
 
@@ -1876,11 +1881,11 @@ import PluginView from '@/components/PluginView.astro';
 | 項目 | 數 |
 | :--- | ---: |
 | 候選表 | **52 張**（原始 40 張，扣掉不收的 3 張，加 `submission`、ADR-008 的 3 張、`account_refresh_token`、`account_registration_request`、`account_password_reset_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`task_creation_request`、`task_member_invitation`、`task_guideline_confirmation`、`task_member_invitation_trace`、`task_item_search_text` 與 `annotation_final_answer`） |
-| 欄位 | **442 欄** |
-| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） ＋ **4 欄**（`account_avatar_reclaim_candidate`） ＋ **6 欄**（`account_avatar_orphan_scan_cursor`） ＋ **1 欄**（`audit_events.pii_values`） ＋ **1 欄**（`users.anonymized_code`） ＋ **7 欄**（`task_creation_request`） ＋ **1 欄**（`task.reset_setting_keys`） ＋ **7 欄**（`task_member_invitation`） − **1 欄**（`dataset.name`） ＋ **12 欄**（`dataset_import_batch` 的個資審查五欄、檔案大小、筆數、內容摘要、缺答案兩欄與來源摘要碼的隨機值，`dataset_version` 的版本摘要隨機值） ＋ **3 欄**（`annotation_exception_resolution` 的 `version_no`、`resolution_batch_id`、`resolution_batch_digest`） ＋ **2 欄**（`dataset_version` 的 `imported_by_user_id` 與 `content_deleted_at`） ＋ **4 欄**（`task_guideline_confirmation`） ＋ **1 欄**（`task_member_invitation.resent_at`） ＋ **4 欄**（`task_member_invitation_trace`） ＋ **1 欄**（`dataset_import_batch.public_column_facts`） ＋ **2 欄**（`annotation_review_unit.settled_at` 與 `annotation_review_submission_revision.answer_version`） ＋ **1 欄**（`annotation_review_unit.dataset_item_id`） − **4 欄**（審核單位改以 `assignment_id` 為主鍵，拿掉原始提交紀錄的 `id` 與 `submitted_at`；修訂拿掉 `run_id` 與 `review_submission_id`） ＋ **6 欄**（`task_item_search_text` 整張） ＋ **1 欄**（`task_export.is_background`） ＋ **1 欄**（`annotation_review_submission_revision.dispute_count`） − **3 欄**（`annotation_arbitration_vote` 拿掉 `has_finalized_value`、`finalized_value`、`source_digest`、`decision_batch_id` 與 `decision_batch_digest` 五欄，加 `item_no` 與 `item_digest` 兩欄） ＋ **2 欄**（`annotation_review_unit` 的 `ruled_at` 與 `ruled_by_membership_id`） ＋ **3 欄**（`annotation_final_answer` 整張） = **442** |
-| 本專案新增的欄位 | **36**：`annotation_arbitration_vote` 的 `item_no` 與 `item_digest`（最後的答案依順序套用；鍵太長進不了索引，原始都沒有）、`annotation_review_unit` 的 `ruled_at` 與 `ruled_by_membership_id`（清單與計數要在單位上就分得出有沒有人裁定、是誰，原始都沒有）、`annotation_review_submission_revision.dispute_count`（爭議池要在整個任務裡數項目，原始沒有）、`task_export.is_background`（03-03 的記錄表要分得出當場失敗與背景失敗，原始沒有）、`annotation_review_unit.dataset_item_id`（試標的待審以資料筆計，不必每個單位都查一次名額，原始沒有）、`annotation_review_unit.settled_at`（單位狀態要能在資料庫裡篩選，原始沒有）、`annotation_review_submission_revision.answer_version`（要知道審的是哪一版答案，原始沒有）、`dataset_import_batch.public_column_facts`（04-02 要整份資料集每一筆都有值才預填，匯入時算好就不必每次掃描，原始沒有）、`dataset_version` 的 `imported_by_user_id` 與 `content_deleted_at`（05-03 刪掉內容之後，版本自己的紀錄仍要說得出誰匯入、什麼時候刪除，原始都沒有）、`annotation_exception_resolution` 的 `version_no`、`resolution_batch_id` 與 `resolution_batch_digest`（04-02 的自訂答案要能取代已經定案的項目、整批寫入並可重送，原始一個子項只收尾一次）、`dataset_version.digest_salt` 與 `dataset_import_batch.source_digest_salt`（讀得到摘要的人不能逐一試答案）、`dataset_import_batch` 的 `source_byte_size`、`item_count`、`content_digests`、`review_outcome`、`review_basis`、`review_evidence`、`reviewed_by_user_id`、`reviewed_at`、`missing_answer_count`、`missing_answer_rows`（05-03 的個資審查、03-03 要顯示檔案大小、發布前要知道測試集有沒有缺答案，原始都沒有）、`task.reset_setting_keys`（03-03 被重設的值要標明到下一次儲存，原始沒有）、`users.google_email`（01-04 要顯示連結的是哪一個 Google 帳號，原始沒有）、`users.anonymized_code`（06-01 的「已刪除的使用者 #短碼」，原始沒有）、`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
+| 欄位 | **438 欄** |
+| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） ＋ **4 欄**（`account_avatar_reclaim_candidate`） ＋ **6 欄**（`account_avatar_orphan_scan_cursor`） ＋ **1 欄**（`audit_events.pii_values`） ＋ **1 欄**（`users.anonymized_code`） ＋ **7 欄**（`task_creation_request`） ＋ **1 欄**（`task.reset_setting_keys`） ＋ **7 欄**（`task_member_invitation`） − **1 欄**（`dataset.name`） ＋ **12 欄**（`dataset_import_batch` 的個資審查五欄、檔案大小、筆數、內容摘要、缺答案兩欄與來源摘要碼的隨機值，`dataset_version` 的版本摘要隨機值） ＋ **3 欄**（`annotation_exception_resolution` 的 `version_no`、`resolution_batch_id`、`resolution_batch_digest`） ＋ **2 欄**（`dataset_version` 的 `imported_by_user_id` 與 `content_deleted_at`） ＋ **4 欄**（`task_guideline_confirmation`） ＋ **1 欄**（`task_member_invitation.resent_at`） ＋ **4 欄**（`task_member_invitation_trace`） ＋ **1 欄**（`dataset_import_batch.public_column_facts`） ＋ **2 欄**（`annotation_review_unit.settled_at` 與 `annotation_review_submission_revision.answer_version`） ＋ **1 欄**（`annotation_review_unit.dataset_item_id`） − **4 欄**（審核單位改以 `assignment_id` 為主鍵，拿掉原始提交紀錄的 `id` 與 `submitted_at`；修訂拿掉 `run_id` 與 `review_submission_id`） ＋ **6 欄**（`task_item_search_text` 整張） ＋ **1 欄**（`task_export.is_background`） ＋ **1 欄**（`annotation_review_submission_revision.dispute_count`） − **3 欄**（`annotation_arbitration_vote` 拿掉 `has_finalized_value`、`finalized_value`、`source_digest`、`decision_batch_id` 與 `decision_batch_digest` 五欄，加 `item_no` 與 `item_digest` 兩欄） ＋ **2 欄**（`annotation_review_unit` 的 `ruled_at` 與 `ruled_by_membership_id`） ＋ **3 欄**（`annotation_final_answer` 整張） − **4 欄**（`annotation_exception_resolution` 拿掉 `output_key`、`item_key`、`version_no`、`has_finalized_value`、`finalized_value`、`resolution_batch_id` 與 `resolution_batch_digest` 七欄，加 `batch_no`、`custom_answer` 與 `request_digest` 三欄） = **438** |
+| 本專案新增的欄位 | **36**：`annotation_arbitration_vote` 的 `item_no` 與 `item_digest`（最後的答案依順序套用；鍵太長進不了索引，原始都沒有）、`annotation_review_unit` 的 `ruled_at` 與 `ruled_by_membership_id`（清單與計數要在單位上就分得出有沒有人裁定、是誰，原始都沒有）、`annotation_review_submission_revision.dispute_count`（爭議池要在整個任務裡數項目，原始沒有）、`task_export.is_background`（03-03 的記錄表要分得出當場失敗與背景失敗，原始沒有）、`annotation_review_unit.dataset_item_id`（試標的待審以資料筆計，不必每個單位都查一次名額，原始沒有）、`annotation_review_unit.settled_at`（單位狀態要能在資料庫裡篩選，原始沒有）、`annotation_review_submission_revision.answer_version`（要知道審的是哪一版答案，原始沒有）、`dataset_import_batch.public_column_facts`（04-02 要整份資料集每一筆都有值才預填，匯入時算好就不必每次掃描，原始沒有）、`dataset_version` 的 `imported_by_user_id` 與 `content_deleted_at`（05-03 刪掉內容之後，版本自己的紀錄仍要說得出誰匯入、什麼時候刪除，原始都沒有）、`annotation_exception_resolution` 的 `batch_no`、`custom_answer` 與 `request_digest`（04-02 的自訂答案要能取代已經定案的項目、一次寫好幾列並可重送，原始一個子項只收尾一次、每一列都存定案值）、`dataset_version.digest_salt` 與 `dataset_import_batch.source_digest_salt`（讀得到摘要的人不能逐一試答案）、`dataset_import_batch` 的 `source_byte_size`、`item_count`、`content_digests`、`review_outcome`、`review_basis`、`review_evidence`、`reviewed_by_user_id`、`reviewed_at`、`missing_answer_count`、`missing_answer_rows`（05-03 的個資審查、03-03 要顯示檔案大小、發布前要知道測試集有沒有缺答案，原始都沒有）、`task.reset_setting_keys`（03-03 被重設的值要標明到下一次儲存，原始沒有）、`users.google_email`（01-04 要顯示連結的是哪一個 Google 帳號，原始沒有）、`users.anonymized_code`（06-01 的「已刪除的使用者 #短碼」，原始沒有）、`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
 | 本專案不收的原始欄位 | **3**：`task_config_version` 的 `schema_version_no`／`schema_digest`／`schema_registry_version`（[§收錄原則](#收錄原則)）。`users` 的 `google_subject`／`is_seeder`／`credential_version` 收回的經過見[決策紀錄](#決策紀錄) |
-| 單欄 FK | **58** |
+| 單欄 FK | **59** |
 | **複合 FK** | 圖上畫不出來，**逐條內容**在各組的§關聯與限制。**這裡刻意不寫條數**，理由見下一列 |
 | 計數方式 | 單欄 FK 數 `(表, 欄)`。**複合 FK 不寫條數**：「每表、每欄組、每目標各一」這種數法沒有定「延後複合 FK」「自指而目標沒寫表名」「見上／見下」三種寫法算不算，照不同的讀法會得到 27、30 或 31；初版的 34 就是把三個「見上／見下」的指路格當成宣告格重複計入（`task_trial_round.task_id`、`task_export_run.task_id`、`task_work_interval.user_id`）。所以只指向逐條內容。「另供複合 FK 父鍵」是這張表**提供**的唯一鍵，**不計入**它宣告的 FK |
 | 可空性與原始相反的欄位 | **2**：`annotation_review_decision.reason` 與 `annotation_history_event.reason`，原始都標 nullable，而 04-02 明寫**不得用「沒有這個欄位」來表示空** |
@@ -1922,6 +1927,8 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-30 | 例外池收尾已落地並依實作校正：Alembic revision `a3f6d08b27c1`（接在 `c4a7e19d5b83` 之後）只建這一張空的表，欄位與限制和規劃相同，不動別的表，升版不必停機；存著任何一筆收尾時拒絕降版；已落地 47 → 48 張 | 同日規劃列的「規劃」 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
+| 2026-12-30 | 例外池收尾改小（規劃，待以 Alembic 落地後校正）：一次確認是單位內遞增的一個 `batch_no`，存選擇不存定案值，自訂答案只在打開的那一項存一份，重送以請求的摘要找回；輸出類型與子項鍵從票來；只能追加由觸發器擋；ER 同步 | 每個子項各自的 `version_no`、批次的識別碼與摘要、每一列的定案值；欄 442 → 438、本專案新增欄位維持 36、單欄 FK 58 → 59；限制條數不變 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 仲裁的兩張表、單位的兩欄與歷程放寬的檢查已落地並依實作校正：Alembic revision `c4a7e19d5b83`（接在 `9c1e5b7a3d42` 之後），欄位與限制和規劃相同，單位另加一個部分索引 `(run_id, ruled_by_membership_id)`，審核員的清單才不必走完整次執行；Lite 層的歷程表重建，單位改的是資料表的定義文字，因為草稿與修訂以 RESTRICT 指著它，不能重建；有任何票、最後的答案、裁定過的單位或沒有快照的仲裁定案時拒絕降版；已落地 45 → 47 張 | 同日規劃列的「規劃」 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-30 | 仲裁（規劃，待以 Alembic 落地後校正）：仲裁票存選擇不存定案值，唯一鍵用子項鍵的雜湊，`item_key` 的編碼定為 `answer_diff` 的那一個字串；新增 `annotation_final_answer`，定稿時算一次並存下；單位加裁定的時間與人；裁定過的單位由觸發器拒絕新的修訂；歷程的快照檢查放寬 `adjudicated`；例外池的收尾改由 [#1517](https://github.com/label-suite/label-suite/issues/1517) 落地，欄位不動；ER 同步 | 票另存定案值、來源摘要與批次，編碼待定；表 51 → 52、欄 440 → 442、本專案新增欄位 32 → 36、單欄 FK 56 → 58；落在 DB 的限制 40 → 43 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |
 | 2026-12-29 | `annotation_review_submission_revision.dispute_count` 已落地並依實作校正：Alembic revision `9c1e5b7a3d42`（接在 `b7e2c94d1a60` 之後）只加這一欄，預設 0；兩種資料庫都是原生的加一欄，不重建表，只能追加的觸發器不變；存著任何一份審核時拒絕降版，理由是再升版時個數會靜靜變成 0 | 同一欄規劃列的「規劃」 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |

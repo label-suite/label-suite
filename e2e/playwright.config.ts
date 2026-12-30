@@ -28,9 +28,10 @@
  *   mode starts no backend and passes no such value (email-celery-worker D12).
  *   The three web servers are described in shared/app-servers.ts, which the QA
  *   environment (scripts/qa/) starts too, on addresses of its own.
- * - The backend computes trial-round IAA with the stand-in
- *   (IAA_STAND_IN_ENABLED=true), so a trial round can finish computing; compose
- *   mode passes no such value (iaa-calculation-interface design D4).
+ * - The backend computes trial-round IAA with the real measures
+ *   (IAA_STAND_IN_ENABLED=false, whatever the surrounding environment says), from
+ *   the answers the journeys really submitted; compose mode passes no such value
+ *   (annotation-arbitration clarification Q11).
  * - A task gets its dataset through the real import, with the create request
  *   that carries it; the backend has no dataset stand-in to switch on.
  * - The backend runs on a SQLite file under the Playwright output directory,
@@ -249,8 +250,8 @@ function devServerConfig(): Config {
       // fail-open path.
       redisUrl: "redis://127.0.0.1:1",
       sqlitePath: SQLITE_PATH,
-      // The journeys end a round by themselves; the stand-in lets it finish.
-      iaaStandIn: true,
+      // A journey that needs a certain result stores it with `setRoundIaa`.
+      iaaStandIn: false,
       placeholder: PLACEHOLDER,
       googleSignIn: true,
     }).map((server) => ({

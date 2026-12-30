@@ -65,7 +65,7 @@ REVIEW_REASON_MAX_LENGTH = 500
 
 type ReviewRoute = Literal["direct", "revised", "arbitration", "exception"]
 """The way a unit was settled: its first review accepted everything, its reviewer changed his
-review until it did, an arbiter ruled on it, or the project leader settled what was left (#1517)."""
+review until it did, an arbiter ruled on it, or the project leader resolved what was left."""
 
 type SettledBasis = Literal[
     "arbitration_annotator",
@@ -345,7 +345,9 @@ class ReviewFinalResultData(ResponseModel):
         value: The answer; ``None`` when it is "unable to determine".
         bypassed: Whether it is.
         bypass_reason: Why; an empty text when it is not, and when a reviewer could not decide.
-        excluded: The items that were left out for good (#1517).
+        excluded: The items that were left out for good, each alone in the shape of an answer.
+            ``None`` stands for the whole output type, and for one the caller may not be told of
+            because only the reviewer had it.
     """
 
     output_type: str

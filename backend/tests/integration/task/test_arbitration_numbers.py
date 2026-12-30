@@ -1,7 +1,8 @@
 """How many items wait for an arbiter and for the project leader (annotation-arbitration
 system-design §數字; spec review-arbitration "爭議與例外的數字只有一個來源").
 
-Member management, the overview and completing the task read the same two counts, and a unit that
+What is left once the leader has resolved some of it is in ``test_exception_numbers.py``. Member
+management, the overview and completing the task read the same two counts, and a unit that
 only waits for the leader is still one in dispute. The reviews and rulings are sent for real.
 """
 
@@ -54,7 +55,7 @@ async def _open(where: Court, db: AsyncSession) -> ReviewCounts:
 async def test_the_two_pools_count_items(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[03-03-S188] 爭議池與例外池兩列唯讀, the numbers: none, five, and one that is left."""
+    """爭議池與例外池兩列唯讀, before anything is resolved: none, five, and one that is left."""
     where = await court(client, account_db, outputs=THREE, slots=2)
     first, second = where.floor.slots
     empty = await _pools(where.floor)
@@ -84,7 +85,7 @@ async def test_a_changed_review_counts_with_its_last_number(
 async def test_what_waits_for_whom_is_told_apart(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
-    """[03-03-S199] 待審核與待仲裁分開列: one unit in dispute, before and after the ruling."""
+    """待審核與待仲裁分開列: one unit in dispute, before and after the ruling."""
     where = await court(audit_client, audit_db)
     [unit] = where.floor.slots
     await where.jia.sent(unit, {ONE: DISPUTE})
@@ -121,7 +122,7 @@ async def _completed(where: Court) -> httpx.Response:
 async def test_completing_the_task_names_what_is_open(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
-    """[03-03-S205] 結案被擋要逐項列原因: two units in dispute, one of them with an item for the
+    """結案被擋要逐項列原因: two units in dispute, one of them with an item for the
     leader; and a task whose disputes were all settled by rulings is completed."""
     where = await court(audit_client, audit_db, kind="official_run", slots=2)
     first, second = where.floor.slots

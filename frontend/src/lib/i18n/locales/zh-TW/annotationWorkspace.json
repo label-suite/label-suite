@@ -312,7 +312,8 @@
       "final": "最終結果：",
       "conflicts": "衝突歷程：",
       "basis": "定稿依據：",
-      "basisSeparator": "；"
+      "basisSeparator": "；",
+      "oneExcluded": "{{name}}的一項：排除於資料集"
     },
     "chain": {
       "annotator": "標記 A",
@@ -353,5 +354,63 @@
       "reviewChanged": "審核員剛才改了審核，這次沒有送出。請重新載入，看過新的審核再裁定。",
       "ruled": "這個單位已經裁定，還有 {{n}} 項等專案負責人處置。"
     }
+  },
+  "exception": {
+    "documentName": "例外處置",
+    "previous": "上一項",
+    "next": "下一項",
+    "place": "例外項目 {{sample}} · {{annotator}}",
+    "progress": "待處置例外 {{n}} 項",
+    "progressOne": "待處置例外 {{n}} 項",
+    "list": {
+      "title": "最終例外池",
+      "count": "{{n}} 項",
+      "countOne": "{{n}} 項",
+      "group": "{{n}} 項例外",
+      "groupOne": "{{n}} 項例外",
+      "groupName": "樣本 {{sample}}，{{count}}",
+      "waiting": "待處置"
+    },
+    "ownFirst": "先送出自己的標記，才能處置這一筆",
+    "title": "例外池收尾",
+    "note": "仲裁判定兩者皆非的爭議項，由專案負責人逐項決定最終處置。",
+    "left": "這個審核單位還有 {{n}} 項待處置（含這一項）。",
+    "people": "標記員：{{annotator}} · 審核員：{{reviewer}}",
+    "ruler": "仲裁者：{{arbiter}} · 兩者皆非理由：{{reason}}",
+    "action": {
+      "annotator": "採用標記員答案",
+      "reviewer": "採用審核員答案",
+      "custom": "自訂答案",
+      "exclude": "排除於資料集"
+    },
+    "reason": "處置理由（選填）",
+    "unchosen": "尚未選擇最終處置",
+    "chosen": "已選擇：{{action}}",
+    "chosenValue": "已選擇：{{action}}，定稿值：",
+    "allLeave": "{{relation}}的最終答案會是空的。",
+    "custom": {
+      "replaces": "這個答案會取代「{{output}}」的整份答案。",
+      "replacesOthers": "這個答案會取代「{{output}}」的整份答案，並一併收尾同一個審核單位的另外 {{n}} 項：",
+      "replacesOther": "這個答案會取代「{{output}}」的整份答案，並一併收尾同一個審核單位的另外 {{n}} 項：",
+      "settled": "已經定案的 {{n}} 項也會被取代：",
+      "settledOne": "已經定案的 {{n}} 項也會被取代：",
+      "refused": "這個單位的「{{output}}」已經有項目排除於資料集，不能再用自訂答案取代整份答案。",
+      "noEntities": "還沒有定案的實體可以連。請先處置{{entity}}的項目，或勾選「無法判定 (Bypass)」。",
+      "leaves": "用到的實體不在最終答案裡，一起不列入"
+    },
+    "confirm": "確認處置",
+    "reload": "重新載入",
+    "changed": "內容有變動，重新載入後再確認。",
+    "notice": {
+      "done": "已完成處置",
+      "changed": "這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。",
+      "entitiesChanged": "用到的實體在你開啟之後有變動，這次沒有存入。清單已經更新，請看過再確認一次。",
+      "handled": "這一項已經處置過了，換到另一項。",
+      "empty": "最終例外池已清空"
+    },
+    "unsaved": {
+      "description": "還沒存下來的有 {{n}} 項例外：{{list}}。關閉後這些內容就沒了。"
+    },
+    "heading": "例外處置：{{task}}，{{place}}"
   }
 }

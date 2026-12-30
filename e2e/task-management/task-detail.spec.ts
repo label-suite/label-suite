@@ -74,12 +74,8 @@ import {
   type TaskStatus,
   type TestTask,
 } from "../shared/tasks.ts";
-import {
-  createReadyTask,
-  finishRound,
-  publishRound,
-  startOfficialRun,
-} from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { createReadyTask, publishRound, startOfficialRun } from "../shared/trial-rounds.ts";
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
@@ -123,7 +119,7 @@ async function leaderOfReadyTask(page: Page, samplingValue: number): Promise<Tes
 /** Publishes R1, ends it without an IAA value and publishes R2. */
 async function publishTwoRounds(page: Page, task: TestTask): Promise<void> {
   await publishRound(page, task.id);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await publishRound(page, task.id);
 }
 
@@ -338,10 +334,7 @@ test.describe("the header", () => {
         stage: "試標階段",
         line: "試標階段 · 第 2 回合",
         round: "R2",
-        reach: () => {
-          finishRound(task.id);
-          return Promise.resolve();
-        },
+        reach: () => endRound(page, task.id),
       },
       {
         stage: "正式標記中",
@@ -575,7 +568,7 @@ test.describe("the overview", () => {
       "最終例外池已處置",
     ]);
 
-    finishRound(task.id);
+    await endRound(page, task.id);
     await page.reload();
 
     const heading = card.getByRole("heading", {

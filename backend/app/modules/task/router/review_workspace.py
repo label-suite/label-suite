@@ -3,7 +3,8 @@
 ``getReviewWorkspace``, ``listReviewWorkspaceUnits``, ``getReviewWorkspaceUnit``,
 ``updateReviewDraft``, ``updateReviewSubmission`` and ``getReviewGuidelineFile`` go through
 ``ReviewGrant``, which lets in the reviewers of a published task alone and comes before any
-parameter is validated. No parameter says who the reviewer is or which round it is. The unit, the
+parameter is validated; a file is there for its project leaders as well (``GuidelineGrant``). No
+parameter says who the reviewer is or which round it is. The unit, the
 group and the place of a file are taken as text, so that a malformed one is the same not found as
 one that does not exist. The body of a write is read within its limit only after the grant. A file
 is an exception to the envelope.
@@ -23,6 +24,8 @@ from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
     VARY_HEADER,
+    GuidelineGrant,
+    GuidelineRolePath,
     Limit,
     Offset,
     ReviewerRolePath,
@@ -277,7 +280,7 @@ async def update_review_submission(
 async def get_review_guideline_file(
     request: Request,
     _task_id: TaskId,
-    _acting_role: ReviewerRolePath,
+    _acting_role: GuidelineRolePath,
     group: Annotated[
         str,
         Path(
@@ -286,7 +289,7 @@ async def get_review_guideline_file(
         ),
     ],
     index: Annotated[str, Path(description="The file's place in the list, from 0.")],
-    grant: ReviewGrant,
+    grant: GuidelineGrant,
     service: Guideline,
     run_type: RunTypeQuery,
 ) -> StreamingResponse:

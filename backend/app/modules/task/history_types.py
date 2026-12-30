@@ -119,9 +119,10 @@ class HistoryItem:
         output_key: The output type concerned; ``None`` for ``draft_saved`` and ``submitted``,
             which concern the whole slot, and required for the others.
         reason: The reason given; an empty string when there is none.
-        answer_changed: Whether the action changed the answer. ``accepted``, ``bypassed`` and
-            ``exception_resolved`` must then bring a snapshot. Of the ``adjudicated`` of one write
-            the last that changed an output type must, and no other may.
+        answer_changed: Whether the action changed the answer. ``accepted`` and
+            ``bypassed`` must then bring a snapshot. Of the ``adjudicated`` of one write, and of
+            its ``exception_resolved``, the last that changed an output type must, and no other
+            may.
         snapshot: The complete answer after the action, or ``None``.
         source_id: The record that caused the event; the action decides which kind it is.
     """
@@ -148,6 +149,8 @@ class HistoryWrite:
         at: When the action completed; the time of the caller's own result.
         timing: How long the work took; stored on the first event only.
         items: The events, at least one, numbered in this order.
+        left_out: The output types a project leader left something of out of. Only
+            ``exception_resolved`` may name any: its snapshot may lack those answers.
     """
 
     task_id: uuid.UUID
@@ -157,6 +160,7 @@ class HistoryWrite:
     at: datetime
     timing: WorkTiming
     items: tuple[HistoryItem, ...]
+    left_out: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)

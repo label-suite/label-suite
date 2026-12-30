@@ -34,6 +34,7 @@
     "annotation/annotation-answering-prefill.spec.ts": 275,
     "annotation/annotation-answering-relations.spec.ts": 82,
     "annotation/annotation-answering-spans.spec.ts": 265,
+    "annotation/annotation-arbitration.spec.ts": 378,
     "annotation/annotation-dialogue-marking.spec.ts": 216,
     "annotation/annotation-dialogue-prefill.spec.ts": 243,
     "annotation/annotation-dialogue-reading.spec.ts": 168,
@@ -115,6 +116,7 @@
     "task-management/trial-rounds-acceptance.spec.ts": 63,
     "task-management/trial-rounds-access.spec.ts": 82,
     "task-management/trial-rounds-refused.spec.ts": 242,
-    "task-management/trial-rounds.spec.ts": 129
+    "task-management/trial-rounds.spec.ts": 129,
+    "task-management/trial-to-official.spec.ts": 97
   }
 }

@@ -134,7 +134,7 @@ async def review_once(engine: AsyncEngine) -> dict[str, float]:
     async with sessions() as db:
         event.listen(db.sync_session, "after_commit", released)
         # Nothing is sent to the queue: other units are still waiting, so no round ends.
-        runner = ClosingActionRunner(db, Celery("review-probe"))
+        runner = ClosingActionRunner(db, Celery("review-probe", set_as_current=False))
         catalog = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG)
         service = ReviewSubmissionService(db, runner, catalog=catalog)
         sent = await service.submit(

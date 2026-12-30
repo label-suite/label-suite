@@ -10,10 +10,12 @@ import { describe, expect, it } from "vitest";
 import checkCases from "../../../backend/tests/contracts/answer_check_cases.json";
 import caseList from "../../../backend/tests/contracts/final_answer_cases.json";
 import {
+  connector,
   finalAnswer,
   type AnsweredOutput,
   type Disputes,
   type FinalAnswer,
+  type ItemChoice,
   type RuledOutputType,
   type RulingChoice,
 } from "./final-answer";
@@ -237,5 +239,77 @@ describe("answers it was not given", () => {
 
     expect(leaving).toHaveLength(500);
     expect(performance.now() - began).toBeLessThan(1000);
+  });
+});
+
+interface Resolution {
+  name: string;
+  /** The case or the unit it is about. */
+  of: string;
+  choices: (ItemChoice | null)[];
+  custom: AnsweredOutput[];
+  errors: FinalAnswer["misfits"];
+  final: Selection["final"];
+  leaving: FinalAnswer["leaving"];
+  undecidableWith: FinalAnswer["undecidableWith"];
+}
+
+const RESOLUTIONS = caseList.resolutions as unknown as Resolution[];
+const UNITS = [...CASES, ...(caseList.units as unknown as Omit<Case, "selections">[])];
+
+/** What a project leader's decisions end with, given what the platform gives and nothing else. */
+function resolve({ of, choices, custom }: Pick<Resolution, "of" | "choices" | "custom">) {
+  const unit = UNITS.find(({ name }) => name === of);
+  if (unit === undefined) throw new Error(`no unit ${of}`);
+  const { answer, arbitration, task } = unit;
+  return finalAnswer(answer, arbitration, choices, outputTypesOf(task), custom);
+}
+
+describe("例外的預覽和平台相同", () => {
+  it.each(RESOLUTIONS.map((each) => [each.name, each] as const))("%s", (_name, each) => {
+    expect(resolve(each)).toEqual({
+      outputs: withoutReasons(each.final),
+      misfits: each.errors,
+      leaving: each.leaving,
+      undecidableWith: each.undecidableWith,
+    });
+  });
+
+  it("every shape is left out once and answered once, and so are relations that go by an entity's words", () => {
+    const shapes = (values: readonly unknown[]) =>
+      ["paths", "scores", "text", "spans", "triples"].filter((shape) =>
+        JSON.stringify(values).includes(`"${shape}"`),
+      );
+    const left = RESOLUTIONS.filter(({ choices }) => choices.includes("exclude"));
+
+    expect(shapes(RESOLUTIONS.map(({ custom }) => custom))).toHaveLength(5);
+    expect(
+      shapes(left.map(({ of }) => UNITS.find(({ name }) => name === of)?.arbitration)),
+    ).toHaveLength(5);
+    expect(RESOLUTIONS.some(({ of }) => of.includes("without a place"))).toBe(true);
+  });
+
+  it("a relation he wrote is given back itself, so its own row can say that it leaves", () => {
+    const each = RESOLUTIONS.find(
+      ({ name }) => name === "a relation of his own leaves with the entity it uses",
+    );
+    if (each === undefined) throw new Error("no such case");
+    const value = each.custom[0]?.value;
+    if (value == null || !("triples" in value)) throw new Error("no relations");
+
+    expect(resolve(each).leaving[0]?.relation.triples[0]).toBe(value.triples[1]);
+  });
+});
+
+describe("connector", () => {
+  const person = { text: "Bob", start: 0, end: 3, label: "person" };
+
+  it("tells the types an end connects to, by its place or by the words of an entity without one", () => {
+    const { typesOf } = connector([person, { text: "Ann", label: "place" }, { text: "Eve" }]);
+
+    expect([...typesOf({ text: "other", start: 0, end: 3 })]).toEqual(["person"]);
+    expect([...typesOf({ text: "Ann", start: 9, end: 12 })]).toEqual(["place"]);
+    expect([...typesOf({ text: "Eve", start: 9, end: 12 })]).toEqual([null]);
+    expect(typesOf({ text: "Bob", start: 5, end: 8 }).size).toBe(0);
   });
 });

@@ -32,7 +32,7 @@ from tests.support.leak_scan import sent_statements
 from tests.support.query_plans import asked_of, visits_of
 from tests.support.task_list import sign_in, user_id_of
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 CALLER = "caller@example.com"
 

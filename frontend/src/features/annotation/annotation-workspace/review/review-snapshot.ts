@@ -338,6 +338,15 @@ function isBeingRuled(kept: KeptReview, { unit, settings }: ReviewStart): boolea
   return kept.settings === settings && kept.unit.reviewRevision === unit.reviewRevision;
 }
 
+/**
+ * Whether a reading takes choices of his away because somebody else has ruled
+ * on the unit. Of a ruling he sent himself, and never heard of, it is not said.
+ */
+export function isOverruled(kept: KeptReview, unit: ReviewWorkspaceUnitContentData): boolean {
+  if (!canRule(kept) || !hasRulings(kept.rulings) || kept.rulings.isUnsure) return false;
+  return unit.ruling !== null || unit.route === "arbitration" || unit.route === "exception";
+}
+
 /** What a unit is opened with, by what is kept of it and what was read for this opening. */
 export function opening(kept: KeptReview | null, start: ReviewStart): OpenedReview {
   const { branch, draft } = start.unit;

@@ -45,7 +45,8 @@ import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { switchLanguage } from "../shared/prototype-look.ts";
 import { member, toast } from "../shared/task-list-page.ts";
-import { finishRound, startOfficialRun } from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { startOfficialRun } from "../shared/trial-rounds.ts";
 import { tabBar } from "../shared/workspace-tabs.ts";
 
 test.describe.configure({ timeout: 60_000 });
@@ -157,7 +158,7 @@ async function expectInside(page: Page, parts: readonly Locator[]): Promise<void
 /** An annotator in the official run, with the first items submitted and the rest not. */
 async function officialRun(browser: Browser, leader: Page, submitted: number) {
   const { task, team } = await readableTask(leader, { samples: 2, team: { arbiter: false } });
-  finishRound(task.id);
+  await endRound(leader, task.id);
   await startOfficialRun(leader, task.id);
   const context = { taskId: task.id, runType: "official_run" } as const;
   const { page } = await signedInPerson(browser, team.annotators[0]!);
@@ -303,7 +304,7 @@ test("[04-02-S402] 回合結束就不能再改", async ({ browser, page: leader 
     await label(own, LABELS.second).click();
     open.push(own);
   }
-  finishRound(task.id);
+  await endRound(leader, task.id);
 
   const expectOver = async (own: Page, language: Language) => {
     await expect(actionNote(own)).toHaveText(ROUND_OVER[language]);

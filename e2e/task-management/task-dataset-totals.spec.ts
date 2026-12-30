@@ -12,7 +12,8 @@ import { signIn } from "../shared/fixtures/roles.ts";
 import { metrics, nextStep, openDetail, overview } from "../shared/task-detail-page.ts";
 import { DESKTOP, member } from "../shared/task-list-page.ts";
 import { OUTPUT_COLUMN, SINGLE_OUTPUT, createDatasetTask } from "../shared/task-settings.ts";
-import { addTeam, finishRound, publishRound } from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { addTeam, publishRound } from "../shared/trial-rounds.ts";
 import type { TestTask } from "../shared/tasks.ts";
 
 test.describe.configure({ timeout: 120_000 });
@@ -68,7 +69,7 @@ test("[03-03-S68] 樣本池顯示三段摘要: R1 and R2 of 10 records each, the
 }) => {
   const task = await leaderWithDataset(page, 10);
   await publishRound(page, task.id);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await publishRound(page, task.id);
 
   await openDetail(page, task.id, task.name);

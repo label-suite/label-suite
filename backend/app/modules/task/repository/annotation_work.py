@@ -323,6 +323,39 @@ class AnnotationWorkRepository:
             )
         )
 
+    async def submitted_payloads(
+        self, run_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, dict[str, Any]]:
+        """Return the submitted answer of each of some slots; one without any is left out.
+
+        Only ``service/reviewed_answer.py`` uses it, like ``submitted_record``. Each answer is
+        looked up by its whole key: of a run PostgreSQL has no statistics of it would otherwise read
+        every answer.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        record, slot = AnnotationRecord, TaskAnnotationAssignment
+        payload = (
+            select(record.answer_payload)
+            .where(
+                record.run_id == slot.task_run_id,
+                record.assignment_id == slot.id,
+                record.status == constant("submitted"),
+                record.status != constant("abandoned"),
+            )
+            .correlate(slot)
+            .scalar_subquery()
+        )
+        rows = await self._session.execute(
+            select(slot.id, payload).where(
+                slot.id.in_(assignment_ids),
+                # Through a function, which no index serves: the slots are found by their keys.
+                func.coalesce(slot.task_run_id, slot.task_run_id) == run_id,
+            )
+        )
+        return {assignment_id: found for assignment_id, found in rows if found is not None}
+
     async def _one(self, statement: Select[*_RecordColumns]) -> AnnotationRecordRow | None:
         row = (await self._session.execute(statement)).one_or_none()
         if row is None:

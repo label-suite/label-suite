@@ -82,6 +82,21 @@ describe("ReviewFlowSheet", () => {
     expect(screen.getByTestId("ws-flow-route").textContent).toBe(words);
   });
 
+  it.each([
+    ["zh-TW", "此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。"],
+    [
+      "en",
+      "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.",
+    ],
+  ] as const)("例外收尾定稿有自己的路線說明 (%s)", async (language, words) => {
+    await changeInterfaceLanguage(language);
+    render(<ReviewFlowSheet state="finalized" route="exception" side="right" />);
+    await userEvent.click(screen.getByTestId("ws-flow-trigger"));
+    await screen.findByRole("dialog");
+
+    expect(screen.getByTestId("ws-flow-route").textContent).toBe(words);
+  });
+
   it("a road it does not know has no sentence", async () => {
     render(
       <ReviewFlowSheet state="finalized" route={"CANARY-別的路" as ReviewRoute} side="right" />,

@@ -22,12 +22,14 @@ export interface Rulings {
   made: readonly (MadeRuling | undefined)[];
   /** The items whose choices did not fit together when he last pressed 「送出仲裁」. */
   misfits: readonly Misfit[];
+  /** They were sent and no answer came: a ruling that stands may be his own. */
+  isUnsure: boolean;
 }
 
 const UNTOUCHED: MadeRuling = { choice: null, reason: "" };
 
 /** Nothing chosen yet. */
-export const NO_RULINGS: Rulings = { made: [], misfits: [] };
+export const NO_RULINGS: Rulings = { made: [], misfits: [], isUnsure: false };
 
 /** What he has for an item. */
 export function rulingOf({ made }: Rulings, item: number): MadeRuling {
@@ -51,13 +53,18 @@ function withRuling(rulings: Rulings, item: number, next: MadeRuling): Rulings["
 export function chosen(rulings: Rulings, item: number, choice: RulingChoice): Rulings {
   const now = rulingOf(rulings, item);
   if (now.choice === choice) return rulings;
-  return { made: withRuling(rulings, item, { ...now, choice }), misfits: [] };
+  return { ...rulings, made: withRuling(rulings, item, { ...now, choice }), misfits: [] };
 }
 
 /** With a reason for an item. */
 export function reasoned(rulings: Rulings, item: number, reason: string): Rulings {
   const now = rulingOf(rulings, item);
   return { ...rulings, made: withRuling(rulings, item, { ...now, reason }) };
+}
+
+/** Once they were sent and nobody knows whether they stand. */
+export function unsure(rulings: Rulings): Rulings {
+  return { ...rulings, isUnsure: true };
 }
 
 /** With the items whose choices do not fit together. */

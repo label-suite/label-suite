@@ -2,7 +2,7 @@
 
 What is in dispute is worked out by the platform and given only to whoever can rule on it. An item
 is sent back by its output type and its key as they came. What became of a unit that was ruled on
-goes to every reviewer who may open it, without the reasons and without who ruled.
+goes to every reviewer who may open it, without the reasons and without who decided.
 ``test_arbitration_schemas.py`` holds the list of the fields. None of them tells what else is on the
 reviewer's side of an output type he could not decide (``relation_uses``).
 """
@@ -36,8 +36,8 @@ RULING_REASON_MAX_LENGTH = 500
 """The most characters of a reason, counted in Unicode code points."""
 
 type SettledOutcome = Literal["annotator", "reviewer", "custom", "excluded", "pending"]
-"""What became of an item; ``pending`` was left to the project leader. Only #1517 settles one by
-an answer of its own or leaves it out."""
+"""What became of an item. ``pending`` is left to the project leader, who takes a side of it, writes
+an answer of his own (``custom``) or leaves it out."""
 
 type SettledBy = Literal["arbiter", "exception_pool"]
 """What the outcome rests on. #1259 adds the project leader."""
@@ -128,7 +128,9 @@ class RulingItemData(ResponseModel):
             and for one that only the reviewer had and that was not taken, unless the caller
             reviewed the unit or ruled on it.
         outcome: What became of it.
-        value: What holds now; ``None`` while it is left to the project leader or was left out.
+        value: What holds now; ``None`` while it is left to the project leader or was left out. An
+            answer the project leader wrote is that of the whole output type, and only with its
+            first item.
         by: What that rests on.
     """
 

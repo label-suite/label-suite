@@ -263,6 +263,33 @@ describe("仲裁版面", () => {
     expect(item(0).queryByText(limit)).toBeNull();
   });
 
+  it("two labels of the same name in different branches: each choice and each item has its whole path", () => {
+    const branch = (id: string) => ({
+      ...{ id, name: id, color: null },
+      children: [{ id: `${id}-other`, name: "其他", color: null, children: [] }],
+    });
+    const output = {
+      ...MULTI,
+      settings: { ...MULTI.settings, label_options: [branch("人物"), branch("地點")] },
+    };
+    show({
+      outputTypes: [output],
+      answers: [reviewed(output, { paths: [["人物", "人物-other"]] })],
+      arbitration: {
+        items: [
+          dispute(output, sideWith({ paths: [["人物", "人物-other"]] }), ABSENT),
+          dispute(output, ABSENT, sideWith({ paths: [["地點", "地點-other"]] })),
+        ],
+        agreedRelations: [],
+      },
+    });
+
+    expect(item(0).getByRole("button", { name: "A · 標記員：人物 › 其他" })).toBeVisible();
+    expect(item(1).getByRole("button", { name: "B · 審核員：地點 › 其他" })).toBeVisible();
+    expect(names()).toEqual([`${MULTI.name} · 人物 › 其他`, `${MULTI.name} · 地點 › 其他`]);
+    expect(within(card()).getByTestId("ws-arbitration-agreed")).toHaveTextContent("人物 › 其他");
+  });
+
   it("a label with a long path has it under the pointer", () => {
     show({
       outputTypes: [MULTI],

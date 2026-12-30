@@ -47,7 +47,9 @@ _WHOLE_SLOT: frozenset[HistoryAction] = frozenset({"draft_saved", "submitted"})
 """The actions on the whole answer: no output type, and no reason of their own."""
 
 _WITHOUT_SNAPSHOT: frozenset[HistoryAction] = frozenset({"draft_saved", "excluded"})
-_RULING: HistoryAction = "adjudicated"
+_RESOLVED: HistoryAction = "exception_resolved"
+_TOGETHER: frozenset[HistoryAction] = frozenset({"adjudicated", _RESOLVED})
+"""The actions that decide many items at once and keep one snapshot per output type."""
 
 _PROTECTED_KEYS: Mapping[str, str] = {
     name.lower(): name
@@ -108,7 +110,7 @@ async def record_history(
         raise HistoryEntryError("actor_role")
     if any(item.snapshot is not None for item in write.items):
         configs = await repository.frozen_configs(units)
-        _check_shapes(write.items, units, configs, types, settings)
+        _check_shapes(write, units, configs, types, settings)
     return await repository.add_events(write, units, await repository.last_event_nos(units))
 
 
@@ -126,7 +128,10 @@ def _check_write(write: HistoryWrite, types: OutputTypeCatalog) -> None:
             raise HistoryEntryError("action_role", item.action)
         _check_fields(item, types)
         _check_snapshot(item)
-    _check_rulings(write.items)
+    if write.left_out and any(item.action != _RESOLVED for item in write.items):
+        raise HistoryEntryError("snapshot_shape")
+    for action in sorted(_TOGETHER):
+        _check_group(tuple(item for item in write.items if item.action == action))
 
 
 def _is_timing(timing: WorkTiming) -> bool:
@@ -152,8 +157,8 @@ def _check_fields(item: HistoryItem, types: OutputTypeCatalog) -> None:
 def _check_snapshot(item: HistoryItem) -> None:
     """Raise when a snapshot is missing, not allowed, or holds what it never may."""
     if item.snapshot is None:
-        # Whether a ruling may be without one is told by all of its events together.
-        changed = item.answer_changed and item.action not in (*_WITHOUT_SNAPSHOT, _RULING)
+        # Whether one of a group may be without is told by all of its events together.
+        changed = item.answer_changed and item.action not in _WITHOUT_SNAPSHOT | _TOGETHER
         if changed or item.action in SNAPSHOT_ACTIONS:
             raise HistoryEntryError("snapshot_required", item.action)
         return
@@ -167,19 +172,17 @@ def _check_snapshot(item: HistoryItem) -> None:
             raise HistoryEntryError("nul_text", item.action)
 
 
-def _check_rulings(items: tuple[HistoryItem, ...]) -> None:
-    """Raise unless one ruling keeps the answer once for each output type it changed.
+def _check_group(items: tuple[HistoryItem, ...]) -> None:
+    """Raise unless one ruling or one resolution keeps the answer once for each type it changed.
 
-    The last event that changed the output type has it, as it is after the whole ruling; what the
+    The last event that changed the output type has it, as it is after the whole action; what the
     others did can be told from their votes. A choice that changes nothing brings none.
     """
     last: dict[tuple[uuid.UUID, str | None], int] = {}
     for place, item in enumerate(items):
-        if item.action == _RULING and item.answer_changed:
+        if item.answer_changed:
             last[item.assignment_id, item.output_key] = place
     for place, item in enumerate(items):
-        if item.action != _RULING:
-            continue
         is_last = last.get((item.assignment_id, item.output_key)) == place
         if item.snapshot is not None and not is_last:
             raise HistoryEntryError("snapshot_forbidden", item.action)
@@ -206,7 +209,7 @@ def _walk(snapshot: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
 
 
 def _check_shapes(
-    items: tuple[HistoryItem, ...],
+    write: HistoryWrite,
     units: Mapping[uuid.UUID, uuid.UUID],
     configs: Mapping[uuid.UUID, Mapping[str, Any]],
     types: OutputTypeCatalog,
@@ -217,9 +220,10 @@ def _check_shapes(
     The output types, their order and the dimensions come from the settings frozen with the
     slot's run, read here so that no caller can leave them out. Only an annotator's submission
     needs a reason for a bypass and at least one entry in every list: what was settled may have
-    neither (R1).
+    neither (R1). An output type something was left out of may lack that much and have nothing
+    else wrong (final-exceptions E10).
     """
-    for item in items:
+    for item in write.items:
         if item.snapshot is None:
             continue
         submitted = item.action == "submitted"
@@ -236,5 +240,10 @@ def _check_shapes(
             )
         except ValueError:
             raise HistoryEntryError("snapshot_shape", item.action) from None
-        if problems:
+        lacking = {
+            f"outputs.{index}"
+            for index, key in enumerate(config["outputs"])
+            if key in write.left_out
+        }
+        if any(each.code != "required" or each.position not in lacking for each in problems):
             raise HistoryEntryError("snapshot_shape", item.action)

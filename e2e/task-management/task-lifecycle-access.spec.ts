@@ -20,10 +20,11 @@ import {
 import { DESKTOP, admin, listUrl, member, openList, toast } from "../shared/task-list-page.ts";
 import { apiOrigin, csrfOf } from "../shared/task-settings.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { endRound } from "../shared/round-end.ts";
 import {
   closeCycle,
   createReadyTask,
-  finishRound,
+  setRoundIaa,
   publishRound,
   readOverview,
 } from "../shared/trial-rounds.ts";
@@ -45,7 +46,8 @@ async function failedRound(page: Page): Promise<TestTask> {
   await signIn(page, member("任務狀態負責人"));
   const task = await createReadyTask(page, 10);
   await publishRound(page, task.id);
-  finishRound(task.id, "failed");
+  await endRound(page, task.id);
+  setRoundIaa(task.id, "failed");
   return task;
 }
 

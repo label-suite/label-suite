@@ -1,6 +1,7 @@
 """The refusals of a write of an answer (annotation-submission and annotation-answer-lock
 api-contract §錯誤), of a review (annotation-review-unit and annotation-review-submission
-api-contract §錯誤) and of a ruling (annotation-arbitration api-contract §錯誤)."""
+api-contract §錯誤), of a ruling (annotation-arbitration api-contract §錯誤) and of a resolution of
+an exception (final-exceptions api-contract §錯誤)."""
 
 import typing
 
@@ -22,6 +23,10 @@ from app.modules.task.errors import (
     ArbitrationInvalidError,
     ArbitrationNotAllowedError,
     ArbitrationReviewChangedError,
+    ExceptionAlreadyResolvedError,
+    ExceptionConflictError,
+    ExceptionEntitiesChangedError,
+    ExceptionInvalidError,
     ReviewAnswerChangedError,
     ReviewDraftConflictError,
     ReviewInvalidError,
@@ -32,6 +37,41 @@ from app.modules.task.errors import (
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES, answer_error_details
 
 CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
+    (
+        ExceptionAlreadyResolvedError,
+        409,
+        "EXCEPTION_ALREADY_RESOLVED",
+        "task.exception_already_resolved",
+        "這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。",
+        "Something in this review unit changed after you opened it, so nothing was saved. Reload "
+        "and decide again.",
+    ),
+    (
+        ExceptionEntitiesChangedError,
+        409,
+        "EXCEPTION_ENTITIES_CHANGED",
+        "task.exception_entities_changed",
+        "用到的實體在你開啟之後有變動，這次沒有存入。清單已經更新，請看過再確認一次。",
+        "The entities used here changed after you opened this, so nothing was saved. The list is "
+        "up to date now; check it and confirm again.",
+    ),
+    (
+        ExceptionInvalidError,
+        400,
+        "EXCEPTION_INVALID",
+        "task.exception_invalid",
+        "這個處置不能用在這一項，或答案不符合任務設定，這次沒有存入。",
+        "This decision can't be used here or the answer doesn't fit this task, so nothing was "
+        "saved.",
+    ),
+    (
+        ExceptionConflictError,
+        409,
+        "EXCEPTION_CONFLICT",
+        "task.exception_conflict",
+        "這個單位剛才有變動，這次沒有存入。請重新載入。",
+        "This unit has just changed, so nothing was saved. Please reload.",
+    ),
     (
         ArbitrationNotAllowedError,
         409,
