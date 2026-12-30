@@ -26,6 +26,9 @@ class AnnotationReviewUnit(Base):
     with the rows of the ruling; from then on a trigger refuses every further review of the unit.
     Other tables point here with RESTRICT, so SQLite cannot rebuild this one: a migration edits its
     stored definition instead. Whom a unit belongs to is never told to an annotator.
+
+    PostgreSQL counts the table again after a hundredth of it has changed (revision
+    ``b7d2c9e4f135``); that setting is not declared here, because Alembic does not compare it.
     """
 
     __tablename__ = "annotation_review_unit"
