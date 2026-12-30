@@ -595,3 +595,86 @@ describe("a unit of another kind", () => {
     expect(screen.queryByRole("button", { name: SUBMIT })).toBeNull();
   });
 });
+
+describe("the rest of what may come back", () => {
+  it("太大: it is said, and what he chose is there", async () => {
+    await open();
+    await chooseAll("a", "b", "b");
+    backend.trouble.set("ruling", "tooLarge");
+    await submit();
+    await waitFor(() => {
+      expect(notices()).not.toBe("");
+    });
+
+    expect(notices()).not.toContain(WORDS["zh-TW"].submitted);
+    expect(pressed()).toEqual(["a", "b", "b"]);
+  });
+
+  it("the reviewer's cell is closed: nothing of the task stays", async () => {
+    await open();
+    await chooseAll("a", "b", "b");
+    backend.access = "denied";
+    await submit();
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-arbitration-card")).toBeNull();
+    });
+
+    expect(document.body).not.toHaveTextContent("CANARY-審核理由");
+  });
+
+  it("the unit is not in the run any more: it is not shown any longer", async () => {
+    await open();
+    await chooseAll("a", "b", "b");
+    backend.units = backend.units.filter(({ n }) => n !== 1);
+    await submit();
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-arbitration-card")).toBeNull();
+    });
+
+    expect(notices()).toBe("");
+  });
+
+  describe("he has gone on to another unit before it came", () => {
+    /** Sends, goes on to the second unit, which he has begun, and lets the answer come. */
+    async function sendAndLeave(prepare: () => void): Promise<void> {
+      backend.dispute(2, THREE);
+      await open();
+      await chooseAll("a", "b", "b");
+      prepare();
+      const release = backend.hold(({ part }) => part === "ruling");
+      await submit();
+      await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+      await waitFor(() => {
+        expect(crumb()).toContain("s-2");
+      });
+      await screen.findByTestId("ws-arbitration-card");
+      await settled();
+      await choose(0, "b");
+      release();
+      await settled();
+    }
+
+    it.each([
+      ["ruling_required", WORDS["zh-TW"].incomplete],
+      ["overlap", WORDS["zh-TW"].overlap],
+    ])("the platform found something wrong (%s): with the unit's name", async (code, words) => {
+      await sendAndLeave(() => {
+        backend.invalid = [{ field: "items.0", code }];
+      });
+
+      expect(await screen.findByText(`審核單位 s-1 · 標記員1：${words}`)).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(pressed()).toEqual(["b", undefined, undefined]);
+    });
+
+    it("it was not his to rule on: nothing is told, and he stays", async () => {
+      await sendAndLeave(() => {
+        backend.unit(1).branch = "not_assigned";
+      });
+
+      expect(crumb()).toContain("s-2");
+      expect(notices()).toBe("");
+      expect(pressed()).toEqual(["b", undefined, undefined]);
+    });
+  });
+});
