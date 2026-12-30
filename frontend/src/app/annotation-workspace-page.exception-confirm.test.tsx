@@ -683,6 +683,31 @@ describe("回應之前切走又切回來", () => {
   });
 });
 
+describe("上一回合的最後一項晚到", () => {
+  it("the task was published again and something else is left: he goes on there", async () => {
+    backend.units = [exceptionUnit({ n: 1 })];
+    await openException(backend);
+    await adopt();
+    const release = backend.hold(({ part }) => part === "resolution");
+    await confirm();
+    await waitFor(() => {
+      expect(backend.sent()).toHaveLength(1);
+    });
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+    backend.units = [exceptionUnit({ n: 9 })];
+    await userEvent.click(await screen.findByRole("tab", { name: /例外處置 CANARY-任務甲/ }));
+    await screen.findByTestId("ws-root");
+    await settled();
+    release();
+    await goneOnTo(exceptionIdOf(9));
+
+    expect(notices()).toContain(ZH.done);
+  });
+});
+
 describe("重新載入只關那一項的事", () => {
   it("he goes on while it is read again, and what comes back is not told of the other one", async () => {
     await openException(backend);

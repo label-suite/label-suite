@@ -190,7 +190,9 @@ const stored = new Map<string, number>();
 /**
  * Where a decision leads to was found out when it was stored. When another one
  * was answered while it was on its way, that may be settled by now, so it is
- * asked for again; when that fails, the page finds out as it opens it.
+ * asked for again. So it is before he is sent away because nothing is left: the
+ * task may have been published again since, and the new round has exceptions of
+ * its own. When asking fails, what the decision said holds.
  */
 async function broughtUpToDate(
   client: QueryClient,
@@ -262,8 +264,9 @@ export function useExceptionSubmit(
       void sendResolution(client, scope, sent).then(async (answered) => {
         const others = stored.get(workspace) ?? 0;
         if (answered.kind === "stands") stored.set(workspace, others + 1);
+        const isLast = answered.kind === "stands" && answered.nextId === null;
         const result =
-          others === before ? answered : await broughtUpToDate(client, scope, answered);
+          others === before && !isLast ? answered : await broughtUpToDate(client, scope, answered);
         await settle(client, scope, key, sent, result);
         // Nothing of him is to be told or shown any more.
         if (result.kind === "ended") return;
