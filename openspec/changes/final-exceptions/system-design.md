@@ -79,6 +79,7 @@ classDiagram
 | 修改 `T/service/history_writer.py`                                       | 快照的檢查（E10）；快照裡被排除的輸出類型可以是空的                             |
 | 修改 `T/service/review_facts.py`                                         | `RecordedStandings` 對專案負責人給 `rules`                                      |
 | 修改 `T/repository/rulings.py` 的 `RulingCounts`                         | 扣掉收尾過的                                                                    |
+| 修改 `T/service/arbitration.py`                                          | 重送的結果從票算                                                                |
 
 `final_answer.py` 現在的簽名收 `ItemChoice`。加 `excluded`，另收 `customs: Mapping[str, Output]`；兩者都沒有時結果和現在逐字相同，所以 #1350 的呼叫者與案例不改。
 
@@ -170,6 +171,10 @@ classDiagram
 7. 沒有開著的項：同一句寫 `settled_at`（條件是已裁定、還沒定稿），存最後的答案
 8. 歷程；試標沒有剩下的就結束回合；提交
 9. 之後才找下一項，不在鎖裡
+
+### 仲裁的重送
+
+#1350 的 `T/service/arbitration.py` 對重送回 `_state(unit)`，也就是單位現在的狀態（讀一次、鎖住之後再讀一次，共兩處）。有了收尾，單位可以在那之後定稿，重送就會得到和第一次不同的 `finalized`。改成從那幾張票算：有兩者皆非就是 `disputed`，沒有就是 `finalized`；做成一個函式，#1259 的負責人裁定用同一個。找得到下一筆的那一段（`actionable`）照舊重算。
 
 ### 三、歷程
 
