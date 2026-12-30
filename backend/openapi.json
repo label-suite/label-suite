@@ -1125,7 +1125,7 @@
       },
       "AnnotationWorkspaceData": {
         "additionalProperties": false,
-        "description": "The frame of the workspace: the annotator's own part of one stage.\n\nAttributes:\n    task_name: The task name.\n    output_types: The output types frozen for the stage, in the task's order; empty when the\n        task's settings are incomplete, whatever is missing.\n    item_names: The names of a pair's two inputs, an empty one for the column's own name;\n        no entry when the input is no pair.\n    item_count: How many items the annotator has.\n    submitted_count: How many of them are submitted.\n    guideline_text: The instructions for annotators frozen for the run, as plain text; empty\n        when there are none and when the annotator has no item.\n    current_item: The item asked for when it is the annotator's own, else their first one;\n        ``None`` without any item.\n    guideline_id: Which version the instructions are; sent back when a file is opened or the\n        reading is confirmed. ``None`` when the annotator has no item.\n    guideline_files: The files that belong to the instructions, in upload order.\n    guideline_confirmation_required: Whether the annotator has to confirm having read this\n        version before starting; nothing says why not.",
+        "description": "The frame of the workspace: the annotator's own part of one stage.\n\nAttributes:\n    task_name: The task name.\n    output_types: The output types frozen for the stage, in the task's order; empty when the\n        task's settings are incomplete, whatever is missing.\n    item_names: The names of a pair's two inputs, an empty one for the column's own name;\n        no entry when the input is no pair.\n    item_count: How many items the annotator has.\n    submitted_count: How many of them are submitted.\n    guideline_text: The instructions for annotators frozen for the run, as plain text; empty\n        when there are none and when the annotator has no item.\n    current_item: The item asked for when it is the annotator's own, else their first one;\n        ``None`` without any item.\n    guideline_id: Which version the instructions are; sent back when a file is opened or the\n        reading is confirmed. ``None`` when the annotator has no item.\n    guideline_files: The files that belong to the instructions, in upload order.\n    guideline_confirmation_required: Whether the annotator has to confirm having read this\n        version before starting; nothing says why not.\n    cycle_no: The publication cycle of the run all of this is about, from 1; ``None`` when the\n        stage has none. With the stage and ``round_no`` it tells the runs of a task apart.\n    round_no: The dry run's round in that cycle, from 1; ``None`` for the official run.",
         "properties": {
           "currentItem": {
             "anyOf": [
@@ -1136,6 +1136,18 @@
                 "type": "null"
               }
             ]
+          },
+          "cycleNo": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycleno"
           },
           "guidelineConfirmationRequired": {
             "title": "Guidelineconfirmationrequired",
@@ -1183,6 +1195,18 @@
             "title": "Outputtypes",
             "type": "array"
           },
+          "roundNo": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundno"
+          },
           "submittedCount": {
             "minimum": 0.0,
             "title": "Submittedcount",
@@ -1203,7 +1227,9 @@
           "currentItem",
           "guidelineId",
           "guidelineFiles",
-          "guidelineConfirmationRequired"
+          "guidelineConfirmationRequired",
+          "cycleNo",
+          "roundNo"
         ],
         "title": "AnnotationWorkspaceData",
         "type": "object"
@@ -1249,10 +1275,15 @@
       },
       "AnnotationWorkspaceItemContentData": {
         "additionalProperties": false,
-        "description": "One question in full.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    fields: The inputs and references, the same ones in the same order for every item of\n        the run.\n    prefills: What the answers start with, one entry per output type that is prefilled, in\n        the task's order: the same output types for every item of the run. One without a\n        prefill is just not there.\n    answer: The annotator's own answer so far. Once it has any ``outputs``, they are what\n        to go on with and no prefill is.",
+        "description": "One question in full.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    fields: The inputs and references, the same ones in the same order for every item of\n        the run.\n    prefills: What the answers start with, one entry per output type that is prefilled, in\n        the task's order: the same output types for every item of the run. One without a\n        prefill is just not there.\n    answer: The annotator's own answer so far. Once it has any ``outputs``, they are what\n        to go on with and no prefill is.\n    cycle_no: The publication cycle of the run the item was read from, from 1.\n    round_no: The dry run's round in that cycle, from 1; ``None`` for the official run.",
         "properties": {
           "answer": {
             "$ref": "#/components/schemas/AnnotationAnswerData"
+          },
+          "cycleNo": {
+            "minimum": 1.0,
+            "title": "Cycleno",
+            "type": "integer"
           },
           "datasetItemId": {
             "format": "uuid",
@@ -1272,13 +1303,27 @@
             },
             "title": "Prefills",
             "type": "array"
+          },
+          "roundNo": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundno"
           }
         },
         "required": [
           "datasetItemId",
           "fields",
           "prefills",
-          "answer"
+          "answer",
+          "cycleNo",
+          "roundNo"
         ],
         "title": "AnnotationWorkspaceItemContentData",
         "type": "object"

@@ -394,6 +394,8 @@ export function workspaceBackend(count: number): WorkspaceBackend {
               guidelineFiles: backend.guidelineFiles,
               guidelineConfirmationRequired:
                 backend.asksToRead && !backend.confirmed.has(backend.guidelineId),
+              cycleNo: 1,
+              roundNo: 1,
               currentItem:
                 opened === undefined
                   ? null
@@ -466,6 +468,8 @@ export function workspaceBackend(count: number): WorkspaceBackend {
               datasetItemId: id,
               fields: backend.fields(n),
               prefills: backend.prefills(n),
+              cycleNo: 1,
+              roundNo: 1,
               answer: {
                 revision: revisionOf(n),
                 status: backend.stored.get(n)?.status ?? "pending",

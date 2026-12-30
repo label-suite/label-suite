@@ -11,7 +11,9 @@
 - **三張大表較早重新統計**（只有 PostgreSQL），一個遷移，不動資料
 - **兩個前端疑點**先寫會失敗的測試；重現了才改，沒有重現就照實寫
 
-沒有 **BREAKING**，沒有契約、畫面或資料欄位的異動。
+- **兩個讀取說得出是哪一個回合**：`getAnnotationWorkspace` 與 `getAnnotationWorkspaceItem` 的回應多 `cycleNo` 與 `roundNo`，晚到的送出結果才認得出是不是同一個回合
+
+沒有 **BREAKING**：契約只多兩個欄位，畫面與資料表的欄位不變。
 
 ## Capabilities
 
@@ -21,6 +23,7 @@
 
 ### Modified Capabilities
 
+- `annotation-workspace-access`：外框與題目多 `cycleNo` 與 `roundNo`
 - `annotation-submission`：「送出後說得出下一筆」加 0.1 秒的上限，與統計不準時也一樣
 - `task-lifecycle`：新增「數名額時每一筆只看一次」
 - `database-migration`：新增三張大表的重新統計設定可升可降
@@ -28,6 +31,7 @@
 ## Impact
 
 - **後端**：`backend/app/modules/task/repository/` 的 `next_item.py`（新）、`annotator_share.py`、`run_progress.py`，`service/annotation_writes.py`；`backend/app/core/` 不改
+- **契約**：`backend/openapi.json` 與產生的前端型別，兩個回應各多兩個欄位
 - **資料**：一個 revision，只有 PostgreSQL 的設定
 - **前端**：重現時才改 `frontend/src/features/annotation/annotation-workspace/` 的 `submission/apply-result.ts`、`annotation-workspace-cache.ts`；共用層不改
 - **量測**：`scripts/measure-annotation-reads.mjs`、`backend/tests/support/volume_cases.py`

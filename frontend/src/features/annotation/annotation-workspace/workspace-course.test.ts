@@ -22,6 +22,8 @@ function answer(serial: number, asked: string, opened: string, position = 1): Fr
       guidelineId: null,
       guidelineFiles: [],
       guidelineConfirmationRequired: false,
+      cycleNo: 1,
+      roundNo: 1,
       currentItem: { datasetItemId: opened, position },
     },
   };

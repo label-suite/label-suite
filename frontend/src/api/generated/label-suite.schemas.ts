@@ -730,9 +730,13 @@ export interface AnnotationWorkspaceOutputTypeData {
  *     guideline_files: The files that belong to the instructions, in upload order.
  *     guideline_confirmation_required: Whether the annotator has to confirm having read this
  *         version before starting; nothing says why not.
+ *     cycle_no: The publication cycle of the run all of this is about, from 1; ``None`` when the
+ *         stage has none. With the stage and ``round_no`` it tells the runs of a task apart.
+ *     round_no: The dry run's round in that cycle, from 1; ``None`` for the official run.
  */
 export interface AnnotationWorkspaceData {
   currentItem: AnnotationWorkspaceCurrentItemData | null;
+  cycleNo: number | null;
   guidelineConfirmationRequired: boolean;
   guidelineFiles: GuidelineFileData[];
   guidelineId: string | null;
@@ -741,6 +745,7 @@ export interface AnnotationWorkspaceData {
   itemCount: number;
   itemNames: string[];
   outputTypes: AnnotationWorkspaceOutputTypeData[];
+  roundNo: number | null;
   /** @minimum 0 */
   submittedCount: number;
   taskName: string;
@@ -968,12 +973,17 @@ export interface AnnotationWorkspacePrefillData {
  *         prefill is just not there.
  *     answer: The annotator's own answer so far. Once it has any ``outputs``, they are what
  *         to go on with and no prefill is.
+ *     cycle_no: The publication cycle of the run the item was read from, from 1.
+ *     round_no: The dry run's round in that cycle, from 1; ``None`` for the official run.
  */
 export interface AnnotationWorkspaceItemContentData {
   answer: AnnotationAnswerData;
+  /** @minimum 1 */
+  cycleNo: number;
   datasetItemId: string;
   fields: ItemFieldData[];
   prefills: AnnotationWorkspacePrefillData[];
+  roundNo: number | null;
 }
 
 export interface AnnotationWorkspaceItemContentDataResponse {
