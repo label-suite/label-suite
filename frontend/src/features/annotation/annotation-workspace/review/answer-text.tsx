@@ -32,10 +32,22 @@ type Span = StoredPart & { label: string };
 
 const VALUE = "text-(length:--text-label) leading-[1.8] text-foreground [overflow-wrap:anywhere]";
 
-/** The labels by the names the settings give them; the whole path is under the pointer. */
+/** The names that more than one node of a label tree has. */
+function sharedNames(nodes: readonly { name: string }[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { name } of nodes) (seen.has(name) ? shared : seen).add(name);
+  return shared;
+}
+
+/**
+ * The labels by the names the settings give them; the whole path is under the
+ * pointer, and stands there itself where the name alone could be another label's.
+ */
 function LabelNames({ output, paths }: { output: OutputType; paths: Labels }) {
   const { t } = useTranslation("annotationWorkspace");
   const nodes = useMemo(() => nodesFor(output), [output]);
+  const shared = useMemo(() => sharedNames(nodes), [nodes]);
   return paths.map((path, index) => {
     const id = path.at(-1) ?? "";
     const node = nodes.find((each) => each.idPath.join() === path.join());
@@ -43,7 +55,7 @@ function LabelNames({ output, paths }: { output: OutputType; paths: Labels }) {
       <Fragment key={path.join()}>
         {index === 0 ? null : t("review.original.separator")}
         <span title={path.length > 1 ? (node?.path ?? path.join(" › ")) : undefined}>
-          {node?.name ?? id}
+          {node === undefined ? id : shared.has(node.name) ? node.path : node.name}
         </span>
       </Fragment>
     );

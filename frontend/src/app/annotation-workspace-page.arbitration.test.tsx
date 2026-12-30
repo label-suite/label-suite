@@ -355,6 +355,70 @@ describe("晚了一步", () => {
   });
 });
 
+/** Another tab is shown; what he had stays with this one. */
+async function leaveTab(): Promise<void> {
+  await act(() => currentRouter().navigate(DASHBOARD_PATH));
+  await waitFor(() => {
+    expect(screen.queryByTestId("ws-root")).toBeNull();
+  });
+}
+
+describe("別人的裁定由背景讀到", () => {
+  /** He goes to another tab and comes back, and what is open is read again. */
+  async function comeBack(): Promise<void> {
+    await leaveTab();
+    await userEvent.click(await screen.findByRole("tab", { name: /審核 CANARY-任務甲/ }));
+    await screen.findByTestId("ws-review-finalized-card");
+    await settled();
+  }
+  const ruleAll = () => {
+    backend.ruleElsewhere(1, ["annotator", "annotator", "annotator"]);
+  };
+
+  it("he had chosen something: the same notice as after sending", async () => {
+    await open();
+    await choose(0, "b");
+    ruleAll();
+    await comeBack();
+
+    expect(notices()).toContain(WORDS["zh-TW"].taken);
+    expect(backend.count("ruling")).toBe(0);
+  });
+
+  it("nothing was chosen: no notice", async () => {
+    await open();
+    ruleAll();
+    await comeBack();
+
+    expect(notices()).toBe("");
+  });
+
+  it("he had left the unit and comes back to it: the notice is there then", async () => {
+    await open();
+    await choose(0, "b");
+    await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+    await screen.findByTestId("ws-review-finalized-card");
+    ruleAll();
+    await userEvent.click(screen.getByRole("button", { name: "上一筆" }));
+    await waitFor(() => {
+      expect(crumb()).toContain("s-1");
+    });
+
+    expect(await screen.findByText(WORDS["zh-TW"].taken)).toBeVisible();
+  });
+
+  it("it may be his own, whose answer was lost: nobody says that it was not sent", async () => {
+    backend.losesRulings = true;
+    await open();
+    await chooseAll("a", "b", "b");
+    await submit();
+    await screen.findByText(/^沒有收到回應/);
+    await comeBack();
+
+    expect(notices()).not.toContain(WORDS["zh-TW"].taken);
+  });
+});
+
 describe("送出仲裁之後", () => {
   it("[04-02-S482] 裁定過就前進到別的單位: (1) to the pending one that is his", async () => {
     Object.assign(backend.unit(3), { state: "pending", branch: "reviewable" });
@@ -491,14 +555,20 @@ describe("送出仲裁之後", () => {
   it("an older reading that comes last changes nothing", async () => {
     await open();
     await chooseAll("a", "b", "b");
-    // A read of the unit has begun before the ruling and is answered after it.
-    const release = backend.hold(({ part }) => part === "unit");
-    act(() => {
-      window.dispatchEvent(new Event("focus"));
-      document.dispatchEvent(new Event("visibilitychange"));
+    await leaveTab();
+    // Its next reading is answered as it is now, and comes after the ruling.
+    const before = backend.count("unit");
+    const release = backend.hold(
+      ({ part }) => part === "unit" && backend.count("unit") === before + 1,
+    );
+    await userEvent.click(await screen.findByRole("tab", { name: /審核 CANARY-任務甲/ }));
+    await screen.findByTestId("ws-arbitration-card");
+    await waitFor(() => {
+      expect(backend.count("unit")).toBe(before + 1);
     });
     await submit();
     await screen.findByText(WORDS["zh-TW"].submitted);
+    await screen.findByTestId("ws-review-finalized-card");
     release();
     await settled();
 
@@ -537,7 +607,7 @@ describe("仲裁版面的送出鍵", () => {
     expect(backend.count("ruling")).toBe(before);
   });
 
-  it("is in the overview while there is something to rule on, and not on another unit", async () => {
+  it("總覽只列得到用得到的: one key has one action, and A and B are not listed where they do nothing", async () => {
     const rows = async () => {
       await userEvent.keyboard("?");
       const dialog = await screen.findByRole("dialog");
@@ -548,12 +618,16 @@ describe("仲裁版面的送出鍵", () => {
       return words;
     };
     await open();
-    expect(await rows()).toContain(SUBMIT);
+    const ruling = await rows();
+    expect(ruling).toContain(SUBMIT);
+    for (const other of ["送出審核", "通過", "無法裁決"]) expect(ruling).not.toContain(other);
     await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
     await screen.findByTestId("ws-review-finalized-card");
     await settled();
 
-    expect(await rows()).not.toContain(SUBMIT);
+    const other = await rows();
+    expect(other).not.toContain(SUBMIT);
+    expect(other).toContain("送出審核");
   });
 });
 

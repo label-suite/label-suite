@@ -30,7 +30,7 @@ import { useReview } from "../use-review";
 import { finalAnswerOf } from "./disputes";
 import { sendArbitration, type ArbitrationResult, type RulingProblem } from "./send-arbitration";
 import { misfitWords } from "./misfit-words";
-import { misfitting, rulingOf } from "./unsaved-rulings";
+import { misfitting, rulingOf, unsure } from "./unsaved-rulings";
 
 /** What {@link useArbitrationSubmit} needs. */
 export interface ArbitrationSubmitOptions {
@@ -127,6 +127,7 @@ async function settle(
     discardReview(key);
   }
   endReview(key);
+  if (result.kind === "unsure") changeRulings(key, unsure);
 }
 
 /**
