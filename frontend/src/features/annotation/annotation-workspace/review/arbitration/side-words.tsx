@@ -42,7 +42,8 @@ export interface ItemNameProps extends Pick<SideWordsProps, "output" | "item"> {
 
 /** 「實體辨識 · 部位「心房」」; the output type alone when nothing more is to be said. */
 export function ItemName({ output, item, entry }: ItemNameProps) {
-  if (entry === null) return output.name;
+  // A text is the whole of its output type, so there is nothing to tell it by.
+  if (entry === null || "text" in entry) return output.name;
   return (
     <>
       {output.name}

@@ -15,7 +15,19 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 
-import { FREE_TEXT, MULTI, SINGLE } from "../answering/answering-fixtures.test-helper";
+import {
+  ENTITY,
+  FREE_TEXT,
+  MULTI,
+  RELATION,
+  SINGLE,
+} from "../answering/answering-fixtures.test-helper";
+import {
+  FIELDS,
+  RELATED,
+  entity,
+  relationTo,
+} from "./arbitration/arbitration-fixtures.test-helper";
 import { REVIEW_KEY, openUnit } from "./review-harness.test-helper";
 import { ReviewUnit } from "./review-unit";
 import { reviewed } from "./review-unit-data.test-helper";
@@ -75,7 +87,9 @@ function show(
     finalCard: {
       conflicts,
       remaining: { count, hasBlocked },
-      results: [],
+      results: ANSWERS.map(({ outputType, value }) => ({
+        ...{ outputType, value, bypassed: false, bypassReason: "", excluded: [] },
+      })),
       basis: [],
       leftOut: [],
       undecidableWith: [],
@@ -299,6 +313,13 @@ describe("衝突歷程", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("7F3K");
   });
 
+  it("a text is the whole of its output type: its name, and nothing after it", () => {
+    const item = { text: "CANARY-原來的回答" };
+    show({ conflicts: [{ ...CONFLICT, outputType: FREE_TEXT.key, item }] });
+
+    expect(chains()[0]?.textContent.startsWith(`${FREE_TEXT.name}：標記 A`)).toBe(true);
+  });
+
   it("沒有說是哪一項時只寫輸出類型的名稱", () => {
     show({ conflicts: [{ ...CONFLICT, item: null }] });
 
@@ -317,5 +338,241 @@ describe("衝突歷程", () => {
         .getAllByTestId("ws-result-label")
         .map(({ textContent }) => textContent.trim()),
     ).toEqual(["Annotator original:", "Final result:", "Conflict history:"]);
+  });
+});
+
+describe("經仲裁定稿", () => {
+  const ARBITER = step({
+    role: "arbiter",
+    name: "陳美玲",
+    at: "2026-12-23T06:00:00.000Z",
+    decision: "reviewer",
+  });
+  const REMOVED = entity("左心房");
+  const KEPT = entity("左心耳");
+  const LEFT = { outputType: RELATION.key, relation: { triples: [relationTo("左心房")] } };
+  const removedBy = (...steps: ReviewConflictData["steps"]): ReviewConflictData => ({
+    outputType: ENTITY.key,
+    item: { spans: [REMOVED] },
+    steps: [FIRST, step({}), ...steps],
+  });
+  /** The entity was taken away, and the relation with it. */
+  const CARD: ReviewFinalCardData = {
+    conflicts: [removedBy(ARBITER)],
+    remaining: { count: 1, hasBlocked: false },
+    results: [
+      {
+        ...{ outputType: ENTITY.key, bypassed: false, bypassReason: "", excluded: [] },
+        value: { spans: [KEPT, entity("淤滯")] },
+      },
+      {
+        ...{ outputType: RELATION.key, bypassed: false, bypassReason: "", excluded: [] },
+        value: { triples: [relationTo("淤滯", "產生")] },
+      },
+    ],
+    basis: ["arbitration_reviewer"],
+    leftOut: [LEFT],
+    undecidableWith: [],
+  };
+
+  function showRuled(more: Partial<ReviewFinalCardData> = {}) {
+    const outputTypes = [...RELATED.outputTypes];
+    openUnit(outputTypes, [...RELATED.answers], {
+      fields: FIELDS,
+      ...{ branch: "finalized", state: "finalized", draft: null, route: "arbitration" },
+      finalCard: { ...CARD, ...more },
+    });
+    return render(
+      <MemoryRouter initialEntries={[URL]}>
+        <ReviewUnit
+          unit={{ kind: "ready", key: REVIEW_KEY }}
+          outputTypes={outputTypes}
+          itemNames={[]}
+          runType="official_run"
+          roundNo={null}
+          sheetSide="right"
+          notify={vi.fn()}
+          onReasonDone={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+  }
+  const part = (testId: string) => within(within(card()).getByTestId(testId));
+  const lines = (testId: string) =>
+    part(testId)
+      .getAllByTestId("ws-result-value")
+      .map(({ textContent }) => textContent);
+  const labels = () =>
+    within(card())
+      .getAllByTestId("ws-result-label")
+      .map(({ textContent }) => textContent.trim());
+  const left = () =>
+    within(card())
+      .queryAllByTestId("ws-finalized-left-relation")
+      .map(({ textContent }) => textContent);
+
+  it.each([
+    [
+      "zh-TW",
+      ["標記員原答案：", "最終結果：", "定稿依據：", "衝突歷程："],
+      "仲裁採用審核員答案",
+      "流程與目前狀態",
+      "此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。",
+    ],
+    [
+      "en",
+      ["Annotator original:", "Final result:", "Finalization basis:", "Conflict history:"],
+      "Arbitration adopted the reviewer answer",
+      "Flow & current status",
+      "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.",
+    ],
+  ] as const)(
+    "[04-02-S338] 經仲裁的定稿卡有三段 (%s)",
+    async (language, titles, basis, way, road) => {
+      await changeInterfaceLanguage(language);
+      showRuled();
+
+      expect(labels()).toEqual(titles);
+      expect(lines("ws-finalized-basis")).toEqual([basis]);
+      expect(lines("ws-finalized-original")[0]).toContain("左心房");
+      expect(lines("ws-finalized-result")[0]).not.toContain("左心房");
+      await userEvent.click(screen.getByRole("button", { name: way }));
+      expect(await screen.findByRole("dialog")).toHaveTextContent(road);
+    },
+  );
+
+  it("both were taken: each basis once", () => {
+    showRuled({ basis: ["arbitration_annotator", "arbitration_reviewer"] });
+
+    expect(lines("ws-finalized-basis")).toEqual(["仲裁採用標記員答案；仲裁採用審核員答案"]);
+  });
+
+  describe("不列入的關係各一列", () => {
+    it.each([
+      ["zh-TW", "左心耳→位於→左心房：用到的實體不在最終答案裡，一起不列入"],
+      ["en", "左心耳→位於→左心房: left out because an entity it uses is not in the final answer"],
+    ] as const)("(1) one that left (%s)", async (language, words) => {
+      await changeInterfaceLanguage(language);
+      showRuled();
+
+      expect(left()).toEqual([words]);
+      expect(chains()).toHaveLength(1);
+      // It is the last of the history, and there is nothing to open.
+      const [chain] = chains();
+      const [row] = within(card()).getAllByTestId("ws-finalized-left-relation");
+      expect(isBefore(chain ?? document.body, row ?? document.body)).toBe(true);
+      expect(row).not.toHaveAttribute("tabindex");
+    });
+
+    it.each([
+      ["zh-TW", "關係識別一併記為無法判定，共用實體辨識的理由。"],
+      ["en", "關係識別 is marked undecidable too and shares the reason given for 實體辨識."],
+    ] as const)("(2) all of them became 無法判定: one line (%s)", async (language, words) => {
+      await changeInterfaceLanguage(language);
+      showRuled({
+        conflicts: [{ ...removedBy(ARBITER), item: null }],
+        results: CARD.results.map((each) => ({ ...each, value: null, bypassed: true })),
+        leftOut: [],
+        undecidableWith: [{ outputType: RELATION.key, source: ENTITY.key }],
+      });
+
+      expect(left()).toEqual([words]);
+    });
+
+    it.each([
+      ["zh-TW", "關係識別：（無）"],
+      ["en", "關係識別: (none)"],
+    ] as const)("關係全部不見也定稿: the result is empty (%s)", async (language, words) => {
+      await changeInterfaceLanguage(language);
+      showRuled({
+        results: CARD.results.map((each) =>
+          each.outputType === RELATION.key ? { ...each, value: { triples: [] } } : each,
+        ),
+      });
+
+      expect(lines("ws-finalized-result")[1]).toBe(words);
+    });
+  });
+
+  describe("沒有標的那一側在定稿卡寫同一個字", () => {
+    const words = (conflicts: ReviewConflictData[]) => {
+      const { unmount } = showRuled({ conflicts });
+      const told = chains().map(({ textContent }) =>
+        textContent.replaceAll("之後", "").replaceAll(/\s+/g, " ").trim(),
+      );
+      unmount();
+      pruneUnsavedReviews([]);
+      return told;
+    };
+
+    it("the reviewer took it away: his side, and the annotator has it", () => {
+      expect(words([removedBy(ARBITER)])).toEqual([
+        "實體辨識 · ORG「左心房」(5, 8)：標記 A ➔ 審核 B（修正）：不標這一項 ➔ 仲裁 B",
+      ]);
+    });
+
+    it("the reviewer added it: the annotator's side", () => {
+      const added = { ...removedBy(ARBITER), item: { spans: [entity("心房")] } };
+
+      expect(words([added])[0]).toContain("標記 A：不標這一項 ➔ 審核 B（修正） ➔ 仲裁 B");
+    });
+
+    it("責任鏈接上仲裁: whose side was taken, and neither", () => {
+      expect(
+        words([
+          removedBy({ ...ARBITER, decision: "annotator" }),
+          removedBy({ ...ARBITER, decision: "neither" }),
+        ]).map((each) => each.split("➔").at(-1)?.trim()),
+      ).toEqual(["仲裁 A", "仲裁 兩者皆非"]);
+    });
+
+    it("which review took it away is only said when that is certain", () => {
+      const again = step({ at: "2026-12-23T05:20:00.000Z" });
+      const approved = step({ decision: "accept", at: "2026-12-23T05:40:00.000Z" });
+      // Changed, and then ruled on: the last review is the one that was ruled on.
+      expect(words([removedBy(again, ARBITER)])[0]).toContain(
+        "審核 B（修正） ➔ 審核 B（修正）：不標這一項 ➔ 仲裁 B",
+      );
+      // Of two without a ruling the last one agrees, so it was the first.
+      expect(words([removedBy(approved)])[0]).toContain(
+        "審核 B（修正）：不標這一項 ➔ 審核 B（通過）",
+      );
+      // Of three nobody knows.
+      expect(words([removedBy(again, approved)])[0]).not.toContain("不標這一項");
+    });
+
+    it("an item that is the whole output type, or is not told, has no such words", () => {
+      expect(words([{ ...removedBy(ARBITER), item: null }])).toEqual([
+        "實體辨識：標記 A ➔ 審核 B（修正） ➔ 仲裁 B",
+      ]);
+    });
+  });
+
+  it("the arbiter is named in his part, and no reason stands anywhere", async () => {
+    showRuled();
+    await userEvent.hover(chains()[0] ?? document.body);
+    const told = await screen.findByRole("tooltip");
+
+    expect(told).toHaveTextContent(/仲裁者 · 陳美玲 · 2026-12-23 \d\d:00/);
+    expect(document.body).not.toHaveTextContent("理由");
+  });
+
+  it("what the project leader settled is told too: excluded items, and how it ended", () => {
+    showRuled({
+      basis: ["exception_custom"],
+      conflicts: [
+        removedBy(
+          { ...ARBITER, decision: "neither" },
+          step({ role: "project_leader", decision: "excluded", at: "2026-12-23T07:00:00.000Z" }),
+        ),
+      ],
+      results: CARD.results.map((each) =>
+        each.outputType === ENTITY.key ? { ...each, excluded: [{ spans: [REMOVED] }] } : each,
+      ),
+    });
+
+    expect(lines("ws-finalized-result")).toContain("實體辨識 · ORG「左心房」(5, 8)：排除於資料集");
+    expect(lines("ws-finalized-basis")).toEqual(["例外池採用自訂答案"]);
+    expect(chains()[0]).toHaveTextContent("例外收尾（排除於資料集）");
   });
 });

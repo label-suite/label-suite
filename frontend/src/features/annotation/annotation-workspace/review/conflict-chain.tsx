@@ -5,22 +5,67 @@ import type {
   ReviewConflictData,
   ReviewConflictStepData,
 } from "@/api/generated/label-suite.schemas";
+import { entriesOf } from "@/lib/answer-entries";
 import { formatLocalDateTime } from "@/lib/date";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
-import { AnswerEntry } from "./answer-text";
+import type { ShownAnswer } from "./answer-text";
+import { ItemName } from "./arbitration/side-words";
 import { PressTooltip } from "./press-tooltip";
 import { DECISION_WORDS } from "./review-decisions";
 import { annotatorName } from "./unit-name";
 
-/** What one of them did: 「標記 A」 or 「審核 B（修正）」. */
-function StepWords({ step: { role, decision } }: { step: ReviewConflictStepData }) {
+/** The letters of the two sides, as the choices of a ruling have them. */
+const SIDES = { annotator: "A", reviewer: "B" } as const;
+
+/** What one of them did: 「標記 A」, 「審核 B（修正）」 or 「仲裁 B」. */
+function useStepWords(): (step: ReviewConflictStepData) => string {
   const { t } = useTranslation(["annotationWorkspace", "common"]);
-  if (role === "annotator" || decision === null) return t("review.chain.annotator");
-  // What an arbiter or the project leader decided is still to be put in words (#1350 7.6).
-  if (!(decision in DECISION_WORDS)) return null;
-  const word = DECISION_WORDS[decision as keyof typeof DECISION_WORDS];
-  return t("review.chain.reviewer", { decision: t(word, { ns: "common" }) });
+  return ({ role, decision }) => {
+    switch (decision) {
+      case null:
+        return t("review.chain.annotator");
+      case "accept":
+      case "modify":
+      case "bypass":
+        return t("review.chain.reviewer", {
+          decision: t(DECISION_WORDS[decision], { ns: "common" }),
+        });
+      case "neither":
+        return t("review.chain.arbiter", { choice: t("ruling.neither", { ns: "common" }) });
+      case "custom":
+      case "excluded":
+        return t("review.chain.exception", { action: t(`review.chain.action.${decision}`) });
+      default:
+        return role === "arbiter"
+          ? t("review.chain.arbiter", { choice: SIDES[decision] })
+          : t("review.chain.exception", { action: t(`review.chain.action.${decision}`) });
+    }
+  };
+}
+
+/**
+ * The step whose side does not have the item (spec 04-02 §定稿結果卡 第 4 條);
+ * -1 when none does, or when it is not certain. The platform does not say it for
+ * each step: that the annotator has it is seen in his answer, and then it was a
+ * reviewer who took it away. It was the last review when that one was ruled on,
+ * and the first of two when the second one agreed.
+ */
+function stepWithout(
+  { item, steps }: ReviewConflictData,
+  answer: ShownAnswer | undefined,
+  output: OutputType,
+): number {
+  if (item === null || answer?.value == null) return -1;
+  // One value takes the place of another, and a score of a dimension is another score.
+  const isOneValue = "text" in item || "scores" in item || output.answerRules.maxPaths === 1;
+  const [key] = entriesOf(item).keys();
+  if (isOneValue || key === undefined) return -1;
+  if (!entriesOf(answer.value).has(key)) return 0;
+  const reviews = steps.flatMap(({ role }, index) => (role === "reviewer" ? index : []));
+  const isRuled = steps.some(({ role }) => role === "arbiter");
+  const found = isRuled ? reviews.at(-1) : reviews.length === 2 ? reviews[0] : undefined;
+  return found === undefined || steps[found]?.decision === "bypass" ? -1 : found;
 }
 
 /** Who did what and when, one on each line; no account name, and nothing of the reasons. */
@@ -29,7 +74,9 @@ function StepDetails({ steps }: Pick<ReviewConflictData, "steps">) {
   return steps.map(({ role, name, deletedCode, at }) => (
     <span key={`${role}${at}`} className="block">
       {[
-        t(`taskRole.${role}`, { ns: "common" }),
+        role === "arbiter"
+          ? t("review.chain.arbiterRole")
+          : t(`taskRole.${role}`, { ns: "common" }),
         annotatorName({ name, code: deletedCode }, t),
         formatLocalDateTime(at),
       ].join(" · ")}
@@ -41,6 +88,8 @@ function StepDetails({ steps }: Pick<ReviewConflictData, "steps">) {
 export interface ConflictChainProps {
   /** The item that was in dispute, and what was done to it. */
   conflict: ReviewConflictData;
+  /** What the annotator submitted for its output type. */
+  answer: ShownAnswer | undefined;
   /** Its output type with its name in the language of now. */
   output: OutputType;
   /** The item of the data. */
@@ -53,9 +102,11 @@ export interface ConflictChainProps {
  * tells who it was and when. When the platform does not say which item it was,
  * only the output type is named.
  */
-export function ConflictChain({ conflict, output, item }: ConflictChainProps) {
-  const { t } = useTranslation("annotationWorkspace");
+export function ConflictChain({ conflict, answer, output, item }: ConflictChainProps) {
+  const { t } = useTranslation(["annotationWorkspace", "common"]);
+  const wordsOf = useStepWords();
   const { item: entry, steps } = conflict;
+  const without = stepWithout(conflict, answer, output);
   return (
     <PressTooltip told={<StepDetails steps={steps} />}>
       <div
@@ -64,13 +115,7 @@ export function ConflictChain({ conflict, output, item }: ConflictChainProps) {
         data-testid="ws-finalized-trace-row"
         className="min-w-0 rounded-(--radius-sm) outline-none [overflow-wrap:anywhere] focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
-        {output.name}
-        {entry === null ? null : (
-          <>
-            {" · "}
-            <AnswerEntry output={output} item={item} value={entry} />
-          </>
-        )}
+        <ItemName {...{ output, item, entry }} />
         {t("review.chain.colon")}
         {steps.map((step, index) => (
           <Fragment key={`${step.role}${step.at}`}>
@@ -80,7 +125,10 @@ export function ConflictChain({ conflict, output, item }: ConflictChainProps) {
                 <span className="sr-only">{t("review.chain.then")}</span>
               </>
             )}
-            <StepWords step={step} />
+            {wordsOf(step)}
+            {index === without
+              ? `${t("review.chain.colon")}${t("ruling.absent", { ns: "common" })}`
+              : null}
           </Fragment>
         ))}
       </div>
