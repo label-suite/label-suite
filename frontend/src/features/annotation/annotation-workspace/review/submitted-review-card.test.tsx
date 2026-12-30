@@ -11,11 +11,12 @@ import type { OwnReviewOutputData } from "@/api/generated/label-suite.schemas";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { FREE_TEXT, MULTI, SINGLE } from "../answering/answering-fixtures.test-helper";
+import { settled } from "./arbitration/arbitration-fixtures.test-helper";
 import { ReviewActions } from "./review-actions";
 import { REVIEW_KEY, openUnit, type UnitOptions } from "./review-harness.test-helper";
 import { ReviewUnit } from "./review-unit";
 import { reviewed } from "./review-unit-data.test-helper";
-import { getReview, pruneUnsavedReviews } from "./unsaved-reviews";
+import { getReview, pruneUnsavedReviews, refreshReview } from "./unsaved-reviews";
 
 const TYPES = [SINGLE, MULTI, FREE_TEXT];
 const ANSWERS = [
@@ -149,6 +150,53 @@ describe("自己送出的審核", () => {
     expect(lines("ws-review-submitted-decision")[0]).toContain("(Corrected value: positive)");
     expect(card()).toHaveTextContent("No reason given");
     expect(within(card()).getByRole("button", { name: "Edit my decision" })).toBeVisible();
+  });
+});
+
+describe("有仲裁票之後", () => {
+  it.each([
+    ["zh-TW", "這個單位已有仲裁票，無法再修改你的審核。", "單一標籤：兩者皆非，等專案負責人處置"],
+    [
+      "en",
+      "This unit already has an arbitration vote, so you can no longer change your review.",
+      "單一標籤: Neither, awaiting the project leader",
+    ],
+  ] as const)("[04-02-S365] 有仲裁票後改判入口顯示原因 (%s)", async (language, reason, result) => {
+    await changeInterfaceLanguage(language);
+    show({
+      reviewRevision: null,
+      ruling: {
+        pendingCount: 1,
+        items: [settled(SINGLE, { isWhole: true, outcome: "pending" })],
+      },
+    });
+
+    expect(within(card()).queryByRole("button")).toBeNull();
+    const frozen = within(card()).getByText(reason);
+    const row = within(card()).getByTestId("ws-arbitration-awaiting");
+    expect(row).toHaveTextContent(result);
+    expect(frozen.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("comes while he changes it: the card with the reason, and the focus on its title", async () => {
+    show();
+    await change();
+    const unit = getReview(REVIEW_KEY)?.unit;
+    if (unit === undefined) throw new Error("not open");
+    act(() => {
+      refreshReview(REVIEW_KEY, {
+        ...unit,
+        ruling: {
+          pendingCount: 1,
+          items: [settled(SINGLE, { isWhole: true, outcome: "pending" })],
+        },
+      });
+    });
+
+    expect(screen.queryByTestId("ws-review-card")).toBeNull();
+    expect(screen.queryByRole("button", { name: "送出審核" })).toBeNull();
+    expect(within(card()).getByTestId("ws-review-frozen-by-vote")).toBeVisible();
+    expect(within(card()).getByRole("heading", { level: 3 })).toHaveFocus();
   });
 });
 

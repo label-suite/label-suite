@@ -19,6 +19,8 @@ export interface UnitContextProps {
   roundNo: number | null;
   /** How far the unit is; null when the annotator has not submitted anything. */
   state: UnitProgress | null;
+  /** All of it was ruled on and the rest is left to the project leader. */
+  isWithLeader?: boolean;
   /** Which way it went; null while the platform has not said. */
   route?: ReviewRoute | null;
   /** He can decide on it, so what the decisions do is explained. */
@@ -66,6 +68,7 @@ function DecisionGuidance({ isDryRun }: { isDryRun: boolean }) {
  */
 export function UnitContext(props: UnitContextProps) {
   const { runType, roundNo, state, route = null, isReviewable, sheetSide } = props;
+  const { isWithLeader = false } = props;
   const { t } = useTranslation(["annotationWorkspace", "common"]);
   const isDryRun = runType === "dry_run";
   const shown = state ?? "none";
@@ -84,7 +87,11 @@ export function UnitContext(props: UnitContextProps) {
         data-state={shown}
         className={cn(BADGE, STATES[shown])}
       >
-        {t(`review.pill.${shown}`)}
+        {t(
+          shown === "disputed" && isWithLeader
+            ? "review.pill.awaitingLeader"
+            : `review.pill.${shown}`,
+        )}
       </span>
       {state === null ? null : <ReviewFlowSheet state={state} route={route} side={sheetSide} />}
       {isReviewable ? <DecisionGuidance isDryRun={isDryRun} /> : null}

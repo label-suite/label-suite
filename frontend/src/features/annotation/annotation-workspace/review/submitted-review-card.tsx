@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import { AnswerLine } from "./answer-text";
+import { RulingResults, type RulingResultsProps } from "./arbitration/ruling-results";
 import { AnswerRows, ResultRows } from "./result-rows";
 import { DECISION_WORDS, takesReason } from "./review-decisions";
 import type { KeptReview } from "./review-snapshot";
@@ -46,6 +47,26 @@ function MadeDecision({ output, item, own }: MadeDecisionProps) {
   );
 }
 
+/** What became of each item once somebody has ruled, and that nothing can be changed any more. */
+function AfterRuling({ isFrozen, ...results }: RulingResultsProps & { isFrozen: boolean }) {
+  const { t } = useTranslation("annotationWorkspace");
+  return (
+    <>
+      {isFrozen ? (
+        <p
+          data-testid="ws-review-frozen-by-vote"
+          className="mt-3 text-(length:--text-meta) text-muted-foreground"
+        >
+          {t("review.own.frozen")}
+        </p>
+      ) : null}
+      <div className="mt-(--space-xs)">
+        <RulingResults {...results} />
+      </div>
+    </>
+  );
+}
+
 /** Props of {@link SubmittedReviewCard}. */
 export interface SubmittedReviewCardProps {
   /** The unit, with the annotator's answers. */
@@ -56,6 +77,8 @@ export interface SubmittedReviewCardProps {
   outputTypes: readonly OutputType[];
   /** 「修改我的審核」 was pressed; absent for who cannot change it any more. */
   onChange?: () => void;
+  /** It was his to change until somebody ruled on the unit, and that is said in the button's place. */
+  isFrozen?: boolean;
   /** Its title, which gets the focus when the unit has become this one. */
   titleRef?: Ref<HTMLHeadingElement>;
   /** 「修改我的審核」, which gets it back when he changes nothing after all. */
@@ -65,10 +88,11 @@ export interface SubmittedReviewCardProps {
 /**
  * The review he sent of a unit that is in dispute (spec 04-02
  * §當事審核員重入爭議單位; annotation-review-submission ui-design §自己送出的審核):
- * the annotator's answers, his decisions and his reasons, as text.
+ * the annotator's answers, his decisions and his reasons, as text; once somebody
+ * has ruled on the unit, what became of each item under them.
  */
 export function SubmittedReviewCard(props: SubmittedReviewCardProps) {
-  const { review, own, outputTypes, onChange, titleRef, changeRef } = props;
+  const { review, own, outputTypes, onChange, isFrozen = false, titleRef, changeRef } = props;
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const { item, unit } = review;
@@ -137,6 +161,9 @@ export function SubmittedReviewCard(props: SubmittedReviewCardProps) {
         >
           {t("review.own.change")}
         </Button>
+      )}
+      {unit.ruling === null ? null : (
+        <AfterRuling {...{ isFrozen, outputTypes, item }} ruling={unit.ruling} />
       )}
     </Card>
   );

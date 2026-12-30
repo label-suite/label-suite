@@ -17,6 +17,8 @@ import { WorkspaceLoadError } from "../workspace-load-error";
 import type { NotifyWorkspace } from "../workspace-notice";
 import { AnswerText } from "./answer-text";
 import { ArbitrationCard } from "./arbitration/arbitration-card";
+import { RuledCard } from "./arbitration/ruled-card";
+import { RulingResults } from "./arbitration/ruling-results";
 import { FinalCard } from "./final-card";
 import { ReviewCards } from "./review-cards";
 import type { UnitState } from "./review-model";
@@ -55,7 +57,7 @@ export interface ReviewUnitProps {
 /** Props of {@link CannotReview}. */
 interface CannotReviewProps {
   /** Why. */
-  branch: "off_roster" | "not_assigned";
+  branch: "off_roster" | "not_assigned" | "annotated";
   /** Its title, which gets the focus when the unit changes while it is open. */
   titleRef?: Ref<HTMLHeadingElement>;
 }
@@ -78,14 +80,18 @@ function CannotReview({ branch, titleRef }: CannotReviewProps) {
   );
 }
 
-/** The original answers of a unit that can only be read, one below the other. */
+/**
+ * The original answers of a unit that can only be read, one below the other, and
+ * once somebody has ruled on it what became of each item.
+ */
 function ReadOnlyAnswers({
   review,
   outputTypes,
 }: Pick<ReviewUnitProps, "outputTypes"> & {
   review: KeptReview;
 }) {
-  const { outputs } = review.unit.answer;
+  const { answer: submitted, ruling } = review.unit;
+  const { outputs } = submitted;
   return (
     <Card data-testid="ws-readonly-answers" className={`${CARD} gap-3`}>
       {outputTypes.map((output) => {
@@ -100,6 +106,7 @@ function ReadOnlyAnswers({
           />
         );
       })}
+      {ruling === null ? null : <RulingResults {...{ ruling, outputTypes }} item={review.item} />}
     </Card>
   );
 }
@@ -128,8 +135,11 @@ interface FaceProps extends ReviewUnitProps {
   review: KeptReview;
 }
 
-/** What becomes of the focus when he begins to change his review, and when he does not after all. */
-function useChangingFocus(isChanging: boolean) {
+/**
+ * What becomes of the focus when he begins to change his review, and when he does
+ * not after all, or cannot any more because somebody has ruled on the unit.
+ */
+function useChangingFocus(isChanging: boolean, result: RefObject<HTMLElement | null>) {
   const area = useRef<HTMLDivElement>(null);
   const change = useRef<HTMLButtonElement>(null);
   const before = useRef(isChanging);
@@ -138,14 +148,14 @@ function useChangingFocus(isChanging: boolean) {
     before.current = isChanging;
     if (!isChanging) {
       // Gone with the card when the unit has another face by now.
-      change.current?.focus();
+      (change.current ?? result.current)?.focus();
       return;
     }
     const first = area.current?.querySelector<HTMLElement>("[data-testid=ws-review-card]");
     if (first == null) return;
     first.tabIndex = -1;
     first.focus();
-  }, [isChanging]);
+  }, [isChanging, result]);
   return { area, change };
 }
 
@@ -198,9 +208,11 @@ function Result(props: ResultProps) {
   const { reviewKey: key, review, outputTypes, runType, resultRef, changeRef } = props;
   if (canRule(review))
     return <ArbitrationCard {...{ review, outputTypes, runType }} reviewKey={key} />;
-  const { branch, finalCard, review: own } = review.unit;
+  const { branch, finalCard, review: own, ruling } = review.unit;
   if (finalCard !== null)
     return <FinalCard {...{ review, outputTypes }} card={finalCard} titleRef={resultRef} />;
+  if (branch === "ruled" && ruling !== null)
+    return <RuledCard {...{ review, ruling, outputTypes }} titleRef={resultRef} />;
   // Who arbitrates between the two sees his own side there, not here.
   if (own === null || branch === "arbitration")
     return <ReadOnlyAnswers review={review} outputTypes={outputTypes} />;
@@ -208,8 +220,9 @@ function Result(props: ResultProps) {
     <SubmittedReviewCard
       {...{ review, own, outputTypes, changeRef }}
       titleRef={resultRef}
+      isFrozen={branch === "own_dispute" && ruling !== null}
       onChange={
-        branch === "own_dispute"
+        branch === "own_dispute" && ruling === null
           ? () => {
               changeOwnReview(key);
             }
@@ -229,18 +242,19 @@ function OpenUnit(props: ReviewUnitProps & { reviewKey: string }) {
   const ownResult = useRef<HTMLHeadingElement>(null);
   const result = props.resultRef ?? ownResult;
   useBranchFocus(key, review?.unit.branch, [blocked, result, title]);
-  const { area, change } = useChangingFocus((review?.changing ?? null) !== null);
+  const { area, change } = useChangingFocus((review?.changing ?? null) !== null, result);
   if (review === null) return null;
-  const { branch, state, fields, route } = review.unit;
+  const { branch, state, fields, route, ruling } = review.unit;
+  const isWithLeader = (ruling?.pendingCount ?? 0) > 0;
   const isReviewable = canDecide(review);
   return (
     <>
-      <UnitContext {...{ runType, roundNo, state, route, isReviewable, sheetSide }} />
+      <UnitContext {...{ runType, roundNo, state, route, isWithLeader, isReviewable, sheetSide }} />
       {isReviewable ? (
         <Deciding {...{ ...props, review, area }} titleRef={title} />
       ) : (
         <>
-          {branch === "off_roster" || branch === "not_assigned" ? (
+          {branch === "off_roster" || branch === "not_assigned" || branch === "annotated" ? (
             <CannotReview branch={branch} titleRef={blocked} />
           ) : null}
           <QuestionCard fields={fields} itemNames={itemNames} titleRef={title} />

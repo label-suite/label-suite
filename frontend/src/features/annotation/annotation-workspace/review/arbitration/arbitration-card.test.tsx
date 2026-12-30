@@ -3,7 +3,7 @@
  * annotation-arbitration ui-design §仲裁版面): what is read, what is chosen, and
  * what is said about the choices before anything is sent.
  */
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -248,29 +248,20 @@ describe("仲裁版面", () => {
   );
 
   it.each([
-    ["zh-TW", "B · 審核員：不標這一項", "A · 標記員：不標這一項", "（無）"],
-    ["en", "B · Reviewer: Don't mark this item", "A · Annotator: Don't mark this item", "(none)"],
-  ] as const)(
-    "[04-02-S480] 沒有標的那一側寫不標這一項 (%s)",
-    async (language, reviewerSide, annotatorSide, none) => {
-      await changeInterfaceLanguage(language);
-      show({
-        outputTypes: [ENTITY],
-        answers: [reviewed(ENTITY, { spans: [entity("心房")] })],
-        arbitration: {
-          items: [
-            dispute(ENTITY, sideWith({ spans: [entity("心房")] }), ABSENT),
-            dispute(ENTITY, ABSENT, sideWith({ spans: [entity("左心耳")] })),
-          ],
-          agreedRelations: [],
-        },
-      });
+    ["zh-TW", "已達字數上限 500 字"],
+    ["en", "You have reached the 500-character limit"],
+  ] as const)("[04-02-S480] 裁定與處置理由最多 500 字 (%s)", async (language, limit) => {
+    await changeInterfaceLanguage(language);
+    show(removed);
+    const box = item(1).getByRole("textbox");
+    fireEvent.change(box, { target: { value: "字".repeat(500) } });
+    expect(item(1).getByText(limit)).toBeVisible();
+    await userEvent.type(box, "再");
 
-      expect(choices(0)[1]).toBe(reviewerSide);
-      expect(choices(1)[0]).toBe(annotatorSide);
-      expect(card()).not.toHaveTextContent(none);
-    },
-  );
+    expect(box).toHaveValue("字".repeat(500));
+    expect(getReview(REVIEW_KEY)?.rulings.made[1]?.reason).toHaveLength(500);
+    expect(item(0).queryByText(limit)).toBeNull();
+  });
 
   it("a label with a long path has it under the pointer", () => {
     show({
