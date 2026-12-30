@@ -101,7 +101,7 @@ MAY_USE: Mapping[str, frozenset[str]] = {
     "RulingRepository": frozenset({RULINGS, RULE, WRITE_RULING, RESOLVE, DISPUTED, SHOWN}),
     # What a project leader decided of what was left to him.
     "AnnotationExceptionResolution": frozenset({RESOLUTIONS}),
-    "ResolutionRepository": frozenset({RESOLUTIONS, RESOLVE, DISPUTED}),
+    "ResolutionRepository": frozenset({RESOLUTIONS, RESOLVE, DISPUTED, SHOWN}),
     # Nobody: an annotator's own way to his answer and the writes of it, and the ways of the scoring
     # and of the history.
     "write_record": frozenset(),

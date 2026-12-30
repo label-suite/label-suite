@@ -7,13 +7,14 @@ nowhere. The answers in the history are compared with ``answer_diff.compare``, t
 what was in dispute when the review was sent, so an item is the same one here. Neither a reason nor
 what somebody changed an answer to comes out of this file: of an item only the annotator's side is
 told, and one that only a reviewer ever had just to whoever reviewed the unit or ruled on it, or to
-everybody once it was taken and is in the final answer. Which item a ruling is about is in no event
-but in its vote, so the caller brings the votes.
+everybody once it was taken and is in the final answer. Which item a ruling or a
+resolution is about is in no event but in its vote, so the caller brings the votes.
 
 A pure function; ``service/sent_review.py`` decides whom the unit belongs to.
 """
 
 import uuid
+from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -24,7 +25,7 @@ from app.modules.task.answer_formats import AnswerFormat
 from app.modules.task.answer_values import entry_value
 from app.modules.task.decision_payload import Decision
 from app.modules.task.history_types import HistoryContentRow
-from app.modules.task.work_states import ArbitrationChoice, HistoryAction
+from app.modules.task.work_states import ArbitrationChoice, ExceptionAction, HistoryAction
 
 __all__ = ["Conflict", "ConflictStep", "VotedItem", "conflict_chain"]
 
@@ -37,10 +38,10 @@ _DECISIONS: Mapping[HistoryAction, Decision] = {
 
 @dataclass(frozen=True, slots=True)
 class VotedItem:
-    """What a vote says: which item of its output type it is about, and whose side was taken."""
+    """What a vote or a resolution says: which item of its output type it is of, and the choice."""
 
     item_key: str = field(repr=False)
-    choice: ArbitrationChoice
+    choice: ArbitrationChoice | ExceptionAction
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,11 +56,11 @@ class ConflictStep:
         decision: What was decided; ``None`` for the annotator.
     """
 
-    role: Literal["annotator", "reviewer", "arbiter"]
+    role: Literal["annotator", "reviewer", "arbiter", "project_leader"]
     name: str | None
     deleted_code: str | None
     at: datetime
-    decision: Decision | ArbitrationChoice | None
+    decision: Decision | ArbitrationChoice | Literal["custom", "excluded"] | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,8 +71,8 @@ class Conflict:
         output_type: The output type.
         item: The item alone, in the shape of a value; ``None`` when it is the whole output type
             or may not be said.
-        steps: The annotator, then every review of the output type, by time, and the ruling on the
-            item.
+        steps: The annotator, then every review of the output type, by time, the ruling on the
+            item and what the project leader made of it, which can be more than once.
     """
 
     output_type: str
@@ -86,7 +87,11 @@ def _step(event: HistoryContentRow, vote: VotedItem | None = None) -> ConflictSt
     decision = _DECISIONS.get(event.action)
     if vote is not None:
         return ConflictStep(
-            "arbiter", event.actor.name, event.actor.deleted_code, event.occurred_at, vote.choice
+            "arbiter" if event.action == "adjudicated" else "project_leader",
+            event.actor.name,
+            event.actor.deleted_code,
+            event.occurred_at,
+            "excluded" if vote.choice == "exclude" else vote.choice,
         )
     return ConflictStep(
         role="annotator" if decision is None else "reviewer",
@@ -152,8 +157,8 @@ def conflict_chain(
         events: The submissions and reviews of one slot with their content, the oldest first.
         forms: The registered shape of an output type.
         own: Whether the viewer himself reviewed the unit or ruled on it.
-        votes: The votes on the unit by their identifier, which its events name; none without a
-            ruling.
+        votes: The votes on the unit and its resolutions by their identifier, which its events
+            name; none without a ruling.
 
     Returns:
         The rows in the order of the output types, then of the differences. None without a
@@ -170,18 +175,16 @@ def conflict_chain(
         reviews = [
             event for event in events if event.output_key == kind and event.action in _DECISIONS
         ]
-        ruled = {
-            vote.item_key: _step(event, vote)
-            for event in events
-            if event.output_key == kind
-            and event.source_id is not None
-            and (vote := votes.get(event.source_id)) is not None
-        }
-        taken = {key for key, step in ruled.items() if step.decision == "reviewer"}
+        ruled: defaultdict[str, list[ConflictStep]] = defaultdict(list)
+        for event in events:
+            vote = None if event.source_id is None else votes.get(event.source_id)
+            if event.output_key == kind and vote is not None:
+                ruled[vote.item_key].append(_step(event, vote))
+        # What was decided last holds: what an answer of the leader's own replaced was not taken.
+        taken = {key for key, decided in ruled.items() if decided[-1].decision == "reviewer"}
         items = _items(before, reviews, forms(kind), own=own, taken=taken)
         steps = tuple(_step(event) for event in (base, *reviews)) if items else ()
         chain += [
-            Conflict(kind, item, (*steps, ruled[key]) if key in ruled else steps)
-            for key, item in items.items()
+            Conflict(kind, item, (*steps, *ruled.get(key, ()))) for key, item in items.items()
         ]
     return tuple(chain)

@@ -6,8 +6,9 @@ a reason nor a name (Hard Rule 6; annotation-arbitration system-design §誰看�
 """
 
 from collections.abc import Mapping
-from typing import Any, cast
+from typing import Any, Literal, cast
 
+from app.modules.task.answer_diff import Output
 from app.modules.task.dispute_items import DisputeItem, DisputeSide, RelationUse
 from app.modules.task.schemas.annotation_answers import AnswerValue
 from app.modules.task.schemas.arbitration import (
@@ -74,7 +75,10 @@ def arbitration_data(unit: UnitRulings) -> ArbitrationData:
     )
 
 
-def _named(item: DisputeItem, choice: ArbitrationChoice, *, sees_all: bool) -> AnswerValue:
+type _Choice = ArbitrationChoice | ExceptionAction
+
+
+def _named(item: DisputeItem, choice: _Choice, *, sees_all: bool) -> AnswerValue:
     """Return which item it is, ``None`` when the output type says so or it may not be told."""
     if item.is_whole:
         return None
@@ -83,34 +87,45 @@ def _named(item: DisputeItem, choice: ArbitrationChoice, *, sees_all: bool) -> A
     return _value(item.reviewer.value) if sees_all or choice == "reviewer" else None
 
 
+def _holds(item: DisputeItem, choice: _Choice, custom: Output | None) -> DisputeSideData | None:
+    """Return what holds of an item now, ``None`` when it is open or was left out.
+
+    ``custom`` is the project leader's own answer to the output type, for the one item that tells
+    it. No entity is spoken of any more: nothing is left to work out in advance.
+    """
+    if choice == "custom" and custom is not None:
+        kind: Literal["value", "undecidable"] = "undecidable" if custom["bypassed"] else "value"
+        return DisputeSideData(kind=kind, value=_value(custom["value"]), relation_uses=[])
+    if choice not in ("annotator", "reviewer"):
+        return None
+    side = item.reviewer if choice == "reviewer" else item.annotator
+    return DisputeSideData(kind=side.kind, value=_value(side.value), relation_uses=[])
+
+
 def ruling_data(unit: UnitRulings, *, sees_all: bool) -> RulingData:
     """Return what became of a unit that was ruled on.
 
     Args:
-        unit: The unit, with its votes.
+        unit: The unit, with its votes and what was resolved since.
         sees_all: Whether the caller reviewed the unit or ruled on it. Anybody else is not told
             which item it is that only the reviewer had and nobody took.
 
     Raises:
         ValueError: There is not one vote per item; corrupt data.
     """
+    now, customs = unit.standing(), dict(unit.standing().resolved.customs)
     items = []
-    for item, vote in zip(unit.disputes.items, unit.votes, strict=True):
-        is_open = vote.choice == "neither"
-        taken = item.reviewer if vote.choice == "reviewer" else item.annotator
+    for number, (item, choice) in enumerate(zip(unit.disputes.items, now.choices, strict=True)):
+        # An answer to a whole output type is told once, with its first item.
+        custom = customs.pop(item.output_type, None)
         items.append(
             RulingItemData(
                 output_type=item.output_type,
                 is_whole=item.is_whole,
-                item=_named(item, vote.choice, sees_all=sees_all),
-                outcome=outcome_of(vote.choice),
-                # Nothing is left to work out in advance, so no entity is spoken of any more.
-                value=None
-                if is_open
-                else DisputeSideData(kind=taken.kind, value=_value(taken.value), relation_uses=[]),
-                by="arbiter",
+                item=_named(item, choice, sees_all=sees_all),
+                outcome=outcome_of(choice),
+                value=_holds(item, choice, custom),
+                by="exception_pool" if number in now.resolved.items else "arbiter",
             )
         )
-    return RulingData(
-        pending_count=sum(vote.choice == "neither" for vote in unit.votes), items=items
-    )
+    return RulingData(pending_count=now.choices.count("neither"), items=items)

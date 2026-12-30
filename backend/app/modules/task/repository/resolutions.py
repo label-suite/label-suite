@@ -35,12 +35,14 @@ class ResolutionRow:
     """What became of one item by one confirmation.
 
     Attributes:
+        id: The resolution, which the history names.
         vote_id: The item.
         batch_no: Which confirmation of the unit it was, from 1; the greatest holds.
         action: What was decided.
         custom_answer: The answer he wrote, in the row of the item he had opened alone.
     """
 
+    id: uuid.UUID
     vote_id: uuid.UUID
     batch_no: int
     action: ExceptionAction
@@ -118,6 +120,7 @@ class ResolutionRepository:
         resolution = AnnotationExceptionResolution
         rows = await self._session.execute(
             select(
+                resolution.id,
                 resolution.vote_id,
                 resolution.batch_no,
                 resolution.action,
@@ -127,8 +130,8 @@ class ResolutionRepository:
             .order_by(resolution.batch_no, resolution.vote_id)
         )
         return [
-            ResolutionRow(vote_id, batch_no, cast(ExceptionAction, action), answer)
-            for vote_id, batch_no, action, answer in rows
+            ResolutionRow(each, vote_id, batch_no, cast(ExceptionAction, action), answer)
+            for each, vote_id, batch_no, action, answer in rows
         ]
 
     async def was_sent(self, assignment_id: uuid.UUID, user_id: uuid.UUID, digest: str) -> bool:

@@ -127,7 +127,8 @@ EXCEPTIONS = tuple(
 """What finds an exception and its place; nothing in them tells what anybody chose or why."""
 
 RESOLUTIONS = _whole(
-    """SELECT annotation_exception_resolution.vote_id, annotation_exception_resolution.batch_no,
+    """SELECT annotation_exception_resolution.id, annotation_exception_resolution.vote_id,
+ annotation_exception_resolution.batch_no,
  annotation_exception_resolution.action, annotation_exception_resolution.custom_answer
  FROM annotation_exception_resolution WHERE annotation_exception_resolution.assignment_id = :v
  ORDER BY annotation_exception_resolution.batch_no, annotation_exception_resolution.vote_id"""

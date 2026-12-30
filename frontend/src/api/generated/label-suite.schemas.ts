@@ -2926,7 +2926,9 @@ export interface ReviewRemainingData {
  *     value: The answer; ``None`` when it is "unable to determine".
  *     bypassed: Whether it is.
  *     bypass_reason: Why; an empty text when it is not, and when a reviewer could not decide.
- *     excluded: The items that were left out for good (#1517).
+ *     excluded: The items that were left out for good, each alone in the shape of an answer.
+ *         ``None`` stands for the whole output type, and for one the caller may not be told of
+ *         because only the reviewer had it.
  */
 export interface ReviewFinalResultData {
   bypassReason: string;
@@ -3517,7 +3519,9 @@ export const SettledBy = {
  *         and for one that only the reviewer had and that was not taken, unless the caller
  *         reviewed the unit or ruled on it.
  *     outcome: What became of it.
- *     value: What holds now; ``None`` while it is left to the project leader or was left out.
+ *     value: What holds now; ``None`` while it is left to the project leader or was left out. An
+ *         answer the project leader wrote is that of the whole output type, and only with its
+ *         first item.
  *     by: What that rests on.
  */
 export interface RulingItemData {

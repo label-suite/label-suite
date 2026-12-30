@@ -17,6 +17,10 @@ VOTES = tuple(uuid.UUID(int=number) for number in range(3))
 OWN = {"value": {"spans": []}, "bypassed": False}
 
 
+def _row(vote_id: uuid.UUID, batch_no: int, action: Any, answer: Any) -> ResolutionRow:
+    return ResolutionRow(uuid.uuid4(), vote_id, batch_no, action, answer)
+
+
 def _unit(*resolutions: ResolutionRow) -> UnitRulings:
     """Return a unit with an item an arbiter decided and two he left, one of another type."""
     ruled: tuple[Any, ...] = (("marks", "annotator"), ("marks", "neither"), ("label", "neither"))
@@ -47,10 +51,10 @@ def test_without_a_resolution_it_is_what_was_ruled() -> None:
 def test_the_last_confirmation_holds_and_each_time_can_be_looked_at() -> None:
     """An answer of his own is in the row of the item he had opened, and holds for all of them."""
     unit = _unit(
-        ResolutionRow(VOTES[2], 1, "exclude", None),
-        ResolutionRow(VOTES[1], 2, "reviewer", None),
-        ResolutionRow(VOTES[0], 3, "custom", None),
-        ResolutionRow(VOTES[1], 3, "custom", OWN),
+        _row(VOTES[2], 1, "exclude", None),
+        _row(VOTES[1], 2, "reviewer", None),
+        _row(VOTES[0], 3, "custom", None),
+        _row(VOTES[1], 3, "custom", OWN),
     )
     seen = [unit.standing(until) for until in (0, 1, 2, 3, None)]
 
@@ -68,4 +72,4 @@ def test_the_last_confirmation_holds_and_each_time_can_be_looked_at() -> None:
 
 @pytest.mark.parametrize("text", ["CANARY"])
 def test_a_key_is_not_in_a_repr(text: str) -> None:
-    assert text not in repr(_unit(ResolutionRow(VOTES[1], 1, "custom", {"value": text})))
+    assert text not in repr(_unit(_row(VOTES[1], 1, "custom", {"value": text})))
