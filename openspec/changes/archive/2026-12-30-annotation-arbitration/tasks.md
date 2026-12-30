@@ -76,7 +76,7 @@
 
 ## 6. 關卡：後端審查
 
-- [ ] 6.1 併入最新的 `origin/main`，跑「後端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 不低於 90%。再由主 session 以 `codex exec` 審查，特別看：有沒有一條路讓當事人、還沒送出的、看著舊審核的人裁得進去；五處說的資格是不是同一份；拒絕有沒有先等鎖；上鎖的順序；一個單位會不會有兩份裁定；最後的答案和票對不對得上；放寬快照之後還有誰漏帶；標記員看不看得出來。Critical 與 High 修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前前端不開始**（留著：Codex 後端三輪沒有未解決的 Critical 或 High；由主 session 在 CI 全綠之後勾） [@backend-developer]
+- [x] 6.1 併入最新的 `origin/main`，跑「後端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 不低於 90%。再由主 session 以 `codex exec` 審查，特別看：有沒有一條路讓當事人、還沒送出的、看著舊審核的人裁得進去；五處說的資格是不是同一份；拒絕有沒有先等鎖；上鎖的順序；一個單位會不會有兩份裁定；最後的答案和票對不對得上；放寬快照之後還有誰漏帶；標記員看不看得出來。Critical 與 High 修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前前端不開始**（Codex 後端三輪沒有未解決的 Critical 或 High；CI 在 ee7b80f48 全部通過） [@backend-developer]
 
 ## 7. 前端
 
@@ -90,7 +90,7 @@
 
 ## 8. 關卡：前端審查
 
-- [ ] 8.1 併入最新的 `origin/main`，「前端檢查」、契約零差異、`pnpm check:specs`；CI 全部 `success`。主 session 以 `codex exec` 審查群組 7，特別看：`final-answer.ts` 和平台會不會不同；`components/ruling/` 有沒有讀到工作區的東西；別人先裁定與審核改過時留下什麼、丟掉什麼；結果回來時換了單位；網址、儲存空間與主控台有沒有鍵或答案；標記員與送出審核有沒有變。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（留著：Codex 前端三輪沒有未解決的 Critical 或 High；由主 session 在 CI 全綠之後勾） [@frontend-developer]
+- [x] 8.1 併入最新的 `origin/main`，「前端檢查」、契約零差異、`pnpm check:specs`；CI 全部 `success`。主 session 以 `codex exec` 審查群組 7，特別看：`final-answer.ts` 和平台會不會不同；`components/ruling/` 有沒有讀到工作區的東西；別人先裁定與審核改過時留下什麼、丟掉什麼；結果回來時換了單位；網址、儲存空間與主控台有沒有鍵或答案；標記員與送出審核有沒有變。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（Codex 前端三輪沒有未解決的 Critical 或 High；CI 在 ee7b80f48 全部通過） [@frontend-developer]
 
 ## 9. E2E 與原型對照
 
@@ -101,8 +101,8 @@
 
 ## 10. 最後核對
 
-- [ ] 10.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-01,04-02,03-03,06-02`、`pnpm exec openspec validate annotation-arbitration --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外：`04-annotation`、`03-task-management`、`06-admin`）、`design/prototype/`、`design/system/tokens/`。群組 9 的改動交主 session 以 `codex exec` 看過（留著：由主 session 勾） [@backend-developer]
-- [ ] 10.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（留著：由主 session 以推上去之後的 CI 確認） [@backend-developer]
+- [ ] 10.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-01,04-02,03-03,06-02`、`pnpm exec openspec validate annotation-arbitration --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外：`04-annotation`、`03-task-management`、`06-admin`）、`design/prototype/`、`design/system/tokens/`。群組 9 的改動交主 session 以 `codex exec` 看過（留著：歸檔後的提交由 PR #1528 的 CI 確認，未全部通過不合併） [@backend-developer]
+- [ ] 10.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（留著：歸檔後的提交由 PR #1528 的 CI 確認，未全部通過不合併） [@backend-developer]
 
 ## 44 條的主責測試
 
