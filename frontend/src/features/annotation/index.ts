@@ -74,5 +74,12 @@ export {
   FinalExceptionCard,
   type FinalExceptionCardProps,
 } from "./leader-rulings/final-exception-card";
+export { LeaderRulingCard, type LeaderRulingCardProps } from "./leader-rulings/leader-ruling-card";
+export {
+  discardTabRulings,
+  hasUnsavedLeaderRulings,
+  pruneUnsavedLeaderRulings,
+  subscribeUnsavedLeaderRulings,
+} from "./leader-rulings/unsaved-leader-rulings";
 export type { LeaderScope } from "./leader-rulings/leader-reads";
 export { NoActionableReview } from "./no-actionable-review";

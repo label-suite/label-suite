@@ -438,6 +438,27 @@
       "resolve": "Resolve",
       "resolveNamed": "Resolve: {{unit}}",
       "table": "Final exception pool"
+    },
+    "rulings": {
+      "title": "Leader adjudication · {{n}} awaiting a ruling",
+      "no_arbiter": "No arbiter is designated for this task, so the project leader rules on disputed items; a reason is optional.",
+      "arbiters_involved": "The project leader rules on disputed items that no arbiter can rule on; a reason is optional.",
+      "error": "The items awaiting your ruling could not be loaded",
+      "unitError": "This review unit could not be loaded",
+      "pages": "Leader adjudication pagination",
+      "info": "{{total}} review units · Page {{page}} / {{pages}}",
+      "count": "{{n}} awaiting a ruling",
+      "chosen": "{{n}} chosen",
+      "reviewer": "Reviewer: {{name}}",
+      "hidden": "{{type}} · {{n}} items, shown after you submit",
+      "hiddenOne": "{{type}} · {{n}} item, shown after you submit",
+      "ownFirst": "Submit your own annotation before ruling on this item",
+      "confirm": "Confirm ruling",
+      "done": "Ruling recorded: {{unit}}",
+      "arbiterNow": "An arbiter can rule on {{unit}} now, so nothing was saved.",
+      "noLonger": "{{unit}} no longer needs your ruling, so your choices were not saved.",
+      "separator": ", ",
+      "question": "Question"
     }
   }
 }

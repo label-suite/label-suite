@@ -438,6 +438,27 @@
       "resolve": "進入處置",
       "resolveNamed": "進入處置：{{unit}}",
       "table": "最終例外池"
+    },
+    "rulings": {
+      "title": "負責人裁定 · {{n}} 項待裁定",
+      "no_arbiter": "本任務未指定仲裁者，爭議項目由專案負責人裁定；裁定理由選填。",
+      "arbiters_involved": "沒有仲裁者可以裁定的爭議項目，由專案負責人裁定；裁定理由選填。",
+      "error": "負責人裁定載入失敗",
+      "unitError": "這個審核單位載入失敗",
+      "pages": "負責人裁定分頁",
+      "info": "共 {{total}} 個審核單位 · 第 {{page}} / {{pages}} 頁",
+      "count": "{{n}} 項待裁定",
+      "chosen": "已選 {{n}} 項",
+      "reviewer": "審核員：{{name}}",
+      "hidden": "{{type}} · {{n}} 項，送出後顯示",
+      "hiddenOne": "{{type}} · {{n}} 項，送出後顯示",
+      "ownFirst": "先送出自己的標記，才能裁定這一筆",
+      "confirm": "確認裁定",
+      "done": "已完成裁定：{{unit}}",
+      "arbiterNow": "現在有仲裁者可以裁定「{{unit}}」，這次沒有存入。",
+      "noLonger": "{{unit}}現在不用由你裁定了，剛才選的沒有存入。",
+      "separator": "、",
+      "question": "題目"
     }
   }
 }
