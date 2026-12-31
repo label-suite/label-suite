@@ -81,6 +81,7 @@ export {
   pruneUnsavedLeaderRulings,
   subscribeUnsavedLeaderRulings,
 } from "./leader-rulings/unsaved-leader-rulings";
+export { useUnsavedRulings } from "./leader-rulings/use-unsaved-rulings";
 export { useRulingResults, type RulingResultsOptions } from "./leader-rulings/use-ruling-results";
 export type { LeaderScope } from "./leader-rulings/leader-reads";
 export { NoActionableReview } from "./no-actionable-review";

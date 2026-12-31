@@ -26,4 +26,5 @@ export {
   hasUnsavedWork,
   pruneUnsavedWork,
   subscribeUnsavedWork,
+  unsavedKind,
 } from "./unsaved-work";

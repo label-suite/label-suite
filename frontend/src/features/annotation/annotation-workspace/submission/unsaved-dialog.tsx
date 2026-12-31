@@ -14,9 +14,7 @@ import {
 
 import { countText } from "../numbers";
 import type { UnsavedItem } from "./unsaved-answers";
-
-/** How many items are named; more of them are only counted. */
-const MOST_NAMED = 5;
+import { unsavedNames } from "./unsaved-names";
 
 /**
  * Gives the focus back to what had it. Closed from the menu of the open pages,
@@ -65,15 +63,8 @@ export function UnsavedDialog({ items, words, onKeep, onDiscard }: UnsavedDialog
   // The words stay while the dialog fades away.
   const shown = useRef<readonly UnsavedItem[]>([]);
   if (items !== null) shown.current = items;
-  const named = shown.current
-    .slice(0, MOST_NAMED)
-    .map(
-      ({ position, name }) =>
-        name ?? t("unsaved.item", { position: position === null ? "?" : countText(position) }),
-    )
-    .join(t("unsaved.separator"));
   const count = shown.current.length;
-  const list = count > MOST_NAMED ? `${named}${t("unsaved.more")}` : named;
+  const list = unsavedNames(shown.current, t);
 
   return (
     <Dialog

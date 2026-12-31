@@ -458,7 +458,12 @@
       "arbiterNow": "現在有仲裁者可以裁定「{{unit}}」，這次沒有存入。",
       "noLonger": "{{unit}}現在不用由你裁定了，剛才選的沒有存入。",
       "separator": "、",
-      "question": "題目"
+      "question": "題目",
+      "unsaved": {
+        "settings": "設定有尚未儲存的變更；",
+        "work": "任務有尚未完成的變更；",
+        "both": "{{first}}另有 {{n}} 個審核單位的裁定還沒確認：{{units}}。關閉後這些內容就沒了。"
+      }
     }
   }
 }

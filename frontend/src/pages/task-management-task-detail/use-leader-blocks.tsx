@@ -21,6 +21,8 @@ export interface LeaderBlocksOptions {
   detail: TaskDetailModel;
   /** The workspace tab; null before there is one. */
   tabId: string | null;
+  /** He is asked whether to give up what he has not confirmed. */
+  isAsked: boolean;
   /** The task or the role may be gone: the page finds out. */
   onAccessLoss: () => void;
 }
@@ -46,6 +48,7 @@ const notify: RulingResultsOptions["notify"] = (notice) => {
 export function useLeaderBlocks({
   detail,
   tabId,
+  isAsked,
   onAccessLoss,
 }: LeaderBlocksOptions): LeaderBlocks {
   const scope = scopeOf(detail);
@@ -55,7 +58,7 @@ export function useLeaderBlocks({
   useRulingResults({
     ...{ scope, notify },
     tabId: tabId ?? "",
-    isAsked: false,
+    isAsked,
     onChanged: onAccessLoss,
   });
   const [readKey, setReadKey] = useState<string | null>(null);
@@ -69,12 +72,17 @@ export function useLeaderBlocks({
         key={key}
         {...{ scope, onAccessLoss }}
         tabId={tabId ?? ""}
-        isHeld={false}
+        isHeld={isAsked}
         onRead={noteRead}
       />
     ),
     exceptions: (
-      <FinalExceptionCard key={key} {...{ scope, onAccessLoss }} isAboveReady={readKey === key} />
+      <FinalExceptionCard
+        key={key}
+        {...{ scope, onAccessLoss }}
+        isHeld={isAsked}
+        isAboveReady={readKey === key}
+      />
     ),
   };
 }

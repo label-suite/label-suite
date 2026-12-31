@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
+import { UnsavedDialog, discardTabRulings } from "@/features/annotation";
 import { reportCurrentTaskRoles, showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
   SettingsLeaveDialog,
@@ -104,10 +105,10 @@ export function TaskDetailPage() {
   const detail = useTaskDetail({ taskId: params.taskId, checkKey: `${tabId ?? ""}:${params.tab}` });
   const screen = useTaskDetailTabMarks(detail, tabId);
   const settingsKey = settingsEditKey(tabId ?? "", params.taskId ?? "");
-  const leave = useTaskDetailUnsaved(settingsKey);
+  const { guardLeave, dialog, rulings, isAsked } = useTaskDetailUnsaved(settingsKey);
+  const onAccessLoss = detail.recheckAccess;
+  const blocks = useLeaderBlocks({ detail, tabId, isAsked, onAccessLoss });
   const documentTitle = t("documentTitle", { ns: "common", page: t("documentPage") });
-
-  const blocks = useLeaderBlocks({ detail, tabId, onAccessLoss: detail.recheckAccess });
 
   const readyRoles = detail.kind === "ready" ? detail.task.viewer.roles : null;
   useEffect(() => {
@@ -134,6 +135,11 @@ export function TaskDetailPage() {
   useEffect(() => {
     if (refused) discardUnsavedWork(settingsKey);
   }, [refused, settingsKey]);
+  // Nor does one who leads the task no longer keep his rulings.
+  const isNoLeader = refused || readyRoles?.includes("project_leader") === false;
+  useEffect(() => {
+    if (isNoLeader && tabId !== null) discardTabRulings(tabId);
+  }, [isNoLeader, tabId]);
 
   const blocked =
     detail.kind === "notFound" || (detail.kind === "denied" && screen === "denied") ? (
@@ -149,12 +155,13 @@ export function TaskDetailPage() {
         tabHref={params.tabHref}
         blocked={blocked}
         settingsKey={settingsKey}
-        guardLeave={leave.guardLeave}
-        onAccessLoss={detail.recheckAccess}
+        guardLeave={guardLeave}
+        onAccessLoss={onAccessLoss}
         notify={showToast}
         {...blocks}
       />
-      <SettingsLeaveDialog {...leave.dialog} />
+      <SettingsLeaveDialog {...dialog} />
+      <UnsavedDialog {...rulings} />
     </div>
   );
 }

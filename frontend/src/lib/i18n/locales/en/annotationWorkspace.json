@@ -458,7 +458,12 @@
       "arbiterNow": "An arbiter can rule on {{unit}} now, so nothing was saved.",
       "noLonger": "{{unit}} no longer needs your ruling, so your choices were not saved.",
       "separator": ", ",
-      "question": "Question"
+      "question": "Question",
+      "unsaved": {
+        "settings": "Settings have unsaved changes.",
+        "work": "The task has unfinished changes.",
+        "both": "{{first}} Review units with unconfirmed rulings: {{n}} ({{units}}). All of this will be lost if you close this tab."
+      }
     }
   }
 }

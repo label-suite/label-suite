@@ -24,6 +24,7 @@ export {
   pruneUnsavedWork,
   settingsEditKey,
   subscribeUnsavedWork,
+  unsavedKind,
   useSettingsLeave,
   useTaskDetail,
   useTaskDetailParams,
