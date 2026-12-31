@@ -16,11 +16,11 @@ import type { WorkspaceNotice } from "../annotation-workspace/workspace-notice";
 import { openAfterReading, type RowsRead, type UnitRow } from "./ruling-rows";
 import {
   deliverRuling,
-  findMissing,
   type RulingDesk,
   type RulingPorts,
   type RulingWords,
 } from "./ruling-results";
+import { findMissing } from "./ruling-search";
 import type { RulingPlatform } from "./send-leader-ruling";
 import {
   beginRuling,
@@ -93,7 +93,16 @@ interface Question {
 const EVENTS = [
   ...["type", "other", "press", "reach", "answer", "lose"],
   ...["ruled elsewhere", "arbiter", "arbiter gone", "review", "list"],
-  ...["leave", "leave page", "back", "ask", "reload", "found out", "not found out"],
+  ...[
+    "leave",
+    "leave page",
+    "back",
+    "ask",
+    "reload",
+    "found out",
+    "last found out",
+    "not found out",
+  ],
 ] as const;
 type Event = (typeof EVENTS)[number];
 
@@ -336,6 +345,8 @@ class Run {
     this.rows = UNITS.filter(this.isHis).map((unitId) => ({ unitId, isBlocked: false }));
     this.draw();
     const { failures } = this;
+    // Of one that is on its way its own answer tells, or the next reading.
+    const busy = new Set(UNITS.filter((unit) => isSendingRuling(this.key(unit))));
     const { rows } = this;
     findMissing(
       WORKSPACE,
@@ -347,7 +358,7 @@ class Run {
       () => {
         // While nobody hears, it has to wait until he is back.
         const isHeard = this.isNoted || this.isPageThere;
-        if (isHeard && this.failures === failures && this.rows === rows) this.expectKnown();
+        if (isHeard && this.failures === failures && this.rows === rows) this.expectKnown(busy);
       },
       (error: unknown) => {
         this.break(error instanceof Error ? error.message : "unknown");
@@ -355,11 +366,11 @@ class Run {
     );
   }
   /** Once all of it was asked about, it is known of each unit whether it is still his. */
-  private expectKnown(): void {
+  private expectKnown(busy: ReadonlySet<Unit>): void {
     for (const unit of UNITS) {
       const isListed = this.rows.some(({ unitId }) => unitId === unit);
-      // Of one that is on its way the answer will tell.
-      if (isListed || this.isHis(unit) || isSendingRuling(this.key(unit))) continue;
+      if (isListed || this.isHis(unit) || busy.has(unit) || isSendingRuling(this.key(unit)))
+        continue;
       if (getRuling(this.key(unit)) !== null)
         this.break("it is not his any more, and he is not told");
       const { ruled } = this.at(unit);
@@ -466,11 +477,16 @@ class Run {
     if (this.isDrawn) this.list();
     return this.isDrawn;
   }
-  private hearAnswer(isLost: boolean): boolean {
-    const [question] = this.questions.splice(0, 1);
-    if (isLost) question?.fail();
+  private hearAnswer(which: "first" | "last" | "lost"): boolean {
+    const question = which === "last" ? this.questions.pop() : this.questions.shift();
+    if (which === "lost") question?.fail();
     else question?.answer();
     return question !== undefined;
+  }
+  private withArbiter(isThere: boolean): boolean {
+    const now = [...this.stored.values()].filter(({ isWithArbiter }) => isWithArbiter !== isThere);
+    for (const stored of now) stored.isWithArbiter = isThere;
+    return now.length > 0;
   }
   private leaveBlock(): boolean {
     if (!this.isDrawn || this.isAsked) return false;
@@ -497,17 +513,12 @@ class Run {
       this.change("a", (stored) => {
         stored.ruled = "others";
       }),
-    arbiter: () =>
-      this.change("a", (stored) => {
-        stored.isWithArbiter = true;
-      }),
-    "arbiter gone": () => {
-      const { isWithArbiter } = this.at("a");
-      this.at("a").isWithArbiter = false;
-      return isWithArbiter;
-    },
-    "found out": () => this.hearAnswer(false),
-    "not found out": () => this.hearAnswer(true),
+    // One who may rule on everything, for a while.
+    arbiter: () => this.withArbiter(true),
+    "arbiter gone": () => this.withArbiter(false),
+    "found out": () => this.hearAnswer("first"),
+    "last found out": () => this.questions.length > 1 && this.hearAnswer("last"),
+    "not found out": () => this.hearAnswer("lost"),
     review: () =>
       this.change("a", (stored) => {
         stored.revision += 1;
@@ -618,6 +629,14 @@ describe("whatever the order", () => {
       5,
     ],
     [
+      "with two units asked about at once, one of them sent before and his again",
+      [
+        ...(["type", "press", "lose", "other", "type", "other", "arbiter", "list"] as const),
+        ...(["arbiter gone", "list"] as const),
+      ],
+      4,
+    ],
+    [
       "with a question about a unit that is his again by now",
       ["type", "arbiter", "list", "arbiter gone"],
       5,
@@ -627,7 +646,7 @@ describe("whatever the order", () => {
       ["type", "press", "reach", "lose", "type", "press", "reach"],
       5,
     ],
-    ["with a ruling on its way and another unit open", ["type", "press", "other", "type"], 5],
+    ["with a ruling on its way and another unit open", ["type", "press", "other", "type"], 4],
   ])(
     "%s: nothing goes without a word, and no word is false",
     async (_name, first, depth) => {

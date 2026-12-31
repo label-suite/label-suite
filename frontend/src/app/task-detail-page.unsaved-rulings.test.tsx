@@ -472,6 +472,30 @@ describe("重新整理之前先問，不論在哪一個工作頁籤", () => {
   });
 });
 
+it("two units are not his any more: he is told of both, though each is found out about by itself", async () => {
+  await begin();
+  await userEvent.click(screen.getByRole("button", { name: /^s-2/ }));
+  await waitFor(async () => {
+    expect(await screen.findAllByTestId("ws-arbitration-item")).toHaveLength(1);
+  });
+  await userEvent.click(await choice());
+  await toOverview();
+  backend.drop(1);
+  backend.drop(2);
+  const release = backend.hold(({ part, id }) => part === "unit" && id === unitIdOf(1));
+  await toProgress();
+  // The answer about the first is late, and holds the other one back by nothing.
+  await waitFor(() => {
+    expect(notice()).toBe("s-2 · 王小明現在不用由你裁定了，剛才選的沒有存入。");
+  });
+  release();
+
+  await waitFor(() => {
+    expect(notice()).toBe("s-2 · 王小明、s-1 · 王小明現在不用由你裁定了，剛才選的沒有存入。");
+  });
+  expect(hasUnsavedLeaderRulings()).toBe(false);
+});
+
 describe("沒有收到回應之後又改選", () => {
   /** Confirms A, whose answer never comes, and chooses B. */
   async function chooseAnother(isStored: boolean): Promise<void> {

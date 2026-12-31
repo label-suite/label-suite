@@ -28,7 +28,6 @@ import type { OpenRuling } from "./ruling-content";
 import { dropFromList, rereadBlocks, rereadUnit } from "./ruling-lists";
 import {
   deliverRuling,
-  findMissing,
   markProblems,
   type RulingDesk,
   type RulingPorts,
@@ -36,6 +35,7 @@ import {
   type ShownRulings,
 } from "./ruling-results";
 import type { UnitRow } from "./ruling-rows";
+import { findMissing } from "./ruling-search";
 import { listPage, platformOf } from "./ruling-platform";
 import {
   beginRuling,

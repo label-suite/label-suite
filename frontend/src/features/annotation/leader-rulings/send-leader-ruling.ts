@@ -30,8 +30,8 @@ export interface RulingPlatform {
 export type RulingResult =
   | {
       kind: "stands";
-      /** What stands is what he had sent before and not what he chose since: that is not stored. */
-      isEarlier: boolean;
+      /** The one that stands: this one, or one he had sent before. */
+      ruling: ReviewArbitrationRequest;
     }
   /** An arbiter can rule on it now. */
   | { kind: "notOpen" }
@@ -47,7 +47,7 @@ export type RulingResult =
    * The same, and whether what he had sent before stands cannot be found out:
    * asking could store it, and it is not what he chose last.
    */
-  | { kind: "notKnown"; isEarlier: boolean }
+  | { kind: "notKnown" }
   /**
    * Somebody has ruled on it, and whether that was he could not be asked: he keeps
    * everything, and it is asked again.
@@ -139,7 +139,6 @@ function plainResult(error: unknown): RulingResult {
 /** The unit is not found: is it the unit, or everything? */
 async function whatIsGone(
   platform: RulingPlatform,
-  body: ReviewArbitrationRequest,
   unanswered: readonly ReviewArbitrationRequest[],
 ): Promise<RulingResult> {
   try {
@@ -147,8 +146,7 @@ async function whatIsGone(
   } catch (error: unknown) {
     return failureOf(error) === "notFound" ? { kind: "lost" } : plainResult(error);
   }
-  if (unanswered.length === 0) return { kind: "noLonger" };
-  return { kind: "notKnown", isEarlier: !unanswered.some((each) => isSameRuling(each, body)) };
+  return { kind: unanswered.length === 0 ? "noLonger" : "notKnown" };
 }
 
 /** The unit is ruled on, and not with this ruling: is it with one he had sent before? */
@@ -161,11 +159,11 @@ async function whoRuled(
   const earlier = await earlierOf(platform, others);
   switch (earlier.kind) {
     case "stands":
-      return { kind: "stands", isEarlier: true };
+      return earlier;
     case "none":
       return { kind: "alreadyRuled" };
     case "gone":
-      return { kind: "notKnown", isEarlier: true };
+      return { kind: "notKnown" };
     case "unknown":
       return { kind: "unchecked", traceId: earlier.traceId };
     case "ended":
@@ -205,7 +203,7 @@ export async function sendLeaderRuling(
       if (failure === "pending") return { kind: "ended" };
       if (code === "ARBITRATION_REVIEW_CHANGED")
         return { kind: "reviewChanged", isHis: failure !== "notFound" };
-      return failure === "notFound" ? whatIsGone(platform, body, unanswered) : plainResult(other);
+      return failure === "notFound" ? whatIsGone(platform, unanswered) : plainResult(other);
     }
     // It is as he read it: the platform only gave way to something else.
     return again();
@@ -213,14 +211,14 @@ export async function sendLeaderRuling(
   const again = async (): Promise<RulingResult> => {
     try {
       await platform.send(body);
-      return { kind: "stands", isEarlier: false };
+      return { kind: "stands", ruling: body };
     } catch (error: unknown) {
       return failureOf(error) === "notFound" ? plainResult(error) : settle(error, true);
     }
   };
   try {
     await platform.send(body);
-    return { kind: "stands", isEarlier: false };
+    return { kind: "stands", ruling: body };
   } catch (error: unknown) {
     return settle(error, false);
   }

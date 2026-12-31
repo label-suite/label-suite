@@ -12,26 +12,22 @@ import type { ReviewArbitrationRequest } from "@/api/generated/label-suite.schem
 
 import { openInstead, type UnitRow } from "./ruling-rows";
 import {
-  findUnit,
   sendLeaderRuling,
   isSameRuling,
   type RulingPlatform,
   type RulingResult,
-  type Whereabouts,
 } from "./send-leader-ruling";
 import {
-  beginRuling,
-  discardRuling,
   endRuling,
   getRuling,
-  isHeld,
-  isSendingRuling,
   openUnit,
   openUnitOf,
-  owingRulings,
+  removeRuling,
   rulingKey,
   tellRuling,
   type KeptRuling,
+  type Outcome,
+  type Removed,
 } from "./unsaved-leader-rulings";
 
 /** The words that tell a result, in the language of now. */
@@ -65,7 +61,7 @@ export interface ShownRulings {
 }
 
 /** Tells him something. */
-type Notify = (notice: WorkspaceNotice) => void;
+export type Notify = (notice: WorkspaceNotice) => void;
 
 /** What the results need of whatever is there when they come. */
 export interface RulingPorts {
@@ -103,10 +99,40 @@ export interface RulingDesk {
   ports: (first: Notify | null) => RulingPorts;
 }
 
-/** The unit is not his any more: another one is opened only where he still is. */
-function leave(workspace: string, unitId: string, ports: RulingPorts): void {
-  const { shown, isAway } = ports;
-  if (openUnitOf(workspace) === unitId) {
+/** What a result means for what he chose, once the unit is not his any more; null while it is. */
+function outcomeOf(
+  result: RulingResult,
+  sent: readonly ReviewArbitrationRequest[],
+): Outcome | null {
+  switch (result.kind) {
+    case "stands":
+      return result;
+    case "notKnown":
+      return { kind: "notKnown", sent };
+    case "notOpen":
+    case "alreadyRuled":
+    case "noLonger":
+      return { kind: "notStored" };
+    case "reviewChanged":
+      return result.isHis ? null : { kind: "notStored" };
+    default:
+      return null;
+  }
+}
+
+/**
+ * The unit is not his any more: another one is opened, but only where he still is.
+ *
+ * @returns What he has to be told of; null when nothing of it was left.
+ */
+export function leave(
+  workspace: string,
+  unitId: string,
+  outcome: Outcome,
+  { shown, isAway }: RulingPorts,
+): Removed | null {
+  const removed = removeRuling(rulingKey(workspace, unitId), outcome);
+  if (removed !== null && openUnitOf(workspace) === unitId) {
     const rows = shown?.rows() ?? [];
     const next = openInstead(
       rows,
@@ -118,25 +144,26 @@ function leave(workspace: string, unitId: string, ports: RulingPorts): void {
     else openUnit(workspace, isAway ? null : (next ?? undefined));
     if (shown !== null && !isAway) shown.focus(next);
   }
-  discardRuling(rulingKey(workspace, unitId));
+  return removed;
 }
 
 /** What is told of a result; null for one that is told by the page itself. */
-function noticeOf(result: RulingResult, unit: string, words: RulingWords): WorkspaceNotice | null {
+function noticeOf(
+  result: RulingResult,
+  unit: string,
+  words: RulingWords,
+  isLost: boolean,
+): WorkspaceNotice | null {
+  const lost = isLost ? { description: words.noLonger(unit) } : {};
   switch (result.kind) {
     case "stands":
-      return result.isEarlier
-        ? { variant: "warning", message: words.done(unit), description: words.noLonger(unit) }
-        : { variant: "success", message: words.done(unit) };
+      return { variant: isLost ? "warning" : "success", message: words.done(unit), ...lost };
     case "notOpen":
       return { variant: "warning", message: words.arbiterNow(unit) };
     case "noLonger":
       return { variant: "warning", message: words.noLonger(unit) };
     case "notKnown":
-      return {
-        ...{ variant: "warning", message: words.of(unit, words.notKnown) },
-        ...(result.isEarlier ? { description: words.noLonger(unit) } : {}),
-      };
+      return { variant: "warning", message: words.of(unit, words.notKnown), ...lost };
     case "alreadyRuled":
     case "reviewChanged":
     case "tooLarge":
@@ -177,12 +204,6 @@ export function markProblems(key: string, problems: readonly RulingProblem[]): v
   tellRuling(key, { rulings: misfitting(ruling.rulings, misfits) });
 }
 
-/** Whether the unit is not his to rule on after the result. */
-function hasLeft(result: RulingResult): boolean {
-  if (result.kind === "reviewChanged") return !result.isHis;
-  return ["stands", "notOpen", "alreadyRuled", "noLonger", "notKnown"].includes(result.kind);
-}
-
 /** Takes what a ruling that does not stand says of the unit he still has. */
 function keepWith(key: string, sent: ReviewArbitrationRequest, result: RulingResult): void {
   if (result.kind === "invalid") markProblems(key, result.problems);
@@ -196,10 +217,14 @@ function keepWith(key: string, sent: ReviewArbitrationRequest, result: RulingRes
 }
 
 /** Tells a result; of a unit he is not at, with its name. */
-function tell(result: RulingResult, ruling: KeptRuling, isHere: boolean, ports: RulingPorts): void {
-  const { words, notify } = ports;
-  const unit = words.unit(ruling);
-  const notice = noticeOf(result, unit, words);
+function tell(
+  result: RulingResult,
+  of: Pick<Removed, "sampleId" | "annotator"> & Partial<Pick<Removed, "isLost">>,
+  isHere: boolean,
+  { words, notify }: RulingPorts,
+): void {
+  const unit = words.unit(of);
+  const notice = noticeOf(result, unit, words, of.isLost ?? false);
   const isBeside =
     result.kind === "invalid" && result.problems.every(({ code }) => code !== "ruling_required");
   if (notify === null || notice === null || (isHere && isBeside)) return;
@@ -214,45 +239,39 @@ function tell(result: RulingResult, ruling: KeptRuling, isHere: boolean, ports: 
 function keepUntold(key: string, sent: ReviewArbitrationRequest, result: RulingResult): void {
   if (result.kind === "stands" || result.kind === "notKnown")
     keepWith(key, sent, { kind: "unsure", traceId: null });
-  else if (!hasLeft(result)) keepWith(key, sent, result);
+  else keepWith(key, sent, result);
   if (result.kind === "stands" || result.kind === "alreadyRuled")
     tellRuling(key, { isRuled: true });
 }
 
-/** Brings what was read up to a result. */
-async function refresh(unitId: string, result: RulingResult, ports: RulingPorts): Promise<void> {
-  if (hasLeft(result)) await ports.drop(unitId);
-  if (result.kind === "lost") ports.onLost();
-  if (hasLeft(result) || result.kind === "owed") ports.reread();
-}
-
-/** Does what a result asks for; see {@link deliverRuling}. */
-async function settleRuling(
-  { workspace, unitId, body, onBlocked }: Delivery,
+/**
+ * Applies a result to what is kept and tells him, all in one turn: nothing can
+ * come between what goes and the words for it.
+ *
+ * @returns Whether the unit is gone from his list.
+ */
+function applyResult(
+  { workspace, unitId, body, unanswered, onBlocked }: Delivery,
   result: RulingResult,
   ports: RulingPorts,
-): Promise<void> {
+): boolean {
   const key = rulingKey(workspace, unitId);
-  const ruling = getRuling(key);
-  const { shown, isAway } = ports;
+  const { shown, isAway, notify } = ports;
   const isHere = shown !== null && !isAway && openUnitOf(workspace) === unitId;
+  const outcome = outcomeOf(result, [...unanswered, body]);
   endRuling(key);
-  // His session is over, or he closed the tab and with it what he had: nothing is told.
-  if (result.kind === "ended") return;
-  if (ruling === null) {
-    if (hasLeft(result)) await ports.drop(unitId);
-    return;
-  }
-  if (ports.notify === null) {
+  const ruling = getRuling(key);
+  // He closed the tab, and with it what he had, or his session is over: nothing is told.
+  if (ruling === null || result.kind === "ended") return outcome !== null;
+  if (notify === null) {
     keepUntold(key, body, result);
-    return;
+    return false;
   }
-  if (hasLeft(result)) leave(workspace, unitId, ports);
-  else keepWith(key, body, result);
-  // In the same turn as it goes, so nothing can come between.
-  tell(result, ruling, isHere, ports);
+  if (outcome === null) keepWith(key, body, result);
+  const removed = outcome === null ? null : leave(workspace, unitId, outcome, ports);
+  tell(result, removed ?? ruling, isHere, ports);
   if (result.kind === "invalid" && isHere) onBlocked(result.problems[0]?.item ?? 0);
-  await refresh(unitId, result, ports);
+  return outcome !== null;
 }
 
 /** One ruling on its way. */
@@ -278,126 +297,10 @@ export async function deliverRuling(delivery: Delivery, desk: RulingDesk): Promi
   const first = desk.listener();
   const { platform, body, unanswered } = delivery;
   const result = await sendLeaderRuling(platform, body, unanswered);
-  await settleRuling(delivery, result, desk.ports(first));
+  const ports = desk.ports(first);
+  const isGone = applyResult(delivery, result, ports);
+  if (isGone) await ports.drop(delivery.unitId);
+  if (result.kind === "lost") ports.onLost();
+  if (isGone || result.kind === "owed") ports.reread();
   return result;
-}
-
-/** What was found out about one unit. */
-interface Found {
-  /** What was kept of it when it was asked about. */
-  ruling: KeptRuling;
-  where: Whereabouts;
-}
-
-/** Whether what he has chosen is what was sent. */
-function isChosen({ rulings }: KeptRuling, { items }: ReviewArbitrationRequest): boolean {
-  return items.every(({ choice, reason }, index) => {
-    const made = rulings.made[index];
-    return made?.choice === choice && made.reason === reason;
-  });
-}
-
-/** Whether something he chose is lost with the unit, and is not what stands or may stand. */
-function isLost({ ruling, where }: Found): boolean {
-  if (!isHeld(ruling)) return false;
-  if (where.kind === "stands") return !isChosen(ruling, where.ruling);
-  if (where.kind === "notKnown") return !ruling.unanswered.some((each) => isChosen(ruling, each));
-  return true;
-}
-
-/** The rows of the newest reading of each list: what was asked before it may be out of date. */
-const newest = new Map<string, ReadonlySet<string>>();
-
-/** Asks about one unit; what he confirmed is confirmed again only while he cannot change it. */
-async function findOut(
-  key: string,
-  { unanswered, isRuled }: KeptRuling,
-  platform: RulingPlatform,
-): Promise<Whereabouts> {
-  const again = { isSent: false };
-  const where = await findUnit(platform, {
-    ...{ unanswered, isRuled },
-    confirmAgain: () => {
-      const now = getRuling(key);
-      const last = now?.unanswered.at(-1);
-      // He may have changed his mind since it was sent, or while it was asked about.
-      if (now === null || last === undefined || !isChosen(now, last)) return null;
-      again.isSent = beginRuling(key) !== null;
-      return again.isSent ? last : null;
-    },
-  });
-  if (again.isSent) endRuling(key);
-  return where;
-}
-
-/** All of it in one notice, for another one would take its place: what stands, what nobody knows, what is lost. */
-function tellFound(gone: readonly Found[], words: RulingWords, notify: Notify): void {
-  const named = (is: (found: Found) => boolean) => {
-    const units = gone.filter(is).map(({ ruling }) => words.unit(ruling));
-    return units.length === 0 ? null : words.list(units);
-  };
-  const stands = named(({ where }) => where.kind === "stands");
-  const unknown = named(({ where }) => where.kind === "notKnown");
-  const lost = named(isLost);
-  const sentences = [
-    stands === null ? [] : words.done(stands),
-    unknown === null ? [] : words.of(unknown, words.notKnown),
-    lost === null ? [] : words.noLonger(lost),
-  ].flat();
-  const [message, ...more] = sentences;
-  if (message === undefined) return;
-  notify({
-    variant: unknown === null && lost === null ? "success" : "warning",
-    message,
-    ...(more.length === 0 ? {} : { description: more.join("\n") }),
-  });
-}
-
-/**
- * Finds out about the units he had something of and that a reading of the list
- * does not have (spec 03-03 §負責人裁定 第 20 條): one may only be on another
- * page. What is known to be gone goes, and he is told; while nobody would hear it,
- * nothing goes, and it is asked again with the next reading.
- *
- * @param workspace The tab, the task and the stage.
- * @param rows What the list has.
- * @param isElsewhere Whether the list has a unit on the page it was on last; that is asked first,
- *   for a list says nothing of the answers and a unit may be large.
- * @param platformOf The platform, for a unit.
- * @param desk Who hears of it, and what is there once it is known.
- */
-export async function findMissing(
-  workspace: string,
-  rows: readonly UnitRow[],
-  isElsewhere: (ruling: KeptRuling) => Promise<boolean>,
-  platformOf: (unitId: string) => RulingPlatform,
-  desk: RulingDesk,
-): Promise<void> {
-  const first = desk.listener();
-  const shown = new Set(rows.map(({ unitId }) => unitId));
-  newest.set(workspace, shown);
-  const keyOf = (unitId: string) => rulingKey(workspace, unitId);
-  const missing = owingRulings(workspace).filter(({ unitId }) => !shown.has(unitId));
-  const found: Found[] = [];
-  for (const ruling of missing) {
-    const key = keyOf(ruling.unitId);
-    if (await isElsewhere(ruling)) continue;
-    // It may have been sent, or have become his again, while the others were asked about.
-    if (isSendingRuling(key) || getRuling(key) === null) continue;
-    found.push({ ruling, where: await findOut(key, ruling, platformOf(ruling.unitId)) });
-  }
-  const gone = found.filter(({ ruling: { unitId, rulings }, where }) => {
-    const now = getRuling(keyOf(unitId));
-    // Something else may have told him meanwhile, or he may have closed the tab.
-    if (now === null || isSendingRuling(keyOf(unitId))) return false;
-    if (where.kind === "stands") return true;
-    // The list has it again, and with it what he chose since: the answer was about before that.
-    const isBack = newest.get(workspace)?.has(unitId) === true || now.rulings !== rulings;
-    return !isBack && (where.kind === "noLonger" || where.kind === "notKnown");
-  });
-  const now = desk.ports(first);
-  if (gone.length === 0 || now.notify === null) return;
-  for (const { ruling } of gone) discardRuling(keyOf(ruling.unitId));
-  tellFound(gone, now.words, now.notify);
-  if (gone.some(({ where }) => where.kind === "stands")) now.reread();
 }

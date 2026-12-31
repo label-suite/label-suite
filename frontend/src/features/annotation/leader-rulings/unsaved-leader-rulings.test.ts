@@ -17,6 +17,7 @@ import {
   placeRulings,
   pruneUnsavedLeaderRulings,
   readRuling,
+  removeRuling,
   restartRuling,
   rulingKey,
   rulingsOf,
@@ -123,5 +124,44 @@ describe("還沒確認的裁定", () => {
     expect(hasUnsavedLeaderRulings("tab-1")).toBe(false);
     pruneUnsavedLeaderRulings(["tab-1"]);
     expect(hasUnsavedLeaderRulings()).toBe(false);
+  });
+});
+
+describe("拿走一個單位，連同要跟他說的話", () => {
+  const sentAs = (choice: "annotator" | "reviewer") => ({
+    ...{ reviewRevision: "1", leadTimeMs: 1, startedAt: "2026-12-31T08:00:00.000Z" },
+    items: [{ itemKey: "i-1", outputType: "single_label", choice, reason: "" }],
+  });
+  const NAMED = { sampleId: "s-0", annotator: start(0).annotator };
+  const cases = [
+    ["what stands is what he has chosen", { kind: "stands", ruling: sentAs("annotator") }, false],
+    ["what stands is something else", { kind: "stands", ruling: sentAs("reviewer") }, true],
+    ["nothing of his stands", { kind: "notStored" }, true],
+    ["he sent it and it may stand", { kind: "notKnown", sent: [sentAs("annotator")] }, false],
+    ["only something else may stand", { kind: "notKnown", sent: [sentAs("reviewer")] }, true],
+  ] as const;
+
+  it.each(cases)("%s", (_, outcome, isLost) => {
+    open("a");
+    choose(keyOf("a"));
+
+    expect(removeRuling(keyOf("a"), outcome)).toEqual({ ...NAMED, isLost });
+    expect(getRuling(keyOf("a"))).toBeNull();
+  });
+
+  it("a unit he chose nothing of loses nothing", () => {
+    open("a");
+
+    expect(removeRuling(keyOf("a"), { kind: "notStored" })?.isLost).toBe(false);
+  });
+
+  it("while its ruling is on its way it stays, for the answer to that one tells", () => {
+    open("a");
+    choose(keyOf("a"));
+    beginRuling(keyOf("a"));
+
+    expect(removeRuling(keyOf("a"), { kind: "notStored" })).toBeNull();
+    expect(getRuling(keyOf("a"))).not.toBeNull();
+    endRuling(keyOf("a"));
   });
 });

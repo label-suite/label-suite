@@ -234,6 +234,7 @@
         "frontend/src/features/annotation/leader-rulings/send-leader-ruling.ts",
         "frontend/src/features/annotation/leader-rulings/use-ruling-results.ts",
         "frontend/src/features/annotation/leader-rulings/use-unsaved-rulings.ts",
+        "frontend/src/features/annotation/leader-rulings/ruling-search.ts",
         "frontend/src/lib/answer-entries.ts",
         "frontend/src/lib/final-answer.ts"
       ]

@@ -83,7 +83,7 @@ describe("sendLeaderRuling", () => {
   it("a conflict that was nothing is sent once more, and only once", async () => {
     const conflict = refusal(409, "ARBITRATION_CONFLICT");
     const once = platform([conflict]);
-    expect(await sendLeaderRuling(once, BODY)).toEqual({ kind: "stands", isEarlier: false });
+    expect(await sendLeaderRuling(once, BODY)).toEqual({ kind: "stands", ruling: BODY });
     expect(once.send).toHaveBeenCalledTimes(2);
     const twice = platform([conflict, conflict]);
     expect((await sendLeaderRuling(twice, BODY)).kind).toBe("unsure");
@@ -105,7 +105,7 @@ describe("sendLeaderRuling", () => {
     const taken = platform([refusal(409, "ARBITRATION_ALREADY_RULED")]);
 
     expect(await sendLeaderRuling(taken, BODY, [EARLIER])).toEqual({
-      ...{ kind: "stands", isEarlier: true },
+      ...{ kind: "stands", ruling: EARLIER },
     });
     expect(taken.send).toHaveBeenLastCalledWith(EARLIER);
   });
@@ -123,9 +123,7 @@ describe("sendLeaderRuling", () => {
     const error = refusal(404, "NOT_FOUND");
     const away = platform([error], { read: gone });
 
-    expect(await sendLeaderRuling(away, BODY, [EARLIER])).toEqual({
-      ...{ kind: "notKnown", isEarlier: true },
-    });
+    expect(await sendLeaderRuling(away, BODY, [EARLIER])).toEqual({ kind: "notKnown" });
     expect(away.send).toHaveBeenCalledOnce();
   });
 });

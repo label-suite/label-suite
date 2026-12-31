@@ -228,9 +228,49 @@ function forget(gone: (key: string) => boolean): void {
   if (left.length !== kept.size) emit(new Map(left));
 }
 
-/** Forgets one unit. */
-export function discardRuling(key: string): void {
+/** What is known of a unit that goes: which ruling of his stands, if one does. */
+export type Outcome =
+  | { kind: "stands"; ruling: ReviewArbitrationRequest }
+  /** Nothing he chose or sent stands. */
+  | { kind: "notStored" }
+  /** One of those he sent may stand; nobody can find out. */
+  | { kind: "notKnown"; sent: readonly ReviewArbitrationRequest[] };
+
+/** What went with a unit. */
+export interface Removed extends Pick<KeptRuling, "sampleId" | "annotator"> {
+  /** Something he chose is lost: it is not what stands or may stand. He has to be told. */
+  isLost: boolean;
+}
+
+/** Whether what he has chosen of a unit is what a ruling says. */
+export function isChosen(
+  { rulings }: Pick<KeptRuling, "rulings">,
+  { items }: ReviewArbitrationRequest,
+): boolean {
+  return items.every(({ choice, reason }, index) => {
+    const made = rulings.made[index];
+    return made?.choice === choice && made.reason === reason;
+  });
+}
+
+/**
+ * Takes a unit away that is not his to rule on any more. Nothing else may take
+ * something he chose without his asking for it: what is lost is worked out here,
+ * from what is there at this very moment and from what stands, and whoever takes
+ * it gets that back to tell him.
+ *
+ * @returns Null when there is nothing to take, or its ruling is on its way: then the answer to
+ *   that one tells what becomes of it.
+ */
+export function removeRuling(key: string, outcome: Outcome): Removed | null {
+  const ruling = getRuling(key);
+  if (ruling === null || sending.has(key)) return null;
+  const held =
+    outcome.kind === "stands" ? [outcome.ruling] : outcome.kind === "notKnown" ? outcome.sent : [];
+  const isLost = isHeld(ruling) && !held.some((each) => isChosen(ruling, each));
   forget((other) => other === key);
+  const { sampleId, annotator } = ruling;
+  return { sampleId, annotator, isLost };
 }
 
 /** Forgets every unit and every open one of a workspace tab. */
