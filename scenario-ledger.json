@@ -3732,18 +3732,6 @@
       "note": "The leader-rulings change (#1259) verifies that the leader's rulings stand above the final exception pool (leader-rulings.spec.ts, an untagged journey); the other four blocks and the whole order go to #1258."
     },
     {
-      "id": "04-02-S18",
-      "status": "partial",
-      "issue": 1259,
-      "note": "He is led back by the breadcrumb and the pool can be seen when no ruling is left above it. With an open unit above it the page stays at the top and the pool is below the window (use-anchor-arrival.ts). Open in #1259 until that is repaired."
-    },
-    {
-      "id": "04-02-S270",
-      "status": "partial",
-      "issue": 1259,
-      "note": "He is led back after the last item and the pool can be seen when no ruling is left above it. With an open unit above it the page stays at the top and the pool is below the window (use-anchor-arrival.ts). Open in #1259 until that is repaired."
-    },
-    {
       "id": "04-02-S496",
       "owner": "unit",
       "note": "review-flow-sheet.test.tsx verifies the three cases in both languages; leader-rulings.spec.ts repeats (2) against the real platform."
