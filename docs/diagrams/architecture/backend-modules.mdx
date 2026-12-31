@@ -4962,6 +4962,22 @@ sequenceDiagram
   S-->>C: 狀態與下一個可處理的單位
 ```
 
+### 03-03 負責人裁定與最終例外池的表
+
+**規劃中，由 [#1259](https://github.com/label-suite/label-suite/issues/1259) 落地並校正。** 沒有人可以仲裁的爭議由專案負責人裁定；例外池多一張給任務詳情的表。處置畫面在 [§04-02 最終例外池](#04-02-最終例外池)。
+
+- **恰好一條通道**：`arbitration_rules.py` 的 `open_to_leader` 和 `can_rule` 是同一條規則的兩面。能用的仲裁者零位時全部開放；一或兩位時，每一位都標記過或審過的單位才開放；三位以上時沒有，因為一個單位只有兩個當事帳號。
+- **和仲裁同一種票、同一個寫入器**：多記 `ruled_as`，裁定當時算，之後不變。最後的答案照舊存仲裁的依據，讀的時候才由 `ruled_as` 換成負責人裁定；`route` 不加值，另給 `ruledAs`。
+- **先讀再鎖**：和仲裁相同的順序，多問一次開不開放；裁定過先於開不開放。鎖住任務之後、問執行還在不在進行之前再問一次。上鎖的順序和仲裁相同。
+- **自己還沒送出的單位**：照列照數，只給題目與每一種輸出類型有幾項。
+- **例外池的表**：條件仍是 `open_exceptions`，個數仍是 `RulingCounts`；理由與身分由 `RulingRepository` 給。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/leader_rulings.py` | 四個端點 |
+| Service | `service/leader_rulings.py`、`service/final_exceptions.py`、`service/ruling_request.py` | 清單、一個單位與確認；例外池的表；送來的裁定對照爭議項，和仲裁共用 |
+| Repository | `repository/leader_rulings.py`、`repository/arbitration_rules.py` | 開放給專案負責人的單位；誰能裁 |
+
 ### 04-02 最終例外池
 
 仲裁為兩者皆非的項目由專案負責人收尾，一次一項：採標記員、採審核員、自訂答案或排除。收完單位就定稿。清單的入口與負責人裁定不在這一節。
@@ -7182,6 +7198,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-31 | 負責人裁定與例外池的表（規劃，待實作後依程式校正）：和仲裁同一種票與寫入器，誰能裁仍只有一處；來源記在票上，理由是名冊之後會變（[§03-03 負責人裁定與最終例外池的表](#03-03-負責人裁定與最終例外池的表)） | 沒有人可以仲裁的爭議收不了尾；例外池沒有清單 | [#1259](https://github.com/label-suite/label-suite/issues/1259) |
 | 2026-12-31 | 找下一筆另立 `repository/next_item.py`，先就近再看自己的整份；數名額時紀錄只留整個鍵可查。理由是 PostgreSQL 的統計還不認得一次執行時，原本的兩句會替每個名額走一遍整份（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)、[§04-01 標記清單](#04-01-標記清單)） | `AnnotatorShareRepository.next_unsubmitted`；數名額以外部合併排除 | [#1483](https://github.com/label-suite/label-suite/issues/1483) |
 | 2026-12-30 | 最終例外池已落地並依實作校正：收尾的讀寫另成 `repository/resolutions.py`，理由是只列得出還開著哪些的檔案不該有路讀到決定了什麼；那個單位目前的樣子與一個處置會留下什麼各有一個檔案（[§04-02 最終例外池](#04-02-最終例外池)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；兩者皆非的項沒有人能收尾 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 最終例外池（規劃，待實作後依程式校正）：存選擇與第幾次，不存值；畫面只送回看到第幾次，平台自己算那時與現在，理由是不必信任瀏覽器送來的清單（[§04-02 最終例外池](#04-02-最終例外池)） | 兩者皆非的項沒有人能收尾 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |

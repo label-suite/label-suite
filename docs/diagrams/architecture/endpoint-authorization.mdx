@@ -167,6 +167,17 @@ updatedAt: '2026-12-28'
 | `getExceptionItem` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items/{exceptionId}` | 同上 | 同上；自己也被指派標記同一筆、還沒送出時 `409`，先於那一項的任何事實 | 同上 | 兩邊的作答、審核員與裁定者的理由、三個人的姓名；沒有 Email 與帳號識別碼，不說審核員選「無法裁決」之前改過什麼、有沒有還沒送出的審核（**答案：給兩邊的作答，沒有標準答案與切分**） | `ExceptionItemService.item` |
 | `updateExceptionResolution` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items/{exceptionId}/exception-resolution` | 同上 | 同上；那一項還開著，否則 `409` | 同一格，用到 `E` | 只回還有幾項與下一項；不說單位有沒有定稿、回合有沒有結束；錯誤只有位置與代碼（**答案：無**） | `ExceptionResolutionService.resolve` |
 
+### 負責人裁定的端點
+
+**規劃中，由 [#1259](https://github.com/label-suite/label-suite/issues/1259) 落地並校正。** 四個都在 `task/router/leader_rulings.py`，都掛 `ExceptionGrant`。待啟用的「裁定爭議」「處置最終例外」的鍵不拿來判斷。
+
+| `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `listLeaderRulings` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，而且只收專案負責人，其他都是 `404` | `task.detail.view`，格關掉 `403`；依任務角色：04 標記清單與標記工作區（審核與仲裁），專案負責人 `R/E`，用到 `R` | 沒有答案與理由；不說有能裁的仲裁者的單位有幾個（**答案：無**） | `LeaderRulingService.page` |
+| `getLeaderRuling` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings/{unitId}` | 同上 | 同上；不開放、裁定過、不存在、被排除都是同一個 `404` | 同上 | 兩邊的作答與審核員的理由；自己也被指派標記同一筆、還沒送出時只有題目與每一種輸出類型有幾項；不說審核員選「無法裁決」之前改過什麼、有沒有還沒送出的審核（**答案：給兩邊的作答，沒有標準答案與切分**） | `LeaderRulingService.unit` |
+| `updateLeaderRuling` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings/{unitId}/leader-ruling` | 同上 | 同上；那個單位開放給專案負責人，否則 `409` | 同一格，用到 `E` | 只回單位的狀態與有幾項兩者皆非；錯誤只有位置與代碼（**答案：無**） | `LeaderRulingService.rule` |
+| `listFinalExceptions` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/final-exceptions` | 同上 | 同上 | 同 `listLeaderRulings` | 三個人的姓名、定案來源與裁定的理由；自己還沒送出同一筆標記的那幾列沒有理由；沒有答案（**答案：無**） | `FinalExceptionService.page` |
+
 ### 審核員清單的端點
 
 兩個都在 `task/router/review_list.py`，都掛 `ReviewGrant`。
@@ -211,6 +222,7 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-31 | 負責人裁定的四個端點（規劃，待實作後依程式校正）：只以專案負責人這個作用角色授權，待啟用的兩個鍵不拿來判斷（[§負責人裁定的端點](#負責人裁定的端點)） | 無 | [#1259](https://github.com/label-suite/label-suite/issues/1259) |
 | 2026-12-31 | `getAnnotationWorkspace` 與 `getAnnotationWorkspaceItem` 的回應多 `cycleNo` 與 `roundNo`，理由是任務退回草稿再發布時，晚到的送出結果認不出是哪一個回合；放行的角色與遮蔽不變，標記員從 `getAnnotationTask` 本來就讀得到（[§端點](#端點)） | 工作區的回應沒有一項說得出是哪一個回合 | [#1483](https://github.com/label-suite/label-suite/issues/1483) |
 | 2026-12-30 | 最終例外池的四個端點，與說明檔案多收專案負責人，已落地並依實作校正：放行的角色、對到的 PRD 格與遮蔽和規劃相同；端點總數 99 → 103（任務模組六十四）（[§最終例外池的端點](#最終例外池的端點)） | 規劃列的「規劃中」 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 最終例外池的四個端點，與說明檔案多收專案負責人（規劃，待實作後依程式校正）：只以專案負責人這個作用角色授權，待啟用的鍵不拿來判斷（[§最終例外池的端點](#最終例外池的端點)） | 專案負責人進不了標記工作區 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
