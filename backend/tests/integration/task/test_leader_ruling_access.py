@@ -15,9 +15,10 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from tests.factories.tasks import add_task
-from tests.support.annotation_list import set_task
+from tests.support.annotation_list import ok_data, set_task
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.browser import Browser
+from tests.support.history import submit_slot
 from tests.support.leader_rulings import (
     OPERATIONS,
     POOL,
@@ -26,8 +27,10 @@ from tests.support.leader_rulings import (
     UNIT,
     call,
     let_arbitrate,
+    ruler_of,
 )
-from tests.support.review_sending import ONE
+from tests.support.review_sending import ONE, kept
+from tests.support.review_workspace import ARBITRATION
 from tests.support.ruling import Court, court
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
@@ -242,3 +245,71 @@ async def test_every_kind_of_person_reads_it_once(
         for who in others:
             _refused(await call(who, task_id, operation, unit=unit), 404, "NOT_FOUND")
         assert (await call(leader, task_id, operation, unit=unit)).status_code == 200
+
+
+async def test_every_kind_of_person_rules_once(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一種人裁一次, the ruling: nothing is written for the others."""
+    db = account_db
+    where, unit = await _opened(client, db)
+    task_id, elsewhere = where.floor.ready.id, await _task(db, await add_creator(db))
+    body = await ruler_of(where.floor).body(unit, reason="CANARY-leader")
+    others = [
+        where.floor.annotators[0].browser,
+        where.jia.who.browser,
+        where.arbiter.browser,
+        await sign_in(client, db, "e@example.com", Role(elsewhere.id, "project_leader")),
+        await sign_in(client, db, "x@example.com", Role(task_id, "project_leader", "disabled")),
+    ]
+    before = (await kept(db)).written()
+
+    unsigned = await call(Browser(client), task_id, RULE, unit=unit, content=body)
+    assert_status(unsigned, 401, "AUTH_REQUIRED")
+    for who in others:
+        _refused(await call(who, task_id, RULE, unit=unit, content=body), 404, "NOT_FOUND")
+    assert (await kept(db)).written() == before
+
+    done = await call(where.floor.ready.leader, task_id, RULE, unit=unit, content=body)
+    assert ok_data(done) == {"state": "finalized", "exceptionCount": 0}
+    assert done.headers["Cache-Control"] == "private, no-store"
+
+
+async def test_whose_turn_it_is_does_not_change_when_he_cannot_send(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """Scenario: 輪到的人暫時不能送時通道不換人: he is refused, and so is the other; then he can."""
+    db = account_db
+    where, unit = await _opened(client, db, slots=2)
+    floor, second = where.floor, where.floor.slots[1]
+    await where.jia.sent(second, {ONE: {"decision": "bypass", "reason": ""}})
+    ruler, body = ruler_of(floor), arbitration_body()
+
+    async def told(of: uuid.UUID) -> tuple[str, str]:
+        """Let the arbiter and the leader try; return what each of them is refused with."""
+        his = await where.arbiter.ask(ARBITRATION, unit=of, content=body)
+        return his.json()["code"], (await ruler.ask(RULE, unit=of, content=body)).json()["code"]
+
+    async def turn(role: str, key: str, *, on: bool) -> None:
+        await set_task_cell(matrix_db, role, key, allowed=on)
+
+    before = (await kept(db)).written()
+    await let_arbitrate(floor, where.arbiter.member)
+    owed = await where.arbiter.owes(unit)
+    assert await told(unit) == ("REVIEW_OWN_ITEM_PENDING", "LEADER_RULING_NOT_OPEN")
+    await submit_slot(db, owed)
+    await turn("reviewer", "annotation.review", on=False)
+    assert await told(unit) == ("PERMISSION_DENIED", "LEADER_RULING_NOT_OPEN")
+    await turn("reviewer", "annotation.review", on=True)
+    assert (await kept(db)).votes == [] == before[1]
+    assert (await where.rule(unit)).status_code == 200
+
+    await let_arbitrate(floor)
+    owed = await ruler.leader.owes(second)
+    assert await told(second) == ("ARBITRATION_NOT_ALLOWED", "REVIEW_OWN_ITEM_PENDING")
+    await submit_slot(db, owed)
+    await turn("project_leader", "task.detail.view", on=False)
+    assert await told(second) == ("ARBITRATION_NOT_ALLOWED", "PERMISSION_DENIED")
+    await turn("project_leader", "task.detail.view", on=True)
+    assert len((await kept(db)).votes) == 1
+    assert (await ruler.rule(second))["state"] == "finalized"

@@ -9,13 +9,14 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, ScalarSelect, case, func, select
+from sqlalchemy import ColumnElement, ScalarSelect, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
     AnnotationReviewRevision,
     AnnotationReviewUnit,
     TaskAnnotationExclusion,
+    TaskMembership,
 )
 from app.modules.task.repository.arbitration_rules import Arbiters, open_to_leader
 from app.modules.task.repository.review_units import (
@@ -23,10 +24,11 @@ from app.modules.task.repository.review_units import (
     LIST_POSITION,
     SLOT_NO,
     beside_exclusions,
+    in_state,
     not_excluded,
 )
 
-__all__ = ["LeaderRulingRepository", "OpenTotals", "OpenUnit"]
+__all__ = ["LeaderRulingRepository", "OpenTotals", "OpenUnit", "RulingStanding"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +58,23 @@ class OpenTotals:
 
     units: int
     items: int
+
+
+@dataclass(frozen=True, slots=True)
+class RulingStanding:
+    """What keeps a project leader from ruling on a unit, whoever the arbiters are.
+
+    Attributes:
+        in_dispute: Whether it is in dispute.
+        ruled: Whether somebody ruled on it.
+        ruled_by_him: Whether his account did, as a project leader.
+        review_version: How many reviews of the unit were sent.
+    """
+
+    in_dispute: bool
+    ruled: bool
+    ruled_by_him: bool
+    review_version: int
 
 
 def _item_count() -> ScalarSelect[int]:
@@ -141,6 +160,32 @@ class LeaderRulingRepository:
             )
         ).one()
         return OpenTotals(units, items or 0)
+
+    async def standing(self, assignment_id: uuid.UUID, user_id: uuid.UUID) -> RulingStanding | None:
+        """Return how a unit stands to an account, ``None`` before its slot was submitted.
+
+        Args:
+            assignment_id: The unit.
+            user_id: The account; it may have left the task and joined it again since it ruled.
+        """
+        unit, ruler = AnnotationReviewUnit, TaskMembership
+        his = and_(ruler.user_id == user_id, ruler.task_role == "project_leader")
+        row = (
+            await self._session.execute(
+                select(
+                    in_state("disputed"),
+                    unit.ruled_at.is_not(None),
+                    case((his, 1), else_=0),
+                    unit.review_version,
+                )
+                .select_from(unit)
+                .outerjoin(ruler, ruler.id == unit.ruled_by_membership_id)
+                .where(unit.assignment_id == assignment_id)
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return RulingStanding(bool(row[0]), bool(row[1]), bool(row[2]), row[3])
 
     async def open_among(
         self, run_id: uuid.UUID, arbiters: Arbiters, assignment_ids: Collection[uuid.UUID]

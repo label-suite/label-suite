@@ -271,7 +271,11 @@ class ArbitrationService:
         if found.earlier is not None:
             raise RuntimeError("a unit was ruled on although its task was locked")
         by = RuledBy(
-            "reviewer", grant.principal.session_id, request.started_at, request.lead_time_ms
+            task_role="reviewer",
+            ruled_as="arbiter",
+            account_session_id=grant.principal.session_id,
+            started_at=request.started_at,
+            lead_time_ms=request.lead_time_ms,
         )
         return await self._writer.write(locked, prepared.unit, prepared.ruling, by)
 

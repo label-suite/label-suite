@@ -45,7 +45,7 @@ from app.modules.task.schemas.exceptions import (
     ExceptionWorkspaceData,
     SettledCustomData,
 )
-from app.modules.task.schemas.review_workspace import ReviewAnnotatorData, ReviewedOutputData
+from app.modules.task.schemas.review_workspace import ReviewAnnotatorData
 from app.modules.task.service.annotation_tasks import frozen_settings
 from app.modules.task.service.exception_unit import ExceptionUnit, ExceptionUnitReader
 from app.modules.task.service.exception_viewer import ExceptionViewerReader
@@ -53,7 +53,12 @@ from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import AnnotatorName, annotator_names
 from app.modules.task.service.review_guideline import guideline_groups_data
-from app.modules.task.service.ruling_data import arbitration_data, outcome_of, ruling_role
+from app.modules.task.service.ruling_data import (
+    arbitration_data,
+    outcome_of,
+    ruling_role,
+    submitted_outputs,
+)
 from app.modules.task.service.unit_rulings import DisputedUnit, UnitRulingReader
 from app.modules.task.service.workspace_parts import (
     field_data,
@@ -294,16 +299,7 @@ def _content(
         sample_id=sample_id,
         position=position,
         item=field_data(unit.fields),
-        answer=[
-            ReviewedOutputData(
-                output_type=each["kind"],
-                value=each["value"],
-                bypassed=each["bypassed"],
-                bypass_reason=each["bypass_reason"],
-                answer_mark=None,
-            )
-            for each in rulings.annotator
-        ],
+        answer=submitted_outputs(rulings),
         annotator=annotator,
         reviewer=reviewer,
         ruler=ruler,

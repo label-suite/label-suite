@@ -108,6 +108,7 @@ class RulingRepository:
         review_id: uuid.UUID,
         review_version: int,
         votes: Sequence[VoteValues],
+        ruled_as: RuledAs,
         settled: bool,
     ) -> None:
         """Add the votes on a unit whose lock the caller holds, and write on it that it was ruled.
@@ -122,6 +123,7 @@ class RulingRepository:
             review_id: The review that was ruled on.
             review_version: Which review of the unit that is; it has to be the last.
             votes: One per item in dispute, in the order of the items.
+            ruled_as: As what he ruled, as it is while the task is locked.
             settled: Whether nothing is left to the project leader.
 
         Raises:
@@ -143,6 +145,7 @@ class RulingRepository:
                 reason=vote.reason,
                 ruled_by_membership_id=run.membership_id,
                 ruled_at=run.now,
+                ruled_as=ruled_as,
             )
             for number, vote in enumerate(votes, start=1)
         )
