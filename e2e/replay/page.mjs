@@ -144,8 +144,9 @@ export function pageOf(about, scenes, template = readFileSync(TEMPLATE, "utf8"))
  *
  * @param {string} recording Where recorder.ts left its pictures and parts.
  * @param {string} folder The folder to write; what is there is replaced.
+ * @param {number} issue Whose page it is; a recording of another issue is refused.
  */
-export function buildFolder(recording, folder) {
+export function buildFolder(recording, folder, issue) {
   const parts = existsSync(recording)
     ? readdirSync(recording)
         .filter((name) => /^part-.*\.json$/.test(name))
@@ -153,6 +154,9 @@ export function buildFolder(recording, folder) {
         .sort((a, b) => a.index - b.index)
     : [];
   if (parts.length === 0) throw new Error("沒有錄到任何東西");
+  const other = parts.find((part) => part.about.issue !== issue);
+  if (other !== undefined)
+    throw new Error(`錄到的是 #${other.about.issue}，不是 #${issue}；請重新錄製`);
   if (parts.length !== parts[0].parts)
     throw new Error(`${parts[0].parts} 段只錄到 ${parts.length} 段`);
   /** @type {{ about: About }} */

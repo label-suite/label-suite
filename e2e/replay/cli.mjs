@@ -2,7 +2,7 @@
 // pnpm replay <issue> — records the steps of issues/<issue>.replay.ts on a system
 // of its own (playwright.config.ts, E2E_TARGET=replay) and builds the page in
 // e2e/replay-output/<issue>/, ready to upload. `--build` builds it again from the
-// recording that is there, after a change to player.html.
+// last recording, after a change to player.html; it has to be of the same issue.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -25,11 +25,10 @@ if (!/^\d+$/.test(issue ?? "") || !existsSync(path.join(E2E_DIR, file))) {
 
 const began = Date.now();
 if (!args.includes("--build")) {
-  // A database named in the shell is somebody's own; the backend's log is left out unless asked for.
-  const { DATABASE_URL: _, ...env } = process.env;
   const run = spawnSync("pnpm", ["exec", "playwright", "test", file, "--workers=2"], {
     cwd: E2E_DIR,
-    env: { LOG_LEVEL: "WARNING", ...env, E2E_TARGET: "replay" },
+    // The backend's log is left out unless asked for.
+    env: { LOG_LEVEL: "WARNING", ...process.env, E2E_TARGET: "replay" },
     stdio: "inherit",
     shell: process.platform === "win32",
   });
@@ -41,7 +40,7 @@ if (!args.includes("--build")) {
 
 const folder = path.join(E2E_DIR, "replay-output", /** @type {string} */ (issue));
 try {
-  const { scenes, files, bytes } = buildFolder(RECORDING_DIR, folder);
+  const { scenes, files, bytes } = buildFolder(RECORDING_DIR, folder, Number(issue));
   console.log("\n每一步的最後一張圖，逐張對照它的說明：");
   scenes.forEach(({ title, steps }, i) => {
     console.log(`${i + 1} ${title}`);

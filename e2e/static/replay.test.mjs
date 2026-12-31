@@ -105,11 +105,11 @@ describe("the folder", () => {
   afterEach(() => rmSync(root, { recursive: true }));
   const recording = () => path.join(root, "recording");
   const leave = (name, content) => writeFileSync(path.join(recording(), name), content);
-  const part = (index, parts, shot) =>
+  const part = (index, parts, shot, issue = 12) =>
     leave(
       `part-${"ab"[index]}.json`,
       JSON.stringify({
-        ...{ about: about(), index, parts },
+        ...{ about: about({ issue }), index, parts },
         scenes: [scene({ title: `第 ${index + 1} 段`, steps: [step({ frames: [{ shot }] })] })],
       }),
     );
@@ -122,7 +122,7 @@ describe("the folder", () => {
     mkdirSync(path.join(folder, "shots"), { recursive: true });
     writeFileSync(path.join(folder, "shots", "old.webp"), "old");
 
-    const { files, bytes } = buildFolder(recording(), folder);
+    const { files, bytes } = buildFolder(recording(), folder, 12);
     assert.equal(files, 3);
     const html = readFileSync(path.join(folder, "index.html"), "utf8");
     assert.equal(bytes, Buffer.byteLength(html) + 2 * "picture".length);
@@ -139,21 +139,51 @@ describe("the folder", () => {
     const folder = path.join(root, "out");
     mkdirSync(folder);
     writeFileSync(path.join(folder, "index.html"), "earlier");
-    assert.throws(() => buildFolder(recording(), folder), /沒有錄到任何東西/);
+    assert.throws(() => buildFolder(recording(), folder, 12), /沒有錄到任何東西/);
     part(0, 2, "a001");
     leave("a001.webp", "picture");
-    assert.throws(() => buildFolder(recording(), folder), /2 段只錄到 1 段/);
+    assert.throws(() => buildFolder(recording(), folder, 12), /2 段只錄到 1 段/);
     part(1, 2, "b001");
-    assert.throws(() => buildFolder(recording(), folder), /少了圖 b001/);
+    assert.throws(() => buildFolder(recording(), folder, 12), /少了圖 b001/);
     leave("b001.webp", "");
-    assert.throws(() => buildFolder(recording(), folder), /少了圖 b001/);
+    assert.throws(() => buildFolder(recording(), folder, 12), /少了圖 b001/);
     assert.equal(readFileSync(path.join(folder, "index.html"), "utf8"), "earlier");
   });
 });
 
+describe("the page of one issue", () => {
+  it("is never replaced by the recording of another, not even by one part of it", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "replay-"));
+    try {
+      const [recording, folder] = [path.join(root, "recording"), path.join(root, "13")];
+      mkdirSync(recording);
+      mkdirSync(folder);
+      writeFileSync(path.join(folder, "index.html"), "page of 13");
+      writeFileSync(path.join(recording, "a001.webp"), "picture");
+      const scenes = [scene({ steps: [step({ frames: [{ shot: "a001" }] })] })];
+      const leave = (...issues) =>
+        issues.forEach((issue, index) =>
+          writeFileSync(
+            path.join(recording, `part-${index}.json`),
+            JSON.stringify({ about: about({ issue }), index, parts: issues.length, scenes }),
+          ),
+        );
+      for (const issues of [[12], [13, 12]]) {
+        leave(...issues);
+        assert.throws(() => buildFolder(recording, folder, 13), /錄到的是 #12，不是 #13/);
+        assert.equal(readFileSync(path.join(folder, "index.html"), "utf8"), "page of 13");
+      }
+      leave(13, 13);
+      assert.equal(buildFolder(recording, folder, 13).scenes.length, 2);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+});
+
 describe("the recordings", () => {
-  const under = (target, args) => {
-    const env = { ...process.env };
+  const under = (target, args, more = {}) => {
+    const env = { ...process.env, ...more };
     for (const name of Object.keys(env)) if (name.startsWith("E2E_")) delete env[name];
     if (target !== undefined) env.E2E_TARGET = target;
     return execFileSync(process.execPath, args, {
@@ -176,6 +206,32 @@ describe("the recordings", () => {
     assert.doesNotMatch(listed(undefined), /\.replay\.ts|replay\//);
     assert.match(listed("replay"), /\[replay\] ›/);
     assert.doesNotMatch(listed("replay"), /\.spec\.ts/);
+  });
+
+  it("start nothing when the shell names a database or a service in another spelling", () => {
+    const named = (name) => () =>
+      under("replay", [PLAYWRIGHT, "test", "--list"], {
+        [name]: "made-up://secret@db.example.test",
+      });
+    for (const name of ["DATABASE_URL", "database_url", "redis_url", "Resend_Api_Base_Url"]) {
+      assert.throws(named(name), (error) => {
+        const said = `${error.stdout}${error.stderr}`;
+        assert.match(said, new RegExp(`Unset ${name}:`));
+        assert.doesNotMatch(said, /secret/);
+        return true;
+      });
+    }
+    // The spelling the config itself gives is replaced by it.
+    assert.match(named("REDIS_URL")(), /part a/);
+  });
+
+  it("give the backend every address outside itself, and no proxy", () => {
+    const { env } = servers("replay").find(({ name }) => name === "backend");
+    assert.equal(env.NO_PROXY, "*");
+    assert.equal(env.REDIS_URL.endsWith(":1"), true);
+    const stub = servers("replay").find(({ name }) => name === "mail-stub");
+    assert.equal(env.RESEND_API_BASE_URL, new URL(stub.url).origin);
+    assert.match(env.UPLOAD_STORAGE_ROOT, /test-results.replay/);
   });
 
   it("start servers and a database of their own, and never use one that already runs", () => {

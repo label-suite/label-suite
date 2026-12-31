@@ -278,8 +278,36 @@ function devServerConfig(): Config {
   };
 }
 
+/**
+ * Refuses variables of the caller's shell that would take a recording to
+ * somebody else's service. DATABASE_URL wins over SQLITE_PATH, and the
+ * migrations run before the backend refuses it. The backend reads names in any
+ * case, so `redis_url` could win over the REDIS_URL given here. Only names are
+ * printed: a value may hold a password.
+ *
+ * @param given What the backend is started with.
+ */
+function refuseInherited(given: Readonly<Record<string, string>>): void {
+  const names = Object.keys(process.env).filter((name) => {
+    const upper = name.toUpperCase();
+    return upper === "DATABASE_URL" || (name !== upper && upper in given);
+  });
+  if (names.length > 0)
+    throw new Error(`Unset ${names.join(", ")}: a step replay uses only its own services.`);
+}
+
 /** E2E_TARGET=replay: record the steps of one issue, for pnpm replay. */
 function replayConfig(): Config {
+  const servers = webServers(
+    {
+      baseUrl: REPLAY_BASE_URL,
+      apiUrl: REPLAY_API_URL,
+      mailStubUrl: REPLAY_MAIL_STUB_URL,
+      uploadRoot: path.join(OUTPUT_DIR, "uploads"),
+    },
+    false,
+  );
+  for (const { env } of servers) refuseInherited(env);
   return {
     ...shared,
     reporter: [["list"]],
@@ -300,15 +328,11 @@ function replayConfig(): Config {
         dependencies: ["setup"],
       },
     ],
-    webServer: webServers(
-      {
-        baseUrl: REPLAY_BASE_URL,
-        apiUrl: REPLAY_API_URL,
-        mailStubUrl: REPLAY_MAIL_STUB_URL,
-        uploadRoot: path.join(OUTPUT_DIR, "uploads"),
-      },
-      false,
-    ),
+    // Mail goes to the stub itself, never through a proxy of the caller's shell.
+    webServer: servers.map((server) => ({
+      ...server,
+      env: { ...server.env, NO_PROXY: "*", no_proxy: "*" },
+    })),
   };
 }
 
