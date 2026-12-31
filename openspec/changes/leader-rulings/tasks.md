@@ -66,12 +66,12 @@
 
 - [x] 5.1 同時發生與回合：`IT/test_leader_ruling_race.py`：「裁定和別的動作真的同時發生」五組；`IT/test_leader_ruling_round_end.py`：「負責人的裁定讓回合結束」（`assert_two_last_actions_complete_once`、`assert_review_counts_hold`）、拒絕不必等別人的寫入。驗證：兩輪各連跑 10 次；兩種改法試過會紅、不提交、寫在 PR：鎖住之後不再問開不開放、來源用鎖之前算的；「後端檢查」（sd §同時發生；等 4.4） [@backend-developer]
 - [x] 5.2 誰看得到與看不出來：`TK/service/review_facts.py` 的 `RecordedStandings` 給專案負責人「可以由他裁定」；先寫失敗的 `BT/unit/task/test_history_visibility*.py` 加專案負責人的 `adjudicated` 事件（斷言不改、只加）、`IT/test_history_reader_leader_ruling.py`（`test_history_reader_leader.py` 是準備的資格，不改）與 `IT/test_leader_ruling_isolation.py`：「裁定的內容只到該到的地方」「哪一個角色都看不出測試集」、常駐的反例，兩種語言。`BT/support/leak_scan.py` 只放行列出的整句；`BT/lint/test_review_readers.py` 加「專案負責人的裁定只經列出的地方」。驗證：以上、`BT/integration/test_dataset_leak_scan.py`、`IT/test_history_reader*.py`、`test_arbitration_isolation.py`、`test_exception_isolation.py` 兩輪；「後端檢查」（等 5.1） [@backend-developer]
-- [ ] 5.3 前一版與量測：`IT/test_leader_ruling_previous_version.py`：「前一版的程式讀得了負責人裁定過的單位」；`IT/test_leader_ruling_volume.py`：「無關的單位變多時不多查裁定」（四種計畫）；`BT/support/large_rulings.py`、`volume_cases.py` 與新的 `scripts/leader-ruling-reads.mjs`（照 `exception-reads.mjs`）加「負責人」，接進 `scripts/measure-annotation-reads.mjs`，先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。**在 GitHub 的主機上**兩種資料庫各三次、取最高。驗證：兩檔兩輪；`node --test scripts/tests/measure-annotation-reads.test.mjs`；「二十萬筆的負責人裁定都在上限內」結束碼 0，數字寫進 PR 與 sd。**超過上限就停下回報**，不自己加索引（等 5.2） [@backend-developer]
+- [x] 5.3 前一版與量測：`IT/test_leader_ruling_previous_version.py`：「前一版的程式讀得了負責人裁定過的單位」；`IT/test_leader_ruling_volume.py`：「無關的單位變多時不多查裁定」（四種計畫）；`BT/support/large_rulings.py`、`volume_cases.py` 與新的 `scripts/leader-ruling-reads.mjs`（照 `exception-reads.mjs`）加「負責人」，接進 `scripts/measure-annotation-reads.mjs`，先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。**在 GitHub 的主機上**兩種資料庫各三次、取最高。驗證：兩檔兩輪；`node --test scripts/tests/measure-annotation-reads.test.mjs`；「二十萬筆的負責人裁定都在上限內」結束碼 0，數字寫進 PR 與 sd。**超過上限就停下回報**，不自己加索引（等 5.2） [@backend-developer]
 - [x] 5.4 依實作校正 `docs/diagrams/architecture/` 的 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉「規劃」；`critical-coverage.json` 加 `leader_rulings.py` 兩份、`final_exceptions.py`、`ruling_request.py`；程式裡註明留給 #1259 的說明清掉。重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm check:specs`；契約零差異；`BT/integration/test_exported_document.py`；`git grep -n '#1259' backend` 沒有過時的；「後端檢查」（等 5.3） [@backend-developer]
 
 ## 6. 關卡：後端審查
 
-- [ ] 6.1 併入最新的 `origin/main`，跑「後端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`answer-isolation` 不低於 90%。再由主 session 以 `codex exec` 審查，特別看：有沒有單位兩邊都能裁或都不能裁；名冊、帳號、重新加入的人；拒絕有沒有先等鎖、有沒有說出別的單位；來源是不是當時的；和仲裁者的結果差在哪裡；遮過的單位漏了什麼；前一版讀不讀得了。Critical 與 High 修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前前端不開始** [@backend-developer]
+- [x] 6.1 併入最新的 `origin/main`，跑「後端檢查」、契約零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`answer-isolation` 不低於 90%。再由主 session 以 `codex exec` 審查，特別看：有沒有單位兩邊都能裁或都不能裁；名冊、帳號、重新加入的人；拒絕有沒有先等鎖、有沒有說出別的單位；來源是不是當時的；和仲裁者的結果差在哪裡；遮過的單位漏了什麼；前一版讀不讀得了。Critical 與 High 修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前前端不開始** [@backend-developer]
 
 ## 7. 前端
 
@@ -84,7 +84,7 @@
 
 ## 8. 關卡：前端審查
 
-- [ ] 8.1 併入最新的 `origin/main`，「前端檢查」、契約零差異、`pnpm check:specs`；CI 全部 `success`。主 session 以 `codex exec` 審查群組 7，特別看：審核員有沒有任何一條路看到兩塊；自己還沒送出的單位；別人先裁定、換頁、重讀時選的內容留下什麼、丟掉什麼；只問一次的視窗；功能之間有沒有互相匯入；連結有沒有把人帶到沒有答案的地方。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9** [@frontend-developer]
+- [x] 8.1 併入最新的 `origin/main`，「前端檢查」、契約零差異、`pnpm check:specs`；CI 全部 `success`。主 session 以 `codex exec` 審查群組 7，特別看：審核員有沒有任何一條路看到兩塊；自己還沒送出的單位；別人先裁定、換頁、重讀時選的內容留下什麼、丟掉什麼；只問一次的視窗；功能之間有沒有互相匯入；連結有沒有把人帶到沒有答案的地方。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9** [@frontend-developer]
 
 ## 9. E2E 與原型對照
 
@@ -93,7 +93,7 @@
 
 ## 10. 最後核對
 
-- [ ] 10.1 `CHANGELOG.md` 加負責人裁定與最終例外池一條，**拿掉「Do not release before #1259 is merged」那一條**，例外處置那一條的「Nothing links to it yet…」也改掉，升版事項寫有負責人裁定的票之後不能降版與退回前一版時會看到什麼。併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-03,04-02`、`pnpm exec openspec validate leader-rulings --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外：`03-task-management`、`04-annotation`）、`design/prototype/`、`design/system/tokens/`。群組 9 的改動交主 session 以 `codex exec` 看過（等 9.2） [@backend-developer]
+- [x] 10.1 `CHANGELOG.md` 加負責人裁定與最終例外池一條，**拿掉「Do not release before #1259 is merged」那一條**，例外處置那一條的「Nothing links to it yet…」也改掉，升版事項寫有負責人裁定的票之後不能降版與退回前一版時會看到什麼。併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-03,04-02`、`pnpm exec openspec validate leader-rulings --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外：`03-task-management`、`04-annotation`）、`design/prototype/`、`design/system/tokens/`。群組 9 的改動交主 session 以 `codex exec` 看過（等 9.2） [@backend-developer]
 - [ ] 10.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（等 10.1） [@backend-developer]
 
 ## 32 條的主責測試

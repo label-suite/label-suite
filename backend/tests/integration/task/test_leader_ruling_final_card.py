@@ -53,7 +53,7 @@ async def _told(where: Court, unit: uuid.UUID) -> list[dict[str, Any]]:
 async def test_the_card_of_a_unit_he_settled(
     client: httpx.AsyncClient, account_db: AsyncSession, why: str
 ) -> None:
-    """[04-02-S368] (the platform's part) Four bases, by whose side and by why it was he; the chain
+    """04-02-S368, the platform's part: four bases, by whose side and by why it was he; the chain
     ends with his ruling. Whatever becomes of the roster later changes nothing of it."""
     where, ruler = await _open(client, account_db, why)
     [unit] = where.floor.slots
