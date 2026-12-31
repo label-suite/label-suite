@@ -143,6 +143,69 @@ describe.each(LANGUAGES)("[04-02-S481] 裁定後等處置的單位只能看 (%s)
   });
 });
 
+describe.each(LANGUAGES)("負責人裁定而等處置的卡寫出來源 (%s)", (language) => {
+  const isZh = language === "zh-TW";
+  beforeEach(() => changeInterfaceLanguage(language));
+
+  describe.each([
+    ["leader_no_arbiter", "（無指定仲裁者）", " (no arbiter designated)"],
+    [
+      "leader_arbiters_involved",
+      "（仲裁者都標記過或審過這個單位）",
+      " (every arbiter annotated or reviewed this unit)",
+    ],
+  ] as const)("%s", (by, zh, en) => {
+    const why = isZh ? zh : en;
+    const [first, second, third] = RULING.items;
+    if (first === undefined || second === undefined || third === undefined)
+      throw new Error("three items");
+    const adopted = (side: "annotator" | "reviewer") =>
+      isZh
+        ? `負責人裁定採用${side === "annotator" ? "標記員" : "審核員"}答案`
+        : `Leader adjudication adopted the ${side} answer`;
+    const ruled = [
+      { ...first, by },
+      { ...second, by },
+    ];
+
+    it.each(["own_dispute", "ruled"] as const)("%s: before and after the pool", (branch) => {
+      const draw = (items: RulingData["items"]) => {
+        pruneUnsavedReviews([]);
+        return show(branch, {
+          ...(branch === "own_dispute" ? { review: OWN } : {}),
+          ...{ ruledAs: "project_leader", ruling: { pendingCount: 1, items } },
+        });
+      };
+      const { unmount } = draw([...ruled, third]);
+      const [a, b, c] = rowsIn(document.body);
+      expect(a).toContain(`${adopted("annotator")}${why}`);
+      expect(b).toContain(`${adopted("reviewer")}${why}`);
+      expect(c).toContain(isZh ? "等專案負責人處置" : "awaiting the project leader");
+      expect(document.body).not.toHaveTextContent(
+        isZh ? /仲裁採用|例外池採用/ : /Arbitration adopted|Exception pool adopted/,
+      );
+      unmount();
+
+      const done = settled(SINGLE, {
+        ...{ isWhole: true, outcome: "reviewer", value: UNDECIDABLE, by: "exception_pool" },
+      });
+      draw([...ruled, done, third]);
+      const after = rowsIn(document.body);
+      expect(after.slice(0, 2)).toEqual([a, b]);
+      expect(after[2]).toMatch(isZh ? /例外池採用審核員答案/ : /Exception.*reviewer answer/);
+    });
+  });
+});
+
+it("認不得的來源不寫依據", () => {
+  const [first] = RULING.items;
+  if (first === undefined) throw new Error("one item");
+  const strange = { ...first, by: "CANARY-別的" as unknown as typeof first.by };
+  show("ruled", { ruling: { pendingCount: 1, items: [strange] } });
+
+  expect(rowsIn(document.body)[0]).toBe("實體辨識 · ORG「左心耳」(0, 3)：ORG「左心耳」(0, 3)");
+});
+
 describe("裁定過等處置時換一句", () => {
   it("only while something waits for the project leader", () => {
     show("ruled", { ruling: { ...RULING, pendingCount: 0 } });

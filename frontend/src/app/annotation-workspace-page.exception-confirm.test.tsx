@@ -100,7 +100,9 @@ beforeEach(() => {
     exceptionUnit({ n: 1, disputes: [left("心房"), left("淤滯")] }),
     exceptionUnit({ n: 2, disputes: [left("心房"), left("淤滯")] }),
   ]);
-  server.use(getTaskHandler(taskData({ id: TASK_ID })).handler);
+  server.use(
+    getTaskHandler(taskData({ id: TASK_ID, status: "official_run_in_progress" }), TASK_ID).handler,
+  );
 });
 afterEach(() => {
   pruneUnsavedExceptions([]);
@@ -197,6 +199,12 @@ describe("確認才寫入", () => {
     await atPool();
 
     expect(notices()).toBe(WORDS[language].done);
+    expect(
+      await screen.findByText(
+        language === "en" ? "Final exception pool is empty" : "最終例外池已清空",
+      ),
+    ).toBeVisible();
+    expect(screen.getByTestId("final-exception-card")).toBeVisible();
     expect(getWorkspaceTabsSnapshot().state.tabs).toHaveLength(1);
     // The task took the place of the item, so going back a page does not come to it.
     expect(window.history).toHaveLength(length);

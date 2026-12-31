@@ -6,11 +6,13 @@
  */
 import type { Page } from "@playwright/test";
 
+import { sendCorrected } from "../shared/annotation-arbitration.ts";
 import {
   decide,
   finalCard,
   readUnits,
   sendButton,
+  sendReview,
   unitAddress,
 } from "../shared/annotation-review.ts";
 import { LABELS } from "../shared/annotation-work.ts";
@@ -24,6 +26,7 @@ import {
 } from "../shared/annotation-workspace-page.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
+import { chooseRulings, confirmRuling, openRulings } from "../shared/leader-rulings.ts";
 import { switchLanguage } from "../shared/prototype-look.ts";
 import { header, nextStep, openDetail, overview, selectTab } from "../shared/task-detail-page.ts";
 import {
@@ -42,7 +45,12 @@ import {
   readSettings,
   startEdit,
 } from "../shared/task-settings.ts";
-import { addLeaderToTeam, readOverview } from "../shared/trial-rounds.ts";
+import {
+  addLeaderToTeam,
+  publishRound,
+  readOverview,
+  setSampling,
+} from "../shared/trial-rounds.ts";
 
 const NOTE = "只有 1 位標記員時，無法計算標記員之間的一致性（IAA）。";
 const NOTE_EN = "With only 1 annotator, agreement between annotators (IAA) can't be computed.";
@@ -223,4 +231,41 @@ test("[03-03-S455] (3) 一個人兼三種角色走得完: he annotates and revie
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     expect((await readOverview(page, task.id)).status).toBe("completed");
   });
+});
+
+test("[03-03-S455] (2) 他自己修正而產生的爭議由他自己裁定: the last one settled ends the trial round", async ({
+  page,
+}) => {
+  test.slow();
+  const leader = member("一個人的裁定");
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, leader);
+  const task = await createConfiguredTask(page, {
+    ...SINGLE_OUTPUT,
+    ...{ datasetRecordCount: RECORDS, samplingValue: SAMPLES },
+  });
+  await addLeaderToTeam(page, task.id, leader);
+  await setSampling(page, task.id, { samplingValue: SAMPLES, minAnnotators: 1 });
+  await publishRound(page, task.id);
+  await annotateAll(page, task.id, "dry_run", SAMPLES);
+  const [disputed, approved] = await readUnits(page, task.id, "dry_run");
+  await sendCorrected(page, task.id, disputed!.unitId, {
+    single_label: { paths: [[LABELS.second]] },
+  });
+  await sendReview(page, task.id, approved!.unitId, "finalized");
+  expect((await readOverview(page, task.id)).status).toBe("dry_run_in_progress");
+
+  await openRulings(page, task.id, disputed!.unitId);
+  await chooseRulings(page, ["reviewer"]);
+  await confirmRuling(page).click();
+
+  await expect(toast(page).filter({ hasText: "已完成裁定" })).toHaveCount(1);
+  await expect
+    .poll(async () => (await readOverview(page, task.id)).status)
+    .toBe("waiting_iaa_confirmation");
+  const [settled] = await readUnits(page, task.id, "dry_run");
+  expect(settled?.state).toBe("finalized");
+  // The page has read the task again, too.
+  await selectTab(page, "概覽");
+  await expect(nextStep(page).getByRole("button", { name: "開始正式標記" })).toBeVisible();
 });

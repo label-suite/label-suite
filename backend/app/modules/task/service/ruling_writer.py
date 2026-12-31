@@ -1,4 +1,4 @@
-"""Writing a ruling on a unit, for an arbiter now and the project leader later (#1259).
+"""Writing a ruling on a unit, for an arbiter or a project leader.
 
 ``ruling_of`` works out everything a ruling leaves before anything is locked, and ``RulingWriter``
 only writes it (annotation-arbitration D6, D7, D10). Whoever calls has decided who may rule, holds
@@ -28,7 +28,7 @@ from app.modules.task.repository.rulings import RulingRepository, VoteValues
 from app.modules.task.ruled_state import RuledState, ruled_state
 from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.unit_rulings import UnitRulings
-from app.modules.task.work_states import ArbitrationChoice
+from app.modules.task.work_states import ArbitrationChoice, RuledAs
 from app.modules.task.work_timing import work_timing
 from app.modules.task.workspace_settings import WorkspaceCatalog
 
@@ -49,12 +49,15 @@ class RuledBy:
 
     Attributes:
         task_role: The task role he acts in.
+        ruled_as: The same with the reason why a project leader has to, as it is while the task is
+            locked: the votes keep it, because nobody could tell later.
         account_session_id: The sign-in session of the request.
         started_at: When he opened the unit, as the browser reckons it.
         lead_time_ms: How long the page was visible since then; ``None`` when not measured.
     """
 
     task_role: TaskRole
+    ruled_as: RuledAs
     account_session_id: uuid.UUID | None
     started_at: datetime
     lead_time_ms: int | None
@@ -163,6 +166,7 @@ class RulingWriter:
             review_id=unit.review_id,
             review_version=unit.review_version,
             votes=ruling.votes,
+            ruled_as=by.ruled_as,
             settled=settled,
         )
         if ruling.final is not None:

@@ -2442,22 +2442,10 @@
       "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
     },
     {
-      "id": "04-02-S368",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1259 builds the leader's ruling and its finalization basis."
-    },
-    {
-      "id": "03-03-S385",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
       "id": "04-02-S354",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1236); no test yet. #1259 builds the leader's ruling."
+      "status": "partial",
+      "issue": 1351,
+      "note": "The leader-rulings change (#1259) verifies the settled unit and the two stored events of one person, the later one as the project leader (test_leader_ruling.py); the operation history on the screen goes to #1351."
     },
     {
       "id": "04-02-S356",
@@ -2472,16 +2460,10 @@
       "note": "The final-exceptions change (#1517) verifies that the same request again writes nothing (test_exception_replay.py); the three rows of the history tab go to #1351."
     },
     {
-      "id": "03-03-S386",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1236); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
       "id": "03-03-S387",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1259 builds the settlement by the project leader."
+      "status": "partial",
+      "issue": 1260,
+      "note": "The leader-rulings change (#1259) verifies the row of the final exception pool, for both kinds (final-exception-card.test.tsx); the source in the exported result goes to #1260."
     },
     {
       "id": "05-02-S203",
@@ -2807,12 +2789,6 @@
       "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the progress figures of a round."
     },
     {
-      "id": "04-02-S18",
-      "status": "partial",
-      "issue": 1259,
-      "note": "The final-exceptions change (#1517) verifies the way back, the task's progress tab at the place of the pool (annotation-workspace-page.exception.test.tsx); that the pool is there to see goes to #1259."
-    },
-    {
       "id": "04-02-S05",
       "owner": "unit",
       "note": "Several layers carry this ID; unit owns it because the Then is the message on the page and the blocked submission, both shown by annotation-workspace-page.blocked.test.tsx."
@@ -2880,12 +2856,6 @@
       "status": "partial",
       "issue": 736,
       "note": "The reviewer-list-summary change (#1479) verifies which unit is next, for the list and the dashboard alike (test_review_quick_entry.py); pressing Quick Review on the dashboard goes to #736."
-    },
-    {
-      "id": "03-03-S400",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
     },
     {
       "id": "02-01-S46",
@@ -3117,12 +3087,6 @@
       "note": "Added by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
     },
     {
-      "id": "03-03-S424",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
       "id": "03-03-S253",
       "status": "partial",
       "issue": 1258,
@@ -3199,9 +3163,7 @@
     {
       "id": "03-03-S455",
       "owner": "e2e",
-      "status": "partial",
-      "issue": 1259,
-      "note": "e2e owns it: single-annotator.spec.ts lets one person annotate, review and complete the task from the screen, with reviews really sent (3) (#1229). #1406 verifies (1) and that both runs can be completed with one annotator. (2), the leader's own ruling on a dispute, waits for #1259."
+      "note": "e2e owns it: single-annotator.spec.ts lets one person annotate, review, rule on his own dispute (2) (#1259) and complete the task from the screen (3) (#1229); (1) is #1406."
     },
     {
       "id": "03-03-S457",
@@ -3636,64 +3598,10 @@
       "note": "The annotation-arbitration change (#1350) verifies what is refused, what is said before sending and the finalized card (annotation-workspace-page.arbitration.test.tsx, final-card.test.tsx); the row of the history tab in (3) and (4) goes to #1351."
     },
     {
-      "id": "03-03-S509",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1511); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S510",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1511); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S293",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1511); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S511",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S294",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1514); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S512",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "04-02-S268",
-      "status": "partial",
-      "issue": 1259,
-      "note": "The final-exceptions change (#1517) verifies the names of the three and the arbiter's reason (exception-card.test.tsx); the two wordings for a ruling of the project leader and the new explanation of the screen (#1546) go to #1259."
-    },
-    {
-      "id": "03-03-S288",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1546); no test yet. #1259 builds the list of exceptions."
-    },
-    {
       "id": "03-03-S268",
       "status": "moved",
       "issue": 1260,
       "note": "Rewritten by a spec change (#1514); no test yet. #1260 builds the export."
-    },
-    {
-      "id": "03-03-S513",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "04-02-S484",
@@ -3765,12 +3673,6 @@
       "note": "The final-exceptions change (#1517) verifies which event stores a snapshot (test_exception_resolution.py); what the history tab shows goes to #1351."
     },
     {
-      "id": "04-02-S486",
-      "status": "partial",
-      "issue": 1259,
-      "note": "The final-exceptions change (#1517) verifies (1) and the way back and the notice of (2) (annotation-workspace-page.exception.test.tsx); that the pool itself says it is empty, and only there, goes to #1259."
-    },
-    {
       "id": "04-02-S487",
       "status": "partial",
       "issue": 1351,
@@ -3780,12 +3682,6 @@
       "id": "04-02-S493",
       "owner": "unit",
       "note": "The backend integration test (test_review_guideline_files.py) serves both files to the project leader, and the frontend page test (annotation-workspace-page.exception.test.tsx) shows both instructions, both files and no editing control; unit owns it because the Then is what he sees on screen."
-    },
-    {
-      "id": "04-02-S270",
-      "status": "partial",
-      "issue": 1259,
-      "note": "The final-exceptions change (#1517) verifies that he is led back to the pool's place after the last item (annotation-workspace-page.exception-confirm.test.tsx); that the pool shows it is empty goes to #1259."
     },
     {
       "id": "03-03-S300",
@@ -3806,42 +3702,6 @@
       "note": "Split from #1259; no test yet. #1531 builds the review history of the annotation results."
     },
     {
-      "id": "03-03-S518",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1546); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S519",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S520",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S521",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Rewritten by a spec change (#1546); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "03-03-S522",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
-      "id": "04-02-S496",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
-    },
-    {
       "id": "03-03-S523",
       "status": "moved",
       "issue": 1260,
@@ -3860,16 +3720,21 @@
       "note": "Added by a spec change (#1538); no test yet. #1260 builds the export and its dialogue."
     },
     {
-      "id": "03-03-S525",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1546); no test yet. #1259 builds the settlement by the project leader."
+      "id": "03-03-S297",
+      "status": "partial",
+      "issue": 1260,
+      "note": "The leader-rulings change (#1259) verifies the finalization card (final-card.test.tsx); the source in the exported result goes to #1260."
     },
     {
-      "id": "03-03-S526",
-      "status": "moved",
-      "issue": 1259,
-      "note": "Added by a spec change (#1546); no test yet. #1259 builds the settlement by the project leader."
+      "id": "03-03-S231",
+      "status": "partial",
+      "issue": 1258,
+      "note": "The leader-rulings change (#1259) verifies that the leader's rulings stand above the final exception pool (leader-rulings.spec.ts, an untagged journey); the other four blocks and the whole order go to #1258."
+    },
+    {
+      "id": "04-02-S496",
+      "owner": "unit",
+      "note": "review-flow-sheet.test.tsx verifies the three cases in both languages; leader-rulings.spec.ts repeats (2) against the real platform."
     }
   ]
 }

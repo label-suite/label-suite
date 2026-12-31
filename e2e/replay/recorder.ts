@@ -3,7 +3,7 @@
  * as one picture before each click, one for every letter typed and one of what
  * comes of it. cli.mjs runs it and page.mjs makes the page, so a file under
  * issues/ holds only its scenes and the words around them. AGENTS.md "Step
- * replay" says when one is made and what it has to show; issues/1517.replay.ts
+ * replay" says when one is made and what it has to show; issues/1350.replay.ts
  * is the example to start from.
  *
  * - Everything recorded is made up, and the helpers of shared/ prepare it: no

@@ -96,8 +96,9 @@ const SAMPLE_ID = "sample_id";
 /** The parameter that names the exception a project leader's workspace shows. */
 const EXCEPTION_ID = "exception_id";
 const PROJECT_LEADER = "project_leader";
-/** Where the task detail page lists what is left to the project leader (#1258, #1259). */
-const EXCEPTION_POOL = "&tab=annotation-progress#final-exception-pool";
+/** The id of the block where the task detail page lists what is left to the project leader. */
+export const EXCEPTION_POOL_ID = "final-exception-pool";
+const EXCEPTION_POOL = `&tab=annotation-progress#${EXCEPTION_POOL_ID}`;
 
 function readRole(value: string | null): AnnotationRole {
   return ROLES.find((role) => role === value) ?? "annotator";
@@ -417,8 +418,8 @@ export function readExceptionAddress(search: URLSearchParams): ExceptionAddress 
 }
 
 /**
- * The link to an exception for its project leader. Nothing links there before
- * the task detail page lists them (#1259).
+ * The link to an exception for its project leader; only the list on the task
+ * detail page has one.
  *
  * @param address The task, the stage and the exception.
  */

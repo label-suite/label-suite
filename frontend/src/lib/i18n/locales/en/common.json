@@ -104,6 +104,10 @@
     "basis": {
       "arbitration_annotator": "Arbitration adopted the annotator answer",
       "arbitration_reviewer": "Arbitration adopted the reviewer answer",
+      "leader_annotator_no_arbiter": "Leader adjudication adopted the annotator answer (no arbiter designated)",
+      "leader_reviewer_no_arbiter": "Leader adjudication adopted the reviewer answer (no arbiter designated)",
+      "leader_annotator_arbiters_involved": "Leader adjudication adopted the annotator answer (every arbiter annotated or reviewed this unit)",
+      "leader_reviewer_arbiters_involved": "Leader adjudication adopted the reviewer answer (every arbiter annotated or reviewed this unit)",
       "exception_annotator": "Exception pool adopted the annotator answer",
       "exception_reviewer": "Exception pool adopted the reviewer answer",
       "exception_custom": "Exception pool adopted a custom answer"

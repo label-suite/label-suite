@@ -10,7 +10,7 @@ import {
   type TaskOverviewData,
 } from "@/api/generated/label-suite.schemas";
 
-import { completionConditions } from "./completion-conditions";
+import { LEADER_TAB, WHOLE_TAB, completionConditions } from "./completion-conditions";
 import {
   enText,
   officialOverview,
@@ -192,6 +192,40 @@ it("has nothing for someone who gets no progress", () => {
   expect(completionConditions(runningOverview({ progress: null }), zhText)).toEqual([]);
 });
 
+describe("分頁裡有內容的條件才有連結", () => {
+  const overview = runningOverview({
+    progress: trialProgress({
+      assignedWork: 1,
+      submittedWork: 2,
+      reviewsFinalized: 3,
+      disputesResolved: 1,
+      exceptionsResolved: 4,
+    }),
+  });
+
+  it.each([
+    ["zh-TW", zhText, "前往標記進度"],
+    ["en", enText, "Go to Annotation progress"],
+  ] as const)(
+    "%s: only what is ruled on and settled there has a link, and the values stay",
+    (_language, t, name) => {
+      const items = (places: typeof LEADER_TAB) =>
+        completionConditions(overview, t, places).flatMap((group) => group.items);
+
+      expect(items(LEADER_TAB).map(({ link }) => link?.label)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        name,
+        name,
+      ]);
+      expect(items(LEADER_TAB).map(({ value }) => value)).toEqual(
+        items([]).map(({ value }) => value),
+      );
+    },
+  );
+});
+
 describe("[03-03-S463] 進行中的條件連到標記進度", () => {
   const LEFT: ConditionsLeft = {
     assignedWork: 1,
@@ -200,8 +234,10 @@ describe("[03-03-S463] 進行中的條件連到標記進度", () => {
     disputesResolved: 1,
     exceptionsResolved: 4,
   };
+  // The tab with the progress in it, too: opened by #1258.
+  const placesOf = (open: boolean) => (open ? WHOLE_TAB : []);
   const links = (overview: TaskOverviewData, open: boolean, t = zhText) =>
-    completionConditions(overview, t, open).flatMap((group) =>
+    completionConditions(overview, t, placesOf(open)).flatMap((group) =>
       group.items.map((item) => item.link?.label),
     );
   const TRIAL = runningOverview({ progress: trialProgress(LEFT) });
@@ -225,7 +261,7 @@ describe("[03-03-S463] 進行中的條件連到標記進度", () => {
 
   it("(3) a trial round, the tab not open: the same values, and no link", () => {
     const values = (open: boolean, t = zhText) =>
-      completionConditions(TRIAL, t, open).flatMap((group) =>
+      completionConditions(TRIAL, t, placesOf(open)).flatMap((group) =>
         group.items.map(({ value }) => value),
       );
 

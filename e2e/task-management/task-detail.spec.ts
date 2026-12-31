@@ -38,6 +38,7 @@ import {
   holdReads,
   markDocument,
   metrics,
+  expectLinkToProgress,
   nextStep,
   openDetail,
   overview,
@@ -611,10 +612,11 @@ test.describe("the overview", () => {
     await expect(card.getByRole("listitem")).toHaveText([
       "未滿足 標註全部送出 尚有 80 筆標註未送出",
       "未滿足 審核單位全部定稿 尚無審核資料，所有審核單位須定稿後才能結案",
-      "未滿足 爭議都已仲裁 尚無審核資料，爭議須仲裁完畢後才能結案",
+      "未滿足 爭議都已仲裁 尚無審核資料，爭議須仲裁完畢後才能結案 前往標記進度",
       "已滿足 最終例外池已處置",
       "已滿足 品質指標就緒",
     ]);
+    await expectLinkToProgress(page, task.id, "爭議都已仲裁");
   });
 
   test("[03-03-S57] 已完成任務的下一步卡片", async ({ page }) => {

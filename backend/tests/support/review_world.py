@@ -44,6 +44,7 @@ __all__ = [
     "Asking",
     "leave_to_the_leader",
     "logged_lines",
+    "open_to_the_leader",
     "set_up_review",
     "units_of_run",
     "without_now",
@@ -226,6 +227,22 @@ async def set_up_review(world: World) -> dict[str, str]:
     await add_slot_on(db, units[4][0], own.id)
     await db.commit()
     return names
+
+
+async def open_to_the_leader(world: World, *numbers: int) -> None:
+    """Bring these units into dispute and let nobody arbitrate any more; commit.
+
+    Args:
+        world: The world after ``set_up_review``.
+        *numbers: Which of its units; the one ``set_up_review`` left in dispute is open as well.
+    """
+    db, task_id, roster = world.db, world.task_id, TaskReviewerRosterMember
+    units = await units_of_run(db)
+    member = await member_of(db, task_id, REVIEWER_MAIL, "reviewer")
+    for number in numbers:
+        await _really_review(world, units[number][0], member, settled=False)
+    await db.execute(update(roster).where(roster.task_id == task_id).values(can_arbitrate=False))
+    await db.commit()
 
 
 async def leave_to_the_leader(world: World, *numbers: int) -> dict[str, str]:

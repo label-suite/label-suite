@@ -130,6 +130,23 @@ async def _people(
     return annotators, found
 
 
+def _judges(team: list[uuid.UUID], rulings: Rulings) -> list[uuid.UUID]:
+    """Return who of the reviewers arbitrates."""
+    if rulings.nobody:
+        return []
+    return team[:2] if rulings.parties else team[-1:]
+
+
+async def _parties(
+    db: AsyncSession, task_id: uuid.UUID, team: list[uuid.UUID]
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """Return who annotated and who reviewed every unit in dispute: the two who arbitrate."""
+    reviewer, other = team[:2]
+    user = await db.scalar(select(TaskMembership.user_id).where(TaskMembership.id == other))
+    assert user is not None
+    return (await add_membership(db, task_id=task_id, user_id=user)).id, reviewer
+
+
 def _reviewed(place: int, settled: int, disputed: int) -> tuple[datetime | None, datetime | None]:
     """Return when the unit at a place, from 0, was reviewed and when it was settled."""
     if place < settled:
@@ -161,7 +178,8 @@ async def add_large_review(
         items: How many items the run has; at least 10.
         reviewers: How many reviewers there are, all on the roster.
         settled: How many units, from the first, are finalized.
-        disputed: How many after those are in dispute; with any, the measured one arbitrates.
+        disputed: How many after those are in dispute; with any, the measured one arbitrates unless
+            ``rulings`` say who else does.
         per_item: How many annotators submitted each item.
         trial: Whether it is a dry run instead of the official one.
         left: How many more annotators there were, who submitted nothing and are removed.
@@ -178,11 +196,13 @@ async def add_large_review(
     marks = ENTITIES if rulings.many else None
     await _ask_for(db, task.task_id, RELATIONS if large else marks)
     annotators, team = await _people(db, task.task_id, task.member_id, user_id, reviewers)
+    judges = _judges(team, rulings) if arbitrates else []
+    parties = await _parties(db, task.task_id, team) if rulings.parties else None
     db.add_all(
         TaskReviewerRosterMember(
             task_id=task.task_id,
             reviewer_membership_id=member,
-            can_arbitrate=arbitrates and member == team[-1],
+            can_arbitrate=member in judges,
             sort_order=place,
         )
         for place, member in enumerate(team)
@@ -200,8 +220,14 @@ async def add_large_review(
         _Unit(
             place % per_item + 1,
             task.items[place // per_item],
-            annotators[place % len(annotators)],
-            next_of(team if place < settled + disputed else waiting, place),
+            *(
+                parties
+                if parties and settled <= place < settled + disputed
+                else (
+                    annotators[place % len(annotators)],
+                    next_of(team if place < settled + disputed else waiting, place),
+                )
+            ),
             *_reviewed(place, settled, disputed),
             submitted=place < (items - open_items) * per_item,
             excluded=place < excluded * per_item,

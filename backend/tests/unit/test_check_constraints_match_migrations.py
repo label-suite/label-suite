@@ -85,7 +85,13 @@ DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_table
 REMOVAL_MIGRATION = VERSIONS_DIR / ("20261224_1800_f4b7d2c81e63_allow_deleted_dataset_versions.py")
 MINIMUM_MIGRATION = VERSIONS_DIR / "20261228_0900_b7e2c94d1a60_allow_one_annotator.py"
 RULING_MIGRATION = VERSIONS_DIR / "20261230_0900_c4a7e19d5b83_add_rulings.py"
+RULED_AS_MIGRATION = VERSIONS_DIR / "20261231_1800_e4c8b1f7a92d_record_as_what_somebody_ruled.py"
 REWRITTEN = {
+    "ck_annotation_arbitration_vote_ruled_as_allowed": (
+        AnnotationArbitrationVote,
+        RULED_AS_MIGRATION,
+        "RULED_AS_ALLOWED",
+    ),
     "ck_annotation_history_event_snapshot_for_answer_changes": (
         AnnotationHistoryEvent,
         RULING_MIGRATION,
@@ -212,10 +218,11 @@ def migration_check_text(path: Path, constraint_name: str) -> str:
 
 
 def model_check_text(table: Table, constraint_name: str) -> str:
-    """Return the condition text of the named CHECK on an ORM table."""
+    """Return the condition text of the named CHECK on an ORM table or on one of its columns."""
     checks = [
         constraint
-        for constraint in table.constraints
+        for each in (table, *table.columns)
+        for constraint in each.constraints
         if isinstance(constraint, CheckConstraint) and constraint.name == constraint_name
     ]
     assert len(checks) == 1, f"expected one CHECK named {constraint_name}"

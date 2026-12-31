@@ -85,6 +85,7 @@
   "task.arbitration_review_changed": "審核員剛才改了審核，這次沒有送出。請重新載入，看過新的審核再裁定。",
   "task.arbitration_invalid": "有爭議項目還沒裁定，或選的合不起來，這次沒有送出。",
   "task.arbitration_conflict": "這個單位剛才有變動，這次沒有送出。請重新載入。",
+  "task.leader_ruling_not_open": "現在有仲裁者可以裁定這個單位，這次沒有存入。",
   "task.exception_already_resolved": "這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。",
   "task.exception_entities_changed": "用到的實體在你開啟之後有變動，這次沒有存入。清單已經更新，請看過再確認一次。",
   "task.exception_invalid": "這個處置不能用在這一項，或答案不符合任務設定，這次沒有存入。",

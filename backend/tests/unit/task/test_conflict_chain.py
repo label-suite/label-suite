@@ -3,6 +3,7 @@
 """
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -404,3 +405,41 @@ def test_an_item_that_was_left_out_says_so() -> None:
     )
 
     assert [step.decision for step in only.steps] == [None, "bypass", "neither", "excluded"]
+
+
+def test_a_ruling_of_the_project_leader_is_no_arbitration_and_no_resolution() -> None:
+    """Scenarios: 責任鏈接上負責人裁定; 裁定與例外收尾都是專案負責人時分得開: he took a side of one
+    item, and of the other neither and later the same side. Only the first two are rulings."""
+    answers = {"spans": {"spans": [_span("Ann"), BOB]}}
+    events = _events(answers, {"spans": ("modified", {"spans": [_span("Ann"), CAT]})})
+    ruled, votes = _ruled(("spans", BOB_KEY, "reviewer"), ("spans", CAT_KEY, "neither"))
+    leader = HistoryActor("project_leader", "Lee", None)
+    by_him = [replace(each, actor=leader) for each in ruled]
+    later, about = _resolved(9, ("spans", CAT_KEY, "reviewer"))
+
+    gone, new = conflict_chain(
+        [*events, *by_him, *later], FORMS.__getitem__, own=True, votes=votes | about
+    )
+
+    assert [(s.role, s.decision, s.is_ruling) for s in gone.steps] == [
+        ("annotator", None, False),
+        ("reviewer", "modify", False),
+        ("project_leader", "reviewer", True),
+    ]
+    assert [(s.role, s.decision, s.is_ruling) for s in new.steps[2:]] == [
+        ("project_leader", "neither", True),
+        ("project_leader", "reviewer", False),
+    ]
+
+
+def test_a_ruling_of_an_arbiter_is_told_as_one() -> None:
+    events = _events({"one": {"paths": [["positive"]]}}, {"one": ("bypassed", None)})
+    ruled, votes = _ruled(("one", "whole", "reviewer"))
+
+    [only] = conflict_chain([*events, *ruled], FORMS.__getitem__, own=False, votes=votes)
+
+    assert [(s.role, s.is_ruling) for s in only.steps] == [
+        ("annotator", False),
+        ("reviewer", False),
+        ("arbiter", True),
+    ]

@@ -18,6 +18,7 @@ from app.modules.task.models.exceptions import AnnotationExceptionResolution
 from app.modules.task.repository.exceptions import ExceptionRepository
 from app.modules.task.repository.resolutions import ResolutionRepository
 from app.modules.task.repository.review_revisions import ReviewRevisionRepository
+from app.modules.task.repository.rulings import RulingRepository
 from tests.support.leak_calls import operations
 from tests.support.leak_scan import forbidden_statement
 from tests.support.leak_scene import DOCUMENT
@@ -29,7 +30,8 @@ FRAME, ITEMS, ITEM, RESOLVE = (
     *("getExceptionWorkspace", "listExceptionItems", "getExceptionItem"),
     "updateExceptionResolution",
 )
-LEADER = {FRAME, ITEMS, ITEM, RESOLVE}
+POOL = "listFinalExceptions"
+LEADER = {FRAME, ITEMS, ITEM, RESOLVE, POOL}
 ID = uuid.UUID(int=1517)
 
 
@@ -68,6 +70,11 @@ READS: dict[str, tuple[Ask, set[str]]] = {
     "the one": (lambda db: ExceptionRepository(db).position_of(ID, ID), LEADER),
     "one": (lambda db: ExceptionRepository(db).locate(ID, ID), LEADER),
     "who had a part": (lambda db: ExceptionRepository(db).people(ID), LEADER),
+    "who had a part in a page": (
+        lambda db: ExceptionRepository(db).people_of([ID, uuid.uuid4()]),
+        LEADER,
+    ),
+    "why they were left": (lambda db: RulingRepository(db).notes([ID, uuid.uuid4()]), {POOL}),
     "what was decided": (
         lambda db: ResolutionRepository(db).of_unit(ID),
         {ITEM, RESOLVE, "getReviewWorkspaceUnit"},

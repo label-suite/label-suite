@@ -28,6 +28,7 @@ from tests.support.browser import Browser
 from tests.support.closing import Closer, RunningTask, add_running_task, exclusion_of, run_state
 from tests.support.exceptions import leader_of
 from tests.support.iaa import worker_app
+from tests.support.leader_rulings import let_arbitrate, ruler_of
 from tests.support.mail import PublishSpy
 from tests.support.publications import ReadyTask
 from tests.support.review_sending import ONE, running_of
@@ -127,6 +128,26 @@ async def test_a_ruling_does_not_move_the_time_of_the_task(
     assert (state.updated_at, state.status) == (OLDER, "dry_run_in_progress")
     assert (await _cards(member), await _cards(card)) == before
     assert str(last.id) in before[0]
+
+
+async def test_a_leaders_ruling_does_not_move_the_time_of_the_task(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """The same scenario, of a ruling of the project leader through its real route."""
+    where = await court(audit_client, audit_db, slots=2)
+    unit, _ = where.floor.slots
+    await where.jia.sent(unit, {ONE: {"decision": "bypass"}})
+    await let_arbitrate(where.floor)
+    task_id = where.floor.ready.id
+    card = await sign_in(audit_client, audit_db, "cards@example.com", Role(task_id, "annotator"))
+    await set_task(audit_db, task_id, updated_at=OLDER)
+    before = await _cards(card)
+
+    assert (await ruler_of(where.floor).rule(unit))["state"] == "finalized"
+
+    state = await run_state(audit_db, await running_of(audit_db, where.floor))
+    assert (state.updated_at, state.status) == (OLDER, "dry_run_in_progress")
+    assert await _cards(card) == before
 
 
 async def test_a_resolution_does_not_move_the_time_of_the_task(

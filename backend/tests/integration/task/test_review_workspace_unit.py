@@ -48,7 +48,8 @@ HASH = re.compile("[0-9a-f]{64}")
 BYPASSED = output("multi_label", bypassed=True, reason="看不懂")
 CONTENT = {
     *("unitId", "datasetItemId", "state", "branch", "fields", "answer", "entities", "draft"),
-    *("reviewRevision", "review", "route", "finalCard", "arbitration", "ruling"),
+    *("reviewRevision", "review", "route", "ruledAs", "finalCard"),
+    *("arbitration", "ruling"),
 }
 
 

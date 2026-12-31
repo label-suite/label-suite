@@ -54,7 +54,13 @@ FIELDS: dict[type[BaseModel], dict[str, bool]] = {
         "isBlocked": False,
     },
     ExceptionPersonData: {"name": True, "shortCode": True, "deletedCode": True},
-    ExceptionRulerData: {"name": True, "shortCode": True, "deletedCode": True, "role": False},
+    ExceptionRulerData: {
+        "name": True,
+        "shortCode": True,
+        "deletedCode": True,
+        "role": False,
+        "ruledAs": False,
+    },
     ExceptionDisputeData: {
         "outputType": False,
         "isWhole": False,

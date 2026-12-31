@@ -47,6 +47,7 @@ from app.modules.task.router.detail import router as detail_router
 from app.modules.task.router.exceptions import REQUEST_MODELS as EXCEPTION_REQUEST_MODELS
 from app.modules.task.router.exceptions import router as exceptions_router
 from app.modules.task.router.exports import router as exports_router
+from app.modules.task.router.leader_rulings import router as leader_rulings_router
 from app.modules.task.router.lifecycle import REQUEST_MODELS as LIFECYCLE_REQUEST_MODELS
 from app.modules.task.router.lifecycle import router as lifecycle_router
 from app.modules.task.router.listing import router as listing_router
@@ -102,6 +103,7 @@ router.include_router(annotation_guideline_router)
 router.include_router(review_workspace_router)
 router.include_router(arbitration_router)
 router.include_router(exceptions_router)
+router.include_router(leader_rulings_router)
 router.include_router(review_list_router)
 router.include_router(review_summary_router)
 router.include_router(exports_router)

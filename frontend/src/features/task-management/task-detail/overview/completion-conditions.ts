@@ -40,6 +40,26 @@ const ROWS: Record<RunStatus, readonly TaskProgressConditionDataKey[]> = {
   ],
 };
 
+/**
+ * What 「標記進度」 has while only a project leader's two blocks are in it: the
+ * rulings and the exceptions (leader-rulings clarification Q6).
+ */
+export const LEADER_TAB: readonly TaskProgressConditionDataKey[] = [
+  "disputesResolved",
+  "exceptionsResolved",
+];
+
+/**
+ * What it has once the progress is in it, too (#1258). The quality metrics are
+ * computed; nobody can work on them.
+ */
+export const WHOLE_TAB: readonly TaskProgressConditionDataKey[] = [
+  "assignedWork",
+  "submittedWork",
+  "reviewsFinalized",
+  ...LEADER_TAB,
+];
+
 /** Why the quality metrics are not ready: the latest round's computation runs, or failed. */
 function qualityGap(overview: TaskOverviewData): OverviewText {
   const status = latestRound(overview)?.iaaStatus;
@@ -70,14 +90,13 @@ function gapOf(
  * The one group of a running round or official run; none in the other
  * statuses and for a caller who gets no progress.
  *
- * @param progressOpen Whether 「標記進度」 has its content: what is left of the
- *   work is dealt with there, and the rows link to it. A notice has no links
- *   and leaves it out.
+ * @param places What 「標記進度」 has: the rows dealt with there link to it. A
+ *   notice has no links and leaves it out.
  */
 export function completionConditions(
   overview: TaskOverviewData,
   t: Translate,
-  progressOpen = false,
+  places: readonly TaskProgressConditionDataKey[] = [],
 ): ConditionGroup[] {
   const { status, progress } = overview;
   if (status !== "dry_run_in_progress" && status !== "official_run_in_progress") return [];
@@ -90,8 +109,7 @@ export function completionConditions(
         name: key,
         label: { key: `overview.conditions.labels.${key}` },
         unmet: gapOf(condition, overview),
-        // The quality metrics are computed; nobody can work on them.
-        place: progressOpen && key !== "qualityReady" ? "progress" : null,
+        place: places.includes(key) ? "progress" : null,
       }),
     ];
   });

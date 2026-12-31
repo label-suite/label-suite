@@ -10,6 +10,7 @@ import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { StoredPart, StoredRelation } from "../answering/answer-values";
 import { segmentOf } from "../answering/dialogue-values";
 import { nodesFor, rulesOf } from "../answering/output-rules";
+import { LongText } from "./long-text";
 import { useMarkWords } from "./use-mark-words";
 
 /** The part of an answer that is written. */
@@ -219,7 +220,7 @@ function ScrollBox({ labelledBy, part = "value", isText = false, children }: Scr
         isText && "whitespace-pre-wrap",
       )}
     >
-      {children}
+      {typeof children === "string" ? <LongText text={children} /> : children}
     </div>
   );
 }
@@ -348,5 +349,6 @@ export function AnswerWords({ output, item, value }: AnswerEntryProps) {
   if ("paths" in value) return <LabelNames output={output} paths={value.paths} />;
   if ("scores" in value) return scoreWords(value.scores);
   if ("spans" in value) return value.spans.map(spanWords).join(t("review.original.separator"));
-  return "triples" in value ? value.triples.map(relationWords).join("\n") : value.text;
+  if ("triples" in value) return value.triples.map(relationWords).join("\n");
+  return <LongText text={value.text} />;
 }

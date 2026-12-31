@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
+import { UnsavedDialog, discardTabRulings } from "@/features/annotation";
 import { reportCurrentTaskRoles, showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
   SettingsLeaveDialog,
@@ -12,10 +13,12 @@ import {
   settingsEditKey,
   useTaskDetail,
   useTaskDetailParams,
+  type LeaderPlace,
   type TaskDetailModel,
 } from "@/features/task-management";
 import { TASK_LIST_HREF } from "@/lib/route-paths";
 
+import { useLeaderBlocks } from "./use-leader-blocks";
 import { useTaskDetailTabMarks } from "./use-task-detail-tab-marks";
 import { useTaskDetailUnsaved } from "./use-task-detail-unsaved";
 
@@ -61,6 +64,12 @@ function BlockedContent({ kind, taskId }: BlockedContentProps) {
   );
 }
 
+/** What somebody who is no project leader is told when he is sent back to the overview. */
+const REFUSED = {
+  memberManagement: "notices.reviewerMemberManagement",
+  exceptionPool: "notices.reviewerExceptionPool",
+} as const satisfies Record<LeaderPlace, string>;
+
 /** The model the view draws: a tab that is leaving keeps the loading screen. */
 function shownModel(model: TaskDetailModel, leaving: boolean): TaskDetailModel {
   return leaving ? { kind: "loading" } : model;
@@ -82,13 +91,13 @@ export function TaskDetailPage() {
   const tabId = useWorkspaceTabsSnapshot().state.activeId;
   const [search] = useSearchParams();
   const [known, setKnown] = useState<KnownRoles | null>(null);
-  const notifyReviewer = useCallback(() => {
-    showToast({
-      variant: "error",
-      message: t("notices.reviewerMemberManagement"),
-      placement: "bottom-end",
-    });
-  }, [t]);
+  const notifyReviewer = useCallback(
+    (from: LeaderPlace) => {
+      const message = t(REFUSED[from]);
+      showToast({ variant: "error", message, placement: "bottom-end" });
+    },
+    [t],
+  );
   const params = useTaskDetailParams({
     roles: known !== null && known.taskId === search.get("task_id") ? known.roles : null,
     onReviewerRedirect: notifyReviewer,
@@ -96,7 +105,9 @@ export function TaskDetailPage() {
   const detail = useTaskDetail({ taskId: params.taskId, checkKey: `${tabId ?? ""}:${params.tab}` });
   const screen = useTaskDetailTabMarks(detail, tabId);
   const settingsKey = settingsEditKey(tabId ?? "", params.taskId ?? "");
-  const leave = useTaskDetailUnsaved(settingsKey);
+  const { guardLeave, dialog, rulings, isAsked } = useTaskDetailUnsaved(settingsKey);
+  const onAccessLoss = detail.recheckAccess;
+  const blocks = useLeaderBlocks({ detail, tabId, isAsked, onAccessLoss });
   const documentTitle = t("documentTitle", { ns: "common", page: t("documentPage") });
 
   const readyRoles = detail.kind === "ready" ? detail.task.viewer.roles : null;
@@ -124,6 +135,11 @@ export function TaskDetailPage() {
   useEffect(() => {
     if (refused) discardUnsavedWork(settingsKey);
   }, [refused, settingsKey]);
+  // Nor does one who leads the task no longer keep his rulings.
+  const isNoLeader = refused || readyRoles?.includes("project_leader") === false;
+  useEffect(() => {
+    if (isNoLeader && tabId !== null) discardTabRulings(tabId);
+  }, [isNoLeader, tabId]);
 
   const blocked =
     detail.kind === "notFound" || (detail.kind === "denied" && screen === "denied") ? (
@@ -139,11 +155,13 @@ export function TaskDetailPage() {
         tabHref={params.tabHref}
         blocked={blocked}
         settingsKey={settingsKey}
-        guardLeave={leave.guardLeave}
-        onAccessLoss={detail.recheckAccess}
+        guardLeave={guardLeave}
+        onAccessLoss={onAccessLoss}
         notify={showToast}
+        {...blocks}
       />
-      <SettingsLeaveDialog {...leave.dialog} />
+      <SettingsLeaveDialog {...dialog} />
+      <UnsavedDialog {...rulings} />
     </div>
   );
 }

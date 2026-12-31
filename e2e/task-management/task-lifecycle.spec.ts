@@ -16,6 +16,7 @@ import {
   currentStep,
   header,
   metrics,
+  expectLinkToProgress,
   nextStep,
   openDetail,
   overview,
@@ -214,9 +215,10 @@ test.describe("while a round is under way", () => {
       "已滿足 沒有未指派的作業",
       "未滿足 標註全部送出 尚有 20 筆標註未送出",
       "未滿足 審核單位全部定稿 尚無審核資料，所有審核單位須定稿後才能完成本回合",
-      "未滿足 爭議都已仲裁 尚無審核資料，爭議須仲裁完畢後才能完成本回合",
+      "未滿足 爭議都已仲裁 尚無審核資料，爭議須仲裁完畢後才能完成本回合 前往標記進度",
       "已滿足 最終例外池已處置",
     ]);
+    await expectLinkToProgress(page, task.id, "爭議都已仲裁");
   });
 
   test("[03-03-S191] 點停用的按鈕不會建立回合", async ({ page }) => {

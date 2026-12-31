@@ -27,10 +27,10 @@ import {
   getReview,
 } from "../unsaved-reviews";
 import { useReview } from "../use-review";
-import { finalAnswerOf } from "./disputes";
-import { sendArbitration, type ArbitrationResult, type RulingProblem } from "./send-arbitration";
+import { finalAnswerOf, rulingProblems, type RulingProblem } from "./disputes";
+import { sendArbitration, type ArbitrationResult } from "./send-arbitration";
 import { misfitWords } from "./misfit-words";
-import { misfitting, rulingOf, unsure } from "./unsaved-rulings";
+import { misfitting, unsure } from "./unsaved-rulings";
 
 /** What {@link useArbitrationSubmit} needs. */
 export interface ArbitrationSubmitOptions {
@@ -46,13 +46,12 @@ export interface ArbitrationSubmitOptions {
 
 type T = TFunction<"annotationWorkspace">;
 
-/** What keeps the ruling, by the item; what is not chosen is told before what does not fit. */
+/** What keeps the ruling. */
 function problemsOf(review: KeptReview): RulingProblem[] {
-  const items = review.unit.arbitration?.items ?? [];
-  const open = items.flatMap((_, item): RulingProblem[] =>
-    rulingOf(review.rulings, item).choice === null ? [{ item, code: "ruling_required" }] : [],
-  );
-  return open.length > 0 ? open : [...(finalAnswerOf(review)?.misfits ?? [])];
+  const { arbitration } = review.unit;
+  return arbitration === null
+    ? []
+    : rulingProblems(arbitration, review.rulings, finalAnswerOf(review));
 }
 
 /** The sentence for the first item that does not fit. */

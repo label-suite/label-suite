@@ -28,7 +28,7 @@ from app.modules.task.schemas.review_workspace import (
     ReviewedOutputData,
     ReviewGuidelineGroupData,
 )
-from app.modules.task.work_states import ExceptionAction, RunType
+from app.modules.task.work_states import ExceptionAction, RuledAs, RunType
 
 __all__ = [
     "RESOLUTION_REASON_MAX_LENGTH",
@@ -125,10 +125,12 @@ class ExceptionRulerData(ExceptionPersonData):
     """Who took neither side.
 
     Attributes:
-        role: The part in which he ruled. #1259 adds the project leader.
+        role: The part in which he ruled.
+        ruled_as: The same with the reason why a project leader had to.
     """
 
-    role: Literal["arbiter"]
+    role: Literal["arbiter", "project_leader"]
+    ruled_as: RuledAs
 
 
 class ExceptionDisputeData(ResponseModel):

@@ -91,6 +91,7 @@ FIELDS: dict[type[BaseModel], dict[str, bool]] = {
         "reviewRevision": True,
         "review": True,
         "route": True,
+        "ruledAs": True,
         "finalCard": True,
         "arbitration": True,
         "ruling": True,
@@ -119,6 +120,7 @@ FIELDS: dict[type[BaseModel], dict[str, bool]] = {
         "deletedCode": True,
         "at": False,
         "decision": True,
+        "isRuling": False,
     },
     ReviewRemainingData: {"count": False, "hasBlocked": False},
     ReviewSubmissionRequest: {

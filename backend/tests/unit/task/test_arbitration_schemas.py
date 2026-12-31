@@ -111,12 +111,19 @@ def _values(model: type[BaseModel], field: str) -> set[object]:
         ),
         (ReviewWorkspaceUnitContentData, "route", "direct revised arbitration exception"),
         (RulingItemData, "outcome", "annotator reviewer custom excluded pending"),
-        (RulingItemData, "by", "arbiter exception_pool"),
+        (ReviewWorkspaceUnitContentData, "ruled_as", "arbiter project_leader"),
+        (
+            RulingItemData,
+            "by",
+            "arbiter leader_no_arbiter leader_arbiters_involved exception_pool",
+        ),
         (ItemRulingRequest, "choice", "annotator reviewer neither"),
         (
             ReviewFinalCardData,
             "basis",
             "arbitration_annotator arbitration_reviewer"
+            " leader_annotator_no_arbiter leader_reviewer_no_arbiter"
+            " leader_annotator_arbiters_involved leader_reviewer_arbiters_involved"
             " exception_annotator exception_reviewer exception_custom",
         ),
         (ReviewConflictStepData, "role", "annotator reviewer arbiter project_leader"),
