@@ -1,6 +1,6 @@
 # System Design
 
-本文件是 change `task-progress-results`（issue #1258）的後端設計。名稱 2026-12-29 照 `main` 的 `78566a88e` 對過：#1147、#1199、#1200、#774、#773、#1279、#778、#1317、#1327、#1338、#1369、#1370、#1414、#1419、#1228、#1319、#1406、#1478 都已合併；#1229 照它已歸檔的分支 `f530f0454`（PR #1510）寫，標「#1229」；#1479 照規劃 `441b729b3`，標「#1479」。本單在 **#1229、#1479 與 #1524 合併之後**才實作。用詞沿用 `system-analysis.md`；「名額」是一份標記作業，也就是 `task_annotation_assignment` 的一列。欄位與錯誤碼的全文在 `api-contract.md`。
+本文件是 change `task-progress-results`（issue #1258）的後端設計。名稱 2026-12-31 照 `main` 的 `4c38b8275` 對過，#1524 以外的前置都已合併，清單見 §從別張單拿什麼、要不要等。本單在 **#1524 合併之後**才實作。用詞沿用 `system-analysis.md`；「名額」是一份標記作業，也就是 `task_annotation_assignment` 的一列。欄位與錯誤碼的全文在 `api-contract.md`。
 
 ## 決定
 
@@ -44,7 +44,7 @@
 | Service       | `service/run_progress_reader.py`、`service/review_progress.py`                                                                     | 修改                 | `RunProgressReader.read` 帶出 `excluded` 與 `arbitration_items`；`RecordedReviews.counts` 的 `arbitration_items` 用 #1350 的件數；#1479 改寫的 `require_every_unit` 照用                               |
 | Service       | `service/annotation_work.py`                                                                                                       | 修改                 | 退回時把 `lapse.kind` 一起交給 repository                                                                                                                                                              |
 | Repository    | `repository/slot_states.py`（#773）                                                                                                | 不改                 | `slot_state()` 與 `join_slot_state()`，五個值照規格的順序                                                                                                                                              |
-| Repository    | `repository/run_progress.py`（#1147、#1229）                                                                                       | 修改                 | `SlotCounts` 加 `excluded`；以 #1229 改過的那一句為底，它的合併條件與 `CASE` 不換                                                                                                                      |
+| Repository    | `repository/run_progress.py`（#1147、#1229）                                                                                       | 修改                 | `SlotCounts` 加 `excluded`；以 #1483 改寫過的那一句為底，它的合併條件與 `CASE` 不換                                                                                                                    |
 | Repository    | `repository/annotation_progress.py`、`repository/annotation_results.py`                                                            | 新增                 | 每位成員的合計、未指派清單、一位成員的提交；結果表的樣本與子列。都不選 `answer_payload`                                                                                                                |
 | Repository    | `repository/stored_answers.py`                                                                                                     | 由 #1478 搬出        | `StoredAnswer`、`SubmittedAnswerRepository.submitted_answers`、`in_given_order`；審核員清單與本單共用，見 §讀作答的共用程式                                                                            |
 | Service       | `service/stored_answers.py`                                                                                                        | 由 #1478 搬出        | `StoredAnswerError`、`PAGE_BYTES`、`answered_forms`、`in_batches`、`outputs_in`                                                                                                                        |
@@ -280,7 +280,7 @@ class AnswerBatch:
 
 **規則**：同一次執行裡，看的人自己還有這一筆樣本的名額沒送出（還沒開始或只有草稿），這一筆**別人的**答案與統計就不在回應裡；標記結果與成員標記細項都照這一條。**他自己的那一份照樣給，草稿也給**（第 37 條、S398），但不帶 `band`，因為上下界是拿全體算的。他送出之後，下一次讀取就看得到別人的。其他樣本、狀態、送出時間、審核狀態、摘要、篩選、排序與標記進度的數字都照常。
 
-`OwnSubmissionFirst` 用一句 SQL 回答整頁：這一頁的樣本裡，有名額的受派者是這個帳號（比 `user_id`，不比成員資格）、沒有排除、也沒有已送出紀錄的，是哪幾筆。這個條件就是 `repository/review_viewers.py` 的 `own_open_slots`（規格 04-01 第 89 條），本單沿用，不另寫：把它的 `run_id` 改成收好幾次執行，因為標記結果的一頁可以同時有好幾個回合，分開問會讓句數隨回合數變多。`own_open_items` 與 #1478、#1229 的呼叫端跟著改，行為不變。走名額的唯一鍵 `(task_run_id, dataset_item_id, slot_no)`，一頁最多 100 筆樣本。
+`OwnSubmissionFirst` 用一句 SQL 回答整頁：這一頁的樣本裡，有名額的受派者是這個帳號（比 `user_id`，不比成員資格）、沒有排除、也沒有已送出紀錄的，是哪幾筆。這個條件就是 `repository/review_viewers.py` 的 `own_open_slots`（規格 04-01 第 89 條），本單沿用，不另寫：把它的 `run_id` 改成收好幾次執行，因為標記結果的一頁可以同時有好幾個回合，分開問會讓句數隨回合數變多。`own_open_items` 與全部的呼叫端（清單、審核工作區、負責人裁定、例外池與處置）跟著改，行為不變。走名額的唯一鍵 `(task_run_id, dataset_item_id, slot_no)`，一頁最多 100 筆樣本。
 
 **自己的那一份只有一條路**：先不顯示的樣本，`AnswerReader` 一次交給 `OwnAnswerRepository.own_answers(run_ids, slot_ids, user_id, most_bytes)`，不逐份呼叫 `current_record`。條件和 `current_record` 相同：受派者就是作者、不是作廢的；差別是以 `task_membership.user_id` 認這個帳號，所以同一個人的兩列標記員資格都讀得到。一份草稿也可以有 5 MiB，所以它和別人的作答用同一段分批程式、算進同一個 8 MiB；放不下的標出來。只有 `service/answer_access.py` 可以用它，別人的草稿仍然沒有任何查詢讀得到。
 
@@ -324,10 +324,10 @@ class AnswerBatch:
 
 - **統計永遠由平台從全部的作答算**，不由前端拼。一筆樣本沒讀完就沒有統計，不給半份的數字
 - **誰看得到什麼完全相同**：兩個新端點都經 `AnswerReader.open` 與 `ANSWER_POLICY`，在自己的快照裡重新判斷。被藏起來的樣本不讀、不計入 8 MiB，`answersDeferred` 只看自己的那一份，所以從標記看不出別人的作答有多大。別人的草稿、未指派、已排除、別的任務、舊一輪或不存在的，回 `200` 與 `null`，不分是哪一種
-- **記憶體有上限**：任何時候只有一批原文（最多一份 5 MiB，或 16 份短的）、已經要送出的內容（8 MiB）與計數在記憶體裡。統計用 `OutputTally` 一份一份累加：標籤與類型的種類由設定限制，評分只留數值，關係每一筆只留 10 位元組的摘要（#1478 量過：20 份各 5 MiB 的 140 萬筆是 14 MB），種類多時分份數。要顯示的那一段關係再回去讀原文
+- **記憶體**：任何時候只有一批原文（最多一份 5 MiB，或 16 份短的）、已經要送出的內容（最多 8 MiB）與計數在記憶體裡。前兩樣是固定的，**計數不是**：標籤與類型的種類由設定限制，評分只留數值，關係**每一筆**留 10 位元組的摘要，所以隨全部的筆數長（#1478 量過：20 份各 5 MiB 的 140 萬筆是 14 MB，用字典數每一種會是 230 MB）。關係**全部讀完才數**，那時原文已經不在記憶體裡；筆數多時分份數，一次最多 200,000 筆。要顯示的那一段關係再回去讀原文
 - **一段關係一段關係給**：`OutputTally.result` 現在只能給前 N 種或全部，全部時每一種都是一個物件。本單加可省略的 `relations_after`（上一段最後一種的次數與位置），給它後面的 N 種；不帶時結果逐字相同，審核員清單不受影響
 - **一個行程一次只算一筆樣本**：`getTaskAnnotationResult` 用 #1524 的 `app.state.item_places`，**和審核員清單的 `getReviewItem` 是同一個名額**，兩頁合起來也只有一筆在算。等的人先放掉連線、還沒開快照。解析放在執行緒，不佔住事件迴圈
-- **授權通過之後，在「從收到請求起 25 秒」剩下的時間內一定回答，排隊算在內**；登入與授權花的時間算在內，但不會被打斷（#1524 A9）。瀏覽器等 30 秒：
+- **授權通過之後，在「從收到請求起 25 秒」剩下的時間內一定回答，排隊算在內**；登入、授權與 `rollback` 花的時間算在內，但不會被打斷；`rollback` 自己卡住時是例外（#1524 A9）。瀏覽器等 30 秒：
   - 排隊最多 5 秒。排不到就離開隊伍，回 `503 TASK_ANNOTATION_ANSWERS_BUSY`，什麼都還沒讀
   - 計算是另一個工作，用自己的連線。滿 25 秒或請求的人走了（換頁、逾時、關掉分頁），請求馬上結束（`503`，或沒有內容的 `499`），計算的那一個不再要下一份作答，做完手上那一步才停、才還名額，所以不會有兩筆同時在算
   - 這些 **#1524** 先做成 `service/item_places.py`：`ItemPlaces.run(work, started, still_wanted)` 與 `ItemPlace.check()`。審核員清單同時改用；本單把讀一筆樣本寫成 `work`、在要下一份作答之前叫 `check()`，不改也不另寫
@@ -553,9 +553,9 @@ class AnswerBatch:
 | 已經有人送出過審核                         | **不得作廢**：`slot_actions` 丟 `LookupError`，整筆退回。送出過的審核內容不能刪（觸發器擋），也不能留給另一個人的答案                      |
 | 沒有單位                                   | 只有已送出才會有單位，所以是資料壞了，同樣丟 `LookupError`                                                                                 |
 
-- **判斷在 service，資料層只鎖、讀、刪**（backend-agent-rules B1）：`slot_actions` 先以 `live_record` 讀目前有效的紀錄；是已送出的，就用 `ReviewHandOutRepository.lock_run` 鎖執行、`ReviewUnitRepository.lock` 鎖單位（它寫回原值，因為 SQLite 不理會 `FOR UPDATE`），再以 `ReviewUnitRepository.progress` 看有沒有人送出過審核，決定能不能作廢，可以才依序叫 `abandon`、`delete_of`、`discard`。三個都已在 `main`，本單不另寫鎖。這幾步是 `slot_actions` 裡的一個函式 `void_live_record`，#1259 要用時叫它，不直接叫資料層
+- **判斷在 service，資料層只鎖、讀、刪**（backend-agent-rules B1）：`slot_actions` 先以 `live_record` 讀目前有效的紀錄；是已送出的，就用 `ReviewHandOutRepository.lock_run` 鎖執行、`ReviewUnitRepository.lock` 鎖單位（它寫回原值，因為 SQLite 不理會 `FOR UPDATE`），再以 `ReviewUnitRepository.progress` 看有沒有人送出過審核，決定能不能作廢，可以才依序叫 `abandon`、`delete_of`、`discard`。三個都已在 `main`，本單不另寫鎖。這幾步是 `slot_actions` 裡的一個函式 `void_live_record`，之後要用的單叫它，不直接叫資料層
 - 沒有選的做法：把單位留著、清掉審核員。單位的定義是「第一次送出就成立」，完成檢查、清單與負荷都照這個定義數；留一個沒有作答的單位，每一處都要另外排除它。字典也寫明作廢的紀錄沒有單位
-- **產品走得到的路上不會發生**：端點只收「未指派」的名額，而狀態的順序是已送出先於未指派；已送出的作業不能改派（規格 §未指派的標記作業 第 13 條）。寫入函式仍然要處理，因為之後的功能會用它（#1259）
+- **產品走得到的路上不會發生**：端點只收「未指派」的名額，而狀態的順序是已送出先於未指派；已送出的作業不能改派（規格 §未指派的標記作業 第 13 條）。寫入函式仍然要處理，因為名額可以有已送出的紀錄（#1317 移交）；#1259 沒有用到它
 - 草稿作廢不碰單位：沒有送出過就沒有單位
 - 標記歷程的事件不刪不改；IAA 只讀目前已送出的，所以不會讀到作廢的那一份
 - **測試**：`IT/test_annotation_reassignment_voided.py`，兩種資料庫。甲真的送出 → 直接準備成沒有受派者 → 以 `slot_actions` 的寫入步驟作廢並派給乙 → 乙真的存草稿、送出。斷言：每一步都是 `2xx`；名額恰好一個單位、待審、有審核員；甲的那一份是 `abandoned`、內容不變；甲那一輪的決策草稿找不到；`assert_review_counts_hold` 成立。另跑：審核員真的送出過審核的（`updateReviewSubmission`），整筆退回、一列都沒有變；作廢兩次再送出；經端點是 `409 TASK_ANNOTATION_SLOT_CHANGED`
@@ -601,7 +601,7 @@ SQLite 只有一個寫入者，上面都是整筆先後執行。兩種資料庫�
 
 - 只對已送出的名額有意義。#1229 之後三種狀態都是真的：全部通過是已定稿，有修正或無法裁決是爭議中
 - **爭議項的個數**：規格要「待仲裁」與「最終例外待處置」兩個數，`ReviewCounts` 只有後者。本單加必填的 `arbitration_items`：
-  - 用 #1350 數爭議池的那一句，範圍是這一個階段；#1259 在本單之前，所以它一定已在（V29）
+  - 用既有的 `ReviewRevisionRepository.items_to_rule_on`（#1350），範圍是這一個階段；和旁邊的 `open_exceptions` 一樣，有爭議中的單位才問
   - 03-03-S253 由本單以真的爭議、裁定與處置整條驗：待仲裁與例外待處置都不是零，處置之後減少
 - 契約檢查用 `tests/support/closing.py` 的 `assert_review_counts_hold`，本單加：結果表每一份的狀態數起來等於摘要的四個數
 - 審核員在成員進度表的三個數字由本單做，見 §數字
@@ -642,7 +642,7 @@ SQLite 只有一個寫入者，上面都是整筆先後執行。兩種資料庫�
   | 200,000 個名額 | 正式標記，200,000 筆樣本各 1 個 |
   | 600,000 個名額 | 試標，200,000 筆樣本各 3 個     |
 
-  沿用 `scripts/measure-annotation-reads.mjs` 與 `tests/support/annotation_volume.py`，加本單的案例，不另寫量測。六個讀取端點都量：沒有篩選、篩選最重的組合、每一種排序、第一頁與最後一頁；量整個請求，不只量 SQL，另記回應的大小。任何一個超過就停下來回報，不自己調上限、改規格或存計數
+  沿用 `scripts/measure-annotation-reads.mjs` 與 `tests/support/annotation_volume.py`；本單的案例放 `scripts/task-results-reads.mjs`、瀏覽器的放 `scripts/task-results-view.mjs`，和 #1517、#1259 的分法相同，不另寫量測。六個讀取端點都量：沒有篩選、篩選最重的組合、每一種排序、第一頁與最後一頁；量整個請求，不只量 SQL，另記回應的大小。任何一個超過就停下來回報，不自己調上限、改規格或存計數
 
 - **在哪裡量、怎麼算**：只在 GitHub 的機器（`ubuntu-latest`，後端限 1 GB、2 顆 CPU）量，不用開發者的電腦；每一個案例量好幾輪，**最慢的一次**算數。PostgreSQL 量 `new`（剛發布、還沒有統計）與 `worked` 兩種狀態，並另以 `--kept-plans` 跑一輪：那時每一句都用不看值的計畫，正式環境偶爾會自己選到它
 - **查詢怎麼寫**（#1478、#1229 踩過的）：
@@ -862,23 +862,23 @@ sequenceDiagram
 
 ## 常駐文件異動
 
-六份常駐文件現在和 `main` 相同，沒有本單的內容。`tasks.md` 群組 1 照這一節寫成「規劃中」，之後由寫那段程式的 task 依實作校正。原本寫好的一版在 `46a13ade7` 的 `docs/diagrams/architecture/`，可以當底稿；和本文不同的以本文為準。
+六份常駐文件現在和 `main` 相同，沒有本單的內容。由寫那段程式的 task 照這一節與實作改，不先寫規劃。原本寫好的一版在 `46a13ade7` 的 `docs/diagrams/architecture/`，可以當底稿；和本文不同的以本文為準。
 
 - 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`、`docs/diagrams/architecture/data-table-dictionary.mdx`、`docs/diagrams/architecture/database-schema.er.json`
 
-| 文件與節                                                  | 異動     | 寫什麼                                                                                                                                                                          |
-| :-------------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `backend-modules.mdx` §03-03 標記進度與標記結果（規劃中） | 新增     | §分層與類別 的表與類別圖、答案的唯一出口、兩個動作的順序、數字的來源、作答內容的上限、共用的讀作答程式，與「標記結果表是兩層」的時序圖                                          |
-| `backend-modules.mdx` §模組一覽                           | 修改     | 八個端點                                                                                                                                                                        |
-| `backend-modules.mdx` §預期的跨模組呼叫                   | 修改     | `task` → `dataset` 多兩個用途：讀公開欄位的值、問某一欄是不是都可公開而且都有值                                                                                                 |
-| `backend-modules.mdx` §已知限制                           | 修改     | 上鎖順序表裡本單的那一列換成 §並行 的四列；審核員清單那一節的檔案路徑照 §讀作答的共用程式                                                                                       |
-| 字典 `task_annotation_assignment`                         | 修改     | 兩欄，見 §資料模型異動；「寫入者」加上退回時同一句寫來源與原因、重新指派由專案負責人；「不可變」的例外加上這兩欄                                                                |
-| 字典 `task_item_search_text`                              | 修改     | 兩欄；「讀取權限」加上：標記結果的排序只用 `label_` 開頭的兩欄，不讀 `search_text`                                                                                              |
-| 字典 `annotation_record`                                  | 修改     | 一個部分索引                                                                                                                                                                    |
-| 字典 `annotation_review_unit`、`annotation_review_draft`  | 修改     | 「保留」加一個例外：名額上已送出的作答被作廢時，還沒有人送出過審核的單位和它的決策草稿在同一個交易刪除，接手的人第一次送出再成立一列；送出過審核的不得作廢                      |
-| 字典 §關聯與限制                                          | 新增三列 | 資料庫擋：排序用的兩欄同時有或同時沒有；退回自誰與原因成對。應用層擋：退回自誰和名額同一個任務（單欄 FK 只保證那個成員資格存在，寫入時抄的是名額原本的受派者，那一欄有複合 FK） |
-| 字典的統計、ER                                            | 修改     | 欄位多 4 個、單欄 FK 多 1 個、「本專案新增的欄位」多 2 個、資料庫擋的限制多 2 條、應用層多 1 條；總數照寫的時候的 `main` 重新數，#1229、#1350、#1259 都會動到                   |
-| 每一份的 §決策紀錄                                        | 新增     | 各一列                                                                                                                                                                          |
+| 文件與節                                                 | 異動     | 寫什麼                                                                                                                                                                          |
+| :------------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `backend-modules.mdx` §03-03 標記進度與標記結果          | 新增     | §分層與類別 的表與類別圖、答案的唯一出口、兩個動作的順序、數字的來源、作答內容的上限、共用的讀作答程式，與「標記結果表是兩層」的時序圖                                          |
+| `backend-modules.mdx` §模組一覽                          | 修改     | 八個端點                                                                                                                                                                        |
+| `backend-modules.mdx` §預期的跨模組呼叫                  | 修改     | `task` → `dataset` 多兩個用途：讀公開欄位的值、問某一欄是不是都可公開而且都有值                                                                                                 |
+| `backend-modules.mdx` §已知限制                          | 修改     | 上鎖順序表裡本單的那一列換成 §並行 的四列；審核員清單那一節的檔案路徑照 §讀作答的共用程式                                                                                       |
+| 字典 `task_annotation_assignment`                        | 修改     | 兩欄，見 §資料模型異動；「寫入者」加上退回時同一句寫來源與原因、重新指派由專案負責人；「不可變」的例外加上這兩欄                                                                |
+| 字典 `task_item_search_text`                             | 修改     | 兩欄；「讀取權限」加上：標記結果的排序只用 `label_` 開頭的兩欄，不讀 `search_text`                                                                                              |
+| 字典 `annotation_record`                                 | 修改     | 一個部分索引                                                                                                                                                                    |
+| 字典 `annotation_review_unit`、`annotation_review_draft` | 修改     | 「保留」加一個例外：名額上已送出的作答被作廢時，還沒有人送出過審核的單位和它的決策草稿在同一個交易刪除，接手的人第一次送出再成立一列；送出過審核的不得作廢                      |
+| 字典 §關聯與限制                                         | 新增三列 | 資料庫擋：排序用的兩欄同時有或同時沒有；退回自誰與原因成對。應用層擋：退回自誰和名額同一個任務（單欄 FK 只保證那個成員資格存在，寫入時抄的是名額原本的受派者，那一欄有複合 FK） |
+| 字典的統計、ER                                           | 修改     | 欄位多 4 個、單欄 FK 多 1 個、「本專案新增的欄位」多 2 個、資料庫擋的限制多 2 條、應用層多 1 條；總數照寫的時候的 `main` 重新數，#1229、#1350、#1259 都會動到                   |
+| 每一份的 §決策紀錄                                       | 新增     | 各一列                                                                                                                                                                          |
 
 `error-codes.mdx` 與 `endpoint-authorization.mdx` 的異動寫在 `api-contract.md`，`frontend-routes.mdx` 的寫在 `ui-design.md`。
 
@@ -893,7 +893,7 @@ sequenceDiagram
 | `task_annotation_exclusion`  | 開始寫入，不改結構 | 照 #1147 的五欄                                                                                                                                                                                         | 無                                                          | 不需要；但從這時起，降到 #1147 之前會遺失排除證據                                                                               | 無                                                                                                                                                                                                                |
 | `annotation_record`          | 加一個索引         | 部分索引 `ix_annotation_record_run_assignment_status_submitted`（`run_id`、`assignment_id`、`status`、`submitted_at`，`status <> 'abandoned'`）。`answer_payload` 的 `value` 鍵名寫進字典，不是結構異動 | 無                                                          | 可以：`DROP INDEX`，沒有資料遺失                                                                                                | 兩邊同一句 `CREATE INDEX … WHERE`。建立時會擋住寫入，47 萬份連同另一個試用的索引約 4 秒                                                                                                                           |
 
-一個 revision，接在合併時唯一的 head 之後（`main` 2026-12-31 是 `a3f6d08b27c1`；#1259 與 #1483 也各會加一個）。既有資料不補值。
+一個 revision，接在合併時唯一的 head 之後（`main` 2026-12-31 是 `e4c8b1f7a92d`；#1524 不加）。既有資料不補值。
 
 另有兩欄（O7、U3 已採用）：`task_item_search_text` 的 `label_sort_key` 與 `label_exact_key`，都是 `text` 可空，CHECK 兩欄同時為空或同時非空；空值是「這份清單顯示列號」或還沒補，由 `named_by_id` 分。降級拿掉兩欄，值可以重算。既有的列由 #1338 的補齊指令重算。`annotation_review_unit`、`annotation_review_draft` 的結構不變，只是開始有刪除。
 
@@ -940,7 +940,7 @@ sequenceDiagram
 | 大任務在 SQLite 上讀得慢，而且擋住別人寫入                                                                                           | 加上新索引；照 §資料量 的上限與兩種大小量，超過就停下來回報；另有寫入等得到的測試 |
 | 審核員清單的 `getReviewItem`（#1478，在 `main`）排隊沒有期限，瀏覽器 30 秒就放棄，整張清單變成載入失敗；本單和它共用名額，會更常遇到 | #1524 先修，擋住本單；它做的期限、忙碌的回答與 `ItemPlaces` 由本單接手            |
 | 摘要與未指派清單是兩個請求，中間有人動作時，筆數可能差一次                                                                           | 兩邊用同一個狀態運算式；動作之後前端兩個一起重讀。每一個回應自己內部一定一致      |
-| #1229、#1479、#1259 合併時改了名稱，或 #1483 先合併                                                                                  | 開工時逐項核對，見 §從別張單拿什麼、要不要等；不同就停下回報                      |
+| #1524 交付的名稱和規劃不同                                                                                                           | 開工時逐項核對，見 §從別張單拿什麼、要不要等；不同就停下回報                      |
 | 搬動 #1478 的讀作答程式時弄壞審核員清單                                                                                              | 只搬、不改；它的測試、計畫測試與量測的 `review-large` 都要照舊通過                |
 
 ## 規劃之間的出入
@@ -958,18 +958,17 @@ sequenceDiagram
 
 ### 從別張單拿什麼、要不要等
 
-| 單                                                                                            | 本單拿什麼                                                                                                                                                                                          | 要不要等                                                                                                                      |
-| :-------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| #1229 送出審核（已歸檔，PR #1510）                                                            | `hold_task`、`ReviewUnitRepository.lock_slot` 與 `lock`、改過的 `slot_counts`、真的送出的測試輔助、量測的 `--kept-plans`                                                                            | **要等**                                                                                                                      |
-| #1479 審核員的摘要（規劃完成，#1229 之後做）                                                  | `state_counts` 收好幾次執行並扣掉被排除的、「沒有被排除」的那一段條件、`require_every_unit`                                                                                                         | **要等，而且不能同時做**：兩張都改 `repository/review_units.py`、`service/review_progress.py` 與量測                          |
-| #1524 審核員清單排隊沒有期限（#1479 之後做）                                                  | `ItemPlaces`、`ReaderLeftError`、`CLIENT_LEFT`、`TaskAnnotationAnswersBusyError`；前端的 `readWhenFree`、`LARGE_ANSWER_TIMEOUT_MS`、`BusyNote`、`UnreadNote`（字在 `common.json` 的 `largeAnswer`） | **要等**，擋住本單                                                                                                            |
-| #1350 仲裁                                                                                    | 待仲裁的件數                                                                                                                                                                                        | **要等**（經 #1259）：都改 `ReviewCounts` 與 `run_progress_reader.py`，本單以它的為底                                         |
-| #1483 找下一筆（規劃完成）                                                                    | 沒有。它改寫查詢，不在名額上存位置（主 session 2026-12-31），所以排除、作廢與改派沒有要維護的                                                                                                       | 沒有先後，不能同時做：都改 `RunProgressRepository.slot_counts`。後合併的在對方的寫法上加：本單多數一個 `excluded`，它改成分組 |
-| #1517 最終例外池、#1259 負責人裁定與例外清單                                                  | `progress-tab.tsx`、`progress-empty.tsx`、看角色的 `visible-tabs.ts`；標記進度的兩塊                                                                                                                | **要等**，擋住本單                                                                                                            |
-| #1531 審核歷程                                                                                | 沒有                                                                                                                                                                                                | 在本單之後                                                                                                                    |
-| #1478 審核員清單                                                                              | `answer_statistics.py`、`answer_names.py`、分批讀作答的程式、`review_viewers.py`、`answer_excerpt.py` 的 `AnsweredForm`                                                                             | 已合併                                                                                                                        |
-| #1228 審核一個單位、#1319 鎖住作答、#1406 一位標記員                                          | `own_open_slots`；上鎖順序的那張表；—                                                                                                                                                               | 已合併                                                                                                                        |
-| #1327、#1338、#1369、#1370、#1414、#1419、#1147、#1199、#1200、#774、#773、#1279、#778、#1317 | 審核單位與狀態、備妥的文字、篩選與排序的元件、排序的規則、分頁開放的清單、真的 IAA、收尾動作、名額狀態、作答的形狀、真的送出                                                                        | 已合併                                                                                                                        |
+| 單                                                                                            | 本單拿什麼                                                                                                                                                                                                                                   | 要不要等             |
+| :-------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------- |
+| #1524 審核員清單排隊沒有期限                                                                  | `ItemPlaces`、`ReaderLeftError`、`CLIENT_LEFT`、`RequestStart`、`TaskAnnotationAnswersBusyError`、`app.state.item_places`；前端的 `readWhenFree`、`LARGE_ANSWER_TIMEOUT_MS`、`BusyNote`、`UnreadNote`（字在 `common.json` 的 `largeAnswer`） | **要等**，只剩這一張 |
+| #1229、#1479 審核與摘要                                                                       | `hold_task`、`ReviewUnitRepository.lock_slot`、`lock`、`progress`；`state_counts` 收好幾次執行、`not_excluded` 與 `beside_exclusions`、`require_every_unit`；真的送出的測試輔助、量測的 `--kept-plans`                                       | 已在                 |
+| #1350 仲裁                                                                                    | 待仲裁的件數：`ReviewRevisionRepository.items_to_rule_on(run_ids)`，數還沒有人裁定的爭議項，包含輪到專案負責人裁的                                                                                                                           | 已在                 |
+| #1483 找下一筆                                                                                | 改寫過的 `RunProgressRepository.slot_counts`：每一列已經帶著排除，本單多數一個 `excluded`，不改形狀。名額上沒有存位置，排除、作廢與改派沒有要維護的                                                                                          | 已在                 |
+| #1517、#1259 例外池與負責人裁定                                                               | `RulingCounts.open_exceptions`（例外待處置）；`own_open_items` 多了四個呼叫端；`progress-tab.tsx`、`progress-empty.tsx`、`visible-tabs.ts` 與標記進度的兩塊                                                                                  | 已在                 |
+| #1531 審核歷程                                                                                | 沒有                                                                                                                                                                                                                                         | 在本單之後           |
+| #1478 審核員清單                                                                              | `answer_statistics.py`、`answer_names.py`、分批讀作答的程式、`review_viewers.py`、`answer_excerpt.py` 的 `AnsweredForm`                                                                                                                      | 已合併               |
+| #1228 審核一個單位、#1319 鎖住作答、#1406 一位標記員                                          | `own_open_slots`；上鎖順序的那張表；—                                                                                                                                                                                                        | 已合併               |
+| #1327、#1338、#1369、#1370、#1414、#1419、#1147、#1199、#1200、#774、#773、#1279、#778、#1317 | 審核單位與狀態、備妥的文字、篩選與排序的元件、排序的規則、分頁開放的清單、真的 IAA、收尾動作、名額狀態、作答的形狀、真的送出                                                                                                                 | 已合併               |
 
 順序：契約 → 後端全部 → 前端全部，同時只有一位開發者。
 
