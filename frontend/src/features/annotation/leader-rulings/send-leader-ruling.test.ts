@@ -56,8 +56,8 @@ describe("sendLeaderRuling", () => {
     ["ARBITRATION_REVIEW_CHANGED", 409, { kind: "reviewChanged", isHis: true }],
     ["REVIEW_OWN_ITEM_PENDING", 409, { kind: "owed" }],
     ["ANNOTATION_REQUEST_TOO_LARGE", 413, { kind: "tooLarge" }],
-    ["VALIDATION_FAILED", 422, { kind: "unsure", traceId: null }],
-    ["INTERNAL_ERROR", 500, { kind: "unsure", traceId: null }],
+    ["VALIDATION_FAILED", 422, { kind: "unsure", traceId: null, mayStand: false }],
+    ["INTERNAL_ERROR", 500, { kind: "unsure", traceId: null, mayStand: true }],
     ["PERMISSION_DENIED", 403, { kind: "lost" }],
   ] as const)("%s", async (code, status, result) => {
     expect(await sendLeaderRuling(platform([refusal(status, code)]), BODY)).toEqual(result);
@@ -115,7 +115,7 @@ describe("sendLeaderRuling", () => {
     const silent = new ApiError({ kind: "network", message: "" });
 
     expect(await sendLeaderRuling(platform([taken, silent]), BODY, [EARLIER])).toEqual({
-      ...{ kind: "unchecked", traceId: null },
+      ...{ kind: "unchecked", traceId: null, mayStand: [EARLIER] },
     });
   });
 
@@ -123,8 +123,27 @@ describe("sendLeaderRuling", () => {
     const error = refusal(404, "NOT_FOUND");
     const away = platform([error], { read: gone });
 
-    expect(await sendLeaderRuling(away, BODY, [EARLIER])).toEqual({ kind: "notKnown" });
+    expect(await sendLeaderRuling(away, BODY, [EARLIER])).toEqual({
+      ...{ kind: "notKnown", mayStand: [EARLIER] },
+    });
     expect(away.send).toHaveBeenCalledOnce();
+  });
+
+  it("refused, and the one before is not found: only what was not refused may stand", async () => {
+    const taken = refusal(409, "ARBITRATION_ALREADY_RULED");
+    const other = { ...BODY, items: BODY.items.map((item) => ({ ...item, reason: "第三次" })) };
+    const away = platform([taken, taken, refusal(404, "NOT_FOUND")]);
+
+    expect(await sendLeaderRuling(away, BODY, [other, BODY, EARLIER])).toEqual({
+      ...{ kind: "notKnown", mayStand: [EARLIER] },
+    });
+  });
+
+  it("not found, and that could not be looked into: it was refused all the same", async () => {
+    const read = () => Promise.reject(new ApiError({ kind: "network", message: "" }));
+    const away = platform([refusal(404, "NOT_FOUND")], { read });
+
+    expect(await sendLeaderRuling(away, BODY)).toMatchObject({ kind: "unsure", mayStand: false });
   });
 });
 
@@ -148,7 +167,7 @@ describe("findUnit", () => {
   it("he has chosen something else since: nothing is sent, and nobody knows", async () => {
     const away = platform([], { read: gone });
 
-    expect(await findUnit(away, changed)).toEqual({ kind: "notKnown" });
+    expect(await findUnit(away, changed)).toEqual({ kind: "notKnown", mayStand: [EARLIER] });
     expect(away.send).not.toHaveBeenCalled();
   });
 
@@ -156,7 +175,11 @@ describe("findUnit", () => {
     ["it stands", [], { kind: "stands", ruling: EARLIER }],
     ["somebody else has ruled", [ruled], { kind: "noLonger" }],
     ["an arbiter can rule on it", [refusal(409, "LEADER_RULING_NOT_OPEN")], { kind: "noLonger" }],
-    ["it is not found either", [refusal(404, "NOT_FOUND")], { kind: "notKnown" }],
+    [
+      "it is not found either",
+      [refusal(404, "NOT_FOUND")],
+      { kind: "notKnown", mayStand: [EARLIER] },
+    ],
     ["nobody answers", [silent], { kind: "unknown" }],
   ] as const)("what he confirmed is still what he chose: %s", async (_name, refusals, where) => {
     expect(await findUnit(platform(refusals, { read: gone }), same)).toEqual(where);
@@ -170,7 +193,7 @@ describe("findUnit", () => {
     });
     expect(away.read).not.toHaveBeenCalled();
     expect(await findUnit(platform([silent]), { ...changed, isRuled: true })).toEqual({
-      kind: "unknown",
+      ...{ kind: "unknown", mayStand: [EARLIER] },
     });
   });
 });

@@ -137,8 +137,8 @@ describe("拿走一個單位，連同要跟他說的話", () => {
     ["what stands is what he has chosen", { kind: "stands", ruling: sentAs("annotator") }, false],
     ["what stands is something else", { kind: "stands", ruling: sentAs("reviewer") }, true],
     ["nothing of his stands", { kind: "notStored" }, true],
-    ["he sent it and it may stand", { kind: "notKnown", sent: [sentAs("annotator")] }, false],
-    ["only something else may stand", { kind: "notKnown", sent: [sentAs("reviewer")] }, true],
+    ["he sent it and it may stand", { kind: "notKnown", mayStand: [sentAs("annotator")] }, false],
+    ["only something else may stand", { kind: "notKnown", mayStand: [sentAs("reviewer")] }, true],
   ] as const;
 
   it.each(cases)("%s", (_, outcome, isLost) => {

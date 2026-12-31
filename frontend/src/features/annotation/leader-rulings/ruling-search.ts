@@ -3,6 +3,8 @@
  * more (spec 03-03 §負責人裁定 第 20 條; clarification Q17, Q18). Each unit is asked
  * about and dealt with by itself, by what is there when its answer comes.
  */
+import type { ReviewArbitrationRequest } from "@/api/generated/label-suite.schemas";
+
 import type { UnitRow } from "./ruling-rows";
 import { leave, type Notify, type RulingDesk, type RulingWords } from "./ruling-results";
 import { findUnit, type RulingPlatform, type Whereabouts } from "./send-leader-ruling";
@@ -54,6 +56,22 @@ function tellFound({ told }: Search, words: RulingWords, notify: Notify): void {
   });
 }
 
+/** Of the rulings that were asked about, only those that were not refused stay unanswered. */
+function keepLeft(
+  key: string,
+  asked: readonly ReviewArbitrationRequest[],
+  where: Whereabouts,
+): void {
+  const now = getRuling(key);
+  if (now === null || (where.kind !== "notKnown" && where.kind !== "unknown")) return;
+  const { mayStand } = where;
+  if (mayStand === undefined) return;
+  tellRuling(key, {
+    unanswered: now.unanswered.filter((each) => !asked.includes(each) || mayStand.includes(each)),
+    ...(where.kind === "unknown" ? { isRuled: true } : {}),
+  });
+}
+
 /** Asks about one unit once. What he confirmed is confirmed again only while it is locked. */
 async function askOnce(key: string, ruling: KeptRuling, platform: RulingPlatform) {
   const { unanswered, isRuled } = ruling;
@@ -76,6 +94,7 @@ async function askOnce(key: string, ruling: KeptRuling, platform: RulingPlatform
    */
   const unlock = (): boolean => {
     if (lock.isOn) endRuling(key);
+    keepLeft(key, unanswered, where);
     return lock.isOn;
   };
   return { where, unlock };
@@ -86,7 +105,7 @@ function foundOutcome(key: string, where: Whereabouts): Outcome | null {
   if (where.kind === "stands") return where;
   if (where.kind === "noLonger") return { kind: "notStored" };
   return where.kind === "notKnown"
-    ? { kind: "notKnown", sent: getRuling(key)?.unanswered ?? [] }
+    ? { kind: "notKnown", mayStand: getRuling(key)?.unanswered ?? [] }
     : null;
 }
 

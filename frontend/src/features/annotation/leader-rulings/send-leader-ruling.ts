@@ -26,6 +26,12 @@ export interface RulingPlatform {
   list: () => Promise<unknown>;
 }
 
+/**
+ * The rulings that were sent and neither answered nor refused: only of these can
+ * it be that one stands and nobody knows. One that was refused is certainly not stored.
+ */
+type MayStand = readonly ReviewArbitrationRequest[];
+
 /** What came of sending a ruling. */
 export type RulingResult =
   | {
@@ -47,18 +53,18 @@ export type RulingResult =
    * The same, and whether what he had sent before stands cannot be found out:
    * asking could store it, and it is not what he chose last.
    */
-  | { kind: "notKnown" }
+  | { kind: "notKnown"; mayStand: MayStand }
   /**
    * Somebody has ruled on it, and whether that was he could not be asked: he keeps
    * everything, and it is asked again.
    */
-  | { kind: "unchecked"; traceId: string | null }
+  | { kind: "unchecked"; traceId: string | null; mayStand: MayStand }
   /** He has to annotate the item himself first. */
   | { kind: "owed" }
   | { kind: "invalid"; problems: readonly RulingProblem[] }
   | { kind: "tooLarge" }
-  /** No answer, or none that says whether it stands. */
-  | { kind: "unsure"; traceId: string | null }
+  /** No answer that says what became of it; `mayStand` is false when it is certain that it was refused. */
+  | { kind: "unsure"; traceId: string | null; mayStand: boolean }
   /** The task or the role is gone: the page finds out. */
   | { kind: "lost" }
   /** His session is over: nothing of him is to be told or shown any more. */
@@ -91,8 +97,8 @@ type Earlier =
   /** None of it: somebody else has ruled. */
   | { kind: "none" }
   /** The platform does not have the unit any more. */
-  | { kind: "gone" }
-  | { kind: "unknown"; traceId: string | null }
+  | { kind: "gone"; mayStand: MayStand }
+  | { kind: "unknown"; traceId: string | null; mayStand: MayStand }
   | { kind: "ended" };
 
 /**
@@ -105,26 +111,40 @@ async function earlierOf(
   { send }: Pick<RulingPlatform, "send">,
   unanswered: readonly ReviewArbitrationRequest[],
 ): Promise<Earlier> {
-  for (const ruling of unanswered) {
+  for (const [index, ruling] of unanswered.entries()) {
+    // Those before it were refused.
+    const mayStand = unanswered.slice(index);
     try {
       await send(ruling);
       return { kind: "stands", ruling };
     } catch (error: unknown) {
       const failure = failureOf(error);
       if (failure === "pending") return { kind: "ended" };
-      if (failure === "notFound") return { kind: "gone" };
-      if (codeOf(error) !== ALREADY_RULED) return { kind: "unknown", traceId: traceIdOf(error) };
+      if (failure === "notFound") return { kind: "gone", mayStand };
+      if (codeOf(error) !== ALREADY_RULED)
+        return { kind: "unknown", traceId: traceIdOf(error), mayStand };
     }
   }
   return { kind: "none" };
 }
+
+/** Whether the platform answered and stored nothing; of a request that took too long nobody knows. */
+const isRefused = (error: unknown): boolean =>
+  isApiError(error) &&
+  error.status !== null &&
+  error.status >= 400 &&
+  error.status < 500 &&
+  error.status !== 408;
 
 /** What a failed request says that nothing has to be asked about. */
 function plainResult(error: unknown): RulingResult {
   const failure = failureOf(error);
   if (failure === "pending") return { kind: "ended" };
   if (failure === "denied") return { kind: "lost" };
-  const unsure: RulingResult = { kind: "unsure", traceId: traceIdOf(error) };
+  const unsure: RulingResult = {
+    ...{ kind: "unsure", traceId: traceIdOf(error) },
+    mayStand: !isRefused(error),
+  };
   if (!isApiError(error)) return unsure;
   // The public entry has a limit of its own and answers without the platform's envelope.
   if (error.status === 413) return { kind: "tooLarge" };
@@ -146,7 +166,10 @@ async function whatIsGone(
   } catch (error: unknown) {
     return failureOf(error) === "notFound" ? { kind: "lost" } : plainResult(error);
   }
-  return { kind: unanswered.length === 0 ? "noLonger" : "notKnown" };
+  // This one was not found either, so it is not stored.
+  return unanswered.length === 0
+    ? { kind: "noLonger" }
+    : { kind: "notKnown", mayStand: unanswered };
 }
 
 /** The unit is ruled on, and not with this ruling: is it with one he had sent before? */
@@ -163,9 +186,9 @@ async function whoRuled(
     case "none":
       return { kind: "alreadyRuled" };
     case "gone":
-      return { kind: "notKnown" };
+      return { kind: "notKnown", mayStand: earlier.mayStand };
     case "unknown":
-      return { kind: "unchecked", traceId: earlier.traceId };
+      return { ...earlier, kind: "unchecked" };
     case "ended":
       return { kind: "ended" };
   }
@@ -203,7 +226,10 @@ export async function sendLeaderRuling(
       if (failure === "pending") return { kind: "ended" };
       if (code === "ARBITRATION_REVIEW_CHANGED")
         return { kind: "reviewChanged", isHis: failure !== "notFound" };
-      return failure === "notFound" ? whatIsGone(platform, unanswered) : plainResult(other);
+      const result =
+        failure === "notFound" ? await whatIsGone(platform, unanswered) : plainResult(other);
+      // What could not be asked is why it was refused; that it was, is certain.
+      return result.kind === "unsure" ? { ...result, mayStand: false } : result;
     }
     // It is as he read it: the platform only gave way to something else.
     return again();
@@ -232,9 +258,12 @@ export type Whereabouts =
   /** One of the rulings he sent stands. */
   | { kind: "stands"; ruling: ReviewArbitrationRequest }
   /** It is not his any more, and whether what he had sent stands cannot be found out. */
-  | { kind: "notKnown" }
-  /** It could not be asked: nothing is known, so nothing is told, and it is asked again. */
-  | { kind: "unknown" };
+  | { kind: "notKnown"; mayStand: MayStand }
+  /**
+   * It could not be asked: nothing is told, and it is asked again. When the unit is known
+   * to be ruled on by now, only those that are left are asked about then.
+   */
+  | { kind: "unknown"; mayStand?: MayStand };
 
 /** What he has of a unit that is not in the list, for finding out about it. */
 export interface Sent {
@@ -261,7 +290,7 @@ export async function findUnit(platform: RulingPlatform, sent: Sent): Promise<Wh
   }
   if (unanswered.length === 0) return { kind: "noLonger" };
   const ruling = confirmAgain();
-  if (ruling === null) return { kind: "notKnown" };
+  if (ruling === null) return { kind: "notKnown", mayStand: unanswered };
   try {
     await platform.send(ruling);
     return { kind: "stands", ruling };
@@ -273,7 +302,7 @@ export async function findUnit(platform: RulingPlatform, sent: Sent): Promise<Wh
           unanswered.filter((each) => each !== ruling),
         ),
       );
-    if (failureOf(error) === "notFound") return { kind: "notKnown" };
+    if (failureOf(error) === "notFound") return { kind: "notKnown", mayStand: unanswered };
     // Refused for anything else, the unit is open, so none of what he sent stands.
     const isRefused = NOT_RULED.includes(codeOf(error) ?? "");
     return { kind: isRefused ? "noLonger" : "unknown" };
@@ -287,5 +316,6 @@ const NOT_RULED = ["LEADER_RULING_NOT_OPEN", "ARBITRATION_REVIEW_CHANGED"];
 function whereEarlier(earlier: Earlier): Whereabouts {
   if (earlier.kind === "stands") return earlier;
   if (earlier.kind === "none") return { kind: "noLonger" };
-  return { kind: earlier.kind === "gone" ? "notKnown" : "unknown" };
+  if (earlier.kind === "ended") return { kind: "unknown" };
+  return { kind: earlier.kind === "gone" ? "notKnown" : "unknown", mayStand: earlier.mayStand };
 }

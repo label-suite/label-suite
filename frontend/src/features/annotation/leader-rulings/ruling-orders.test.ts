@@ -53,6 +53,8 @@ interface Stored {
   /** What stands, by the reason he wrote; "others" for somebody else's; null while it is open. */
   ruled: string | null;
   isWithArbiter: boolean;
+  /** The platform does not have it any more: whatever is asked about it is not found. */
+  isGone: boolean;
 }
 
 /** What a notice claims: every sentence is one of these. */
@@ -92,7 +94,7 @@ interface Question {
 
 const EVENTS = [
   ...["type", "other", "press", "reach", "answer", "lose"],
-  ...["ruled elsewhere", "arbiter", "arbiter gone", "review", "list"],
+  ...["ruled elsewhere", "arbiter", "arbiter gone", "removed", "review", "list"],
   ...[
     "leave",
     "leave page",
@@ -113,7 +115,7 @@ async function settle(): Promise<void> {
 
 class Run {
   private stored = new Map<Unit, Stored>(
-    UNITS.map((unit) => [unit, { revision: 1, ruled: null, isWithArbiter: false }]),
+    UNITS.map((unit) => [unit, { revision: 1, ruled: null, isWithArbiter: false, isGone: false }]),
   );
   private flights: Flight[] = [];
   private questions: Question[] = [];
@@ -146,8 +148,8 @@ class Run {
   }
 
   private isHis = (unit: Unit) => {
-    const { ruled, isWithArbiter } = this.at(unit);
-    return ruled === null && !isWithArbiter;
+    const { ruled, isWithArbiter, isGone } = this.at(unit);
+    return ruled === null && !isWithArbiter && !isGone;
   };
   private at(unit: Unit): Stored {
     const found = this.stored.get(unit);
@@ -164,6 +166,7 @@ class Run {
   private store(unit: Unit, body: ReviewArbitrationRequest, isPressed: boolean): void {
     const now = this.at(unit);
     const text = body.items[0]?.reason ?? "";
+    if (now.isGone) throw refusal("NOT_FOUND", 404);
     if (now.ruled === text) return;
     if (now.ruled !== null) throw refusal("ARBITRATION_ALREADY_RULED");
     if (body.reviewRevision !== String(now.revision)) throw refusal("ARBITRATION_REVIEW_CHANGED");
@@ -186,6 +189,9 @@ class Run {
         if (!first.isFlight)
           return this.ask(() => {
             this.store(unit, body, false);
+          }).catch((error: unknown) => {
+            this.refuse(unit, body, error);
+            throw error;
           });
         first.isFlight = false;
         return new Promise<void>((resolve, reject: (error: Error) => void) => {
@@ -198,7 +204,7 @@ class Run {
               } catch (caught: unknown) {
                 const error = caught instanceof Error ? caught : new Error("unknown");
                 flight.answer = () => {
-                  if (error.message === "ARBITRATION_ALREADY_RULED") this.saidRuled.add(unit);
+                  this.refuse(unit, body, error);
                   reject(error);
                 };
               }
@@ -219,6 +225,12 @@ class Run {
         }),
       list: () => this.ask(() => undefined),
     };
+  }
+  /** Refused because the unit is ruled on, it is certain that this one does not stand. */
+  private refuse(unit: Unit, body: ReviewArbitrationRequest, error: unknown): void {
+    if (!(error instanceof Error) || error.message !== "ARBITRATION_ALREADY_RULED") return;
+    this.saidRuled.add(unit);
+    this.lost.get(unit)?.delete(body.items[0]?.reason ?? "");
   }
   /** The platform decides at once; when he hears of it is another matter. */
   private ask<Answer>(give: () => Answer): Promise<Answer> {
@@ -298,12 +310,7 @@ class Run {
     const { ruled } = this.at(unit);
     const last = this.mine.get(unit);
     const isHisOwn = ruled !== null && ruled !== "others";
-    if (claim === "notKnown") {
-      if (!this.lost.has(unit)) return "「not known」 is false";
-      return this.saidRuled.has(unit)
-        ? "it can be found out, and he is told that nobody knows"
-        : null;
-    }
+    if (claim === "notKnown") return this.lieInNotKnown(unit);
     if (claim === "done") {
       if (!isHisOwn) return "「done」 is false";
       const isLater = last !== undefined && last !== ruled;
@@ -312,6 +319,12 @@ class Run {
     if (claim !== "notStored") return null;
     if (last !== undefined && last === ruled) return "「not stored」 is false";
     return isHisOwn && !isTogether ? "what he had sent stands, and he is not told" : null;
+  }
+  private lieInNotKnown(unit: Unit): string | null {
+    if ((this.lost.get(unit)?.size ?? 0) === 0) return "「not known」 is false";
+    return this.saidRuled.has(unit) && !this.at(unit).isGone
+      ? "it can be found out, and he is told that nobody knows"
+      : null;
   }
   private hold(unit: Unit, claim: Claim, isTogether: boolean): void {
     const lie = this.lieIn(unit, claim, isTogether);
@@ -519,6 +532,11 @@ class Run {
     "found out": () => this.hearAnswer("first"),
     "last found out": () => this.questions.length > 1 && this.hearAnswer("last"),
     "not found out": () => this.hearAnswer("lost"),
+    removed: () => {
+      const { isGone } = this.at("a");
+      this.at("a").isGone = true;
+      return !isGone;
+    },
     review: () =>
       this.change("a", (stored) => {
         stored.revision += 1;

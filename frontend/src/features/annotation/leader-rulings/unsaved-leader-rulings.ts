@@ -233,8 +233,8 @@ export type Outcome =
   | { kind: "stands"; ruling: ReviewArbitrationRequest }
   /** Nothing he chose or sent stands. */
   | { kind: "notStored" }
-  /** One of those he sent may stand; nobody can find out. */
-  | { kind: "notKnown"; sent: readonly ReviewArbitrationRequest[] };
+  /** One of these may stand; nobody can find out. Any other that was sent was refused. */
+  | { kind: "notKnown"; mayStand: readonly ReviewArbitrationRequest[] };
 
 /** What went with a unit. */
 export interface Removed extends Pick<KeptRuling, "sampleId" | "annotator"> {
@@ -266,7 +266,11 @@ export function removeRuling(key: string, outcome: Outcome): Removed | null {
   const ruling = getRuling(key);
   if (ruling === null || sending.has(key)) return null;
   const held =
-    outcome.kind === "stands" ? [outcome.ruling] : outcome.kind === "notKnown" ? outcome.sent : [];
+    outcome.kind === "stands"
+      ? [outcome.ruling]
+      : outcome.kind === "notKnown"
+        ? outcome.mayStand
+        : [];
   const isLost = isHeld(ruling) && !held.some((each) => isChosen(ruling, each));
   forget((other) => other === key);
   const { sampleId, annotator } = ruling;
