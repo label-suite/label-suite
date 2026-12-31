@@ -19,8 +19,10 @@ import { EXCEPTION_POOL_ID, exceptionHref } from "@/lib/annotation-address";
 import { formatLocalDateTime } from "@/lib/date";
 import { usePageParams } from "@/lib/use-page-params";
 
+import { asksTheBrowser } from "../annotation-workspace/asks-the-browser";
 import { personName } from "../annotation-workspace/exception/exception-rules";
 import { countText } from "../annotation-workspace/numbers";
+import { useAskForTitle } from "../annotation-workspace/use-workspace-attention";
 import { WorkspaceLoadError } from "../annotation-workspace/workspace-load-error";
 import { BlockPager } from "./block-pager";
 import { usePoolRead, type LeaderScope, type PoolPage } from "./leader-reads";
@@ -44,12 +46,18 @@ function Resolve({ scope, row }: ResolveProps) {
   const { sampleId: sample, annotator, exceptionId, isBlocked } = row;
   const unit = t("review.unit", { sample, annotator: personName(annotator, t) });
   const named = { "aria-label": t("leader.pool.resolveNamed", { unit }) };
+  const askForTitle = useAskForTitle();
+  const to = exceptionHref({ ...scope, exceptionId });
   if (!isBlocked)
     return (
       <Button asChild size="xs" variant="neutral-outline">
         <Link
           data-testid="fep-resolve-link"
-          to={exceptionHref({ ...scope, exceptionId })}
+          to={to}
+          onClick={(event) => {
+            // Opened beside this page, it takes nobody anywhere.
+            if (!asksTheBrowser(event)) askForTitle(to);
+          }}
           {...named}
         >
           {t("leader.pool.resolve")}

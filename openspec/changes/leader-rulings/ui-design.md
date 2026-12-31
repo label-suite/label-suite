@@ -210,13 +210,16 @@ TaskDetailPage                     改 frontend/src/pages/task-management-task-d
 | E1   | 裁定的說明、審核員的姓名、審核員理由、誰看得到理由、例外池的說明、已清空 | 深色主題的字色：前端 `rgb(156 163 175)`（`--color-ink-muted`），原型 `rgb(161 161 170)`（`--color-text-soft`，已棄用）；淺色同值 | F6 取值通則                                                                                                                              |
 | E3   | 理由欄                                                                   | 共用的 `UI/textarea.tsx`：12px 內距，原型 8px 10px                                                                               | [維護者 2026-12-29 的裁定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-8187488583)，和仲裁、例外處置同一個輸入框 |
 | E4   | 確認裁定（停用）                                                         | 共用按鈕停用時用自己的底色與字色，原型是原本的底色與字色再變淡                                                                   | [維護者 2026-12-22 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 4 題                        |
-| E7   | 欄頭                                                                     | 表頭的底線畫在格子上（共用的 `DataTable`），原型畫在整列上，看起來一樣                                                           | `clarification.md` Q18                                                                                                                   |
 
 選項與按鈕的高不同（前端至少 30px，原型 24px），腳本不量，依據同 E4。
 
 ### 待維護者確認
 
-沒有。L1 到 L10 維護者看過才開工。
+L1 到 L10 維護者看過才開工。下面是主 session 依維護者的授權裁定的，維護者可覆核。
+
+| 編號 | 區塊 | 與原型的差異                                                           | 依據                   |
+| :--- | :--- | :--------------------------------------------------------------------- | :--------------------- |
+| E7   | 欄頭 | 表頭的底線畫在格子上（共用的 `DataTable`），原型畫在整列上，看起來一樣 | `clarification.md` Q18 |
 
 ## 元件與 design token
 

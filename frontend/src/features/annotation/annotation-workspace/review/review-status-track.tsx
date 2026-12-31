@@ -138,7 +138,8 @@ export function ReviewStatusTrack({ state, route: said, ruledAs = null }: Review
   const { t } = useTranslation("annotationWorkspace");
   const route = knownRoute(said);
   const isApproved = route === "direct";
-  const isDisputed = route !== null && !isApproved;
+  // Of a unit in dispute the platform names no way yet: that it is in dispute says which.
+  const isDisputed = state === "disputed" || (route !== null && !isApproved);
   // Its line was walked, but nobody arbitrated.
   const isArbitrated = isDisputed && route !== "revised";
   const isOver = state === "finalized";
@@ -155,7 +156,7 @@ export function ReviewStatusTrack({ state, route: said, ruledAs = null }: Review
       <div role="listitem" className="contents">
         <TrackNode
           state="pending"
-          look={lookOf("pending", route !== null)}
+          look={lookOf("pending", isApproved || isDisputed)}
           className="col-start-1 row-span-2 row-start-1"
         />
         <TrackFork

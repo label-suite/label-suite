@@ -59,14 +59,15 @@ describe("ReviewFlowSheet", () => {
     expect(screen.getByRole("region", { name: "審核單位狀態" })).toHaveAttribute("tabindex", "0");
   });
 
+  // The platform says which way a unit went only once it is settled; until the unit was
+  // read, nothing is known of a settled one either.
   it.each([
     ["pending", null, "此單位目前待審，尚未決定後續路線。"],
-    ["disputed", null, null],
+    ["disputed", null, "此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。"],
     ["finalized", null, null],
     ["finalized", "direct", "此單位經由「審核通過」直接定稿。"],
     ["finalized", "arbitration", "此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。"],
     ["finalized", "exception", "此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。"],
-    ["disputed", "arbitration", "此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。"],
   ] as const)("%s by the road %s says %s", async (state, route, words) => {
     render(<ReviewFlowSheet state={state} route={route} side="right" />);
     await userEvent.click(opener());
@@ -122,7 +123,7 @@ describe("ReviewFlowSheet", () => {
 
     it.each([
       ["(1) it settled the unit", "finalized", "arbitration", 0],
-      ["(2) something is left to the pool", "disputed", "arbitration", 1],
+      ["(2) something is left to the pool", "disputed", null, 1],
       ["(3) the pool settled the rest", "finalized", "exception", 2],
     ] as const)(
       "[04-02-S496] 負責人裁定而定稿的單位不寫成仲裁: %s",
@@ -147,6 +148,26 @@ describe("ReviewFlowSheet", () => {
       },
     );
   });
+
+  it.each([
+    ["zh-TW", "修正或無法裁決", "仲裁後", "等待仲裁或例外池處置。"],
+    ["en", "Modified or cannot adjudicate", "After arbitration", "awaiting arbitration"],
+  ] as const)(
+    "仲裁者的爭議也說走到哪裡 (%s): the road into it is walked, and none out of it",
+    async (language, road, out, words) => {
+      await changeInterfaceLanguage(language);
+      render(<ReviewFlowSheet state="disputed" route={null} side="right" />);
+      await userEvent.click(screen.getByTestId("ws-flow-trigger"));
+      await screen.findByRole("dialog");
+
+      const branches = screen.getAllByTestId("review-track-branch");
+      const looks = new Map(
+        branches.map(({ textContent, dataset }) => [textContent, dataset.state]),
+      );
+      expect([looks.get(road), looks.get(out)]).toEqual(["done", "todo"]);
+      expect(screen.getByTestId("ws-flow-route")).toHaveTextContent(words);
+    },
+  );
 
   it("a road it does not know has no sentence", async () => {
     render(

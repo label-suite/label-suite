@@ -4,7 +4,7 @@
  * nothing is left or nothing could be read.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
 import { formatLocalDateTime } from "@/lib/date";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { peekListFocus, takeListFocus } from "@/lib/list-focus";
 import { server } from "@/test/msw-server";
 
 import { FinalExceptionCard } from "./final-exception-card";
@@ -273,6 +274,19 @@ describe("讀不到", () => {
       expect(onAccessLoss).toHaveBeenCalledOnce();
     });
   });
+});
+
+it("the way in asks for the focus where it leads, and not when it is opened beside this page", async () => {
+  backend.pool = [poolRow(1)];
+  draw();
+  await rows();
+  const [link] = screen.getAllByTestId("fep-resolve-link");
+  if (link === undefined) throw new Error("there is no way in");
+  fireEvent.click(link, { ctrlKey: true });
+  expect(peekListFocus("annotation-workspace")).toBeNull();
+  await userEvent.click(link);
+
+  expect(takeListFocus("annotation-workspace")).toBe("page");
 });
 
 describe("用錨點打開", () => {

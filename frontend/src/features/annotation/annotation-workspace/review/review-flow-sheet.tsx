@@ -22,7 +22,7 @@ import { ReviewStatusTrack, type UnitState } from "./review-status-track";
 export interface ReviewFlowSheetProps {
   /** How far the unit is. */
   state: UnitState;
-  /** Which way it went; null while the platform has not said. */
+  /** Which way it went; null until it is settled and that was read. */
   route: ReviewRoute | null;
   /** Who ruled on it, also while something of it is left; null while nobody has. */
   ruledAs?: RuledByRole | null;
@@ -30,11 +30,12 @@ export interface ReviewFlowSheetProps {
   side: SheetSide;
 }
 
-/** The sentence about its way; null while the way is not known, which a unit nobody reviewed has none of. */
+/** The sentence about its way; null while the way of a settled unit is not known. */
 function routeKey(state: UnitState, route: ReviewRoute | null, ruledAs: RuledByRole | null) {
   if (state === "pending") return "review.flow.pending";
-  if (route === null) return null;
+  // The platform says no way before a unit is settled, but only one leads into a dispute.
   if (state === "disputed") return "review.flow.disputed";
+  if (route === null) return null;
   if (route === "arbitration" && ruledAs === "project_leader") return "review.flow.leader";
   return `review.flow.${route}` as const;
 }

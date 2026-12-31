@@ -299,9 +299,23 @@ test("一項兩者皆非經例外池收尾: from the pool into it and back, and 
     "最終例外池 · 1 項待處置",
   );
 
-  await test.step("in, and back without deciding: he is at the pool", async () => {
-    await resolveLink(page).click();
+  await test.step("[04-02-S496] (2) the reviewer reads that something is left to the pool", async () => {
+    await reviewer.goto(unitAddress(task.id, unit));
+    await reviewer.getByTestId("ws-flow-trigger").click();
+    const drawer = reviewer.getByRole("dialog");
+    await expect(drawer.getByTestId("ws-flow-route")).toHaveText(
+      "此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。",
+    );
+    await expect(drawer.locator('[data-testid=review-track-branch][data-state="done"]')).toHaveText(
+      ["修正或無法裁決"],
+    );
+  });
+
+  await test.step("in with the keyboard, and back without deciding: the focus is at each title", async () => {
+    await resolveLink(page).focus();
+    await page.keyboard.press("Enter");
     await expect(exceptionName(page)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await page
       .getByRole("navigation", { name: "頁面路徑" })
       .getByRole("link", { name: task.name })
@@ -309,11 +323,16 @@ test("一項兩者皆非經例外池收尾: from the pool into it and back, and 
     await expectAtPool(page, task.id);
     await expect(poolRows(page)).toHaveCount(1);
     await expect(resolveLink(page)).toBeInViewport();
+    await expect(poolCard(page).getByRole("heading", { level: 2 })).toBeFocused();
   });
 
   await test.step("in again and settled: back at the empty pool", async () => {
     await resolveLink(page).click();
     await expect(actionButton(page, "annotator")).toBeEnabled();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await page.reload();
+    await expect(actionButton(page, "annotator")).toBeEnabled();
+    await expect(page.locator("body")).toBeFocused();
     await decideOn(page, "annotator");
     await confirmButton(page).click();
     await expectAtPool(page, task.id);
