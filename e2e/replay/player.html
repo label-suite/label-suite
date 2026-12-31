@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{NAME}}</title>
+    <meta name="claude:search" content="{{SEARCH}}" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap"
+    />
+    <style>
+      /* The colours are those of design/system/tokens/tokens.css; an uploaded page cannot read that file. */
+      :root {
+        color-scheme: light;
+        --primary: #6366f1;
+        --strong: #4f46e5;
+        --soft: #eef2ff;
+        --softline: #c7d2fe;
+        --page: #f5f3ff;
+        --card: #fff;
+        --ink: #1e1b4b;
+        --muted: #5e6b7f;
+        --line: #e2e8f0;
+        --ctl: #7c899d;
+        --ok: #15803d;
+        --warn: #a16207;
+        --warnbg: #fefce8;
+        --warnline: #fef08a;
+        --shadow: 0 4px 24px rgba(99, 102, 241, 0.1), 0 1px 4px rgba(0, 0, 0, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --primary: #818cf8;
+          --strong: #a5b4fc;
+          --soft: #1e1b4b;
+          --softline: #3f3b86;
+          --page: #0b0b12;
+          --card: #16161f;
+          --ink: #e2e8f0;
+          --muted: #9ca3af;
+          --line: #2a2a35;
+          --ctl: #6b7280;
+          --ok: #4ade80;
+          --warn: #facc15;
+          --warnbg: #1f1b0a;
+          --warnline: #4d430f;
+          --shadow: none;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --primary: #818cf8;
+        --strong: #a5b4fc;
+        --soft: #1e1b4b;
+        --softline: #3f3b86;
+        --page: #0b0b12;
+        --card: #16161f;
+        --ink: #e2e8f0;
+        --muted: #9ca3af;
+        --line: #2a2a35;
+        --ctl: #6b7280;
+        --ok: #4ade80;
+        --warn: #facc15;
+        --warnbg: #1f1b0a;
+        --warnline: #4d430f;
+        --shadow: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          400 16px/1.6 Inter,
+          "Noto Sans TC",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1480px;
+        margin: 0 auto;
+        padding: 24px 24px 48px;
+      }
+      h1 {
+        font:
+          600 24px/1.35 "Crimson Pro",
+          "Noto Serif TC",
+          serif;
+        margin: 0;
+      }
+      h2 {
+        font-size: 16px;
+        font-weight: 600;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 0;
+      }
+      a {
+        color: var(--strong);
+      }
+      .lead {
+        color: var(--muted);
+        max-width: 68ch;
+        margin-top: 4px;
+      }
+      .refs {
+        font-size: 14px;
+        margin-top: 4px;
+        color: var(--muted);
+      }
+      .play {
+        display: grid;
+        grid-template-columns: 288px minmax(0, 1fr);
+        gap: 20px;
+        margin-top: 20px;
+        align-items: start;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+      }
+      nav.card {
+        padding: 12px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--primary);
+        outline-offset: 2px;
+      }
+      .btn {
+        white-space: nowrap;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid var(--ctl);
+        border-radius: 8px;
+        background: var(--card);
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--soft);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .btn.main {
+        background: #4f46e5;
+        border-color: #4f46e5;
+        color: #fff;
+      }
+      .btn.main:hover:not(:disabled) {
+        background: #4338ca;
+      }
+      #all {
+        width: 100%;
+        margin-bottom: 8px;
+      }
+      .speed {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .speed .btn {
+        padding: 0;
+      }
+      .speed .btn[aria-pressed="true"] {
+        background: var(--soft);
+        border-color: var(--primary);
+        color: var(--strong);
+        font-weight: 600;
+      }
+      ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .scene {
+        display: flex;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        align-items: center;
+        text-align: left;
+        border: 0;
+        background: none;
+        border-radius: 8px;
+        padding: 6px 8px;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .scene:hover {
+        background: var(--soft);
+      }
+      .scene .n {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        background: var(--soft);
+        color: var(--strong);
+      }
+      .scene[aria-expanded="true"] {
+        background: var(--soft);
+        color: var(--strong);
+      }
+      .scene[aria-expanded="true"] .n {
+        background: #4f46e5;
+        color: #fff;
+      }
+      .scene.seen .n {
+        background: none;
+        color: var(--ok);
+        border: 1.5px solid var(--ok);
+      }
+      .steps {
+        margin: 2px 0 8px 19px;
+        border-left: 2px solid var(--line);
+      }
+      .steps button {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        text-align: left;
+        border: 0;
+        background: none;
+        padding: 6px 8px 6px 14px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      .steps button:hover {
+        color: var(--ink);
+      }
+      .steps button[aria-current] {
+        color: var(--strong);
+        font-weight: 600;
+        box-shadow: -2px 0 0 var(--primary);
+      }
+      .screen {
+        overflow: hidden;
+      }
+      .cap {
+        background: #1e1b4b;
+        color: #fff;
+        padding: 12px 20px 14px;
+      }
+      .cap .where {
+        font-size: 13px;
+        color: #c7d2fe;
+        display: flex;
+        gap: 8px 12px;
+        flex-wrap: wrap;
+      }
+      .cap .who {
+        border: 1px solid #6366f1;
+        border-radius: 4px;
+        padding: 0 6px;
+        color: #fff;
+      }
+      .cap .say {
+        font-size: 18px;
+        font-weight: 600;
+        margin-top: 4px;
+      }
+      .cap .chk {
+        font-size: 14px;
+        color: #e0e7ff;
+        margin-top: 2px;
+      }
+      .cap .chk b {
+        color: #fde68a;
+        font-weight: 600;
+      }
+      .stage {
+        position: relative;
+        overflow: hidden;
+        aspect-ratio: 1440/900;
+        max-height: 72vh;
+        width: 100%;
+        background: var(--page);
+      }
+      .cam {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 0 0;
+        transition: transform 0.35s ease;
+      }
+      .cam canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .ptr {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+      }
+      .ptr svg {
+        position: absolute;
+        left: -3px;
+        top: -2px;
+        width: 30px;
+        height: 36px;
+        filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+      }
+      .ptr i {
+        position: absolute;
+        width: 44px;
+        height: 44px;
+        left: -22px;
+        top: -22px;
+        border-radius: 50%;
+        border: 3px solid #f59e0b;
+        background: rgba(245, 158, 11, 0.3);
+        opacity: 0;
+      }
+      .ring {
+        position: absolute;
+        border: 3px solid #f59e0b;
+        border-radius: 8px;
+        box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+        pointer-events: none;
+      }
+      .ctl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 12px 16px;
+        border-top: 1px solid var(--line);
+      }
+      .ctl .btn.main {
+        min-width: 88px;
+      }
+      .ctl .gap {
+        flex: 1;
+      }
+      .notes {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+        gap: 20px;
+        margin-top: 20px;
+      }
+      .notes section {
+        padding: 16px 20px;
+        font-size: 14px;
+      }
+      .notes ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+      .notes li + li,
+      .notes p + p {
+        margin-top: 6px;
+      }
+      .notes .note {
+        margin-top: 8px;
+        color: var(--muted);
+      }
+      .lost {
+        position: absolute;
+        z-index: 1;
+        inset: auto 0 0;
+        padding: 8px 16px;
+        background: var(--warnbg);
+        color: var(--warn);
+        font-size: 14px;
+      }
+      .notes .limit {
+        background: var(--warnbg);
+        border-color: var(--warnline);
+      }
+      .limit h2 {
+        color: var(--warn);
+      }
+      code {
+        font:
+          13px "JetBrains Mono",
+          ui-monospace,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 1000px) {
+        .play,
+        .notes {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .right {
+          order: -1;
+        }
+      }
+      @media (max-width: 640px) {
+        main {
+          padding: 16px 12px 32px;
+        }
+        .stage {
+          aspect-ratio: 1/1.05;
+          max-height: none;
+        }
+        .ctl .gap {
+          display: none;
+        }
+        .ctl .btn {
+          flex: 1 0 28%;
+          padding: 0 8px;
+        }
+        .cap {
+          padding: 12px 14px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .cam {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>{{HEADING}}</h1>
+        <p class="lead">{{LEAD}}</p>
+        <p class="refs">{{ISSUE}} · {{PR}} · 畫面錄自實際執行的系統，資料是編的</p>
+      </header>
+      <div class="play">
+        <nav class="card" aria-label="情境">
+          <button id="all" class="btn main">從頭播放全部</button>
+          <div class="speed" id="speed" role="group" aria-label="播放速度">
+            <button class="btn" data-x="0.6" aria-pressed="false">慢</button
+            ><button class="btn" data-x="1" aria-pressed="true">正常</button
+            ><button class="btn" data-x="1.8" aria-pressed="false">快</button>
+          </div>
+          <ol id="list"></ol>
+        </nav>
+        <div class="card screen right">
+          <div class="cap" aria-live="polite">
+            <p class="where"><span id="where"></span><span id="who" class="who"></span></p>
+            <p class="say" id="say"></p>
+            <p class="chk"><b>要看到</b>　<span id="chk"></span></p>
+          </div>
+          <div class="stage" id="stage">
+            <p class="lost" id="lost" role="alert" hidden>
+              有圖片沒有載入，回放停在這裡。請回報這個連結。
+            </p>
+            <div class="cam" id="cam">
+              <canvas id="img" role="img"></canvas>
+              <div class="ring" id="ring"></div>
+              <div class="ptr" id="ptr" aria-hidden="true">
+                <i id="rip"></i
+                ><svg viewBox="0 0 30 36">
+                  <path
+                    d="M3 2v25l6.5-6 4.2 10 5-2.1-4.2-9.8H23z"
+                    fill="#1E1B4B"
+                    stroke="#fff"
+                    stroke-width="2.2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="ctl">
+            <button class="btn" id="prev">上一步</button
+            ><button class="btn main" id="toggle">播放</button
+            ><button class="btn" id="next">下一步</button><span class="gap"></span
+            ><button class="btn" id="zoom" aria-pressed="false">放大重點</button>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        {{LIMITS}}
+        <section class="card">
+          <h2>這次沒有錄到</h2>
+          {{NOT_RECORDED}}
+        </section>
+        <section class="card">
+          <h2>想自己操作</h2>
+          {{TRY_IT}}
+        </section>
+      </div>
+    </main>
+    <script>
+      {
+        const SCENES = "SCENES";
+        const $ = (id) => document.getElementById(id);
+        const flat = SCENES.flatMap((s, i) => s.steps.map((t, j) => ({ ...t, i, j })));
+        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // Each step is a short timeline: the pointer goes to a control and clicks, letters go in, the result is shown.
+        const GLIDE = calm ? 0 : 700,
+          PRESS = 260,
+          KEY = 95;
+        flat.forEach((t, n) => {
+          let T = 0;
+          t.cues = [];
+          t.frames.forEach((f, k) => {
+            t.cues.push({ t: T, k });
+            if (f.at) {
+              const go = T + (k ? 150 : 600);
+              t.cues.at(-1).move = [go, go + GLIDE];
+              T = go + GLIDE + PRESS;
+            } else if (k < t.frames.length - 1) T += k && !t.frames[k - 1].typed ? 300 : KEY;
+          });
+          t.done = T;
+          t.end = T + Math.max(2200, 900 + (t.check.length + (t.done ? 0 : t.say.length)) * 95);
+        });
+        const pics = {},
+          pic = (n) =>
+            (pics[n] ??= Object.assign(new Image(), {
+              onerror: () => {
+                $("lost").hidden = false;
+              },
+              src: `shots/${n}.webp`,
+            }));
+        const load = (n) => flat[n] && flat[n].frames.forEach((f) => pic(f.shot));
+        let at = 0,
+          clock = 0,
+          playing = false,
+          last = 0,
+          until = "all",
+          speed = 1,
+          focus = innerWidth <= 640,
+          from = null,
+          drawn = "",
+          z = 1,
+          aim = "";
+        const seen = new Set();
+        SCENES.forEach((s, i) => {
+          const first = flat.findIndex((t) => t.i === i),
+            li = document.createElement("li"),
+            b = document.createElement("button");
+          b.className = "scene";
+          b.innerHTML = '<span class="n"></span><span></span>';
+          b.lastChild.textContent = s.title;
+          b.onclick = () => run(first, "scene");
+          const ol = document.createElement("ol");
+          ol.className = "steps";
+          s.steps.forEach((t, j) => {
+            const l = document.createElement("li"),
+              c = document.createElement("button");
+            c.textContent = t.say;
+            c.onclick = () => run(first + j, "step");
+            l.append(c);
+            ol.append(l);
+          });
+          li.append(b, ol);
+          $("list").append(li);
+        });
+        const camera = () => {
+          const t = flat[at],
+            W = $("stage").clientWidth,
+            H = $("stage").clientHeight,
+            fit = Math.min(W / t.w, H / t.h);
+          z = fit;
+          if (focus)
+            z = Math.max(
+              fit,
+              t.w > 700 ? (W < 640 ? 0.64 : Math.max(1, fit * 1.3)) : Math.min(1.1, W / t.w),
+            );
+          const cue = now(),
+            p = t.frames[cue.k],
+            goal =
+              clock < t.done && !t.frames.some((f) => f.typed)
+                ? p.at || t.frames.find((f) => f.at)?.at
+                : null,
+            b = goal
+              ? { x: goal.x, y: goal.y, width: 0, height: 0 }
+              : t.box || { x: 0, y: 0, width: t.w, height: t.h };
+          const put = (size, view, mid) =>
+            size * z <= view
+              ? (view - size * z) / 2
+              : Math.min(0, Math.max(view - size * z, view / 2 - mid * z));
+          // What is larger than the view is shown from its beginning, where its words are.
+          const half = (size, view) => Math.min(size / 2, view / z / 2 - 10);
+          const c = $("cam");
+          c.style.width = t.w + "px";
+          c.style.height = t.h + "px";
+          c.style.transform = `translate(${put(t.w, W, b.x + half(b.width, W))}px,${put(t.h, H, b.y + half(b.height, H))}px) scale(${z})`;
+          $("zoom").textContent = focus ? "看整個畫面" : "放大重點";
+        };
+        const now = () => flat[at].cues.findLast((c) => c.t <= clock) || flat[at].cues[0];
+        const paint = () => {
+          const t = flat[at],
+            cue = now(),
+            f = t.frames[cue.k],
+            im = pic(f.shot),
+            over = clock >= t.done;
+          if (drawn !== f.shot && im.complete && im.naturalWidth) {
+            const c = $("img");
+            if (c.width !== im.naturalWidth || c.height !== im.naturalHeight) {
+              c.width = im.naturalWidth;
+              c.height = im.naturalHeight;
+            }
+            c.getContext("2d").drawImage(im, 0, 0);
+            drawn = f.shot;
+          }
+          $("ring").style.display = over && t.box ? "" : "none";
+          let p = from,
+            hit = 0;
+          for (const c of t.cues) {
+            if (!c.move) continue;
+            const to = t.frames[c.k].at,
+              [a, b] = c.move;
+            if (clock >= b) {
+              p = to;
+              hit = Math.max(hit, clock < b + 520 ? 1 - (clock - b) / 520 : 0);
+            } else {
+              const q = Math.max(0, (clock - a) / (b - a || 1)),
+                e = q < 0.5 ? 4 * q * q * q : 1 - (2 - 2 * q) ** 3 / 2;
+              p = { x: p.x + (to.x - p.x) * e, y: p.y + (to.y - p.y) * e };
+              break;
+            }
+          }
+          const acts = t.done > 0;
+          $("ptr").style.display = acts && p ? "" : "none";
+          if (p)
+            $("ptr").style.transform =
+              `translate(${p.x}px,${p.y}px) scale(${(1 / z) * (innerWidth < 640 ? 0.8 : 1)})`;
+          $("rip").style.opacity = hit;
+          $("rip").style.transform = `scale(${1.5 - hit * 0.9})`;
+          const key = at + (over ? "r" : "a" + cue.k * (f.at ? 1 : 0));
+          if (key !== aim) {
+            aim = key;
+            camera();
+            if (over && t.j === SCENES[t.i].steps.length - 1) {
+              seen.add(t.i);
+              marks();
+            }
+          }
+          return drawn === f.shot;
+        };
+        const marks = () => {
+          const t = flat[at];
+          [...$("list").children].forEach((li, i) => {
+            const on = i === t.i,
+              h = li.firstChild;
+            h.setAttribute("aria-expanded", on);
+            h.classList.toggle("seen", seen.has(i) && !on);
+            h.firstChild.textContent = seen.has(i) && !on ? "✓" : i + 1;
+            li.lastChild.hidden = !on;
+            [...li.lastChild.children].forEach((l, j) =>
+              on && j === t.j
+                ? l.firstChild.setAttribute("aria-current", "step")
+                : l.firstChild.removeAttribute("aria-current"),
+            );
+          });
+        };
+        const lastAt = (n) => flat[n]?.frames.findLast((f) => f.at)?.at;
+        const go = (n) => {
+          at = Math.max(0, Math.min(flat.length - 1, n));
+          clock = 0;
+          const t = flat[at],
+            s = SCENES[t.i],
+            b = t.box;
+          from = (t.j && lastAt(at - 1)) || { x: t.w * 0.5, y: t.h * 0.94 };
+          load(at);
+          load(at + 1);
+          $("img").setAttribute("aria-label", `${t.say}。${t.check}`);
+          if (b)
+            Object.assign($("ring").style, {
+              left: b.x - 7 + "px",
+              top: b.y - 7 + "px",
+              width: b.width + 14 + "px",
+              height: b.height + 14 + "px",
+            });
+          $("where").textContent =
+            `情境 ${t.i + 1}/${SCENES.length}　${s.title}　步驟 ${t.j + 1}/${s.steps.length}`;
+          $("who").textContent = t.who;
+          $("say").textContent = t.say;
+          $("chk").textContent = t.check;
+          $("prev").disabled = at === 0;
+          $("next").disabled = at === flat.length - 1;
+          marks();
+          aim = "";
+          paint();
+        };
+        const label = () => {
+          $("toggle").textContent = playing ? "暫停" : "播放";
+        };
+        const stop = () => {
+          playing = false;
+          label();
+        };
+        const play = () => {
+          if (playing) return;
+          playing = true;
+          last = performance.now();
+          label();
+          requestAnimationFrame(tick);
+        };
+        const run = (n, how) => {
+          until = how;
+          go(n);
+          play();
+        };
+        // The clock waits for a picture that has not arrived yet.
+        const tick = (t) => {
+          if (!playing) {
+            if (!paint()) requestAnimationFrame(tick);
+            return;
+          }
+          const ready = paint();
+          if (ready) clock += Math.min(t - last, 100) * speed;
+          last = t;
+          const s = flat[at],
+            n = flat[at + 1];
+          if (until === "step" && clock >= s.done + 400) {
+            paint();
+            return stop();
+          }
+          if (clock >= s.end) {
+            if (!n || (until === "scene" && n.i !== s.i)) {
+              paint();
+              return stop();
+            }
+            go(at + 1);
+          }
+          requestAnimationFrame(tick);
+        };
+        $("all").onclick = () => run(0, "all");
+        $("speed").onclick = (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          speed = +b.dataset.x;
+          [...$("speed").children].forEach((c) => c.setAttribute("aria-pressed", c === b));
+        };
+        $("toggle").onclick = () => {
+          if (playing) return stop();
+          const s = flat[at];
+          until = "all";
+          if (clock >= s.done + 400 && clock > 0) go(flat[at + 1] ? at + 1 : 0);
+          play();
+        };
+        $("prev").onclick = () => run(at - 1, "step");
+        $("next").onclick = () => run(at + 1, "step");
+        $("zoom").onclick = () => {
+          focus = !focus;
+          camera();
+          paint();
+        };
+        addEventListener("keydown", (e) => {
+          if (e.altKey || e.metaKey || e.ctrlKey) return;
+          if (e.key === "ArrowRight" && at < flat.length - 1) run(at + 1, "step");
+          if (e.key === "ArrowLeft" && at) run(at - 1, "step");
+        });
+        new ResizeObserver(() => {
+          camera();
+          paint();
+        }).observe($("stage"));
+        go(0);
+        if (!calm) play();
+        else requestAnimationFrame(tick);
+      }
+    </script>
+  </body>
+</html>

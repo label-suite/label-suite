@@ -1,9 +1,10 @@
 /**
  * The only place that reads E2E_BASE_URL, E2E_API_URL, E2E_TARGET and
  * E2E_WITHOUT_CHROMIUM and holds their local defaults (testing-agent-rules T8;
- * system-design D8, D8a; #568 system-design D5).
+ * system-design D8, D8a; #568 system-design D5). Only shared/run-paths.ts reads
+ * E2E_TARGET too, to give a step replay a directory of its own.
  *
- * Two ways to run:
+ * Three ways to run:
  *
  * - Default (E2E_TARGET unset or any other value): Playwright starts the
  *   backend and the Vite dev server itself and runs every spec except
@@ -13,6 +14,11 @@
  *   against either Compose tier. No web server is started, E2E_API_URL is not
  *   read, only public-entry/**\/*.spec.ts runs, and E2E_BASE_URL is required:
  *   unset or empty fails here instead of falling back to the dev server.
+ * - E2E_TARGET=replay: records the step replay of one issue
+ *   (replay/issues/<issue>.replay.ts, #1549). `pnpm replay <issue>` sets it. The
+ *   servers are the default mode's, on ports and a database of their own, and a
+ *   server that already answers there is refused, never used. No other mode
+ *   collects a *.replay.ts file.
  *
  * In the default mode:
  *
@@ -71,9 +77,11 @@
  *   accepts RESEND_API_BASE_URL only outside production, so compose files
  *   never carry it.
  */
+import path from "node:path";
+
 import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 
-import { appServers } from "./shared/app-servers.ts";
+import { appServers, type AppServerOptions } from "./shared/app-servers.ts";
 import type { MailStubOptions } from "./shared/fixtures/index.ts";
 import { OUTPUT_DIR, SQLITE_PATH } from "./shared/run-paths.ts";
 
@@ -81,6 +89,10 @@ const DEFAULT_BASE_URL = "http://localhost:5173";
 const DEFAULT_API_URL = "http://localhost:8000";
 /** The mail stub's address in the default run; not configurable, used nowhere else. */
 const MAIL_STUB_URL = new URL("http://127.0.0.1:4319");
+/** Where a step replay runs: not the development servers, the journeys or QA. */
+const REPLAY_BASE_URL = new URL("http://localhost:5273");
+const REPLAY_API_URL = new URL("http://localhost:8273");
+const REPLAY_MAIL_STUB_URL = new URL("http://127.0.0.1:4273");
 
 /**
  * The value of every credential the backend needs only to count as configured:
@@ -146,13 +158,10 @@ function readUrl(name: string, fallback?: string): URL {
   return url;
 }
 
-/** Whether to target a running public entry point instead of dev servers. */
-const targetsCompose = process.env.E2E_TARGET === "compose";
-
 /** Whether the matrix projects run without the chromium project before them (one CI part). */
 const withoutChromium = process.env.E2E_WITHOUT_CHROMIUM === "true";
 
-/** Settings shared by both ways to run. */
+/** Settings shared by every way to run. */
 const shared = {
   testDir: ".",
   outputDir: OUTPUT_DIR,
@@ -166,7 +175,7 @@ const shared = {
 /** The config type, carrying this project's own `use` option. */
 type Config = PlaywrightTestConfig<MailStubOptions>;
 
-/** The browser options shared by both ways to run, for a given base URL. */
+/** The browser options shared by every way to run, for a given base URL. */
 function useFor(baseUrl: URL): Config["use"] {
   return {
     baseURL: baseUrl.origin,
@@ -188,6 +197,31 @@ function composeConfig(): Config {
     testIgnore: ["shared/**", "node_modules/**"],
     use: useFor(baseUrl),
   };
+}
+
+/** The three web servers; `reuse` lets a server that already answers stand in for one. */
+function webServers(
+  where: Pick<AppServerOptions, "baseUrl" | "apiUrl" | "mailStubUrl" | "uploadRoot">,
+  reuse: boolean,
+) {
+  return appServers({
+    ...where,
+    // A closed port: without it the backend falls back to this machine's real
+    // Redis, and reuseExistingServer makes that certain locally. It sends the
+    // login lockout, current-password and email-change counters down their
+    // fail-open path.
+    redisUrl: "redis://127.0.0.1:1",
+    sqlitePath: SQLITE_PATH,
+    // A journey that needs a certain result stores it with `setRoundIaa`.
+    iaaStandIn: false,
+    placeholder: PLACEHOLDER,
+    googleSignIn: true,
+  }).map((server) => ({
+    ...server,
+    reuseExistingServer: reuse,
+    timeout: server.name === "mail-stub" ? 30_000 : 120_000,
+    gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5_000 },
+  }));
 }
 
 /** The default: start the backend and the Vite dev server, skip public-entry/. */
@@ -240,31 +274,76 @@ function devServerConfig(): Config {
         dependencies: ["matrix-ceiling"],
       },
     ],
-    webServer: appServers({
-      baseUrl,
-      apiUrl,
-      mailStubUrl: MAIL_STUB_URL,
-      // A closed port: without it the backend falls back to this machine's real
-      // Redis, and reuseExistingServer makes that certain locally. It sends the
-      // login lockout, current-password and email-change counters down their
-      // fail-open path.
-      redisUrl: "redis://127.0.0.1:1",
-      sqlitePath: SQLITE_PATH,
-      // A journey that needs a certain result stores it with `setRoundIaa`.
-      iaaStandIn: false,
-      placeholder: PLACEHOLDER,
-      googleSignIn: true,
-    }).map((server) => ({
+    webServer: webServers({ baseUrl, apiUrl, mailStubUrl: MAIL_STUB_URL }, !isCI),
+  };
+}
+
+/**
+ * Refuses variables of the caller's shell that would take a recording to
+ * somebody else's service. DATABASE_URL wins over SQLITE_PATH, and the
+ * migrations run before the backend refuses it. The backend reads names in any
+ * case, so `redis_url` could win over the REDIS_URL given here. Only names are
+ * printed: a value may hold a password.
+ *
+ * @param given What the backend is started with.
+ */
+function refuseInherited(given: Readonly<Record<string, string>>): void {
+  const names = Object.keys(process.env).filter((name) => {
+    const upper = name.toUpperCase();
+    return upper === "DATABASE_URL" || (name !== upper && upper in given);
+  });
+  if (names.length > 0)
+    throw new Error(`Unset ${names.join(", ")}: a step replay uses only its own services.`);
+}
+
+/** E2E_TARGET=replay: record the steps of one issue, for pnpm replay. */
+function replayConfig(): Config {
+  const servers = webServers(
+    {
+      baseUrl: REPLAY_BASE_URL,
+      apiUrl: REPLAY_API_URL,
+      mailStubUrl: REPLAY_MAIL_STUB_URL,
+      uploadRoot: path.join(OUTPUT_DIR, "uploads"),
+    },
+    false,
+  );
+  for (const { env } of servers) refuseInherited(env);
+  return {
+    ...shared,
+    reporter: [["list"]],
+    retries: 0,
+    timeout: 300_000,
+    use: {
+      ...useFor(REPLAY_BASE_URL),
+      mailStubUrl: REPLAY_MAIL_STUB_URL.origin,
+      trace: "off",
+    },
+    projects: [
+      { name: "setup", testMatch: "**/*.setup.ts" },
+      {
+        name: "replay",
+        testMatch: "replay/issues/*.replay.ts",
+        // Sharp enough to read when the page is zoomed in.
+        use: { ...devices["Desktop Chrome"], deviceScaleFactor: 1.5 },
+        dependencies: ["setup"],
+      },
+    ],
+    // Mail goes to the stub itself, never through a proxy of the caller's shell.
+    webServer: servers.map((server) => ({
       ...server,
-      reuseExistingServer: !isCI,
-      timeout: server.name === "mail-stub" ? 30_000 : 120_000,
-      gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5_000 },
+      env: { ...server.env, NO_PROXY: "*", no_proxy: "*" },
     })),
   };
 }
 
+/** The config of the way to run that E2E_TARGET names. */
+function configOf(target: string | undefined): Config {
+  if (target === "compose") return composeConfig();
+  return target === "replay" ? replayConfig() : devServerConfig();
+}
+
 // Built before defineConfig, so a missing E2E_BASE_URL in compose mode fails
 // before any test is collected or any server is started.
-const config = targetsCompose ? composeConfig() : devServerConfig();
+const config = configOf(process.env.E2E_TARGET);
 
 export default defineConfig<MailStubOptions>(config);
