@@ -209,20 +209,23 @@ describe("the recordings", () => {
   });
 
   it("start nothing when the shell names a database or a service in another spelling", () => {
-    const named = (name) => () =>
-      under("replay", [PLAYWRIGHT, "test", "--list"], {
+    const named = (target, name) => () =>
+      under(target, [PLAYWRIGHT, "test", "--list"], {
         [name]: "made-up://secret@db.example.test",
       });
-    for (const name of ["DATABASE_URL", "database_url", "redis_url", "Resend_Api_Base_Url"]) {
-      assert.throws(named(name), (error) => {
-        const said = `${error.stdout}${error.stderr}`;
-        assert.match(said, new RegExp(`Unset ${name}:`));
-        assert.doesNotMatch(said, /secret/);
-        return true;
-      });
+    // The journeys (#1553) and the recordings.
+    for (const target of [undefined, "replay"]) {
+      for (const name of ["DATABASE_URL", "database_url", "redis_url", "Resend_Api_Base_Url"]) {
+        assert.throws(named(target, name), (error) => {
+          const said = `${error.stdout}${error.stderr}`;
+          assert.match(said, new RegExp(`Unset ${name}:`));
+          assert.doesNotMatch(said, /secret/);
+          return true;
+        });
+      }
+      // The spelling the config itself gives is replaced by it.
+      assert.match(named(target, "REDIS_URL")(), /Total: \d+ tests/);
     }
-    // The spelling the config itself gives is replaced by it.
-    assert.match(named("REDIS_URL")(), /part a/);
   });
 
   it("give the backend every address outside itself, and no proxy", () => {

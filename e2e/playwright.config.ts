@@ -83,6 +83,7 @@ import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/te
 
 import { appServers, type AppServerOptions } from "./shared/app-servers.ts";
 import type { MailStubOptions } from "./shared/fixtures/index.ts";
+import { inheritedServiceNames } from "./shared/inherited-services.ts";
 import { OUTPUT_DIR, SQLITE_PATH } from "./shared/run-paths.ts";
 
 const DEFAULT_BASE_URL = "http://localhost:5173";
@@ -199,12 +200,17 @@ function composeConfig(): Config {
   };
 }
 
-/** The three web servers; `reuse` lets a server that already answers stand in for one. */
+/**
+ * The three web servers; `reuse` lets a server that already answers stand in for one.
+ *
+ * @throws Error naming the variables of the shell that would lead to somebody else's service,
+ *   before any server is started.
+ */
 function webServers(
   where: Pick<AppServerOptions, "baseUrl" | "apiUrl" | "mailStubUrl" | "uploadRoot">,
   reuse: boolean,
 ) {
-  return appServers({
+  const servers = appServers({
     ...where,
     // A closed port: without it the backend falls back to this machine's real
     // Redis, and reuseExistingServer makes that certain locally. It sends the
@@ -216,7 +222,11 @@ function webServers(
     iaaStandIn: false,
     placeholder: PLACEHOLDER,
     googleSignIn: true,
-  }).map((server) => ({
+  });
+  const names = inheritedServiceNames(servers);
+  if (names.length > 0)
+    throw new Error(`Unset ${names.join(", ")}: an e2e run uses only its own services.`);
+  return servers.map((server) => ({
     ...server,
     reuseExistingServer: reuse,
     timeout: server.name === "mail-stub" ? 30_000 : 120_000,
@@ -278,24 +288,6 @@ function devServerConfig(): Config {
   };
 }
 
-/**
- * Refuses variables of the caller's shell that would take a recording to
- * somebody else's service. DATABASE_URL wins over SQLITE_PATH, and the
- * migrations run before the backend refuses it. The backend reads names in any
- * case, so `redis_url` could win over the REDIS_URL given here. Only names are
- * printed: a value may hold a password.
- *
- * @param given What the backend is started with.
- */
-function refuseInherited(given: Readonly<Record<string, string>>): void {
-  const names = Object.keys(process.env).filter((name) => {
-    const upper = name.toUpperCase();
-    return upper === "DATABASE_URL" || (name !== upper && upper in given);
-  });
-  if (names.length > 0)
-    throw new Error(`Unset ${names.join(", ")}: a step replay uses only its own services.`);
-}
-
 /** E2E_TARGET=replay: record the steps of one issue, for pnpm replay. */
 function replayConfig(): Config {
   const servers = webServers(
@@ -307,7 +299,6 @@ function replayConfig(): Config {
     },
     false,
   );
-  for (const { env } of servers) refuseInherited(env);
   return {
     ...shared,
     reporter: [["list"]],
