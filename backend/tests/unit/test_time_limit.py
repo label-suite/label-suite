@@ -21,7 +21,7 @@ HANGING = {
     "sync": "def test_hangs():\n    time.sleep(60)  # here\n",
     "teardown of a failed test": (
         "@pytest.fixture\ndef stuck():\n    yield\n    time.sleep(60)  # here\n\n"
-        "def test_hangs(stuck):\n    raise AssertionError\n"
+        "def test_hangs(stuck):\n    raise AssertionError('the first reason')\n"
     ),
 }
 
@@ -83,3 +83,7 @@ def test_a_hanging_test_names_itself_and_fails_the_run(
     assert "Test over its time limit of 1 s: test_stuck.py::test_hangs" in said, said
     assert "(most recent call first)" in said, "the stacks of the threads"
     assert f'test_stuck.py", line {line + 1}' in said, said
+    if "raise" in body:
+        first = f"It had failed in call at {file.resolve()}:"
+        assert first in said, said
+        assert "AssertionError: the first reason" in said, said
