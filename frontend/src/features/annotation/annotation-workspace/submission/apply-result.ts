@@ -20,7 +20,7 @@ import type { NotifyWorkspace, WorkspaceNotice } from "../workspace-notice";
 import { readItem } from "../workspace-reads";
 import { roundOf } from "../workspace-rules";
 import { lockLostNotice } from "./answer-lock";
-import { isStored, planOf, wayOn } from "./round-rules";
+import { hasLater, isStored, planOf, wayOn } from "./round-rules";
 import { carriedBy, type WriteResult } from "./send-answer";
 import { discardAnswer } from "./unsaved-answers";
 
@@ -116,8 +116,18 @@ function noticeOf(
   }
 }
 
-/** Shows the notice; one that is not of what he sees begins with the item's name. */
-function tell(result: Told, isNamed: boolean, { position, notify, t }: WrittenItem): void {
+/**
+ * Shows the notice; one that is not of what he sees begins with the item's name.
+ *
+ * @param hasLost What he changed after he had sent it went, too: that is another
+ *   input than the one the result is about, so it is said beside it.
+ */
+function tell(
+  result: Told,
+  isNamed: boolean,
+  hasLost: boolean,
+  { position, notify, t }: WrittenItem,
+): void {
   const notice: WorkspaceNotice | null =
     result.kind === "notKnown"
       ? { variant: "warning", message: t()("notice.notKnown") }
@@ -125,7 +135,8 @@ function tell(result: Told, isNamed: boolean, { position, notify, t }: WrittenIt
   if (notice === null) return;
   const { message } = notice;
   const named = isNamed && position !== null;
-  notify({ ...notice, message: named ? t()("notice.of", { position, message }) : message });
+  const told = { ...notice, message: named ? t()("notice.of", { position, message }) : message };
+  notify(hasLost ? { ...told, variant: "warning", description: t()("notice.notStored") } : told);
 }
 
 /** After a success: the list is new when he goes back, and a submission leads on. */
@@ -148,6 +159,18 @@ async function goOn(result: WriteResult, hasStayed: boolean, written: WrittenIte
   if (!hasStayed) lead(shown);
 }
 
+/**
+ * What is kept of the item goes, with what is told of the result.
+ *
+ * @returns Whether something he changed after he had sent it goes unsaid by that:
+ *   「not stored」 is said of all of it, the other words only of what he sent.
+ */
+function dropAnswer(told: Told, key: string): boolean {
+  const hasLost = told.kind !== "taken" && hasLater(key);
+  discardAnswer(key);
+  return hasLost;
+}
+
 /** The item is not his any more, or was given out anew: what he holds of it goes. */
 async function leaveTaken(result: Told, written: WrittenItem): Promise<void> {
   const { client, scope, key, reading, page, isHere } = written;
@@ -155,13 +178,13 @@ async function leaveTaken(result: Told, written: WrittenItem): Promise<void> {
   const share = (await page()?.askShare()) ?? null;
   if (share?.isRead === false) {
     // Where he should be is not known, so what he filled in stays to be read.
-    if (share.isSeen) tell(result, !here, written);
+    if (share.isSeen) tell(result, !here, false, written);
     return;
   }
-  discardAnswer(key);
+  const hasLost = dropAnswer(result, key);
   const { datasetItemId } = reading.data;
   if (here && share?.opened === datasetItemId) await startItemOver(client, scope, datasetItemId);
-  tell(result, !here, written);
+  tell(result, !here, hasLost, written);
 }
 
 /**
@@ -214,9 +237,9 @@ export async function applyResult(result: WriteResult, written: WrittenItem): Pr
     await leaveTaken(told, written);
     return;
   }
-  if (plan.isOver) discardAnswer(key);
+  const hasLost = plan.isOver && dropAnswer(told, key);
   if (result.kind === "closed") close();
-  tell(told, plan.isNamed, written);
+  tell(told, plan.isNamed, hasLost, written);
   const known = knownOf(result);
   if (known !== undefined && carried === "same") await readSubmitted(known, written);
   if (isStored(result)) await goOn(result, hasStayed, written);

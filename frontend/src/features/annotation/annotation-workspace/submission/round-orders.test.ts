@@ -16,7 +16,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { OutputAnswer } from "../answering/use-item-answer";
 import { momentNow, withSubmitted, type FrameAnswer } from "../workspace-rules";
 import { takeOff, type Flight } from "./late-next";
-import { isStored, planOf, takeReading, wayOn, type Carried, type Loss } from "./round-rules";
+import {
+  hasLater,
+  isStored,
+  planOf,
+  takeReading,
+  wayOn,
+  type Carried,
+  type Loss,
+} from "./round-rules";
 import type { WriteResult } from "./send-answer";
 import type { StoredOutput, StoredStatus } from "./stored-answer";
 import {
@@ -52,6 +60,9 @@ interface Slot {
 interface Reading extends Slot {
   round: number;
 }
+/** What a notice claims of an input: every sentence is one of these, or claims nothing of it. */
+type Claim = "stored" | "notStored" | "notKnown";
+
 /** A frame, with what the count in it is made of. */
 interface Frame {
   answered: FrameAnswer;
@@ -140,8 +151,12 @@ class Run {
   private known = new Set<string>();
   /** What was stored and whose answer said so. */
   private acknowledged = new Set<string>();
-  /** What was told, and of which item. */
-  private told: { item: Item; word: string }[] = [];
+  /** What was claimed, and of which item: of what he sent, or of what he changed since. */
+  private told: { item: Item; claim: Claim }[] = [];
+  /** Everything he typed. */
+  private typed = new Set<string>();
+  /** What he typed, sent and never got an answer for, by its key. */
+  private unsettled = new Map<string, string>();
   private count = 0;
   /** Lost before the platform had them; they can still get there. */
   private strays: Request[] = [];
@@ -213,13 +228,22 @@ class Run {
     if (loss !== null) this.tellLoss(loss);
   }
   private tellLoss(loss: Loss): void {
-    this.told.push({ item: this.at, word: loss });
+    this.claim(this.at, ...(loss === "both" ? (["notKnown", "notStored"] as const) : [loss]));
     if (loss === "notKnown") return;
     for (const [key, text] of this.mine) {
       const place = `${key} ${text}`;
-      const isGone = textOf(key) !== text && !this.acknowledged.has(place);
+      // Of two that go at once, the one without an answer is meant by the other sentence.
+      const isOther = loss === "both" && this.unsettled.get(key) === text;
+      const isGone = textOf(key) !== text && !this.acknowledged.has(place) && !isOther;
       this.hold(!isGone || !this.stored.has(place), "「not stored」 is false");
     }
+  }
+  private claim(item: Item, ...claims: readonly Claim[]): void {
+    for (const claim of claims) this.told.push({ item, claim });
+  }
+  private isClaimed(key: string, claim: Claim): boolean {
+    const round = Number(key.slice(key.lastIndexOf("\u0000") + 1));
+    return this.told.some((each) => each.claim === claim && keyOf(each.item, round) === key);
   }
   private arrive(): void {
     const reading = this.arriving.get(this.at);
@@ -279,6 +303,7 @@ class Run {
       answerSaved(key, earlier, `${String(round)}.${String(slot.version)}`);
       this.acknowledged.add(`${key} ${slot.text}`);
     } else answerRefused(key, earlier);
+    this.unsettled.delete(key);
     request.earlier = null;
     request.sent = rememberSent(key, contentOf(text));
     request.sentAt = momentNow();
@@ -336,6 +361,8 @@ class Run {
     if (sent === null) return;
     if (!isStored(result)) {
       if (result.kind !== "unsure") answerRefused(key, sent);
+      // What he never changed, or knows to be stored, is nothing he could lose.
+      else if (this.isTyped(key, text)) this.unsettled.set(key, text);
       return;
     }
     const version = request.revision + 1;
@@ -396,13 +423,20 @@ class Run {
     const isTaken = result.kind === "taken" && !plan.isOver && hasFrame;
     // A refused slot is over; that a round is over is known from the item alone, not from the rule.
     if (isTaken) this.over.add(key);
-    if (plan.isOver || isTaken) discardAnswer(key);
+    const hasLost = (plan.isOver || isTaken) && this.drop(key, isTaken, plan.words);
     if (result.kind === "closed") this.closed.add(key);
-    this.tellResult(request, result, plan.words);
+    this.tellResult(request, result, plan.words, hasLost);
     if (isTaken && isHere) this.startOver();
     if (carried === "same") this.showSubmitted(request, result);
     if (result.kind === "submitted")
       this.lead(request, result.next, { isHere, hasStayed, hasFrame });
+  }
+  /** 「Not stored」 is said of all of it, the other words only of what he sent (`dropAnswer`). */
+  private drop(key: string, isTaken: boolean, words: "own" | Loss): boolean {
+    const saysNotStored = words === "notStored" || (isTaken && words === "own");
+    const hasLost = !saysNotStored && hasLater(key);
+    discardAnswer(key);
+    return hasLost;
   }
   /** Who has stayed needs no frame; the others need one, and it may not be there. */
   private lead(
@@ -438,20 +472,32 @@ class Run {
     this.ask(this.at);
   }
   /** What a notice claims has to be so. */
-  private tellResult(request: Request, result: WriteResult, words: "own" | Loss): void {
+  private tellResult(
+    request: Request,
+    result: WriteResult,
+    words: "own" | Loss,
+    hasLost: boolean,
+  ): void {
     const { item, round, text, isKept } = request;
     const key = keyOf(item, round);
-    this.told.push({ item, word: words === "own" ? result.kind : words });
-    if (words === "notKnown") return;
+    if (hasLost) this.claim(item, "notStored");
+    if (words === "notKnown") {
+      this.claim(item, "notKnown");
+      return;
+    }
     if (words === "own" && result.kind === "unsure") {
       // 「你填的內容還在」
       this.hold(getAnswer(key) !== null, "his input is not there any more");
+      this.claim(item, "notKnown");
       return;
     }
     if (words === "own" && isStored(result)) {
+      this.claim(item, "stored");
       this.hold(isKept, "「stored」 is false");
       return;
     }
+    // Everything else says that it is not stored, and of a submitted item that this is why.
+    this.claim(item, "notStored");
     const place = `${key} ${text}`;
     const isStoredUnsaid = this.stored.has(place) && !this.acknowledged.has(place);
     this.hold(!isKept && !isStoredUnsaid, "「not stored」 is false");
@@ -473,7 +519,7 @@ class Run {
   happen(event: Event): boolean {
     this.told = [];
     const done = this.step(event);
-    if (done) this.check(event);
+    if (done) this.check();
     return done;
   }
   private step(event: Event): boolean {
@@ -543,29 +589,53 @@ class Run {
     const text = `${String(reading.round)}:${String(this.count)}`;
     changeAnswer(key, { outputs: NO_CONTROLS, content: contentOf(text), position: 1 });
     this.mine.set(key, text);
+    this.typed.add(`${key} ${text}`);
     return true;
-  }
-
-  private roundOfKey(key: string): number {
-    return Number(key.slice(key.lastIndexOf("\u0000") + 1));
   }
 
   private hold(isTrue: boolean, what: string): void {
     if (!isTrue) throw new Error(what);
   }
-  private check(event: Event): void {
-    // What he typed is there, or it is stored in its round, or he was told that its round is over.
+  /**
+   * What he typed last is there; or it is stored and he knows it; or its round is
+   * over and he is told so of this very input: that it is not stored, and only when
+   * it was sent and never answered that nobody knows.
+   */
+  private checkInputs(): void {
     for (const [key, text] of this.mine) {
       if (textOf(key) === text) continue;
-      const isInPlace = this.stored.has(`${key} ${text}`);
-      this.hold(isInPlace || this.over.has(key), "his input went without a reason");
-      const isTold = this.told.some(({ item }) => key === keyOf(item, this.roundOfKey(key)));
-      this.hold(
-        isInPlace || isTold || event === "type",
-        "his input went without a word of its item",
-      );
       this.mine.delete(key);
+      if (this.acknowledged.has(`${key} ${text}`) || this.isDrawn(key, text)) continue;
+      this.hold(this.over.has(key), "his input went without a reason");
+      const isUnknown = this.unsettled.get(key) === text;
+      this.hold(
+        this.isClaimed(key, isUnknown ? "notKnown" : "notStored"),
+        `it is not said of this input that it is ${isUnknown ? "not known" : "not stored"}`,
+      );
     }
+    // What he sent before that and never got an answer for is another input.
+    for (const [key, text] of this.unsettled) {
+      if (getAnswer(key)?.sent != null) continue;
+      this.unsettled.delete(key);
+      if (this.isDrawn(key, text)) continue;
+      this.hold(
+        this.isClaimed(key, "notKnown"),
+        "it is not said of what he sent that nobody knows",
+      );
+    }
+  }
+  /** He typed it, and does not know it to be stored. */
+  private isTyped(key: string, text: string): boolean {
+    const place = `${key} ${text}`;
+    return this.typed.has(place) && !this.acknowledged.has(place);
+  }
+  /** The page shows that this very input is what is stored. */
+  private isDrawn(key: string, text: string): boolean {
+    const reading = this.cache.get(this.at);
+    return reading?.text === text && keyOf(this.at, reading.round) === key;
+  }
+  private check(): void {
+    this.checkInputs();
     // Nothing of a round is in what is read of another.
     for (const { round, text } of this.cache.values())
       this.hold(text.startsWith(`${String(round)}:`), "an answer stands in another round");
@@ -648,6 +718,11 @@ describe("whatever the order", () => {
     [
       "with a submission stored whose answer is late, seen in the new round",
       ["type", "submit", "reach", "publish", "away and back", "item arrives"],
+      4,
+    ],
+    [
+      "with a submission stored, changed since, and the task published again",
+      ["type", "submit", "type", "reach", "publish"],
       4,
     ],
     [

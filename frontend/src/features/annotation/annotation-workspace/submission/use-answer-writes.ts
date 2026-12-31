@@ -140,11 +140,14 @@ export function useAnswerWrites(
       write,
       tellLost: (loss, lock = null) => {
         const { t: words } = latest.current;
-        notify(
-          lock === null
-            ? { variant: "warning", message: words(`notice.${loss}`) }
-            : lockLostNotice(lock, words),
-        );
+        // The words of a lock claim that nothing is stored, which is not known of the others.
+        if (lock !== null && loss === "notStored") {
+          notify(lockLostNotice(lock, words));
+          return;
+        }
+        const message = words(loss === "notStored" ? "notice.notStored" : "notice.notKnown");
+        const also = loss === "both" ? { description: words("notice.notStored") } : {};
+        notify({ variant: "warning", message, ...also });
       },
       notify,
     }),
@@ -158,10 +161,8 @@ export function useAnswerWrites(
  * under way finds that out for itself.
  */
 export function forgetTaken(key: string, { tellLost }: Pick<AnswerWrites, "tellLost">): void {
-  for (const each of roundsOfItem(key)) {
-    if (writeUnderWay(each) !== null) continue;
-    const loss = lossOf(each);
-    if (loss !== null) tellLost(loss);
-    discardAnswer(each);
-  }
+  const rounds = roundsOfItem(key).filter((each) => writeUnderWay(each) === null);
+  const loss = lossOf(...rounds);
+  if (loss !== null) tellLost(loss);
+  for (const each of rounds) discardAnswer(each);
 }

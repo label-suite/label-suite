@@ -1127,6 +1127,86 @@ describe("退回草稿再發布之後，上一回合的結果才到", () => {
   });
 });
 
+describe("按下送出之後又改，而那一回合已經結束", () => {
+  /** Everything the notice says. */
+  const said = () => notice()?.querySelector("[data-slot=toast-text]")?.textContent;
+  const also = () => notice()?.querySelector("[data-slot=toast-description]")?.textContent;
+  const NOT_KNOWN = "沒有收到回應，不確定有沒有存入。";
+
+  it.each([
+    ["submission", "標記已送出"],
+    ["draft", "已儲存"],
+  ] as const)(
+    "%s: what he sent is stored, what he changed since is not, and he is told both",
+    async (action, words) => {
+      await openChanged();
+      const release = backend.hold(({ part }) => part === action);
+      await userEvent.click(button(action));
+      await waitFor(() => {
+        expect(writesOf(backend)).toHaveLength(1);
+      });
+      await userEvent.click(choice("positive"));
+      await away(() => {
+        startRound();
+        backend.submitted.clear();
+      });
+      act(release);
+
+      await waitFor(() => {
+        expect(said()).toBe(`樣本 1：${words}${NOT_STORED["zh-TW"]}`);
+      });
+      expect(notice()).toHaveAttribute("data-variant", "warning");
+      await settled();
+      expect(also()).toBe(NOT_STORED["zh-TW"]);
+      await expectUsable();
+    },
+  );
+
+  it("no answer came: nobody knows of what he sent, and what he changed since is not stored", async () => {
+    await openChanged();
+    backend.losesAnswers = true;
+    const release = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await waitFor(() => {
+      expect(writesOf(backend)).toHaveLength(1);
+    });
+    await userEvent.click(choice("positive"));
+    await away(startRound);
+    act(release);
+
+    await waitFor(() => {
+      expect(said()).toBe(`樣本 1：${NOT_KNOWN}${NOT_STORED["zh-TW"]}`);
+    });
+    expect(also()).toBe(NOT_STORED["zh-TW"]);
+  });
+
+  it("the same, found out only as he comes back", async () => {
+    await openChanged();
+    backend.losesAnswers = true;
+    await userEvent.click(submitButton());
+    await noticed(UNSURE["zh-TW"], "error");
+    backend.losesAnswers = false;
+    await userEvent.click(choice("positive"));
+    await away(startRound);
+
+    await waitFor(() => {
+      expect(said()).toBe(`${NOT_KNOWN}${NOT_STORED["zh-TW"]}`);
+    });
+    expect(also()).toBe(NOT_STORED["zh-TW"]);
+  });
+
+  it("nothing was changed since: only what became of what he sent", async () => {
+    const release = await submitAndReturn(null, () => {
+      startRound();
+      backend.submitted.clear();
+    });
+    act(release);
+
+    await noticed("樣本 1：標記已送出", "success");
+    expect(also()).toBeUndefined();
+  });
+});
+
 describe("審核在回應之前送出，而回應沒有來", () => {
   it.each([
     ["what he sent is what is stored", false],

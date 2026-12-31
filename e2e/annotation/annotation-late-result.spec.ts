@@ -41,6 +41,18 @@ test.beforeEach(async ({ page }) => {
   await signIn(page, member("晚到結果負責人"));
 });
 
+/** Who is at the workspace, and what lets go of the answer that is held for her. */
+let opened: { page: Page } | null = null;
+let letGo = () => {};
+
+// A held answer must finish before the page closes, also when an assertion threw.
+test.afterEach(async () => {
+  letGo();
+  const her = opened;
+  if (her !== null) await her.page.unrouteAll({ behavior: "wait" });
+  opened = null;
+});
+
 const label = (page: Page, name: string) =>
   answerBlock(page, LABELS.block).getByRole("button", { name, exact: true });
 
@@ -56,6 +68,7 @@ async function atTheFirst(browser: Browser, leaderPage: Page) {
     payload: { datasetRecordCount: 5 },
   });
   const { page } = await signedInPerson(browser, team.annotators[0]!);
+  opened = { page };
   const context = { taskId: task.id };
   const [item, second] = (await readOwnItems(page, context)).map(
     ({ datasetItemId }) => datasetItemId,
@@ -68,6 +81,7 @@ async function atTheFirst(browser: Browser, leaderPage: Page) {
 async function holdSubmission(page: Page, which: "request" | "answer") {
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
+  letGo = () => release();
   let arrive = () => {};
   const arrived = new Promise<void>((resolve) => (arrive = resolve));
   await page.route(
@@ -191,4 +205,30 @@ test("說得出是哪一個回合: a change that reaches the platform only after
   await choose(her.page, LABELS.first);
   await submitButton(her.page).click();
   await expect(progressText(her.page)).toHaveText("1 / 4 已送出");
+});
+
+test("按下送出之後又改的沒有存入: she is told that what she sent is submitted and what she changed since is not stored", async ({
+  browser,
+  page,
+}) => {
+  test.slow();
+  const her = await atTheFirst(browser, page);
+  const { arrived, release } = await holdSubmission(her.page, "answer");
+  await choose(her.page, LABELS.first);
+  await submitButton(her.page).click();
+  await arrived;
+  await choose(her.page, LABELS.second);
+  await away(her.page, her.title, () => publishAgain(page, her.page, her.context.taskId, her.item));
+  await expect(progressText(her.page)).toHaveText("0 / 4 已送出");
+
+  release();
+
+  await expect(toast(her.page)).toContainText(`樣本 1：${SUBMITTED}`);
+  await expect(toast(her.page)).toContainText(NOT_STORED);
+  await expect(label(her.page, LABELS.second)).toHaveAttribute("aria-pressed", "false");
+  await expect(saveState(her.page)).toHaveText(NEVER);
+  expect(await readAnswer(her.page, her.context, her.item)).toMatchObject({
+    status: "pending",
+    outputs: null,
+  });
 });
