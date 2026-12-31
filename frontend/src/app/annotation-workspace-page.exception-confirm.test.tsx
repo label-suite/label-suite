@@ -100,7 +100,9 @@ beforeEach(() => {
     exceptionUnit({ n: 1, disputes: [left("心房"), left("淤滯")] }),
     exceptionUnit({ n: 2, disputes: [left("心房"), left("淤滯")] }),
   ]);
-  server.use(getTaskHandler(taskData({ id: TASK_ID }), TASK_ID).handler);
+  server.use(
+    getTaskHandler(taskData({ id: TASK_ID, status: "official_run_in_progress" }), TASK_ID).handler,
+  );
 });
 afterEach(() => {
   pruneUnsavedExceptions([]);

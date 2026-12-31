@@ -24,7 +24,9 @@ import type {
   ExceptionResolutionDataResponse,
   ExceptionResolutionRequest,
   ExceptionWorkspaceDataResponse,
+  FinalExceptionDataPageResponse,
   ItemFieldData,
+  LeaderRulingPageDataResponse,
   ReviewAnnotatorData,
   ReviewGuidelineGroupData,
   ReviewedOutputData,
@@ -569,6 +571,31 @@ export function exceptionBackend(
             },
           } satisfies ExceptionWorkspaceDataResponse);
         }),
+      ),
+      // The task's page, where he comes from and goes back to, lists the same.
+      http.get(`${BASE}/final-exceptions`, () => {
+        const items = pending().map(({ unit, of, number }) => ({
+          ...{ exceptionId: idOf({ unit, number }), sampleId: `s-${String(unit.item)}` },
+          ...{ outputType: of.outputType, reviewer: unit.reviewer, arbiter: unit.ruler },
+          annotator: person(unit.annotator.name ?? "", unit.annotator.code),
+          ...{ ruledAs: "arbiter" as const, reason: of.why ?? "", isBlocked: false },
+          enteredAt: ENVELOPE.timestamp,
+        }));
+        const page = { total: items.length, limit: 20, offset: 0, totalPages: 1 };
+        return HttpResponse.json({
+          ...ENVELOPE,
+          data: { items, ...page, hasMore: false, nextOffset: null },
+        } satisfies FinalExceptionDataPageResponse);
+      }),
+      http.get(`${BASE}/leader-rulings`, () =>
+        HttpResponse.json({
+          ...ENVELOPE,
+          data: {
+            ...{ items: [], total: 0, limit: 20, offset: 0, totalPages: 0 },
+            ...{ hasMore: false, nextOffset: null, itemCount: 0, opening: "none" },
+            ...{ outputTypes: backend.outputTypes, itemNames: backend.itemNames },
+          },
+        } satisfies LeaderRulingPageDataResponse),
       ),
       http.get(`${BASE}/exception-items`, ({ request }) =>
         reply("queue", request, null, ({ offset }) => {

@@ -406,12 +406,38 @@
       "done": "Disposition recorded",
       "changed": "Something in this review unit changed after you opened it, so nothing was saved. Reload and decide again.",
       "entitiesChanged": "The entities used here changed after you opened this, so nothing was saved. The list is up to date now; check it and confirm again.",
-      "handled": "This exception was already handled. Here is another one.",
-      "empty": "Final exception pool is empty"
+      "handled": "This exception was already handled. Here is another one."
     },
     "unsaved": {
       "description": "Exceptions with unsaved changes: {{n}} ({{list}}). These changes will be lost if you close this tab."
     },
     "heading": "Exception disposition: {{task}}, {{place}}"
+  },
+  "leader": {
+    "source": {
+      "leader_no_arbiter": "Leader adjudication (no arbiter designated)",
+      "leader_arbiters_involved": "Leader adjudication (every arbiter annotated or reviewed this unit)"
+    },
+    "pageSize": "{{size}} / page",
+    "pool": {
+      "title": "Final exception pool · {{n}} pending",
+      "note": "Disputed items ruled \"Neither\", still unresolved. Resolve each one to settle its final outcome; until the pool is empty the round does not end and the task cannot be marked complete.",
+      "empty": "Final exception pool is empty",
+      "error": "The final exception pool could not be loaded",
+      "pages": "Final exception pool pagination",
+      "info": "{{total}} items · Page {{page}} / {{pages}}",
+      "sample": "Sample ID",
+      "annotator": "Annotator",
+      "reviewer": "Reviewer",
+      "outputType": "Disputed output type",
+      "source": "Decision source & reason",
+      "enteredAt": "Entered pool at",
+      "actions": "Actions",
+      "from": "{{source}} · {{reason}}",
+      "hidden": "Shown after you submit",
+      "resolve": "Resolve",
+      "resolveNamed": "Resolve: {{unit}}",
+      "table": "Final exception pool"
+    }
   }
 }

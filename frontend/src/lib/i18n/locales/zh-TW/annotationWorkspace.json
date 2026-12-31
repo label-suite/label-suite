@@ -406,12 +406,38 @@
       "done": "已完成處置",
       "changed": "這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。",
       "entitiesChanged": "用到的實體在你開啟之後有變動，這次沒有存入。清單已經更新，請看過再確認一次。",
-      "handled": "這一項已經處置過了，換到另一項。",
-      "empty": "最終例外池已清空"
+      "handled": "這一項已經處置過了，換到另一項。"
     },
     "unsaved": {
       "description": "還沒存下來的有 {{n}} 項例外：{{list}}。關閉後這些內容就沒了。"
     },
     "heading": "例外處置：{{task}}，{{place}}"
+  },
+  "leader": {
+    "source": {
+      "leader_no_arbiter": "負責人裁定（無指定仲裁者）",
+      "leader_arbiters_involved": "負責人裁定（仲裁者都標記過或審過這個單位）"
+    },
+    "pageSize": "{{size}} / 頁",
+    "pool": {
+      "title": "最終例外池 · {{n}} 項待處置",
+      "note": "裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果。例外池清空前，回合不會結束，任務也無法標記完成。",
+      "empty": "最終例外池已清空",
+      "error": "最終例外池載入失敗",
+      "pages": "最終例外池分頁",
+      "info": "共 {{total}} 項 · 第 {{page}} / {{pages}} 頁",
+      "sample": "樣本 ID",
+      "annotator": "標記員",
+      "reviewer": "審核員",
+      "outputType": "爭議輸出類型",
+      "source": "定案來源與理由",
+      "enteredAt": "落入例外池時間",
+      "actions": "操作",
+      "from": "{{source}} · {{reason}}",
+      "hidden": "送出後顯示",
+      "resolve": "進入處置",
+      "resolveNamed": "進入處置：{{unit}}",
+      "table": "最終例外池"
+    }
   }
 }

@@ -223,6 +223,8 @@
         "frontend/src/features/annotation/annotation-workspace/workspace-course.ts",
         "frontend/src/features/annotation/annotation-workspace/workspace-reads.ts",
         "frontend/src/features/annotation/annotation-workspace/workspace-screen.ts",
+        "frontend/src/features/annotation/leader-rulings/leader-reads.ts",
+        "frontend/src/features/annotation/leader-rulings/use-leader-block.ts",
         "frontend/src/lib/answer-entries.ts",
         "frontend/src/lib/final-answer.ts"
       ]

@@ -98,7 +98,9 @@ beforeEach(() => {
     exceptionUnit({ n: 1, disputes: [left("心房"), left("淤滯")] }),
     exceptionUnit({ n: 2 }),
   ]);
-  server.use(getTaskHandler(taskData({ id: TASK_ID }), TASK_ID).handler);
+  server.use(
+    getTaskHandler(taskData({ id: TASK_ID, status: "official_run_in_progress" }), TASK_ID).handler,
+  );
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -441,8 +443,10 @@ describe("開到已經處置過的，或沒有寫是哪一項", () => {
       openAt(exceptionUrl());
 
       await atPool();
+      expect(await screen.findAllByText(empty)).toHaveLength(1);
       await settled();
-      expect(notices()).toBe(empty);
+      expect(screen.getAllByText(empty)).toHaveLength(1);
+      expect(notices()).toBe("");
       expect(getWorkspaceTabsSnapshot().state.tabs).toHaveLength(1);
     });
   });

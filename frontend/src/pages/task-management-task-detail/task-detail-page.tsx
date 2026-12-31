@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
+import { FinalExceptionCard, type LeaderScope } from "@/features/annotation";
 import { reportCurrentTaskRoles, showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
   SettingsLeaveDialog,
@@ -68,6 +69,12 @@ const REFUSED = {
   exceptionPool: "notices.reviewerExceptionPool",
 } as const satisfies Record<LeaderPlace, string>;
 
+/** What the project leader's blocks are of: the task as it is now. A draft has no run. */
+function scopeOf(detail: TaskDetailModel): LeaderScope | null {
+  if (detail.kind !== "ready" || detail.task.annotationStage === null) return null;
+  return { taskId: detail.task.id, runType: detail.task.annotationStage };
+}
+
 /** The model the view draws: a tab that is leaving keeps the loading screen. */
 function shownModel(model: TaskDetailModel, leaving: boolean): TaskDetailModel {
   return leaving ? { kind: "loading" } : model;
@@ -105,6 +112,10 @@ export function TaskDetailPage() {
   const settingsKey = settingsEditKey(tabId ?? "", params.taskId ?? "");
   const leave = useTaskDetailUnsaved(settingsKey);
   const documentTitle = t("documentTitle", { ns: "common", page: t("documentPage") });
+
+  const scope = scopeOf(detail);
+  // Another workspace tab may show the same task in the same place: it starts from its own reads.
+  const blockKey = `${tabId ?? ""}:${params.taskId ?? ""}`;
 
   const readyRoles = detail.kind === "ready" ? detail.task.viewer.roles : null;
   useEffect(() => {
@@ -150,7 +161,11 @@ export function TaskDetailPage() {
         onAccessLoss={detail.recheckAccess}
         notify={showToast}
         rulings={null}
-        exceptions={null}
+        exceptions={
+          scope === null ? null : (
+            <FinalExceptionCard key={blockKey} scope={scope} onAccessLoss={detail.recheckAccess} />
+          )
+        }
       />
       <SettingsLeaveDialog {...leave.dialog} />
     </div>

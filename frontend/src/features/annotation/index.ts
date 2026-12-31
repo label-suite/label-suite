@@ -70,4 +70,9 @@ export { useUnitName } from "./annotation-workspace/review/unit-name";
 export { DECISION_WORDS } from "./annotation-workspace/review/review-decisions";
 export { workspaceNotify } from "./annotation-workspace/workspace-notice";
 export { releaseAnnotationWorkspaceCaches } from "./annotation-workspace/annotation-workspace-cache";
+export {
+  FinalExceptionCard,
+  type FinalExceptionCardProps,
+} from "./leader-rulings/final-exception-card";
+export type { LeaderScope } from "./leader-rulings/leader-reads";
 export { NoActionableReview } from "./no-actionable-review";
