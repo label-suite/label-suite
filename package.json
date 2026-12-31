@@ -21,6 +21,7 @@
     "dev": "node scripts/dev.mjs",
     "sample-tasks": "node scripts/sample-tasks/seed.mjs",
     "qa": "node --disable-warning=ExperimentalWarning scripts/qa/cli.mjs",
+    "replay": "node e2e/replay/cli.mjs",
     "api:sync": "(cd backend && uv run python -m app.scripts.export_openapi) && pnpm --filter frontend api:generate",
     "check": "node scripts/check.mjs"
   },

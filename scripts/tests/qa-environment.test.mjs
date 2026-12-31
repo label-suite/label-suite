@@ -2,6 +2,7 @@
 // snapshot comes back only into the same migration (#1489). No server and no browser is started.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -15,11 +16,13 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 
+import { main } from "../qa/cli.mjs";
 import { serversOf, startTimeOf } from "../qa/processes.mjs";
 import {
   RefusedError,
@@ -197,6 +200,33 @@ describe("the servers", () => {
     assert.equal(env.RESEND_API_KEY, "qa-placeholder");
     for (const name of ["DATABASE_URL", "GOOGLE_CLIENT_ID", "AUTH_SECRET", "VITE_API_BASE_URL"]) {
       assert.ok(!Object.hasOwn(env, name), name);
+    }
+  });
+
+  test("start and restore refuse a shell that names a database, before anything is made", async () => {
+    // Its port is taken, so that without the refusal this still starts nothing.
+    const taken = createServer().listen(0, "127.0.0.1");
+    await once(taken, "listening");
+    try {
+      const home = join(tempDir(), "home");
+      const run = async (argv, more) => {
+        const said = [];
+        const env = { QA_HOME: home, QA_WEB_PORT: String(taken.address().port), ...more };
+        return { code: await main(argv, env, (line) => said.push(line)), said: said.join("\n") };
+      };
+      for (const argv of [["start"], ["restore", "none"]]) {
+        for (const name of ["DATABASE_URL", "database_url", "redis_url"]) {
+          const { code, said } = await run(argv, { [name]: "made-up://secret@db.example.test" });
+          assert.equal(code, 2);
+          assert.match(said, new RegExp(`設了 ${name}，`));
+          assert.doesNotMatch(said, /secret/);
+        }
+      }
+      assert.equal(existsSync(home), false);
+      // Stopping and looking are never held up by it.
+      assert.equal((await run(["status"], { DATABASE_URL: "made-up://db.example.test" })).code, 0);
+    } finally {
+      taken.close();
     }
   });
 

@@ -13,7 +13,13 @@ import ts from "typescript";
 export const CONFIG_FILE = "playwright.config.ts";
 
 /** Directories that are tool output or installed packages, not package source. */
-const SKIPPED_DIRS = new Set(["node_modules", "playwright-report", "test-results", "blob-report"]);
+const SKIPPED_DIRS = new Set([
+  "node_modules",
+  "playwright-report",
+  "test-results",
+  "blob-report",
+  "replay-output",
+]);
 
 const HOST_AND_PORT_PATTERNS = [/\blocal(?:host)\b/i, /\b127\.0\.0\.1\b/, /:\d{4,5}\b/];
 

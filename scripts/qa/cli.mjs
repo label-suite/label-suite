@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 
+import { inheritedServiceNames } from "../../e2e/shared/inherited-services.ts";
 import { ACTIONS, browse } from "./browse.mjs";
 import { PEOPLE, personOf, readPassphrases } from "./people.mjs";
 import {
@@ -80,6 +81,19 @@ ${ACTIONS}
 
 環境變數：QA_HOME（資料夾）、QA_WEB_PORT、QA_API_PORT、QA_MAIL_PORT、QA_DATABASE（第一版只有 sqlite）
 `;
+
+/** The commands that start the servers. */
+const STARTING = new Set(["start", "restore"]);
+
+/** Throws when the shell names a service of somebody else; only names are said, never a value. */
+function requireOwnServices(settings, env) {
+  const names = inheritedServiceNames(serversOf(settings), env);
+  if (names.length > 0) {
+    throw new RefusedError(
+      `終端機裡設了 ${names.join("、")}，QA 環境只用自己的服務。先用 unset 拿掉再試。`,
+    );
+  }
+}
 
 const RUN_ID = /^\d{8}-\d{6}$/;
 
@@ -428,7 +442,9 @@ export async function main(argv = process.argv.slice(2), env = process.env, log 
       log(`沒有「${name}」這個指令。\n\n${USAGE}`);
       return 2;
     }
-    return await commands[name]({ settings: qaSettings(env), positionals: rest, values, log });
+    const settings = qaSettings(env);
+    if (STARTING.has(name)) requireOwnServices(settings, env);
+    return await commands[name]({ settings, positionals: rest, values, log });
   } catch (error) {
     if (error instanceof RefusedError || String(error.code).startsWith("ERR_PARSE_ARGS")) {
       log(`停止：${error.message}`);
