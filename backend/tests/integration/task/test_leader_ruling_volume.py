@@ -262,7 +262,7 @@ async def test_the_loaded_units_are_those_the_script_expects(
     email = "measured@example.com"
     who = await sign_in(client, account_db, email)
     case = replace(CASES[name], items=OPEN + 50, disputed=OPEN + 20)
-    assert case.rulings is not None and case.rulings.many == 2
+    assert case.rulings is not None and case.rulings.many == 6
     task_id, small, _, _, *large = await load_review(
         account_db, case, await user_id_of(account_db, email)
     )
@@ -274,7 +274,7 @@ async def test_the_loaded_units_are_those_the_script_expects(
 
     assert page["total"] == OPEN + 20
     assert page["opening"] == ("no_arbiter" if name == "leader" else "arbiters_involved")
-    assert [items[unit] for unit in (small, *large)] == [1, MANY, MANY]
+    assert [items[unit] for unit in (small, *large)] == [1, *[MANY] * 6]
     assert [len(each["arbitration"]["items"]) for each in told] == [1, MANY]
     # A large unit does not stand first: the script rules on the first small one of a page.
     assert page["items"][0]["unitId"] not in large

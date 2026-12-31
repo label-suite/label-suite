@@ -19,8 +19,9 @@ from tests.support.arbitration import annotated_by, arbitration_body, ruled
 from tests.support.exceptions import ANN, MARKED, ROME, answered
 from tests.support.failing_writes import failing_commit, writes_of
 from tests.support.leader_rulings import RULE, Ruler, let_arbitrate, ruler_of
-from tests.support.review_sending import ONE, THREE, TWO, Kept, kept
+from tests.support.review_sending import ONE, THREE, TWO, Kept, Sender, kept
 from tests.support.review_units import give_unit
+from tests.support.review_workspace import Reviewer
 from tests.support.ruling import ENTITIES, RELATIONS, Court, court, marked_court
 from tests.support.task_authz import assert_status
 
@@ -151,17 +152,23 @@ async def test_whoever_reviewed_it_rules_on_it_as_the_leader(
     himself = await ruler.leader.user_id()
     await let_arbitrate(where.floor)
     mine = await where.floor.join(himself, "reviewer")
-    await where.jia.sent(unit, {ONE: OTHER})
     await give_unit(db, unit, mine)
+    reviewing = Sender(Reviewer(where.floor, ruler.browser, mine, himself))
+    await reviewing.sent(unit, {ONE: OTHER})
 
     data = await ruler.rule(unit, A)
 
     now = await kept(db)
     assert data == {"state": "finalized", "exceptionCount": 0}
-    [event], [stored] = _events(now, unit), now.units
-    assert event.actor_task_role == "project_leader"
+    [stored] = now.units
     assert stored.reviewer_membership_id == mine != stored.ruled_by_membership_id
-    assert await where.floor.user_of(stored.ruled_by_membership_id) == himself
+    _, *his = [each for each in now.events if each.assignment_id == unit]
+    assert [(each.action, each.actor_task_role) for each in his] == [
+        ("modified", "reviewer"),
+        ("adjudicated", "project_leader"),
+    ]
+    assert [each.actor_membership_id for each in his] == [mine, stored.ruled_by_membership_id]
+    assert {await where.floor.user_of(each.actor_membership_id) for each in his} == {himself}
     assert {each.ruled_as for each in now.votes} == {"leader_no_arbiter"}
 
 

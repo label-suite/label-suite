@@ -71,10 +71,10 @@ _DISPUTES = Rulings(left=2_000, many=2, idle=True)
 _LEFT = Rulings(left=20_000, many=2, idle=True, resolved=10_000)
 """Of 20,000 units an arbiter took neither side of half are resolved, and two have 500 items."""
 
-_OPEN = Rulings(many=2, idle=True, nobody=True)
-"""Nobody arbitrates, so everything in dispute waits for the project leader; two have 500 items."""
+_OPEN = Rulings(many=6, idle=True, nobody=True)
+"""Nobody arbitrates, so everything in dispute waits for the project leader; six have 500 items."""
 
-_PARTIES = Rulings(many=2, idle=True, parties=True)
+_PARTIES = Rulings(many=6, idle=True, parties=True)
 """The same with two arbiters, who both had a part in every unit in dispute."""
 
 _POOL = Rulings(left=20_000, many=2, idle=True)

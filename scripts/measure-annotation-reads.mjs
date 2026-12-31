@@ -912,7 +912,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     const once = (round) => {
       if (send) return sendOnce(stack, headers, url(tasks), send(round));
       if (exception) return exceptionOnce(stack, headers, url(tasks), tasks, exception);
-      if (leads) return leaderRuleOnce(stack, headers, url(tasks), tasks, leads);
+      if (leads) return leaderRuleOnce(stack, headers, url(tasks), tasks, leads, round);
       if (rule) return ruleOnce(stack, headers, url(tasks), rule);
       if (complete) return completeOnce(stack, headers, url(tasks));
       if (review) return reviewOnce(stack, headers, url(tasks), tasks);

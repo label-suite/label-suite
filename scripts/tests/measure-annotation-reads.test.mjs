@@ -1193,8 +1193,8 @@ describe("the cases of a project leader's rulings", () => {
     assert.deepEqual(names, ["leader", "leader-trial", "leader-two", "leader-pool"]);
     assert.equal(OPEN, 20_000);
     assert.equal(POOL, 20_998);
-    assert.match(AMOUNTS, /_OPEN = Rulings\(many=2, idle=True, nobody=True\)/);
-    assert.match(AMOUNTS, /_PARTIES = Rulings\(many=2, idle=True, parties=True\)/);
+    assert.match(AMOUNTS, /_OPEN = Rulings\(many=6, idle=True, nobody=True\)/);
+    assert.match(AMOUNTS, /_PARTIES = Rulings\(many=6, idle=True, parties=True\)/);
     assert.match(AMOUNTS, /_POOL = Rulings\(left=20_000, many=2, idle=True\)/);
     for (const [name, rulings] of [
       ["leader", "_OPEN"],
@@ -1240,13 +1240,30 @@ describe("the cases of a project leader's rulings", () => {
         Object.assign(measured[name][place(name, read, "new")], change),
       );
 
-    assert.deepEqual(with_("leader", "units that wait, first page", { total: 19_993 }), []);
+    assert.deepEqual(with_("leader", "units that wait, first page", { total: 19_991 }), []);
     assert.deepEqual(with_("leader", "units that wait, first page", { total: 0 }), [
-      "leader (worked), units that wait, first page: 0 rows, expected 20000 or 19993",
+      "leader (worked), units that wait, first page: 0 rows, expected 20000 or 19991",
     ]);
     assert.deepEqual(with_("leader-pool", "the pool, last page", { total: 20_000 }), [
       "leader-pool (worked), the pool, last page: 20000 rows, expected 20998",
     ]);
+  });
+
+  test("six units of 500 items are ruled on, each once, and the slowest of three counts", () => {
+    for (const name of ["leader", "leader-trial", "leader-two"]) {
+      const large = STATES.production.map((state) =>
+        CASES[name](state).find((read) => read.name === "rule on 500 items"),
+      );
+      assert.deepEqual(
+        large.map(({ leads }) => leads),
+        [
+          [4, 5, 6],
+          [7, 8, 9],
+        ],
+      );
+      for (const { times, worst } of large)
+        assert.deepEqual({ times, worst }, { times: 3, worst: true });
+    }
   });
 
   test("he rules on the first small unit, or on the one that is named", async (t) => {
@@ -1268,7 +1285,8 @@ describe("the cases of a project leader's rulings", () => {
       return { status: 200, json: async () => json, text: async () => JSON.stringify(json) };
     });
     const made = ["T", "U", "I", "A", "L", "M"];
-    const go = (which) => leaderRuleOnce({ base: "" }, {}, "/leader-rulings/U?r=1", made, which);
+    const go = (which, round) =>
+      leaderRuleOnce({ base: "" }, {}, "/leader-rulings/U?r=1", made, which, round);
 
     assert.equal((await go("next")).status, 200);
     assert.deepEqual(asked, [
@@ -1277,10 +1295,12 @@ describe("the cases of a project leader's rulings", () => {
       "PUT /leader-rulings/S/leader-ruling?r=1",
       "reviewer",
     ]);
-    await go("this");
-    assert.equal(asked.at(-2), "PUT /leader-rulings/U/leader-ruling?r=1");
+    for (const [round, unit] of ["L", "M"].entries()) {
+      await go([4, 5], round);
+      assert.equal(asked.at(-2), `PUT /leader-rulings/${unit}/leader-ruling?r=1`);
+    }
     state = "disputed";
-    await assert.rejects(go("this"), /left its unit in dispute/);
+    await assert.rejects(go([4]), /left its unit in dispute/);
   });
 });
 

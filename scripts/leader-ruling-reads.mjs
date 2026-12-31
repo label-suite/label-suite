@@ -1,7 +1,7 @@
 // leader-ruling-reads.mjs — what measure-annotation-reads.mjs measures of a project leader's
 // rulings (#1259; leader-rulings system-design, "花多少"): 200,000 units, 20,000 of them in dispute
 // and open to him, because nobody arbitrates or because the two who do are parties to each, and
-// two units of 500 items; and a pool of 20,998 items. Everything may take 2 s. Only a ruling in a
+// six units of 500 items; and a pool of 20,998 items. Everything may take 2 s. Only a ruling in a
 // dry run, which looks whether the round is over, has the limit of a read, and is not held to it
 // without statistics (#1479 Q7).
 
@@ -14,8 +14,8 @@ const TIMES = 3;
 const PAGE = 100;
 /** How many units wait for him. */
 export const OPEN = 20_000;
-/** How many rulings the state "new" leaves behind: one large unit, and three twice. */
-const RULED_BEFORE = 1 + 2 * TIMES;
+/** How many rulings the state "new" leaves behind: three large units, and three twice. */
+const RULED_BEFORE = 3 * TIMES;
 /** 19,998 units with one item and two with 500, all of them left to him. */
 export const POOL = 19_998 + 1_000;
 
@@ -28,9 +28,12 @@ function ofARun(runType, counting, state) {
   const run = `runType=${runType}`;
   const later = OPEN - RULED_BEFORE;
   const unit = (id) => (made) => at(made, `leader-rulings/${id(made)}`, run);
-  // The loader gives the last unit in dispute second, and two large ones from the fifth on.
+  // The loader gives the last unit in dispute second, and six large ones from the fifth
+  // on: three for each state, because a unit is ruled on only once.
   const small = unit((made) => made[1]);
-  const large = unit((made) => made[state === "worked" ? 5 : 4]);
+  const first = state === "worked" ? 4 + TIMES : 4;
+  const theirs = Array.from({ length: TIMES }, (_, index) => first + index);
+  const large = unit((made) => made[first]);
   const page = (name, offset) => ({
     name: `units that wait, ${name}`,
     ...thrice,
@@ -50,7 +53,14 @@ function ofARun(runType, counting, state) {
       url: ([task]) => `/api/v1/tasks/${task}/task-overview`,
     },
     { name: "rule", times: TIMES, worst: true, ...counting, leads: "next", url: small },
-    { name: "rule on 500 items", ...counting, leads: "this", url: large },
+    {
+      name: "rule on 500 items",
+      times: TIMES,
+      worst: true,
+      ...counting,
+      leads: theirs,
+      url: large,
+    },
     ...Array.from({ length: TIMES }, (_, index) => ({
       name: `locks held, time ${index + 1}`,
       limit: Infinity,
@@ -91,21 +101,25 @@ export function leaderRulingCases(judged) {
   };
 }
 
-/** Rules on the unit at `url`, or on the first small one; returns the seconds of that alone. */
-export async function leaderRuleOnce(stack, headers, url, made, which) {
+/**
+ * Rules on the first small unit ("next"), or on the one whose place among `made` stands at `round`
+ * in `which`; returns the seconds of that alone.
+ */
+export async function leaderRuleOnce(stack, headers, url, made, which, round = 0) {
   const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
   const read = async (path) => {
     const response = await fetch(`${stack.base}${path}`, { headers: all });
     if (response.status !== 200) throw new Error(`${path} answered ${response.status}`);
     return (await response.json()).data;
   };
-  let here = url;
+  let unit = which === "next" ? undefined : made[which[round]];
   if (which === "next") {
     const { items } = await read(url.replace(/leader-rulings\/[^?]+/, "leader-rulings"));
     const row = items.find(({ unitId }) => !made.slice(4).includes(unitId));
     if (row === undefined) throw new Error("no unit waits for a ruling");
-    here = url.replace(/(leader-rulings\/)[^?]+/, `$1${row.unitId}`);
+    unit = row.unitId;
   }
+  const here = url.replace(/(leader-rulings\/)[^?]+/, `$1${unit}`);
   const body = JSON.stringify(rulingOf(await read(here)));
   const started = performance.now();
   const response = await fetch(`${stack.base}${here.replace("?", "/leader-ruling?")}`, {
