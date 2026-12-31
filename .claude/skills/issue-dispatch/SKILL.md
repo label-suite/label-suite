@@ -305,7 +305,7 @@ gh pr view <pr> --json mergeable,mergeStateStatus,headRefOid,statusCheckRollup
 - 依作者模型選出的跨模型審查者已審查通過，阻斷意見都已修
 - `acceptance-verifier` 的 `acceptance.md` 判定通過
 - 主 session 自己核對 `acceptance.md`「規格頁驗收標準覆蓋」表上的每個 `#N`：那張 issue 的本文都有 `ops` 寫入的「從 #<本張> 移交的驗收」清單，而且列到表上交給它的每一條。缺了就不合併，交回 `ops` 補
-- issue 本文第一行與 PR 的「步驟回放」都填了，而且兩邊是同一個連結，或兩邊都寫了「不適用」或「未上傳」與原因；錄製之後畫面沒有再改過（規則見 [Step replay](../../../AGENTS.md#step-replay)）。不等維護者看過
+- issue 本文第一行與 PR 的「步驟回放」都依 [Step replay](../../../AGENTS.md#step-replay) 填了，兩邊相同；錄製之後畫面沒有再改過。寫「未上傳」時，合併後卡片放哪裡也照那一節
 
   ```bash
   gh issue view <N> --json body -q .body | head -1; gh pr view <pr> --json body -q .body | grep -A 4 '^## 步驟回放'
@@ -322,7 +322,7 @@ gh pr merge <pr> --merge
 
 一次只合併一張。第一張合併後，第二張一律先 `git fetch origin main`、`git merge origin/main`、push，重跑契約漂移與完整 CI，再重新走一次上面的合併條件。共用生成檔（`openapi.json`、`frontend/src/api/generated/`、`scenario-ledger.json`、語系檔）的衝突在這一步解。本 repo 的分支保護不要求分支先跟上 main，不會卡在 BEHIND，但兩張各自通過、合在一起才壞的情況要靠這一步擋。
 
-合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done，留「已合併」的檢查點。`ops` 歸檔時開了待確認單（`[Task] <頁面>: 待確認例外 #<N>`，做法見 [Ops 的歸檔](../../agents/ops.md#歸檔)）的，在檢查點的剩下欄與波次報告列出它的單號與筆數，提醒維護者裁定。這張單依 [F6](../../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 補寫的畫面文字，也在同處列出中英文原句，讓維護者改讀起來不順的。
+合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done（步驟回放「未上傳」的除外，見 [Step replay](../../../AGENTS.md#step-replay)），留「已合併」的檢查點。`ops` 歸檔時開了待確認單（`[Task] <頁面>: 待確認例外 #<N>`，做法見 [Ops 的歸檔](../../agents/ops.md#歸檔)）的，在檢查點的剩下欄與波次報告列出它的單號與筆數，提醒維護者裁定。這張單依 [F6](../../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 補寫的畫面文字，也在同處列出中英文原句，讓維護者改讀起來不順的。
 
 子 issue 關閉後，補勾它在 parent Epic 本文上的項目。Epic 頁面的 sub-issues 徽章會自動更新，手寫的 checklist 不會，所以要自己勾，並實際核對：
 
