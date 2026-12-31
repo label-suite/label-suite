@@ -89,7 +89,7 @@
 ## 9. E2E 與原型對照
 
 - [x] 9.1 新增 `e2e/shared/leader-rulings.ts`（接 `annotation-exception.ts` 的 `disputedTask`、`leaveExceptions`）與 `e2e/task-management/leader-rulings.spec.ts`，走真的端點與畫面：`[03-03-S288]`、`[03-03-S520]`、`[03-03-S522]`、沒有仲裁者時裁定到定稿、仲裁者是當事人時、一項兩者皆非經例外池收尾、從例外池進去再回來、裁定時加了仲裁者（兩個瀏覽器）、「裁定在上、例外池在下」、「三種寬度與鍵盤」、審核員看到定稿卡與看不到兩塊。`e2e/task-management/single-annotator.spec.ts` 接上 `[03-03-S455]` 的 (2)。驗證：以自己的埠、`--repeat-each=3`；`pnpm --filter e2e test:static`（等 8.1） [@frontend-developer]
-- [ ] 9.2 瀏覽器的上限：`scripts/measure-annotation-reads.mjs` 加案例 `leader-rulings-browser`，照 sd §花多少「瀏覽器也量」，先在 `scripts/tests/measure-annotation-reads.test.mjs` 以假的數字寫失敗的判斷；**在 GitHub 的主機上**跑「打開過一整頁最大的答案」，數字貼進 PR，超過就停下回報。校正 1.6 的 `style-map.json` 的前端 selector、網址與步驟；跑 `node scripts/compare-prototype-impl.mjs openspec/changes/leader-rulings/style-map.json --frontend <網址>`，除了例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文，L1 到 L10 逐張和維護者看過的圖比。驗證：結束碼 0，回報輸出（等 9.1） [@frontend-developer]
+- [x] 9.2 瀏覽器的上限：`scripts/measure-annotation-reads.mjs` 加案例 `leader-rulings-browser`，照 sd §花多少「瀏覽器也量」，先在 `scripts/tests/measure-annotation-reads.test.mjs` 以假的數字寫失敗的判斷；**在 GitHub 的主機上**跑「打開過一整頁最大的答案」，數字貼進 PR，超過就停下回報。校正 1.6 的 `style-map.json` 的前端 selector、網址與步驟；跑 `node scripts/compare-prototype-impl.mjs openspec/changes/leader-rulings/style-map.json --frontend <網址>`，除了例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐條看，375、768、1024、1470，淺色與深色、中文與英文，L1 到 L10 逐張和維護者看過的圖比。驗證：結束碼 0，回報輸出（等 9.1） [@frontend-developer]
 
 ## 10. 最後核對
 
