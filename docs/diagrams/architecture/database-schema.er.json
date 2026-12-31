@@ -2835,10 +2835,10 @@
      "name": "ruled_as",
      "type": "varchar(32)",
      "required": "required",
-     "note": "以什麼身分裁定（規劃，待以 Alembic 落地後校正）；預設 arbiter；CHECK 限三值：arbiter、leader_no_arbiter、leader_arbiters_involved。來源：03-03：定案來源要分得出仲裁者與專案負責人"
+     "note": "以什麼身分裁定；預設 arbiter；CHECK 限三值：arbiter、leader_no_arbiter、leader_arbiters_involved。來源：03-03：定案來源要分得出仲裁者與專案負責人"
     }
    ],
-   "description": "**已落地**：Alembic revision `c4a7e19d5b83`\n\n一次裁定替那個單位的每一個爭議項各新增一列，只新增、不更新也不刪除，由觸發器擋。\n\n**票存選擇，不存定案值。** 標記員的答案、那一次審核與子項鍵都不會再變，定案值由它們算得出來；重送以內容比對，不另存批次的識別碼。\n\n**`item_key` 的編碼就是 `answer_diff` 給的那一個字串**：逐項的是那一項合併鍵的 JSON 陣列，以 `[` 開頭；整個輸出類型一項的是固定的 `whole`。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)、[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位)、[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)"
+   "description": "**已落地**：Alembic revision `c4a7e19d5b83`、Alembic revision `e4c8b1f7a92d`（`ruled_as`）\n\n一次裁定替那個單位的每一個爭議項各新增一列，只新增、不更新也不刪除，由觸發器擋。\n\n**票存選擇，不存定案值。** 標記員的答案、那一次審核與子項鍵都不會再變，定案值由它們算得出來；重送以內容比對，不另存批次的識別碼。\n\n**`item_key` 的編碼就是 `answer_diff` 給的那一個字串**：逐項的是那一項合併鍵的 JSON 陣列，以 `[` 開頭；整個輸出類型一項的是固定的 `whole`。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)、[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位)、[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)"
   },
   {
    "name": "annotation_exception_resolution",

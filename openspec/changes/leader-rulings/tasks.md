@@ -47,7 +47,7 @@
 
 ## 2. 遷移
 
-- [ ] 2.1 新增 Alembic revision，接在 `b7d2c9e4f135`（#1483）之後（那時的 head 不同就照實際的）：`annotation_arbitration_vote.ruled_as`，不可為空、預設 `arbiter`、欄位層的 CHECK；兩種資料庫都用加欄位，不重建表；有專案負責人的票時拒絕降版。`TK/models/rulings.py`、`TK/work_states.py` 同步。先寫失敗的 `BT/integration/test_leader_ruling_migration.py`：「升版之後舊的票都是仲裁者裁的」「有負責人裁定時拒絕降版」、觸發器與被參照的外鍵都還在、中斷後重跑、存著的定義和 model 建出來的相同。依實作校正資料表字典與 ER，標記已落地與 Alembic revision。驗證：以上與 `BT/integration/test_arbitration_migration*.py`、`test_exception_migration.py`、`test_migrations.py`、`BT/unit/test_check_constraints_match_migrations.py` 兩輪；`pnpm check:er`；`pnpm check:specs`；「後端檢查」（D3；等 1.6） [@dba]
+- [x] 2.1 新增 Alembic revision，接在 `b7d2c9e4f135`（#1483）之後（那時的 head 不同就照實際的）：`annotation_arbitration_vote.ruled_as`，不可為空、預設 `arbiter`、欄位層的 CHECK；兩種資料庫都用加欄位，不重建表；有專案負責人的票時拒絕降版。`TK/models/rulings.py`、`TK/work_states.py` 同步。先寫失敗的 `BT/integration/test_leader_ruling_migration.py`：「升版之後舊的票都是仲裁者裁的」「有負責人裁定時拒絕降版」、觸發器與被參照的外鍵都還在、中斷後重跑、存著的定義和 model 建出來的相同。依實作校正資料表字典與 ER，標記已落地與 Alembic revision。驗證：以上與 `BT/integration/test_arbitration_migration*.py`、`test_exception_migration.py`、`test_migrations.py`、`BT/unit/test_check_constraints_match_migrations.py` 兩輪；`pnpm check:er`；`pnpm check:specs`；「後端檢查」（D3；等 1.6） [@dba]
 
 ## 3. 後端：規則與讀取
 

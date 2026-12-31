@@ -1574,7 +1574,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_arbitration_vote` — 逐爭議項的仲裁票
 
-**已落地**：Alembic revision `c4a7e19d5b83`
+**已落地**：Alembic revision `c4a7e19d5b83`、Alembic revision `e4c8b1f7a92d`（`ruled_as`）
 
 一次裁定替那個單位的每一個爭議項各新增一列，只新增、不更新也不刪除。
 
@@ -1592,7 +1592,7 @@ import PluginView from '@/components/PluginView.astro';
 | `reason` | 裁定理由 | `text` | **NOT NULL，允許空字串** | — | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：選填；空白時顯示 `未填寫理由`。[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：「兩者皆非」時**仍是選填** |
 | `ruled_by_membership_id` | 誰裁定的 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`** | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)：仲裁資格是**名冊勾選且在該單位沒有自己的審核提交、也不是它的標記員**（**應用層**） |
 | `ruled_at` | 裁定的時間 | `timestamptz` | NOT NULL | — | 等於單位的 `ruled_at` |
-| `ruled_as` | 以什麼身分裁定（規劃，待以 Alembic 落地後校正） | `varchar(32)` | NOT NULL，預設 `arbiter` | CHECK 限三值：`arbiter`、`leader_no_arbiter`、`leader_arbiters_involved` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：定案來源要分得出仲裁者與專案負責人，負責人的再分成沒有指定仲裁者、仲裁者都是當事人；裁定當時算，之後不變 |
+| `ruled_as` | 以什麼身分裁定 | `varchar(32)` | NOT NULL，預設 `arbiter` | CHECK 限三值：`arbiter`、`leader_no_arbiter`、`leader_arbiters_involved` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：定案來源要分得出仲裁者與專案負責人，負責人的再分成沒有指定仲裁者、仲裁者都是當事人；裁定當時算，之後不變 |
 
 **票存選擇，不存定案值。** 標記員的答案、那一次審核與子項鍵都不會再變，定案值由它們算得出來；重送以內容比對，不另存批次的識別碼。
 
@@ -1928,6 +1928,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-31 | 負責人裁定的來源已落地並依實作校正：Alembic revision `e4c8b1f7a92d`（接在 `b7d2c9e4f135` 之後）加 `ruled_as`，已有的票都是 `arbiter`，兩種資料庫都不重建表，升版不必停機；存著任何一張專案負責人的票時拒絕降版 | 同日規劃列的「規劃」 | [#1259](https://github.com/label-suite/label-suite/issues/1259) |
 | 2026-12-31 | 負責人裁定（規劃，待以 Alembic 落地後校正）：仲裁票加 `ruled_as`，記下裁定當時是仲裁者、沒有指定仲裁者時的專案負責人，還是仲裁者都是當事人時的專案負責人；和仲裁同一張表，理由是選項與規則相同；ER 同步 | 票只有仲裁者一種；欄 438 → 439、本專案新增欄位 36 → 37 | [#1259](https://github.com/label-suite/label-suite/issues/1259) |
 | 2026-12-31 | 名額、作答與審核單位改變 1% 就重新統計：Alembic revision `b7d2c9e4f135`（接在 `a3f6d08b27c1` 之後）設 `autovacuum_analyze_scale_factor`，只在 PostgreSQL，不動任何一列、欄位或索引，升版不必停機；理由是平台累積到幾百萬列之後，一個很大的任務做完時資料庫還不知道它 | PostgreSQL 預設的 10% | [#1483](https://github.com/label-suite/label-suite/issues/1483) |
 | 2026-12-30 | 例外池收尾已落地並依實作校正：Alembic revision `a3f6d08b27c1`（接在 `c4a7e19d5b83` 之後）只建這一張空的表，欄位與限制和規劃相同，不動別的表，升版不必停機；存著任何一筆收尾時拒絕降版；已落地 47 → 48 張 | 同日規劃列的「規劃」 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
