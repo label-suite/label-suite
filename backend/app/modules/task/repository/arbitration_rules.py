@@ -9,6 +9,9 @@ function is a condition on a row of ``AnnotationReviewUnit``.
 It goes by the account and not by the membership: whoever reviewed or annotated the unit stays a
 party to it when he leaves and joins again. That somebody still has to annotate the item himself is
 no part of it; ``ReviewViewerReader`` asks for that before anything of the unit.
+
+``open_to_leader`` is the other side of the same rule (spec 03-03 §負責人裁定; leader-rulings D2): a
+project leader rules on exactly the units no arbiter who can be used may rule on.
 """
 
 import uuid
@@ -21,8 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import AnnotationReviewUnit
 from app.modules.task.repository.review_units import AUTHOR, in_state
 from app.modules.task.review_branch import DisputeStanding, ReviewViewer
+from app.modules.task.work_states import RuledAs
 
 __all__ = [
+    "MOST_PARTIES",
+    "Arbiters",
     "RulingFacts",
     "can_read_dispute",
     "can_rule",
@@ -30,9 +36,14 @@ __all__ = [
     "had_part",
     "history_standings",
     "not_a_party",
+    "open_to_leader",
     "ruled_by",
     "ruling_facts",
 ]
+
+
+MOST_PARTIES = 2
+"""How many accounts can be a party to one unit: who annotated it and who reviewed it."""
 
 
 def _is_arbiter(viewer: ReviewViewer) -> ColumnElement[bool]:
@@ -81,6 +92,39 @@ def ruled_by(viewer: ReviewViewer) -> ColumnElement[bool]:
     ruler = AnnotationReviewUnit.ruled_by_membership_id
     # The first half says nothing more, but it is the condition of the index on the column.
     return and_(ruler.is_not(None), ruler.in_(viewer.membership_ids))
+
+
+@dataclass(frozen=True, slots=True)
+class Arbiters:
+    """The arbiters of a task who can be used now, each account once.
+
+    Attributes:
+        count: How many there are.
+        viewers: Each of them; left out when there are more than ``MOST_PARTIES``, because then
+            it does not matter who they are.
+    """
+
+    count: int
+    viewers: tuple[ReviewViewer, ...]
+
+    @property
+    def leader_rules_as(self) -> RuledAs | None:
+        """As what a project leader rules on a unit that is open to him; ``None`` if none can be."""
+        if not self.count:
+            return "leader_no_arbiter"
+        return "leader_arbiters_involved" if self.count <= MOST_PARTIES else None
+
+
+def open_to_leader(arbiters: Arbiters) -> ColumnElement[bool]:
+    """Return the condition that a project leader can rule on the unit now.
+
+    Nobody has, and every arbiter who can be used is a party to it. Who annotated a unit is looked
+    up for each unit in dispute, so the condition does not grow with the roster.
+    """
+    if arbiters.leader_rules_as is None:
+        return false()
+    parties = (or_(_reviewed_by(each), _annotated_by(each)) for each in arbiters.viewers)
+    return and_(in_state("disputed"), not_(_was_ruled()), *parties)
 
 
 @dataclass(frozen=True, slots=True)

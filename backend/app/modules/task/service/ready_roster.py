@@ -5,7 +5,8 @@ repository answers the first; ``ready_reviewers`` is the one place that asks for
 everything that counts reviewers who can review counts the same people. ``ready_roster`` is those
 on the review roster, and ``assignable`` those of them who get reviews (spec 04-02 §審核指派; an
 arbiter never does): the same condition decides who a review goes to and whether anybody is left
-when a reviewer is disabled. It only reads.
+when a reviewer is disabled. ``ready_arbiters`` is the others, with whom a unit is asked about: a
+project leader rules where none of them can (spec 03-03 §負責人裁定). It only reads.
 """
 
 import uuid
@@ -15,9 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.modules.task.repository import RosterRow, active_reviewers
+from app.modules.task.repository.arbitration_rules import MOST_PARTIES, Arbiters
+from app.modules.task.repository.review_viewers import ReviewViewerRepository
 from app.modules.task.service import member_directory
 
-__all__ = ["assignable", "ready_reviewers", "ready_roster"]
+__all__ = ["assignable", "ready_arbiters", "ready_reviewers", "ready_roster"]
 
 
 def _ready(db: Session, rows: Sequence[RosterRow]) -> tuple[RosterRow, ...]:
@@ -58,3 +61,22 @@ def ready_roster(db: Session, task_id: uuid.UUID) -> tuple[RosterRow, ...]:
 def assignable(roster: Iterable[RosterRow]) -> tuple[RosterRow, ...]:
     """Return those of ``roster`` who get reviews: everybody who does not arbitrate."""
     return tuple(row for row in roster if not row.arbiter)
+
+
+async def ready_arbiters(db: AsyncSession, task_id: uuid.UUID) -> Arbiters:
+    """Return the arbiters of the task who can be used, with every membership they had in it.
+
+    Read it again for every decision, as ``ready_roster``. It sends four statements at most.
+
+    Raises:
+        Exception: Whatever a read raises, unchanged.
+    """
+    roster = await db.run_sync(ready_roster, task_id)
+    # An account that is on the roster twice is one person.
+    found = {row.user_id: row.membership_id for row in roster if row.arbiter}
+    if len(found) > MOST_PARTIES:
+        return Arbiters(len(found), ())
+    viewers = ReviewViewerRepository(db)
+    return Arbiters(
+        len(found), tuple([await viewers.viewer(task_id, *person) for person in found.items()])
+    )

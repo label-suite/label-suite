@@ -51,7 +51,7 @@
 
 ## 3. 後端：規則與讀取
 
-- [ ] 3.1 誰能裁：`TK/repository/arbitration_rules.py` 的 `Arbiters` 與 `open_to_leader`、`TK/repository/leader_rulings.py`；能用的仲裁者用 `TK/service/ready_roster.py`。先寫失敗的 `IT/test_leader_ruling_rules.py`：「每個單位恰好一條通道」（整個組合表，三位以上不逐位比）。仲裁者那一側的條件不改。驗證：以上、`IT/test_arbitration_rules.py`（不改）兩輪；「後端檢查」（D2；sd §開放給專案負責人的條件；等 2.1） [@backend-developer]
+- [x] 3.1 誰能裁：`TK/repository/arbitration_rules.py` 的 `Arbiters` 與 `open_to_leader`、`TK/repository/leader_rulings.py`；能用的仲裁者用 `TK/service/ready_roster.py`。先寫失敗的 `IT/test_leader_ruling_rules.py`：「每個單位恰好一條通道」（整個組合表，三位以上不逐位比）。仲裁者那一側的條件不改。驗證：以上、`IT/test_arbitration_rules.py`（不改）兩輪；「後端檢查」（D2；sd §開放給專案負責人的條件；等 2.1） [@backend-developer]
 - [ ] 3.2 清單與一個單位：`TK/service/leader_rulings.py` 讀的一半；項數用最後一次審核的 `dispute_count`，做法照 `ReviewRevisionRepository.items_to_rule_on`。先寫失敗的 `IT/test_leader_rulings_read.py`：`[03-03-S262]`、`[03-03-S293]`、`[03-03-S386]`、`[03-03-S509]`、「自己還沒送出的只剩輪廓」讀的一半、和仲裁者拿到的 `arbitration_data` 逐欄相同、項數不讀答案（數查詢）、分頁與順序、兩種資料庫走過幾列；`IT/test_leader_ruling_access.py`：「每一種人裁一次」讀的一半。驗證：以上兩輪；「後端檢查」（ac；等 3.1） [@backend-developer]
 - [ ] 3.3 例外池的表：`TK/service/final_exceptions.py`，列用 `ExceptionRepository.page`，三個人一頁一次讀，理由、時間與身分由 `RulingRepository` 給（`TK/repository/exceptions.py` 不讀理由）。先寫失敗的 `IT/test_final_exceptions.py`：`[03-03-S291]`、三種來源、同名加短碼、空的理由、自己還沒送出的那幾列、`total` 和左欄、概覽、成員管理相同、一頁不隨項數多查；`TK/service/exception_items.py` 的 `ruler`（`IT/test_exception_items.py` 加兩種，既有的斷言不改）。驗證：以上兩輪；「後端檢查」（ac；等 3.2） [@backend-developer]
 
