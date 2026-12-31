@@ -91,6 +91,7 @@ BACKEND = (
     "backend/app/modules/task/service/review_workspace.py",
     "backend/app/modules/task/service/reviewed_answer.py",
     "backend/app/modules/task/service/ruling_data.py",
+    "backend/app/modules/task/service/ruling_request.py",
     "backend/app/modules/task/service/ruling_writer.py",
     "backend/app/modules/task/service/unit_rulings.py",
     "backend/app/modules/task/custom_answer.py",

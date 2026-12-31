@@ -30,11 +30,11 @@ from app.modules.task.schemas import ANNOTATION_REQUEST_MAX_BYTES
 from app.modules.task.schemas.arbitration import ReviewArbitrationRequest
 from app.modules.task.schemas.review_submission import ReviewSubmissionData
 from app.modules.task.service.arbitration import (
-    ArbitrationItemsError,
     ArbitrationService,
     get_arbitration_service,
 )
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES
+from app.modules.task.service.ruling_request import ArbitrationItemsError
 
 __all__ = ["REQUEST_MODELS", "router", "unreadable_items"]
 

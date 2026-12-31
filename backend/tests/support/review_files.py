@@ -55,6 +55,7 @@ REVIEW = frozenset(
         "service/exception_unit.py",
         "service/exception_viewer.py",
         "service/ruling_data.py",
+        "service/ruling_request.py",
         "service/ruling_writer.py",
         "service/unit_rulings.py",
         "service/review_actionable.py",

@@ -38,7 +38,6 @@ from app.modules.task.schemas.leader_rulings import (
     LeaderRulingPageData,
     LeaderRulingUnitData,
 )
-from app.modules.task.service.arbitration import ArbitrationItemsError
 from app.modules.task.service.final_exceptions import (
     FinalExceptionService,
     get_final_exception_service,
@@ -47,6 +46,7 @@ from app.modules.task.service.leader_rulings import (
     LeaderRulingService,
     get_leader_ruling_service,
 )
+from app.modules.task.service.ruling_request import ArbitrationItemsError
 
 __all__ = ["router"]
 
