@@ -18,7 +18,7 @@ const ABOUT: ReplayPage = {
   pr: 1534,
   name: "例外處置步驟回放",
   heading: "專案負責人處理最終例外",
-  lead: "仲裁員判定標記員和審核員的答案都不對時，這一項會留給專案負責人。負責人在這個畫面逐項決定最後怎麼定稿。",
+  lead: "仲裁者判定標記員和審核員的答案都不對時，這一項會留給專案負責人。負責人在這個畫面逐項決定最後怎麼定稿。",
   limits: [
     "畫面上還沒有連結通到這裡，只能用網址進入。入口由 #1259 補上。",
     "全部處置完會回到「標記進度」分頁，那個分頁還沒開放。",
@@ -71,7 +71,7 @@ async function settling(r: Recorder, { browser, page }: Stage): Promise<void> {
   const left = await X.readExceptions(page, made);
   expect(left).toHaveLength(4);
 
-  r.scene("打開待處置的例外", "仲裁員判「兩者皆非」的項目，會留給專案負責人決定。");
+  r.scene("打開待處置的例外", "仲裁者判「兩者皆非」的項目，會留給專案負責人決定。");
   await page.goto(X.exceptionAddress(made));
   await X.expectException(page, left[0]!);
   await r.step(page, L, "打開例外處置畫面，自動停在第一項", "上方顯示「待處置例外 4 項」", [
