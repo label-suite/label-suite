@@ -4,14 +4,14 @@ description: '標記員、審核員與仲裁者逐筆作業的工作頁：左欄
 category: '規格書'
 tags: [規格書, 標記作業, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-12-30'
+updatedAt: '2026-12-31'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 04-02 標記工作區
 
-:badge[已定案]{variant="success"} :badge[變更 #1532]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1532"} :badge[標記作業]{variant="neutral"} :badge[六階段已寫完]{variant="success"} :badge[416 條舊編號全數對應]{variant="success"}
+:badge[已定案]{variant="success"} :badge[變更 #1538]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1538"} :badge[標記作業]{variant="neutral"} :badge[六階段已寫完]{variant="success"} :badge[416 條舊編號全數對應]{variant="success"}
 
 > 來源：舊 repo `specs/annotation/015-annotation-workspace/spec.md`（**517 條**，本頁分到 **416 條**），釘在 `singyichen/label-suite@faf83356`
 > 參考畫面：`design/prototype/pages/annotation/annotation-workspace.html`
@@ -1164,15 +1164,15 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 | 直通 | 審核員逐項**全部通過** | 直達 `已定稿`，**不經過** `爭議中` |
 | 繞行 | 任一項是**修正**或**無法裁決** | 經 `爭議中`，再由仲裁、例外池，或當事審核員在還沒有任何仲裁票時改判為全部通過定稿 |
 
-3. 車道的條件寫在連接線上的**分支標籤**：`審核通過`、`修正或無法裁決`、`仲裁後`<mark>；由專案負責人裁定的單位，「仲裁後」寫成 `負責人裁定後`（英文 `After leader ruling`）（[§已確認決議](#已確認決議) Q137）</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup>
+3. 車道的條件寫在連接線上的**分支標籤**：`審核通過`、`修正或無法裁決`、`仲裁後`；由專案負責人裁定的單位，「仲裁後」寫成 `負責人裁定後`（英文 `After leader ruling`）（[§已確認決議](#已確認決議) Q137）
 4. 分支標籤是**唯一**寫出車道條件的文字，所以**不得對輔助技術隱藏**，也**不得被算成狀態軌的節點**（只有純裝飾的分岔線才隱藏）
 5. 目前節點**恰好一個**，而且要用文字前綴 `目前：` 標示，**不得只靠顏色**
 6. 已經走過的節點與分支要標成「走過」，而那個標記的語意是「**路線曾行經**」而不是「曾停留」：
-   - 經仲裁定稿的單位，`爭議中` 節點與「修正或無法裁決」「仲裁後」兩個分支**都算走過**<mark>；由專案負責人裁定的也一樣，後一個分支是「負責人裁定後」。還有例外項等處置時單位仍是爭議中，`已定稿` 節點與後一個分支都還不算走過</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup>
+   - 經仲裁定稿的單位，`爭議中` 節點與「修正或無法裁決」「仲裁後」兩個分支**都算走過**；由專案負責人裁定的也一樣，後一個分支是「負責人裁定後」。還有例外項等處置時單位仍是爭議中，`已定稿` 節點與後一個分支都還不算走過
    - 直通定稿的單位，`爭議中` 節點與「修正或無法裁決」分支**都不算走過**
    - 當事審核員改判為全部通過而定稿的單位，`爭議中` 節點與「修正或無法裁決」分支**算走過**，「仲裁後」**不算**
 7. 狀態軌曾經有五個節點，兩個中繼節點已隨審核單位狀態的收斂一併移除；**所有任務一律三節點**
-8. 抽屜裡用一句話寫出這個單位走過哪一條路；當事審核員改判為全部通過而定稿的寫 `此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。`（英文 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.`）（[§已確認決議](#已確認決議) Q112）<mark>；裁定本身就讓單位定稿、而裁定的人是專案負責人時，寫 `此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。`（英文 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it.`）；有項目是在最終例外池收尾才定稿的，不論先前是仲裁者還是專案負責人裁定，寫 `此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。`（英文 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.`）；例外項還沒收尾之前仍是爭議中，寫 `此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。`（英文 `This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.`）（[§已確認決議](#已確認決議) Q137）</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup>
+8. 抽屜裡用一句話寫出這個單位走過哪一條路；當事審核員改判為全部通過而定稿的寫 `此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。`（英文 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.`）（[§已確認決議](#已確認決議) Q112）；裁定本身就讓單位定稿、而裁定的人是專案負責人時，寫 `此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。`（英文 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it.`）；有項目是在最終例外池收尾才定稿的，不論先前是仲裁者還是專案負責人裁定，寫 `此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。`（英文 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.`）；例外項還沒收尾之前仍是爭議中，寫 `此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。`（英文 `This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.`）（[§已確認決議](#已確認決議) Q137）
 
 #### 審核決策說明
 
@@ -1546,7 +1546,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 | **微型衝突歷程** | **每個曾發生衝突的項目一列**，以單行文字寫出該項的責任鏈 |
 | 剩餘可處理量 | 見[§定稿卡上的剩餘可處理量與歸零去向](#定稿卡上的剩餘可處理量與歸零去向) |
 
-4. 微型衝突歷程的形式是一行責任鏈，例如「標記 A ➔ 審核 B（修正）➔ 仲裁 B」<mark>，由專案負責人裁定的不寫仲裁，依他採的那一邊寫 `負責人裁定 A` 或 `負責人裁定 B`（英文 `Leader adjudication A`、`Leader adjudication B`）</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup>；**停留或聚焦時展開完整姓名與時間**。沒有標那一項的那一側寫 `不標這一項`（[§爭議項是推導出來的，不是存起來的](#爭議項是推導出來的不是存起來的)第 8 條）
+4. 微型衝突歷程的形式是一行責任鏈，例如「標記 A ➔ 審核 B（修正）➔ 仲裁 B」，由專案負責人裁定的不寫仲裁，依他採的那一邊寫 `負責人裁定 A` 或 `負責人裁定 B`（英文 `Leader adjudication A`、`Leader adjudication B`）；**停留或聚焦時展開完整姓名與時間**。沒有標那一項的那一側寫 `不標這一項`（[§爭議項是推導出來的，不是存起來的](#爭議項是推導出來的不是存起來的)第 8 條）
 5. 那份責任鏈的資料**沿用既有的那一份，不另存第二份**（責任鏈本身見[§責任鏈與它誠實的那一句](#責任鏈與它誠實的那一句)）
 6. **沒有衝突的項目不渲染歷程列**；例外是因為用到的實體不在最終答案裡而一起不列入的關係，不論有沒有衝突，每一筆都多一列 `{relation}：用到的實體不在最終答案裡，一起不列入`（英文 `{relation}: left out because an entity it uses is not in the final answer`）。關係識別跟著變成「無法判定」時不逐筆寫，只寫一列 `關係識別一併記為無法判定，共用實體辨識的理由。`（[§仲裁版面：仲裁者選邊，不重新標記](#仲裁版面仲裁者選邊不重新標記)第 22 條）
 7. 這張卡**取代**了曾經的「逐位審核員投票明細」：單人接力下每個項目恆只有一位審核員，逐位投票表恆為單列、**沒有資訊價值**；**責任鏈才是定稿後真正需要回答的問題**
@@ -1835,6 +1835,12 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 8. 舊事件缺少後來才加的欄位時：**缺哪一個就不渲染對應的區塊**，系統**不得為舊事件補寫推估的快照、耗時或理由**
 9. 仲裁選「兩者皆非」時**不另立第九種動作**，記成「仲裁定案」，摘要寫 `兩者皆非，移入最終例外池`（[§已確認決議](#已確認決議) Q44）。它沒有定案值，也不改變答案，所以不存結果快照，畫面只寫那一句摘要、不列差異
 10. 關係因為用到的實體不在最終答案裡而一起不列入時，讓單位定稿的那一筆事件，摘要後面每一筆關係多一列，字和衝突歷程相同（[§定稿結果卡](#定稿結果卡)第 6 條）；**不另立動作**（[§已確認決議](#已確認決議) Q127）
+11. <mark>「仲裁定案」採標記員或採審核員時，摘要寫**是哪一項加哪一邊**（[§已確認決議](#已確認決議) Q138）：</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
+    - <mark>寫成 `{輸出類型} · {項目}：採標記員答案` 或 `{輸出類型} · {項目}：採審核員答案`（英文 `{output type} · {item}: adopted the annotator answer`、`{output type} · {item}: adopted the reviewer answer`），例如「實體辨識 · 台北：採標記員答案」（英文 `Entity Recognition · 台北: adopted the annotator answer`）</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
+    - <mark>`{項目}`：實體辨識與序列標註只寫標記的那一段文字，不寫位置與標籤；其他輸出類型和[§仲裁版面：仲裁者選邊，不重新標記](#仲裁版面仲裁者選邊不重新標記)第 17 條的標題相同</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
+    - <mark>整個輸出類型只有一項時（單一標籤、單維度、自由文字，或審核員選了「無法裁決」），沒有項目可寫，只寫輸出類型的名稱，例如「單一標籤：採審核員答案」（英文 `Single Label: adopted the reviewer answer`）</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
+    - <mark>專案負責人裁定的也是「仲裁定案」，摘要的寫法相同；是誰裁定的看角色（第 2 條）</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
+    - <mark>「兩者皆非」照第 9 條，不變</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
 
 ##### 答案改了什麼：結果快照與差異
 
@@ -2625,8 +2631,8 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 直通定稿的單位 | 狀態軌上 `爭議中` 節點與「修正或無法裁決」分支**都不算走過** |
 | 當事審核員改判為全部通過而定稿的單位 | 狀態軌上 `爭議中` 節點與「修正或無法裁決」分支算走過，「仲裁後」不算；抽屜那一句寫的是改判，不是仲裁 |
 | 經仲裁定稿的單位 | 狀態軌上 `爭議中` 節點與「修正或無法裁決」「仲裁後」分支**都算走過** |
-| <mark>專案負責人裁定「兩者皆非」的單位</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup> | <mark>例外項收尾之前仍是爭議中，狀態軌不寫成已定稿；收尾之後，抽屜那一句寫例外池收尾後定稿</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup> |
-| <mark>由專案負責人裁定而定稿的單位</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup> | <mark>走過的節點與分支和經仲裁定稿的單位相同，但「仲裁後」那個分支寫「負責人裁定後」，抽屜那一句寫的是專案負責人裁定，不是仲裁</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup> |
+| 專案負責人裁定「兩者皆非」的單位 | 例外項收尾之前仍是爭議中，狀態軌不寫成已定稿；收尾之後，抽屜那一句寫例外池收尾後定稿 |
+| 由專案負責人裁定而定稿的單位 | 走過的節點與分支和經仲裁定稿的單位相同，但「仲裁後」那個分支寫「負責人裁定後」，抽屜那一句寫的是專案負責人裁定，不是仲裁 |
 | 三個輸出類型的任務 | 審核決策說明仍然**只有一份**，不是三份 |
 | 已不在審核員名冊中的人開啟單位 | 看得到自己審過的內容與歷程，但沒有送出入口 |
 | 審核員完全沒改任何答案、全部選「通過」 | 爭議項推導為**空清單**，單位直接定稿、不經爭議中 |
@@ -3137,11 +3143,12 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S493 | 例外處置看得到兩組說明 | 任務有給標記員與給審核員的兩組說明，各有一個檔案 | 專案負責人在例外處置畫面查看右欄的「說明與檔案」 | 兩組的說明內容與檔案都看得到，檔案可以預覽；沒有編輯的控制項 |
 | 04-02-S494 | 手機用上一項與下一項換 | 手機寬度，有三項待處置，專案負責人開著第二項。介面語言分中文與英文 | 查看畫面，再按「下一項」 | 沒有左側清單，也沒有放它的抽屜；兩顆按鈕中文是 `上一項`、`下一項`，英文是 `Previous exception`、`Next exception`；說明與檔案在底部抽屜。按了之後開的是第三項，「下一項」停用 |
 | 04-02-S495 | 例外處置的題目文字只出現一次 | 任務有單一標籤與實體辨識，兩種各有一項待處置；分三種：(1) 還沒選處置；(2) 單一標籤那一項選了「自訂答案」；(3) 實體辨識那一項選了「自訂答案」 | 查看題目的文字；(3) 另外查看按下「自訂答案」前後四顆處置的位置 | 三種都恰好出現一次：(1)、(2) 在題目卡；(3) 在自訂答案的控件裡，而且可以在上面圈選，四顆處置在螢幕上的位置沒有變 |
-| 04-02-S496 | 負責人裁定而定稿的單位不寫成仲裁 | <mark>某單位有兩個爭議項，都由專案負責人裁定。分三種：(1) 一項採標記員答案、一項採審核員答案；(2) 一項採審核員答案、一項「兩者皆非」，還沒處置；(3) 同 (2)，那一項已經在最終例外池收尾。每一種的介面語言分中文與英文</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup> | <mark>審核員打開流程抽屜；(1) 另外查看定稿卡的衝突歷程</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup> | <mark>(1) 單位已定稿：分支中文是 `負責人裁定後`，英文是 `After leader ruling`，它、「修正或無法裁決」與 `爭議中` 節點都標成走過；那一句中文是 `此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it.`；衝突歷程的兩列中文依序有 `負責人裁定 A`、`負責人裁定 B`，英文有 `Leader adjudication A`、`Leader adjudication B`。(2) 目前的節點是 `爭議中`，`已定稿` 沒有標成走過；那一句中文是 `此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.`。(3) 單位已定稿，那一句中文是 `此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.`。三種都沒有「仲裁後」或「仲裁 A」「仲裁 B」</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup> |
+| 04-02-S496 | 負責人裁定而定稿的單位不寫成仲裁 | 某單位有兩個爭議項，都由專案負責人裁定。分三種：(1) 一項採標記員答案、一項採審核員答案；(2) 一項採審核員答案、一項「兩者皆非」，還沒處置；(3) 同 (2)，那一項已經在最終例外池收尾。每一種的介面語言分中文與英文 | 審核員打開流程抽屜；(1) 另外查看定稿卡的衝突歷程 | (1) 單位已定稿：分支中文是 `負責人裁定後`，英文是 `After leader ruling`，它、「修正或無法裁決」與 `爭議中` 節點都標成走過；那一句中文是 `此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it.`；衝突歷程的兩列中文依序有 `負責人裁定 A`、`負責人裁定 B`，英文有 `Leader adjudication A`、`Leader adjudication B`。(2) 目前的節點是 `爭議中`，`已定稿` 沒有標成走過；那一句中文是 `此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.`。(3) 單位已定稿，那一句中文是 `此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.`。三種都沒有「仲裁後」或「仲裁 A」「仲裁 B」 |
+| 04-02-S497 | 仲裁定案的摘要寫出哪一項與哪一邊 | <mark>某單位有四個爭議項，全部裁定並送出：實體辨識的「台北」採標記員、「高雄」採審核員，多維度的「流暢度」採審核員，單一標籤採標記員。裁定的人分兩種：(1) 仲裁者；(2) 專案負責人。每一種的介面語言分中文與英文</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> | <mark>審核員查看操作紀錄</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> | <mark>兩種都有四筆「仲裁定案」，摘要相同，中文是「實體辨識 · 台北：採標記員答案」「實體辨識 · 高雄：採審核員答案」「多維度 · 流暢度：採審核員答案」「單一標籤：採標記員答案」，英文是 `Entity Recognition · 台北: adopted the annotator answer`、`Entity Recognition · 高雄: adopted the reviewer answer`、`Multi-Dimension · 流暢度: adopted the reviewer answer`、`Single Label: adopted the annotator answer`；角色中文是 (1) `仲裁者`、(2) `專案負責人`，英文是 (1) `Arbiter`、(2) `Project leader`</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> |
 
 ## 待釐清
 
-**沒有未決問題。** 這一頁的決議都已定案，在[§已確認決議](#已確認決議)。題號**只往後加、不重編**，一題在待釐清與已確認決議之間搬動時保留原號，所以決議區的號碼不連續；Q11 撤回、號碼不再重用（經過見[§變更紀錄](#變更紀錄)「階段四」那一列）；後續新題從 <mark>**Q138**</mark><sup>[#1532](https://github.com/label-suite/label-suite/issues/1532)</sup> 起算。
+**沒有未決問題。** 這一頁的決議都已定案，在[§已確認決議](#已確認決議)。題號**只往後加、不重編**，一題在待釐清與已確認決議之間搬動時保留原號，所以決議區的號碼不連續；Q11 撤回、號碼不再重用（經過見[§變更紀錄](#變更紀錄)「階段四」那一列）；後續新題從 <mark>**Q139**</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> 起算。
 
 ## 已確認決議
 
@@ -4520,10 +4527,22 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 > 依據：主 session 2026-12-30 依維護者的授權裁定，維護者可覆核
 > 來源：[Issue #1259](https://github.com/label-suite/label-suite/issues/1259) 的 `clarification.md` Q5、Q14、A5；[Issue #1532](https://github.com/label-suite/label-suite/issues/1532)
 
+### Q138. 「仲裁定案」採標記員或採審核員時，摘要寫什麼？（已定案，維護者裁定 2026-12-31）
+
+- [x] 是哪一項加哪一邊，例如「實體辨識 · 台北：採標記員答案」「實體辨識 · 台北：採審核員答案」；英文用同樣的結構
+- [ ] 只寫採哪一邊
+
+> 理由：一次裁定可能有好幾項，只寫哪一邊看不出說的是哪一項。「兩者皆非，移入最終例外池」不變（Q44）。
+> 裁定沒有寫到的部分（撰寫 #1538 時補上，維護者可覆核）：英文字面、其他輸出類型的項目怎麼寫、沒有項目可寫時只寫輸出類型的名稱、專案負責人裁定的寫法相同。
+> 落地位置：[§操作紀錄裡的每一筆事件](#操作紀錄裡的每一筆事件)第 11 條、04-02-S497。
+> 依據：維護者 2026-12-31 以問答裁定
+> 來源：[#1351 的裁定留言](https://github.com/label-suite/label-suite/issues/1351#issuecomment-8239180887)；[Issue #1538](https://github.com/label-suite/label-suite/issues/1538)
+
 ## 變更紀錄
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
+| [#1538](https://github.com/label-suite/label-suite/issues/1538) | 2026-12-31 | **新增 Q138**（維護者裁定 2026-12-31）。變更章節：頁首、§規格（操作紀錄裡的每一筆事件 新增第 11 條）、§驗收標準（新增 `04-02-S497`）、§待釐清、§已確認決議；清掉上一輪（#1532）的變更標示。原本：「仲裁定案」採標記員或採審核員時，只寫了摘要要看得出是哪一項、哪一邊，沒有字面。改為：中英文字面都定下，也寫明沒有項目可寫的輸出類型怎麼寫 |
 | [#1532](https://github.com/label-suite/label-suite/issues/1532) | 2026-12-30 | **新增 Q137**（主 session 2026-12-30 依維護者的授權裁定，維護者可覆核）。變更章節：頁首、§規格（審核狀態軌 第 3、6、8 條、定稿結果卡 第 4 條）、§邊界情況（Edge Case）、§驗收標準（新增 `04-02-S496`）、§待釐清、§已確認決議；清掉上一輪（#1529）的變更標示。原本：由專案負責人裁定而定稿的單位，流程抽屜與衝突歷程沒有寫法，只能寫成仲裁。改為：寫「負責人裁定後」「負責人裁定 B」，各有中英文字面 |
 | [#1529](https://github.com/label-suite/label-suite/issues/1529) | 2026-12-30 | **新增 Q131～Q136**（主 session 2026-12-30 依維護者的授權裁定，維護者可覆核）。變更章節：頁首、§規格（進不來的時候：導回清單 第 10 條、右欄：說明與檔案、操作紀錄 第 1、11 條、仲裁版面 第 22 條、最終例外池 第 1、9、11、12 條、例外處置畫面的外殼 第 1、3、5 條與新增第 10～15 條、答案改了什麼：結果快照與差異 第 1 條）、§資料欄位（結果快照）、§卡控機制、§邊界情況（Edge Case）、§驗收標準（改寫 `04-02-S357`，新增 `04-02-S485`～`04-02-S495`）、§待釐清、§已確認決議（Q59、Q69 補註）；清掉上一輪（#1519）的變更標示。原本：例外收尾存不存快照、當事的專案負責人能不能處置、確認之後開哪一項、開到處置過的項怎麼辦、左側清單怎麼分得出是哪一項、右欄與手機放什麼、關係沒有實體可以連時寫什麼，都沒有寫；「確認處置」只看有沒有選取處置。改為：各有規則與中英文字面 |
 | [#1519](https://github.com/label-suite/label-suite/issues/1519) | 2026-12-29 | **新增 Q130**（主 session 2026-12-29 依維護者的授權裁定，維護者可覆核）。變更章節：頁首、§規格（操作紀錄裡的每一筆事件 第 9 條、答案改了什麼：結果快照與差異 第 1 條）、§資料欄位（結果快照）、§卡控機制、§驗收標準（新增 `04-02-S484`）、§待釐清、§已確認決議；清掉上一輪（#1514）的變更標示。原本：每一筆「仲裁定案」都存一份結果快照，「兩者皆非」的快照維持裁定前的樣子。改為：同一次送出，每一種輸出類型只在最後一筆改變答案的事件存一份，沒有改變答案的不存 |
