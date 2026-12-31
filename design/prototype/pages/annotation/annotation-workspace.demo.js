@@ -127,6 +127,8 @@
     ruled_waiting: ['reviewer'],
     ruled_items: ['reviewer'],
     leader_ruled_items: ['reviewer'],
+    leader_finalized: ['reviewer'],
+    leader_finalized_exception: ['reviewer'],
     ruled_meanwhile: ['reviewer'],
     finalized_meanwhile: ['reviewer'],
     review_changed: ['reviewer'],
@@ -324,9 +326,18 @@
       }));
   }
 
-  /* 任務詳情（sim_leader_units=1）：兩個單位等負責人裁定，試標與正式標記都有，只在那一頁的記憶體。 */
-  function seedLeaderUnits(profile) {
+  /* 任務詳情的 `sim_leader_units`：`1` 兩個單位等負責人裁定，`long` 同上而題目很長，`many` 43 個單位、57 個例外項（只有正式標記）。
+     前兩種試標與正式標記都有；都只在那一頁的記憶體。 */
+  function seedLeaderUnits(profile, variant) {
     keepAnswersInMemory(profile.id);
+    if (variant === 'many') {
+      seedManyLeaderUnits(profile);
+      return;
+    }
+    if (variant === 'long') {
+      var column = inputColumn(profile);
+      profile.datasetRecords[0][column] += '患者七十二歲，三天前開始胸悶與呼吸急促，活動後加劇，夜間需要墊高枕頭才能入睡；過去有高血壓、第二型糖尿病與陣發性心房顫動，規律服用抗凝血藥物，近一個月因為牙科處置自行停藥兩週。'.repeat(6);
+    }
     ['dry_run', 'official_run'].forEach(function (runType) {
       /* 沒有關係識別的任務（T002、T006、T007）：一個單位，兩項都留下就合不起來（03-03-S511）。 */
       if (!annotatedFirstSample(profile, 3, 2)) {
@@ -336,6 +347,40 @@
       seedRelationUnit(profile, { runType: runType, identity: {} }, false, '113450022');
       seedRelationUnit(profile, { runType: runType, identity: {} }, true, 'kioleemg12');
     });
+  }
+
+  /* 前 43 筆各有一個單位等裁定，後 19 筆的三項都已經由負責人裁為「兩者皆非」。 */
+  function seedManyLeaderUnits(profile) {
+    var first = profile.datasetRecords[0];
+    for (var n = 1; n <= 62; n += 1) {
+      var record = Object.assign({}, first, { id: 'demo-' + String(n).padStart(3, '0') });
+      profile.datasetRecords.push(record);
+      var one = Object.assign({}, profile, { datasetRecords: [record] });
+      var context = { runType: 'official_run', identity: { annotatorId: n % 2 ? '113450022' : 'kioleemg12' } };
+      if (n <= 43) {
+        seedRelationUnit(one, context, n % 3 === 0);
+        continue;
+      }
+      var unit = seedReviewedUnit(one, context, 'reviewer_wang', 'approve');
+      window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(profile.id, context.runType, unit.sampleId,
+        unit.items.map(function (item) {
+          return { annotatorId: context.identity.annotatorId, itemId: item.outKey + '::' + item.key, choice: 'reject', reason: '' };
+        }), []);
+    }
+  }
+
+  /* 任務詳情的 `sim_leader_event`：審核員在別的視窗又送出一次審核，改了理由，或改判為全部通過（單位因此定稿）。 */
+  function changeLeaderReview(unit, isApproved) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var identity = { annotatorId: unit.annotatorId };
+    identity.reviewerId = data.getStickyReviewerId(unit.taskId, unit.runType, unit.sampleId, identity);
+    var review = JSON.parse(JSON.stringify(data.getSubmission(unit.taskId, 'reviewer', unit.runType, unit.sampleId, identity)));
+    Object.keys(review.decisions).forEach(function (type) {
+      if (isApproved) review.decisions[type] = 'approve';
+      else if (review.decisions[type] !== 'approve') review.reasons = Object.assign({}, review.reasons, { [type]: '再看一次，還是覺得不對。' });
+    });
+    if (isApproved) Object.assign(review, JSON.parse(JSON.stringify(data.getSubmission(unit.taskId, 'annotator', unit.runType, unit.sampleId, identity))), { decisions: review.decisions, reasons: {} });
+    data.markSampleSubmitted(unit.taskId, 'reviewer', unit.runType, unit.sampleId, review, '', identity);
   }
 
   /* 審核員在別的視窗又送出一次審核。 */
@@ -658,6 +703,20 @@
           return { annotatorId: unit.identity.annotatorId, itemId: item.outKey + '::' + item.key, choice: eightItemChoice(item), reason: '' };
         }));
     },
+
+    /* 由專案負責人裁定而定稿的單位：每一項都採一邊，或有一項「兩者皆非」又在最終例外池收尾（04-02-S496）。 */
+    leader_finalized: function (profile, context, hasException) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_chen', 'approve');
+      if (!unit) return;
+      window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(profile.id, context.runType, unit.sampleId,
+        unit.items.map(function (item, i) {
+          return { annotatorId: unit.identity.annotatorId, itemId: item.outKey + '::' + item.key, reason: '',
+            choice: hasException === true && i === 2 ? 'reject' : i ? 'adopt_b' : 'adopt_a' };
+        }));
+      pause();
+      if (hasException === true) settleException(profile, context, unit, 'adopt_annotator', unit.items[2]);
+    },
+    leader_finalized_exception: function (profile, context) { SIM_STATES.leader_finalized(profile, context, true); },
 
     /* 仲裁版面開著的時候，另一位仲裁者先裁定了：一項兩者皆非，或全部採 A（單位已定稿）。 */
     ruled_meanwhile: function (profile, context, isFinal) {
@@ -997,5 +1056,5 @@
   }
 
   window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people,
-    personParts: personParts, accountCode: accountCode, seedLeaderUnits: seedLeaderUnits, NAMESAKES: NAMESAKES };
+    personParts: personParts, accountCode: accountCode, seedLeaderUnits: seedLeaderUnits, changeLeaderReview: changeLeaderReview, NAMESAKES: NAMESAKES };
 })();
