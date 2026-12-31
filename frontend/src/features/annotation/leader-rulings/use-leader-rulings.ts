@@ -58,6 +58,8 @@ export interface LeaderRulingsModel extends LeaderBlock<LeaderRulingPageData> {
   /** He pressed the title of a unit: it opens, or closes when it is the open one. */
   toggle: (unitId: string) => void;
   confirm: RulingWrites["confirm"];
+  /** When the list was read last. */
+  listReadAt: number;
   /** Reads the list again: it has a unit that is not to be had any more. */
   reread: () => void;
 }
@@ -144,5 +146,7 @@ export function useLeaderRulings(
     [workspace],
   );
   const reread = block.retry;
-  return { ...block, workspace, pages, rows, openId: openId ?? null, toggle, confirm, reread };
+  const listReadAt = read.dataUpdatedAt;
+  const model = { workspace, pages, rows, openId: openId ?? null, listReadAt };
+  return { ...block, ...model, toggle, confirm, reread };
 }

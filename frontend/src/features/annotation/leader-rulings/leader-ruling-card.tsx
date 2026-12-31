@@ -105,6 +105,7 @@ export function LeaderRulingCard(props: LeaderRulingCardProps) {
           itemNames={page.itemNames}
           onToggle={rulings.toggle}
           onConfirm={rulings.confirm}
+          listReadAt={rulings.listReadAt}
           onGone={rulings.reread}
         />
       ))}

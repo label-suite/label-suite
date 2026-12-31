@@ -222,7 +222,7 @@ export function FinalExceptionCard({
         <EmptyCompact data-testid="final-exception-empty">{t("leader.pool.empty")}</EmptyCompact>
       ) : null}
       {page === null || page.items.length === 0 ? null : (
-        <div className="min-w-0 overflow-hidden rounded-md border border-border">
+        <div className="min-w-0 overflow-hidden rounded-md border border-border bg-card">
           <PoolTable {...{ scope, page }} />
           {pager}
         </div>

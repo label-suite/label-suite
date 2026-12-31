@@ -40,6 +40,8 @@ export interface RulingUnitProps {
   onToggle: (unitId: string) => void;
   /** 「確認裁定」 was pressed; it is given what to do with the first item that keeps the ruling. */
   onConfirm: (unitId: string, content: OpenRuling, onBlocked: (item: number) => void) => void;
+  /** When the list that has the unit was read. */
+  listReadAt: number;
   /** The platform has no such unit for him any more. */
   onGone: (unitId: string) => void;
 }
@@ -57,13 +59,15 @@ interface UnitBodyProps extends Omit<RulingUnitProps, "isOpen" | "onToggle" | "i
 /** The open unit: it is read when it opens, and let go of when it closes. */
 function UnitBody(props: UnitBodyProps) {
   const { workspace, scope, row, start, onGone, onConfirm } = props;
-  const { outputTypes, itemNames, audienceId } = props;
+  const { outputTypes, itemNames, audienceId, listReadAt } = props;
   const { unitId } = row;
   const { t } = useTranslation(["annotationWorkspace", "common"]);
   const read = useUnitRead(scope, unitId);
   const key = rulingKey(workspace, unitId);
   const failure = read.isError && !read.isFetching ? failureOf(read.error) : null;
   const isGone = failure === "notFound";
+  // Not an error of the unit, as long as the list may not know it yet.
+  const isLeaving = isGone && listReadAt <= read.errorUpdatedAt;
   const latest = useRef({ start, onGone });
   latest.current = { start, onGone };
   const isReloading = useRef(false);
@@ -83,7 +87,7 @@ function UnitBody(props: UnitBodyProps) {
     if (isGone) latest.current.onGone(unitId);
   }, [isGone, unitId]);
 
-  if (failure !== null && failure !== "pending")
+  if (failure !== null && failure !== "pending" && !isLeaving)
     return (
       <WorkspaceLoadError
         title={t("leader.rulings.unitError")}

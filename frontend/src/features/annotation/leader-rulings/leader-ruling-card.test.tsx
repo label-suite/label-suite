@@ -425,6 +425,22 @@ describe("讀不到", () => {
     expect(retry).not.toBeInTheDocument();
   });
 
+  it("one that is not his any more: no error, but the list is read again and it leaves", async () => {
+    backend.trouble.set(unitIdOf(1), "notFound");
+    const release = backend.hold(({ part }) => part === "rulings" && backend.count(part) > 1);
+    draw();
+    await waitFor(() => {
+      expect(backend.count("rulings")).toBe(2);
+    });
+
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("這個審核單位載入失敗")).toBeNull();
+    // Both could be: the list still has it.
+    release();
+    expect(await screen.findByText("這個審核單位載入失敗")).toBeInTheDocument();
+  });
+
   it("the role is gone: the page finds out", async () => {
     const onAccessLoss = vi.fn();
     backend.access = "notFound";
