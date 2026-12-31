@@ -17,11 +17,13 @@ import type { AnnotationRunType } from "@/lib/annotation-address";
 import { sameValue } from "@/lib/same-value";
 
 import type { OutputAnswer } from "../answering/use-item-answer";
+import { type Rulings } from "./arbitration/unsaved-rulings";
 import type { Decisions } from "./review-decisions";
 import {
   begin,
   bodyOf,
   canDecide,
+  canRule,
   changingOwn,
   isLosable,
   isMarked,
@@ -83,6 +85,14 @@ function scopeOfKey(key: string): string {
   return key.slice(0, key.lastIndexOf(SEPARATOR));
 }
 
+/** Whether the unit on the page of a tab is one he can rule on, for the keys that are listed. */
+export function hasOpenRuling(tabId: string): boolean {
+  return [...opened.values()].some((key) => {
+    const review = getReview(key);
+    return isOfTab(key, tabId) && review !== null && canRule(review);
+  });
+}
+
 /** What is kept of a unit; null when it is not open and has nothing to keep. */
 export function getReview(key: string): KeptReview | null {
   return reviews.get(key) ?? null;
@@ -114,16 +124,20 @@ export function leaveReview(key: string): void {
 }
 
 /**
- * Takes a later reading of the open unit. Where he decides, only another branch
- * changes anything, and then everything: what he held of the unit goes. What he
- * can only read is always the newest.
+ * Takes a later reading of the open unit. Where he decides, or has chosen
+ * something of what is in dispute, only another branch changes anything, and
+ * then everything: what he held of the unit goes. What he can only read is
+ * always the newest.
  *
  * @returns Whether the unit was replaced.
  */
 export function refreshReview(key: string, unit: ReviewWorkspaceUnitContentData): boolean {
   const review = getReview(key);
   if (review === null || !isOpenReview(key)) return false;
-  const isSame = canDecide(review) || sameValue(review.unit, unit);
+  const isHeld = canDecide(review) || (canRule(review) && isLosable(review));
+  // A ruling takes the change of his own review away: it could not be sent any more.
+  const isFrozen = review.changing !== null && unit.ruling !== null;
+  const isSame = !isFrozen && (isHeld || sameValue(review.unit, unit));
   if (review.unit.branch === unit.branch && isSame) return false;
   put(key, begin({ ...review, unit }).review);
   return true;
@@ -166,6 +180,14 @@ export function changeCorrection(
   return lost;
 }
 
+/** Changes what is chosen of the items in dispute; while it is being sent, nothing does. */
+export function changeRulings(key: string, by: (rulings: Rulings) => Rulings): void {
+  const review = getReview(key);
+  if (review === null || !canRule(review) || sending.has(key)) return;
+  const rulings = by(review.rulings);
+  if (rulings !== review.rulings) put(key, { ...review, rulings });
+}
+
 /** He changes the review he sent of the unit. Nothing of it is saved until he sends it. */
 export function changeOwnReview(key: string): void {
   const review = getReview(key);
@@ -180,14 +202,15 @@ export function keepOwnReview(key: string): void {
 }
 
 /**
- * The review of a unit goes out now: until {@link endReview} nothing of it can
- * be changed, no draft of it is saved, and it is not sent a second time.
+ * The review of a unit, or the ruling on it, goes out now: until {@link
+ * endReview} nothing of it can be changed, no draft of it is saved, and it is not sent a second time.
  *
  * @returns The snapshot to send; null when there is none, or one is on its way.
  */
 export function beginReview(key: string): KeptReview | null {
   const review = getReview(key);
-  if (review === null || !canDecide(review) || sending.has(key)) return null;
+  if (review === null || sending.has(key)) return null;
+  if (!canDecide(review) && !canRule(review)) return null;
   sending.add(key);
   emit(reviews);
   return review;

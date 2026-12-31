@@ -191,7 +191,7 @@ git worktree add -b "${BRANCH}" "${WT}" origin/main
 | :--- | :--- |
 | 規劃 | `sa` 寫 system-analysis → `sd` 寫 system-design ∥ `ui-ux` 寫 ui-design → `sd` 寫 api-contract → `planner` 寫 proposal → **主 session** 以 `clarify` skill 的關卡模式寫 clarification → `planner` 寫 specs 與 design → `planner` 寫 tasks → `design-reviewer` 審閱、`planner` 回修 |
 | 實作 | 依 `tasks.md` 的標記一組一組派給 `backend-developer`／`frontend-developer`／`dba`／`technical-writer`；每完成一組就提交一次，不累積到最後 |
-| 收尾 | 依步驟 6 跨模型審查、實作角色修 → `acceptance-verifier` 寫 `acceptance.md` → `ops` 跑 `/opsx:archive`，歸檔與適用的規格實作進度更新 push 進**同一張已開的 PR**，再走步驟 7 |
+| 收尾 | 依步驟 6 跨模型審查、實作角色修 → `acceptance-verifier` 寫 `acceptance.md`，有畫面的 issue 再錄步驟回放 → 主 session [上傳](#上傳步驟回放) → `ops` 跑 `/opsx:archive`，歸檔與適用的規格實作進度更新 push 進**同一張已開的 PR**，再走步驟 7 |
 
 PR 的開法照步驟 6，但時機不同：**實作期間就先開**，不等歸檔。`openspec/config.yaml` 要求歸檔改動與程式進同一張 PR，所以 PR 必須在 `ops` 動手之前就存在；開完就把卡片移到 In Review，跨模型審查結果貼到這張 PR，之後修正、`acceptance-verifier` 與 `ops` 的 commit 都 push 進它。
 
@@ -204,6 +204,16 @@ PR 的開法照步驟 6，但時機不同：**實作期間就先開**，不等�
 - 兩張各有自己的 worktree、自己的 SDD 角色序列，由主 session 交錯派角色；每張內部仍是同一個 issue、同一個分支、同一個 worktree。
 - 本機服務用不同的埠。兩張的 e2e 不同時跑，一張跑完再跑另一張：`e2e/playwright.config.ts` 的 mail stub 固定在 `127.0.0.1:4319`，本機 `reuseExistingServer` 為真，同時跑會共用同一個 mail stub 而互相汙染。跑 e2e 一律設 `E2E_BASE_URL` 與 `E2E_API_URL` 指到空閒的埠，因為預設的 5173、8000 會沿用維護者本機在跑的開發服務。
 - 其中一張的 clarification 有 Q 項時，那張照常停在 In Progress（見下一節），另一張繼續做。
+
+### 上傳步驟回放
+
+哪些 issue 要做、連結放哪裡，規則在 [`AGENTS.md` 的 Step replay](../../../AGENTS.md#step-replay)。驗收者回報資料夾之後，主 session：
+
+1. 抽看幾張圖，確認說明與畫面一致、資料是自編的。
+2. 用 Artifact 工具發佈 `e2e/replay-output/<N>/index.html`，`root` 是那個資料夾，`files` 帶 `shots/` 底下的每一張圖。超過 255 個檔案時，其餘的圖分次加到同一個連結。
+3. 重錄時帶原本的連結（`url`）更新，不發新的。原本的連結在 issue 本文第一行。
+4. 打開連結按「從頭播放全部」，確認圖都有載入。
+5. 把同一個連結寫進兩處：issue 本文第一行 `**步驟回放**：<連結>`，與 PR 本文的「步驟回放」一欄。
 
 ### clarification 有 Q 項時怎麼停
 
@@ -295,6 +305,12 @@ gh pr view <pr> --json mergeable,mergeStateStatus,headRefOid,statusCheckRollup
 - 依作者模型選出的跨模型審查者已審查通過，阻斷意見都已修
 - `acceptance-verifier` 的 `acceptance.md` 判定通過
 - 主 session 自己核對 `acceptance.md`「規格頁驗收標準覆蓋」表上的每個 `#N`：那張 issue 的本文都有 `ops` 寫入的「從 #<本張> 移交的驗收」清單，而且列到表上交給它的每一條。缺了就不合併，交回 `ops` 補
+- issue 本文第一行與 PR 的「步驟回放」都依 [Step replay](../../../AGENTS.md#step-replay) 填了，兩邊相同；錄製之後畫面沒有再改過。寫「未上傳」時，合併後卡片放哪裡也照那一節
+
+  ```bash
+  gh issue view <N> --json body -q .body | head -1; gh pr view <pr> --json body -q .body | grep -A 4 '^## 步驟回放'
+  ```
+
 - `ops` 已經跑完 `/opsx:archive`，而且歸檔改動就在**這一張 PR** 裡——`AGENTS.md` §SDD Workflow 要求 main 不留「合併了但還沒歸檔」的 change
 - 主 session 依 [Ops 的規格實作進度](../../agents/ops.md#規格實作進度) 核對最終 PR diff 與驗收證據，確認適用的索引更新已在同一張 PR 裡。漏更、誤標整頁或越權的 diff 交回修正後再核對。
 
@@ -306,7 +322,7 @@ gh pr merge <pr> --merge
 
 一次只合併一張。第一張合併後，第二張一律先 `git fetch origin main`、`git merge origin/main`、push，重跑契約漂移與完整 CI，再重新走一次上面的合併條件。共用生成檔（`openapi.json`、`frontend/src/api/generated/`、`scenario-ledger.json`、語系檔）的衝突在這一步解。本 repo 的分支保護不要求分支先跟上 main，不會卡在 BEHIND，但兩張各自通過、合在一起才壞的情況要靠這一步擋。
 
-合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done，留「已合併」的檢查點。`ops` 歸檔時開了待確認單（`[Task] <頁面>: 待確認例外 #<N>`，做法見 [Ops 的歸檔](../../agents/ops.md#歸檔)）的，在檢查點的剩下欄與波次報告列出它的單號與筆數，提醒維護者裁定。這張單依 [F6](../../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 補寫的畫面文字，也在同處列出中英文原句，讓維護者改讀起來不順的。
+合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done（步驟回放「未上傳」的除外，見 [Step replay](../../../AGENTS.md#step-replay)），留「已合併」的檢查點。`ops` 歸檔時開了待確認單（`[Task] <頁面>: 待確認例外 #<N>`，做法見 [Ops 的歸檔](../../agents/ops.md#歸檔)）的，在檢查點的剩下欄與波次報告列出它的單號與筆數，提醒維護者裁定。這張單依 [F6](../../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 補寫的畫面文字，也在同處列出中英文原句，讓維護者改讀起來不順的。
 
 子 issue 關閉後，補勾它在 parent Epic 本文上的項目。Epic 頁面的 sub-issues 徽章會自動更新，手寫的 checklist 不會，所以要自己勾，並實際核對：
 

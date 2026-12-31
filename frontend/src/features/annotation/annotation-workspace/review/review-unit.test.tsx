@@ -203,7 +203,7 @@ describe("六個分支", () => {
     },
   );
 
-  it("[04-02-S236] 六個分支恰一個成立: one for arbitration shows neither a review nor a final card", () => {
+  it("六個分支恰一個成立: one for arbitration shows neither a review nor a final card", () => {
     show("arbitration");
 
     expectOnlyToBeRead();
@@ -284,6 +284,29 @@ describe("六個分支", () => {
       expect(document.body).not.toHaveTextContent(buttons);
     });
   });
+
+  it.each([
+    ["zh-TW", "無法送出審核決策", "你標記過這個單位，不能仲裁。", "未指派給你"],
+    [
+      "en",
+      "Cannot submit review",
+      "You annotated this unit, so you cannot arbitrate it.",
+      "not assigned to you",
+    ],
+  ] as const)(
+    "[04-01-S241] 標記員不能仲裁自己標的單位: opened by its address (%s)",
+    async (language, title, why, other) => {
+      await changeInterfaceLanguage(language);
+      show("annotated", { state: "disputed" });
+
+      expect(screen.getByRole("heading", { name: title })).toBeVisible();
+      expect(screen.getByTestId("ws-cannot-review")).toHaveTextContent(why);
+      expect(document.body).not.toHaveTextContent(other);
+      expect(screen.queryByTestId("ws-arbitration-item")).toBeNull();
+      expect(original()).toHaveLength(3);
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+    },
+  );
 
   it("a unit nobody submitted is empty: no question, and nothing about a draft", () => {
     const { container } = draw({ kind: "empty", branch: "empty" });

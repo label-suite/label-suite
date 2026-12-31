@@ -23,6 +23,7 @@ from app.modules.task.models import (
     TaskRunCycle,
     TaskTrialRound,
 )
+from app.modules.task.repository.review_units import beside_exclusions
 
 __all__ = ["RunProgressRepository", "SlotCounts"]
 
@@ -63,11 +64,16 @@ class RunProgressRepository:
         submitted, unassigned, not submitted. A slot has at most one exclusion and at most one
         submitted record, so it is one row.
 
-        The record is looked up by the slot. A database without statistics of the run would
-        otherwise go through all records of the task or of the run for every slot: therefore the
-        task is not compared, and the run of the slot is taken through a function, or PostgreSQL
-        would replace it by ``run_id`` and leave the slot out of the look-up. That the record is
-        not abandoned follows, and is said because the index of a slot's record asks for it.
+        The record is looked up by the slot. PostgreSQL would otherwise go through all records of
+        the task or of the run for every slot while it does not know the run, or takes the tables
+        for empty, when every index looks as good as any other; and this runs under the task's
+        lock. So whatever could lead to another index is taken through a function: the run of the
+        slot, or PostgreSQL would replace it by ``run_id`` and leave the slot out of the look-up,
+        and the status. The task is not compared. What is left is the whole key of a slot's record,
+        whose index asks for "not abandoned", which follows and is therefore said. With good
+        statistics it still reads both once and joins them by hash.
+
+        The exclusions stand beside the slots, see ``beside_exclusions``.
 
         Args:
             task_id: The task.
@@ -82,29 +88,33 @@ class RunProgressRepository:
         """
         slot = TaskAnnotationAssignment
         state = case(
-            (TaskAnnotationExclusion.id.is_not(None), "excluded"),
             (AnnotationRecord.id.is_not(None), "submitted"),
             (slot.assignee_membership_id.is_(None), "unassigned"),
             else_="unsubmitted",
-        ).label("slot_state")
-        rows = await self._session.execute(
-            select(state, func.count())
-            .select_from(slot)
-            .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
+        )
+        slots = (
+            select(slot.id, state.label("slot_state"))
             .outerjoin(
                 AnnotationRecord,
                 and_(
                     AnnotationRecord.run_id == func.coalesce(slot.task_run_id, slot.task_run_id),
                     AnnotationRecord.assignment_id == slot.id,
-                    AnnotationRecord.status == constant("submitted"),
+                    func.coalesce(AnnotationRecord.status, AnnotationRecord.status)
+                    == constant("submitted"),
                     AnnotationRecord.status != constant("abandoned"),
                 ),
             )
             .where(slot.task_id == task_id, slot.task_run_id == run_id)
-            # By name: PostgreSQL takes two CASEs with bound values for different expressions.
-            .group_by("slot_state")
+            .subquery("slots")
         )
-        counts = {str(name): count for name, count in rows}
+        counted = case((TaskAnnotationExclusion.id.is_(None), slots.c.id))
+        rows = await self._session.execute(
+            select(slots.c.slot_state, func.count(counted))
+            .select_from(beside_exclusions(slots, slots.c.id))
+            .group_by(slots.c.slot_state)
+        )
+        # The exclusions of other runs have no slot here and come without a state.
+        counts = {str(name): count for name, count in rows if name is not None}
         if not counts:
             return None
         return SlotCounts(

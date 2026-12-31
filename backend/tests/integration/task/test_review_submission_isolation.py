@@ -227,7 +227,9 @@ async def test_nobody_else_reads_a_decision_of_a_unit_in_dispute(
     succeeded: set[str] = set()
     for who, browser in others.items():
         told = await _reads(floor, browser, unit, "a0@example.com")
-        assert [asked for asked, text in told.items() if "CANARY" in text] == [], who
+        seen = {asked.split()[0] for asked, text in told.items() if "CANARY" in text}
+        # He can rule on it, so the unit shows him both sides, and nothing else does.
+        assert seen == ({UNIT} if who == "the arbiter" else set()), who
         succeeded |= {asked.split()[0] for asked, text in told.items() if text[:3] == "200"}
         for locale in LOCALES:
             for operation, body in (
@@ -242,6 +244,8 @@ async def test_nobody_else_reads_a_decision_of_a_unit_in_dispute(
         if who in ("another reviewer", "the arbiter"):
             read = ok_data(await call(browser, floor.ready.id, UNIT, unit=unit))
             assert (read["state"], read["review"]) == ("disputed", None)
+            assert (read.pop("arbitration") is not None) is (who == "the arbiter")
+            assert "CANARY" not in str(read)
             assert (read["draft"], read["finalCard"], read["route"]) == (None, None, None)
 
     assert {

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, select, text, union_all, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.account.models import User
@@ -22,6 +22,7 @@ from app.modules.task.models import (
     AnnotationReviewUnit,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskMembership,
     TaskReviewerRosterMember,
@@ -37,10 +38,20 @@ from tests.support.annotation_work import made_up
 from tests.support.frozen_settings import default_fragments
 from tests.support.large_contents import RELATIONS
 from tests.support.large_records import WHEN, write_rows
+from tests.support.large_rulings import (
+    ENTITIES,
+    NO_RULING,
+    Outcome,
+    Rulings,
+    contents_of,
+    next_of,
+    outcome_at,
+    write_outcomes,
+)
 from tests.support.review_reader_memory import large_answer
 from tests.support.trial_rounds import add_official_run, add_trial_round
 
-__all__ = ["ANNOTATORS", "LargeReview", "add_large_review", "clear_large_review"]
+__all__ = ["ANNOTATORS", "LargeReview", "Rulings", "add_large_review", "clear_large_review"]
 
 ANNOTATORS = 40
 
@@ -62,6 +73,7 @@ class LargeReview:
             in dispute and somebody else's when he arbitrates.
         item_id: The item of that unit.
         annotator: The membership of its annotator.
+        many: The units with very many items in dispute.
     """
 
     task_id: uuid.UUID
@@ -71,6 +83,7 @@ class LargeReview:
     unit_id: uuid.UUID
     item_id: uuid.UUID
     annotator: uuid.UUID
+    many: tuple[uuid.UUID, ...] = ()
 
     @property
     def last(self) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID]:
@@ -80,13 +93,20 @@ class LargeReview:
 
 @dataclass(frozen=True)
 class _Unit:
-    slot: uuid.UUID
     slot_no: int
     item: uuid.UUID
     annotator: uuid.UUID
     reviewer: uuid.UUID
     reviewed_at: datetime | None
     settled_at: datetime | None
+    submitted: bool
+    excluded: bool
+    outcome: Outcome
+
+    @property
+    def slot(self) -> uuid.UUID:
+        """The unit."""
+        return self.outcome.slot
 
 
 async def _people(
@@ -129,6 +149,9 @@ async def add_large_review(
     trial: bool = False,
     left: int = 0,
     large: int = 0,
+    open_items: int = 0,
+    excluded: int = 0,
+    rulings: Rulings | None = None,
 ) -> LargeReview:
     """Write and commit a run of ``items`` submitted items that ``reviewers`` share in turn.
 
@@ -144,17 +167,22 @@ async def add_large_review(
         left: How many more annotators there were, who submitted nothing and are removed.
         large: How many items, from the first, have answers of 5 MiB each; the unit to open is one
             of the first then, and the task asks for relations.
+        open_items: How many items, from the last, nobody has submitted.
+        excluded: How many items, from the first, had all of their slots excluded in the end.
+        rulings: What was ruled on. The measured reviewer did, or whoever is before him on the
+            roster where he sent the review.
     """
+    arbitrates, rulings = disputed > 0 or rulings is not None, rulings or NO_RULING
     first = await add_user(db, email=f"{uuid.uuid4().hex}@example.com", name="Annotator 0")
-    task = await add_large_task(db, first.id, items=items)
-    if large:
-        await _ask_for_relations(db, task.task_id)
+    task = await add_large_task(db, first.id, items=items, contents=contents_of(rulings))
+    marks = ENTITIES if rulings.many else None
+    await _ask_for(db, task.task_id, RELATIONS if large else marks)
     annotators, team = await _people(db, task.task_id, task.member_id, user_id, reviewers)
     db.add_all(
         TaskReviewerRosterMember(
             task_id=task.task_id,
             reviewer_membership_id=member,
-            can_arbitrate=disputed > 0 and member == team[-1],
+            can_arbitrate=arbitrates and member == team[-1],
             sort_order=place,
         )
         for place, member in enumerate(team)
@@ -167,35 +195,49 @@ async def add_large_review(
             update(Task).where(Task.id == task.task_id).values(status="official_run_in_progress")
         )
     await db.execute(update(TaskRun).where(TaskRun.id == run.run_id).values(item_count=items))
+    waiting = team[:-1] if rulings.idle else team
     units = [
         _Unit(
-            uuid.uuid4(),
             place % per_item + 1,
             task.items[place // per_item],
             annotators[place % len(annotators)],
-            team[place % len(team)],
+            next_of(team if place < settled + disputed else waiting, place),
             *_reviewed(place, settled, disputed),
+            submitted=place < (items - open_items) * per_item,
+            excluded=place < excluded * per_item,
+            outcome=outcome_at(place, team, settled, disputed, rulings, SENT),
         )
         for place in range(items * per_item)
     ]
     await _write(db, task.task_id, run.run_id, run.cycle_id, units, large * per_item)
-    theirs = [each for each in units if each.reviewed_at and not each.settled_at]
-    mine = [each for each in units if each.reviewer == team[-1] and not each.reviewed_at]
+    outcomes = (each.outcome for each in units if each.reviewed_at)
+    await write_outcomes(db, task.task_id, run.run_id, outcomes)
+    await _exclude(db, user_id, units)
+    theirs = [
+        each for each in units if each.reviewed_at and not (each.settled_at or each.outcome.ruler)
+    ]
+    # When nothing of it can be reviewed, any one of them stands for the unit to open.
+    mine = [each for each in units if each.reviewer == team[-1] and not each.reviewed_at] or units
+    # Where everything was ruled on, the last one that was in dispute stands for it.
+    theirs = theirs or [each for each in units if each.reviewed_at]
     last = [each for each in theirs if each.reviewer != team[-1]][-1] if disputed else mine[-1]
     last = mine[0] if large else last
     run_type: RunType = "dry_run" if trial else "official_run"
     return LargeReview(
-        task.task_id, run.run_id, run_type, team[-1], last.slot, last.item, last.annotator
+        *(task.task_id, run.run_id, run_type, team[-1], last.slot, last.item, last.annotator),
+        many=tuple(each.slot for each in units if each.outcome.dropped > 1),
     )
 
 
-def _record(unit: _Unit, own: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
+def _record(
+    unit: _Unit, own: dict[str, Any], answer: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Return the row of a submitted answer; ``own`` names the task and the run."""
     return own | {
         "id": uuid.uuid4(),
         "assignment_id": unit.slot,
         "author_membership_id": unit.annotator,
-        "answer_payload": answer,
+        "answer_payload": unit.outcome.answer if answer is None else answer,
         "version": 1,
         "status": "submitted",
         "saved_at": WHEN,
@@ -203,11 +245,13 @@ def _record(unit: _Unit, own: dict[str, Any], answer: dict[str, Any]) -> dict[st
     }
 
 
-async def _ask_for_relations(db: AsyncSession, task_id: uuid.UUID) -> None:
+async def _ask_for(db: AsyncSession, task_id: uuid.UUID, kind: str | None) -> None:
     """Change what the task asks for before it has a run; what is searched stays the same."""
+    if kind is None:
+        return
     version_id = select(Task.current_config_version_id).where(Task.id == task_id)
     version = await db.get_one(TaskConfigVersion, await db.scalar(version_id))
-    settings = {"outputs": [RELATIONS], "output_configs": default_fragments(RELATIONS)}
+    settings = {"outputs": [kind], "output_configs": default_fragments(kind)}
     version.config_payload = {**version.config_payload, **settings}
     await db.commit()
 
@@ -281,6 +325,8 @@ async def _write(
 
     def reviews() -> Iterator[dict[str, Any]]:
         for each in units:
+            if not each.submitted:
+                continue
             yield own | {
                 "assignment_id": each.slot,
                 "dataset_item_id": each.item,
@@ -293,7 +339,7 @@ async def _write(
     for model, rows in (
         (TaskRunItem, listed()),
         (TaskAnnotationAssignment, slots()),
-        (AnnotationRecord, (_record(each, own, SENT) for each in units[large:])),
+        (AnnotationRecord, (_record(each, own) for each in units[large:] if each.submitted)),
         (AnnotationReviewUnit, reviews()),
     ):
         await write_rows(db, model, rows)
@@ -305,15 +351,36 @@ async def _write(
         await db.commit()
 
 
+async def _exclude(db: AsyncSession, user_id: uuid.UUID, units: list[_Unit]) -> None:
+    """Exclude the slots that are to be excluded, and commit."""
+    rows = (
+        {
+            "id": uuid.uuid4(),
+            "assignment_id": each.slot,
+            "excluded_by_user_id": user_id,
+            "excluded_at": WHEN,
+            "reason": "made up",
+        }
+        for each in units
+        if each.excluded
+    )
+    await write_rows(db, TaskAnnotationExclusion, rows)
+    await db.commit()
+
+
 async def clear_large_review(db: AsyncSession, engine: AsyncEngine, run_id: uuid.UUID) -> None:
     """Take the large run's rows away, so that emptying the database does not take minutes.
 
     For each slot that is deleted PostgreSQL looks for its records, and without this it would pass
-    all those that were deleted a moment ago. The few units a review was sent of stay, because a
-    history is never deleted.
+    all those that were deleted a moment ago. The few units a review was sent of stay, because
+    neither a history nor a review is ever deleted.
     """
     event = AnnotationHistoryEvent
-    reviewed = select(event.assignment_id).where(event.run_id == run_id)
+    unit = AnnotationReviewUnit
+    reviewed = union_all(
+        select(event.assignment_id).where(event.run_id == run_id),
+        select(unit.assignment_id).where(unit.run_id == run_id, unit.review_version > 0),
+    )
     for model in (AnnotationReviewDraft, AnnotationReviewUnit, AnnotationRecord):
         rows = delete(model).where(model.run_id == run_id, model.assignment_id.not_in(reviewed))
         await db.execute(rows.execution_options(synchronize_session=False))

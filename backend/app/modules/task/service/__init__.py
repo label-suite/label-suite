@@ -143,7 +143,6 @@ from app.modules.task.service.review_facts import (
     lock_for_review,
     lock_unit,
     review_lock,
-    reviewed_by,
 )
 from app.modules.task.service.review_guideline import (
     ReviewGuidelineService,
@@ -154,6 +153,10 @@ from app.modules.task.service.review_list import (
     ReviewListService,
     ReviewQuery,
     get_review_list_service,
+)
+from app.modules.task.service.review_summary import (
+    ReviewSummaryService,
+    get_review_summary_service,
 )
 from app.modules.task.service.review_workspace import (
     ReviewWorkspaceService,
@@ -206,11 +209,13 @@ __all__ = [
     "ReviewAssignment",
     "ReviewDraftService",
     "ReviewGuidelineService",
+    "ReviewSummaryService",
     "ReviewWorkspaceService",
     "WantedUnit",
     "get_review_draft_service",
     "get_review_guideline_service",
     "get_review_list_service",
+    "get_review_summary_service",
     "get_review_workspace_service",
     "ReviewLock",
     "ReviewerWorkRelease",
@@ -219,7 +224,6 @@ __all__ = [
     "lock_for_review",
     "lock_unit",
     "review_lock",
-    "reviewed_by",
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",
     "TaskDatasetReadingService",

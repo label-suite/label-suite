@@ -8,8 +8,9 @@ import { cn } from "@/lib/utils";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import type { StoredPart, StoredRelation } from "../answering/answer-values";
-import { cutter, segmentOf } from "../answering/dialogue-values";
+import { segmentOf } from "../answering/dialogue-values";
 import { nodesFor, rulesOf } from "../answering/output-rules";
+import { useMarkWords } from "./use-mark-words";
 
 /** The part of an answer that is written. */
 export type ShownAnswer = Pick<ReviewedOutputData, "value" | "bypassed" | "bypassReason">;
@@ -32,10 +33,22 @@ type Span = StoredPart & { label: string };
 
 const VALUE = "text-(length:--text-label) leading-[1.8] text-foreground [overflow-wrap:anywhere]";
 
-/** The labels by the names the settings give them; the whole path is under the pointer. */
+/** The names that more than one node of a label tree has. */
+function sharedNames(nodes: readonly { name: string }[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { name } of nodes) (seen.has(name) ? shared : seen).add(name);
+  return shared;
+}
+
+/**
+ * The labels by the names the settings give them; the whole path is under the
+ * pointer, and stands there itself where the name alone could be another label's.
+ */
 function LabelNames({ output, paths }: { output: OutputType; paths: Labels }) {
   const { t } = useTranslation("annotationWorkspace");
   const nodes = useMemo(() => nodesFor(output), [output]);
+  const shared = useMemo(() => sharedNames(nodes), [nodes]);
   return paths.map((path, index) => {
     const id = path.at(-1) ?? "";
     const node = nodes.find((each) => each.idPath.join() === path.join());
@@ -43,7 +56,7 @@ function LabelNames({ output, paths }: { output: OutputType; paths: Labels }) {
       <Fragment key={path.join()}>
         {index === 0 ? null : t("review.original.separator")}
         <span title={path.length > 1 ? (node?.path ?? path.join(" › ")) : undefined}>
-          {node?.name ?? id}
+          {node === undefined ? id : shared.has(node.name) ? node.path : node.name}
         </span>
       </Fragment>
     );
@@ -58,22 +71,6 @@ function useScoreWords(output: OutputType, item: AnswerItem) {
     return scores
       .map(({ dimension, value }) => t("review.original.score", { name: dimension, value }))
       .join(t("review.original.separator"));
-  };
-}
-
-/** Writes a mark: its words from the text it is in, and where that is, as far as it is known. */
-function useMarkWords(item: AnswerItem) {
-  const { texts, places, placeNames } = item;
-  const cut = useMemo(() => cutter({ texts, places }), [texts, places]);
-  return (mark: StoredPart): { words: string; place: string } => {
-    const { text, start, end } = mark;
-    const segment = segmentOf(mark, places);
-    const name = segment === null ? "" : (placeNames[segment] ?? "");
-    if (start === undefined || end === undefined) return { words: text, place: name };
-    return {
-      words: cut({ segment, start, end }) || text,
-      place: [name, `(${String(start)}, ${String(end)})`].filter((part) => part !== "").join(" "),
-    };
   };
 }
 
@@ -128,13 +125,29 @@ function useRelationWords(item: AnswerItem): (triple: StoredRelation) => string 
   };
 }
 
+/**
+ * The marks by their place in the item, so that every card of a unit has the same
+ * order; those without a place come last, as they were stored.
+ */
+function inTextOrder(spans: readonly Span[], { places }: AnswerItem): readonly Span[] {
+  return spans
+    .map((span) => ({
+      span,
+      segment: span.start === undefined ? Number.MAX_SAFE_INTEGER : (segmentOf(span, places) ?? 0),
+      start: span.start ?? 0,
+    }))
+    .sort((a, b) => a.segment - b.segment || a.start - b.start)
+    .map(({ span }) => span);
+}
+
 /** Marks, one after the other. */
 function SpanEntries({ item, spans }: { item: AnswerItem; spans: readonly Span[] }) {
   const write = useSpanWords(item);
+  const ordered = useMemo(() => inTextOrder(spans, item), [spans, item]);
   return (
-    <Entries count={spans.length} isLined={false}>
+    <Entries count={ordered.length} isLined={false}>
       {(index) => {
-        const span = spans[index];
+        const span = ordered[index];
         return span === undefined ? null : write(span);
       }}
     </Entries>
@@ -322,4 +335,18 @@ export function AnswerEntry({ output, item, value }: AnswerEntryProps) {
   if ("spans" in value) return value.spans.map(spanWords).join();
   if ("triples" in value) return value.triples.map(relationWords).join();
   return "scores" in value ? value.scores.map(({ dimension }) => dimension).join() : null;
+}
+
+/** The whole value in a line of text, where it stands inside a button or a sentence. */
+export function AnswerWords({ output, item, value }: AnswerEntryProps) {
+  const { t } = useTranslation("annotationWorkspace");
+  const scoreWords = useScoreWords(output, item);
+  const spanWords = useSpanWords(item);
+  const relationWords = useRelationWords(item);
+  if (Object.values(value).every((held: string | readonly unknown[]) => held.length === 0))
+    return t("review.original.none");
+  if ("paths" in value) return <LabelNames output={output} paths={value.paths} />;
+  if ("scores" in value) return scoreWords(value.scores);
+  if ("spans" in value) return value.spans.map(spanWords).join(t("review.original.separator"));
+  return "triples" in value ? value.triples.map(relationWords).join("\n") : value.text;
 }

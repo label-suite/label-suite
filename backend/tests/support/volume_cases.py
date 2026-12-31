@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from tests.support.large_rulings import Rulings
+
 __all__ = ["CASES", "Case"]
 
 
@@ -28,6 +30,13 @@ class Case:
         trial: Whether the run they review is a dry run even with one annotator to an item.
         leads: Whether the measured reviewer leads the task as well.
         large_answers: How many items, from the first, have answers of 5 MiB each.
+        open_items: How many items, from the last, nobody has submitted.
+        excluded: How many items, from the first, have none but excluded slots.
+        elsewhere: How many slots of another task are excluded, three to an item.
+        rulings: What was ruled on; the measured reviewer arbitrates then.
+        ruled_elsewhere: How many units of another task a ruling settled.
+        resolved_elsewhere: How many units of another task the project leader settled.
+        people: How many annotators share the items evenly, one to each; see ``shared_run``.
     """
 
     tasks: int
@@ -47,7 +56,20 @@ class Case:
     trial: bool = False
     leads: bool = False
     large_answers: int = 0
+    open_items: int = 0
+    excluded: int = 0
+    elsewhere: int = 0
+    rulings: Rulings | None = None
+    ruled_elsewhere: int = 0
+    resolved_elsewhere: int = 0
+    people: int = 0
 
+
+_DISPUTES = Rulings(left=2_000, many=2, idle=True)
+"""Of 20,000 units in dispute two have 500 items, and one item of 2,000 is left to the leader."""
+
+_LEFT = Rulings(left=20_000, many=2, idle=True, resolved=10_000)
+"""Of 20,000 units an arbiter took neither side of half are resolved, and two have 500 items."""
 
 CASES = {
     "official": Case(tasks=1, items=200_000, per_item=1, official=True),
@@ -60,6 +82,9 @@ CASES = {
     "prefill": Case(tasks=1, items=200_000, per_item=1, prefilled=True),
     "prefill-shown": Case(tasks=1, items=10, per_item=1, prefilled=True, shown=True),
     "submit": Case(tasks=1, items=200_000, per_item=1, submitted=True),
+    "next-item": Case(tasks=1, items=200_000, per_item=1, people=50),
+    "next-item-more": Case(tasks=1, items=200_000, per_item=1, people=20),
+    "recount": Case(tasks=1, items=200_000, per_item=1, submitted=True),
     "dialogue": Case(tasks=1, items=10, per_item=1, talks=True),
     "review": Case(tasks=1, items=200_000, per_item=1, reviewers=10),
     "review-arbiter": Case(
@@ -71,6 +96,106 @@ CASES = {
     "send-review": Case(tasks=1, items=200_000, per_item=1, reviewers=10, leads=True),
     "send-review-trial": Case(
         tasks=1, items=200_000, per_item=1, reviewers=10, leads=True, trial=True
+    ),
+    "summary-new": Case(tasks=1, items=200_000, per_item=1, reviewers=10, open_items=200_000),
+    "summary-late": Case(tasks=1, items=200_000, per_item=1, reviewers=10, open_items=20),
+    "summary-done": Case(tasks=1, items=200_000, per_item=1, reviewers=10, settled=200_000),
+    "summary-trial-new": Case(tasks=1, items=200_000, per_item=3, reviewers=10, open_items=200_000),
+    "summary-trial-late": Case(tasks=1, items=200_000, per_item=3, reviewers=10, open_items=20),
+    "summary-trial-done": Case(tasks=1, items=200_000, per_item=3, reviewers=10, settled=600_000),
+    "summary-excluded": Case(
+        tasks=1, items=200_000, per_item=1, reviewers=10, open_items=20, excluded=100_000
+    ),
+    "summary-elsewhere": Case(
+        tasks=1, items=200_000, per_item=1, reviewers=10, open_items=20, elsewhere=600_000
+    ),
+    "summary-trial-few": Case(
+        tasks=1, items=200_000, per_item=3, reviewers=10, open_items=20, elsewhere=300
+    ),
+    "arbitrate": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_DISPUTES,
+    ),
+    "arbitrate-trial": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_DISPUTES,
+        trial=True,
+    ),
+    "arbitrate-elsewhere": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_DISPUTES,
+        ruled_elsewhere=200_000,
+    ),
+    "arbitrate-new": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        open_items=200_000,
+        rulings=Rulings(),
+    ),
+    "arbitrate-done": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        settled=200_000,
+        rulings=Rulings(settled=20_000),
+    ),
+    "resolve": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_LEFT,
+    ),
+    "resolve-trial": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_LEFT,
+        trial=True,
+    ),
+    "resolve-elsewhere": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_LEFT,
+        resolved_elsewhere=200_000,
+    ),
+    "resolve-wide": Case(
+        tasks=1,
+        items=2_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=1_000,
+        rulings=Rulings(left=1_000, many=100, idle=True, one_left=True),
     ),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

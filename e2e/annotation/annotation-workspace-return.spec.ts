@@ -36,7 +36,8 @@ import {
 } from "../shared/annotation-workspace-page.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
 import { setTaskMember } from "../shared/tasks.ts";
-import { finishRound, publishRound, startOfficialRun, submitWork } from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { publishRound, startOfficialRun, submitWork } from "../shared/trial-rounds.ts";
 import { expectTitles, tab, urlIs } from "../shared/workspace-tabs.ts";
 
 /** The four view states: pending, a search text, 50 a page, the second page. */
@@ -221,11 +222,11 @@ test("[04-01-S18] 麵包屑第二層回帶上下文: back in the list of the sam
   page,
 }) => {
   const { team, task } = await readableTask(page);
-  submitWork(task.id, 2, { member: team.annotators[0]! });
-  finishRound(task.id);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await doWork(person.page, { taskId: task.id }, 2);
+  await endRound(page, task.id);
   await startOfficialRun(page, task.id);
   const official = { taskId: task.id, runType: "official_run" } as const;
-  const person = await signedInPerson(browser, team.annotators[0]!);
   await openAnnotationList(person.page, listAddress(official));
   await goOn(person.page);
   await expect(crumb(person.page, 1)).toHaveText(`${task.name}（正式標記）`);
@@ -362,7 +363,7 @@ test("[04-01-S213] 試標的快速繼續只看指定回合: the last of his ten 
   const person = await signedInPerson(browser, account);
   const first = await readOwnItems(person.page, { taskId: task.id });
   await doWork(person.page, { taskId: task.id }, 10);
-  finishRound(task.id);
+  await endRound(page, task.id);
   await publishRound(page, task.id);
   await doWork(person.page, { taskId: task.id }, 10);
   const second = await readOwnItems(person.page, { taskId: task.id });

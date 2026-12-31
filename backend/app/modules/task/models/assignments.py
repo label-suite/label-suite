@@ -29,6 +29,9 @@ class TaskAnnotationAssignment(Base):
     exclusion, the current record and the assignee, in that order. ``(task_id, task_run_id,
     id)`` is unique so records, history events and review rows can point at a slot of their
     own task and run.
+
+    PostgreSQL counts the table again after a hundredth of it has changed (revision
+    ``b7d2c9e4f135``); that setting is not declared here, because Alembic does not compare it.
     """
 
     __tablename__ = "task_annotation_assignment"

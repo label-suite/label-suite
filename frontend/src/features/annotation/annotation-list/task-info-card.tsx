@@ -1,6 +1,6 @@
-import { useCallback, useId, useRef, type RefObject } from "react";
+import { useCallback, useId, useRef, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 
 import type { AnnotationTaskData } from "@/api/generated/label-suite.schemas";
 import { OutputTypeTags } from "@/components/output-type-tags";
@@ -11,9 +11,10 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
-import { useRequestListFocus, useRestoreListFocus } from "@/lib/list-focus";
+import { useRestoreListFocus } from "@/lib/list-focus";
+import { coverageText, groupedCount, reviewSummaryText } from "@/lib/review-summary";
 
-import { useFocusDestinations } from "./focus-destination";
+import type { NotifyClosable } from "../annotation-workspace/workspace-notice";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import {
   isInfoCardTarget,
@@ -21,6 +22,9 @@ import {
   RETRY_TITLE_TARGET,
   TITLE_TARGET,
 } from "./pagination-focus";
+import { useQuickReview } from "./review/use-quick-review";
+import { UnsubmittedNote } from "./review/unsubmitted-note";
+import type { ReviewProgress } from "./review/use-review-progress";
 import { TASK_ACTION_WIDTH, TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { countText, joinSummary, workStatsText } from "./work-summary";
 
@@ -28,55 +32,45 @@ import { countText, joinSummary, workStatsText } from "./work-summary";
 export interface TaskInfoCardProps {
   /** The task as the acting role sees it in the stage. */
   task: AnnotationTaskData;
-  /** What the address says; the link into the workspace carries its view. */
+  /** What the address says; the links into the workspace carry its view. */
   address: TaskAddress;
+  /** The reviews of the whole task; null for an annotator. */
+  review: ReviewProgress | null;
+  /** Shows a notice. */
+  notify: NotifyClosable;
 }
 
-/** Adds `notice` to the address by replacing, so it is not a history entry of its own. */
-function useQuickReview(): () => void {
-  const [, setSearch] = useSearchParams();
-  return () => {
-    setSearch(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        next.set("notice", "no_actionable_review");
-        return next;
-      },
-      { replace: true },
-    );
-  };
+/** Props of {@link QuickEntry}. */
+interface QuickEntryProps extends Omit<TaskInfoCardProps, "review"> {
+  /** 「快速審核」, for the focus. */
+  quickRef: RefObject<HTMLButtonElement | null>;
+}
+
+/** 「快速審核」: always there to press, and busy while the next unit is looked for. */
+function QuickReviewButton({ address, notify, quickRef }: Omit<QuickEntryProps, "task">) {
+  const { t } = useTranslation("annotationList");
+  const { isBusy, press } = useQuickReview({ address, notify, button: quickRef });
+  return (
+    <Button
+      ref={quickRef}
+      type="button"
+      variant="cta"
+      size="md"
+      className={TASK_ACTION_WIDTH}
+      loading={isBusy}
+      onClick={press}
+    >
+      {t("quick.review")}
+    </Button>
+  );
 }
 
 /** The quick entry: a link with a target, a disabled button without, 「快速審核」 for a reviewer. */
-function QuickEntry({
-  task,
-  address,
-  quickRef,
-}: TaskInfoCardProps & { quickRef: RefObject<HTMLButtonElement | null> }) {
+function QuickEntry({ task, ...rest }: QuickEntryProps) {
   const { t } = useTranslation("annotationList");
   const reason = useId();
-  const quickReview = useQuickReview();
-  const request = useRequestListFocus(LIST_FOCUS_KEY);
-  const where = useFocusDestinations();
 
-  if (task.actingRole === "reviewer") {
-    return (
-      <Button
-        ref={quickRef}
-        type="button"
-        variant="cta"
-        size="md"
-        className={TASK_ACTION_WIDTH}
-        onClick={() => {
-          // Once the page shows the address this leads to, the focus comes back to this button.
-          request(QUICK_REVIEW_TARGET, { to: where.withNotice() });
-          quickReview();
-        }}
-      >
-        {t("quick.review")}
-      </Button>
-    );
-  }
+  if (task.actingRole === "reviewer") return <QuickReviewButton {...rest} />;
   if (task.resumeDatasetItemId === null) {
     return (
       <>
@@ -100,7 +94,7 @@ function QuickEntry({
   return (
     <Button asChild variant="cta" size="md" className={TASK_ACTION_WIDTH}>
       <Link
-        to={workspaceHref(address, task.resumeDatasetItemId)}
+        to={workspaceHref(rest.address, task.resumeDatasetItemId)}
         data-testid="list-quick-continue-btn"
       >
         {t("quick.continue")}
@@ -109,15 +103,69 @@ function QuickEntry({
   );
 }
 
+/** What the card says of the progress, for whichever role. */
+interface CardProgress {
+  /** The line under the name; null without any. */
+  summary: string | null;
+  /** Everything is done. */
+  isCompleted: boolean;
+  /** The bar. */
+  bar: ReactNode;
+}
+
+/** An annotator's own progress; without any the bar is at 0. */
+function useOwnProgress(task: AnnotationTaskData): CardProgress {
+  const { t } = useTranslation("annotationList");
+  const stats = task.workStats;
+  return {
+    summary: joinSummary([stats === null ? null : workStatsText(stats, t), countText(task, t)]),
+    isCompleted: stats?.allSubmitted === true,
+    bar: (
+      <Progress
+        value={stats?.completionRate ?? 0}
+        aria-label={t("summary.progressName", { task: task.taskName })}
+      />
+    ),
+  };
+}
+
+/**
+ * The progress of all reviews of the task. Round and count come from the summary
+ * as well, never from the task's own read, so the numbers are of the round that is
+ * named (reviewer-list-summary design D12).
+ */
+function useReviewProgress(
+  { taskName }: AnnotationTaskData,
+  review: ReviewProgress | null,
+): CardProgress | null {
+  const { t } = useTranslation("annotationList");
+  const { t: tCommon } = useTranslation("common");
+  if (review === null) return null;
+  const { summary } = review;
+  return {
+    summary: joinSummary([
+      reviewSummaryText(summary, tCommon),
+      countText(summary, t, groupedCount),
+    ]),
+    isCompleted: summary.isCompleted,
+    bar: (
+      <Progress
+        value={summary.coverageRate}
+        aria-label={tCommon("reviewSummary.progressName", { task: taskName })}
+        aria-valuetext={coverageText(summary, tCommon)}
+      />
+    ),
+  };
+}
+
 /**
  * The task information card (annotation-list-shell ui-design §任務資訊卡): the
  * name, the progress summary, the output types, the stage and status badges,
- * the quick entry and the progress bar. The status reads only `allSubmitted`;
- * the rate is written as the backend gave it, never counted again. A
- * reviewer's card has no numbers before #1479: the bar is empty and skipped by
- * screen readers.
+ * the quick entry and the progress bar. An annotator's says how far he is, a
+ * reviewer's how far the reviews of the whole task are. Whether it is completed
+ * and every rate are written as the backend gave them, never counted again.
  */
-export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
+export function TaskInfoCard({ task, address, review, notify }: TaskInfoCardProps) {
   const { t } = useTranslation("annotationList");
   const { t: tCommon } = useTranslation("common");
   const title = useRef<HTMLHeadingElement>(null);
@@ -132,13 +180,9 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
     [],
   );
   useRestoreListFocus({ key: LIST_FOCUS_KEY, accepts: isInfoCardTarget, find });
-  const isAnnotator = task.actingRole === "annotator";
-  const stats = isAnnotator ? task.workStats : null;
-  const summary = joinSummary([
-    stats === null ? null : workStatsText(stats, t),
-    countText(task, t),
-  ]);
-  const completed = stats?.allSubmitted === true;
+  const own = useOwnProgress(task);
+  const { summary, isCompleted, bar } = useReviewProgress(task, review) ?? own;
+  const unsubmittedCount = review?.summary.unsubmittedItemCount ?? 0;
   const names = task.outputTypes.map((type) => type.name).join(tCommon("outputTypes.separator"));
 
   return (
@@ -156,7 +200,12 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
           }
           summary={
             summary === null ? null : (
-              <p className="text-(length:--text-caption) text-muted-foreground">{summary}</p>
+              <p
+                className="text-(length:--text-caption) text-muted-foreground"
+                data-testid={review === null ? undefined : "list-review-summary"}
+              >
+                {summary}
+              </p>
             )
           }
           tags={
@@ -168,26 +217,28 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
           badges={
             <div className="flex items-center gap-1">
               <RunStageBadge stage={task.runType} label={tCommon(`runStage.${task.runType}`)} />
-              <Badge variant={completed ? "success" : "info"} className={TASK_BADGE_SHAPE}>
-                {completed ? t("status.completed") : t("status.inProgress")}
+              <Badge
+                variant={isCompleted ? "success" : "info"}
+                className={TASK_BADGE_SHAPE}
+                data-testid="list-task-status"
+              >
+                {isCompleted ? t("status.completed") : t("status.inProgress")}
               </Badge>
             </div>
           }
-          action={<QuickEntry task={task} address={address} quickRef={quick} />}
-          progress={
-            isAnnotator ? (
-              <Progress
-                value={stats?.completionRate ?? 0}
-                aria-label={t("summary.progressName", { task: task.taskName })}
-              />
-            ) : (
-              <Progress
-                value={0}
-                aria-hidden="true"
-                aria-label={t("summary.progressName", { task: task.taskName })}
+          action={<QuickEntry task={task} address={address} notify={notify} quickRef={quick} />}
+          note={
+            review === null || unsubmittedCount === 0 ? null : (
+              <UnsubmittedNote
+                key={`${address.taskId}|${address.runType}`}
+                count={unsubmittedCount}
+                unsubmitted={review.unsubmitted}
+                address={address}
+                notify={notify}
               />
             )
           }
+          progress={bar}
         />
       </Card>
     </section>

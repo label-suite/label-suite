@@ -175,6 +175,7 @@ async def test_nothing_protected_is_touched(account_db: AsyncSession, db: Sessio
             assert name not in statement
 
 
+@pytest.mark.usefixtures("counted_by_hand")
 async def test_a_page_looks_the_records_up_by_their_index(
     account_db: AsyncSession, db: Session
 ) -> None:

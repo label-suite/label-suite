@@ -280,6 +280,10 @@ async def _read(app: FastAPI, db: AsyncSession, mine: Workspace, item: object) -
     revision = envelope["data"]["answer"]["revision"]
     for value in (str(item), envelope["timestamp"], envelope["traceId"], revision):
         body = body.replace(value.encode(), b"-" * len(value))
+    # The two with new files are published anew for them, so theirs is another cycle.
+    cycle = f'"cycleNo":{envelope["data"]["cycleNo"]},'
+    assert body.count(cycle.encode()) == 1
+    body = body.replace(cycle.encode(), b'"cycleNo":-,')
     connection = await db.connection()
     rows = []
     for query, parameters in sent:
@@ -287,7 +291,7 @@ async def _read(app: FastAPI, db: AsyncSession, mine: Workspace, item: object) -
             result = await connection.exec_driver_sql(query, parameters)
             rows.append(len(result.all()))
     await db.rollback()
-    said = plain(response, mine.task.id).replace(str(item), "-")
+    said = plain(response, mine.task.id).replace(str(item), "-").replace(cycle, '"cycleNo":-,')
     return Read(said, body, tuple(query for query, _ in sent), tuple(rows))
 
 
@@ -379,4 +383,6 @@ async def test_a_column_without_a_role_and_protected_ones_are_nowhere(
         "fields",
         "prefills",
         "answer",
+        "cycleNo",
+        "roundNo",
     }

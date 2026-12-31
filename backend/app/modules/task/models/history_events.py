@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UtcDateTime
-from app.modules.task.work_states import ANSWER_CHANGING_ACTIONS, HISTORY_ACTIONS
+from app.modules.task.work_states import HISTORY_ACTIONS, SNAPSHOT_ACTIONS
 
 __all__ = ["AnnotationHistoryEvent"]
 
@@ -45,10 +45,11 @@ class AnnotationHistoryEvent(Base):
     measured; an event without both follows another event of the same action that has them.
     A migration that rebuilds this table on SQLite must create the triggers again.
     ``event_no`` orders the events of a
-    slot when timestamps tie. The three actions that change the answer must keep
-    ``result_snapshot``; Python ``None`` is stored as SQL ``NULL``, so that CHECK rejects
-    it. At most one of the four source columns is set; they carry no foreign key, because
-    the review tables do not exist yet. ``account_session_id`` is never guessed from the
+    slot when timestamps tie. A submission and a modification must keep ``result_snapshot``;
+    Python ``None`` is stored as SQL ``NULL``, so that CHECK rejects it. A ruling writes one
+    event per item and keeps one snapshot per output type it changed, which only
+    ``record_history`` can check. At most one of the four source columns is set; they carry no
+    foreign key. ``account_session_id`` is never guessed from the
     actor or the time.
     """
 
@@ -86,11 +87,11 @@ class AnnotationHistoryEvent(Base):
             ondelete="RESTRICT",
         ),
         CheckConstraint("event_no >= 1", name="event_no_positive"),
-        # Built from HISTORY_ACTIONS and ANSWER_CHANGING_ACTIONS; the texts must stay equal
+        # Built from HISTORY_ACTIONS and SNAPSHOT_ACTIONS; the texts must stay equal
         # to the migration's literals.
         CheckConstraint(f"action IN ({_sql_list(HISTORY_ACTIONS)})", name="action_allowed"),
         CheckConstraint(
-            f"action NOT IN ({_sql_list(ANSWER_CHANGING_ACTIONS)}) OR result_snapshot IS NOT NULL",
+            f"action NOT IN ({_sql_list(SNAPSHOT_ACTIONS)}) OR result_snapshot IS NOT NULL",
             name="snapshot_for_answer_changes",
         ),
         CheckConstraint(
@@ -146,8 +147,8 @@ class AnnotationHistoryEvent(Base):
     result_snapshot: Mapped[dict[str, Any] | None] = mapped_column(
         JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"),
         comment=(
-            "Answer after the action, without source text or dataset fields; required when "
-            "the action changes the answer."
+            "Answer after the action, without source text or dataset fields; always there for "
+            "submitted and modified, once per output type of a ruling."
         ),
     )
     started_at: Mapped[datetime | None] = mapped_column(

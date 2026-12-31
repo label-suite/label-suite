@@ -78,6 +78,17 @@ class AnnotationTaskRow:
         """Return the run a stage shows, or ``None`` when it has none in the current cycle."""
         return self.dry_run_id if run_type == "dry_run" else self.official_run_id
 
+    def numbers(self, run_type: RunType) -> tuple[int | None, int | None]:
+        """Return the cycle and the round of the run a stage shows; neither when it has none.
+
+        They are read in the same statement as the run, so they are always its own. With the stage
+        they tell the runs of a task apart: cycles are numbered within the task and rounds within
+        the cycle, neither is used twice, and a round has one run. The official run has no round.
+        """
+        if self.run_id(run_type) is None:
+            return None, None
+        return self.cycle_no, self.round_no if run_type == "dry_run" else None
+
     def is_running(self, run_type: RunType) -> bool:
         """Return whether the run a stage shows is in progress.
 

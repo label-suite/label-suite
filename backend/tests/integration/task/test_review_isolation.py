@@ -99,7 +99,7 @@ def _is_left_alone(told: Told) -> Told:
 async def test_a_reviewer_cannot_tell_whether_there_is_a_test_set(
     app: FastAPI, migrated_engine: AsyncEngine
 ) -> None:
-    """[04-02-S313][03-02-S254] Scenarios: 哪一個角色都看不出測試集;
+    """[03-02-S254] Scenarios: 哪一個角色都看不出測試集;
     標記員與審核員拿不到受保護的資料; 兼任的人看到的相同; 比對真的抓得到差異."""
     told: list[tuple[Told, Told]] = []
     columns: list[list[dict[str, Any]]] = []

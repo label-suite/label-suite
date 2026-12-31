@@ -34,4 +34,16 @@ describe("annotationWorkspaceShortcutGroups", () => {
       ],
     ]);
   });
+
+  it("a project leader only moves: what he decides cannot be taken back, so no key sends it", () => {
+    expect(rowsOf("project_leader")).toEqual([
+      [
+        "annotationWorkspace",
+        [
+          ["Alt+←", "annotationWorkspace:exception.previous"],
+          ["Alt+→", "annotationWorkspace:exception.next"],
+        ],
+      ],
+    ]);
+  });
 });

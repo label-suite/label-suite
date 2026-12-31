@@ -21,6 +21,7 @@ import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
 
 import { BlockedSection } from "./blocked-section";
 import { GallerySection } from "./gallery-section";
+import { RulingSection } from "./ruling-section";
 import {
   galleryItem,
   traceIdLongSample,
@@ -161,13 +162,14 @@ export function TraceIdSection() {
 }
 
 /**
- * The two sections for shared components outside components/ui/, in page
- * order: 無權限與找不到, then 追蹤碼. One element on the page, so
+ * The sections for shared components outside components/ui/, in page order:
+ * 裁定, 無權限與找不到, then 追蹤碼. One element on the page, so
  * dev-gallery-page.tsx stays within its size ceiling.
  */
 export function SharedComponentSections() {
   return (
     <>
+      <RulingSection />
       <BlockedSection />
       <TraceIdSection />
     </>

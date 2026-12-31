@@ -6,8 +6,8 @@
 import { useState } from "react";
 
 import type { ReviewOutcomes } from "./review-model";
+import type { NextUnit, ReviewPorts } from "./review-ports";
 import { hasLosableReviews } from "./unsaved-reviews";
-import type { NextUnit, ReviewPorts } from "./use-review-submit";
 
 /** Where a review led to; another object each time, also for the same unit. */
 export interface LedTo {

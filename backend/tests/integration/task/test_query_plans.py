@@ -5,6 +5,8 @@ out passes as well: the search of a reviewer's list begins with ``WITH`` and onc
 """
 
 import uuid
+from collections.abc import Mapping
+from typing import Any
 
 import pytest
 from sqlalchemy import Integer, func, insert, literal, select, text
@@ -13,10 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationAssignment
 from tests.conftest import TEST_DATABASE_URL
 from tests.factories.accounts import add_user
-from tests.support.query_plans import asked_of, visits_of
+from tests.support.query_plans import asked_of, tables_scanned, visits_of
 from tests.support.review_run_volume import add_large_review
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 ITEMS = 1_000
 
@@ -52,6 +54,55 @@ async def test_what_is_looked_up_inside_a_named_part_counts(
         walked, looked_up = await visits_of(migrated_engine, asked, generic=generic)
         assert walked >= 100 * ITEMS
         assert looked_up <= 3 * ITEMS
+
+
+UNITS, EXCLUSIONS = "annotation_review_unit", "task_annotation_exclusion"
+Plan = dict[str, Any]
+
+
+def _step(kind: str, *below: Plan, parent: str = "Outer", **more: Any) -> Plan:
+    """Return one step of a plan as PostgreSQL writes it."""
+    return {"Node Type": kind, "Parent Relationship": parent, "Plans": [*below], **more}
+
+
+def _index(**more: Any) -> Plan:
+    return _step("Bitmap Index Scan", **{"Index Cond": "(run_id = '1')"} | more)
+
+
+def _units(*below: Plan) -> Plan:
+    """Return the units found by a bitmap, as PostgreSQL has them once it has counted."""
+    return _step("Bitmap Heap Scan", *below, **{"Relation Name": UNITS})
+
+
+def _per_row(how: Plan) -> Plan:
+    """Return a query that is asked for each row of the step it stands below."""
+    return _step("Aggregate", how, parent="SubPlan")
+
+
+WHOLE_INDEX: Plan = {"Node Type": "Bitmap Index Scan", "Parent Relationship": "Outer"}
+BY_KEY = _step(
+    "Index Only Scan", **{"Relation Name": EXCLUSIONS, "Index Cond": "(assignment_id = u.id)"}
+)
+READ_WHOLE = _step("Seq Scan", **{"Relation Name": EXCLUSIONS})
+
+PLANS: Mapping[str, tuple[Plan, set[str]]] = {
+    "a narrowed bitmap": (_units(_index()), set()),
+    "with a lookup by key for each row": (_units(_index(), _per_row(BY_KEY)), set()),
+    "with a table read whole for each row": (_units(_index(), _per_row(READ_WHOLE)), {EXCLUSIONS}),
+    "a bitmap of a whole index": (_units(WHOLE_INDEX), {UNITS}),
+    "of a whole index with a lookup": (_units(WHOLE_INDEX, _per_row(BY_KEY)), {UNITS}),
+    "of two indexes": (_units(_step("BitmapAnd", _index(), _index())), set()),
+    "of two, one of them whole": (_units(_step("BitmapOr", _index(), WHOLE_INDEX)), {UNITS}),
+    "both read whole": (_units(WHOLE_INDEX, _per_row(READ_WHOLE)), {UNITS, EXCLUSIONS}),
+}
+
+
+@pytest.mark.parametrize("case", PLANS)
+def test_a_bitmap_is_judged_by_its_index_and_a_query_per_row_by_itself(case: str) -> None:
+    """What is asked for each row stands beside the index in the plan and once hid it (#1479)."""
+    plan, whole = PLANS[case]
+
+    assert tables_scanned(plan) == whole
 
 
 async def test_a_kind_of_statement_nobody_thought_of_fails(migrated_engine: AsyncEngine) -> None:

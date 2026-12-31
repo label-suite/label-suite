@@ -54,7 +54,7 @@ describe("a running trial round", () => {
     ]);
   });
 
-  it("[03-03-S199] 待審核與待仲裁分開列: each in its own row, with its own count", () => {
+  it("待審核與待仲裁分開列: each in its own row, with its own count", () => {
     expect(trial({ reviewsFinalized: 2, disputesResolved: 1 })).toEqual([
       ["met", "沒有未指派的作業", undefined],
       ["met", "標註全部送出", undefined],

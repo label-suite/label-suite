@@ -21,6 +21,15 @@ import {
   taskHandler as listTaskHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import {
+  exceptionBackend,
+  exceptionUnit,
+  exceptionUrl,
+} from "@/features/annotation/annotation-workspace/exception/exception-fixtures.test-helper";
+import {
+  hasUnsavedExceptions,
+  pruneUnsavedExceptions,
+} from "@/features/annotation/annotation-workspace/exception/unsaved-exceptions";
+import {
   reviewBackend,
   reviewUrl,
 } from "@/features/annotation/annotation-workspace/review/review-fixtures.test-helper";
@@ -110,6 +119,7 @@ import {
 import { ROLE_MATRIX_URL, roleMatrixHandler } from "@/test/role-matrix-fixtures";
 import { SAMPLE_ADMIN, SPEC_MEMBER, signedInHandler } from "@/test/session-fixtures";
 
+import { answeringBackend } from "./annotation-workspace-page.answers.test-helper";
 import type { AppRouter } from "./router";
 import {
   DASHBOARD_PATH,
@@ -864,6 +874,36 @@ describe("the annotation workspace", () => {
   );
 });
 
+describe("a submission that is answered after the account changed", () => {
+  it("tells the other account nothing and takes it nowhere", async () => {
+    const user = userEvent.setup();
+    const mine = answeringBackend(3);
+    openAt(workspaceUrl(1));
+    await screen.findByTestId("ws-sample-list");
+    const release = mine.hold(({ part }) => part === "submission");
+    await user.click(await screen.findByTestId("ws-submit-btn"));
+    await waitFor(() => {
+      expect(mine.submitted.has(1)).toBe(true);
+    });
+
+    const his = workspaceBackend(3);
+    his.fields = (n) => [
+      { name: "text", role: "input", format: "text", text: `乙的題目 ${String(n)}`, turns: null },
+    ];
+    signInElsewhere(OTHER);
+    server.use(...his.handlers);
+    await user.click(screen.getByRole("button", { name: "下一筆" }));
+    await screen.findByText(/^乙的題目/);
+    const url = currentUrl();
+    release();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+
+    expect(currentUrl()).toBe(url);
+    expect(screen.getByTestId("ws-progress-text")).toHaveTextContent("0 / 3 已送出");
+    expectNoNotice();
+  });
+});
+
 describe("the review of a unit", () => {
   afterEach(() => {
     pruneUnsavedReviews([]);
@@ -910,6 +950,33 @@ describe("the review of a unit", () => {
     await waitFor(() => {
       expect(notices()).toHaveLength(1);
     });
+  });
+});
+
+describe("the exceptions of a project leader", () => {
+  afterEach(() => {
+    pruneUnsavedExceptions([]);
+  });
+
+  it("what he had not confirmed goes with one notice, and the other account sees none of it", async () => {
+    const user = userEvent.setup();
+    const backend = exceptionBackend([exceptionUnit({ n: 1 }), exceptionUnit({ n: 2 })]);
+    server.use(...backend.handlers);
+    openAt(exceptionUrl());
+    await user.click(await screen.findByTestId("ws-exception-pool-action-exclude_from_dataset"));
+    await user.type(screen.getByTestId("ws-exception-pool-reason"), "CANARY-處置理由");
+    await screen.findByTestId("ws-exception-queue");
+    expect(hasUnsavedExceptions()).toBe(true);
+    signInElsewhere(OTHER);
+    await user.click(screen.getByRole("button", { name: "下一項" }));
+    await waitFor(() => {
+      expect(hasUnsavedExceptions()).toBe(false);
+    });
+
+    await waitFor(() => {
+      expect(notices()).toHaveLength(1);
+    });
+    expect(document.body).not.toHaveTextContent("CANARY-處置理由");
   });
 });
 

@@ -16,6 +16,11 @@ __all__ = [
     "AnnotationRoundClosedError",
     "AnnotationSubmissionFinalError",
     "AnnotationVersionConflictError",
+    "ArbitrationAlreadyRuledError",
+    "ArbitrationConflictError",
+    "ArbitrationInvalidError",
+    "ArbitrationNotAllowedError",
+    "ArbitrationReviewChangedError",
     "ReviewAnswerChangedError",
     "ReviewDraftConflictError",
     "ReviewInvalidError",
@@ -53,6 +58,10 @@ __all__ = [
     "TaskSettingsInvalidError",
     "TaskSettingsRequestTooLargeError",
     "TaskSettingsResetUnconfirmedError",
+    "ExceptionAlreadyResolvedError",
+    "ExceptionConflictError",
+    "ExceptionEntitiesChangedError",
+    "ExceptionInvalidError",
 ]
 
 
@@ -456,3 +465,93 @@ class ReviewDraftConflictError(AppError):
     status_code = 409
     code = "REVIEW_DRAFT_CONFLICT"
     message_key = "task.review_draft_conflict"
+
+
+class ArbitrationNotAllowedError(AppError):
+    """``409``: the caller may not rule on this unit; it does not say why."""
+
+    status_code = 409
+    code = "ARBITRATION_NOT_ALLOWED"
+    message_key = "task.arbitration_not_allowed"
+
+
+class ArbitrationAlreadyRuledError(AppError):
+    """``409``: somebody has ruled on the unit, the caller himself with other content included.
+
+    It says neither who it was nor what was ruled, also when that ended the round.
+    """
+
+    status_code = 409
+    code = "ARBITRATION_ALREADY_RULED"
+    message_key = "task.arbitration_already_ruled"
+
+
+class ArbitrationReviewChangedError(AppError):
+    """``409``: the caller has not seen the last review of the unit, which may have settled it."""
+
+    status_code = 409
+    code = "ARBITRATION_REVIEW_CHANGED"
+    message_key = "task.arbitration_review_changed"
+
+
+class ArbitrationInvalidError(AppError):
+    """``400``: an item was not decided, or the choices do not fit together.
+
+    ``errors`` names the number and the code of every item concerned and never its key, which holds
+    text of the answer.
+    """
+
+    status_code = 400
+    code = "ARBITRATION_INVALID"
+    message_key = "task.arbitration_invalid"
+
+
+class ArbitrationConflictError(AppError):
+    """``409``: the run is over, or the database gave up on a concurrent write."""
+
+    status_code = 409
+    code = "ARBITRATION_CONFLICT"
+    message_key = "task.arbitration_conflict"
+
+
+class ExceptionAlreadyResolvedError(AppError):
+    """``409``: the item was resolved, or its output type changed since the caller read it.
+
+    The second only counts for an answer of his own, which would take the place of the whole output
+    type. It says neither who it was nor what was decided, also when that ended the round.
+    """
+
+    status_code = 409
+    code = "EXCEPTION_ALREADY_RESOLVED"
+    message_key = "task.exception_already_resolved"
+
+
+class ExceptionEntitiesChangedError(AppError):
+    """``409``: the item is still open, but not what would leave with it.
+
+    The relations that leave with an entity, or the entities he could choose from, are not the ones
+    he has seen. He may confirm the same again once he has.
+    """
+
+    status_code = 409
+    code = "EXCEPTION_ENTITIES_CHANGED"
+    message_key = "task.exception_entities_changed"
+
+
+class ExceptionInvalidError(AppError):
+    """``400``: an answer of his own does not fit or is not offered, or a side does not fit.
+
+    ``errors`` names the place and the code and nothing that anyone wrote.
+    """
+
+    status_code = 400
+    code = "EXCEPTION_INVALID"
+    message_key = "task.exception_invalid"
+
+
+class ExceptionConflictError(AppError):
+    """``409``: the run is over, or the database gave up on a concurrent write."""
+
+    status_code = 409
+    code = "EXCEPTION_CONFLICT"
+    message_key = "task.exception_conflict"

@@ -36,13 +36,15 @@ last time it was sent into the past, so a journey can meet an invitation past it
 A task gets its dataset through the real API: ``createTask`` carries it. A task made by
 ``add`` is only a row for the lists and has none; ``add-old-draft`` makes a draft from before
 #1200, whose settings the page can read although it has no dataset (design D11).
-Trial rounds are published and closed through the real API; ``finish-round`` and
-``set-pool`` write only what nothing can do yet (trial-rounds design D9): ending the latest
-round with its IAA status, until reviews can be finalized (#781), and a pool the settings
+Trial rounds are published, ended and closed through the real API; ``set-round-iaa`` and
+``set-pool`` write only what nothing else can make (trial-rounds design D9; annotation-arbitration
+design D9): an IAA result a journey needs to be a certain one, such as a computation that failed,
+is still running or has a given number, and a pool the settings
 API refuses to leave empty, which ``set-pool --use-up`` makes by putting every item that is
 left into the latest round's list (dataset-import design D7), as a sealed dataset's total
-can no longer be changed. The IAA values ``finish-round`` stores, one per output type of the
-cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
+can no longer be changed. ``set-round-iaa`` changes neither the round nor the task and refuses a
+round that has not ended; its values, one per output type of the cycle's configuration, are
+made-up numbers. ``submit-work`` and ``exclude-work`` write only
 slots of the run the task is on now (task-lifecycle system-design, test data): the first few
 as submitted (or, with ``--status draft``, saved) with a made-up answer, optionally only one
 member's and at a given time, and every one not submitted as excluded. ``move-items`` and
@@ -561,11 +563,12 @@ def _iaa_values(args: argparse.Namespace, outputs: list[str]) -> dict[str, float
     return {key: named.get(key) for key in outputs}
 
 
-async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
-    """End the current cycle's latest round and leave the task waiting for confirmation.
+async def _set_round_iaa(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store another IAA result for the latest round of the current cycle, which has ended.
 
-    A round that already ended gets the new IAA status instead, so one journey can go
-    through every status without a task for each.
+    One journey can go through every status that way without a task for each, and through
+    failures and numbers no computation gives. The round, the task and the reviews stay as they
+    are: a round ends by itself, with its last review.
     """
     task = await _task(db, args.task)
     latest = await db.scalar(
@@ -576,12 +579,13 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     )
     if latest is None:
         raise SystemExit(f"no round in task: {args.task}")
+    if latest.completed_at is None:
+        raise SystemExit(f"round {latest.round_no} has not ended in task: {args.task}")
     cycle = await db.get_one(TaskRunCycle, latest.task_run_cycle_id)
     config = await db.get_one(TaskConfigVersion, cycle.config_version_id)
     values = _iaa_values(args, config.config_payload["outputs"])
     now = datetime.now(UTC)
     computed = args.iaa in ("computed", "uncomputable")
-    latest.completed_at = latest.completed_at or now
     await db.execute(
         delete(TaskTrialIaaResult).where(TaskTrialIaaResult.trial_round_id == latest.id)
     )
@@ -607,8 +611,6 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
                 computed_at=now,
             )
         )
-    task.status = "waiting_iaa_confirmation"
-    task.updated_at = now
     await db.commit()
     return {"id": args.task, "round": latest.round_no, "iaa": args.iaa}
 
@@ -1026,18 +1028,18 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     records = commands.add_parser("isolation-records", help="read the isolation change records")
     records.add_argument("--task", required=True, help="the task's id")
     records.set_defaults(run=_isolation_records)
-    finish = commands.add_parser(
-        "finish-round", help="end the latest round; the task waits for the IAA confirmation"
+    iaa = commands.add_parser(
+        "set-round-iaa", help="store another IAA result for the latest round, which has ended"
     )
-    finish.add_argument("--task", required=True, help="the task's id")
-    finish.add_argument("--iaa", choices=_IAA_STATUSES, required=True)
-    finish.add_argument(
+    iaa.add_argument("--task", required=True, help="the task's id")
+    iaa.add_argument("--iaa", choices=_IAA_STATUSES, required=True)
+    iaa.add_argument(
         "--value",
         action="append",
         default=[],
         help="OUTPUT_TYPE=NUMBER with --iaa computed; an output type not named has no value",
     )
-    finish.set_defaults(run=_finish_round)
+    iaa.set_defaults(run=_set_round_iaa)
     submit = commands.add_parser("submit-work", help="submit slots of the current run")
     submit.add_argument("--task", required=True, help="the task's id")
     submit.add_argument("--count", type=int, required=True, help="how many, from the first")

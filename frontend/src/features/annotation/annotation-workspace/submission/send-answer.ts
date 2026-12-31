@@ -13,14 +13,18 @@ import { sameValue } from "@/lib/same-value";
 import { NEVER_GIVEN_UP, guardedRead } from "../../guarded-read";
 import { failureOf } from "../../read-failure";
 import {
+  itemNow,
   putItem,
+  rereadItem,
   showWritten,
   type ItemReading,
   type WorkspaceScope,
 } from "../annotation-workspace-cache";
 import { readItem } from "../workspace-reads";
+import { momentNow, roundOf } from "../workspace-rules";
 import type { ReviewLock } from "./answer-lock";
 import type { AnswerError, AnswerErrorCode } from "./check-sent-answer";
+import type { Carried } from "./round-rules";
 import type { StoredOutput, StoredStatus } from "./stored-answer";
 import {
   answerRefused,
@@ -56,7 +60,11 @@ export type WriteResult =
       /** The next item to go on with; null when all of his are submitted. */
       next: string | null;
     }
-  | { kind: WriteRefusal }
+  | {
+      kind: WriteRefusal;
+      /** Nobody knows what became of what he sent before: it had no answer, and its round is over. */
+      isUnknown?: boolean;
+    }
   /** A review was sent meanwhile, so the submitted answer stays as it is. */
   | { kind: "locked"; lock: ReviewLock }
   | {
@@ -135,7 +143,18 @@ function isRefused(error: unknown): boolean {
   return isAuthError(error) || (error.status !== null && error.status < 500);
 }
 
-/** What a reading says of an answer, for the item to be told from another round's. */
+/** Which round the item in the workspace is of, next to the one of `reading`. */
+export function carriedBy(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  { data }: ItemReading,
+): Carried {
+  const now = itemNow(client, scope, data.datasetItemId);
+  if (now?.reading === undefined || now.isReading) return "unknown";
+  return roundOf(now.reading.data) === roundOf(data) ? "same" : "other";
+}
+
+/** What a reading says of an answer, for the item to be told from one he was given anew. */
 function readOf({ data: { answer } }: ItemReading, settings: string) {
   return { status: answer.status, revision: answer.revision, settings };
 }
@@ -150,6 +169,7 @@ function readOf({ data: { answer } }: ItemReading, settings: string) {
 async function lookFirst(client: QueryClient, order: WriteOrder): Promise<ItemReading | null> {
   const { scope, key, reading, settings } = order;
   const now = await readItem(client, scope, reading.data.datasetItemId, NEVER_GIVEN_UP);
+  if (roundOf(now.data) !== roundOf(reading.data)) return null;
   if (keptAnswer(key, readOf(now, settings)).kind === "outdated") return null;
   const sent = getAnswer(key)?.sent ?? null;
   if (sent === null) return now;
@@ -179,20 +199,21 @@ async function put(
   const { datasetItemId } = before.data;
   const body = { revision: kept.revision, startedAt, leadTimeMs, outputs: [...content] };
   const params = { runType: scope.runType };
+  const sentAt = momentNow();
   const settle = async (
     status: StoredStatus,
     { revision, savedAt }: { revision: string; savedAt: string },
     meta: ItemReading["meta"],
   ) => {
+    // What is kept is of this round alone, whatever the page shows by now.
+    answerSaved(key, sent, revision);
+    const carried = carriedBy(client, scope, before);
+    if (carried === "unknown") await rereadItem(client, scope, datasetItemId);
+    if (carried !== "same") return;
     const answer = { ...before.data.answer, status, revision, savedAt, outputs: [...content] };
     const item = { data: { ...before.data, answer }, meta, receivedAt: performance.now() };
-    await putItem(client, scope, item, () => {
-      answerSaved(key, sent, revision);
-      showWritten(client, scope, {
-        item,
-        isFirstSubmission: status === "submitted" && before.data.answer.status !== "submitted",
-      });
-    });
+    const isFirstSubmission = status === "submitted" && before.data.answer.status !== "submitted";
+    await showWritten(client, scope, { item, isFirstSubmission, sentAt });
   };
   try {
     if (action === "draft") {
@@ -255,7 +276,7 @@ export async function sendAnswer(client: QueryClient, order: WriteOrder): Promis
   if (earlier === null) return put(client, order, order.reading);
   try {
     const now = await lookFirst(client, order);
-    if (now === null) return { kind: "taken" };
+    if (now === null) return { kind: "taken", isUnknown: true };
     const result = await put(client, order, now);
     return result.kind === "conflict" ? await putAfterOwn(client, order, earlier) : result;
   } catch (error: unknown) {

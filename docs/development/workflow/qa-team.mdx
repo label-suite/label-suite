@@ -87,8 +87,9 @@ QA 環境有自己的檔案與連接埠，可以和開發環境、E2E 同時開�
 - 資料庫是開發用的 `backend/data/label_suite.db`，包含透過連結指過去的
 - 資料夾在程式自己的目錄裡，或裡面有不是 QA 建立的東西
 - 連接埠屬於開發環境、E2E 或這台電腦的其他服務，或正被占用
+- `start` 與 `restore`：shell 裡設了 `DATABASE_URL`（大小寫不拘），或用別的大小寫設了 QA 自己會給的設定（例如 `redis_url`）。訊息會列出變數名稱，用 `unset <名稱>` 拿掉再試
 
-資料夾裡有自己的 `.gitignore`，`QA_HOME` 放到別的 repo 裡也不會把密碼檔加進去。它不讀根目錄的 `.env`，shell 裡的 `DATABASE_URL`、寄信金鑰與 Google 憑證也不會傳進去。停止時只結束自己啟動的程序。
+資料夾裡有自己的 `.gitignore`，`QA_HOME` 放到別的 repo 裡也不會把密碼檔加進去。它不讀根目錄的 `.env`，shell 裡的寄信金鑰與 Google 憑證也不會傳進去。停止時只結束自己啟動的程序。
 
 :::note{title="指令一覽" collapsible}
 

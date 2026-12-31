@@ -212,13 +212,30 @@ EXPECTED_OPERATION_TAGS = {
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-submission",
     ): ["task"],
     (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-workspace-units/{unitId}/review-arbitration",
+    ): ["task"],
+    (
         "GET",
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}",
+    ): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-workspace"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items/{exceptionId}"): [
+        "task"
+    ],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items/{exceptionId}"
+        "/exception-resolution",
     ): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-units"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-items/{datasetItemId}"): [
         "task"
     ],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-summary"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/unsubmitted-items"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/next-review-unit"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-export-files/{exportId}"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],

@@ -23,8 +23,9 @@ import { SampleNavigation } from "../sample-navigation";
 import type { SampleShortcut } from "../use-sample-shortcuts";
 import type { RetryTarget } from "../use-workspace-attention";
 import type { NotifyWorkspace } from "../workspace-notice";
+import { ArbitrationActions } from "./arbitration/arbitration-actions";
 import { ReviewActions } from "./review-actions";
-import { focusBlocked } from "./review-focus";
+import { focusBlocked, focusRuling } from "./review-focus";
 import type { OpenReviewWorkspace } from "./review-model";
 import { ReviewUnit } from "./review-unit";
 import { UnitColumn } from "./unit-column";
@@ -44,6 +45,8 @@ export interface ReviewColumnsProps {
   onReasonDone: () => void;
   /** 「送出審核」 was pressed. */
   onSubmit: ReviewWorkspaceModel["submit"];
+  /** 「送出仲裁」 was pressed. */
+  onRule: ReviewWorkspaceModel["rule"];
   /** The question's title, which may get the focus. */
   questionTitle: RefObject<HTMLHeadingElement | null>;
   /** The title of what a review came to, which gets it first. */
@@ -78,29 +81,43 @@ function useProgress(open: OpenReviewWorkspace | null) {
 }
 
 /** Props of {@link Actions}. */
-interface ActionsProps extends Pick<ReviewColumnsProps, "onSubmit"> {
+interface ActionsProps extends Pick<ReviewColumnsProps, "onSubmit" | "onRule"> {
   /** What is open. */
   shown: Pick<OpenReviewWorkspace, "unit" | "runType">;
-  /** 「送出審核」, for the keys that press it. */
+  /** 「送出審核」 or 「送出仲裁」, for the keys that press it. */
   submitRef: RefObject<HTMLButtonElement | null>;
-  /** The column with the cards, in which the focus goes to what keeps a review from going out. */
+  /** The column with the cards, in which the focus goes to what keeps it from going out. */
   column: RefObject<HTMLElement | null>;
 }
 
 /** The row at the end of the middle column; a unit that is not there has none. */
-function Actions({ shown: { unit, runType }, submitRef, column, onSubmit }: ActionsProps) {
+function Actions(props: ActionsProps) {
+  const { shown, submitRef, column, onSubmit, onRule } = props;
+  const { unit, runType } = shown;
   if (unit.kind !== "ready") return null;
+  // A unit is his to review or to rule on or neither, so one of the two is there at most.
   return (
-    <ReviewActions
-      reviewKey={unit.key}
-      runType={runType}
-      submitRef={submitRef}
-      onSubmit={() => {
-        onSubmit((blocked) => {
-          focusBlocked(column.current, blocked);
-        });
-      }}
-    />
+    <>
+      <ReviewActions
+        reviewKey={unit.key}
+        runType={runType}
+        submitRef={submitRef}
+        onSubmit={() => {
+          onSubmit((blocked) => {
+            focusBlocked(column.current, blocked);
+          });
+        }}
+      />
+      <ArbitrationActions
+        reviewKey={unit.key}
+        submitRef={submitRef}
+        onSubmit={() => {
+          onRule((item) => {
+            focusRuling(column.current, item);
+          });
+        }}
+      />
+    </>
   );
 }
 
@@ -115,17 +132,7 @@ function guideOf({ taskName, guidelineGroups: groups }: OpenReviewWorkspace) {
  * never changes it.
  */
 export function ReviewColumns(props: ReviewColumnsProps) {
-  const {
-    open,
-    buttons,
-    sheetSide,
-    notify,
-    onReasonDone,
-    onSubmit,
-    questionTitle,
-    resultTitle,
-    onRetry,
-  } = props;
+  const { open, buttons, sheetSide, notify, onRetry } = props;
   const column = useRef<HTMLDivElement>(null);
   const [guideOpen, setGuideOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -176,11 +183,16 @@ export function ReviewColumns(props: ReviewColumnsProps) {
               })}
               sheetSide={sheetSide}
               notify={notify}
-              onReasonDone={onReasonDone}
-              titleRef={questionTitle}
-              resultRef={resultTitle}
+              onReasonDone={props.onReasonDone}
+              titleRef={props.questionTitle}
+              resultRef={props.resultTitle}
             />
-            <Actions shown={shown} submitRef={buttons.submit} column={column} onSubmit={onSubmit} />
+            <Actions
+              {...{ shown, column }}
+              submitRef={buttons.submit}
+              onSubmit={props.onSubmit}
+              onRule={props.onRule}
+            />
           </div>
           <GuidelineColumn className={GUIDE_PLACE} open={guideOpen} guide={guide} />
         </div>

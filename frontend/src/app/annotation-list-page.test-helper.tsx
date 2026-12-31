@@ -10,6 +10,7 @@ import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
 
 import { clearWorkspaceTabs, dismissToast } from "@/features/app-shell";
+import { reviewSummaryDataHandler } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import { clearListFocus } from "@/lib/list-focus";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
@@ -58,7 +59,8 @@ export function tabNames(): string[] {
 }
 
 beforeEach(() => {
-  server.use(signedInHandler(SPEC_MEMBER), authOptionsHandler());
+  // A reviewer's card always reads the summary; a test that looks at it brings its own.
+  server.use(signedInHandler(SPEC_MEMBER), authOptionsHandler(), reviewSummaryDataHandler());
 });
 
 afterEach(async () => {

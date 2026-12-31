@@ -5,6 +5,8 @@ all that is said (Hard Rule 6).
 """
 
 import json
+import uuid
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy import select
@@ -14,6 +16,8 @@ from app.modules.task.models import TaskReviewerRosterMember, TaskRun
 from app.modules.task.work_states import RunType
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import member_of
+from tests.support.arbitration import arbitration_body, ruled
+from tests.support.exceptions import resolution_body
 from tests.support.history import add_slot_on
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import Scan
@@ -23,7 +27,18 @@ from tests.support.review_workspace import review_body
 from tests.support.task_create import PDF
 from tests.support.task_list import user_id_of
 
-__all__ = ["REVIEWS", "owe", "read_list", "review", "review_refused", "send", "with_reviewer"]
+__all__ = [
+    "REVIEWS",
+    "owe",
+    "read_list",
+    "resolve_all",
+    "review",
+    "review_refused",
+    "rule",
+    "send",
+    "with_arbiter",
+    "with_reviewer",
+]
 
 REVIEWS = (
     "getReviewWorkspace",
@@ -32,10 +47,27 @@ REVIEWS = (
     "updateReviewDraft",
     "updateReviewSubmission",
     "getReviewGuidelineFile",
+    "getReviewSummary",
+    "listUnsubmittedItems",
+    "getNextReviewUnit",
     "listReviewUnits",
     "getReviewItem",
 )
 """What a reviewer reads and does, in the order it is asked for here."""
+
+
+async def with_arbiter(db: AsyncSession, target: Target, email: str) -> None:
+    """Put the account on the roster as an arbiter who has no unit."""
+    member = await member_of(db, target.task_id, email, "reviewer")
+    await db.merge(
+        TaskReviewerRosterMember(
+            task_id=target.task_id,
+            reviewer_membership_id=member,
+            can_arbitrate=True,
+            sort_order=10,
+        )
+    )
+    await db.commit()
 
 
 async def with_reviewer(db: AsyncSession, target: Target, email: str) -> Target:
@@ -119,14 +151,77 @@ async def send(
     return {"updateReviewSubmission": told, "getReviewWorkspaceUnit": again}
 
 
+async def rule(
+    scan: Scan, target: Target, choice: str, run_type: RunType = "dry_run"
+) -> dict[str, Any]:
+    """Rule on a unit in dispute as its arbiter, send it once more and open the unit again.
+
+    Returns:
+        What the unit told before, what the ruling told and what the unit tells now.
+    """
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    opened = {"params": {"runType": run_type}}
+    read, sends = known["getReviewWorkspaceUnit"], known["updateReviewArbitration"]
+    before = json.loads(await scan.call(read, target, opened))["data"]
+    items = [
+        ruled(each["outputType"], each["itemKey"], choice, reason="Made up.")
+        for each in before["arbitration"]["items"]
+    ]
+    body = arbitration_body(items, before["reviewRevision"])
+    first, again = [
+        json.loads(await scan.call(sends, target, opened | {"json": body}))["data"]
+        for _ in range(2)
+    ]
+    assert first == again
+    after = json.loads(await scan.call(read, target, opened))["data"]
+    assert first["state"] == after["state"]
+    return {"before": before, "ruling": first, "after": after}
+
+
+async def resolve_all(scan: Scan, target: Target, action: str) -> dict[str, Any]:
+    """Resolve everything that is left of a run as its project leader, each item sent twice.
+
+    A third time it is sent with another reason, which is refused because the item is resolved.
+
+    Returns:
+        What the frame and the list told first, then of each item what it told and how it went.
+    """
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+
+    async def ask(name: str, item: str | None = None, **more: Any) -> dict[str, Any]:
+        at = target if item is None else replace(target, unit=uuid.UUID(item))
+        told = await scan.call(known[name], at, {"params": {"runType": "dry_run"}} | more)
+        answer: dict[str, Any] = json.loads(told)
+        return answer
+
+    frame = await ask("getExceptionWorkspace")
+    listed = await ask("listExceptionItems")
+    each = []
+    for row in listed["data"]["items"]:
+        item = row["exceptionId"]
+        read = (await ask("getExceptionItem", item))["data"]
+        body = resolution_body(action, read["resolutionRevision"], reason="Made up.")
+        first, again = [
+            (await ask("updateExceptionResolution", item, json=body))["data"] for _ in range(2)
+        ]
+        assert first == again
+        late = await ask("updateExceptionResolution", item, json=body | {"reason": "Another."})
+        assert late["code"] == "EXCEPTION_ALREADY_RESOLVED"
+        each.append([read, first, late])
+    assert each and each[-1][1]["pendingCount"] == 0
+    return {"frame": frame["data"], "list": listed["data"], "items": each}
+
+
 async def read_list(scan: Scan, target: Target, **params: str) -> dict[str, Any]:
-    """Read the reviewer's list and the item on its own; both have to agree on the answers.
+    """Read the reviewer's list with what is above it, and the item on its own.
+
+    The list and the item have to agree on the answers.
 
     Without ``params`` the list is searched, with them it is asked for with these instead.
     """
     known = {operation.id: operation for operation in operations(DOCUMENT)}
     told: dict[str, Any] = {}
-    for name in REVIEWS[-2:]:
+    for name in REVIEWS[-5:]:
         request = await CALLS[name](target)
         if params and name == "listReviewUnits":
             request["params"] = {"runType": "dry_run"} | params

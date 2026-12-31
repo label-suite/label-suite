@@ -19,7 +19,7 @@ import {
   saveDataset,
 } from "../shared/task-dataset.ts";
 import { ALL_TABS, detailHref, detailTab, selectTab } from "../shared/task-detail-page.ts";
-import { DESKTOP, LIST_PATH, listHeading, member, toast } from "../shared/task-list-page.ts";
+import { DESKTOP, member, openList, rowOf, toast } from "../shared/task-list-page.ts";
 import { action, completeClassification, fillStepOne, openNew } from "../shared/task-new-page.ts";
 import {
   SAVED_BASIC,
@@ -142,8 +142,8 @@ test("[05-03-S68] 檔名與大小只有負責人編輯時讀得到: in the basic
       await expect(other.getByRole("main")).toBeVisible();
     }
     await received.read(`/tasks/${task.id}`);
-    await other.goto(LIST_PATH);
-    await expect(listHeading(other)).toBeVisible();
+    await openList(other);
+    await expect(rowOf(other, task.name)).toHaveCount(role === null ? 0 : 1);
     const text = await received.read("/api/v1/tasks");
     expectNoneOf(text + (await other.locator("body").innerText()), [
       FILE,

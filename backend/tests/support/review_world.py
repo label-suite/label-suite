@@ -6,10 +6,11 @@ two worlds may only differ in what the protected half of their datasets says (Ha
 
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 import httpx
+import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,12 +20,15 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskMembership,
     TaskReviewerRosterMember,
+    TaskRun,
     TaskRunItem,
 )
+from app.modules.task.models.rulings import AnnotationArbitrationVote
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import member_of
 from tests.support.annotation_work import WorkRun
 from tests.support.annotation_world import World
+from tests.support.browser import Browser
 from tests.support.history import add_slot_on
 from tests.support.leak_scan import said
 from tests.support.publications import ReadyTask
@@ -32,9 +36,18 @@ from tests.support.review_floor import Floor
 from tests.support.review_sending import Sender
 from tests.support.review_units import give_unit
 from tests.support.review_workspace import Reviewer, call
-from tests.support.task_list import user_id_of
+from tests.support.ruling import really_rule
+from tests.support.task_list import Role, sign_in, user_id_of
 
-__all__ = ["REVIEWER_MAIL", "Asking", "set_up_review", "units_of_run", "without_now"]
+__all__ = [
+    "REVIEWER_MAIL",
+    "Asking",
+    "leave_to_the_leader",
+    "logged_lines",
+    "set_up_review",
+    "units_of_run",
+    "without_now",
+]
 
 REVIEWER_MAIL = "reviewer@example.com"
 
@@ -50,20 +63,43 @@ def without_now(text: str) -> str:
     return _TIME.sub(lambda time: time[0] if time[0] < _PREPARED else "@", text)
 
 
+_ID = re.compile(r"[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}")
+_DURATION = re.compile(r"(?i)(duration\w*[=:] ?)[0-9.]+")
+
+
+def logged_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Return every line the platform logged, in order, without what is random; and forget them."""
+    lines = [
+        f"{r.levelname} {r.name} {r.getMessage()} {r.exc_text or ''}"
+        for r in caplog.records
+        if r.name.startswith("app")
+    ]
+    caplog.clear()
+    return [_DURATION.sub(r"\1-", _ID.sub("<id>", line)) for line in lines]
+
+
 class Asking:
     """Asks as one person of a ``World`` and keeps what he is told, without what is random.
 
     Args:
         world: The world.
         names: What is random by the name it is told as (``set_up_review``).
-        who: The person, one of ``world.people``.
+        who: The person, one of ``world.people`` or anybody who is signed in.
+        send: What sends an operation; ``call`` of a reviewer's without another.
 
     Attributes:
         told: Everything he was told, by what was asked.
     """
 
-    def __init__(self, world: World, names: Mapping[str, str], who: str = "reviewer") -> None:
-        self._world, self._names, self._who = world, names, who
+    def __init__(
+        self,
+        world: World,
+        names: Mapping[str, str],
+        who: str | Browser = "reviewer",
+        send: Callable[..., Awaitable[httpx.Response]] = call,
+    ) -> None:
+        self._world, self._names, self._send = world, names, send
+        self._who = world.people[who] if isinstance(who, str) else who
         self.told: dict[str, str] = {}
 
     def _plain(self, response: httpx.Response) -> str:
@@ -82,7 +118,7 @@ class Asking:
 
         ``note`` tells apart what is asked twice, or with something random.
         """
-        response = await call(self._world.people[self._who], self._world.task_id, operation, **how)
+        response = await self._send(self._who, self._world.task_id, operation, **how)
         named = {
             name: self._names.get(str(value), value)
             for name, value in how.items()
@@ -117,11 +153,9 @@ async def units_of_run(db: AsyncSession) -> list[tuple[uuid.UUID, uuid.UUID, int
     return found
 
 
-async def _really_review(
-    world: World, slot: uuid.UUID, member: uuid.UUID, *, settled: bool
-) -> None:
-    """Send the review of a unit of the dry run as the world's reviewer, through the real route."""
-    browser, task_id = world.people["reviewer"], world.task_id
+async def _as_reviewer(world: World, browser: Browser, member: uuid.UUID, mail: str) -> Reviewer:
+    """Return somebody who reviews or rules in the world's dry run."""
+    task_id = world.task_id
     floor = Floor(
         world.db,
         ReadyTask(task_id, browser, (), (member,)),
@@ -131,7 +165,14 @@ async def _really_review(
         (),
         (),
     )
-    who = Sender(Reviewer(floor, browser, member, await user_id_of(world.db, REVIEWER_MAIL)))
+    return Reviewer(floor, browser, member, await user_id_of(world.db, mail))
+
+
+async def _really_review(
+    world: World, slot: uuid.UUID, member: uuid.UUID, *, settled: bool
+) -> None:
+    """Send the review of a unit of the dry run as the world's reviewer, through the real route."""
+    who = Sender(await _as_reviewer(world, world.people["reviewer"], member, REVIEWER_MAIL))
     decided = {"decision": "accept" if settled else "bypass", "reason": "before"}
     kinds = (await who.who.unit(slot))["answer"]["outputs"]
     await who.sent(slot, {each["outputType"]: decided for each in kinds})
@@ -169,6 +210,8 @@ async def set_up_review(world: World) -> dict[str, str]:
         names[str(membership_id)] = f"<{email}>"
         await db.execute(update(User).where(User.id == user_id).values(name=f"人 {email}"))
     await db.commit()
+    for run_id in await db.scalars(select(TaskRun.id).where(TaskRun.task_id == task_id)):
+        names[str(run_id)] = "<run>"
     units = await units_of_run(db)
     assert len(units) >= 6
     for number, (slot, _, position) in enumerate(units):
@@ -181,5 +224,42 @@ async def set_up_review(world: World) -> dict[str, str]:
         db, task_id=task_id, user_id=await user_id_of(db, REVIEWER_MAIL), task_role="annotator"
     )
     await add_slot_on(db, units[4][0], own.id)
+    await db.commit()
+    return names
+
+
+async def leave_to_the_leader(world: World, *numbers: int) -> dict[str, str]:
+    """Bring these units into dispute, let an arbiter take neither side, and name the exceptions.
+
+    Args:
+        world: The world after ``set_up_review``.
+        *numbers: Which of its units; the one ``set_up_review`` left in dispute stays there too.
+    """
+    db, task_id = world.db, world.task_id
+    units = await units_of_run(db)
+    member = await member_of(db, task_id, REVIEWER_MAIL, "reviewer")
+    for number in numbers:
+        await _really_review(world, units[number][0], member, settled=False)
+    mail = "arbiter@example.com"
+    browser = await sign_in(world.http, db, mail, Role(task_id, "reviewer"))
+    arbiter = await member_of(db, task_id, mail, "reviewer")
+    db.add(
+        TaskReviewerRosterMember(
+            task_id=task_id, reviewer_membership_id=arbiter, can_arbitrate=True, sort_order=10
+        )
+    )
+    await db.execute(update(User).where(User.email == mail).values(name="仲裁的人"))
+    await db.commit()
+    who = await _as_reviewer(world, browser, arbiter, mail)
+    names: dict[str, str] = {}
+    for number, (slot, _, _) in enumerate(units):
+        if (await who.unit(slot))["branch"] == "arbitration":
+            await really_rule(who, slot, "neither")
+            votes = await db.scalars(
+                select(AnnotationArbitrationVote.id).where(
+                    AnnotationArbitrationVote.assignment_id == slot
+                )
+            )
+            names |= {str(vote): f"<exception of {number}>" for vote in votes}
     await db.commit()
     return names

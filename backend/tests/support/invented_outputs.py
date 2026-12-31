@@ -14,8 +14,9 @@ from fastapi import FastAPI
 from app.modules.task.output_settings import OUTPUT_SETTINGS_FILE, OutputSettingsCatalog
 from app.modules.task.output_types import CATALOG_FILE, OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.service.workspace_parts import get_output_settings_catalog
+from app.modules.task.workspace_settings import WorkspaceCatalog
 
-__all__ = ["LIKE", "LINKS", "MARKS", "invented_outputs", "probe_outputs"]
+__all__ = ["LIKE", "LINKS", "MARKS", "invented_outputs", "probe_outputs", "served_catalog"]
 
 LIKE: Mapping[str, str] = {
     "made_up_marks": "entity_recognition",
@@ -53,11 +54,19 @@ def probe_outputs(
                 entry["entitySource"]["outputType"] = entities
             listed.append(entry)
     catalog = OutputTypeCatalog.from_entries(types)
-    declarations = OutputSettingsCatalog.from_data(settings, catalog)
+    with served_catalog(
+        app, WorkspaceCatalog(catalog, OutputSettingsCatalog.from_data(settings, catalog))
+    ):
+        yield
+
+
+@contextmanager
+def served_catalog(app: FastAPI, catalog: WorkspaceCatalog) -> Iterator[None]:
+    """Serve these output types with their settings inside the block."""
     # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
-    app.dependency_overrides[get_output_type_catalog] = lambda: catalog
+    app.dependency_overrides[get_output_type_catalog] = lambda: catalog.types
     # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
-    app.dependency_overrides[get_output_settings_catalog] = lambda: declarations
+    app.dependency_overrides[get_output_settings_catalog] = lambda: catalog.settings
     yield
     # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
     app.dependency_overrides.pop(get_output_type_catalog, None)

@@ -35,7 +35,8 @@ import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { member } from "../shared/task-list-page.ts";
 import { setTaskMember } from "../shared/tasks.ts";
-import { finishRound, moveItems, publishRound } from "../shared/trial-rounds.ts";
+import { endRound } from "../shared/round-end.ts";
+import { moveItems, publishRound } from "../shared/trial-rounds.ts";
 import { expectTitles, urlIs } from "../shared/workspace-tabs.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -92,7 +93,7 @@ test("[04-02-S27] 查不到那一筆時網址正規化: an unknown item, another
   const [mine] = team.annotators;
   const person = await signedInPerson(browser, mine!);
   const lastRound = await readOwnItems(person.page, { taskId: task.id });
-  finishRound(task.id);
+  await endRound(page, task.id);
   await publishRound(page, task.id);
   const round = await readOwnItems(person.page, { taskId: task.id });
   const given = round[4]!;

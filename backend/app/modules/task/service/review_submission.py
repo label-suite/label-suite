@@ -14,6 +14,8 @@ From then on neither the run, the task nor a membership is locked, and nothing i
 
 - The same content again is the first result again and writes nothing, also when the unit is
   settled and the run is over by now. Any other content needs to have seen the last review.
+- Once somebody has ruled on the unit its review is not changed any more; the page reads the unit
+  again. A trigger of the database refuses it too, for a program that knows no ruling.
 - The annotator's record is not touched: he could tell from it when a review was sent.
 - Where to go on is looked for after the commit, when no lock is held any more. When that fails the
   review is stored all the same, and sending it again finds it.
@@ -55,12 +57,9 @@ from app.modules.task.repository import (
     ReviewUnitRow,
 )
 from app.modules.task.repository.review_revisions import ReviewRevisionRepository, RevisionValues
-from app.modules.task.repository.reviewer_share import ReviewerShareRepository
 from app.modules.task.review_outcome import ReviewOutcome, SentDecision, review_outcome
 from app.modules.task.schemas.review_submission import (
-    ReviewActionableData,
     ReviewedOutputRequest,
-    ReviewNextUnitData,
     ReviewSubmissionData,
     ReviewSubmissionRequest,
 )
@@ -71,6 +70,7 @@ from app.modules.task.service.closing_actions import (
 )
 from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.item_texts import AnsweringContent, ItemTextReader
+from app.modules.task.service.review_actionable import ReviewActionableReader
 from app.modules.task.service.review_events import AllReviewed, after_all_reviewed
 from app.modules.task.service.review_facts import find_unit, lock_for_review
 from app.modules.task.service.review_problems import review_problem_details
@@ -183,11 +183,10 @@ class ReviewSubmissionService:
         self._db = db
         self._runner = runner
         self._catalog = catalog
-        self._all_reviewed = all_reviewed
         self._tasks = AnnotationTaskRepository(db)
         self._viewers = ReviewViewerReader(db)
         self._revisions = ReviewRevisionRepository(db)
-        self._shares = ReviewerShareRepository(db)
+        self._left = ReviewActionableReader(db, all_reviewed=all_reviewed)
 
     async def submit(
         self, grant: AccessGrant, run_type: RunType, unit_id: str, request: ReviewSubmissionRequest
@@ -234,9 +233,9 @@ class ReviewSubmissionService:
             if outcome.problems:
                 raise ReviewInvalidError(errors=review_problem_details(outcome.problems))
             state = await self._send(grant, run_type, wanted, request, found, outcome)
-        actionable = await self._actionable(found)
-        if actionable.count == 0 and not actionable.has_blocked:
-            await self._tell(found)
+        actionable = await self._left.after_sending(
+            found.located.viewer, found.row.task_id, found.run_id
+        )
         return ReviewSubmissionData(state=state, actionable=actionable)
 
     async def _own_unit(
@@ -269,9 +268,11 @@ class ReviewSubmissionService:
         """Raise unless another review of the unit can be sent by somebody who has seen the last.
 
         Raises:
+            ReviewUnitNotReviewableError: Somebody ruled on the unit, or it is settled.
             ReviewSubmissionConflictError: There is a review he has not seen.
-            ReviewUnitNotReviewableError: The unit is settled.
         """
+        if found.located.unit.ruled:
+            raise ReviewUnitNotReviewableError
         if not _seen(request, found.located.unit, after):
             raise ReviewSubmissionConflictError
         if found.located.branch not in ("reviewable", "own_dispute"):
@@ -323,12 +324,20 @@ class ReviewSubmissionService:
             return await self._write(locked, grant, run_type, unit_id, request, outcome)
 
         async def replay(_membership_id: uuid.UUID) -> Replayed[_Sent] | None:
-            """Answer the second of two windows that sent the same at the same time."""
-            last = await self._revisions.latest_own(unit_id, grant.principal.user_id)
-            if last is None or last.decision_payload != outcome.payload:
-                return None
+            """Answer the second of two windows that sent the same at the same time.
+
+            A ruling may have ended the round meanwhile. It needs the task's lock as well, so
+            whoever comes after one is told here that there is one, and not that the round is over.
+            """
             unit = await find_unit(self._db, found.row.task_id, unit_id)
-            return None if unit is None else Replayed(_state(unit))
+            last = await self._revisions.latest_own(unit_id, grant.principal.user_id)
+            if unit is None:
+                return None
+            if last is not None and last.decision_payload == outcome.payload:
+                return Replayed(_state(unit))
+            if unit.ruled:
+                raise ReviewUnitNotReviewableError
+            return None
 
         action = ClosingAction(
             task_id=found.row.task_id,
@@ -406,37 +415,6 @@ class ReviewSubmissionService:
             settings=self._catalog.settings,
         )
         return "finalized" if outcome.settled else "disputed"
-
-    async def _actionable(self, found: _Unit) -> ReviewActionableData:
-        """Return where the reviewer can go on, as committed by now."""
-        viewer = found.located.viewer
-        async with read_snapshot(self._db):
-            left = await self._shares.remaining(viewer, found.run_id)
-            following = await self._shares.next_actionable(viewer, found.row.task_id, found.run_id)
-        return ReviewActionableData(
-            count=left.count,
-            has_blocked=left.has_blocked,
-            next=None
-            if following is None
-            else ReviewNextUnitData(
-                unit_id=following.assignment_id,
-                dataset_item_id=following.dataset_item_id,
-                annotator_id=following.annotator_membership_id,
-            ),
-        )
-
-    async def _tell(self, found: _Unit) -> None:
-        """Tell that nothing is left; the review is stored whatever becomes of it."""
-        try:
-            await self._all_reviewed(
-                found.row.task_id, found.run_id, found.located.viewer.membership_id
-            )
-        except Exception:
-            _log.exception(
-                "telling that everything is reviewed failed: task=%s run=%s",
-                found.row.task_id,
-                found.run_id,
-            )
 
 
 def get_review_submission_service(

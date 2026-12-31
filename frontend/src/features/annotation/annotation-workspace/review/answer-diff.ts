@@ -5,10 +5,11 @@
  * cases (`backend/tests/contracts/answer_diff_cases.json`). Only the registered
  * shape is looked at and never an output type's name (Hard Rule 5).
  */
+import { entriesOf } from "@/lib/answer-entries";
 import { sameValue } from "@/lib/same-value";
 
 import type { OutputType } from "../answering/answer-blocks";
-import type { AnswerKind, StoredPart, StoredRelation } from "../answering/answer-values";
+import type { AnswerKind, StoredPart } from "../answering/answer-values";
 import { controlOf } from "../answering/output-controls";
 import type { StoredOutput } from "../submission/stored-answer";
 
@@ -54,28 +55,6 @@ export function formOf(output: OutputType): AnswerForm {
   return { presentation: PRESENTATIONS[controlOf(output).kind], maxPaths };
 }
 
-/** What tells where a part is: its position, or its words when it has none. */
-function placeKey({ segment, utterance, start, end, text }: StoredPart): unknown[] {
-  const where = [segment ?? null, utterance ?? null];
-  return start === undefined ? [...where, text] : [...where, start, end];
-}
-
-function relationKey({ subject, relation, object, type }: StoredRelation): unknown[] {
-  return [placeKey(subject), placeKey(relation), type ?? null, placeKey(object)];
-}
-
-/** The entries of an answer by what makes two of them the same one, in their order. */
-function entriesOf({ value }: ComparedAnswer): Map<string, unknown> {
-  const keyed = (): [unknown, unknown][] => {
-    if (value === null || "text" in value) return [];
-    if ("paths" in value) return value.paths.map((path) => [path, path]);
-    if ("scores" in value) return value.scores.map((score) => [[score.dimension], score]);
-    if ("spans" in value) return value.spans.map((span) => [[placeKey(span), span.label], span]);
-    return value.triples.map((triple) => [relationKey(triple), triple]);
-  };
-  return new Map(keyed().map(([key, entry]) => [JSON.stringify(key), entry]));
-}
-
 /** The value, or null when nothing is in it: there is one way to be empty. */
 function filledValue({ value }: ComparedAnswer): ComparedAnswer["value"] {
   const isFilled =
@@ -111,7 +90,7 @@ export function compareAnswers(
     const [before, after] = [filledValue(annotator), filledValue(reviewer)];
     return sameValue(before, after) ? [] : [{ itemKey: WHOLE, before, after }];
   }
-  const [old, now] = [entriesOf(annotator), entriesOf(reviewer)];
+  const [old, now] = [entriesOf(annotator.value), entriesOf(reviewer.value)];
   const changed = [...old].flatMap(([itemKey, before]) => {
     const after = now.get(itemKey) ?? null;
     return after !== null && scoreOf(before) === scoreOf(after) ? [] : [{ itemKey, before, after }];

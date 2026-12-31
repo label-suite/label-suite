@@ -144,7 +144,10 @@ async def test_twenty_thousand_turns_are_all_there(
     response = await desk.mine.ask(f"{QUEUE}/{desk.items[0]}")
 
     data = response.json()["data"]
-    assert set(data) == {"datasetItemId", "fields", "prefills", "answer"}
+    assert set(data) == {
+        *("datasetItemId", "fields", "prefills", "answer"),
+        *("cycleNo", "roundNo"),
+    }
     turns = data["fields"][0]["turns"]
     assert [each["text"] for each in turns] == [each["text"] for each in talk]
     assert len(response.content) <= 5 * 1024 * 1024

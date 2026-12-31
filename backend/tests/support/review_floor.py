@@ -267,7 +267,8 @@ async def add_floor(
     held = [team[n % len(team)] for count in (len(pending), slots) for n in range(count)]
     members = [annotator.member for annotator in held]
     if kind == "dry_run":
-        run = await add_trial_round(db, ready.id, holders=members)
+        count = max(len(members), 1)
+        run = await add_trial_round(db, ready.id, holders=members, item_count=count)
     else:
         trial = await add_trial_round(db, ready.id, ended=True, iaa_status="done")
         run = await add_official_run(db, ready.id, holders=members, round_id=trial.round_id)
@@ -292,10 +293,13 @@ async def add_floor(
     )
 
 
-async def put_on_roster(floor: Floor, member: uuid.UUID) -> None:
-    """Put a reviewer who does not arbitrate at the end of the task's roster, and commit."""
+async def put_on_roster(floor: Floor, member: uuid.UUID, *, arbitrates: bool = False) -> None:
+    """Put a reviewer at the end of the task's roster, and commit."""
     row = TaskReviewerRosterMember(
-        task_id=floor.ready.id, reviewer_membership_id=member, can_arbitrate=False, sort_order=99
+        task_id=floor.ready.id,
+        reviewer_membership_id=member,
+        can_arbitrate=arbitrates,
+        sort_order=99,
     )
     floor.db.add(row)
     await floor.db.commit()

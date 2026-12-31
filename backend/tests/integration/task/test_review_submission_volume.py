@@ -25,7 +25,7 @@ from tests.support.review_run_volume import LargeReview, add_large_review, clear
 from tests.support.review_workspace import NOT_REVIEWED, SUBMISSION, UNIT, call, review_body
 from tests.support.task_list import sign_in, user_id_of
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 SMALL, LARGE = 20, 200_000
 SPARE = 10

@@ -17,7 +17,9 @@ import {
   queueKey,
   queuePageKey,
   releaseAnnotationWorkspaceCaches,
+  showWritten,
   type WorkspaceScope,
+  type Written,
 } from "./annotation-workspace-cache";
 
 const A = "5c1a9c34-2f7d-4e0b-8a6d-1b3f5d7e9a01";
@@ -154,6 +156,22 @@ describe("releaseAnnotationWorkspaceCaches", () => {
   });
 });
 
+describe("a project leader's workspace", () => {
+  it("is its own: neither the annotator's tab of the task holds it, nor it the annotator's reads", () => {
+    const client = new QueryClient();
+    const LEADER: WorkspaceScope = { ...DRY, role: "project_leader" };
+    fill(client, DRY);
+    fill(client, LEADER);
+
+    releaseAnnotationWorkspaceCaches(client, [
+      `${WORKSPACE}?task_id=${A}&role=project_leader&run_type=dry_run&exception_id=e1`,
+    ]);
+
+    expect(count(client, LEADER)).toBe(ALL);
+    expect(count(client, DRY)).toBe(0);
+  });
+});
+
 describe("dropWorkspace", () => {
   it("leaves nothing of the task in that role: both languages, both stages, the item read ahead", () => {
     const client = new QueryClient();
@@ -194,6 +212,51 @@ describe("dropWorkspace", () => {
     expect(signal?.aborted).toBe(true);
     expect(count(client, DRY)).toBe(0);
   });
+});
+
+describe("showWritten", () => {
+  const frameOf = (submittedCount: number) => ({ frame: { submittedCount, itemCount: 5 } });
+  const written = {
+    item: { data: { datasetItemId: "i1", answer: { status: "submitted" } } },
+    isFirstSubmission: true,
+  } as unknown as Written;
+  const countIn = (client: QueryClient, language: string) =>
+    client.getQueryData<ReturnType<typeof frameOf>>(frameKey(DRY, language))?.frame.submittedCount;
+
+  it.each([
+    ["the page is there", true],
+    ["no page shows it any more", false],
+  ])(
+    "a frame asked for before the write does not take the progress back: %s",
+    async (_name, isShown) => {
+      const client = new QueryClient();
+      for (const language of ["zh-TW", "en"])
+        client.setQueryData(frameKey(DRY, language), frameOf(0));
+      const answers: ((frame: ReturnType<typeof frameOf>) => void)[] = [];
+      const options = {
+        queryKey: frameKey(DRY, "en"),
+        queryFn: () =>
+          new Promise<ReturnType<typeof frameOf>>((resolve) => {
+            answers.push(resolve);
+          }),
+      };
+      const stop = isShown
+        ? new QueryObserver(client, options).subscribe(() => undefined)
+        : () => undefined;
+      if (!isShown) void client.query(options).catch(() => undefined);
+      await vi.waitFor(() => {
+        expect(answers).toHaveLength(1);
+      });
+
+      await showWritten(client, DRY, written);
+      answers[0]?.(frameOf(0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(countIn(client, "en")).toBe(1);
+      expect(countIn(client, "zh-TW")).toBe(1);
+      stop();
+    },
+  );
 });
 
 describe("dropQueue", () => {

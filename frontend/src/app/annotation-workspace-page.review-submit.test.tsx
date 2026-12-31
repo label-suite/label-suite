@@ -15,7 +15,10 @@ import {
   taskData,
   taskHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
-import { unitsPageHandler } from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
+import {
+  reviewSummaryDataHandler,
+  unitsPageHandler,
+} from "@/features/annotation/annotation-list/review/review-fixtures.test-helper";
 import {
   FREE_TEXT,
   MULTI,
@@ -70,6 +73,7 @@ beforeEach(() => {
       ),
     ),
     unitsPageHandler({ items: [] }),
+    reviewSummaryDataHandler(),
   );
 });
 afterEach(async () => {

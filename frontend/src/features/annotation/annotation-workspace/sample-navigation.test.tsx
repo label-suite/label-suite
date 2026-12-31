@@ -146,3 +146,29 @@ describe("另一種進度的字", () => {
     expect(screen.getByTestId("ws-sample-nav")).not.toHaveClass("max-md:flex-wrap");
   });
 });
+
+describe("例外處置的上一項與下一項", () => {
+  const leader = (progressText: string) =>
+    props({
+      ...{ progress: { submitted: 0, total: 3 }, progressText, hasBar: false },
+      words: { previous: "上一項", next: "下一項" },
+    });
+
+  it("says its caller's words and draws no bar", () => {
+    render(<SampleNavigation {...leader("待處置例外 3 項")} />);
+
+    expect(button("上一項")).toBeVisible();
+    expect(button("下一項")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /筆/ })).toBeNull();
+    expect(screen.getByText("待處置例外 3 項")).toBeVisible();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("words that fit stay between the buttons on a phone, and longer ones go below", () => {
+    const { rerender } = render(<SampleNavigation {...leader("待處置例外 1,234 項")} />);
+    expect(screen.getByTestId("ws-sample-nav")).not.toHaveClass("max-md:flex-wrap");
+
+    rerender(<SampleNavigation {...leader("3 exceptions awaiting disposition")} />);
+    expect(screen.getByTestId("ws-sample-nav")).toHaveClass("max-md:flex-wrap");
+  });
+});

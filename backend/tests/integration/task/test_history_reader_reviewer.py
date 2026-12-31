@@ -208,7 +208,7 @@ async def test_whoever_reviewed_it_sees_it_after_joining_again(
     assert await _reads(floor, again, floor.slots[1]) == [HistoryRow]
 
 
-async def test_only_a_reviewer_has_a_standing_and_all_slots_are_one_read(
+async def test_only_a_reviewer_has_a_standing_and_all_slots_are_read_at_once(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Somebody who also leads the task gets nothing more while acting as its leader."""
@@ -226,12 +226,12 @@ async def test_only_a_reviewer_has_a_standing_and_all_slots_are_one_read(
 
     with sent_statements(account_db.get_bind().engine) as sent:
         found = await REVIEW_STANDINGS.standings(account_db, reviewer, floor.slots)
-        one = len(sent)
+        reads = len(sent)
         nothing = await REVIEW_STANDINGS.standings(account_db, leader, floor.slots)
 
     assert {slot for slot, each in found.items() if each.reviews} == set(floor.slots)
     assert not any(each.arbitrates or each.arbitrated or each.rules for each in found.values())
-    assert (one, dict(nothing)) == (1, {})
+    assert (reads, dict(nothing)) == (3, {})
 
 
 # --- the card of a settled unit ---------------------------------------------------------

@@ -40,9 +40,9 @@ from app.modules.task.models import Task
 from tests.factories.accounts import PLAIN
 from tests.support.agreement import sampling_body
 from tests.support.browser import Browser
+from tests.support.leak_call_bodies import decisions, resolution, review, ruling
 from tests.support.lifecycle import RETRY, closure
 from tests.support.publications import FIRST_ROUND, end_round
-from tests.support.review_workspace import review_body, reviewed
 from tests.support.task_create import form_parts, payload
 from tests.support.task_create_dataset import canary_request, dataset_fields, dataset_parts
 from tests.support.task_settings import guideline_fields, read_detail
@@ -95,6 +95,7 @@ class Target:
             "datasetItemId": str(self.item),
             "exportId": str(self.export),
             "unitId": str(self.unit),
+            "exceptionId": str(self.unit),
         }
 
     async def settings(self) -> dict[str, Any]:
@@ -121,15 +122,24 @@ class Operation:
 
 
 _AS_REVIEWER = {"actingRole": "reviewer"}
+_AS_LEADER = {"actingRole": "project_leader"}
 PATHS: Mapping[str, Mapping[str, str]] = {
-    "getReviewWorkspace": _AS_REVIEWER,
-    "listReviewWorkspaceUnits": _AS_REVIEWER,
-    "getReviewWorkspaceUnit": _AS_REVIEWER,
-    "updateReviewDraft": _AS_REVIEWER,
-    "updateReviewSubmission": _AS_REVIEWER,
-    "getReviewGuidelineFile": _AS_REVIEWER,
-    "listReviewUnits": _AS_REVIEWER,
-    "getReviewItem": _AS_REVIEWER,
+    **dict.fromkeys(
+        (
+            *("getReviewWorkspace", "listReviewWorkspaceUnits", "getReviewWorkspaceUnit"),
+            *("updateReviewDraft", "updateReviewSubmission", "updateReviewArbitration"),
+            *("getReviewGuidelineFile", "listReviewUnits", "getReviewItem", "getReviewSummary"),
+            *("listUnsubmittedItems", "getNextReviewUnit"),
+        ),
+        _AS_REVIEWER,
+    ),
+    **dict.fromkeys(
+        (
+            *("getExceptionWorkspace", "listExceptionItems", "getExceptionItem"),
+            "updateExceptionResolution",
+        ),
+        _AS_LEADER,
+    ),
 }
 """The path parameters single operations need another value of than ``Target.path`` has."""
 
@@ -298,24 +308,6 @@ async def _review_frame(target: Target) -> Request:
     return {"params": {"runType": "dry_run", "datasetItemId": str(target.item)}}
 
 
-async def _decisions(_target: Target) -> Request:
-    """Save a decision with a revision nobody has."""
-    decided = {"outputType": "single_label", "decision": "bypass", "reason": "CANARY"}
-    return {
-        "params": {"runType": "dry_run"},
-        "json": {
-            "revision": "none",
-            "decisions": [decided | {"edited": False, "answerMark": "a" * 64}],
-        },
-    }
-
-
-async def _review(_target: Target) -> Request:
-    """Send a review of an answer nobody submitted, so that nobody's review is written."""
-    sent = reviewed(chosen="modify", reason="CANARY")
-    return {"params": {"runType": "dry_run"}, "json": review_body([sent])}
-
-
 _token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
 _google = _json(code="not-a-code", state="not-a-state")
 
@@ -360,6 +352,12 @@ CALLS: Mapping[str, Build] = {
     "getReviewGuidelineFile": _guideline_file,
     "listReviewUnits": _query(runType="dry_run", search="Pending", timeZone="Asia/Taipei"),
     "getReviewItem": _query(runType="dry_run"),
+    "getReviewSummary": _query(runType="dry_run"),
+    "listUnsubmittedItems": _query(runType="dry_run", limit=100),
+    "getNextReviewUnit": _query(runType="dry_run"),
+    "getExceptionWorkspace": _query(runType="dry_run"),
+    "listExceptionItems": _query(runType="dry_run"),
+    "getExceptionItem": _query(runType="dry_run"),
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,
@@ -390,8 +388,11 @@ CALLS: Mapping[str, Build] = {
     "updateAnnotationSubmission": _answer,
     "updateAnnotationGuidelineConfirmation": _confirmation,
     # A reviewer's decisions, once somebody has submitted something.
-    "updateReviewDraft": _decisions,
-    "updateReviewSubmission": _review,
+    "updateReviewDraft": decisions,
+    "updateReviewSubmission": review,
+    "updateReviewArbitration": ruling,
+    # What a project leader makes of an item nobody took a side of.
+    "updateExceptionResolution": resolution,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),

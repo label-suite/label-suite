@@ -10,7 +10,7 @@
  * entry mark, `notice`, the original task type or the shown sample code
  * (Hard Rule 5): the item in a workspace link is the platform's item id.
  */
-import { ANNOTATION_LIST_PATH } from "./route-paths";
+import { ANNOTATION_LIST_PATH, taskDetailHref } from "./route-paths";
 import {
   readPageParams,
   tidyPageSearch,
@@ -23,6 +23,12 @@ export const ANNOTATION_WORKSPACE_PATH = "/annotation/annotation-workspace";
 
 /** The acting role the URL names; it only chooses which view to read. */
 export type AnnotationRole = "annotator" | "reviewer";
+
+/**
+ * The acting role a workspace's URL names. Only the workspace knows the third
+ * one: a project leader settles exceptions there and has no annotation list.
+ */
+export type WorkspaceRole = AnnotationRole | "project_leader";
 
 /** The annotation stage the URL names. */
 export type AnnotationRunType = "dry_run" | "official_run";
@@ -74,6 +80,8 @@ export type TaskAddress = Omit<ListAddress, "taskId" | "entry"> & {
 };
 
 const ROLES: readonly AnnotationRole[] = ["annotator", "reviewer"];
+/** The three roles of the workspace. */
+export const WORKSPACE_ROLES: readonly WorkspaceRole[] = [...ROLES, "project_leader"];
 const RUN_TYPES: readonly AnnotationRunType[] = ["dry_run", "official_run"];
 /** The annotator's completion states, in the order the filter lists them. */
 export const ANNOTATOR_STATUSES: readonly AnnotatorStatus[] = ["submitted", "saved", "pending"];
@@ -85,6 +93,11 @@ const NOTICES: readonly ListNotice[] = ["no_actionable_review", "own_annotation_
 const ENTRY_NAV = "nav";
 /** The parameter that names the item a workspace shows. */
 const SAMPLE_ID = "sample_id";
+/** The parameter that names the exception a project leader's workspace shows. */
+const EXCEPTION_ID = "exception_id";
+const PROJECT_LEADER = "project_leader";
+/** Where the task detail page lists what is left to the project leader (#1258, #1259). */
+const EXCEPTION_POOL = "&tab=annotation-progress#final-exception-pool";
 
 function readRole(value: string | null): AnnotationRole {
   return ROLES.find((role) => role === value) ?? "annotator";
@@ -323,6 +336,45 @@ export function workspaceHref(address: TaskAddress, datasetItemId: string): stri
   return withQuery(ANNOTATION_WORKSPACE_PATH, contextParams(address, datasetItemId));
 }
 
+/** What `getNextReviewUnit` answers, as far as an address needs it. */
+export interface QuickEntry {
+  /** The reviewer's own membership of the task. */
+  reviewerId: string;
+  /** What he can review now. */
+  actionable: {
+    /** Items wait that he has to annotate himself first. */
+    hasBlocked: boolean;
+    /** The unit to go on with; none when there is nothing to review. */
+    next: {
+      /** The item's platform id. */
+      datasetItemId: string;
+      /** The membership of the annotator whose work it is. */
+      annotatorId: string;
+    } | null;
+  };
+}
+
+/**
+ * Where 「快速審核」 leads: the unit to go on with in the workspace, or the task's
+ * list saying why there is none. The list and the dashboard (#736) both use it.
+ *
+ * @param address The task, stage, identities and the four view states.
+ * @param entry What the platform found when the button was pressed.
+ */
+export function reviewEntryHref(address: TaskAddress, entry: QuickEntry): string {
+  const { next, hasBlocked } = entry.actionable;
+  if (next === null) {
+    return noticeHref(address, hasBlocked ? "own_annotation_first" : "no_actionable_review");
+  }
+  const { annotatorId, datasetItemId } = next;
+  return workspaceHref({ ...address, annotatorId, reviewerId: entry.reviewerId }, datasetItemId);
+}
+
+/** The list's URL for a reviewer's task, saying `notice`. */
+function noticeHref(address: TaskAddress, notice: ListNotice): string {
+  return `${listHref(address)}&${new URLSearchParams({ notice }).toString()}`;
+}
+
 /**
  * A workspace URL's query with the role and the stage written in full. Nothing
  * else is judged or taken off: the workspace does not read the list's view
@@ -332,9 +384,65 @@ export function workspaceHref(address: TaskAddress, datasetItemId: string): stri
  */
 export function tidyWorkspaceSearch(search: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(search);
-  setOrDelete(next, "role", readRole(search.get("role")));
+  setOrDelete(next, "role", readWorkspaceRole(search));
   setOrDelete(next, "run_type", readRunType(search.get("run_type")));
   return next;
+}
+
+/** The role a workspace's URL names; the annotator for a missing or unknown value. */
+export function readWorkspaceRole(search: URLSearchParams): WorkspaceRole {
+  return WORKSPACE_ROLES.find((role) => role === search.get("role")) ?? "annotator";
+}
+
+/** What the URL of a project leader's workspace names. */
+export interface ExceptionAddress {
+  /** The task. */
+  taskId: string;
+  /** The annotation stage. */
+  runType: AnnotationRunType;
+  /** The exception's platform id; null for the first one he can open. */
+  exceptionId: string | null;
+}
+
+/**
+ * Reads the URL of a project leader's workspace; none when it names no task.
+ *
+ * @param search The workspace URL's query; not changed.
+ */
+export function readExceptionAddress(search: URLSearchParams): ExceptionAddress | null {
+  const taskId = nonEmpty(search.get("task_id"));
+  if (taskId === null) return null;
+  const runType = readRunType(search.get("run_type"));
+  return { taskId, runType, exceptionId: nonEmpty(search.get(EXCEPTION_ID)) };
+}
+
+/**
+ * The link to an exception for its project leader. Nothing links there before
+ * the task detail page lists them (#1259).
+ *
+ * @param address The task, the stage and the exception.
+ */
+export function exceptionHref({ taskId, runType, exceptionId }: ExceptionAddress): string {
+  const search = new URLSearchParams({ task_id: taskId, role: PROJECT_LEADER, run_type: runType });
+  if (exceptionId !== null) search.set(EXCEPTION_ID, exceptionId);
+  return withQuery(ANNOTATION_WORKSPACE_PATH, search);
+}
+
+/**
+ * A workspace URL's query with another exception in it; nothing else changes.
+ *
+ * @param search The workspace URL's query; not changed.
+ * @param exceptionId The exception's platform id.
+ */
+export function replaceException(search: URLSearchParams, exceptionId: string): URLSearchParams {
+  const next = new URLSearchParams(search);
+  next.set(EXCEPTION_ID, exceptionId);
+  return next;
+}
+
+/** Where a project leader comes from and goes back to: the task's exceptions. */
+export function exceptionPoolHref(taskId: string): string {
+  return `${taskDetailHref(taskId)}${EXCEPTION_POOL}`;
 }
 
 /**
@@ -392,8 +500,7 @@ export function listHrefFromWorkspace(workspaceSearch: URLSearchParams): string 
  * @param notice Why.
  */
 export function listHrefWithNotice(workspaceSearch: URLSearchParams, notice: ListNotice): string {
-  const href = listHrefFromWorkspace(workspaceSearch);
   const address = readTaskAddress(workspaceSearch);
-  if (address?.role !== "reviewer") return href;
-  return `${href}&${new URLSearchParams({ notice }).toString()}`;
+  if (address?.role !== "reviewer") return listHrefFromWorkspace(workspaceSearch);
+  return noticeHref(address, notice);
 }

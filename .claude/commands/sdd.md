@@ -39,6 +39,7 @@ apply（接續，不停）
  9  依 tasks.md 逐群組派工，每群組過檢查才提交
 10  code-reviewer 審查 → 實作角色修正
 11  acceptance-verifier 驗收，寫 acceptance.md（含人工驗收步驟，留作紀錄）
+      有畫面的 issue 再錄步驟回放，由主 session 上傳，連結放 issue 與 PR
 12  ops 執行 /opsx:archive，歸檔與適用的規格實作進度更新進同一張 PR
 13  主 session 核對實作進度；CI 每個 job 都綠、審查無阻斷意見、PR 可合併 → 合併
 
@@ -56,7 +57,7 @@ apply（接續，不停）
 4. `proposal.md` 完成後，主 agent 自己執行 `clarify` skill 的關卡模式寫 `clarification.md`，在**那個唯一的人工停點**逐題問維護者。
 5. Q 全部有決議、P 全部修正之後才產 `specs`、`design`、`tasks`。
 6. 依 `config.yaml` 的 `rules.tasks` 末條：**`tasks` 定稿後先提交規劃產出物，再交 `design-reviewer` 審閱**；它的修訂由 `planner` **另開 commit**。然後**接著進 apply**，不另外問。
-7. apply 依 `operations.apply` 的 guidance 走，由 `acceptance-verifier` 產出 `acceptance.md`。驗收通過後由 `ops` 執行 `/opsx:archive`，歸檔與適用的索引實作進度進同一張 PR。主 session 依 [Ops 的規格實作進度](../agents/ops.md#規格實作進度) 核對最終 diff 與驗收證據。CI 每個 job 都 completed 且 success、`code-reviewer` 無阻斷意見、PR 可合併，且進度核對通過後即合併。
+7. apply 依 `operations.apply` 的 guidance 走，由 `acceptance-verifier` 產出 `acceptance.md`。有畫面的 issue 依 [`AGENTS.md` 的 Step replay](../../AGENTS.md#step-replay) 錄製並[上傳](../skills/issue-dispatch/SKILL.md#上傳步驟回放)步驟回放。驗收通過後由 `ops` 執行 `/opsx:archive`，歸檔與適用的索引實作進度進同一張 PR。主 session 依 [Ops 的規格實作進度](../agents/ops.md#規格實作進度) 核對最終 diff 與驗收證據。CI 每個 job 都 completed 且 success、`code-reviewer` 無阻斷意見、PR 可合併，且進度核對通過後即合併。
    判定下到 **job** 層級，不看 run 層級——理由見 [spec-migration.mdx 的合併閘第 3 條](../../docs/development/workflow/spec-migration.mdx#合併閘第-3-條怎麼判斷一個-job-真的跑完了)。
 
 ## 什麼時候照樣停下來

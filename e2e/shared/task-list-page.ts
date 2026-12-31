@@ -153,13 +153,17 @@ export async function openOverview(page: Page): Promise<Locator> {
 
 /** The document is no wider than the window. */
 export async function expectNoSideScroll(page: Page): Promise<void> {
-  const widths = await page.evaluate(() => ({
-    document: document.documentElement.scrollWidth,
-    window: document.documentElement.clientWidth,
-  }));
-  expect(widths.document, "the page has no horizontal scrollbar").toBeLessThanOrEqual(
-    widths.window,
-  );
+  // The page lays itself out anew after the window has changed, so it may take a moment.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const { scrollWidth, clientWidth } = document.documentElement;
+          return scrollWidth - clientWidth;
+        }),
+      { message: "the page has no horizontal scrollbar" },
+    )
+    .toBeLessThanOrEqual(0);
 }
 
 /** The box of a visible locator. */

@@ -50,14 +50,14 @@
 
 ### Requirement: 外框只有列出的欄位
 
-`getAnnotationWorkspace` SHALL 恰好只有下列 Scenario 列出的欄位，筆數只算自己受派、沒有被排除的作業。帶來的那一筆不是自己的時，直接給自己的第一筆，MUST NOT 有換過了的旗標或原因。
+`getAnnotationWorkspace` SHALL 恰好只有下列 Scenario 列出的欄位，筆數只算自己受派、沒有被排除的作業。帶來的那一筆不是自己的時，直接給自己的第一筆，MUST NOT 有換過了的旗標或原因。`cycleNo` 與 `roundNo` SHALL 是這個回應讀的那一次執行的，和它在同一句讀出來；同一個任務的同一個階段裡，兩個數字合起來 MUST 只指一次執行。正式標記的 `roundNo` 是 `null`，沒有執行時兩個都是 `null`。
 
-來源：規格 04-02 §這一頁讀得到什麼、不得改什麼、§左欄 第 3、4 條、§網址一直指向目前這一筆 第 8 條、§右欄 第 8、11、12 條、Q56、Q57、Q59；`api-contract.md` §getAnnotationWorkspace（本 change、#778 與 #1279）。
+來源：規格 04-02 §這一頁讀得到什麼、不得改什麼、§左欄 第 3、4 條、§網址一直指向目前這一筆 第 8 條、§右欄 第 8、11、12 條、Q56、Q57、Q59；`api-contract.md` §getAnnotationWorkspace（#778、#1279 與本 change）。
 
 #### Scenario: 外框拿得到的
 
 - **WHEN** 標記員讀試標第 2 回合，自己有 10 筆、送出 4 筆；整個回合 30 筆、資料集 200 筆
-- **THEN** 恰好有 `taskName`、`outputTypes`（每項恰為 `key`、`name`、`group`、`preview`、`showsPreviewTitle`、`rendersInput`、`rendersEvidence`、`entitySource`、`allowsBypass`、`fields`、`settings`、`answerRules`）、`itemNames`、`itemCount` 10、`submittedCount` 4、`guidelineText`、`currentItem`（恰為 `datasetItemId`、`position`）、`guidelineId`、`guidelineFiles`（每項恰為 `index`、`fileName`、`mediaType`）、`guidelineConfirmationRequired`
+- **THEN** 恰好有 `taskName`、`outputTypes`（每項恰為 `key`、`name`、`group`、`preview`、`showsPreviewTitle`、`rendersInput`、`rendersEvidence`、`entitySource`、`allowsBypass`、`fields`、`settings`、`answerRules`）、`itemNames`、`itemCount` 10、`submittedCount` 4、`guidelineText`、`currentItem`（恰為 `datasetItemId`、`position`）、`guidelineId`、`guidelineFiles`（每項恰為 `index`、`fileName`、`mediaType`）、`guidelineConfirmationRequired`、`cycleNo` 1、`roundNo` 2
 
 #### Scenario: 外框裡完全沒有的
 
@@ -72,7 +72,7 @@
 #### Scenario: 一筆都沒有
 
 - **WHEN** 標記員沒有分到任何一筆；另兩次任務退回草稿、正式標記還沒開始
-- **THEN** 三次都是 `itemCount` 0、`submittedCount` 0、`guidelineText` 空字串、`currentItem` `null`、`guidelineId` `null`、`guidelineFiles` 空的、`guidelineConfirmationRequired` `false`
+- **THEN** 第一次的 `cycleNo` 與 `roundNo` 是那個回合的，後兩次是 `null`；三次都是 `itemCount` 0、`submittedCount` 0、`guidelineText` 空字串、`currentItem` `null`、`guidelineId` `null`、`guidelineFiles` 空的、`guidelineConfirmationRequired` `false`
 
 #### Scenario: 每一種輸出類型只給登錄的設定
 
@@ -122,7 +122,7 @@
 
 ### Requirement: 題目只有輸入與背景參考
 
-`getAnnotationWorkspaceItem` SHALL 恰好有 `datasetItemId`、`fields`、`prefills` 與 `answer`；`fields` 是設定裡用途為輸入或背景參考的欄位，每項恰好有 `name`、`role`、`format`、`text`、`turns`；`format` 是 `text`、`json`、`turns` 或 `raw_turns`，背景參考只有前兩種。`turns` 只在 `format` 是 `turns` 時有值，其他是 `null`。同一次執行的每一筆 MUST 是同樣的幾項、同樣的順序；設定記有欄位的宣告順序時依它排。`text` 是全文，不截斷。`prefills` 的內容見 `annotation-prefill`；`answer` 恰好有 `revision`、`status`、`savedAt`、`outputs`、`changeableAfterSubmission`、`lock`，見 `annotation-submission`；沒有拿來預填的輸出欄位 MUST NOT 讀取。
+`getAnnotationWorkspaceItem` SHALL 恰好有 `datasetItemId`、`fields`、`prefills`、`answer`、`cycleNo` 與 `roundNo`；`fields` 是設定裡用途為輸入或背景參考的欄位，每項恰好有 `name`、`role`、`format`、`text`、`turns`；`format` 是 `text`、`json`、`turns` 或 `raw_turns`，背景參考只有前兩種。`turns` 只在 `format` 是 `turns` 時有值，其他是 `null`。同一次執行的每一筆 MUST 是同樣的幾項、同樣的順序；設定記有欄位的宣告順序時依它排。`text` 是全文，不截斷。`prefills` 的內容見 `annotation-prefill`；`answer` 恰好有 `revision`、`status`、`savedAt`、`outputs`、`changeableAfterSubmission`、`lock`，見 `annotation-submission`；`cycleNo` 與 `roundNo` 和外框的定義相同，`cycleNo` 一定有值；沒有拿來預填的輸出欄位 MUST NOT 讀取。
 
 來源：規格 04-02 §題目怎麼呈現 第 9、10 條、§對話串資料的整合預覽 第 18、22 條、Q30、Q62、Q64；規格 05-03 §誰讀得到什麼 第 5 條；`api-contract.md` §getAnnotationWorkspaceItem。
 
@@ -151,6 +151,11 @@
 
 - **WHEN** 設定記的順序是 `"2"`、`"1"`、`review_text`、`ref`；另一份舊設定沒有記順序
 - **THEN** 前者兩種資料庫都依記下的順序；後者每一筆的順序也都相同，讀取沒有失敗
+
+#### Scenario: 說得出是哪一個回合
+
+- **WHEN** 標記員依序在試標第 1 回合、退回草稿再發布後的第 1 回合、同一輪的第 2 回合、正式標記，與正式標記開始後再看試標時，各讀一次外框與同一筆題目
+- **THEN** 外框與題目每一次都相同，依序是 1／1、2／1、2／2、2／`null`、2／2（`cycleNo`／`roundNo`）；和找到那一次執行是同一句讀出來的，查詢的句數不變
 
 ### Requirement: 對話串只顯示設定指到的子欄位
 
@@ -202,7 +207,7 @@
 - **GIVEN** 任務的資料裡有一筆測試集題目；使用者分四種：(1) 標記員；(2) 審核員；(3) 處置例外的專案負責人；(4) 同時是專案負責人與標記員
 - **WHEN** 開啟那一筆
 - **THEN** 四種都一樣：他在工作區取得的所有內容（畫面、網址、訊息，以及沒有顯示出來的部分）都看不出它是測試集題目，也沒有遮蔽的記號
-- **AND** 這三個端點對 (2)、(3) 是同一個 `404`；他們自己的畫面由 #1228、#1350 驗，本次驗 (1) 與 (4)
+- **AND** 這三個端點對 (2)、(3) 是同一個 `404`；他們自己的畫面見 `review-workspace-access` 與 `exception-pool`，這裡是 (1) 與 (4)
 
 #### Scenario: 有沒有測試集的兩個任務讀起來逐字相同
 

@@ -28,7 +28,7 @@ from tests.support.review_floor import add_floor
 from tests.support.review_units import give_unit
 from tests.support.review_volume import add_large_reviews
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 UNITS = 200_000
 TABLE = "annotation_review_unit"

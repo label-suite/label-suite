@@ -1,10 +1,10 @@
 /**
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
- * published and sent back to draft, through the API with the project leader's
- * session, from a dataset the create request itself carried. Only what nothing
- * can do yet is written into the database by shared/task_db.py: submitting,
- * reassigning and excluding work, ending a round with its IAA status (until #781), and a pool the
- * settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
+ * published, ended (round-end.ts) and sent back to draft, through the API with the sessions of
+ * the people who do it, from a dataset the create request itself carried. Only
+ * what nothing can do yet is written into the database by shared/task_db.py:
+ * submitting, reassigning and excluding work, an IAA result that has to be a certain one, and a
+ * pool the settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
  */
@@ -28,7 +28,7 @@ import {
 } from "./task-settings.ts";
 import { runHelper, type TestTask } from "./tasks.ts";
 
-/** How far a finished round's IAA is; the values of `computed` are made up. */
+/** What {@link setRoundIaa} stores; the values of `computed` are made up. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
 
 /** Who a task gets, besides its project leader. */
@@ -57,6 +57,22 @@ const NOTES = {
   guidelineChangeSummary: null,
   noChangeReason: "測試用的理由",
 };
+
+/** The team of each task of this worker, for who has to work as its people. */
+const teams = new Map<string, Team>();
+
+/** The people {@link addTeam} added to a task. */
+export function teamOf(taskId: string): Team {
+  const team = teams.get(taskId);
+  if (team === undefined) throw new Error("the task has no team that addTeam made");
+  return team;
+}
+
+/** Counts `accounts`, who were made elsewhere and annotate the task too, among its annotators. */
+export function alsoAnnotate(taskId: string, accounts: readonly TestAccount[]): void {
+  const team = teamOf(taskId);
+  teams.set(taskId, { ...team, annotators: [...team.annotators, ...accounts] });
+}
 
 /** Sends a write as `page`'s person and reads its `data`. */
 export async function write(
@@ -130,6 +146,7 @@ export async function addTeam(
     arbiter: made[annotators + 1] ?? null,
   };
   await storeRoster(page, taskId, team.arbiter === null ? [] : [team.arbiter]);
+  teams.set(taskId, team);
   return team;
 }
 
@@ -200,6 +217,7 @@ async function publish(
   findings = NOTES.priorRoundFindings,
 ): Promise<void> {
   const { currentCycleNo, currentRoundNo } = await readOverview(page, taskId);
+  iaaEnded.delete(taskId);
   await write(
     page,
     "POST",
@@ -228,24 +246,30 @@ export async function startOfficialRun(page: Page, taskId: string): Promise<void
   await publish(page, taskId, "official_run");
 }
 
+/** The tasks whose latest round has ended and whose IAA was computed. */
+const iaaEnded = new Set<string>();
+
+/** Notes that the computation of a round's IAA has ended; `endRound` waits for that. */
+export function noteIaaEnded(taskId: string): void {
+  iaaEnded.add(taskId);
+}
+
 /**
- * Ends the running round; the task then waits for the IAA confirmation. On a
- * round that already ended it only changes the IAA status. With numbers by
- * output type key instead of a status, the round is computed with those, and an
- * output type left out has no value; `"computed"` gives every one the same number.
+ * Stores another IAA result for the latest round, which `endRound` has ended: a status no
+ * journey can bring about, or a number that has to be a certain one. Neither the
+ * round nor the task changes. With numbers by output type key instead of a
+ * status, an output type left out has no value; `"computed"` gives every one the
+ * same number.
  */
-export function finishRound(
+export function setRoundIaa(
   taskId: string,
-  iaa: RoundIaa | Readonly<Record<string, number>> = "uncomputable",
+  iaa: RoundIaa | Readonly<Record<string, number>>,
 ): void {
+  if (!iaaEnded.has(taskId)) throw new Error("its computation may still write over this result");
   const status = typeof iaa === "string" ? iaa : "computed";
   const values = typeof iaa === "string" ? [] : Object.entries(iaa);
   runHelper([
-    "finish-round",
-    "--task",
-    taskId,
-    "--iaa",
-    status,
+    ...["set-round-iaa", "--task", taskId, "--iaa", status],
     ...values.flatMap(([key, value]) => ["--value", `${key}=${String(value)}`]),
   ]);
 }

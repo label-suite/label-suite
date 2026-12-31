@@ -20,7 +20,6 @@ from sqlalchemy import (
     and_,
     case,
     cast,
-    exists,
     false,
     func,
     literal_column,
@@ -36,7 +35,6 @@ from app.modules.task.models import (
     AnnotationRecord,
     AnnotationReviewUnit,
     TaskAnnotationAssignment,
-    TaskAnnotationExclusion,
     TaskItemSearchText,
     TaskMembership,
 )
@@ -46,6 +44,7 @@ from app.modules.task.repository.review_units import (
     SLOT_NO,
     ReviewUnitRow,
     ReviewUnitState,
+    has_no_exclusion,
     in_state,
     review_units,
 )
@@ -96,11 +95,10 @@ class UnitCandidate(NamedTuple):
 def _on_the_same_item() -> ColumnElement[bool]:
     """Return the condition of the slots of a unit's item that were not excluded."""
     unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
-    is_excluded = exists().where(TaskAnnotationExclusion.assignment_id == slot.id)
     return and_(
         slot.task_run_id == unit.run_id,
         slot.dataset_item_id == unit.dataset_item_id,
-        ~is_excluded.correlate(slot),
+        has_no_exclusion(slot.id.expression),
     )
 
 

@@ -28,6 +28,9 @@ e2e/playwright-report/
 e2e/test-results/
 e2e/blob-report/
 
+# Step replay pages built by `pnpm replay <issue>`, ready to upload (#1549)
+e2e/replay-output/
+
 # Backend JUnit reports written by `pnpm run check` and the backend CI jobs
 backend/test-results/
 

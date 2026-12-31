@@ -49,11 +49,15 @@ import {
   getGetCurrentProfileResponseMock,
   getGetCurrentSessionResponseMock,
   getGetDashboardEntryAccessResponseMock,
+  getGetExceptionItemResponseMock,
+  getGetExceptionWorkspaceResponseMock,
   getGetGoogleAuthorizationResponseMock,
   getGetHealthResponseMock,
+  getGetNextReviewUnitResponseMock,
   getGetNotificationPreferencesResponseMock,
   getGetReviewGuidelineFileResponseMock,
   getGetReviewItemResponseMock,
+  getGetReviewSummaryResponseMock,
   getGetReviewWorkspaceResponseMock,
   getGetReviewWorkspaceUnitResponseMock,
   getGetRoleMatrixResponseMock,
@@ -79,10 +83,12 @@ import {
   getListAnnotationItemsResponseMock,
   getListAnnotationTasksResponseMock,
   getListAnnotationWorkspaceItemsResponseMock,
+  getListExceptionItemsResponseMock,
   getListReviewUnitsResponseMock,
   getListReviewWorkspaceUnitsResponseMock,
   getListRoleMatrixChangesResponseMock,
   getListTasksResponseMock,
+  getListUnsubmittedItemsResponseMock,
   getListUsersResponseMock,
   getUpdateAccountStatusResponseMock,
   getUpdateAnnotationDraftResponseMock,
@@ -90,7 +96,9 @@ import {
   getUpdateAnnotationSubmissionResponseMock,
   getUpdateCurrentProfileAvatarResponseMock,
   getUpdateCurrentProfileResponseMock,
+  getUpdateExceptionResolutionResponseMock,
   getUpdateNotificationPreferencesResponseMock,
+  getUpdateReviewArbitrationResponseMock,
   getUpdateReviewDraftResponseMock,
   getUpdateReviewSubmissionResponseMock,
   getUpdateRoleMatrixResponseMock,
@@ -122,6 +130,11 @@ import type {
   EmailChangeRequest,
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
+  ExceptionItemContentDataResponse,
+  ExceptionItemDataPageResponse,
+  ExceptionResolutionDataResponse,
+  ExceptionResolutionRequest,
+  ExceptionWorkspaceDataResponse,
   GoogleAuthorizationDataResponse,
   GoogleLinkAuthorizationRequest,
   GoogleLinkChangeAuthorizationRequest,
@@ -153,11 +166,14 @@ import type {
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
   RegistrationVerificationRequest,
+  ReviewArbitrationRequest,
   ReviewDraftRequest,
   ReviewDraftSavedDataResponse,
   ReviewListItemDataResponse,
+  ReviewQuickEntryDataResponse,
   ReviewSubmissionDataResponse,
   ReviewSubmissionRequest,
+  ReviewSummaryDataResponse,
   ReviewUnitPageDataResponse,
   ReviewWorkspaceDataResponse,
   ReviewWorkspaceUnitContentDataResponse,
@@ -202,6 +218,7 @@ import type {
   TaskRoleSummaryDataResponse,
   TaskSamplingUpdate,
   TaskSettingsDetailDataResponse,
+  UnsubmittedItemPageDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdateTaskDatasetBody,
   UpdateTaskGuidelineBody,
@@ -210,7 +227,7 @@ import type {
   UserUpdateRequest
 } from './label-suite.schemas';
 
-export { getListAnnotationTasksResponseMock, getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getGetDashboardEntryAccessResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getGetTaskCreationOptionsResponseMock, getCreateTaskInvitationAcceptanceResponseMock, getGetTaskListAccessResponseMock, getGetTaskOutputTypeCatalogResponseMock, getGetTaskRoleSummaryResponseMock, getListTasksResponseMock, getCreateTaskResponseMock, getGetTaskResponseMock, getUpdateAnnotationGuidelineConfirmationResponseMock, getGetAnnotationGuidelineFileResponseMock, getListAnnotationItemsResponseMock, getGetAnnotationTaskResponseMock, getGetAnnotationWorkspaceResponseMock, getListAnnotationWorkspaceItemsResponseMock, getGetAnnotationWorkspaceItemResponseMock, getUpdateAnnotationDraftResponseMock, getUpdateAnnotationSubmissionResponseMock, getGetReviewGuidelineFileResponseMock, getGetReviewItemResponseMock, getListReviewUnitsResponseMock, getGetReviewWorkspaceResponseMock, getListReviewWorkspaceUnitsResponseMock, getGetReviewWorkspaceUnitResponseMock, getUpdateReviewDraftResponseMock, getUpdateReviewSubmissionResponseMock, getUpdateTaskBasicInfoResponseMock, getCreateTaskBasicInfoImpactResponseMock, getCreateTaskCycleClosureResponseMock, getGetTaskDatasetResponseMock, getUpdateTaskDatasetResponseMock, getCreateTaskDatasetImpactResponseMock, getGetTaskDatasetLineageResponseMock, getGetTaskExportFileResponseMock, getUpdateTaskGuidelineResponseMock, getGetTaskGuidelineAttachmentResponseMock, getCreateTaskIaaRetryResponseMock, getUpdateTaskLabelConfigResponseMock, getGetTaskLabelPreviewResponseMock, getCreateTaskMemberInvitationResponseMock, getCreateTaskMemberInvitationMailResponseMock, getGetTaskMemberOverviewResponseMock, getGetTaskMemberSearchResponseMock, getGetTaskMembershipImpactResponseMock, getUpdateTaskMembershipStatusResponseMock, getCreateTaskMembershipResponseMock, getGetTaskOverviewResponseMock, getCreateTaskPublicationResponseMock, getGetTaskReviewRosterResponseMock, getUpdateTaskReviewRosterResponseMock, getUpdateTaskSamplingResponseMock, getGetTaskSettingsDetailResponseMock, getGetTaskSettingsOptionsResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
+export { getListAnnotationTasksResponseMock, getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getGetDashboardEntryAccessResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getGetTaskCreationOptionsResponseMock, getCreateTaskInvitationAcceptanceResponseMock, getGetTaskListAccessResponseMock, getGetTaskOutputTypeCatalogResponseMock, getGetTaskRoleSummaryResponseMock, getListTasksResponseMock, getCreateTaskResponseMock, getGetTaskResponseMock, getUpdateAnnotationGuidelineConfirmationResponseMock, getGetAnnotationGuidelineFileResponseMock, getListAnnotationItemsResponseMock, getGetAnnotationTaskResponseMock, getGetAnnotationWorkspaceResponseMock, getListAnnotationWorkspaceItemsResponseMock, getGetAnnotationWorkspaceItemResponseMock, getUpdateAnnotationDraftResponseMock, getUpdateAnnotationSubmissionResponseMock, getListExceptionItemsResponseMock, getGetExceptionItemResponseMock, getUpdateExceptionResolutionResponseMock, getGetExceptionWorkspaceResponseMock, getGetNextReviewUnitResponseMock, getGetReviewGuidelineFileResponseMock, getGetReviewItemResponseMock, getGetReviewSummaryResponseMock, getListReviewUnitsResponseMock, getGetReviewWorkspaceResponseMock, getListReviewWorkspaceUnitsResponseMock, getGetReviewWorkspaceUnitResponseMock, getUpdateReviewArbitrationResponseMock, getUpdateReviewDraftResponseMock, getUpdateReviewSubmissionResponseMock, getListUnsubmittedItemsResponseMock, getUpdateTaskBasicInfoResponseMock, getCreateTaskBasicInfoImpactResponseMock, getCreateTaskCycleClosureResponseMock, getGetTaskDatasetResponseMock, getUpdateTaskDatasetResponseMock, getCreateTaskDatasetImpactResponseMock, getGetTaskDatasetLineageResponseMock, getGetTaskExportFileResponseMock, getUpdateTaskGuidelineResponseMock, getGetTaskGuidelineAttachmentResponseMock, getCreateTaskIaaRetryResponseMock, getUpdateTaskLabelConfigResponseMock, getGetTaskLabelPreviewResponseMock, getCreateTaskMemberInvitationResponseMock, getCreateTaskMemberInvitationMailResponseMock, getGetTaskMemberOverviewResponseMock, getGetTaskMemberSearchResponseMock, getGetTaskMembershipImpactResponseMock, getUpdateTaskMembershipStatusResponseMock, getCreateTaskMembershipResponseMock, getGetTaskOverviewResponseMock, getCreateTaskPublicationResponseMock, getGetTaskReviewRosterResponseMock, getUpdateTaskReviewRosterResponseMock, getUpdateTaskSamplingResponseMock, getGetTaskSettingsDetailResponseMock, getGetTaskSettingsOptionsResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
 
 
 export const getListAnnotationTasksMockHandler = (overrideResponse?: AnnotationTaskOptionDataPageResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AnnotationTaskOptionDataPageResponse> | AnnotationTaskOptionDataPageResponse), options?: RequestHandlerOptions) => {
@@ -803,6 +820,66 @@ export const getUpdateAnnotationSubmissionMockHandler = (overrideResponse?: Anno
   }, options)
 }
 
+export const getListExceptionItemsMockHandler = (overrideResponse?: ExceptionItemDataPageResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => Promise<ExceptionItemDataPageResponse> | ExceptionItemDataPageResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ taskId: string; actingRole: string }>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/exception-items', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListExceptionItemsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetExceptionItemMockHandler = (overrideResponse?: ExceptionItemContentDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; exceptionId: string }>>[0]) => Promise<ExceptionItemContentDataResponse> | ExceptionItemContentDataResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ taskId: string; actingRole: string; exceptionId: string }>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/exception-items/:exceptionId', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; exceptionId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetExceptionItemResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateExceptionResolutionMockHandler = (overrideResponse?: ExceptionResolutionDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; exceptionId: string }, ExceptionResolutionRequest>>[0]) => Promise<ExceptionResolutionDataResponse> | ExceptionResolutionDataResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ taskId: string; actingRole: string; exceptionId: string }, ExceptionResolutionRequest>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/exception-items/:exceptionId/exception-resolution', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; exceptionId: string }, ExceptionResolutionRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateExceptionResolutionResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetExceptionWorkspaceMockHandler = (overrideResponse?: ExceptionWorkspaceDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => Promise<ExceptionWorkspaceDataResponse> | ExceptionWorkspaceDataResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ taskId: string; actingRole: string }>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/exception-workspace', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetExceptionWorkspaceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetNextReviewUnitMockHandler = (overrideResponse?: ReviewQuickEntryDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => Promise<ReviewQuickEntryDataResponse> | ReviewQuickEntryDataResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ taskId: string; actingRole: string }>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/next-review-unit', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetNextReviewUnitResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getGetReviewGuidelineFileMockHandler = (overrideResponse?: Blob | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; group: string; index: string }>>[0]) => Promise<Blob> | Blob), options?: RequestHandlerOptions) => {
   return http.get<{ taskId: string; actingRole: string; group: string; index: string }>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/review-guideline-files/:group/:index', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; group: string; index: string }>>[0]) => {
 
@@ -823,6 +900,18 @@ export const getGetReviewItemMockHandler = (overrideResponse?: ReviewListItemDat
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetReviewItemResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReviewSummaryMockHandler = (overrideResponse?: ReviewSummaryDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => Promise<ReviewSummaryDataResponse> | ReviewSummaryDataResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ taskId: string; actingRole: string }>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/review-summary', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReviewSummaryResponseMock(),
       { status: 200
       })
   }, options)
@@ -876,6 +965,18 @@ export const getGetReviewWorkspaceUnitMockHandler = (overrideResponse?: ReviewWo
   }, options)
 }
 
+export const getUpdateReviewArbitrationMockHandler = (overrideResponse?: ReviewSubmissionDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; unitId: string }, ReviewArbitrationRequest>>[0]) => Promise<ReviewSubmissionDataResponse> | ReviewSubmissionDataResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ taskId: string; actingRole: string; unitId: string }, ReviewArbitrationRequest>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/review-workspace-units/:unitId/review-arbitration', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; unitId: string }, ReviewArbitrationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateReviewArbitrationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getUpdateReviewDraftMockHandler = (overrideResponse?: ReviewDraftSavedDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; unitId: string }, ReviewDraftRequest>>[0]) => Promise<ReviewDraftSavedDataResponse> | ReviewDraftSavedDataResponse), options?: RequestHandlerOptions) => {
   return http.put<{ taskId: string; actingRole: string; unitId: string }, ReviewDraftRequest>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/review-workspace-units/:unitId/review-draft', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string; unitId: string }, ReviewDraftRequest>>[0]) => {
 
@@ -895,6 +996,18 @@ export const getUpdateReviewSubmissionMockHandler = (overrideResponse?: ReviewSu
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUpdateReviewSubmissionResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListUnsubmittedItemsMockHandler = (overrideResponse?: UnsubmittedItemPageDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => Promise<UnsubmittedItemPageDataResponse> | UnsubmittedItemPageDataResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ taskId: string; actingRole: string }>('*/api/v1/tasks/:taskId/acting-roles/:actingRole/unsubmitted-items', async (info: Parameters<HttpResponseResolver<{ taskId: string; actingRole: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListUnsubmittedItemsResponseMock(),
       { status: 200
       })
   }, options)
@@ -1390,14 +1503,22 @@ export const getLabelSuiteAPIMock = () => [
   getGetAnnotationWorkspaceItemMockHandler(),
   getUpdateAnnotationDraftMockHandler(),
   getUpdateAnnotationSubmissionMockHandler(),
+  getListExceptionItemsMockHandler(),
+  getGetExceptionItemMockHandler(),
+  getUpdateExceptionResolutionMockHandler(),
+  getGetExceptionWorkspaceMockHandler(),
+  getGetNextReviewUnitMockHandler(),
   getGetReviewGuidelineFileMockHandler(),
   getGetReviewItemMockHandler(),
+  getGetReviewSummaryMockHandler(),
   getListReviewUnitsMockHandler(),
   getGetReviewWorkspaceMockHandler(),
   getListReviewWorkspaceUnitsMockHandler(),
   getGetReviewWorkspaceUnitMockHandler(),
+  getUpdateReviewArbitrationMockHandler(),
   getUpdateReviewDraftMockHandler(),
   getUpdateReviewSubmissionMockHandler(),
+  getListUnsubmittedItemsMockHandler(),
   getUpdateTaskBasicInfoMockHandler(),
   getCreateTaskBasicInfoImpactMockHandler(),
   getCreateTaskCycleClosureMockHandler(),

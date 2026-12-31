@@ -65,6 +65,11 @@ function unitParamsOf(address: TaskAddress, pages: PageParams): ListReviewUnitsP
   };
 }
 
+/** The run of the rows; rows that failed to be read again are not drawn, so they are of none. */
+function runIdOf(read: { data: ReviewListAnswer | undefined; isError: boolean }) {
+  return read.isError ? undefined : read.data?.page.runId;
+}
+
 /**
  * Reads the reviewer's list.
  *
@@ -118,6 +123,7 @@ export function useReviewList(address: TaskAddress, pages: PageParams, enabled: 
     isFetching: read.isFetching,
     refetch: reread,
     isPastEnd: isPastEnd(read, rowCount, page?.total ?? 0),
+    runId: runIdOf(read),
     area: () => {
       // A part that could not be read is a failure of the list, never an answer that is not there.
       if (isFailed) return { kind: "error", retry: reread, retrying: read.isFetching };

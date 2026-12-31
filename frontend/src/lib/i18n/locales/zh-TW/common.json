@@ -30,6 +30,17 @@
     "label": "輸出類型：{{names}}",
     "separator": "、"
   },
+  "reviewSummary": {
+    "coverage": "任務覆蓋 {{n}} / {{total}} 個審核單位",
+    "pending": "待審 {{n}} 個",
+    "disputed": "爭議中 {{n}} 個",
+    "agreement": "IAA {{value}}",
+    "agreementPassed": "IAA {{n}}/{{total}} 達標",
+    "agreementUnavailable": "IAA 無法計算",
+    "progressName": "{{task}} 的審核覆蓋",
+    "nextUnitFailed": "找不到下一個審核單位，請再試一次。",
+    "moreItemsFailed": "沒有讀到更多樣本，請再試一次。"
+  },
   "noActionableReview": {
     "title": "這個任務沒有待你處理的審核",
     "description": "你在這個任務的審核工作都完成了。有新的標記送出或你取得仲裁資格時，這裡會再出現。",
@@ -68,6 +79,34 @@
       "accepted": "通過",
       "modified": "修正",
       "bypassed": "無法裁決"
+    }
+  },
+  "ruling": {
+    "annotator": "A · 標記員：",
+    "reviewer": "B · 審核員：",
+    "neither": "兩者皆非",
+    "absent": "不標這一項",
+    "reviewerReason": "審核員理由：{{reason}}",
+    "noReason": "未填寫理由",
+    "reason": "裁定理由（選填）",
+    "reasonVisible": "這一回合結束後，標記員看得到你的姓名和這段理由。請不要寫出其他標記員的答案。",
+    "reasonLimit": "已達字數上限 {{max}} 字",
+    "conflict": "這幾項合起來不符合作答規則：{{reason}}。請改選其中一項。",
+    "overlap": "選的範圍互相重疊",
+    "tooMany": "選的標籤超過最多可選數量（{{n}}）",
+    "leaving": "用到這些實體的 {{n}} 筆關係會一起不進最終答案：{{list}}",
+    "separator": "、",
+    "undecidableWith": "{{relation}}一併記為無法判定，共用{{entity}}的理由。",
+    "colon": "：",
+    "resting": "（{{basis}}）",
+    "awaiting": "兩者皆非，等專案負責人處置",
+    "excluded": "排除於資料集",
+    "basis": {
+      "arbitration_annotator": "仲裁採用標記員答案",
+      "arbitration_reviewer": "仲裁採用審核員答案",
+      "exception_annotator": "例外池採用標記員答案",
+      "exception_reviewer": "例外池採用審核員答案",
+      "exception_custom": "例外池採用自訂答案"
     }
   }
 }

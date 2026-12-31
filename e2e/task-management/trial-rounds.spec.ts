@@ -29,10 +29,11 @@ import {
 import { rowButton } from "../shared/task-members.ts";
 import { SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { endRound } from "../shared/round-end.ts";
 import {
   addTeam,
   createReadyTask,
-  finishRound,
+  setRoundIaa,
   publishRound,
   readOverview,
   type RoundIaa,
@@ -52,7 +53,7 @@ async function leaderWithTask(page: Page, viewport = DESKTOP): Promise<TestTask>
 async function publishRounds(page: Page, task: TestTask, count: number): Promise<void> {
   for (let round = 1; round <= count; round += 1) {
     await publishRound(page, task.id);
-    if (round < count) finishRound(task.id);
+    if (round < count) await endRound(page, task.id);
   }
 }
 
@@ -102,7 +103,7 @@ test("主要旅程: publish R1, fill in the notes for R2, start the official run
   expect(await rows(page)).toEqual([["R1", "10", "2", "—", "—", "進行中", ""]]);
   await expect(nextStep(page).getByRole("button", { name: "新增試標回合 R2" })).toBeDisabled();
 
-  finishRound(task.id);
+  await endRound(page, task.id);
   await page.reload();
   await nextStep(page).getByRole("button", { name: "新增試標回合 R2" }).click();
   const notes = page.getByRole("dialog", { name: "新增試標回合 R2：本輪修訂紀錄" });
@@ -116,7 +117,7 @@ test("主要旅程: publish R1, fill in the notes for R2, start the official run
   await expect(header(page).getByText("試標階段 · 第 2 回合", { exact: true })).toBeVisible();
   expect((await rows(page)).map((cells) => cells[0])).toEqual(["R1", "R2"]);
 
-  finishRound(task.id);
+  await endRound(page, task.id);
   await page.reload();
   await nextStep(page).getByRole("button", { name: "開始正式標記" }).click();
 
@@ -161,7 +162,7 @@ test.describe("the round table", () => {
   }) => {
     const task = await leaderWithTask(page);
     await publishRounds(page, task, 3);
-    finishRound(task.id);
+    await endRound(page, task.id);
     await openDetail(page, task.id, task.name);
 
     for (const viewport of [DESKTOP, PHONE]) {
@@ -236,8 +237,9 @@ test.describe("the round table", () => {
       ["uncomputable", ["無法計算", "無法計算", "無法判定"]],
       ["computed", ["0.82", "—", "已通過"]],
     ];
+    await endRound(page, task.id);
     for (const [iaa, shown] of cases) {
-      finishRound(task.id, iaa);
+      setRoundIaa(task.id, iaa);
 
       await openDetail(page, task.id, task.name);
 

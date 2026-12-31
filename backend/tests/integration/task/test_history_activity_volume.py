@@ -25,7 +25,7 @@ from tests.support.history import AT, GivenStandings, Person, add_person
 from tests.support.history_reading import activity, timeline
 from tests.support.large_records import add_large_records
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 ITEMS = 5_000
 EVENTS = 6

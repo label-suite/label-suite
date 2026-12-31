@@ -13,6 +13,7 @@ import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple } from "./relation-triples";
 import { type SourceItem, textAt, turnNumbersOf } from "./source-text";
 import { isPlaced, type ListedSpan } from "./span-rules";
+import type { RelationDraft } from "./use-relation-builder";
 import { SpanSources } from "./span-sources";
 import { SPAN_CONTROL } from "./finger-selection";
 
@@ -54,6 +55,14 @@ export interface RelationControlProps {
   duplicateMessage?: string;
   /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
   onAnnounce?: Announce;
+  /** False where nothing can be connected: triples there are can still be deleted. */
+  builds?: boolean;
+  /** What the page says of the triple at a place, from 0; null for nothing. */
+  noteOf?: (index: number) => string | null;
+  /** The parts of a triple that is not added yet, where the page keeps them itself. */
+  draft?: RelationDraft | null;
+  /** They changed; absent, the control keeps them. */
+  onDraft?: (draft: RelationDraft) => void;
   /** Only to be looked at: it can be read and selected, and nothing can be changed. */
   readOnly?: boolean;
   /** The texts are the turns of a dialogue, and what the page says in it. */
@@ -100,6 +109,10 @@ export function RelationControl({
   keyboardSelect,
   duplicateMessage,
   onAnnounce,
+  builds,
+  noteOf,
+  draft,
+  onDraft,
   readOnly,
   dialogue,
 }: RelationControlProps) {
@@ -145,6 +158,9 @@ export function RelationControl({
         onAnnounce={onAnnounce}
         headingLevel={headingLevel}
         readOnly={readOnly}
+        builds={builds}
+        noteOf={noteOf}
+        {...{ draft, onDraft }}
       />
     </div>
   );

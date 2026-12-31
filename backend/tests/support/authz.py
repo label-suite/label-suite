@@ -19,7 +19,13 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import AccessContext, Authorizer, ConditionKind, MatrixLookup
+from app.core.authz import (
+    AccessContext,
+    Authorizer,
+    ConditionKind,
+    MatrixLookup,
+    TaskMembershipReader,
+)
 from app.core.errors import AppError, NotFoundError
 from app.core.permissions import PermissionKey, PermissionLayer, TaskRole, applicable_cells
 from app.modules.admin.service.matrix_provider import AdminPermissionMatrixProvider
@@ -158,6 +164,9 @@ class PassingCondition:
         self.calls.append(context)
 
 
-def matrix_authorizer() -> Authorizer:
-    """Return an ``Authorizer`` over the real admin matrix provider, as ``create_app`` wires it."""
-    return Authorizer(AdminPermissionMatrixProvider())
+def matrix_authorizer(memberships: TaskMembershipReader | None = None) -> Authorizer:
+    """Return an ``Authorizer`` over the real admin matrix provider, as ``create_app`` wires it.
+
+    A task-scoped operation needs the reader of the memberships as well.
+    """
+    return Authorizer(AdminPermissionMatrixProvider(), memberships)

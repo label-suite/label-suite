@@ -23,6 +23,7 @@ import { useWorkspaceAddress } from "../use-workspace-address";
 import type { PartFailed, QueueEdge } from "../workspace-model";
 import { lastPageOf, pagesOf } from "../workspace-rules";
 import { isFinal } from "../workspace-screen";
+import { useArbitrationSubmit } from "./arbitration/use-arbitration-submit";
 import { reviewerGuidelines } from "./review-guidelines";
 import type {
   DraftOutcomes,
@@ -30,6 +31,7 @@ import type {
   ReviewScreen,
   UnitQueueState,
 } from "./review-model";
+import type { NextUnit } from "./review-ports";
 import {
   useReviewFrameRead,
   useUnitPageReads,
@@ -52,7 +54,7 @@ import { getReview, isOpenReview, reviewKey, subscribeUnsavedReviews } from "./u
 import { useDecisionDraft } from "./use-decision-draft";
 import { useReviewEvents } from "./use-review-events";
 import { useReviewPorts, type LedTo } from "./use-review-ports";
-import { useReviewSubmit, type BlockedReview, type NextUnit } from "./use-review-submit";
+import { useReviewSubmit, type BlockedReview } from "./use-review-submit";
 import { useReviewStage, type ChangeReviewStage, type ReviewStage } from "./use-review-stage";
 
 /** Everything the page and its view draw from. */
@@ -67,6 +69,8 @@ export interface ReviewWorkspaceModel {
   flush: () => void;
   /** Sends the review of the open unit, or tells what keeps it and gives that to the caller. */
   submit: (onBlocked: (blocked: BlockedReview) => void) => void;
+  /** Sends the ruling on the open unit, or gives the first item that keeps it to the caller. */
+  rule: (onBlocked: (item: number) => void) => void;
   /** The unit his last review led to, or left him with, for the focus; null before one. */
   ledTo: LedTo | null;
 }
@@ -280,11 +284,12 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
     else go(placeOfRow(row));
   };
   const { ports, ledTo } = useReviewPorts({ tabId: page.tabId, outcomes, lead });
+  const sending = { scope, page, key: snapshot.key, isOpen: snapshot.isOpen, ports };
   const submit = useReviewSubmit({
-    ...{ scope, page, key: snapshot.key, isOpen: snapshot.isOpen },
+    ...sending,
     outputTypes: (answer?.frame ?? NOTHING_SET).outputTypes,
-    ports,
   });
+  const rule = useArbitrationSubmit(sending);
 
   const recheck = useRecheck(scope, options.language, frame.refetch);
 
@@ -313,5 +318,5 @@ export function useReviewWorkspace(page: WorkspacePage = NO_PAGE): ReviewWorkspa
     isSettled,
     shown,
   });
-  return { task, screen, outcomes, flush, submit, ledTo };
+  return { task, screen, outcomes, flush, submit, rule, ledTo };
 }

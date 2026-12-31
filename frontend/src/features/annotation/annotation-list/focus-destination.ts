@@ -20,8 +20,6 @@ export interface FocusDestinations {
   page: (change: Partial<PageParams>) => string;
   /** The status and the search taken off, on the first page. */
   cleared: () => string;
-  /** The address with the no-actionable notice added. */
-  withNotice: () => string;
 }
 
 /**
@@ -40,10 +38,5 @@ export function useFocusDestinations(keyword?: string): FocusDestinations {
         pathname,
         writeListSearch(new URLSearchParams(search), { status: null, q: "", page: 1 }),
       ),
-    withNotice: () => {
-      const next = new URLSearchParams(search);
-      next.set("notice", "no_actionable_review");
-      return address(pathname, next);
-    },
   };
 }

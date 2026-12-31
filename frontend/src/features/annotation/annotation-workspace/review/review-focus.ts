@@ -19,3 +19,18 @@ export function focusBlocked(area: HTMLElement | null, { reason, keys }: Blocked
     (dataset.outputs ?? "").split(" ").some((key) => keys.includes(key));
   parts.find(isBlocked)?.querySelector<HTMLElement>(CONTROL)?.focus();
 }
+
+/**
+ * Takes the focus to an item that keeps a ruling from going out: to what is
+ * chosen of it, or to the first of its choices.
+ *
+ * @param area The column with the card.
+ * @param item Which item, from 0.
+ */
+export function focusRuling(area: HTMLElement | null, item: number): void {
+  const row = area?.querySelector(`[data-ruling-item="${String(item)}"]`);
+  const button =
+    row?.querySelector<HTMLElement>("button[aria-pressed=true]") ??
+    row?.querySelector<HTMLElement>("button");
+  button?.focus();
+}

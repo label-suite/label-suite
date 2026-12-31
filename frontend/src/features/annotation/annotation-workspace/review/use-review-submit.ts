@@ -10,8 +10,6 @@ import type { TFunction } from "i18next";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ReviewSubmissionData } from "@/api/generated/label-suite.schemas";
-
 import type { WorkspaceScope } from "../annotation-workspace-cache";
 import type { OutputType } from "../answering/answer-blocks";
 import { faultsOf, noticeOfFaults } from "../submission/answer-faults";
@@ -21,10 +19,9 @@ import { useLeadTime } from "../submission/use-lead-time";
 import type { WorkspaceNotice } from "../workspace-notice";
 import { blockOf, reviewOutcome, type ReviewBlock, type ReviewProblem } from "./review-check";
 import { rereadWorkspace, settleUnit, showReviewed } from "./review-cache";
-import type { DraftOutcomes } from "./review-model";
+import { followStanding, named, type ReviewPorts } from "./review-ports";
 import { canDecide, sentOutputs, type KeptReview } from "./review-snapshot";
 import { sendReview, type ReviewResult } from "./send-review";
-import { unitName } from "./unit-name";
 import { beginReview, discardReview, endReview, getReview } from "./unsaved-reviews";
 import { useReview } from "./use-review";
 
@@ -32,19 +29,6 @@ import { useReview } from "./use-review";
 export interface BlockedReview extends Pick<ReviewBlock, "reason"> {
   /** The output types that keep it. */
   keys: readonly string[];
-}
-
-/** The unit the platform gives next. */
-export type NextUnit = NonNullable<ReviewSubmissionData["actionable"]["next"]>;
-
-/** What a result may do with the workspace. */
-export interface ReviewPorts extends Pick<DraftOutcomes, "owed" | "denied" | "gone" | "taken"> {
-  /** He stays with the unit, and the focus goes to what became of it. */
-  stay: (unitId: string) => void;
-  /** Goes on to the unit the platform gives next. */
-  goOn: (next: NextUnit) => void;
-  /** Nothing is left for him to review: goes to the list, which says why. */
-  finish: (unitId: string, hasBlocked: boolean) => void;
 }
 
 /** What {@link useReviewSubmit} needs. */
@@ -99,17 +83,6 @@ function noticeOf(result: ReviewResult, t: T): WorkspaceNotice | null {
     default:
       return null;
   }
-}
-
-/** Where he goes once his review stands: he stays with a unit it settled. */
-function followStanding(
-  { state, actionable: { next, hasBlocked } }: Extract<ReviewResult, { kind: "stands" }>,
-  unitId: string,
-  ports: ReviewPorts,
-): void {
-  if (state === "finalized") ports.stay(unitId);
-  else if (next === null) ports.finish(unitId, hasBlocked);
-  else ports.goOn(next);
 }
 
 /** Does what a result asks of the workspace; what is told was told already. */
@@ -241,10 +214,4 @@ export function useReviewSubmit(
     },
     [client, scope, key],
   );
-}
-
-/** A notice about a unit he has left begins with its name. */
-function named(notice: WorkspaceNotice, { title }: KeptReview, t: T): WorkspaceNotice {
-  const place = t("review.place", { unit: unitName(title, t) });
-  return { ...notice, message: t("review.notice.of", { place, message: notice.message }) };
 }

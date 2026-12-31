@@ -22,6 +22,7 @@ from collections.abc import Mapping
 import pytest
 
 from tests.support.reader_reach import (
+    DECIDED,
     MODULE,
     RECORD,
     imports_dataset,
@@ -31,6 +32,7 @@ from tests.support.reader_reach import (
     reachable,
     takes_a_whole_record,
 )
+from tests.support.review_files import REVIEW
 
 ENTRIES = (
     "router/annotation_guideline.py",
@@ -78,55 +80,24 @@ WHOLE_RUN = frozenset(
 )
 BOTH_GROUPS = frozenset({"TaskSectionRepository", "find_guideline"})
 """What reads the instructions for annotators and for reviewers together."""
-REVIEW = frozenset(
-    {
-        "answer_diff.py",
-        "answer_excerpt.py",
-        "answer_names.py",
-        "answer_statistics.py",
-        "answer_tones.py",
-        "decision_payload.py",
-        "name_search.py",
-        "repository/review_drafts.py",
-        "repository/review_guidelines.py",
-        "repository/review_list_answers.py",
-        "repository/review_revisions.py",
-        "repository/review_viewers.py",
-        "repository/reviewer_search.py",
-        "repository/reviewer_share.py",
-        "review_branch.py",
-        "review_entities.py",
-        "review_outcome.py",
-        "router/review_list.py",
-        "router/review_workspace.py",
-        "schemas/review_list.py",
-        "schemas/review_submission.py",
-        "schemas/review_workspace.py",
-        "service/review_drafts.py",
-        "service/review_events.py",
-        "service/review_guideline.py",
-        "service/review_list.py",
-        "service/review_list_answers.py",
-        "service/review_list_search.py",
-        "service/review_problems.py",
-        "service/review_submission.py",
-        "service/review_unit_reader.py",
-        "service/review_viewer.py",
-        "service/review_workspace.py",
-        "service/reviewed_answer.py",
-        "service/sent_review.py",
-    }
-)
-"""A reviewer's side of both pages, which has files of its own so that nothing here uses it."""
 
 FACTS = "service/review_facts.py"
 """What the rest of the program may ask about a review."""
+BEHIND_THE_FACTS = frozenset(
+    {
+        "repository/arbitration_rules.py",
+        "repository/exceptions.py",
+        "repository/resolutions.py",
+        "repository/review_viewers.py",
+        "review_branch.py",
+    }
+)
+"""Who arbitrates and what is left to a project leader, which the history asks for the two."""
 MAY_ASK: Mapping[str, frozenset[str]] = {
     "service/answer_lock.py": frozenset({"review_lock"}),
     "service/history_reader.py": frozenset({"RecordedStandings"}),
 }
-"""Who here may ask, and for what. The first says why the caller's own answer cannot be changed
-and gets two yes or no; the second is for a viewer who acts as a reviewer."""
+"""Who may ask, and for what: two yes or no about the caller's own answer, and for a reviewer."""
 
 
 def _columns_of_reviewers(tree: ast.Module) -> set[str]:
@@ -177,7 +148,7 @@ def problems(path: str, source: str) -> list[str]:
     tree = parsed(source)
     said = {name for node in ast.walk(tree) for name in names_in(node)}
     allowed = {"answer_payload", "current_record"} if path == ANSWER_DOOR else set()
-    found = [f"{path}: answers ({name})" for name in sorted((said & ANSWERS) - allowed)]
+    found = [f"{path}: answers ({name})" for name in sorted((said & (ANSWERS | DECIDED)) - allowed)]
     if path != ANSWER_DOOR and _uses_own_answer(path, tree):
         found.append(f"{path}: answers ({OWN_ANSWER})")
     found += [f"{path}: the whole run ({name})" for name in sorted(said & WHOLE_RUN)]
@@ -191,7 +162,8 @@ def problems(path: str, source: str) -> list[str]:
 
 
 def _reached(files: Mapping[str, str]) -> set[str]:
-    return reachable(files, ENTRIES, {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR})
+    doors = {ANSWER_DOOR: BEHIND_THE_ANSWER_DOOR, FACTS: BEHIND_THE_FACTS}
+    return reachable(files, ENTRIES, doors)
 
 
 def all_problems(files: Mapping[str, str]) -> list[str]:
@@ -221,7 +193,7 @@ def test_the_lock_of_an_answer_is_reached_and_asks_for_two_facts() -> None:
     files = program()
 
     assert _reached(files) >= {"service/answer_lock.py", FACTS}
-    assert _facts(files) >= {"find_unit", "lock_unit", "review_lock", "reviewed_by"}
+    assert _facts(files) >= {"find_unit", "lock_unit", "review_lock"}
     assert "review_lock" in files["service/answer_lock.py"]
 
 
@@ -236,7 +208,7 @@ def test_the_lock_of_an_answer_is_reached_and_asks_for_two_facts() -> None:
 )
 def test_the_lock_of_an_answer_gets_two_facts_and_no_more(path: str, line: str) -> None:
     """Scenario: 標記員的讀取只問得到兩個是非: any other function of the same file."""
-    names = ("find_unit", "lock_unit", "reviewed_by", "RecordedStandings")
+    names = ("find_unit", "lock_unit", "lock_for_review", "RecordedStandings")
     files = program()
     files[path] += "".join(f"\n{line.format(name=name)}\n" for name in names)
 
@@ -252,6 +224,14 @@ def test_what_a_reviewer_sent_is_found_two_files_away() -> None:
     )
 
     assert "repository/review_revisions.py: the review" in all_problems(files)
+
+
+@pytest.mark.parametrize("behind", sorted(BEHIND_THE_FACTS))
+def test_who_arbitrates_is_asked_through_the_facts_alone(behind: str) -> None:
+    """The door is one file wide: any other file of the pages that opens these is found."""
+    files, module = program(), behind.removesuffix(".py").replace("/", ".")
+    files["service/annotation_items.py"] += f"\nimport app.modules.task.{module}\n"
+    assert f"{behind}: the review" in all_problems(files)
 
 
 def test_nothing_else_asks_whether_an_answer_was_reviewed() -> None:

@@ -7,6 +7,9 @@
  * clears before it starts the web servers: every run begins with a fresh
  * database and no credentials. The directory is not uploaded by CI (only
  * playwright-report is), and nothing here is under shared/fixtures/.
+ *
+ * A step replay (E2E_TARGET=replay) keeps all of it in a directory of its own
+ * below that one, so recording never touches what a run of the journeys left.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,8 +20,17 @@ export const E2E_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url))
 /** The backend package, where `uv run` finds the app. */
 export const BACKEND_DIR = path.join(E2E_DIR, "..", "backend");
 
+/** The output directory of the journeys; shared/task_db.py writes nowhere else. */
+const JOURNEYS_DIR = path.join(E2E_DIR, "test-results");
+
+/** The output directory of a step replay. */
+const REPLAY_DIR = path.join(JOURNEYS_DIR, "replay");
+
+/** What a step replay leaves for the page to be built from: pictures and steps. */
+export const RECORDING_DIR = path.join(REPLAY_DIR, "recording");
+
 /** Playwright's output directory. */
-export const OUTPUT_DIR = path.join(E2E_DIR, "test-results");
+export const OUTPUT_DIR = process.env.E2E_TARGET === "replay" ? REPLAY_DIR : JOURNEYS_DIR;
 
 /** The backend's SQLite file for this run. */
 export const SQLITE_PATH = path.join(OUTPUT_DIR, "backend", "label_suite.db");

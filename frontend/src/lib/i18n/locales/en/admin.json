@@ -279,7 +279,7 @@
         "name": "Resolve final exceptions"
       },
       "annotationDisputeAdjudicate": {
-        "description": "Adjudicate disputes as project leader when no arbiter is set",
+        "description": "Adjudicate disputes as project leader when no arbiter can",
         "name": "Adjudicate disputes"
       },
       "datasetStatsView": {

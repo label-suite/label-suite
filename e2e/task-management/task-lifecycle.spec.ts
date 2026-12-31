@@ -30,11 +30,12 @@ import {
 } from "../shared/task-list-page.ts";
 import { SINGLE_OUTPUT, type TaskPayload } from "../shared/task-settings.ts";
 import type { TestTask } from "../shared/tasks.ts";
+import { endRound } from "../shared/round-end.ts";
 import {
   closeCycle,
   createReadyTask,
   excludeWork,
-  finishRound,
+  setRoundIaa,
   publishRound,
   readOverview,
   startOfficialRun,
@@ -78,7 +79,9 @@ async function waitingTask(
   options: Parameters<typeof runningRound>[1] = {},
 ): Promise<TestTask> {
   const task = await runningRound(page, options);
-  finishRound(task.id, iaa);
+  await endRound(page, task.id);
+  // The answers are all 「無法判定」, so without another result that is what the round comes to.
+  if (iaa !== "uncomputable") setRoundIaa(task.id, iaa);
   await openDetail(page, task.id, task.name);
   return task;
 }
@@ -146,7 +149,8 @@ test("主要旅程: R1, retry, back to draft, a new R1, the official run and com
 
   await action(page, "新增試標回合 R1").click();
   await expectDone(page, "已建立試標回合");
-  finishRound(task.id, "failed");
+  await endRound(page, task.id);
+  setRoundIaa(task.id, "failed");
   await page.reload();
   await expect(results(page)).toHaveText(["計算失敗"]);
 
@@ -172,7 +176,7 @@ test("主要旅程: R1, retry, back to draft, a new R1, the official run and com
   await action(page, "新增試標回合 R1").click();
   await expectDone(page, "已建立試標回合");
   await expect(header(page).getByText("試標階段 · 第 1 回合", { exact: true })).toBeVisible();
-  finishRound(task.id);
+  await endRound(page, task.id);
   await page.reload();
   await action(page, "開始正式標記").click();
   await expectDone(page, "已啟動正式標記");
@@ -366,8 +370,9 @@ test.describe("sending the task back to draft", () => {
 
   test("[03-03-S239] 退回草稿的入口不被那兩顆的條件停用, computing or failed", async ({ page }) => {
     const task = await runningRound(page);
+    await endRound(page, task.id);
     for (const iaa of ["pending", "failed"] as const) {
-      finishRound(task.id, iaa);
+      setRoundIaa(task.id, iaa);
       await openDetail(page, task.id, task.name);
 
       await expect(action(page, "開始正式標記")).toBeDisabled();
@@ -401,10 +406,10 @@ test.describe("sending the task back to draft", () => {
     page,
   }) => {
     const task = await runningRound(page);
-    finishRound(task.id);
+    await endRound(page, task.id);
     await closeCycle(page, task.id, REASON);
     await publishRound(page, task.id);
-    finishRound(task.id);
+    await endRound(page, task.id);
     await closeCycle(page, task.id);
     await publishRound(page, task.id);
 
@@ -467,7 +472,7 @@ test.describe("completing the task", () => {
   /** A task in its official run with nothing left to do, on its overview. */
   async function finishedRun(page: Page): Promise<TestTask> {
     const task = await runningRound(page);
-    finishRound(task.id);
+    await endRound(page, task.id);
     await startOfficialRun(page, task.id);
     excludeWork(task.id);
     await openDetail(page, task.id, task.name);

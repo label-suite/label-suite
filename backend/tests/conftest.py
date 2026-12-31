@@ -61,6 +61,10 @@ from tests.support.database import owned_worker_database, worker_database_url
 from tests.support.hashing import LOW_COST_HASHING
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import CLOSED_PORT_REDIS_URL
+from tests.support.time_limit import (  # noqa: F401  # hooks: pytest finds them by name here
+    pytest_exception_interact,
+    pytest_runtest_protocol,
+)
 
 BASE_TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or None
 """``TEST_DATABASE_URL`` as configured; under ``-n`` only ``own_postgres_database`` uses it."""

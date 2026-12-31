@@ -51,7 +51,8 @@ def _item(action: str, **values: Any) -> HistoryItem:
         "action": action,
         "output_key": None if action in WHOLE else "single_label",
         "reason": "",
-        "answer_changed": False,
+        # A ruling only has a snapshot when it changed the answer.
+        "answer_changed": action in ("adjudicated", "exception_resolved"),
         "snapshot": None if action in {"draft_saved", "excluded"} else answer("positive"),
         "source_id": None,
     }
@@ -121,7 +122,7 @@ async def test_one_wrong_event_refuses_the_whole_action() -> None:
     [
         ("submitted", False),
         ("modified", False),
-        ("adjudicated", False),
+        ("adjudicated", True),
         ("accepted", True),
         ("bypassed", True),
         ("exception_resolved", True),
@@ -134,7 +135,7 @@ async def test_a_changed_answer_without_a_snapshot_is_refused(action: str, chang
     assert (error.reason, error.action) == ("snapshot_required", action)
 
 
-@pytest.mark.parametrize("action", ["accepted", "bypassed", "exception_resolved"])
+@pytest.mark.parametrize("action", ["accepted", "bypassed", "adjudicated", "exception_resolved"])
 async def test_an_unchanged_answer_needs_no_snapshot(action: str) -> None:
     await _passes_the_checks(_write(_item(action, snapshot=None, answer_changed=False)))
 
@@ -145,6 +146,94 @@ async def test_a_draft_and_an_exclusion_bring_no_snapshot(action: str) -> None:
     error = await _refused(_write(_item(action, snapshot=answer("positive"))))
 
     assert (error.reason, error.action) == ("snapshot_forbidden", action)
+
+
+def _together(action: str, *events: tuple[str, bool, bool]) -> HistoryWrite:
+    """Return one ruling or one resolution: by event the output type, whether it changed the answer
+    and whether it has one."""
+    slot = uuid.uuid4()
+    return _write(
+        *(
+            _item(
+                action,
+                assignment_id=slot,
+                output_key=output,
+                answer_changed=changed,
+                snapshot=answer("positive") if has else None,
+            )
+            for output, changed, has in events
+        ),
+        actor_task_role="project_leader",
+    )
+
+
+of_many = pytest.mark.parametrize("action", ["adjudicated", "exception_resolved"])
+
+
+ONE, OTHER = "single_label", "entity_recognition"
+
+
+@pytest.mark.parametrize(
+    "events",
+    [
+        pytest.param([(ONE, False, False), (ONE, True, False), (ONE, True, True)], id="the last"),
+        pytest.param([(ONE, True, True), (ONE, False, False)], id="an unchanged one behind it"),
+        pytest.param([(ONE, True, True), (OTHER, True, True)], id="one for each output type"),
+        pytest.param([(ONE, False, False), (OTHER, False, False)], id="nothing was changed"),
+    ],
+)
+@of_many
+async def test_a_ruling_keeps_one_snapshot_per_output_type(
+    action: str, events: list[tuple[str, bool, bool]]
+) -> None:
+    """Scenarios: 一次裁定每種輸出類型只存一份快照; 一次處置每種輸出類型只存一份快照."""
+    await _passes_the_checks(_together(action, *events))
+
+
+@pytest.mark.parametrize(
+    ("events", "reason"),
+    [
+        pytest.param([(ONE, True, False), (ONE, True, False)], "snapshot_required", id="none"),
+        pytest.param(
+            [(ONE, True, True), (OTHER, True, False)], "snapshot_required", id="one for two"
+        ),
+        pytest.param([(ONE, True, True), (ONE, True, True)], "snapshot_forbidden", id="two"),
+        pytest.param([(ONE, True, True), (ONE, True, False)], "snapshot_forbidden", id="the first"),
+        pytest.param([(ONE, False, True)], "snapshot_forbidden", id="nothing was changed"),
+        pytest.param(
+            [(ONE, True, True), (ONE, False, True)], "snapshot_forbidden", id="an unchanged one"
+        ),
+    ],
+)
+@of_many
+async def test_a_ruling_with_any_other_snapshots_is_refused(
+    action: str, events: list[tuple[str, bool, bool]], reason: str
+) -> None:
+    """Scenario: 改過答案卻沒有快照時拒絕, a group of rulings and one of resolutions."""
+    error = await _refused(_together(action, *events))
+
+    assert (error.reason, error.action) == (reason, action)
+
+
+async def test_only_a_resolution_may_say_that_something_was_left_out() -> None:
+    """What was left out may be missing from its snapshot, so nobody else can claim it."""
+    left = {"left_out": frozenset({OTHER})}
+    await _passes_the_checks(
+        _write(_item("exception_resolved"), actor_task_role="project_leader", **left)
+    )
+
+    for action in ("adjudicated", "excluded"):
+        write = _write(_item(action), actor_task_role="project_leader", **left)
+        assert (await _refused(write)).reason == "snapshot_shape"
+
+
+async def test_the_rulings_on_two_slots_are_looked_at_apart() -> None:
+    items = [_item("adjudicated"), _item("adjudicated")]
+    await _passes_the_checks(_write(*items))
+
+    error = await _refused(_write(items[0], replace(items[1], snapshot=None)))
+
+    assert error.reason == "snapshot_required"
 
 
 @pytest.mark.parametrize(

@@ -12,24 +12,21 @@ side of the first pair in ``test_annotation_answer_lock_race.py``.
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator, Coroutine
-from contextlib import asynccontextmanager
+from collections.abc import Coroutine
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationAssignment, TaskMembership
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import label
 from tests.support.overlap import in_order, overlapping
 from tests.support.review_sending import ONE, Kept, Sender, desk, kept, sender
 from tests.support.review_workspace import DRAFT, decision, draft_body
 from tests.support.task_authz import assert_status
-from tests.support.task_lock import WAIT_SECONDS, touch
+from tests.support.task_lock import WAIT_SECONDS, held_unit
 
 pytestmark = pytest.mark.integration
 
@@ -210,25 +207,6 @@ async def test_nobody_waits_who_works_on_something_else(
 # --- refusals ---------------------------------------------------------------------------
 
 
-@asynccontextmanager
-async def _held(engine: AsyncEngine, task_id: uuid.UUID, slot: uuid.UUID) -> AsyncIterator[None]:
-    """Hold everything a review locks on another connection, and give it back unchanged."""
-    unit, assignment, member = AnnotationReviewUnit, TaskAnnotationAssignment, TaskMembership
-    async with engine.connect() as conn:
-        await conn.execute(touch(task_id))
-        await conn.execute(
-            select(member.id).where(member.task_id == task_id).with_for_update(key_share=True)
-        )
-        await conn.execute(select(assignment.id).where(assignment.id == slot).with_for_update())
-        await conn.execute(
-            update(unit)
-            .where(unit.assignment_id == slot)
-            .values(review_version=unit.review_version)
-        )
-        yield
-        await conn.rollback()
-
-
 async def test_whoever_is_refused_waits_for_nobody(
     client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine
 ) -> None:
@@ -252,7 +230,7 @@ async def test_whoever_is_refused_waits_for_nobody(
     )
 
     for unit in (slot, reviewed):
-        async with _held(engine, floor.ready.id, unit), asyncio.timeout(WAIT_SECONDS):
+        async with held_unit(engine, floor.ready.id, unit), asyncio.timeout(WAIT_SECONDS):
             if unit == reviewed:
                 ok_data(await jia.send_body(reviewed, done))
                 continue

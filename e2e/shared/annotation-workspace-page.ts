@@ -8,6 +8,8 @@
  */
 import type { Locator, Page } from "@playwright/test";
 
+import type { AnnotationWorkspaceOutputTypeData } from "../../frontend/src/api/generated/label-suite.schemas.ts";
+
 import { publishedTask, trail, type Context, type PublishedTask } from "./annotation-list-page.ts";
 import { expect } from "./fixtures/index.ts";
 import { OUTPUT_COLUMN, apiOrigin, dataOf, type TaskPayload } from "./task-settings.ts";
@@ -144,6 +146,8 @@ export interface WorkspaceFrame {
   itemCount: number;
   /** How many of them she has submitted. */
   submittedCount: number;
+  /** The task's output types with their settings. */
+  outputTypes: AnnotationWorkspaceOutputTypeData[];
   /** The annotators' instructions. */
   guidelineText: string;
   /** The item that would be opened. */

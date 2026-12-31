@@ -29,6 +29,7 @@ FIELDS: dict[type[BaseModel], dict[str, bool]] = {
         "limit": False,
         "offset": False,
         "unitCount": False,
+        "runId": True,
     },
     ReviewListUnitData: {
         "unitId": False,
@@ -90,7 +91,7 @@ def test_a_schema_has_exactly_these_fields(model: type[BaseModel]) -> None:
 
 
 def test_a_page_says_of_the_rest_what_every_page_does() -> None:
-    page = ReviewUnitPageData(items=[], total=41, limit=20, offset=20, unit_count=50)
+    page = ReviewUnitPageData(items=[], total=41, limit=20, offset=20, unit_count=50, run_id=None)
 
     told = page.model_dump(by_alias=True)
 

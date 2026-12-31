@@ -102,11 +102,21 @@ async function colours(page: Page, frame: Locator): Promise<number[]> {
   );
 }
 
-/** Presses into the middle of the PDF. */
+/**
+ * Presses into the middle of the PDF until the focus is in its frame. On a slow
+ * machine a press before the viewer is ready can be lost and leave the focus on the
+ * page, so the first page is there before the first press, and a lost one is made again.
+ */
 async function pressInto(page: Page, frame: Locator): Promise<void> {
-  const box = await frame.boundingBox();
-  if (box === null) throw new Error("the frame is not drawn");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.75);
+  await expect
+    .poll(async () => (await colours(page, frame))[0], { timeout: 15_000 })
+    .toBeGreaterThan(5000);
+  await expect(async () => {
+    const box = await frame.boundingBox();
+    if (box === null) throw new Error("the frame is not drawn");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.75);
+    await expect(frame).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 test("[04-02-S50] PDF 不開新分頁: its pages are really on the page, and no rule is broken", async ({
@@ -172,10 +182,11 @@ test("看預覽的時間算作答: the seconds inside the PDF are in what is sen
   await opened(page, [guidePdf()]);
   const frame = await openPdf(page);
   await pressInto(page, frame);
-  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("IFRAME");
   const inside = Date.now();
   await expect.poll(() => Date.now() - inside, { timeout: 10_000 }).toBeGreaterThan(4000);
   const spent = Date.now() - inside;
+  // He was in it the whole time.
+  await expect(frame).toBeFocused();
   await closeButton(page).click();
 
   const sent = page.waitForRequest((request) => /\/annotation-draft\b/.test(request.url()));

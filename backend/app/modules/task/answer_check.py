@@ -11,7 +11,7 @@ before it sends; ``tests/contracts/answer_check_cases.json`` holds both to the s
 Positions count Unicode code points. Nothing here reads the database.
 """
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -29,6 +29,8 @@ __all__ = [
     "SentOutput",
     "answered_item",
     "check_answer",
+    "overlaps",
+    "placed",
 ]
 
 BYPASS_REASON_MAX_LENGTH = 500
@@ -212,34 +214,46 @@ def _score_faults(entries: _Entries, rules: OutputRules, _item: AnsweredItem) ->
             yield index, "out_of_range"
 
 
+type Placed = tuple[int, int, int, int]
+"""A span with a place: which text it is in, where it begins, its place in the list, its end."""
+
+
+def placed(index: int, span: Mapping[str, Any]) -> Placed | None:
+    """Return a span as ``overlaps`` compares it, ``None`` without a place."""
+    if "start" not in span:
+        return None
+    return span.get("utterance", span.get("segment", 0)), span["start"], index, span["end"]
+
+
 def _span_faults(entries: _Entries, rules: OutputRules, item: AnsweredItem) -> _Faults:
-    placed: list[tuple[int, int, int, int]] = []
+    found: list[Placed] = []
     for index, span in entries.items():
         if (span["label"],) not in rules.options:
             yield index, "unknown_option"
         wrong = _place_error(span, item)
         if wrong is not None:
             yield index, wrong
-        elif "start" in span:
-            where = span.get("utterance", span.get("segment", 0))
-            placed.append((where, span["start"], index, span["end"]))
+        elif (at := placed(index, span)) is not None:
+            found.append(at)
     if not rules.may_overlap:
-        yield from _overlaps(placed)
+        yield from ((later, "overlap") for _, later in overlaps(found))
 
 
-def _overlaps(placed: list[tuple[int, int, int, int]]) -> _Faults:
-    """Name every span that begins before an earlier one has ended.
+def overlaps(spans: Iterable[Placed]) -> Iterator[tuple[int, int]]:
+    """Name every span that begins before an earlier one has ended, after that earlier one.
 
     They are sorted by where they begin, then by their place in the list, so that each is
-    compared once with how far those before it reach, however many there are.
+    compared once with the one before it that reaches furthest, however many there are. A span
+    that shares a character with any other is in a pair, on one side or the other.
     """
-    segment, reach = -1, 0
-    for where, start, index, end in sorted(placed):
-        if where != segment:
-            segment, reach = where, 0
+    text, reach, furthest = -1, 0, -1
+    for where, start, index, end in sorted(spans):
+        if where != text:
+            text, reach = where, 0
         if start < reach:
-            yield index, "overlap"
-        reach = max(reach, end)
+            yield furthest, index
+        if end > reach:
+            reach, furthest = end, index
 
 
 def _relation_faults(entries: _Entries, rules: OutputRules, item: AnsweredItem) -> _Faults:

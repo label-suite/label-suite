@@ -33,21 +33,25 @@ from tests.support.query_plans import (
     asked_around_commit,
     asked_of,
     run_walked_per_row,
+    scanned_per_row,
     visits_of,
 )
 from tests.support.review_floor import Annotator, Floor
 from tests.support.review_run_volume import LargeReview, add_large_review
 from tests.support.review_sending import sender
+from tests.support.table_statistics import taken_for_empty
 from tests.support.task_list import sign_in, user_id_of
 from tests.support.task_members import overview
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("counted_by_hand")]
 
 ITEMS = 1_000
 MOST = 3 * 2 * (ITEMS + 1)
 """How many rows a statement may look at: slots, records and units once each, and of the other run
 PostgreSQL has its statistics from as well, since reading a small table whole costs less. Once per
 slot would be a million."""
+ONCE = 2 * 2 * (ITEMS + 1)
+"""The same where the tables hold this run alone: twice its slots, its answers and no exclusion."""
 
 
 async def _user_of(db: AsyncSession, member: uuid.UUID) -> User:
@@ -71,11 +75,17 @@ async def _browser_of(client: httpx.AsyncClient, db: AsyncSession, member: uuid.
 
 
 async def _large_floor(
-    client: httpx.AsyncClient, db: AsyncSession, *, trial: bool = True, settled: int = 0
+    client: httpx.AsyncClient,
+    db: AsyncSession,
+    *,
+    trial: bool = True,
+    settled: int = 0,
+    engine: AsyncEngine | None = None,
 ) -> tuple[Floor, LargeReview]:
     """Return a large run with its project leader, the annotator of one unit and its reviewer.
 
-    PostgreSQL has statistics of another run like it, from before this one.
+    PostgreSQL has statistics of another run like it, from before this one; with ``engine`` that one
+    is deleted and PostgreSQL takes the tables to be empty.
     """
     if db.get_bind().dialect.name == "postgresql":
         await sign_in(client, db, "before@example.com")
@@ -83,6 +93,8 @@ async def _large_floor(
         await add_large_review(db, before, items=ITEMS, reviewers=10, trial=trial)
         await db.execute(text("ANALYZE"))
         await db.commit()
+        if engine is not None:
+            await taken_for_empty(engine)
     leader = await sign_in(client, db, "leader@example.com")
     await sign_in(client, db, "reviewer@example.com")
     run = await add_large_review(
@@ -188,18 +200,26 @@ ACTS: Mapping[str, Act] = {
 }
 
 
-async def _check(engine: AsyncEngine, asked: list[Asked]) -> None:
+COUNTING = tuple(name for name in ACTS if "disabled" not in name)
+"""What counts the slots of the run; disabling somebody takes his work back and counts none."""
+
+
+async def _check(engine: AsyncEngine, asked: list[Asked], most: int = MOST) -> None:
     """Fail with the statements that go through the run again and again."""
     assert asked
     if engine.dialect.name == "sqlite":
         async with engine.connect() as conn:
-            walked = [(each[0], await conn.run_sync(run_walked_per_row, each)) for each in asked]
+            walked = [
+                (each[0], await conn.run_sync(run_walked_per_row, each) or scanned)
+                for each in asked
+                for scanned in [await conn.run_sync(scanned_per_row, each)]
+            ]
         assert [each for each in walked if each[1]] == []
         return
     for generic in (False, True):
         visits = await visits_of(engine, asked, generic=generic)
         many = [
-            (seen, each[0][:200]) for seen, each in zip(visits, asked, strict=True) if seen > MOST
+            (seen, each[0][:200]) for seen, each in zip(visits, asked, strict=True) if seen > most
         ]
         assert many == [], f"generic: {generic}"
 
@@ -213,18 +233,32 @@ async def test_a_dry_run_is_not_gone_through_for_each_slot(
     floor, run = await _large_floor(client, account_db)
     act = await ACTS[what](client, floor, run)
 
-    if "answer" in what:
-        # What is asked after the commit is ``AnnotatorShareRepository.next_unsubmitted``: it looks
-        # for the next item and counts nothing. With old statistics PostgreSQL goes through the run
-        # for each item there, which is #1483. The seconds are held by the case ``submit`` of
-        # ``scripts/measure-annotation-reads.mjs``.
+    with asked_of(engine.sync_engine) as asked:
+        await act()
+
+    await _check(engine, asked)
+
+
+@pytest.mark.parametrize("what", COUNTING)
+async def test_tables_that_are_taken_for_empty_make_no_difference(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI, what: str
+) -> None:
+    """Scenario: 資料庫以為表是空的時照樣數得快: everything was deleted, PostgreSQL counted, and
+    then a run was written. Of what writes only the statements under the lock are looked at: finding
+    the next item or the next review comes after it, and is not kept from being slow until
+    PostgreSQL counts again (clarification Q3)."""
+    engine: AsyncEngine = app.state.engine
+    floor, run = await _large_floor(client, account_db, engine=engine)
+    act = await ACTS[what](client, floor, run)
+
+    if "overview" not in what:
         with asked_around_commit(engine.sync_engine) as (asked, _):
             await act()
     else:
         with asked_of(engine.sync_engine) as asked:
             await act()
 
-    await _check(engine, asked)
+    await _check(engine, asked, ONCE)
 
 
 @pytest.mark.parametrize("trial", [True, False], ids=["ends the round", "then completed"])

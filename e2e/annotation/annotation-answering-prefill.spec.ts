@@ -290,7 +290,7 @@ test.describe("[04-02-S385] 少一筆就整欄不預填", () => {
       // The one that is different is not hers, and the answer gives no reason.
       const { prefills, answer, ...rest } = await readItem(page, taskId, itemId);
       expect(prefills).toHaveLength(marks.length);
-      expect(Object.keys(rest).sort()).toEqual(["datasetItemId", "fields"]);
+      expect(Object.keys(rest).sort()).toEqual(["cycleNo", "datasetItemId", "fields", "roundNo"]);
       // Her own answer, of which there is none yet: it says nothing of the column either.
       expect(answer).toEqual({
         changeableAfterSubmission: true,
