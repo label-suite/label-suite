@@ -1216,20 +1216,20 @@
     {
       "id": "03-03-S155",
       "status": "partial",
-      "issue": 1258,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a save stores only the three choices and no single task type; the results reading those choices stay for #1258, and the export reading them stays for #1260."
+      "issue": 1556,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a save stores only the three choices and no single task type; the results reading those choices stay for #1556, and the export reading them stays for #1260."
     },
     {
       "id": "03-03-S28",
       "status": "partial",
-      "issue": 1258,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies switching tabs keeps every other tab's parameters in the address; that the results filters are unaffected by the progress sort stays for #1258, which builds those tabs."
+      "issue": 1556,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies switching tabs keeps every other tab's parameters in the address; that the results filters are unaffected by the progress sort stays for #1556, which builds those tabs."
     },
     {
       "id": "03-03-S72",
       "status": "partial",
-      "issue": 1258,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address across the six tabs holds only task_id and tab, with no Email or name; the tabs' own filters stay for #1258."
+      "issue": 1556,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address across the six tabs holds only task_id and tab, with no Email or name; the tabs' own filters stay for #1556."
     },
     {
       "id": "03-03-S335",
@@ -1483,8 +1483,8 @@
     {
       "id": "03-02-S254",
       "status": "partial",
-      "issue": 1258,
-      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content; #778 verifies the prefilled labels (test_workspace_prefill_isolation.py); #1338 verifies the titles and summaries of the list (test_annotation_item_isolation.py). #1228 verifies the reviewer's item content (test_review_isolation.py). The results go to #1258."
+      "issue": 1556,
+      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content; #778 verifies the prefilled labels (test_workspace_prefill_isolation.py); #1338 verifies the titles and summaries of the list (test_annotation_item_isolation.py). #1228 verifies the reviewer's item content (test_review_isolation.py). The results go to #1556."
     },
     {
       "id": "03-03-S370",
@@ -2818,20 +2818,20 @@
     {
       "id": "03-03-S394",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+      "issue": 1556,
+      "note": "Added by a spec change (#1294); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S395",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+      "issue": 1556,
+      "note": "Added by a spec change (#1294); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S396",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+      "issue": 1556,
+      "note": "Added by a spec change (#1294); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S397",
@@ -2842,8 +2842,8 @@
     {
       "id": "03-03-S398",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+      "issue": 1556,
+      "note": "Added by a spec change (#1294); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S399",
@@ -3307,20 +3307,20 @@
     {
       "id": "03-03-S484",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1367); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S485",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1367); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S486",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1367); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S487",
@@ -3331,26 +3331,26 @@
     {
       "id": "03-03-S488",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1367); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S489",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1367); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S490",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1367); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S491",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1367); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S492",
@@ -3571,8 +3571,8 @@
     {
       "id": "04-01-S191",
       "status": "partial",
-      "issue": 1258,
-      "note": "The reviewer-list-rows change (#1478) verifies the numbers of the list and the calculation both pages share (test_review_list_answers.py); the task detail page's side goes to #1258."
+      "issue": 1556,
+      "note": "The reviewer-list-rows change (#1478) verifies the numbers of the list and the calculation both pages share (test_review_list_answers.py); the task detail page's side goes to #1556."
     },
     {
       "id": "02-01-S116",
@@ -3624,26 +3624,26 @@
     {
       "id": "03-03-S514",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1525); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S515",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1525); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S516",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1525); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "03-03-S517",
       "status": "moved",
-      "issue": 1258,
-      "note": "Added by a spec change (#1525); no test yet. #1258 builds the annotation results."
+      "issue": 1556,
+      "note": "Added by a spec change (#1525); no test yet. #1556 builds the annotation results."
     },
     {
       "id": "04-01-S144",
