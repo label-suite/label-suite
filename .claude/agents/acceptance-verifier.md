@@ -195,7 +195,7 @@ model: opus
 
 哪些 issue 要做、頁面要有什麼，規則在 [`AGENTS.md` 的 Step replay](../../AGENTS.md#step-replay)。結論是「通過」之後才錄：
 
-1. **寫情境**：`e2e/replay/issues/<issue 編號>.replay.ts`，從 `1517.replay.ts` 抄起。內容取自剛寫好的「人工驗收步驟」，成功的操作取第 3、4 步，被擋下的情況取第 5 步。只寫情境與說明，不改 `recorder.ts` 與 `player.html`；工具不夠用時回報主 session
+1. **寫情境**：`e2e/replay/issues/<issue 編號>.replay.ts`，從 `1350.replay.ts` 抄起。內容取自剛寫好的「人工驗收步驟」，成功的操作取第 3、4 步，被擋下的情況取第 5 步。只寫情境與說明，不改 `recorder.ts` 與 `player.html`；工具不夠用時回報主 session
 2. **說明要對得上畫面**：「要看到」的每一句，先用 `expect` 確認畫面上真的有，再錄那一步。抽樣順序每次可能不同，說明不要寫死哪一筆的內容
 3. **錄製**：`pnpm replay <issue 編號>`。它自己起一套系統，用自己的埠與資料庫。錄製也是在跑瀏覽器，不要和 e2e 同時跑
 4. **逐張看圖**：指令最後列出每一步的最後一張圖與說明。用 Read 打開 `e2e/replay-output/<issue 編號>/shots/` 的每一張，確認圖上看得到「要看到」寫的東西。對不上就改情境再錄；如果是畫面做錯了，那是缺陷，回到驗收

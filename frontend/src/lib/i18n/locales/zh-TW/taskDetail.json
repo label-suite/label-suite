@@ -45,7 +45,13 @@
     "back": "回任務列表"
   },
   "notices": {
-    "reviewerMemberManagement": "審核員無權限檢視成員管理，已導回概覽。"
+    "reviewerMemberManagement": "審核員無權限檢視成員管理，已導回概覽。",
+    "reviewerExceptionPool": "審核員無權限檢視最終例外池，已導回概覽。"
+  },
+  "progress": {
+    "comesLater": "每位成員的進度之後開放，這裡先處理裁定與例外。",
+    "draft": "發布之後，這裡會列出要裁定與處置的項目。",
+    "toOverview": "回到概覽"
   },
   "overview": {
     "title": "任務狀態與執行控制",

@@ -17,6 +17,7 @@ __all__ = [
     "EXCEPTION_ACTIONS",
     "HISTORY_ACTIONS",
     "IAA_COMPUTATION_STATUSES",
+    "RULED_AS",
     "RUN_TYPES",
     "SNAPSHOT_ACTIONS",
     "SUBMISSION_STATUSES",
@@ -25,6 +26,7 @@ __all__ = [
     "ExceptionAction",
     "HistoryAction",
     "ReviewUnitState",
+    "RuledAs",
     "RunType",
 ]
 
@@ -96,6 +98,13 @@ ArbitrationChoice = Literal["annotator", "reviewer", "neither"]
 
 ARBITRATION_CHOICES: tuple[ArbitrationChoice, ...] = ("annotator", "reviewer", "neither")
 """Allowed values of ``annotation_arbitration_vote.choice``."""
+
+RuledAs = Literal["arbiter", "leader_no_arbiter", "leader_arbiters_involved"]
+"""As what somebody ruled on a unit: an arbiter, or a project leader because the task has no arbiter
+who can be used, or because each of them annotated or reviewed the unit."""
+
+RULED_AS: tuple[RuledAs, ...] = ("arbiter", "leader_no_arbiter", "leader_arbiters_involved")
+"""Allowed values of ``annotation_arbitration_vote.ruled_as``."""
 
 ExceptionAction = Literal["annotator", "reviewer", "custom", "exclude"]
 """How the project leader resolves an item the arbiter took neither side of."""

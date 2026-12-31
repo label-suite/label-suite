@@ -50,6 +50,7 @@ import type {
   ExceptionResolutionDataResponse,
   ExceptionResolutionRequest,
   ExceptionWorkspaceDataResponse,
+  FinalExceptionDataPageResponse,
   GetAnnotationGuidelineFileParams,
   GetAnnotationTaskParams,
   GetAnnotationWorkspaceItemParams,
@@ -58,6 +59,7 @@ import type {
   GetCurrentProfileHeaders,
   GetExceptionItemParams,
   GetExceptionWorkspaceParams,
+  GetLeaderRulingParams,
   GetNextReviewUnitParams,
   GetReviewGuidelineFileParams,
   GetReviewItemParams,
@@ -75,11 +77,16 @@ import type {
   GuidelineConfirmationDataResponse,
   GuidelineConfirmationUpdate,
   HealthDataResponse,
+  LeaderRulingDataResponse,
+  LeaderRulingPageDataResponse,
+  LeaderRulingUnitDataResponse,
   ListAccountChangesParams,
   ListAnnotationItemsParams,
   ListAnnotationTasksParams,
   ListAnnotationWorkspaceItemsParams,
   ListExceptionItemsParams,
+  ListFinalExceptionsParams,
+  ListLeaderRulingsParams,
   ListReviewUnitsParams,
   ListReviewWorkspaceUnitsParams,
   ListRoleMatrixChangesParams,
@@ -167,6 +174,7 @@ import type {
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
   UpdateExceptionResolutionParams,
+  UpdateLeaderRulingParams,
   UpdateReviewArbitrationParams,
   UpdateReviewDraftParams,
   UpdateReviewSubmissionParams,
@@ -5702,6 +5710,530 @@ export function useGetExceptionWorkspace<TData = Awaited<ReturnType<typeof getEx
 
 
 
+
+/**
+ * List what is left to be resolved, with who annotated, reviewed and ruled, and why.
+ *
+ * The items are those of the workspace, in the same order. A row has no answer, and no reason
+ * while the caller still has to annotate the item of the dataset himself. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Final Exceptions
+ */
+export const listFinalExceptions = (
+    taskId: string,
+    actingRole: 'project_leader',
+    params: ListFinalExceptionsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FinalExceptionDataPageResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/final-exceptions`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListFinalExceptionsQueryKey = (taskId: string,
+    actingRole: 'project_leader',
+    params?: ListFinalExceptionsParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/final-exceptions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListFinalExceptionsQueryOptions = <TData = Awaited<ReturnType<typeof listFinalExceptions>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'project_leader',
+    params: ListFinalExceptionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinalExceptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFinalExceptionsQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFinalExceptions>>> = ({ signal }) => listFinalExceptions(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFinalExceptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFinalExceptionsQueryResult = NonNullable<Awaited<ReturnType<typeof listFinalExceptions>>>
+export type ListFinalExceptionsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List what is left to be resolved, with who annotated, reviewed and ruled, and why.
+ *
+ * The items are those of the workspace, in the same order. A row has no answer, and no reason
+ * while the caller still has to annotate the item of the dataset himself. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Final Exceptions
+ */
+export function useListFinalExceptions<TData = Awaited<ReturnType<typeof listFinalExceptions>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    params: ListFinalExceptionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinalExceptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFinalExceptions>>,
+          TError,
+          Awaited<ReturnType<typeof listFinalExceptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List what is left to be resolved, with who annotated, reviewed and ruled, and why.
+ *
+ * The items are those of the workspace, in the same order. A row has no answer, and no reason
+ * while the caller still has to annotate the item of the dataset himself. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Final Exceptions
+ */
+export function useListFinalExceptions<TData = Awaited<ReturnType<typeof listFinalExceptions>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    params: ListFinalExceptionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinalExceptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFinalExceptions>>,
+          TError,
+          Awaited<ReturnType<typeof listFinalExceptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List what is left to be resolved, with who annotated, reviewed and ruled, and why.
+ *
+ * The items are those of the workspace, in the same order. A row has no answer, and no reason
+ * while the caller still has to annotate the item of the dataset himself. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Final Exceptions
+ */
+export function useListFinalExceptions<TData = Awaited<ReturnType<typeof listFinalExceptions>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    params: ListFinalExceptionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinalExceptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List what is left to be resolved, with who annotated, reviewed and ruled, and why.
+ *
+ * The items are those of the workspace, in the same order. A row has no answer, and no reason
+ * while the caller still has to annotate the item of the dataset himself. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Final Exceptions
+ */
+export function useListFinalExceptions<TData = Awaited<ReturnType<typeof listFinalExceptions>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    params: ListFinalExceptionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinalExceptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListFinalExceptionsQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * List the units in dispute that nobody can arbitrate, a row for each unit.
+ *
+ * A row has no answer and no reason. Units an arbiter can rule on are not listed and not counted
+ * either. While the caller still has to annotate the item himself, its units are listed as
+ * blocked. The names of the output types follow the request's language. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Leader Rulings
+ */
+export const listLeaderRulings = (
+    taskId: string,
+    actingRole: 'project_leader',
+    params: ListLeaderRulingsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<LeaderRulingPageDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/leader-rulings`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListLeaderRulingsQueryKey = (taskId: string,
+    actingRole: 'project_leader',
+    params?: ListLeaderRulingsParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/leader-rulings`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListLeaderRulingsQueryOptions = <TData = Awaited<ReturnType<typeof listLeaderRulings>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'project_leader',
+    params: ListLeaderRulingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLeaderRulings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLeaderRulingsQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLeaderRulings>>> = ({ signal }) => listLeaderRulings(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLeaderRulings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListLeaderRulingsQueryResult = NonNullable<Awaited<ReturnType<typeof listLeaderRulings>>>
+export type ListLeaderRulingsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the units in dispute that nobody can arbitrate, a row for each unit.
+ *
+ * A row has no answer and no reason. Units an arbiter can rule on are not listed and not counted
+ * either. While the caller still has to annotate the item himself, its units are listed as
+ * blocked. The names of the output types follow the request's language. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Leader Rulings
+ */
+export function useListLeaderRulings<TData = Awaited<ReturnType<typeof listLeaderRulings>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    params: ListLeaderRulingsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLeaderRulings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLeaderRulings>>,
+          TError,
+          Awaited<ReturnType<typeof listLeaderRulings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the units in dispute that nobody can arbitrate, a row for each unit.
+ *
+ * A row has no answer and no reason. Units an arbiter can rule on are not listed and not counted
+ * either. While the caller still has to annotate the item himself, its units are listed as
+ * blocked. The names of the output types follow the request's language. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Leader Rulings
+ */
+export function useListLeaderRulings<TData = Awaited<ReturnType<typeof listLeaderRulings>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    params: ListLeaderRulingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLeaderRulings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLeaderRulings>>,
+          TError,
+          Awaited<ReturnType<typeof listLeaderRulings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the units in dispute that nobody can arbitrate, a row for each unit.
+ *
+ * A row has no answer and no reason. Units an arbiter can rule on are not listed and not counted
+ * either. While the caller still has to annotate the item himself, its units are listed as
+ * blocked. The names of the output types follow the request's language. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Leader Rulings
+ */
+export function useListLeaderRulings<TData = Awaited<ReturnType<typeof listLeaderRulings>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    params: ListLeaderRulingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLeaderRulings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the units in dispute that nobody can arbitrate, a row for each unit.
+ *
+ * A row has no answer and no reason. Units an arbiter can rule on are not listed and not counted
+ * either. While the caller still has to annotate the item himself, its units are listed as
+ * blocked. The names of the output types follow the request's language. A stage without a run
+ * and a task that cannot be seen are both reported as not found.
+ * @summary List Leader Rulings
+ */
+export function useListLeaderRulings<TData = Awaited<ReturnType<typeof listLeaderRulings>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    params: ListLeaderRulingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLeaderRulings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListLeaderRulingsQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return one unit the caller can rule on, with the question and both sides.
+ *
+ * While he still has to annotate the item himself, there are only the question and how many items
+ * of each output type are in dispute. A unit an arbiter can rule on, one that was ruled on, one
+ * that is not in this stage and a task that cannot be seen are all reported as not found.
+ * @summary Get Leader Ruling
+ */
+export const getLeaderRuling = (
+    taskId: string,
+    actingRole: 'project_leader',
+    unitId: string,
+    params: GetLeaderRulingParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<LeaderRulingUnitDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/leader-rulings/${unitId}`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetLeaderRulingQueryKey = (taskId: string,
+    actingRole: 'project_leader',
+    unitId: string,
+    params?: GetLeaderRulingParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/leader-rulings/${unitId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetLeaderRulingQueryOptions = <TData = Awaited<ReturnType<typeof getLeaderRuling>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'project_leader',
+    unitId: string,
+    params: GetLeaderRulingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeaderRuling>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeaderRulingQueryKey(taskId,actingRole,unitId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeaderRuling>>> = ({ signal }) => getLeaderRuling(taskId,actingRole,unitId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && unitId !== null && unitId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeaderRuling>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLeaderRulingQueryResult = NonNullable<Awaited<ReturnType<typeof getLeaderRuling>>>
+export type GetLeaderRulingQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one unit the caller can rule on, with the question and both sides.
+ *
+ * While he still has to annotate the item himself, there are only the question and how many items
+ * of each output type are in dispute. A unit an arbiter can rule on, one that was ruled on, one
+ * that is not in this stage and a task that cannot be seen are all reported as not found.
+ * @summary Get Leader Ruling
+ */
+export function useGetLeaderRuling<TData = Awaited<ReturnType<typeof getLeaderRuling>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    unitId: string,
+    params: GetLeaderRulingParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeaderRuling>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeaderRuling>>,
+          TError,
+          Awaited<ReturnType<typeof getLeaderRuling>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one unit the caller can rule on, with the question and both sides.
+ *
+ * While he still has to annotate the item himself, there are only the question and how many items
+ * of each output type are in dispute. A unit an arbiter can rule on, one that was ruled on, one
+ * that is not in this stage and a task that cannot be seen are all reported as not found.
+ * @summary Get Leader Ruling
+ */
+export function useGetLeaderRuling<TData = Awaited<ReturnType<typeof getLeaderRuling>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    unitId: string,
+    params: GetLeaderRulingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeaderRuling>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeaderRuling>>,
+          TError,
+          Awaited<ReturnType<typeof getLeaderRuling>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one unit the caller can rule on, with the question and both sides.
+ *
+ * While he still has to annotate the item himself, there are only the question and how many items
+ * of each output type are in dispute. A unit an arbiter can rule on, one that was ruled on, one
+ * that is not in this stage and a task that cannot be seen are all reported as not found.
+ * @summary Get Leader Ruling
+ */
+export function useGetLeaderRuling<TData = Awaited<ReturnType<typeof getLeaderRuling>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    unitId: string,
+    params: GetLeaderRulingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeaderRuling>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one unit the caller can rule on, with the question and both sides.
+ *
+ * While he still has to annotate the item himself, there are only the question and how many items
+ * of each output type are in dispute. A unit an arbiter can rule on, one that was ruled on, one
+ * that is not in this stage and a task that cannot be seen are all reported as not found.
+ * @summary Get Leader Ruling
+ */
+export function useGetLeaderRuling<TData = Awaited<ReturnType<typeof getLeaderRuling>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'project_leader',
+    unitId: string,
+    params: GetLeaderRulingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeaderRuling>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLeaderRulingQueryOptions(taskId,actingRole,unitId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Rule on every item of a unit in dispute at once, as an arbiter would; it cannot be changed.
+ *
+ * The unit is settled unless an item is left to the exception pool. The same ruling again changes
+ * nothing and is answered alike, whatever has become of the unit since. A ruling on a unit that
+ * somebody ruled on, one on a review that has changed since, and one on a unit an arbiter can rule
+ * on by now are refused. An item that was not decided and choices that do not fit together are all
+ * reported at once. A unit that is not in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Update Leader Ruling
+ */
+export const updateLeaderRuling = (
+    taskId: string,
+    actingRole: 'project_leader',
+    unitId: string,
+    reviewArbitrationRequest: BodyType<ReviewArbitrationRequest>,
+    params: UpdateLeaderRulingParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<LeaderRulingDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/leader-rulings/${unitId}/leader-ruling`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewArbitrationRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateLeaderRulingMutationKey = () => ['updateLeaderRuling'] as const;
+
+export const getUpdateLeaderRulingMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLeaderRuling>>, TError,UpdateLeaderRulingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLeaderRuling>>, TError,UpdateLeaderRulingMutationVariables, TContext> => {
+
+const mutationKey = getUpdateLeaderRulingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLeaderRuling>>, UpdateLeaderRulingMutationVariables> = (props) => {
+          const {taskId,actingRole,unitId,data,params} = props ?? {};
+
+          return  updateLeaderRuling(taskId,actingRole,unitId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLeaderRulingMutationResult = NonNullable<Awaited<ReturnType<typeof updateLeaderRuling>>>
+    export type UpdateLeaderRulingMutationBody = BodyType<ReviewArbitrationRequest>
+    export type UpdateLeaderRulingMutationError = ErrorType<ErrorResponse>
+    export type UpdateLeaderRulingMutationVariables = {taskId: string;actingRole: 'project_leader';unitId: string;data: BodyType<ReviewArbitrationRequest>;params: UpdateLeaderRulingParams}
+
+    /**
+ * Rule on every item of a unit in dispute at once, as an arbiter would; it cannot be changed.
+ *
+ * The unit is settled unless an item is left to the exception pool. The same ruling again changes
+ * nothing and is answered alike, whatever has become of the unit since. A ruling on a unit that
+ * somebody ruled on, one on a review that has changed since, and one on a unit an arbiter can rule
+ * on by now are refused. An item that was not decided and choices that do not fit together are all
+ * reported at once. A unit that is not in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Update Leader Ruling
+ */
+export const useUpdateLeaderRuling = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLeaderRuling>>, TError,UpdateLeaderRulingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateLeaderRuling>>,
+        TError,
+        UpdateLeaderRulingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateLeaderRulingMutationOptions(options), queryClient);
+    }
 
 /**
  * Return the first review unit of one annotation stage the caller can review now.

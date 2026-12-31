@@ -1,0 +1,384 @@
+{
+  "views": [
+    {
+      "name": "裁定，正式標記 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=annotation-progress&sim_leader_units=1&status=official_run_in_progress",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=OPEN_TASK&tab=annotation-progress",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "裁定的卡片",
+          "prototype": "#leaderAdjudicationSection",
+          "frontend": "[data-testid=leader-ruling-card]"
+        },
+        {
+          "name": "裁定的標題",
+          "prototype": "#leaderAdjudicationSection >> .panel-title",
+          "frontend": "[data-testid=leader-ruling-card] >> h2 >> nth=0"
+        },
+        {
+          "name": "裁定的說明",
+          "prototype": "#leaderAdjudicationSubtitle",
+          "frontend": "[data-testid=leader-ruling-subtitle]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "一個單位",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0",
+          "frontend": "[data-testid=leader-ruling-open]"
+        },
+        {
+          "name": "單位的標題",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> h3",
+          "frontend": "[data-testid=leader-ruling-open] >> h3"
+        },
+        {
+          "name": "審核員的姓名",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-reviewer]",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=leader-ruling-reviewer]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "一個爭議項",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0"
+        },
+        {
+          "name": "是哪一項",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0 >> .leader-adjudication-item-title",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-item-name]"
+        },
+        {
+          "name": "審核員理由",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0 >> [data-leader-adjudication-reviewer-reason]",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-reviewer-reason]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "理由欄",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0 >> textarea",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> textarea",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "padding": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "選項（沒選）",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0 >> [data-choice=adopt_a]",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-a]"
+        },
+        {
+          "name": "確認裁定",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-confirm]",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=leader-ruling-confirm]"
+        }
+      ]
+    },
+    {
+      "name": "裁定，選了一項 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=annotation-progress&sim_leader_units=1&status=official_run_in_progress",
+        "steps": [
+          {
+            "click": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0 >> [data-choice=reject]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=OPEN_TASK&tab=annotation-progress",
+        "steps": [
+          {
+            "click": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-reject]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "選項（選了）",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0 >> [data-choice=reject]",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-reject]"
+        }
+      ]
+    },
+    {
+      "name": "裁定，試標 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=annotation-progress&sim_leader_units=1&status=dry_run_in_progress",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=TRIAL_TASK&tab=annotation-progress",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "誰看得到理由",
+          "prototype": "#leaderAdjudicationReasonVisible",
+          "frontend": "[data-testid=leader-ruling-card] >> [data-testid=ws-arbitration-reason-visible]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "裁定，自己還沒送出 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=annotation-progress&sim_leader_units=1&status=official_run_in_progress&sim_own_pending=med-001",
+        "steps": [
+          {
+            "click": "[data-leader-adjudication-unit] >> nth=0 >> .leader-unit-toggle"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=OWED_TASK&tab=annotation-progress",
+        "steps": [
+          {
+            "click": "[data-testid=leader-ruling-closed] >> nth=0 >> button"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "確認裁定（停用）",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> .own-pending-action >> button",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=leader-ruling-confirm]",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "background-color": {
+                  "light": "rgb(248 250 252)",
+                  "dark": "rgb(31 31 40)"
+                },
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "停用的原因",
+          "prototype": "[data-leader-adjudication-unit] >> nth=0 >> .own-pending-action >> .own-pending-text",
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=leader-ruling-own-first]"
+        }
+      ]
+    },
+    {
+      "name": "例外池，一項 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=annotation-progress&sim_leader_units=1&status=official_run_in_progress",
+        "steps": [
+          {
+            "click": "[data-leader-adjudication-unit] >> nth=0 >> [data-choice=reject] >> nth=0"
+          },
+          {
+            "click": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-confirm]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=POOL_TASK&tab=annotation-progress",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "例外池的卡片",
+          "prototype": "#final-exception-pool",
+          "frontend": "[data-testid=final-exception-card]"
+        },
+        {
+          "name": "例外池的標題",
+          "prototype": "#final-exception-pool >> .panel-title",
+          "frontend": "[data-testid=final-exception-card] >> h2 >> nth=0"
+        },
+        {
+          "name": "例外池的說明",
+          "prototype": "#finalExceptionPoolSubtitle",
+          "frontend": "[data-testid=final-exception-subtitle]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "表格的外框",
+          "prototype": "#final-exception-pool >> .table-wrap",
+          "frontend": "[data-testid=final-exception-card] > div:has(table)"
+        },
+        {
+          "name": "欄頭",
+          "prototype": "#thFepSample",
+          "frontend": "[data-testid=final-exception-card] >> thead >> th >> nth=0",
+          "exceptions": [
+            {
+              "id": "E7",
+              "properties": {
+                "border-width": "0px 0px 1px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "樣本 ID",
+          "prototype": "#final-exception-pool >> #finalExceptionPoolBody >> tr >> nth=0 >> td >> nth=0",
+          "frontend": "[data-testid=final-exception-card] >> tbody >> tr >> nth=0 >> td >> nth=0"
+        },
+        {
+          "name": "標記員",
+          "prototype": "#final-exception-pool >> #finalExceptionPoolBody >> tr >> nth=0 >> td >> nth=1",
+          "frontend": "[data-testid=final-exception-card] >> tbody >> tr >> nth=0 >> td >> nth=1"
+        },
+        {
+          "name": "定案來源與理由",
+          "prototype": "#final-exception-pool >> #finalExceptionPoolBody >> tr >> nth=0 >> td >> nth=4",
+          "frontend": "[data-testid=final-exception-card] >> tbody >> tr >> nth=0 >> td >> nth=4"
+        },
+        {
+          "name": "落入例外池時間",
+          "prototype": "#final-exception-pool >> #finalExceptionPoolBody >> tr >> nth=0 >> td >> nth=5",
+          "frontend": "[data-testid=final-exception-card] >> tbody >> tr >> nth=0 >> td >> nth=5"
+        },
+        {
+          "name": "進入處置",
+          "prototype": "#final-exception-pool >> [data-testid=fep-resolve-link] >> visible=true >> nth=0",
+          "frontend": "[data-testid=final-exception-card] >> [data-testid=fep-resolve-link] >> visible=true"
+        }
+      ]
+    },
+    {
+      "name": "例外池，清空 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=annotation-progress&sim_leader_units=1&status=official_run_in_progress",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=OPEN_TASK&tab=annotation-progress",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "已清空",
+          "prototype": "#finalExceptionPoolEmpty",
+          "frontend": "[data-testid=final-exception-card] >> [data-testid=final-exception-empty]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "兩塊 375",
+      "width": 375,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=annotation-progress&sim_leader_units=1&status=official_run_in_progress",
+        "steps": [
+          {
+            "click": "[data-leader-adjudication-unit] >> nth=0 >> [data-choice=reject] >> nth=0"
+          },
+          {
+            "click": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-confirm]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=POOL_TASK&tab=annotation-progress",
+        "steps": []
+      },
+      "elements": [
+        {
+          "name": "裁定的卡片",
+          "prototype": "#leaderAdjudicationSection",
+          "frontend": "[data-testid=leader-ruling-card]"
+        },
+        {
+          "name": "裁定的標題",
+          "prototype": "#leaderAdjudicationSection >> .panel-title",
+          "frontend": "[data-testid=leader-ruling-card] >> h2 >> nth=0"
+        },
+        {
+          "name": "例外池的卡片",
+          "prototype": "#final-exception-pool",
+          "frontend": "[data-testid=final-exception-card]"
+        },
+        {
+          "name": "例外池的標題",
+          "prototype": "#final-exception-pool >> .panel-title",
+          "frontend": "[data-testid=final-exception-card] >> h2 >> nth=0"
+        }
+      ]
+    }
+  ]
+}

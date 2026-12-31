@@ -35,6 +35,7 @@ __all__ = [
     "review",
     "review_refused",
     "rule",
+    "rule_as_leader",
     "send",
     "with_arbiter",
     "with_reviewer",
@@ -176,6 +177,43 @@ async def rule(
     after = json.loads(await scan.call(read, target, opened))["data"]
     assert first["state"] == after["state"]
     return {"before": before, "ruling": first, "after": after}
+
+
+async def rule_as_leader(scan: Scan, target: Target, choice: str) -> dict[str, Any]:
+    """Rule on a unit nobody can arbitrate as its project leader, and send it once more.
+
+    A third time it is sent with another reason, which is refused because somebody has ruled.
+
+    Returns:
+        What the list, the unit and the pool told before, what the ruling told and how the third one
+        was refused, and what the list and the pool tell now.
+    """
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+
+    async def ask(name: str, **more: Any) -> dict[str, Any]:
+        told = await scan.call(known[name], target, {"params": {"runType": "dry_run"}} | more)
+        answer: dict[str, Any] = json.loads(told)
+        return answer
+
+    async def lists() -> list[Any]:
+        return [(await ask(name))["data"] for name in ("listLeaderRulings", "listFinalExceptions")]
+
+    before, unit = await lists(), (await ask("getLeaderRuling"))["data"]
+    items = [
+        ruled(each["outputType"], each["itemKey"], choice, reason="Made up.")
+        for each in unit["arbitration"]["items"]
+    ]
+    body = arbitration_body(items, unit["reviewRevision"])
+    first, again = [(await ask("updateLeaderRuling", json=body))["data"] for _ in range(2)]
+    assert first == again
+    late = arbitration_body([each | {"reason": "Another."} for each in items])
+    refused = await ask("updateLeaderRuling", json=late)
+    assert refused["code"] == "ARBITRATION_ALREADY_RULED"
+    assert (await ask("getLeaderRuling"))["code"] == "NOT_FOUND"
+    after = await lists()
+    left = len(items) if choice == "neither" else 0
+    assert [each["total"] for each in (*before, *after)] == [1, 0, 0, left]
+    return {"before": before, "unit": unit, "ruling": first, "refused": refused, "after": after}
 
 
 async def resolve_all(scan: Scan, target: Target, action: str) -> dict[str, Any]:

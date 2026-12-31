@@ -77,11 +77,12 @@ async def test_the_stored_definitions_are_those_of_the_models(
 ) -> None:
     """Word for word what the models would create, the columns in their order as well.
 
+    At the head, because the models are those of today: #1259 adds a column to the rulings.
     Three things differ and mean nothing: the order of the constraints, which SQLAlchemy does not
     fix; line breaks, because SQLite adds a column on the line of the one before it; and the quotes
     SQLite puts around the name of a table that was renamed, as a rebuilt one is.
     """
-    await run_alembic(lite, "upgrade", REVISION)
+    await run_alembic(lite, "upgrade", "head")
     stored, _ = await _state(lite)
     made = _open(tmp_path / "models.db")
     try:

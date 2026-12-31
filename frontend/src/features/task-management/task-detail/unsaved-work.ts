@@ -22,6 +22,12 @@ export function hasUnsavedWork(key: string): boolean {
   return isSettingsDirty(key) || isPublishUnfinished(key);
 }
 
+/** What of the two it is; the edits of the settings before what is not finished. */
+export function unsavedKind(key: string): "settings" | "work" | null {
+  if (isSettingsDirty(key)) return "settings";
+  return isPublishUnfinished(key) ? "work" : null;
+}
+
 /** Forgets all of it. */
 export function discardUnsavedWork(key: string): void {
   discardSettingsEdit(key);

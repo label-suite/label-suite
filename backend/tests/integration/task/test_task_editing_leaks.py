@@ -235,6 +235,7 @@ review-submission 「重送得到同一個結果」). It is one whole statement 
 RULINGS = {
     *("getReviewWorkspaceUnit", "updateReviewArbitration", "updateReviewSubmission"),
     *("getExceptionWorkspace", "listExceptionItems", "getExceptionItem"),
+    *("getLeaderRuling", "updateLeaderRuling", "listFinalExceptions"),
     *(
         "updateExceptionResolution",
         "getTaskOverview",
@@ -243,7 +244,11 @@ RULINGS = {
     ),
 }
 """What reads a dispute and its ruling, or counts what was left to the project leader: whole
-statements, which ``tests/unit/test_leak_scan_rules.py`` has with what is refused next to them."""
+statements, which ``tests/unit/test_leak_scan_rules.py`` and ``test_leak_scan_exceptions.py`` have
+with what is refused next to them. Who may read by it is tested for each: a reviewer's in
+``test_arbitration_access.py``, a leader's in ``test_exception_access.py`` and
+``test_leader_ruling_access.py``. Of what a project leader rules on, ``listLeaderRulings`` is not
+here: it reads neither a review nor a vote."""
 OF_REVIEWS = OWN_DRAFTS | OWN_REVIEWS | RULINGS
 
 

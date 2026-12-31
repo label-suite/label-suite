@@ -233,10 +233,20 @@ updatedAt: '2026-12-28'
 | `ARBITRATION_NOT_ALLOWED` | 409 | `task.arbitration_not_allowed` | `service/arbitration.py`：沒有這個單位的仲裁資格；不說是哪一種 |
 | `ARBITRATION_ALREADY_RULED` | 409 | `task.arbitration_already_ruled` | `service/arbitration.py`：已經有人裁定，或自己在別的視窗裁定過不同的內容；那一次讓回合結束也是這個碼 |
 | `ARBITRATION_REVIEW_CHANGED` | 409 | `task.arbitration_review_changed` | `service/arbitration.py`：審核員改過審核，含單位因此定稿、回合因此結束 |
-| `ARBITRATION_INVALID` | 400 | `task.arbitration_invalid` | `service/arbitration.py`：還沒裁定（`ruling_required`）、選的範圍互相重疊（`overlap`）、標籤太多（`too_many`）；`errors` 一次列出全部，位置只有第幾項，沒有鍵 |
+| `ARBITRATION_INVALID` | 400 | `task.arbitration_invalid` | `service/ruling_request.py`：還沒裁定（`ruling_required`）、選的範圍互相重疊（`overlap`）、標籤太多（`too_many`）；`errors` 一次列出全部，位置只有第幾項，沒有鍵 |
 | `ARBITRATION_CONFLICT` | 409 | `task.arbitration_conflict` | `service/closing_actions.py`：那一次執行不再進行，或資料庫放棄了同時的寫入 |
 
 - 另外回 `REVIEW_OWN_ITEM_PENDING`，與內容超過 5 MiB 時的 `ANNOTATION_REQUEST_TOO_LARGE`（`413`）；也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`（項目不是恰好那幾項、理由超過 500 字）。
+
+### task 的負責人裁定
+
+都由 `updateLeaderRuling` 回，拒絕時什麼都沒有寫入。先後是 `REVIEW_OWN_ITEM_PENDING`、`ARBITRATION_ALREADY_RULED`、`ARBITRATION_REVIEW_CHANGED`、`LEADER_RULING_NOT_OPEN`、`422`、`ARBITRATION_INVALID`，都在拿鎖之前判斷。前四個在鎖住任務之後、問執行還在不在進行之前再查一次，鎖住單位之後又查一次。
+
+| 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 |
+| :--- | :--- | :--- | :--- |
+| `LEADER_RULING_NOT_OPEN` | 409 | `task.leader_ruling_not_open` | `service/leader_rulings.py`：有能裁的仲裁者 |
+
+- `ARBITRATION_*` 四個碼、`REVIEW_OWN_ITEM_PENDING` 與 `ANNOTATION_REQUEST_TOO_LARGE` 的意思和 [§task 的仲裁](#task-的仲裁) 相同；沒有 `ARBITRATION_NOT_ALLOWED`。三個讀取與寫入都會回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`。
 
 ### task 的最終例外
 
@@ -311,6 +321,8 @@ updatedAt: '2026-12-28'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-31 | 負責人裁定的錯誤碼已落地，和規劃相同（[§task 的負責人裁定](#task-的負責人裁定)） | 同日規劃列的「規劃」 | [#1259](https://github.com/label-suite/label-suite/issues/1259) |
+| 2026-12-31 | 負責人裁定（規劃，待實作後依程式校正）：一個新的碼，其他沿用仲裁的，理由是畫面要做的事相同（[§task 的負責人裁定](#task-的負責人裁定)） | 無 | [#1259](https://github.com/label-suite/label-suite/issues/1259) |
 | 2026-12-30 | 最終例外已落地並依實作校正：四個碼、HTTP 狀態、訊息鍵與先後和規劃相同；補上每一個在哪裡產生，與自訂答案的兩個代碼（[§task 的最終例外](#task-的最終例外)） | 規劃列的「規劃中」 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 最終例外（規劃，待實作後依程式校正）：四個新的碼；那一項變了與只是用到的實體變了各有自己的碼，理由是畫面一個要重新選、一個看過就能再確認（[§task 的最終例外](#task-的最終例外)） | 無 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 仲裁已落地並依實作校正：五個碼、HTTP 狀態、訊息鍵與先後和規劃相同；補上哪幾個在鎖住之後再查（[§task 的仲裁](#task-的仲裁)） | 規劃列的「規劃中」 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |

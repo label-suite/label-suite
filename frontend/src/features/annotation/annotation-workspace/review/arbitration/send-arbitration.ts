@@ -17,6 +17,7 @@ import type { WorkspaceScope } from "../../annotation-workspace-cache";
 import { readUnit, type UnitReading } from "../review-reads";
 import { OWN_ITEM_PENDING } from "../review-screen";
 import type { KeptReview } from "../review-snapshot";
+import type { RulingProblem } from "./disputes";
 import { rulingOf } from "./unsaved-rulings";
 
 /** A refusal that says what is wrong with one word. */
@@ -30,13 +31,6 @@ type ArbitrationRefusal =
   /** It is not his to rule on now. */
   | "taken"
   | "tooLarge";
-
-/** One item that keeps the ruling. */
-export interface RulingProblem {
-  /** Which item, from 0. */
-  item: number;
-  code: "ruling_required" | "overlap" | "too_many";
-}
 
 /** What came of sending a ruling. */
 export type ArbitrationResult =
@@ -75,7 +69,7 @@ const REFUSALS: Readonly<Record<string, ArbitrationRefusal>> = {
 const CODES: readonly RulingProblem["code"][] = ["ruling_required", "overlap", "too_many"];
 
 /** The items the platform names; it says a number and a word and nothing of the content. */
-function problemsOf(errors: readonly { field: string; code: string }[]): RulingProblem[] {
+export function namedProblems(errors: readonly { field: string; code: string }[]): RulingProblem[] {
   return errors.flatMap(({ field, code }) => {
     const item = Number(/^items\.(\d+)/.exec(field)?.[1] ?? Number.NaN);
     const known = CODES.find((each) => each === code);
@@ -96,7 +90,8 @@ function resultOf(error: unknown): ArbitrationResult {
   if (error.kind !== "http") return unsure;
   const refusal = REFUSALS[error.code ?? ""];
   if (refusal !== undefined) return { kind: refusal };
-  const problems = error.code === "ARBITRATION_INVALID" ? problemsOf(error.fieldErrors ?? []) : [];
+  const problems =
+    error.code === "ARBITRATION_INVALID" ? namedProblems(error.fieldErrors ?? []) : [];
   // Refused for something this version cannot name, it is like any other failure.
   return problems.length > 0 ? { kind: "invalid", problems } : unsure;
 }

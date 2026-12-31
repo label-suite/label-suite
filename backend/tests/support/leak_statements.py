@@ -72,7 +72,8 @@ LAST_REVIEW, VOTES, FINAL_ANSWER = (
         ),
         (
             "annotation_arbitration_vote",
-            r"SELECT :t\.id, :t\.output_key, :t\.item_key, :t\.choice, :t\.reason FROM :t"
+            r"SELECT :t\.id, :t\.output_key, :t\.item_key, :t\.choice, :t\.reason,"
+            r" :t\.ruled_as FROM :t"
             r" WHERE :t\.assignment_id = :v ORDER BY :t\.item_no",
         ),
         (

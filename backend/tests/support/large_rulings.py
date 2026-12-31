@@ -95,6 +95,9 @@ class Rulings:
         resolved: How many of the units that were left, from the ``RESOLVED_FROM``-th in dispute,
             the project leader resolved, which settled them. They have one item each.
         one_left: Whether of the units with ``MANY`` items only the first one was left to him.
+        nobody: Whether nobody arbitrates, so that the project leader rules on what is in dispute.
+        parties: Whether two arbitrate and both are parties to every unit in dispute, so that he
+            rules on it as well; neither of them is the measured reviewer.
     """
 
     settled: int = 0
@@ -103,6 +106,8 @@ class Rulings:
     idle: bool = False
     resolved: int = 0
     one_left: bool = False
+    nobody: bool = False
+    parties: bool = False
 
 
 NO_RULING = Rulings()

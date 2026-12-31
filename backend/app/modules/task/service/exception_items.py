@@ -45,7 +45,7 @@ from app.modules.task.schemas.exceptions import (
     ExceptionWorkspaceData,
     SettledCustomData,
 )
-from app.modules.task.schemas.review_workspace import ReviewAnnotatorData, ReviewedOutputData
+from app.modules.task.schemas.review_workspace import ReviewAnnotatorData
 from app.modules.task.service.annotation_tasks import frozen_settings
 from app.modules.task.service.exception_unit import ExceptionUnit, ExceptionUnitReader
 from app.modules.task.service.exception_viewer import ExceptionViewerReader
@@ -53,7 +53,12 @@ from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import AnnotatorName, annotator_names
 from app.modules.task.service.review_guideline import guideline_groups_data
-from app.modules.task.service.ruling_data import arbitration_data, outcome_of
+from app.modules.task.service.ruling_data import (
+    arbitration_data,
+    outcome_of,
+    ruling_role,
+    submitted_outputs,
+)
 from app.modules.task.service.unit_rulings import DisputedUnit, UnitRulingReader
 from app.modules.task.service.workspace_parts import (
     field_data,
@@ -63,7 +68,7 @@ from app.modules.task.service.workspace_parts import (
 from app.modules.task.work_states import RunType
 from app.modules.task.workspace_settings import WorkspaceCatalog
 
-__all__ = ["ExceptionItemService", "get_exception_item_service"]
+__all__ = ["ExceptionItemService", "get_exception_item_service", "person_data"]
 
 
 def _named(item: DisputeItem) -> AnswerValue:
@@ -75,7 +80,8 @@ def _named(item: DisputeItem) -> AnswerValue:
     return cast(AnswerValue, side.value)
 
 
-def _person(named: AnnotatorName) -> ExceptionPersonData:
+def person_data(named: AnnotatorName) -> ExceptionPersonData:
+    """Return somebody by name as a project leader reads it, and never by Email."""
     is_deleted = named.name is None
     return ExceptionPersonData(
         name=named.name,
@@ -235,7 +241,7 @@ class ExceptionItemService:
                 named=await self._shows_ids(row, [located.assignment_id]),
             )
         unit = await asyncio.to_thread(self._units.worked_out, read)
-        ruler = named[people.ruler]
+        ruler, ruled_as = named[people.ruler], unit.rulings.votes[unit.number].ruled_as
         return await asyncio.to_thread(
             _content,
             unit,
@@ -245,7 +251,9 @@ class ExceptionItemService:
             sample_id=sample_id,
             annotator=named[people.annotator],
             reviewer=named[people.reviewer],
-            ruler=ExceptionRulerData(**ruler.model_dump(), role="arbiter"),
+            ruler=ExceptionRulerData(
+                **ruler.model_dump(), role=ruling_role(ruled_as), ruled_as=ruled_as
+            ),
         )
 
     async def _names(
@@ -255,7 +263,7 @@ class ExceptionItemService:
         item_id = located.dataset_item_id
         submitters = (await self._viewers.submitters(run_id, [item_id])).get(item_id, {})
         found = await annotator_names(self._db, {item_id: {**submitters, **people.users}})
-        return {member: _person(found[item_id, member]) for member in people.users}
+        return {member: person_data(found[item_id, member]) for member in people.users}
 
     async def _shows_ids(self, row: AnnotationTaskRow, slots: Sequence[uuid.UUID]) -> bool:
         return await shows_ids(self._prepared, row.config_version_id, slots)
@@ -291,16 +299,7 @@ def _content(
         sample_id=sample_id,
         position=position,
         item=field_data(unit.fields),
-        answer=[
-            ReviewedOutputData(
-                output_type=each["kind"],
-                value=each["value"],
-                bypassed=each["bypassed"],
-                bypass_reason=each["bypass_reason"],
-                answer_mark=None,
-            )
-            for each in rulings.annotator
-        ],
+        answer=submitted_outputs(rulings),
         annotator=annotator,
         reviewer=reviewer,
         ruler=ruler,

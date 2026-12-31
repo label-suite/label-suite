@@ -270,7 +270,12 @@ def test_only_sending_may_write_one_and_gets_nothing_back(dialect: Dialect) -> N
 # --- What an arbiter reads and writes (#1350) ---------------------------------------------
 
 VOTE, FINAL = AnnotationArbitrationVote, AnnotationFinalAnswer
-RULES_ON = ("getReviewWorkspaceUnit", "updateReviewArbitration")
+RULES_ON = (
+    *("getReviewWorkspaceUnit", "updateReviewArbitration"),
+    *("getLeaderRuling", "updateLeaderRuling"),
+)
+"""Who opens a unit in dispute or rules on it, an arbiter or a project leader (#1259)."""
+WRITES_RULING = ("updateReviewArbitration", "updateLeaderRuling")
 RESOLVES = ("getExceptionItem", "updateExceptionResolution")
 """What a project leader opens and resolves an exception with; both read one unit (#1517). What else
 they may is in ``test_leak_scan_exceptions.py``."""
@@ -287,9 +292,9 @@ def _last_review() -> Select[tuple[uuid.UUID, int, dict[str, object]]]:
     )
 
 
-def _votes() -> Select[tuple[uuid.UUID, str, str, str, str]]:
+def _votes() -> Select[tuple[uuid.UUID, str, str, str, str, str]]:
     return (
-        select(VOTE.id, VOTE.output_key, VOTE.item_key, VOTE.choice, VOTE.reason)
+        select(VOTE.id, VOTE.output_key, VOTE.item_key, VOTE.choice, VOTE.reason, VOTE.ruled_as)
         .where(VOTE.assignment_id == uuid.uuid4())
         .order_by(VOTE.item_no)
     )
@@ -322,7 +327,8 @@ def test_only_the_card_of_a_unit_may_read_its_final_answer(dialect: Dialect) -> 
     final = _said(_finals(), dialect)
 
     assert not forbidden_statement(final, "getReviewWorkspaceUnit")
-    assert forbidden_statement(final, "updateReviewArbitration")
+    for operation in RULES_ON[1:]:
+        assert forbidden_statement(final, operation)
     assert forbidden_statement(re.sub(r" WHERE .*", "", final), "getReviewWorkspaceUnit")
     assert forbidden_statement(final + " OR 1 = 1", "getReviewWorkspaceUnit")
 
@@ -334,9 +340,11 @@ def test_only_ruling_may_write_one_and_gets_nothing_back(
 ) -> None:
     written = _said(insert(table), dialect)
 
-    assert not forbidden_statement(written, "updateReviewArbitration")
-    assert forbidden_statement(written, "getReviewWorkspaceUnit")
-    assert forbidden_statement(f"{written} RETURNING *", "updateReviewArbitration")
+    for operation in WRITES_RULING:
+        assert not forbidden_statement(written, operation)
+        assert forbidden_statement(f"{written} RETURNING *", operation)
+    for operation in ("getReviewWorkspaceUnit", "getLeaderRuling", "listLeaderRulings"):
+        assert forbidden_statement(written, operation)
 
 
 @pytest.mark.parametrize("dialect", DIALECTS, ids=lambda each: each.name)
@@ -354,8 +362,9 @@ def test_nobody_else_may_read_a_ruling(operation: str, dialect: Dialect) -> None
 
 COUNT_THEM = (
     *("getTaskOverview", "getTaskMemberOverview", "createTaskCycleClosure"),
-    *("updateReviewSubmission", "updateReviewArbitration"),
+    *("updateReviewSubmission", "updateReviewArbitration", "updateLeaderRuling"),
     *("getExceptionWorkspace", "listExceptionItems", "updateExceptionResolution"),
+    "listFinalExceptions",
 )
 """Who shows how many items were left to the leader, or has to know whether a run is over."""
 

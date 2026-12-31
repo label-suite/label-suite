@@ -17,11 +17,13 @@ __all__ = [
     "RESOLUTIONS",
     "SENT_BEFORE",
     "VOTES_OF_UNIT",
+    "WHY_LEFT",
 ]
 
 _TOKENS = {
     ":limit": rf"LIMIT {BOUND}(?: OFFSET {BOUND})?",
     ":isnt": "(?:IS DISTINCT FROM|IS NOT)",
+    ":some": rf"{BOUND}(?:, {BOUND})*",
     ":v": BOUND,
 }
 
@@ -117,14 +119,22 @@ EXCEPTIONS = tuple(
  annotation_arbitration_vote.run_id) = :v AND annotation_arbitration_vote.choice = 'neither'
  AND :counts""",
         # Who had a part in its unit.
-        """SELECT :author AS anon_1, annotation_review_unit.reviewer_membership_id,
+        """SELECT annotation_arbitration_vote.id, :author AS anon_1,
+ annotation_review_unit.reviewer_membership_id,
  annotation_review_unit.ruled_by_membership_id FROM annotation_arbitration_vote
  JOIN annotation_review_unit
  ON annotation_review_unit.assignment_id = annotation_arbitration_vote.assignment_id
- WHERE annotation_arbitration_vote.id = :v""",
+ WHERE annotation_arbitration_vote.id IN (:some)""",
     )
 )
 """What finds an exception and its place; nothing in them tells what anybody chose or why."""
+
+WHY_LEFT = _whole(
+    """SELECT annotation_arbitration_vote.id, annotation_arbitration_vote.reason,
+ annotation_arbitration_vote.ruled_as, annotation_arbitration_vote.ruled_at
+ FROM annotation_arbitration_vote WHERE annotation_arbitration_vote.id IN (:some)"""
+)
+"""Why, when and as what somebody ruled on a page of items; for the list of the pool alone."""
 
 RESOLUTIONS = _whole(
     """SELECT annotation_exception_resolution.id, annotation_exception_resolution.vote_id,

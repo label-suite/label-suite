@@ -70,4 +70,18 @@ export { useUnitName } from "./annotation-workspace/review/unit-name";
 export { DECISION_WORDS } from "./annotation-workspace/review/review-decisions";
 export { workspaceNotify } from "./annotation-workspace/workspace-notice";
 export { releaseAnnotationWorkspaceCaches } from "./annotation-workspace/annotation-workspace-cache";
+export {
+  FinalExceptionCard,
+  type FinalExceptionCardProps,
+} from "./leader-rulings/final-exception-card";
+export { LeaderRulingCard, type LeaderRulingCardProps } from "./leader-rulings/leader-ruling-card";
+export {
+  discardTabRulings,
+  hasUnsavedLeaderRulings,
+  pruneUnsavedLeaderRulings,
+  subscribeUnsavedLeaderRulings,
+} from "./leader-rulings/unsaved-leader-rulings";
+export { useUnsavedRulings } from "./leader-rulings/use-unsaved-rulings";
+export { useRulingResults, type RulingResultsOptions } from "./leader-rulings/use-ruling-results";
+export type { LeaderScope } from "./leader-rulings/leader-reads";
 export { NoActionableReview } from "./no-actionable-review";

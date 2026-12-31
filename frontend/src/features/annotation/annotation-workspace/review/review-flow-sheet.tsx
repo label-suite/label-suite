@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { RuledByRole } from "@/api/generated/label-suite.schemas";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -21,17 +22,22 @@ import { ReviewStatusTrack, type UnitState } from "./review-status-track";
 export interface ReviewFlowSheetProps {
   /** How far the unit is. */
   state: UnitState;
-  /** Which way it went; null while the platform has not said. */
+  /** Which way it went; null until it is settled and that was read. */
   route: ReviewRoute | null;
+  /** Who ruled on it, also while something of it is left; null while nobody has. */
+  ruledAs?: RuledByRole | null;
   /** Which edge the panel comes from: right from 768px, bottom below. */
   side: SheetSide;
 }
 
-/** The sentence about its way; null while the way is not known, which a unit nobody reviewed has none of. */
-function routeKey(state: UnitState, route: ReviewRoute | null) {
+/** The sentence about its way; null while the way of a settled unit is not known. */
+function routeKey(state: UnitState, route: ReviewRoute | null, ruledAs: RuledByRole | null) {
   if (state === "pending") return "review.flow.pending";
+  // The platform says no way before a unit is settled, but only one leads into a dispute.
+  if (state === "disputed") return "review.flow.disputed";
   if (route === null) return null;
-  return state === "disputed" ? "review.flow.disputed" : (`review.flow.${route}` as const);
+  if (route === "arbitration" && ruledAs === "project_leader") return "review.flow.leader";
+  return `review.flow.${route}` as const;
 }
 
 /**
@@ -40,9 +46,9 @@ function routeKey(state: UnitState, route: ReviewRoute | null) {
  * than the screen, so it scrolls, also by keyboard, and begins at the node the
  * unit is at.
  */
-export function ReviewFlowSheet({ state, route, side }: ReviewFlowSheetProps) {
+export function ReviewFlowSheet({ state, route, ruledAs = null, side }: ReviewFlowSheetProps) {
   const { t } = useTranslation("annotationWorkspace");
-  const key = routeKey(state, knownRoute(route));
+  const key = routeKey(state, knownRoute(route), ruledAs);
   const showCurrent = useCallback((way: HTMLElement | null) => {
     way?.querySelector("[aria-current=step]")?.scrollIntoView({
       block: "nearest",
@@ -61,7 +67,12 @@ export function ReviewFlowSheet({ state, route, side }: ReviewFlowSheetProps) {
           {t("review.flow.open")}
         </Button>
       </SheetTrigger>
-      <SheetContent side={side} closeLabel={t("review.flow.close")}>
+      <SheetContent
+        side={side}
+        closeLabel={t("review.flow.close")}
+        // 520px: the longest way in Chinese fits (leader-rulings clarification Q18).
+        className={side === "right" ? "max-w-130" : undefined}
+      >
         <SheetHeader>
           <SheetTitle>{t("review.flow.title")}</SheetTitle>
           <SheetDescription data-testid="ws-flow-description">
@@ -76,7 +87,7 @@ export function ReviewFlowSheet({ state, route, side }: ReviewFlowSheetProps) {
             aria-label={t("review.track.label")}
             className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            <ReviewStatusTrack state={state} route={route} />
+            <ReviewStatusTrack {...{ state, route, ruledAs }} />
           </section>
           {key === null ? null : (
             <p

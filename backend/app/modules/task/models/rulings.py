@@ -20,17 +20,18 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UtcDateTime
-from app.modules.task.work_states import ARBITRATION_CHOICES
+from app.modules.task.work_states import ARBITRATION_CHOICES, RULED_AS
 
 __all__ = ["AnnotationArbitrationVote", "AnnotationFinalAnswer"]
 
 
 class AnnotationArbitrationVote(Base):
-    """What an arbiter ruled on one disputed item; a ruling writes one row for every item.
+    """What somebody ruled on one disputed item; a ruling writes one row for every item.
 
     The choice is stored and not the value: the answer, the review and the key never change, so the
     value follows from them. ``item_digest`` stands in the unique key for ``item_key``, which can be
@@ -113,6 +114,19 @@ class AnnotationArbitrationVote(Base):
     )
     ruled_at: Mapped[datetime] = mapped_column(
         UtcDateTime, comment="When the unit was ruled on (UTC); the same as the unit's."
+    )
+    ruled_as: Mapped[str] = mapped_column(
+        String(32),
+        # On the column, where a revision can add it to a table of SQLite without a rebuild.
+        CheckConstraint(
+            "ruled_as IN ({})".format(", ".join(f"'{ruled_as}'" for ruled_as in RULED_AS)),
+            name="ruled_as_allowed",
+        ),
+        server_default=text("'arbiter'"),
+        comment=(
+            "As what somebody ruled: an arbiter, or a project leader for want of an arbiter who"
+            " could."
+        ),
     )
 
 

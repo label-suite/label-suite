@@ -54,6 +54,7 @@ class ConflictStep:
         deleted_code: The code of a deleted account.
         at: When.
         decision: What was decided; ``None`` for the annotator.
+        is_ruling: Whether it is the ruling on the unit.
     """
 
     role: Literal["annotator", "reviewer", "arbiter", "project_leader"]
@@ -61,6 +62,7 @@ class ConflictStep:
     deleted_code: str | None
     at: datetime
     decision: Decision | ArbitrationChoice | Literal["custom", "excluded"] | None
+    is_ruling: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,12 +88,15 @@ _NO_VOTES: Mapping[uuid.UUID, VotedItem] = {}
 def _step(event: HistoryContentRow, vote: VotedItem | None = None) -> ConflictStep:
     decision = _DECISIONS.get(event.action)
     if vote is not None:
+        # An arbiter rules, or a project leader where none can; what is left only he resolves.
+        is_ruling = event.action == "adjudicated"
         return ConflictStep(
-            "arbiter" if event.action == "adjudicated" else "project_leader",
-            event.actor.name,
-            event.actor.deleted_code,
-            event.occurred_at,
-            "excluded" if vote.choice == "exclude" else vote.choice,
+            role=event.actor.acting_as if is_ruling else "project_leader",
+            name=event.actor.name,
+            deleted_code=event.actor.deleted_code,
+            at=event.occurred_at,
+            decision="excluded" if vote.choice == "exclude" else vote.choice,
+            is_ruling=is_ruling,
         )
     return ConflictStep(
         role="annotator" if decision is None else "reviewer",

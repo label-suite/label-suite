@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, case, func, select, update
+from sqlalchemy import CursorResult, ScalarSelect, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.closing import LockedRun
@@ -27,6 +27,7 @@ __all__ = [
     "RevisionValues",
     "SentRevision",
     "UnitStanding",
+    "items_in_dispute",
 ]
 
 
@@ -85,6 +86,20 @@ class UnitStanding:
     review_version: int
     reviewed_at: datetime | None
     settled_at: datetime | None
+
+
+def items_in_dispute() -> ScalarSelect[int]:
+    """Return how many items the last review of a unit left in dispute, for a statement about units.
+
+    It is the number the review was stored with, looked up by its whole key.
+    """
+    unit, sent = AnnotationReviewUnit, AnnotationReviewRevision
+    return (
+        select(sent.dispute_count)
+        .where(sent.assignment_id == unit.assignment_id, sent.version == unit.review_version)
+        .correlate(unit)
+        .scalar_subquery()
+    )
 
 
 class ReviewRevisionRepository:
@@ -221,17 +236,11 @@ class ReviewRevisionRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        unit, sent = AnnotationReviewUnit, AnnotationReviewRevision
+        unit = AnnotationReviewUnit
         if not run_ids:
             return 0
-        items = (
-            select(sent.dispute_count)
-            .where(sent.assignment_id == unit.assignment_id, sent.version == unit.review_version)
-            .correlate(unit)
-            .scalar_subquery()
-        )
         waiting = (
-            select(unit.assignment_id, items.label("items"))
+            select(unit.assignment_id, items_in_dispute().label("items"))
             .where(unit.run_id.in_(run_ids), in_state("disputed"), unit.ruled_at.is_(None))
             .subquery("units")
         )

@@ -154,6 +154,28 @@ async def test_the_arbiter_is_disabled(
     ]
 
 
+async def test_the_arbiter_is_removed_and_still_annotates(
+    client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine
+) -> None:
+    """Scenario: 等待時被移出名冊而還有別的角色: he waits for the task's lock while the leader
+    removes him as a reviewer. That he is an annotator of the task as well is no part of the answer:
+    only the role in the path counts, so the unit is not found."""
+    where = await court(client, account_db)
+    [unit] = where.floor.slots
+    await where.jia.sent(unit, DISPUTE)
+    await where.floor.join(where.arbiter.user_id, "annotator")
+    ruling = _rule(where)
+
+    async with asyncio.timeout(3 * WAIT_SECONDS):
+        leaving = where.floor.remove(where.arbiter.member)
+        left, refused = [await each for each in await in_turn(engine, leaving, ruling)]
+
+    assert left.status_code == 204, left.text
+    told = assert_status(refused, 404, "NOT_FOUND")
+    assert told["data"] is None
+    assert _written(await kept(account_db)) == (1, 0, 0, 0)
+
+
 @each_order
 async def test_another_unit_is_reviewed(
     client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine, ruled_first: bool

@@ -3386,7 +3386,7 @@
       },
       "ExceptionRulerData": {
         "additionalProperties": false,
-        "description": "Who took neither side.\n\nAttributes:\n    role: The part in which he ruled. #1259 adds the project leader.",
+        "description": "Who took neither side.\n\nAttributes:\n    role: The part in which he ruled.\n    ruled_as: The same with the reason why a project leader had to.",
         "properties": {
           "deletedCode": {
             "anyOf": [
@@ -3411,8 +3411,20 @@
             "title": "Name"
           },
           "role": {
-            "const": "arbiter",
+            "enum": [
+              "arbiter",
+              "project_leader"
+            ],
             "title": "Role",
+            "type": "string"
+          },
+          "ruledAs": {
+            "enum": [
+              "arbiter",
+              "leader_no_arbiter",
+              "leader_arbiters_involved"
+            ],
+            "title": "Ruledas",
             "type": "string"
           },
           "shortCode": {
@@ -3431,7 +3443,8 @@
           "name",
           "shortCode",
           "deletedCode",
-          "role"
+          "role",
+          "ruledAs"
         ],
         "title": "ExceptionRulerData",
         "type": "object"
@@ -3568,6 +3581,186 @@
           "traceId"
         ],
         "title": "ExceptionWorkspaceDataResponse",
+        "type": "object"
+      },
+      "FinalExceptionData": {
+        "additionalProperties": false,
+        "description": "One row of the exception pool.\n\nAttributes:\n    exception_id: The item, for the address.\n    sample_id: What the item of the dataset is called.\n    output_type: The output type.\n    annotator: Who annotated the unit.\n    reviewer: Who sent its last review.\n    ruled_as: As what somebody took neither side.\n    arbiter: Who that was, when it was an arbiter; a project leader is not named.\n    reason: Why; an empty text without one, and ``None`` while the row is blocked.\n    entered_at: When.\n    is_blocked: Whether he has to submit his own annotation of the item first.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/ExceptionPersonData"
+          },
+          "arbiter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExceptionPersonData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enteredAt": {
+            "format": "date-time",
+            "title": "Enteredat",
+            "type": "string"
+          },
+          "exceptionId": {
+            "format": "uuid",
+            "title": "Exceptionid",
+            "type": "string"
+          },
+          "isBlocked": {
+            "title": "Isblocked",
+            "type": "boolean"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/ExceptionPersonData"
+          },
+          "ruledAs": {
+            "enum": [
+              "arbiter",
+              "leader_no_arbiter",
+              "leader_arbiters_involved"
+            ],
+            "title": "Ruledas",
+            "type": "string"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exceptionId",
+          "sampleId",
+          "outputType",
+          "annotator",
+          "reviewer",
+          "ruledAs",
+          "arbiter",
+          "reason",
+          "enteredAt",
+          "isBlocked"
+        ],
+        "title": "FinalExceptionData",
+        "type": "object"
+      },
+      "FinalExceptionDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FinalExceptionData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "FinalExceptionDataPage",
+        "type": "object"
+      },
+      "FinalExceptionDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FinalExceptionDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "FinalExceptionDataPageResponse",
         "type": "object"
       },
       "GoogleAuthorizationData": {
@@ -3913,6 +4106,27 @@
         "title": "HealthStatus",
         "type": "string"
       },
+      "HiddenItemsData": {
+        "additionalProperties": false,
+        "description": "How many items of an output type are in dispute, and nothing else of them.\n\nAttributes:\n    output_type: The output type.\n    count: How many.",
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outputType",
+          "count"
+        ],
+        "title": "HiddenItemsData",
+        "type": "object"
+      },
       "ItemFieldData": {
         "additionalProperties": false,
         "description": "One field of a question.\n\nAttributes:\n    name: The column of the dataset.\n    role: Whether it is the input or a reference.\n    format: How it is given.\n    text: The whole value to show as plain text; empty without a value and for ``turns``.\n    turns: For ``turns``, every turn in the order of the data, or an empty list when none\n        of them has a text; else ``None``.",
@@ -4252,6 +4466,359 @@
           "default"
         ],
         "title": "LabelTreeField",
+        "type": "object"
+      },
+      "LeaderRulingData": {
+        "additionalProperties": false,
+        "description": "What a ruling left; the same whether it was sent now or before.\n\nAttributes:\n    state: The state the ruling left the unit in, whatever has become of it since.\n    exception_count: How many items it left to be resolved.",
+        "properties": {
+          "exceptionCount": {
+            "minimum": 0.0,
+            "title": "Exceptioncount",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "finalized",
+              "disputed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "exceptionCount"
+        ],
+        "title": "LeaderRulingData",
+        "type": "object"
+      },
+      "LeaderRulingDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LeaderRulingData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "LeaderRulingDataResponse",
+        "type": "object"
+      },
+      "LeaderRulingListData": {
+        "additionalProperties": false,
+        "description": "One review unit that waits for the project leader's ruling.\n\nAttributes:\n    unit_id: The unit, for the address.\n    dataset_item_id: The item of the dataset.\n    sample_id: What that is called.\n    annotator: Whose work it is.\n    reviewer: Who sent its last review.\n    item_count: How many items are in dispute.\n    is_blocked: Whether he has to submit his own annotation of the item first.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/ExceptionPersonData"
+          },
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "isBlocked": {
+            "title": "Isblocked",
+            "type": "boolean"
+          },
+          "itemCount": {
+            "minimum": 1.0,
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/ExceptionPersonData"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          },
+          "unitId": {
+            "format": "uuid",
+            "title": "Unitid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unitId",
+          "datasetItemId",
+          "sampleId",
+          "annotator",
+          "reviewer",
+          "itemCount",
+          "isBlocked"
+        ],
+        "title": "LeaderRulingListData",
+        "type": "object"
+      },
+      "LeaderRulingPageData": {
+        "additionalProperties": false,
+        "description": "A page of the units that wait for the project leader's ruling; the total counts units.\n\nAttributes:\n    item_count: How many items are in dispute in all of them.\n    opening: Why he rules.\n    output_types: The output types frozen for the stage; empty when the settings are\n        incomplete.\n    item_names: The names of a pair's two inputs; none when the input is no pair.",
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "itemCount": {
+            "minimum": 0.0,
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "itemNames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Itemnames",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LeaderRulingListData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "opening": {
+            "$ref": "#/components/schemas/RulingOpening"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspaceOutputTypeData"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "itemCount",
+          "opening",
+          "outputTypes",
+          "itemNames",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "LeaderRulingPageData",
+        "type": "object"
+      },
+      "LeaderRulingPageDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LeaderRulingPageData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "LeaderRulingPageDataResponse",
+        "type": "object"
+      },
+      "LeaderRulingUnitData": {
+        "additionalProperties": false,
+        "description": "One unit the project leader can rule on.\n\nAttributes:\n    unit_id: The unit.\n    fields: The question: its inputs and references.\n    answer: The submitted annotation, one entry per output type in the settings' order.\n    review_revision: What to send with the ruling.\n    arbitration: What is in dispute.\n    hidden_items: How many items there are instead of those three, which are then ``None``.\n    is_blocked: Whether he has to submit his own annotation of the item first.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewedOutputData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "arbitration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArbitrationData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ItemFieldData"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "hiddenItems": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenItemsData"
+            },
+            "title": "Hiddenitems",
+            "type": "array"
+          },
+          "isBlocked": {
+            "title": "Isblocked",
+            "type": "boolean"
+          },
+          "reviewRevision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewrevision"
+          },
+          "unitId": {
+            "format": "uuid",
+            "title": "Unitid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unitId",
+          "fields",
+          "answer",
+          "reviewRevision",
+          "arbitration",
+          "hiddenItems",
+          "isBlocked"
+        ],
+        "title": "LeaderRulingUnitData",
+        "type": "object"
+      },
+      "LeaderRulingUnitDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LeaderRulingUnitData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "LeaderRulingUnitDataResponse",
         "type": "object"
       },
       "LoginOptionsData": {
@@ -5991,7 +6558,7 @@
       },
       "ReviewConflictStepData": {
         "additionalProperties": false,
-        "description": "What one person did to an item that was in dispute; without a reason or a value.\n\nAttributes:\n    role: In which part he did it.\n    name: The name; ``None`` once the account is deleted.\n    deleted_code: The code of a deleted account; exactly one of the two is there.\n    at: When.\n    decision: What he decided; ``None`` for the annotator.",
+        "description": "What one person did to an item that was in dispute; without a reason or a value.\n\nAttributes:\n    role: In which part he did it.\n    name: The name; ``None`` once the account is deleted.\n    deleted_code: The code of a deleted account; exactly one of the two is there.\n    at: When.\n    decision: What he decided; ``None`` for the annotator.\n    is_ruling: Whether this is the ruling on the unit. What a project leader made of an item\n        that was left to him is none, and may be the same decision.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -6018,6 +6585,10 @@
               }
             ],
             "title": "Deletedcode"
+          },
+          "isRuling": {
+            "title": "Isruling",
+            "type": "boolean"
           },
           "name": {
             "anyOf": [
@@ -6046,7 +6617,8 @@
           "name",
           "deletedCode",
           "at",
-          "decision"
+          "decision",
+          "isRuling"
         ],
         "title": "ReviewConflictStepData",
         "type": "object"
@@ -7718,7 +8290,7 @@
       },
       "ReviewWorkspaceUnitContentData": {
         "additionalProperties": false,
-        "description": "One unit in full.\n\nAttributes:\n    unit_id: The unit.\n    dataset_item_id: The item.\n    state: How far the unit is.\n    branch: What the reviewer can do with it; the screen goes by nothing else.\n    fields: The inputs and references.\n    answer: The annotation under review.\n    entities: The entities a correction of relations can choose from; none when the task marks\n        entities itself, and none when nothing can be decided.\n    draft: The reviewer's decisions; ``None`` when nothing can be decided, whether there are\n        any or not.\n    review_revision: What to send with a review; ``None`` when none can be sent.\n    review: What the reviewer's own account sent last, while the unit is in dispute; ``None``\n        when somebody else did, whether there is a review or not.\n    route: The way a settled unit went; ``None`` for any other unit.\n    final_card: The rest of the card of a settled unit; ``None`` for any other unit.\n    arbitration: What is in dispute; ``None`` unless the reviewer can rule on it now.\n    ruling: What became of a unit that was ruled on and is still in dispute; ``None`` for any\n        other unit.",
+        "description": "One unit in full.\n\nAttributes:\n    unit_id: The unit.\n    dataset_item_id: The item.\n    state: How far the unit is.\n    branch: What the reviewer can do with it; the screen goes by nothing else.\n    fields: The inputs and references.\n    answer: The annotation under review.\n    entities: The entities a correction of relations can choose from; none when the task marks\n        entities itself, and none when nothing can be decided.\n    draft: The reviewer's decisions; ``None`` when nothing can be decided, whether there are\n        any or not.\n    review_revision: What to send with a review; ``None`` when none can be sent.\n    review: What the reviewer's own account sent last, while the unit is in dispute; ``None``\n        when somebody else did, whether there is a review or not.\n    route: The way a settled unit went; ``None`` for any other unit.\n    ruled_as: In which part somebody ruled on the unit, settled or not; ``None`` while nobody\n        has.\n    final_card: The rest of the card of a settled unit; ``None`` for any other unit.\n    arbitration: What is in dispute; ``None`` unless the reviewer can rule on it now.\n    ruling: What became of a unit that was ruled on and is still in dispute; ``None`` for any\n        other unit.",
         "properties": {
           "answer": {
             "$ref": "#/components/schemas/ReviewedAnswerData"
@@ -7817,6 +8389,16 @@
               }
             ]
           },
+          "ruledAs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuledByRole"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ruling": {
             "anyOf": [
               {
@@ -7854,6 +8436,7 @@
           "reviewRevision",
           "review",
           "route",
+          "ruledAs",
           "finalCard",
           "arbitration",
           "ruling"
@@ -8691,6 +9274,13 @@
         "title": "RoleMatrixUpdateRequest",
         "type": "object"
       },
+      "RuledByRole": {
+        "enum": [
+          "arbiter",
+          "project_leader"
+        ],
+        "type": "string"
+      },
       "RulingData": {
         "additionalProperties": false,
         "description": "What became of a unit that was ruled on and is not settled.\n\nAttributes:\n    pending_count: How many items are left to the project leader.\n    items: Every item, in the order it was ruled on.",
@@ -8777,6 +9367,14 @@
         ],
         "title": "RulingItemData",
         "type": "object"
+      },
+      "RulingOpening": {
+        "enum": [
+          "no_arbiter",
+          "arbiters_involved",
+          "none"
+        ],
+        "type": "string"
       },
       "SessionData": {
         "additionalProperties": false,
@@ -8881,6 +9479,10 @@
         "enum": [
           "arbitration_annotator",
           "arbitration_reviewer",
+          "leader_annotator_no_arbiter",
+          "leader_reviewer_no_arbiter",
+          "leader_annotator_arbiters_involved",
+          "leader_reviewer_arbiters_involved",
           "exception_annotator",
           "exception_reviewer",
           "exception_custom"
@@ -8888,11 +9490,20 @@
         "type": "string"
       },
       "SettledBy": {
-        "enum": [
-          "arbiter",
-          "exception_pool"
-        ],
-        "type": "string"
+        "anyOf": [
+          {
+            "enum": [
+              "arbiter",
+              "leader_no_arbiter",
+              "leader_arbiters_involved"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "exception_pool",
+            "type": "string"
+          }
+        ]
       },
       "SettledCustomData": {
         "additionalProperties": false,
@@ -21388,6 +21999,692 @@
           }
         },
         "summary": "Get Exception Workspace",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/final-exceptions": {
+      "get": {
+        "description": "List what is left to be resolved, with who annotated, reviewed and ruled, and why.\n\nThe items are those of the workspace, in the same order. A row has no answer, and no reason\nwhile the caller still has to annotate the item of the dataset himself. A stage without a run\nand a task that cannot be seen are both reported as not found.",
+        "operationId": "listFinalExceptions",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "project_leader",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalExceptionDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Final Exceptions",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings": {
+      "get": {
+        "description": "List the units in dispute that nobody can arbitrate, a row for each unit.\n\nA row has no answer and no reason. Units an arbiter can rule on are not listed and not counted\neither. While the caller still has to annotate the item himself, its units are listed as\nblocked. The names of the output types follow the request's language. A stage without a run\nand a task that cannot be seen are both reported as not found.",
+        "operationId": "listLeaderRulings",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "project_leader",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderRulingPageDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Leader Rulings",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings/{unitId}": {
+      "get": {
+        "description": "Return one unit the caller can rule on, with the question and both sides.\n\nWhile he still has to annotate the item himself, there are only the question and how many items\nof each output type are in dispute. A unit an arbiter can rule on, one that was ruled on, one\nthat is not in this stage and a task that cannot be seen are all reported as not found.",
+        "operationId": "getLeaderRuling",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "project_leader",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The review unit's ID.",
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "description": "The review unit's ID.",
+              "title": "Unitid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderRulingUnitDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Leader Ruling",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings/{unitId}/leader-ruling": {
+      "put": {
+        "description": "Rule on every item of a unit in dispute at once, as an arbiter would; it cannot be changed.\n\nThe unit is settled unless an item is left to the exception pool. The same ruling again changes\nnothing and is answered alike, whatever has become of the unit since. A ruling on a unit that\nsomebody ruled on, one on a review that has changed since, and one on a unit an arbiter can rule\non by now are refused. An item that was not decided and choices that do not fit together are all\nreported at once. A unit that is not in this stage and a task that cannot be seen are both\nreported as not found.",
+        "operationId": "updateLeaderRuling",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "project_leader",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The review unit's ID.",
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "description": "The review unit's ID.",
+              "title": "Unitid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewArbitrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderRulingDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Leader Ruling",
         "tags": [
           "task"
         ]

@@ -83,10 +83,10 @@ function useLead(events: ExceptionEvents, close: (why: ExceptionClosure) => void
   return ({ frame }: ExceptionFrameAnswer, from: string | null, isHandled: boolean) => {
     const { firstId, pendingCount } = frame;
     if (firstId === null) {
-      // What is left waits for his own annotation.
-      const message = t(pendingCount > 0 ? "exception.ownFirst" : "exception.notice.empty");
-      const variant = pendingCount > 0 ? "error" : "info";
-      close({ kind: "leave", notice: { variant, message } });
+      // That nothing is left is said by the pool itself, where he comes to.
+      const isOwed = pendingCount > 0;
+      const notice = { variant: "error", message: t("exception.ownFirst") } as const;
+      close({ kind: "leave", notice: isOwed ? notice : null });
       return;
     }
     if (firstId === from) {

@@ -86,15 +86,14 @@ async function disputeOnScreen(page: Page): Promise<void> {
 /** Opens the unit's way and expects its sentence, and what is walked and what is not. */
 async function expectWay(
   page: Page,
-  words: string | null,
+  words: string,
   nodes: readonly string[],
   walked: readonly string[],
 ): Promise<void> {
   await page.getByTestId("ws-flow-trigger").click();
   const drawer = page.getByRole("dialog");
   await expect(drawer).toBeVisible();
-  if (words === null) await expect(drawer.getByTestId("ws-flow-route")).toHaveCount(0);
-  else await expect(drawer.getByTestId("ws-flow-route")).toHaveText(words);
+  await expect(drawer.getByTestId("ws-flow-route")).toHaveText(words);
   const looks = drawer.getByTestId("review-track-node");
   for (const [index, look] of nodes.entries())
     await expect(looks.nth(index)).toHaveAttribute("data-state", look);
@@ -119,7 +118,12 @@ test("[04-02-S244] 當事人改判為全部通過就定稿: what he sent is ther
   await expect(ownReviewCard(page)).toContainText("單一標籤：修正（修正值：positive）");
   await expect(ownReviewCard(page)).toContainText(REASON);
   await expect(sendButton(page)).toHaveCount(0);
-  await expectWay(page, null, ["todo", "current", "todo"], []);
+  await expectWay(
+    page,
+    "此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。",
+    ["done", "current", "todo"],
+    ["修正或無法裁決"],
+  );
   await ownReviewCard(page).getByRole("button", { name: CHANGE }).click();
   const first = reviewCards(page).first();
   await expect(first).toBeFocused();

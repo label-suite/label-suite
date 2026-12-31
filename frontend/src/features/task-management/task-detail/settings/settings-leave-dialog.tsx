@@ -17,6 +17,8 @@ import { SETTINGS_CANCEL_ID, flushSettingsFocus, requestSettingsFocus } from "./
 export interface SettingsLeaveDialogProps {
   /** True while the question is asked. */
   open: boolean;
+  /** What is lost, when it is more than the section's changes. */
+  description?: string;
   /** 「取消」 or Esc: stay, focus back on the card's 「取消」. */
   onKeepEditing: () => void;
   /** 「放棄變更」: drop the changes and go on. */
@@ -31,7 +33,12 @@ export interface SettingsLeaveDialogProps {
  * it was when no section is in edit (an unfinished publication), and
  * discarding leaves it to the action that goes on.
  */
-export function SettingsLeaveDialog({ open, onKeepEditing, onDiscard }: SettingsLeaveDialogProps) {
+export function SettingsLeaveDialog({
+  open,
+  description,
+  onKeepEditing,
+  onDiscard,
+}: SettingsLeaveDialogProps) {
   const { t } = useTranslation("taskDetail");
   const keepRef = useRef<HTMLButtonElement>(null);
   const discarded = useRef(false);
@@ -64,7 +71,7 @@ export function SettingsLeaveDialog({ open, onKeepEditing, onDiscard }: Settings
       >
         <DialogHeader>
           <DialogTitle>{t("settings.leave.title")}</DialogTitle>
-          <DialogDescription>{t("settings.leave.description")}</DialogDescription>
+          <DialogDescription>{description ?? t("settings.leave.description")}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button ref={keepRef} type="button" variant="outline" onClick={onKeepEditing}>

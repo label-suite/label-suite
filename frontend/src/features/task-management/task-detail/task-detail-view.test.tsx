@@ -73,6 +73,8 @@ function renderView(
         tabHref={hrefOf}
         blocked={blocked}
         settingsKey={settingsEditKey("tab-1", TASK_ID)}
+        rulings={null}
+        exceptions={null}
         guardLeave={guardLeave}
         onAccessLoss={vi.fn()}
         notify={vi.fn()}
@@ -157,14 +159,13 @@ describe("TaskDetailView", () => {
       },
     );
 
-    it("前往標記進度 is not there while the tab has no content", async () => {
-      server.use(
-        overviewHandler(runningOverview({ progress: trialProgress({ submittedWork: 2 }) })).handler,
-      );
+    it("前往標記進度 is there only for what the tab has", async () => {
+      const progress = trialProgress({ submittedWork: 2, exceptionsResolved: 1 });
+      server.use(overviewHandler(runningOverview({ progress })).handler);
       renderView(ready(taskData({ status: "dry_run_in_progress", currentRoundNo: 1 })));
 
       expect(await screen.findByText("尚有 2 筆標註未送出")).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "前往標記進度" })).toBeNull();
+      expect(screen.getAllByRole("link", { name: "前往標記進度" })).toHaveLength(1);
     });
   });
 
@@ -175,7 +176,7 @@ describe("TaskDetailView", () => {
     expect(screen.getByRole("tab", { name: "成員管理" })).toBeInTheDocument();
   });
 
-  it.each(["annotation-progress", "annotation-results", "work-log"] as const)(
+  it.each(["annotation-results", "work-log"] as const)(
     "shows the one temporary sentence on %s, with no button or table",
     (tab) => {
       renderView(ready(), tab);
@@ -290,6 +291,8 @@ describe("TaskDetailView", () => {
           tabHref={(value) => `/task-management/task-detail?task_id=${TASK_ID}&tab=${value}`}
           blocked={null}
           settingsKey={settingsEditKey("tab-1", TASK_ID)}
+          rulings={null}
+          exceptions={null}
           guardLeave={guardLeave}
           onAccessLoss={vi.fn()}
           notify={vi.fn()}

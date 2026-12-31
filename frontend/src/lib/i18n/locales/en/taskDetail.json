@@ -45,7 +45,13 @@
     "back": "Back to task list"
   },
   "notices": {
-    "reviewerMemberManagement": "Reviewers cannot access member management. Redirected to overview."
+    "reviewerMemberManagement": "Reviewers cannot access member management. Redirected to overview.",
+    "reviewerExceptionPool": "Reviewers cannot access the final exception pool. Redirected to overview."
+  },
+  "progress": {
+    "comesLater": "Progress per member comes later. For now, handle rulings and exceptions here.",
+    "draft": "After publishing, items to rule on and handle are listed here.",
+    "toOverview": "Back to overview"
   },
   "overview": {
     "title": "Task status and run control",

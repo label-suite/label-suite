@@ -26,7 +26,7 @@ const LINE = "text-(length:--text-label) [overflow-wrap:anywhere]";
 /**
  * What he decides by (spec 04-02 §例外處置畫面的外殼 第 1、7、9 條): who the two
  * were, what each has, why the reviewer decided so, and who took neither side and
- * why.
+ * why: an arbiter by his name, a project leader by what made it his to rule on.
  */
 export function DisputeSides({ content, disputed, output, item }: DisputeSidesProps) {
   const { t } = useTranslation(["annotationWorkspace", "common"]);
@@ -73,7 +73,10 @@ export function DisputeSides({ content, disputed, output, item }: DisputeSidesPr
         className={`${LINE} mb-(--space-sm) whitespace-pre-line text-muted-foreground`}
       >
         {t("exception.ruler", {
-          arbiter: personName(ruler, t),
+          source:
+            ruler.ruledAs === "arbiter"
+              ? t("exception.arbiter", { name: personName(ruler, t) })
+              : t(`leader.source.${ruler.ruledAs}`),
           reason: reasonOr(rulingReason),
         })}
       </p>

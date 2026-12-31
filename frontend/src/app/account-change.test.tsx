@@ -43,6 +43,11 @@ import {
   workspaceBackend,
   workspaceUrl,
 } from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
+import { hasUnsavedLeaderRulings } from "@/features/annotation";
+import {
+  leaderBackend,
+  leaderUnit,
+} from "@/features/annotation/leader-rulings/leader-fixtures.test-helper";
 import { getToastSnapshot } from "@/features/app-shell/toast-store";
 import { keptTaskInvitation } from "@/features/auth";
 import {
@@ -977,6 +982,29 @@ describe("the exceptions of a project leader", () => {
       expect(notices()).toHaveLength(1);
     });
     expect(document.body).not.toHaveTextContent("CANARY-處置理由");
+  });
+});
+
+describe("the rulings of a project leader", () => {
+  it("what he had not confirmed goes with one notice, and the other account sees none of it", async () => {
+    const user = userEvent.setup();
+    const backend = leaderBackend([leaderUnit({ n: 1 })]);
+    const task = taskData({ status: "official_run_in_progress" });
+    server.use(...backend.handlers, getTaskHandler(task).handler);
+    openAt(`/task-management/task-detail?task_id=${task.id}&tab=annotation-progress`);
+    await user.click(await screen.findByTestId("ws-arbitration-choose-a"));
+    await user.type(screen.getByTestId("ws-arbitration-reason"), "CANARY-裁定理由");
+    expect(hasUnsavedLeaderRulings()).toBe(true);
+    signInElsewhere(OTHER);
+    await user.click(screen.getByRole("tab", { name: "概覽" }));
+    await waitFor(() => {
+      expect(hasUnsavedLeaderRulings()).toBe(false);
+    });
+
+    await waitFor(() => {
+      expect(notices()).toHaveLength(1);
+    });
+    expect(document.body).not.toHaveTextContent("CANARY-裁定理由");
   });
 });
 

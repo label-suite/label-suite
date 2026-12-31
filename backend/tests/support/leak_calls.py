@@ -137,6 +137,7 @@ PATHS: Mapping[str, Mapping[str, str]] = {
         (
             *("getExceptionWorkspace", "listExceptionItems", "getExceptionItem"),
             "updateExceptionResolution",
+            *("listLeaderRulings", "getLeaderRuling", "updateLeaderRuling", "listFinalExceptions"),
         ),
         _AS_LEADER,
     ),
@@ -358,6 +359,9 @@ CALLS: Mapping[str, Build] = {
     "getExceptionWorkspace": _query(runType="dry_run"),
     "listExceptionItems": _query(runType="dry_run"),
     "getExceptionItem": _query(runType="dry_run"),
+    "listLeaderRulings": _query(runType="dry_run"),
+    "getLeaderRuling": _query(runType="dry_run"),
+    "listFinalExceptions": _query(runType="dry_run"),
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,
@@ -391,6 +395,7 @@ CALLS: Mapping[str, Build] = {
     "updateReviewDraft": decisions,
     "updateReviewSubmission": review,
     "updateReviewArbitration": ruling,
+    "updateLeaderRuling": ruling,
     # What a project leader makes of an item nobody took a side of.
     "updateExceptionResolution": resolution,
     # Accounts and settings of the platform.

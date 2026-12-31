@@ -36,6 +36,10 @@ import {
   getTaskHandler,
   taskData,
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
+import {
+  leaderBackend,
+  poolRow,
+} from "@/features/annotation/leader-rulings/leader-fixtures.test-helper";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
@@ -98,7 +102,9 @@ beforeEach(() => {
     exceptionUnit({ n: 1, disputes: [left("心房"), left("淤滯")] }),
     exceptionUnit({ n: 2 }),
   ]);
-  server.use(getTaskHandler(taskData({ id: TASK_ID })).handler);
+  server.use(
+    getTaskHandler(taskData({ id: TASK_ID, status: "official_run_in_progress" }), TASK_ID).handler,
+  );
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -131,6 +137,7 @@ describe("麵包屑", () => {
     await userEvent.click(within(crumbs()[1] ?? document.body).getByRole("link"));
 
     await atPool();
+    expect(await screen.findAllByTestId("fep-row")).toHaveLength(3);
   });
 
   it("speaks English, too", async () => {
@@ -441,8 +448,10 @@ describe("開到已經處置過的，或沒有寫是哪一項", () => {
       openAt(exceptionUrl());
 
       await atPool();
+      expect(await screen.findAllByText(empty)).toHaveLength(1);
       await settled();
-      expect(notices()).toBe(empty);
+      expect(screen.getAllByText(empty)).toHaveLength(1);
+      expect(notices()).toBe("");
       expect(getWorkspaceTabsSnapshot().state.tabs).toHaveLength(1);
     });
   });
@@ -620,5 +629,37 @@ describe("右欄", () => {
     expect(files.map(({ url }) => url.includes("/acting-roles/project_leader/"))).toEqual([
       ...[true, true],
     ]);
+  });
+});
+
+describe("從最終例外池進來與回去的焦點", () => {
+  const screenTitle = () => screen.getByRole("heading", { level: 1 });
+  const poolTitle = () => screen.findByRole("heading", { level: 2, name: /^最終例外池/ });
+
+  it("the keyboard alone: to the title of the screen, and back to the title of the pool", async () => {
+    const pool = leaderBackend([], [poolRow(1, { exceptionId: FIRST })]);
+    server.use(...pool.handlers, ...backend.handlers, taskRoleSummaryHandler(["project_leader"]));
+    openAt(POOL);
+    const [link] = await screen.findAllByTestId("fep-resolve-link");
+    link?.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => {
+      expect(screenTitle()).toHaveTextContent(/^例外處置：/);
+    });
+    await waitFor(() => {
+      expect(screenTitle()).toHaveFocus();
+    });
+    await userEvent.click(within(crumbs()[1] ?? document.body).getByRole("link"));
+    const heading = await poolTitle();
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
+  });
+
+  it("opened by its address, as a reload does, it takes the focus from nobody", async () => {
+    await openException(backend);
+
+    expect(document.body).toHaveFocus();
   });
 });
