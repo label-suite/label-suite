@@ -205,12 +205,40 @@ async function startServer(unknown) {
   };
 }
 
-/** Put into the page before its own scripts: how long each long task took. */
-function watchTasks() {
+/** Put into the page before its own scripts: how long each long task took, in ms. */
+export function watchTasks() {
   window.longTasks = [];
+  const { supportedEntryTypes = [] } = PerformanceObserver;
+  // An observer says nothing of a type it does not know, and would then be taken for a calm page.
+  if (!supportedEntryTypes.includes("longtask")) return;
   new PerformanceObserver((list) => {
     for (const { duration } of list.getEntries()) window.longTasks.push(duration);
   }).observe({ type: "longtask", buffered: true });
+}
+
+/**
+ * Keeps the page busy for a moment and waits until that was reported. What came before it was
+ * reported by then, too, so without it no number may be taken for how busy the page was.
+ */
+async function reportsATask({ busyFor, patience }) {
+  const before = window.longTasks.length;
+  await new Promise((done) => {
+    setTimeout(() => {
+      const end = performance.now() + busyFor;
+      while (performance.now() < end);
+      done();
+    });
+  });
+  const last = performance.now() + patience;
+  const isTold = () => window.longTasks.slice(before).some((duration) => duration >= busyFor - 1);
+  while (!isTold() && performance.now() < last) await new Promise((next) => setTimeout(next, 20));
+  return isTold();
+}
+
+/** Fails unless the page reports a long task that is made for it. */
+export async function proveWatched(page, patience = 5_000) {
+  if (!(await page.evaluate(reportsATask, { busyFor: 120, patience })))
+    throw new Error("the page does not report its long tasks, so how busy it is cannot be told");
 }
 
 /** Opens unit `n` where it is closed, and waits until it can be ruled on. */
@@ -247,6 +275,7 @@ async function goThrough(browser, origin, units) {
   await page.goto(
     `${origin}/task-management/task-detail?task_id=${TASK}&tab=annotation-progress&ap_ruling_limit=100`,
   );
+  await proveWatched(page);
   const session = await context.newCDPSession(page);
   let heap = 0;
   for (let n = 1; n <= units; n += 1) {
@@ -257,6 +286,7 @@ async function goThrough(browser, origin, units) {
   }
   await openUnit(page, 1);
   heap = Math.max(heap, await heapOf(session));
+  await proveWatched(page);
   const busy = (await page.evaluate(() => Math.max(0, ...window.longTasks))) / 1_000;
   let kept = 0;
   for (let n = 1; n <= units; n += 1) if (await isKept(page, n)) kept += 1;

@@ -5,7 +5,7 @@
  * people. Every answer is made up and says nothing about a ground truth (Hard Rule 6).
  * Waits are web-first assertions or expect.poll; there is no fixed sleep.
  */
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
 import { arbitrationCard, openDispute, sendCorrected } from "../shared/annotation-arbitration.ts";
 import { OUTPUTS, SENTENCE } from "../shared/annotation-answering.ts";
@@ -38,6 +38,7 @@ import {
   closedUnits,
   confirmRuling,
   expectOpened,
+  linesOf,
   named,
   openRulings,
   openedUnit,
@@ -48,6 +49,7 @@ import {
   rulingCard,
   rulingChoice,
   rulingItems,
+  shareOfLastLine,
   unitLine,
 } from "../shared/leader-rulings.ts";
 import { switchLanguage } from "../shared/prototype-look.ts";
@@ -141,6 +143,12 @@ test("沒有仲裁者時裁定到定稿: the reviewer reads the ruling, and has 
   await reviewer.goto(unitAddress(task.id, unit));
   await expect(finalCard(reviewer)).toContainText("負責人裁定採用審核員答案（無指定仲裁者）");
   await expect(finalCard(reviewer)).toContainText("positive");
+  // The way he can read there is whole: its first node is not cut off.
+  await reviewer.getByTestId("ws-flow-trigger").click();
+  const way = reviewer.getByRole("region", { name: "審核單位狀態" });
+  await expect(way).toContainText("負責人裁定後");
+  await expect(way.getByText("待審")).toBeInViewport({ ratio: 1 });
+  expect(await way.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
   await reviewer.goto(progressAddress(task.id));
   await expect(reviewer.getByRole("tab", { name: "標記進度" })).toHaveAttribute(
     "aria-selected",
@@ -177,6 +185,14 @@ test("[03-03-S520] 一次只打開一個要裁定的單位: his own annotation f
   );
 
   await test.step("the question is cut in the middle of a line, and scrolls in its own frame", async () => {
+    for (const size of [PHONE, WIDE])
+      for (const language of ["en", "zh-TW"] as const) {
+        await page.setViewportSize(size);
+        await switchLanguage(page, language);
+        const share = await shareOfLastLine(openedUnit(page).getByTestId("leader-ruling-question"));
+        expect(share, `${String(size.width)} ${language}`).toBeGreaterThan(0.2);
+        expect(share, `${String(size.width)} ${language}`).toBeLessThan(0.8);
+      }
     const frame = openedUnit(page).getByRole("region", { name: "題目" });
     const { shown, all } = await frame.evaluate((each) => ({
       shown: each.clientHeight,
@@ -335,6 +351,16 @@ test("裁定時加了仲裁者: nothing is stored, he is told, and the arbiter h
   await expect(arbitrationCard(arbiter)).toBeVisible();
 });
 
+/** Expects each of the three names of a row to stand on one line; returns the annotator's. */
+async function expectWholeNames(row: Locator): Promise<string> {
+  const cells = row.getByRole("cell");
+  const annotator = (await cells.nth(1).textContent()) ?? "";
+  expect(await linesOf(cells.nth(1), annotator), "the annotator").toBe(1);
+  expect(await linesOf(cells.nth(2), "陳怡"), "the reviewer").toBe(1);
+  expect(await linesOf(cells.nth(4), "李雅婷"), "the arbiter").toBe(1);
+  return annotator;
+}
+
 test("[03-03-S288] 例外池逐筆欄位: two annotators of one name, in both languages, each name in one line", async ({
   browser,
   page,
@@ -362,7 +388,7 @@ test("[03-03-S288] 例外池逐筆欄位: two annotators of one name, in both la
     await expect(note).toHaveText(
       "裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果。例外池清空前，回合不會結束，任務也無法標記完成。",
     );
-    const names = [];
+    const names: string[] = [];
     for (const row of await poolRows(page).all()) {
       const cells = row.getByRole("cell");
       await expect(cells).toHaveText([
@@ -374,15 +400,7 @@ test("[03-03-S288] 例外池逐筆欄位: two annotators of one name, in both la
         /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/,
         "進入處置",
       ]);
-      names.push(await cells.nth(1).textContent());
-      for (const at of [1, 2]) {
-        const lines = await cells.nth(at).evaluate((cell) => {
-          const range = document.createRange();
-          range.selectNodeContents(cell);
-          return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
-        });
-        expect(lines).toBe(1);
-      }
+      names.push(await expectWholeNames(row));
     }
     expect(new Set(names).size).toBe(2);
   });
@@ -402,6 +420,18 @@ test("[03-03-S288] 例外池逐筆欄位: two annotators of one name, in both la
       "Entered pool at",
       "Actions",
     ]);
+    for (const row of await poolRows(page).all()) {
+      await expect(row.getByRole("cell")).toHaveText([
+        /^med-2026-\d{3}/,
+        /^王小明 #[0-9A-Za-z]+$/,
+        "陳怡",
+        "Single Label",
+        "李雅婷 · 兩邊都不對",
+        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/,
+        "Resolve",
+      ]);
+      await expectWholeNames(row);
+    }
   });
 });
 
@@ -419,19 +449,32 @@ test("[03-03-S522] 手機不必橫捲就能進入處置, and the sample's id is 
   await expect(poolRows(page)).toHaveCount(1);
 
   await page.setViewportSize(PHONE);
+  await page.goto(progressAddress(task.id));
+  await expect(poolRows(page)).toHaveCount(1);
+  const row = poolRows(page);
   const link = resolveLink(page);
-  await link.scrollIntoViewIfNeeded();
-  await expectNoSideScroll(page);
-  const id = poolRows(page).getByText(unit.sample.sampleId, { exact: false }).first();
-  const lines = await id.evaluate((cell) => {
+  // Before anything is scrolled: under the id, and wholly inside what is seen of the table.
+  await expect(link).toBeVisible();
+  const { sampleId } = unit.sample;
+  expect(await linesOf(row, sampleId)).toBe(1);
+  const place = await link.evaluate((button, id) => {
+    let frame = button.parentElement;
+    while (frame !== null && getComputedStyle(frame).overflowX !== "auto")
+      frame = frame.parentElement;
+    if (frame === null) throw new Error("the table has no frame that scrolls");
+    const [cell] = [...frame.querySelectorAll("td")].filter((td) => td.textContent.startsWith(id));
+    if (cell === undefined) throw new Error("the id is not there");
     const range = document.createRange();
-    range.selectNode(cell.firstChild!);
-    return range.getClientRects().length;
-  });
-  expect(lines).toBe(1);
-  const box = (await link.boundingBox())!;
-  const card = (await poolCard(page).boundingBox())!;
-  expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    range.selectNode(cell.firstChild ?? cell);
+    const [box, seen, name] = [button, frame, range].map((each) => each.getBoundingClientRect());
+    return {
+      scrolled: frame.scrollLeft,
+      isUnder: box!.top >= name!.bottom && box!.left < name!.right,
+      isWhole: box!.left >= seen!.left && box!.right <= seen!.right,
+    };
+  }, sampleId);
+  expect(place).toEqual({ scrolled: 0, isUnder: true, isWhole: true });
+  await expectNoSideScroll(page);
   await link.click();
   await expect(exceptionName(page)).toBeVisible();
 });

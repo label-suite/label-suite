@@ -102,3 +102,33 @@ export async function chooseRulings(page: Page, choices: readonly Choice[]): Pro
     await expect(rulingChoice(page, index, choice)).toHaveAttribute("aria-pressed", "true");
   }
 }
+
+/** On how many lines a text stands that `inside` holds in one piece. */
+export async function linesOf(inside: Locator, text: string): Promise<number> {
+  return inside.evaluate((element, wanted) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const from = (node.textContent ?? "").indexOf(wanted);
+      if (from < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, from);
+      range.setEnd(node, from + wanted.length);
+      return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+    }
+    throw new Error(`"${wanted}" is not there`);
+  }, text);
+}
+
+/** How much of the last line of text that is seen in a frame is seen: 1 when it is whole. */
+export async function shareOfLastLine(frame: Locator): Promise<number> {
+  return frame.evaluate((element) => {
+    const edge = element.getBoundingClientRect().top + element.clientTop + element.clientHeight;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const seen = [...range.getClientRects()].filter(
+      ({ top, height, width }) => top < edge && height > 0 && height < 40 && width > 0,
+    );
+    const last = seen.reduce((one, other) => (other.top > one.top ? other : one));
+    return Math.min(1, (edge - last.top) / last.height);
+  });
+}

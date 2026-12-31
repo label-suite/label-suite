@@ -20,8 +20,10 @@ import {
   UNITS,
   VIEW_CASE,
   answerOf,
+  proveWatched,
   readsOfTheView,
   reasonOf,
+  watchTasks,
 } from "../leader-rulings-view.mjs";
 import { EXCEPTION_LIMIT, LEFT, exceptionOnce, resolutionOf } from "../exception-reads.mjs";
 import {
@@ -1329,6 +1331,37 @@ describe("a page of the largest rulings in a browser", () => {
     assert.deepEqual(judged({ kept: 99 }), [
       `${what("choices and reasons kept")}: 99 rows, expected 100`,
     ]);
+  });
+
+  /** A page of which an observer reports what `report` makes of the time it was kept busy. */
+  const watched = async (t, supportedEntryTypes, report) => {
+    const { window, PerformanceObserver } = globalThis;
+    t.after(() => Object.assign(globalThis, { window, PerformanceObserver }));
+    globalThis.window = {};
+    globalThis.PerformanceObserver = class {
+      static supportedEntryTypes = supportedEntryTypes;
+      constructor(tell) {
+        this.tell = tell;
+      }
+      observe() {
+        const durations = report();
+        setTimeout(() => this.tell({ getEntries: () => durations }), 200);
+      }
+    };
+    watchTasks();
+    await proveWatched({ evaluate: (work, options) => work(options) }, 300);
+  };
+
+  test("an observer that is dead or knows no long tasks fails the measuring", async (t) => {
+    const told = [{ duration: 121 }];
+    await watched(t, ["longtask"], () => told);
+    for (const [types, report] of [
+      [["longtask"], () => []],
+      [["longtask"], () => [{ duration: 60 }]],
+      [["paint"], () => told],
+      [undefined, () => told],
+    ])
+      await assert.rejects(watched(t, types, report), /does not report its long tasks/);
   });
 
   test("a number that is missing is a failure", () => {
