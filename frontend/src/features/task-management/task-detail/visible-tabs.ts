@@ -30,17 +30,20 @@ export function visibleTabs(roles: readonly TaskViewerDataRolesItem[]): TaskDeta
  * The tabs still to come (next-step-links design D5). This is the only list of
  * them: a tab taken out of it draws its content, and what links to it appears.
  */
-const NOT_OPEN = [
-  "annotation-progress",
-  "annotation-results",
-  "work-log",
-] as const satisfies readonly TaskDetailTab[];
+const NOT_OPEN = ["annotation-results", "work-log"] as const satisfies readonly TaskDetailTab[];
+
+/** The tab that has only what the project leader works on, until #1258 opens it to reviewers. */
+const LEADER_ONLY = "annotation-progress" satisfies TaskDetailTab;
 
 /** A tab with its content. */
 export type OpenTab = Exclude<TaskDetailTab, (typeof NOT_OPEN)[number]>;
 
-/** Whether `tab` has its content; else it says that it is not open yet. */
-export function isTabOpen(tab: TaskDetailTab): tab is OpenTab {
+/** Whether `tab` has its content for `roles`; else it says that it is not open yet. */
+export function isTabOpen(
+  tab: TaskDetailTab,
+  roles: readonly TaskViewerDataRolesItem[],
+): tab is OpenTab {
+  if (tab === LEADER_ONLY && !roles.includes("project_leader")) return false;
   return !NOT_OPEN.some((each) => each === tab);
 }
 

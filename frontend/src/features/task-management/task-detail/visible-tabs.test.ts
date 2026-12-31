@@ -6,16 +6,22 @@ import { fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 
+import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
+
 import { TASK_DETAIL_TABS } from "./use-task-detail-params";
 import { isTabOpen, opensElsewhere } from "./visible-tabs";
 
 describe("isTabOpen", () => {
-  it("is false for the three tabs still to come, which say so instead of their content", () => {
-    expect(TASK_DETAIL_TABS.filter((tab) => !isTabOpen(tab))).toEqual([
-      "annotation-progress",
-      "annotation-results",
-      "work-log",
-    ]);
+  // Until #1258 a reviewer still reads that annotation progress is not open.
+  it.each<[TaskViewerDataRolesItem[], string[]]>([
+    [["project_leader"], ["annotation-results", "work-log"]],
+    [
+      ["project_leader", "reviewer"],
+      ["annotation-results", "work-log"],
+    ],
+    [["reviewer"], ["annotation-progress", "annotation-results", "work-log"]],
+  ])("%s: the tabs still to come say so instead of their content", (roles, closed) => {
+    expect(TASK_DETAIL_TABS.filter((tab) => !isTabOpen(tab, roles))).toEqual(closed);
   });
 });
 

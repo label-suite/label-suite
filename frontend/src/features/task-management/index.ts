@@ -27,6 +27,7 @@ export {
   useSettingsLeave,
   useTaskDetail,
   useTaskDetailParams,
+  type LeaderPlace,
   type TaskDetailModel,
   type TaskDetailOptions,
   type TaskDetailParams,

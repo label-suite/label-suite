@@ -18,6 +18,7 @@ import { TaskDetailTabs, TaskDetailTabsSkeleton } from "./task-detail-tabs";
 import { TaskPageLoadError } from "./task-page-load-error";
 import type { TaskDetailState } from "./use-task-detail";
 import { MEMBER_MANAGEMENT_TAB, type TaskDetailTab } from "./use-task-detail-params";
+import { ProgressTab } from "./progress/progress-tab";
 import { isTabOpen, requestTabFocus, visibleTabs } from "./visible-tabs";
 
 /** Props of {@link TaskDetailView}. */
@@ -40,6 +41,10 @@ export interface TaskDetailViewProps {
   onAccessLoss: () => void;
   /** Raises the shell's notice. */
   notify: (notice: ToastNotice) => void;
+  /** What the project leader rules on, for 「標記進度」. */
+  rulings: React.ReactNode;
+  /** The pool of final exceptions, below it. */
+  exceptions: React.ReactNode;
 }
 
 /** The tab, and the section of the settings tab, a condition is dealt with in. */
@@ -54,7 +59,7 @@ const PLACES: Record<ConditionPlace, readonly [tab: TaskDetailTab, section?: Set
 /** Props of {@link TabContent}. */
 interface TabContentProps extends Pick<
   TaskDetailViewProps,
-  "tabHref" | "settingsKey" | "guardLeave" | "onAccessLoss" | "notify"
+  "tabHref" | "settingsKey" | "guardLeave" | "onAccessLoss" | "notify" | "rulings" | "exceptions"
 > {
   /** The tab shown. */
   tab: TaskDetailTab;
@@ -66,7 +71,7 @@ interface TabContentProps extends Pick<
   goTo: TaskDetailViewProps["onSelectTab"];
 }
 
-/** The shown tab's content; the three tabs still to come say so in one sentence. */
+/** The shown tab's content; the tabs still to come say so in one sentence. */
 function TabContent({
   tab,
   task,
@@ -76,9 +81,11 @@ function TabContent({
   guardLeave,
   onAccessLoss,
   notify,
+  rulings,
+  exceptions,
   goTo,
 }: TabContentProps) {
-  if (!isTabOpen(tab)) return <TabNotAvailable />;
+  if (!isTabOpen(tab, task.viewer.roles)) return <TabNotAvailable />;
   if (tab === "overview") {
     return (
       <OverviewTab
@@ -111,6 +118,19 @@ function TabContent({
       />
     );
   }
+  if (tab === "annotation-progress") {
+    return (
+      <ProgressTab
+        isDraft={task.status === "draft"}
+        rulings={rulings}
+        exceptions={exceptions}
+        overviewHref={tabHref("overview")}
+        onOverview={() => {
+          goTo("overview");
+        }}
+      />
+    );
+  }
   // The one that is left: another tab with its content would not compile here.
   tab satisfies typeof MEMBER_MANAGEMENT_TAB;
   return <MembersTab task={task} onRetry={retryAll} onAccessLoss={onAccessLoss} notify={notify} />;
@@ -131,10 +151,8 @@ export function TaskDetailView({
   onSelectTab,
   tabHref,
   blocked,
-  settingsKey,
   guardLeave,
-  onAccessLoss,
-  notify,
+  ...content
 }: TaskDetailViewProps) {
   const { t } = useTranslation("taskDetail");
 
@@ -189,14 +207,12 @@ export function TaskDetailView({
       />
       <TabPanelFrame tab={shown} state="content" onRetry={detail.retryAll}>
         <TabContent
+          {...content}
           tab={shown}
           task={task}
           retryAll={detail.retryAll}
           tabHref={tabHref}
-          settingsKey={settingsKey}
           guardLeave={guardLeave}
-          onAccessLoss={onAccessLoss}
-          notify={notify}
           goTo={(...place) => {
             guardLeave(() => {
               requestTabFocus(tabHref(...place));

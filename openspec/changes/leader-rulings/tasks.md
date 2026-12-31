@@ -75,7 +75,7 @@
 
 ## 7. 前端
 
-- [ ] 7.1 分頁的外框：`TD/visible-tabs.ts` 的 `isTabOpen` 看角色、`TD/task-detail-view.tsx` 收 `rulings` 與 `exceptions` 兩個位置、`TD/progress/progress-tab.tsx`、`progress-empty.tsx`、四個參數用 `frontend/src/lib/use-page-params.ts` 的字首 `ap_ruling_`、`ap_pool_`、`TD/overview/completion-conditions.ts` 只給兩種連結、例外池錨點（整理網址時留著錨點，內容到了才捲）。先寫失敗的 `TD/progress/progress-tab.test.tsx`（順序、最上面那一行、草稿的那一句，兩種語言；註明由 #1258 拿掉）、`TD/visible-tabs.test.ts`、`TD/overview/completion-conditions.test.ts`：「分頁裡有內容的條件才有連結」、`APP/task-detail-page.progress.test.tsx`：`[03-03-S292]`、「標記進度依角色打開」。S463 的既有斷言改成「進度的內容也有了」那一種，註明由 #1258 打開。驗證：以上、`src/features/task-management/task-detail`、`src/app/task-detail-page*.test.tsx`；「前端檢查」（ui §頁面與路由；等 6.1） [@frontend-developer]
+- [x] 7.1 分頁的外框：`TD/visible-tabs.ts` 的 `isTabOpen` 看角色、`TD/task-detail-view.tsx` 收 `rulings` 與 `exceptions` 兩個位置、`TD/progress/progress-tab.tsx`、`progress-empty.tsx`、四個參數用 `frontend/src/lib/use-page-params.ts` 的字首 `ap_ruling_`、`ap_pool_`、`TD/overview/completion-conditions.ts` 只給兩種連結、例外池錨點（整理網址時留著錨點，內容到了才捲）。先寫失敗的 `TD/progress/progress-tab.test.tsx`（順序、最上面那一行、草稿的那一句，兩種語言；註明由 #1258 拿掉）、`TD/visible-tabs.test.ts`、`TD/overview/completion-conditions.test.ts`：「分頁裡有內容的條件才有連結」、`APP/task-detail-page.progress.test.tsx`：`[03-03-S292]`、「標記進度依角色打開」。S463 的既有斷言改成「進度的內容也有了」那一種，註明由 #1258 打開。驗證：以上、`src/features/task-management/task-detail`、`src/app/task-detail-page*.test.tsx`；「前端檢查」（ui §頁面與路由；等 6.1） [@frontend-developer]
 - [ ] 7.2 最終例外池：`LR/final-exception-card.tsx`，由 `frontend/src/features/annotation/index.ts` 匯出，`PG/task-detail-page.tsx` 組進去；連結用 `exceptionHref`，人名用 `personName`。先寫失敗的 `LR/final-exception-card.test.tsx`：`[03-03-S287]`、`[03-03-S289]`、`[03-03-S290]`、`[03-03-S387]`（都兩種語言）、例外池逐筆欄位的字、連結的網址與名稱、讀不到只有這一張而有「重試」、清單變短、分頁列只在超過一頁時有。#1517 的「已清空」通知拿掉（`AW/exception/use-exception-events.ts` 的 `exception.notice.empty` 與兩份語言檔）；`APP/exception-links.test.tsx` 換成「入口只有最終例外池」。`APP/annotation-workspace-page.exception.test.tsx` 改那一則通知的斷言，其他不改。驗證：以上、`AW/exception`；「前端檢查」（ui §最終例外池；等 7.1） [@frontend-developer]
 - [ ] 7.3 負責人裁定的樣子：`LR/leader-ruling-card.tsx`、`ruling-unit.tsx`、`hidden-items.tsx`、`use-leader-rulings.ts`。先寫失敗的 `LR/leader-ruling-card.test.tsx`：`[03-03-S294]`、`[03-03-S385]`、`[03-03-S424]`、`[03-03-S510]`、`[03-03-S512]`（都兩種語言）、0 項時、一次只打開一個、題目的框捲得動也用鍵盤捲得動、標題下面只有審核員而沒有定案來源、兩塊每頁筆數的字（經 `formatPageSizeOption`，元件不改）、打開才讀而收起就放掉、送出的回應延遲時打開別的（只留打開的那一個的內容；失敗後再打開會重讀，選的與理由都在）、一個讀不到、「清單變短時停得住」；`APP/task-detail-page.progress.test.tsx`：`[03-03-S400]`（兩塊、兩種語言）、`[03-03-S519]`（兩種、兩種語言）。驗證：以上、`src/features/annotation`（既有的斷言不改）；「前端檢查」（ui §負責人裁定；D5；等 7.2） [@frontend-developer]
 - [ ] 7.4 確認：`LR/send-leader-ruling.ts`、`use-leader-ruling-submit.ts`，合不起來與會不列入的關係用 `frontend/src/lib/final-answer.ts`。先寫失敗的 `LR/ruling-unit.test.tsx`：`[03-03-S296]`、`[03-03-S511]`（兩種語言）、「沒有寫入時說得出原因」（審核改過時選的留到按「重新載入」）、會不列入的關係、連按只送一次、確認之後的焦點與兩塊、概覽一起重讀；`APP/task-detail-page.progress.test.tsx`：`[03-03-S518]`（兩種、兩種語言）、「送出的頁面已經不在」；`LR/send-leader-ruling.test.ts`：ac 的錯誤表各列、內容沒有出現在主控台。驗證：以上；「前端檢查」（ui §負責人裁定；等 7.3） [@frontend-developer]
@@ -96,7 +96,7 @@
 - [ ] 10.1 `CHANGELOG.md` 加負責人裁定與最終例外池一條，**拿掉「Do not release before #1259 is merged」那一條**，例外處置那一條的「Nothing links to it yet…」也改掉，升版事項寫有負責人裁定的票之後不能降版與退回前一版時會看到什麼。併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-03,04-02`、`pnpm exec openspec validate leader-rulings --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外：`03-task-management`、`04-annotation`）、`design/prototype/`、`design/system/tokens/`。群組 9 的改動交主 session 以 `codex exec` 看過（等 9.2） [@backend-developer]
 - [ ] 10.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（等 10.1） [@backend-developer]
 
-## 30 條的主責測試
+## 32 條的主責測試
 
 沒有寫規格編號的是 03-03；△ 是只驗一部分的，另一半見後面。
 
@@ -105,15 +105,15 @@
 | 後端     | 3.2           | `IT/test_leader_rulings_read.py`                | S262、S293、S386、S509       |    4 |
 | 後端     | 3.3           | `IT/test_final_exceptions.py`                   | S291                         |    1 |
 | 後端     | 4.2           | `IT/test_leader_ruling.py`                      | S295、04-02-S354△            |    2 |
-| 前端     | 7.1、7.3、7.4 | `APP/task-detail-page.progress.test.tsx`        | S292、S400、S518、S519       |    4 |
+| 前端     | 7.1、7.3、7.4 | `APP/task-detail-page.progress.test.tsx`        | S292、S400、S518、S519、S526 |    5 |
 | 前端     | 7.2           | `LR/final-exception-card.test.tsx`              | S287、S289、S290、S387△      |    4 |
 | 前端     | 7.3           | `LR/leader-ruling-card.test.tsx`                | S294、S385、S424、S510、S512 |    5 |
 | 前端     | 7.4           | `LR/ruling-unit.test.tsx`                       | S296、S511                   |    2 |
-| 前端     | 7.5           | `APP/task-detail-page.unsaved-rulings.test.tsx` | S513、S521                   |    2 |
+| 前端     | 7.5           | `APP/task-detail-page.unsaved-rulings.test.tsx` | S513、S521、S525             |    3 |
 | 前端     | 7.6           | `AW/review/final-card.test.tsx`                 | S297△、04-02-S368            |    2 |
 | 前端     | 7.6           | `AW/review/review-flow-sheet.test.tsx`          | 04-02-S496                   |    1 |
 | E2E      | 9.1           | `e2e/task-management/leader-rulings.spec.ts`    | S288、S520、S522             |    3 |
-| 合計     |               |                                                 |                              |   30 |
+| 合計     |               |                                                 |                              |   32 |
 
 別張交來的一半，由本單驗完、結清：S455 的 (2)（9.1）、04-02-S18、S268、S270、S486（7.6）。S231 只驗兩塊的先後（9.1），整條由 #1258 驗完。
 

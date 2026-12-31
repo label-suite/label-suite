@@ -12,6 +12,7 @@ import {
   settingsEditKey,
   useTaskDetail,
   useTaskDetailParams,
+  type LeaderPlace,
   type TaskDetailModel,
 } from "@/features/task-management";
 import { TASK_LIST_HREF } from "@/lib/route-paths";
@@ -61,6 +62,12 @@ function BlockedContent({ kind, taskId }: BlockedContentProps) {
   );
 }
 
+/** What somebody who is no project leader is told when he is sent back to the overview. */
+const REFUSED = {
+  memberManagement: "notices.reviewerMemberManagement",
+  exceptionPool: "notices.reviewerExceptionPool",
+} as const satisfies Record<LeaderPlace, string>;
+
 /** The model the view draws: a tab that is leaving keeps the loading screen. */
 function shownModel(model: TaskDetailModel, leaving: boolean): TaskDetailModel {
   return leaving ? { kind: "loading" } : model;
@@ -82,13 +89,13 @@ export function TaskDetailPage() {
   const tabId = useWorkspaceTabsSnapshot().state.activeId;
   const [search] = useSearchParams();
   const [known, setKnown] = useState<KnownRoles | null>(null);
-  const notifyReviewer = useCallback(() => {
-    showToast({
-      variant: "error",
-      message: t("notices.reviewerMemberManagement"),
-      placement: "bottom-end",
-    });
-  }, [t]);
+  const notifyReviewer = useCallback(
+    (from: LeaderPlace) => {
+      const message = t(REFUSED[from]);
+      showToast({ variant: "error", message, placement: "bottom-end" });
+    },
+    [t],
+  );
   const params = useTaskDetailParams({
     roles: known !== null && known.taskId === search.get("task_id") ? known.roles : null,
     onReviewerRedirect: notifyReviewer,
@@ -142,6 +149,8 @@ export function TaskDetailPage() {
         guardLeave={leave.guardLeave}
         onAccessLoss={detail.recheckAccess}
         notify={showToast}
+        rulings={null}
+        exceptions={null}
       />
       <SettingsLeaveDialog {...leave.dialog} />
     </div>

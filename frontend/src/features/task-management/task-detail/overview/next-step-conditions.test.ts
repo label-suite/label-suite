@@ -27,6 +27,7 @@ import {
   zhText,
   type ConditionChanges,
 } from "./overview-fixtures.test-helper";
+import { WHOLE_TAB } from "./completion-conditions";
 import { nextStepConditions } from "./next-step-conditions";
 import { overviewModel } from "./overview-model";
 
@@ -547,7 +548,7 @@ describe("where a condition that is not met can be dealt with", () => {
     ],
   ])("[03-03-S464] 別頁處理不了的條件沒有連結: %s", (name, overview) => {
     // The page the running conditions link to is there, and still nothing links to it here.
-    const unmet = nextStepConditions(overview, zhText, true)
+    const unmet = nextStepConditions(overview, zhText, WHOLE_TAB)
       .flatMap((group) => group.items)
       .filter((item) => item.status === "unmet");
 

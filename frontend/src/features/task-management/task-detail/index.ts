@@ -12,6 +12,7 @@ export { TaskDetailView, type TaskDetailViewProps } from "./task-detail-view";
 export {
   useTaskDetailParams,
   type TaskDetailParams,
+  type LeaderPlace,
   type TaskDetailTab,
 } from "./use-task-detail-params";
 export {

@@ -8,6 +8,7 @@
  */
 import type {
   TaskOverviewData,
+  TaskProgressConditionDataKey,
   TaskPublicationConditionData,
   TaskPublicationConditionDataKey,
   TaskPublicationOptionData,
@@ -260,14 +261,14 @@ function waitingGroups(overview: TaskOverviewData, t: Translate): ConditionGroup
  * The condition groups for the overview's status, in order; none for a caller
  * who may only read.
  *
- * @param progressOpen As in {@link completionConditions}.
+ * @param places As in {@link completionConditions}.
  */
 export function nextStepConditions(
   overview: TaskOverviewData,
   t: Translate,
-  progressOpen = false,
+  places: readonly TaskProgressConditionDataKey[] = [],
 ): ConditionGroup[] {
   if (overview.status === "draft") return draftGroups(overview, t);
   if (overview.status === "waiting_iaa_confirmation") return waitingGroups(overview, t);
-  return completionConditions(overview, t, progressOpen);
+  return completionConditions(overview, t, places);
 }
