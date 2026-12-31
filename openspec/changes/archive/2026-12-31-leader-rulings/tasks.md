@@ -94,7 +94,7 @@
 ## 10. 最後核對
 
 - [x] 10.1 `CHANGELOG.md` 加負責人裁定與最終例外池一條，**拿掉「Do not release before #1259 is merged」那一條**，例外處置那一條的「Nothing links to it yet…」也改掉，升版事項寫有負責人裁定的票之後不能降版與退回前一版時會看到什麼。併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；MODIFIED 的條文和主規格逐條比。本機執行並回報摘要：「後端檢查」、契約零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-03,04-02`、`pnpm exec openspec validate leader-rulings --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`（模組索引的實作進度除外：`03-task-management`、`04-annotation`）、`design/prototype/`、`design/system/tokens/`。群組 9 的改動交主 session 以 `codex exec` 看過（等 9.2） [@backend-developer]
-- [ ] 10.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（等 10.1） [@backend-developer]
+- [ ] 10.2 以 PR 的 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（等 10.1）（歸檔後的提交由 PR #1545 的 CI 確認，未全部通過不合併） [@backend-developer]
 
 ## 32 條的主責測試
 
