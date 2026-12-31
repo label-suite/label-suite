@@ -36,6 +36,7 @@ __all__ = [
     "AnnotatorShareRepository",
     "RunPosition",
     "ShareItemRow",
+    "held_slots",
     "own_slots",
     "prepared_text",
     "slot_is_named",
@@ -88,14 +89,13 @@ def _of(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
     )
 
 
-def own_slots(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
+def held_slots(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
     """Return the conditions that find the shares' slots without passing anybody else's.
 
     How long a read takes must not tell how many items the others have (Hard Rule 6). The index
     of a task's assignees starts from the holder. The run is compared through a function, which
-    no index can serve, or a database may walk through the whole run instead. For the same
-    reason whatever belongs to a slot is joined with an outer join, although it is always there:
-    the database then cannot begin with the other table.
+    no index can serve, or a database may walk through the whole run instead. Excluded slots are
+    among them; whoever uses this leaves them out.
     """
     slot, member = TaskAnnotationAssignment, TaskMembership
     holders = {share.membership_id for share in shares}
@@ -103,15 +103,17 @@ def own_slots(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
         slot.task_id.in_(select(member.task_id).where(member.id.in_(holders))),
         slot.assignee_membership_id.in_(holders),
         func.coalesce(slot.task_run_id, slot.task_run_id).in_({share.run_id for share in shares}),
-        TaskAnnotationExclusion.id.is_(None),
     )
 
 
-def _listed() -> ColumnElement[bool]:
-    return and_(
-        TaskRunItem.task_run_id == TaskAnnotationAssignment.task_run_id,
-        TaskRunItem.dataset_item_id == TaskAnnotationAssignment.dataset_item_id,
-    )
+def own_slots(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
+    """Return the conditions of the shares' slots, for a statement that joins the exclusions.
+
+    See ``held_slots`` for how they are found. For the same reason whatever belongs to a slot is
+    joined with an outer join, although it is always there: the database then cannot begin with
+    the other table.
+    """
+    return (*held_slots(shares), TaskAnnotationExclusion.id.is_(None))
 
 
 def with_place[*Row](statement: Select[*Row]) -> Select[*Row]:
@@ -362,41 +364,6 @@ class AnnotatorShareRepository:
             .order_by(slot.slot_no)
             .limit(1)
         )
-
-    async def next_unsubmitted(self, share: ShareKey, after_item: uuid.UUID) -> uuid.UUID | None:
-        """Return the next item of a share that is not submitted, in list order.
-
-        It goes on after ``after_item`` and then from the start; each is one ``SELECT`` that
-        stops at the first match. A saved draft is not submitted.
-
-        Args:
-            share: The share.
-            after_item: The item to go on after; it is in the share.
-
-        Returns:
-            The item, or ``None`` when all others are submitted.
-
-        Raises:
-            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
-        """
-        slot = TaskAnnotationAssignment
-        here = await self._session.scalar(
-            select(TaskRunItem.list_position).where(
-                TaskRunItem.task_run_id == share.run_id, TaskRunItem.dataset_item_id == after_item
-            )
-        )
-        left = (
-            join_slot_state(
-                select(slot.dataset_item_id).select_from(slot).join(TaskRunItem, _listed())
-            )
-            .where(*_of([share]), slot_state().in_(("draft", "pending")))
-            .order_by(TaskRunItem.list_position)
-            .limit(1)
-        )
-        following = await self._session.scalar(left.where(TaskRunItem.list_position > here))
-        if following is not None:
-            return following
-        return await self._session.scalar(left.where(TaskRunItem.list_position < here))
 
     async def items_at(self, positions: Collection[RunPosition]) -> Mapping[RunPosition, uuid.UUID]:
         """Return the item at each place, some hundred in one ``SELECT``; one without is missing.

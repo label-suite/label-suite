@@ -20,8 +20,45 @@ export interface FrameAnswer {
   serial: number;
   /** The item of the address when the request was sent. */
   asked: string;
+  /** When the request was sent, as `momentNow` gives it. */
+  askedAt: number;
   /** What the server said. */
   frame: AnnotationWorkspaceData;
+}
+
+/**
+ * Names the round something was read in, within a stage of a task; it is never
+ * used again. Without a run, such as after going back to draft, it names none.
+ */
+export function roundOf({
+  cycleNo,
+  roundNo,
+}: Pick<AnnotationWorkspaceData, "cycleNo" | "roundNo">): string {
+  return `${String(cycleNo)}/${String(roundNo)}`;
+}
+
+let moments = 0;
+
+/** Names this moment; a later one is always greater, which no clock promises. */
+export function momentNow(): number {
+  moments += 1;
+  return moments;
+}
+
+/**
+ * The frame with one more of his items submitted. One of another round stays as
+ * it is; so does one that was asked for after he pressed, for it may have counted
+ * the item already.
+ *
+ * @param answered The frame as it was read.
+ * @param round The round of the submission.
+ * @param sentAt When it was sent, as {@link momentNow} gives it.
+ */
+export function withSubmitted(answered: FrameAnswer, round: string, sentAt: number): FrameAnswer {
+  const { frame, askedAt } = answered;
+  if (roundOf(frame) !== round || askedAt > sentAt) return answered;
+  const submittedCount = Math.min(frame.submittedCount + 1, frame.itemCount);
+  return { ...answered, frame: { ...frame, submittedCount } };
 }
 
 /** The pages of the left column on the screen, first and last, from 0. */

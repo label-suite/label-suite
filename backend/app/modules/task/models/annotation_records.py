@@ -36,6 +36,9 @@ class AnnotationRecord(Base):
     PostgreSQL, JSON text on SQLite), so a new task type needs no new column (Hard Rule 5);
     Python ``None`` is stored as SQL ``NULL`` and rejected by its NOT NULL. "Not started" is
     derived from there being no live record and is never stored.
+
+    PostgreSQL counts the table again after a hundredth of it has changed (revision
+    ``b7d2c9e4f135``); that setting is not declared here, because Alembic does not compare it.
     """
 
     __tablename__ = "annotation_record"

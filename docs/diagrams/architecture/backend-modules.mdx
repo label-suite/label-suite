@@ -4123,7 +4123,7 @@ sequenceDiagram
 - **答案**：三個端點不讀作答內容與受保護的表，不呼叫標記結果的端點與 `AnswerReader`。
 - **測試集**：沒有任何角色看得出哪幾筆屬於測試集，標記員、審核員與兼任專案負責人的人都一樣，也沒有遮蔽的記號。
 - **審核員**：審核的表落地之前，筆數與統計是 `null`，清單是空的一頁。
-- **名額狀態**：`slot_state()` 是一個 `CASE`，依序判定已排除、已提交、未指派、草稿、待處理；`join_slot_state()` 加它要的兩個 `LEFT JOIN`。`RunProgressRepository.slot_counts` 用同樣的順序，兩邊由測試比對。
+- **名額狀態**：`slot_state()` 是一個 `CASE`，依序判定已排除、已提交、未指派、草稿、待處理；`join_slot_state()` 加它要的兩個 `LEFT JOIN`。`RunProgressRepository.slot_counts` 用同樣的順序，兩邊由測試比對。它在任務的鎖裡數整次執行：紀錄的執行與狀態都經函式比，資料庫只剩「一個名額的紀錄」那個整個鍵可用，猜錯表的大小時也不會替每個名額走一遍；排除以 `beside_exclusions` 放在旁邊。替 `annotation_record` 加索引時要重跑 `test_run_progress_volume.py`。
 - **靜態檢查**：`tests/lint/test_annotation_list_readers.py` 擋這幾個檔案讀作答、整次執行的合計，或不經 `item_texts.py` 讀資料集。
 
 | 層 | 檔案 | 做什麼 |
@@ -4543,6 +4543,7 @@ sequenceDiagram
 
 - **誰進得來**：任務與作用角色都在路徑上，只檢查標記員那一個角色與它的格 `annotation.annotate`。任務不存在、已封存、從沒發布過、沒有標記員身分，或路徑上是別的角色，都是同一個 `404`；格關掉是 `403`。讀資料的快照裡再確認一次。審核員有審核單位之前也是 `404`。
 - **看哪一次執行**：試標是目前這一輪最新的回合，正式標記是目前這一輪的那一次。設定讀那一輪凍結的版本，操作指引讀那一次執行釘住的版本，而且只選標記員那一組的文字。
+- **說得出是哪一個回合**：外框與題目都給 `cycleNo` 與 `roundNo`，由 `AnnotationTaskRow.numbers` 和執行同一句讀出來，所以一定是那一次執行的；同一個階段裡兩個數字合起來只指一次執行。沒有執行時是空值，不像任務資訊卡給下一輪的號碼。
 - **三個讀取**：外框（任務名稱、輸出類型、自己的筆數與已送出、操作指引、實際要開的那一筆）；左欄的一頁（佇列位置、狀態、摘要、對話串的則數與人數）；一筆題目（每個欄位的名稱、用途、格式與全文，與自己的作答，見 [§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)）。換筆只讀題目那一個，它的查詢量和自己那一份多大無關。
 - **只算自己那一份**：筆數、位置與進度都只算呼叫者受派、沒有被排除的名額，不讀整次執行或資料集的筆數。網址那一筆不存在、是別人的、是別的回合的或格式不對，外框都換成自己的第一筆，不說原因；直接讀那一筆是 `404`。
 - **題目給什麼**：`fields` 只有設定裡用途是輸入或背景參考的欄位，逐一點名，每一筆都是同樣的幾項；沒有值是空字串。對話串欄位整欄是字串、數字或布林時照文字給，是清單時每一則只顯示設定點名、而且值是字串、數字或布林的子欄位，其他形狀當作沒有值。內容只經 `dataset` 的公開欄位函式，不讀受保護的部分。清單與物件給縮排的 JSON 文字，整筆合計超過 2 MiB 時改成不縮排，仍是全文。設定不整份交出去；預填另外放在 `prefills`，見[§作答的設定與預填](#作答的設定與預填)。
@@ -5696,7 +5697,8 @@ sequenceDiagram
 標記員存草稿、送出，並讀回自己的作答。
 
 - **兩個寫入、一個方法**：`updateAnnotationDraft` 與 `updateAnnotationSubmission` 都送整筆作答，由 `AnnotationWriteService.write` 擁有交易。送出不是收尾動作，不經過 `ClosingActionRunner`，也不呼叫完成檢查。
-- **先檢查、再上鎖**：在一個只讀的快照裡確認那一筆是自己的，讀凍結的設定與題目；作答在另一個執行緒檢查，全部錯誤一次回。通過之後才開寫入的交易，依序是：更新自己標記員資格的最後活動（拿到列鎖）、鎖自己的其他角色、讀時鐘、鎖名額、讀紀錄、寫紀錄、寫歷程、第一次送出時成立審核單位並分派（[§審核的指派與單位狀態](#審核的指派與單位狀態)）、commit。任何一步不成立都 rollback，什麼都不留。下一筆在 commit 之後才找，不拿著任何鎖，因為很長的清單要走一秒以上；找的時候失敗，作答仍已存好，同內容再送一次就會再找。全部送完的接點至少說一次：第一次送出，或同內容再送而沒有剩下的；改過再送不說。
+- **先檢查、再上鎖**：在一個只讀的快照裡確認那一筆是自己的，讀凍結的設定與題目；作答在另一個執行緒檢查，全部錯誤一次回。通過之後才開寫入的交易，依序是：更新自己標記員資格的最後活動（拿到列鎖）、鎖自己的其他角色、讀時鐘、鎖名額、讀紀錄、寫紀錄、寫歷程、第一次送出時成立審核單位並分派（[§審核的指派與單位狀態](#審核的指派與單位狀態)）、commit。任何一步不成立都 rollback，什麼都不留。下一筆在 commit 之後才找，不拿著任何鎖；找的時候失敗，作答仍已存好，同內容再送一次就會再找。全部送完的接點至少說一次：第一次送出，或同內容再送而沒有剩下的；改過再送不說。
+- **找下一筆**：`NextItemRepository.next_unsubmitted`，兩句查詢，和清單多長無關：先查剛送出那一筆的位置；再看它之後的 500 個位置，那裡沒有自己還沒送出的，才把自己的名額各看一次，在後面的優先、再從頭。兩段寫在同一句的 `coalesce` 裡，前一段找到時資料庫不算後一段。每一個位置與名額都各自以整個鍵查一列，不合併也不用 `EXISTS`，所以 PostgreSQL 的統計還不認得這次執行時也不會替每個名額走一遍整份清單。剛送出的那一筆永遠不是答案；不讀別人的名額有幾個。
 - **不鎖任務**：同一個任務的標記員在讀與寫作答時不互相等；只有第一次送出在最後鎖住那一次執行，為了分派審核而一個接一個。別張表的條件（任務有沒有封存、名額有沒有被排除、目前是哪一次執行）一律在拿到鎖之後另一句問，因為 PostgreSQL 等到鎖之後只重讀被鎖的那一列。
 - **重送比內容**：和存著的相同、狀態也已經成立，就回原本的結果，不寫；不看記號，執行已經結束也一樣。內容不同時，修訂記號要相符；記號包含名額、紀錄與版本，名額不同是 `404`。
 - **已送出的可以再送**：審核員送出審核之前，同一份紀錄更新、版本加一、多一筆歷程；第一次送出的時間不變。已送出的不能再存成草稿。
@@ -5715,7 +5717,8 @@ sequenceDiagram
 | 純函式 | `answer_check.py`、`answer_settings.py` | 對照設定與題目的檢查與連帶；從登錄的欄位讀出選項、上限與範圍，也給外框的 `answerRules` |
 | 純函式 | `answer_lock_rules.py`、`answer_revision.py`、`work_timing.py` | 為什麼不能改的先後，與另一個角色讓它定下來了嗎；修訂記號；耗時合不合理 |
 | Repository | `repository/annotation_writes.py` | 最後活動、名額的鎖、鎖到之後的狀態、寫紀錄 |
-| Repository | `repository/annotator_share.py`、`repository/memberships.py` | 下一筆還沒送出的；自己的其他角色 |
+| Repository | `repository/next_item.py` | 下一筆還沒送出的 |
+| Repository | `repository/annotator_share.py`、`repository/memberships.py` | 自己在那一筆的名額；自己的其他角色 |
 
 ```mermaid
 classDiagram
@@ -5757,6 +5760,9 @@ classDiagram
   class AnnotatorShareRepository {
     <<repository>>
     +slot_of(share ShareKey, item_id UUID) UUID | None
+  }
+  class NextItemRepository {
+    <<repository>>
     +next_unsubmitted(share ShareKey, after_item UUID) UUID | None
   }
   class TaskMembershipRepository {
@@ -5771,6 +5777,7 @@ classDiagram
   AnnotationWriteService --> AnswerLockReader
   AnnotationWriteService --> AnnotationWriteRepository
   AnnotationWriteService --> AnnotatorShareRepository
+  AnnotationWriteService --> NextItemRepository
   AnnotationWriteService --> TaskMembershipRepository
   AnnotationWriteService --> record_history
   AnswerLockReader ..> answer_lock_rules
@@ -7175,6 +7182,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-31 | 找下一筆另立 `repository/next_item.py`，先就近再看自己的整份；數名額時紀錄只留整個鍵可查。理由是 PostgreSQL 的統計還不認得一次執行時，原本的兩句會替每個名額走一遍整份（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)、[§04-01 標記清單](#04-01-標記清單)） | `AnnotatorShareRepository.next_unsubmitted`；數名額以外部合併排除 | [#1483](https://github.com/label-suite/label-suite/issues/1483) |
 | 2026-12-30 | 最終例外池已落地並依實作校正：收尾的讀寫另成 `repository/resolutions.py`，理由是只列得出還開著哪些的檔案不該有路讀到決定了什麼；那個單位目前的樣子與一個處置會留下什麼各有一個檔案（[§04-02 最終例外池](#04-02-最終例外池)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；兩者皆非的項沒有人能收尾 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 最終例外池（規劃，待實作後依程式校正）：存選擇與第幾次，不存值；畫面只送回看到第幾次，平台自己算那時與現在，理由是不必信任瀏覽器送來的清單（[§04-02 最終例外池](#04-02-最終例外池)） | 兩者皆非的項沒有人能收尾 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 仲裁已落地並依實作校正：分層與規劃相同，多一個組回應的 `service/ruling_data.py`；審核的分支由六個變八個；歷程的 `RecordedStandings` 答得出誰能仲裁與誰裁定過；裁定過而還沒定稿時只看仲裁資格，理由是離開仲裁者名冊的人不該因為裁定過就看得到還在爭議的內容（[§04-02 仲裁](#04-02-仲裁)、[§04-02 開啟與審核一個單位](#04-02-開啟與審核一個單位)、[§標記歷程](#標記歷程)） | 規劃列的「規劃中」；待仲裁與例外固定是 0 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |

@@ -124,6 +124,8 @@ async def test_a_question_has_its_inputs_and_references_in_full(
             },
         ],
         "prefills": [],
+        "cycleNo": 1,
+        "roundNo": 1,
     }
     assert response.headers["Cache-Control"] == "private, no-store"
     assert "Accept-Language" not in response.headers.get("Vary", "")
