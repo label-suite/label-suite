@@ -19,6 +19,7 @@ import {
   leaveExceptions,
 } from "../shared/annotation-exception.ts";
 import { signedInPerson } from "../shared/annotation-list-page.ts";
+import { fulfillError, gate } from "../shared/api-stubs.ts";
 import {
   finalCard,
   readUnit,
@@ -342,6 +343,102 @@ test("一項兩者皆非經例外池收尾: from the pool into it and back, and 
   });
   expect((await readUnit(reviewer, task.id, unit.unitId)).state).toBe("finalized");
 });
+
+/** Expects the pool's title to have the focus, whole in the window and with nothing over it. */
+async function expectPoolInView(page: Page): Promise<void> {
+  const heading = poolCard(page).getByRole("heading", { level: 2 });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  const isSeen = () =>
+    heading.evaluate((element) => {
+      const { left, top, height } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(left + 5, top + height / 2));
+    });
+  await expect.poll(isSeen).toBe(true);
+}
+
+for (const size of [WIDE, PHONE])
+  test(`回最終例外池時標題在視窗裡 (${String(size.width)}): a unit above it comes late or not at all, and nobody is pulled back`, async ({
+    browser,
+    page,
+  }) => {
+    const made = await reviewed(browser, page, {
+      ...{ outputs: [entity], records: named(3, LONG) },
+    });
+    const { task, page: reviewer } = made;
+    const [first, second] = [unitAt(made.units, 1), unitAt(made.units, 2)];
+    await sendCorrected(reviewer, task.id, first.unitId, ONE);
+    await sendCorrected(reviewer, task.id, second.unitId, THREE);
+    await openRulings(page, task.id, first.unitId);
+    await chooseRulings(page, ["neither"]);
+    await confirmRuling(page).click();
+    await expect(poolRows(page)).toHaveCount(1);
+    await expectOpened(page, second.unitId);
+    await page.setViewportSize(size);
+    const address = `${progressAddress(task.id)}#final-exception-pool`;
+    const unitAddressOf = (url: URL) => url.pathname.endsWith(`/leader-rulings/${second.unitId}`);
+    /** Opens the address in a page of its own state, with the unit above held back. */
+    const arrive = async () => {
+      const { opened, open } = gate();
+      await page.route(unitAddressOf, async (route) => {
+        await opened;
+        await route.continue();
+      });
+      await page.goto("about:blank");
+      await page.goto(address);
+      await expect(poolRows(page)).toHaveCount(1);
+      await expect(poolCard(page).getByRole("heading", { level: 2 })).toBeFocused();
+      return async () => {
+        open();
+        await expect(rulingItems(page)).toHaveCount(3);
+        await page.unrouteAll({ behavior: "wait" });
+      };
+    };
+
+    await test.step("the unit comes late", async () => {
+      const release = await arrive();
+      await release();
+      await expectPoolInView(page);
+    });
+
+    await test.step("he scrolls meanwhile: he stays where he went", async () => {
+      const release = await arrive();
+      await page.mouse.move(size.width / 2, 400);
+      await page.mouse.wheel(0, -20_000);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await release();
+      await expect(openedUnit(page)).toBeVisible();
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+
+    await test.step("the unit cannot be read", async () => {
+      await page.route(unitAddressOf, (route) => fulfillError(route, 500, "INTERNAL_ERROR"));
+      await page.goto("about:blank");
+      await page.goto(address);
+      await expect(openedUnit(page).getByText("這個審核單位載入失敗")).toBeVisible();
+      await expectPoolInView(page);
+      await page.unrouteAll({ behavior: "wait" });
+    });
+
+    await test.step("back by the breadcrumb, and after the last item is settled", async () => {
+      await resolveLink(page).click();
+      await expect(exceptionName(page)).toBeVisible();
+      await page
+        .getByRole("navigation", { name: "頁面路徑" })
+        .getByRole("link", { name: task.name })
+        .click();
+      await expectAtPool(page, task.id);
+      await expect(rulingItems(page)).toHaveCount(3);
+      await expectPoolInView(page);
+      await resolveLink(page).click();
+      await decideOn(page, "annotator");
+      await confirmButton(page).click();
+      await expectAtPool(page, task.id);
+      await expect(rulingItems(page)).toHaveCount(3);
+      await expect(poolCard(page)).toContainText("最終例外池已清空");
+      await expectPoolInView(page);
+    });
+  });
 
 test("裁定時加了仲裁者: nothing is stored, he is told, and the arbiter has the unit in a browser of his own", async ({
   browser,

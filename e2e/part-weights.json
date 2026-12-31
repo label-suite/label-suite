@@ -73,7 +73,7 @@
     "system-health/dev-gallery.spec.ts": 17,
     "system-health/dev-health.spec.ts": 2,
     "system-health/dev-pages.spec.ts": 9,
-    "task-management/leader-rulings.spec.ts": 124,
+    "task-management/leader-rulings.spec.ts": 170,
     "task-management/list-pagination-acceptance.spec.ts": 52,
     "task-management/member-list-sorting.spec.ts": 59,
     "task-management/next-step-links.spec.ts": 142,

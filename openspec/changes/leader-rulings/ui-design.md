@@ -38,7 +38,7 @@ change `leader-rulings`（issue #1259）的畫面設計：任務詳情「標記�
 | `/task-management/task-detail?…&tab=annotation-progress` | `TaskDetailPage` | §標記進度  | 專案負責人 |
 
 - 參數：`ap_ruling_page`、`ap_ruling_limit`、`ap_pool_page`、`ap_pool_limit`；規則同這一頁既有的分頁參數，預設不寫
-- 錨點 `#final-exception-pool`（`exceptionPoolHref` 已經這樣寫）：讀到內容之後捲過去，整理網址時要留著錨點（`setSearch` 會把它丟掉），焦點到那一塊的標題。只有審核員角色的人用它直連：回概覽，通知 `審核員無權限檢視最終例外池，已導回概覽。`（英文 `Reviewers cannot access the final exception pool. Redirected to overview.`，原型的字）
+- 錨點 `#final-exception-pool`（`exceptionPoolHref` 已經這樣寫）：讀到內容之後捲過去；上面的內容晚到、頁面還在變高時，標題留在視窗裡，他一捲動、按鍵或點按就不再跟；整理網址時要留著錨點（`setSearch` 會把它丟掉），焦點到那一塊的標題。只有審核員角色的人用它直連：回概覽，通知 `審核員無權限檢視最終例外池，已導回概覽。`（英文 `Reviewers cannot access the final exception pool. Redirected to overview.`，原型的字）
 
 ### 到 #1258 為止
 
