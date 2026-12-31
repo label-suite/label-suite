@@ -595,7 +595,11 @@
     /* Keep the final exception pool's resolve action on one line; the table
        already scrolls horizontally (.table-scroll) on narrow viewports
        instead of wrapping the action button (issue singyichen/label-suite#1057). */
-    #finalExceptionPoolSection .member-table td:last-child { white-space: nowrap; }
+    #final-exception-pool .member-table td:last-child,
+    /* 樣本 ID 不在連字號斷行，人名不斷行（§最終例外池 第 7 條）。 */
+    #final-exception-pool .member-table td:nth-child(-n+3),
+    .fep-name { white-space: nowrap; }
+    .fep-action-narrow { display: none; }
     #final-exception-pool .mini-btn { white-space: nowrap; }
     .pagination {
       display: flex;
@@ -989,14 +993,10 @@
     .ar-classif-chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .ar-classif-chip { display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 12px; background: var(--color-accent-bg); color: var(--color-accent); border: 1px solid var(--color-accent-border); white-space: nowrap; }
     .member-detail-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-sm); }
-    .leader-adjudication-answers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--space-sm); margin: 6px 0 8px; font-size: 13px; }
-    .leader-adjudication-answers dt { color: var(--color-text-soft); }
-    .leader-adjudication-answers dd { margin: 0; color: var(--color-ink); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
     /* 自己還沒送出標記的那幾筆（規格 03-03 §標記結果 第 35～37 條、§負責人裁定 第 12 條、§最終例外池 第 12 條）：
        藏起來的格子不著色，停用的按鈕旁邊寫原因。 */
     .own-pending-text { font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); white-space: normal; }
     .annotator-row > .own-pending-text { flex-shrink: 0; white-space: nowrap; }
-    .leader-adjudication-answers dd.own-pending-text { font-weight: 400; color: var(--color-ink-muted); }
     .own-pending-action { display: flex; align-items: center; gap: var(--space-sm); }
     .own-pending-action .mini-btn { flex-shrink: 0; }
     td .own-pending-action .own-pending-text { min-width: 150px; }
@@ -1004,14 +1004,31 @@
     .schema-toggle-card.is-fixed,
     .schema-toggle-card.is-fixed .toggle-slider { cursor: not-allowed; }
     .schema-toggle-card.is-fixed .toggle-switch { opacity: 0.45; }
-    .leader-adjudication-choices { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+    .leader-adjudication-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+    .leader-choice { height: auto; min-height: 30px; max-width: 100%; text-align: left; white-space: pre-line; overflow-wrap: anywhere; }
+    .leader-choice[aria-pressed="true"],
+    .leader-choice[aria-pressed="true"]:hover:not(:disabled) { background: var(--color-success-bg); color: var(--color-success); border-color: var(--color-success-border); }
+    .leader-unit-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .leader-unit-toggle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+    .leader-unit-toggle > svg { flex: none; color: var(--color-ink-muted); }
+    .leader-unit-toggle[aria-expanded="true"] > svg { transform: rotate(90deg); }
+    .leader-unit-name { min-width: 0; overflow-wrap: anywhere; }
+    .leader-unit-counts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-sm); margin-left: auto; font-size: 12px; font-weight: 400; white-space: nowrap; color: var(--color-ink-muted); }
+    .leader-unit-reviewer { margin: 6px 0 0; overflow-wrap: anywhere; }
+    /* 桌機看得到五行半、手機九行半，最後那半行讓人看得出下面還有（§負責人裁定 第 14 條）。 */
+    .leader-question { --question-lines: 5.5; margin: 10px 0 12px; padding: var(--space-lg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+    .leader-question-title { margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+    .leader-question-text { max-height: calc(var(--question-lines) * 1.8em); overflow-y: auto; border-radius: var(--radius-sm); font-size: 15px; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+    .leader-question-text:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+    .leader-reload { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-top: var(--space-sm); font-size: 13px; color: var(--color-error); }
+    .progress-block-retry { margin-top: var(--space-sm); }
     .leader-adjudication-hint { margin: 2px 0 8px; }
     .leader-adjudication-unit { padding: var(--space-md) 0; border-top: 1px solid var(--color-border); }
-    .leader-adjudication-unit > h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-    .leader-adjudication-item { padding: 10px 0; }
-    .leader-adjudication-item + .leader-adjudication-item { border-top: 1px solid var(--color-border); }
-    .leader-adjudication-item-title { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-    .leader-adjudication-why { margin: 0 0 8px; overflow-wrap: anywhere; }
+    .leader-adjudication-unit > h3 { margin: 0; font-size: 14px; }
+    .leader-adjudication-item { margin: 0; padding: 10px 0; border-top: 1px solid var(--color-border); }
+    .leader-adjudication-item .input-textarea { display: block; min-height: 66px; margin: 6px 0 8px; }
+    .leader-adjudication-item-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+    .leader-adjudication-why { margin: 0 0 6px; white-space: pre-line; overflow-wrap: anywhere; }
     .leader-adjudication-leaving { margin: 0 0 8px; font-size: 13px; overflow-wrap: anywhere; }
     .leader-adjudication-leaving:empty { display: none; }
     .leader-adjudication-hint:empty { display: none; }
@@ -1037,6 +1054,10 @@
     .settings-section .kv-dl-key { padding: 0 16px 0 0; }
 
     @media (max-width: 767px) {
+      .leader-question { --question-lines: 9.5; }
+      .fep-action-narrow { display: block; margin-top: 6px; }
+      .fep-action-narrow.own-pending-action { display: flex; flex-direction: column; align-items: flex-start; }
+      #final-exception-pool .member-table :is(th, td):last-child { display: none; }
       .layout { padding: var(--space-md) var(--space-md) var(--space-xl); }
       .settings-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); }
       .settings-section-nav { flex-direction: row; }
@@ -2777,7 +2798,11 @@
       progressRoundGroupAria: '選擇回合',
       progressBarAriaTpl: '{name} 的送出進度',
       finalExceptionPoolTpl: '最終例外池 · {count} 項待處置',
-      finalExceptionPoolSubtitle: '仲裁裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果，例外池清空前任務無法標記完成。',
+      finalExceptionPoolSubtitle: '裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果。例外池清空前，回合不會結束，任務也無法標記完成。',
+      finalExceptionPoolName: '最終例外池',
+      finalExceptionPoolLoadFailed: '最終例外池載入失敗',
+      poolPaginationTpl: '共 {total} 項 · 第 {page} / {totalPages} 頁',
+      fepSubmitFirst: '先送出自己的標記，才能處置這一筆',
       finalExceptionPoolEmptyText: '最終例外池已清空',
       thFepSample: '樣本 ID',
       thFepAnnotator: '標記員',
@@ -2806,22 +2831,39 @@
       leaderAdjudicationInvolvedSubtitle: '沒有仲裁者可以裁定的爭議項目，由專案負責人裁定；裁定理由選填。',
       leaderAdjudicationReasonVisible: '這一回合結束後，標記員看得到你的姓名和這段理由。請不要寫出其他標記員的答案。',
       leaderAdjudicationReasonLimit: '已達字數上限 500 字',
-      leaderAdjudicationPeopleTpl: '標記員：{annotator} · 審核員：{reviewer}',
+      leaderReviewerTpl: '審核員：{name}',
+      leaderQuestionTitle: '原始文本',
+      leaderUnitCountTpl: '{n} 項待裁定',
+      leaderUnitChosenTpl: '已選 {m} 項',
+      leaderHiddenTpl: '{type} · {n} 項，送出後顯示',
+      leaderHiddenOneTpl: '{type} · {n} 項，送出後顯示',
+      leaderSubmitFirst: '先送出自己的標記，才能裁定這一筆',
+      leaderReviewChanged: '內容有變動，重新載入後再確認。',
+      leaderReload: '重新載入',
+      leaderRulingDone: '已完成裁定：{unit}',
+      leaderArbiterNow: '現在有仲裁者可以裁定「{unit}」，這次沒有存入。',
+      leaderUnitLeft: '{unit}現在不用由你裁定了，剛才選的沒有存入。',
+      leaderRulingTaken: '這個單位已經有人裁定，這次沒有送出。',
+      leaderReviewJustChanged: '審核員剛才改了審核，這次沒有送出。請重新載入，看過新的審核再裁定。',
+      leaderAdjudicationName: '負責人裁定',
+      leaderAdjudicationLoadFailed: '負責人裁定載入失敗',
+      rulingPaginationTpl: '共 {total} 個審核單位 · 第 {page} / {totalPages} 頁',
+      blockPageSizeLabel: ' / 頁',
       leaderAdjudicationReviewerReasonTpl: '審核員理由：{reason}',
       leaderAdjudicationNoItem: '不標這一項',
       leaderAdjudicationIncomplete: '請完成所有爭議項目的裁定',
       rulingCloseTitle: '放棄還沒存下來的審核內容？',
       rulingCloseDescTpl: '還沒存下來的有 {n} 個審核單位：{list}。關閉後這些內容就沒了。',
+      rulingCloseBothDescTpl: '設定有尚未儲存的變更；另有 {n} 個審核單位的裁定還沒確認：{list}。關閉後這些內容就沒了。',
+      rulingCloseUnfinishedDescTpl: '任務有尚未完成的變更；另有 {n} 個審核單位的裁定還沒確認：{list}。關閉後這些內容就沒了。',
       rulingCloseMore: ' 等', rulingCloseCancel: '取消', rulingCloseDiscard: '放棄變更',
       rulingConflict: '這幾項合起來不符合作答規則：{reason}。請改選其中一項。',
       rulingConflictOverlap: '選的範圍互相重疊',
       rulingConflictTooMany: '選的標籤超過最多可選數量（{n}）',
       leaderAdjudicationTitleTpl: '負責人裁定 · {count} 項待裁定',
       leaderAdjudicationSubtitle: '本任務未指定仲裁者，爭議項目由專案負責人裁定；裁定理由選填。',
-      leaderAdjudicationAnnotatorAnswer: '標記員答案',
-      leaderAdjudicationReviewerAnswer: '審核員答案',
-      leaderAdjudicationChoiceA: '採標記員答案',
-      leaderAdjudicationChoiceB: '採審核員答案',
+      leaderAdjudicationChoiceA: 'A · 標記員：{value}',
+      leaderAdjudicationChoiceB: 'B · 審核員：{value}',
       leaderAdjudicationChoiceReject: '兩者皆非',
       leaderAdjudicationReasonPlaceholder: '裁定理由（選填）',
       leaderAdjudicationConfirm: '確認裁定',
@@ -2897,6 +2939,7 @@
       phaseStatusPending: '未開始',
       progressRoundStatusTpl: 'R{round} · {status}',
       progressEmptyTitle: '尚無成員進度資料',
+      progressDraftTitle: '發布之後，這裡會列出要裁定與處置的項目。',
       progressBackToOverviewBtn: '回到概覽',
       workLogFilterTitle: '工時篩選列',
       workLogDateRangeLabel: '日期區間',
@@ -3547,7 +3590,11 @@
       progressRoundGroupAria: 'Choose a round',
       progressBarAriaTpl: '{name} submission progress',
       finalExceptionPoolTpl: 'Final exception pool · {count} pending',
-      finalExceptionPoolSubtitle: 'Items an arbiter voted "neither side" on, still unresolved. Resolve each one to reach a final value; the task cannot be marked complete until the pool is empty.',
+      finalExceptionPoolSubtitle: 'Disputed items ruled "Neither", still unresolved. Resolve each one to settle its final outcome; until the pool is empty the round does not end and the task cannot be marked complete.',
+      finalExceptionPoolName: 'Final exception pool',
+      finalExceptionPoolLoadFailed: 'The final exception pool could not be loaded',
+      poolPaginationTpl: '{total} items · Page {page} / {totalPages}',
+      fepSubmitFirst: 'Submit your own annotation before handling this item',
       finalExceptionPoolEmptyText: 'Final exception pool is empty',
       thFepSample: 'Sample ID',
       thFepAnnotator: 'Annotator',
@@ -3564,24 +3611,41 @@
       leaderAdjudicationInvolvedSubtitle: 'The project leader rules on disputed items that no arbiter can rule on; a reason is optional.',
       leaderAdjudicationReasonVisible: "After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers.",
       leaderAdjudicationReasonLimit: 'You have reached the 500-character limit',
-      leaderAdjudicationPeopleTpl: 'Annotator: {annotator} · Reviewer: {reviewer}',
+      leaderReviewerTpl: 'Reviewer: {name}',
+      leaderQuestionTitle: 'Text',
+      leaderUnitCountTpl: '{n} awaiting a ruling',
+      leaderUnitChosenTpl: '{m} chosen',
+      leaderHiddenTpl: '{type} · {n} items, shown after you submit',
+      leaderHiddenOneTpl: '{type} · {n} item, shown after you submit',
+      leaderSubmitFirst: 'Submit your own annotation before ruling on this item',
+      leaderReviewChanged: 'Something changed. Reload before you confirm.',
+      leaderReload: 'Reload',
+      leaderRulingDone: 'Ruling recorded: {unit}',
+      leaderArbiterNow: 'An arbiter can rule on {unit} now, so nothing was saved.',
+      leaderUnitLeft: '{unit} no longer needs your ruling, so your choices were not saved.',
+      leaderRulingTaken: 'Someone has already ruled on this unit, so your ruling was not submitted.',
+      leaderReviewJustChanged: 'The reviewer has just changed this review, so your ruling was not submitted. Reload and read it before you decide.',
+      leaderAdjudicationName: 'Leader adjudication',
+      leaderAdjudicationLoadFailed: 'The items awaiting your ruling could not be loaded',
+      rulingPaginationTpl: '{total} review units · Page {page} / {totalPages}',
+      blockPageSizeLabel: ' / page',
       leaderAdjudicationReviewerReasonTpl: "Reviewer's reason: {reason}",
       leaderAdjudicationNoItem: "Don't mark this item",
       leaderAdjudicationIncomplete: 'Please decide every dispute item first',
       rulingCloseTitle: 'Discard unsaved review changes?',
       rulingCloseDescTpl: 'Review units with unsaved changes: {n} ({list}). These changes will be lost if you close this tab.',
+      rulingCloseBothDescTpl: 'Settings have unsaved changes. Review units with unconfirmed rulings: {n} ({list}). All of this will be lost if you close this tab.',
+      rulingCloseUnfinishedDescTpl: 'The task has unfinished changes. Review units with unconfirmed rulings: {n} ({list}). All of this will be lost if you close this tab.',
       rulingCloseMore: ' and more', rulingCloseCancel: 'Cancel', rulingCloseDiscard: 'Discard changes',
       rulingConflict: "These choices don't work together: {reason}. Change one of them.",
       rulingConflictOverlap: 'the selected ranges overlap',
       rulingConflictTooMany: 'more than {n} labels are selected',
       leaderAdjudicationTitleTpl: 'Leader adjudication · {count} awaiting a ruling',
       leaderAdjudicationSubtitle: 'No arbiter is designated for this task, so the project leader rules on disputed items; a reason is optional.',
-      leaderAdjudicationAnnotatorAnswer: 'Annotator answer',
-      leaderAdjudicationReviewerAnswer: 'Reviewer answer',
-      leaderAdjudicationChoiceA: 'Adopt annotator answer',
-      leaderAdjudicationChoiceB: 'Adopt reviewer answer',
-      leaderAdjudicationChoiceReject: 'Neither',
-      leaderAdjudicationReasonPlaceholder: 'Reason (optional)',
+      leaderAdjudicationChoiceA: 'A · Annotator: {value}',
+      leaderAdjudicationChoiceB: 'B · Reviewer: {value}',
+      leaderAdjudicationChoiceReject: 'Neither (reject both)',
+      leaderAdjudicationReasonPlaceholder: 'Reason for this decision (optional)',
       leaderAdjudicationConfirm: 'Confirm ruling',
       toastCompleteBlocked: 'Completion preconditions not met, cannot mark complete: ',
       completeBlockerExceptionPoolTpl: 'Final exception pool still has {count} pending item(s)',
@@ -3655,6 +3719,7 @@
       phaseStatusPending: 'Not Started',
       progressRoundStatusTpl: 'R{round} · {status}',
       progressEmptyTitle: 'No member progress data yet',
+      progressDraftTitle: 'After publishing, items to rule on and handle are listed here.',
       progressBackToOverviewBtn: 'Back to overview',
       workLogFilterTitle: 'Work log filters',
       workLogDateRangeLabel: 'Date range',
@@ -4103,6 +4168,10 @@
     mdMember: null,
     slotPage: 1,
     slotPageSize: 20,
+    rulingPage: 1,
+    rulingPageSize: 20,
+    poolPage: 1,
+    poolPageSize: 20,
     wlPage: 1,
     wlPageSize: 20,
     /* ── Shared task-config engine (Step 1/Step 2 parity) state ──────
@@ -5616,6 +5685,10 @@ function interpolate(template, payload) {
     { param: 'ap_member_limit', field: 'mdPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
     { param: 'ap_slot_page', field: 'slotPage', type: 'page', values: null, def: constantDefault(1) },
     { param: 'ap_slot_limit', field: 'slotPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
+    { param: 'ap_ruling_page', field: 'rulingPage', type: 'page', values: null, def: constantDefault(1) },
+    { param: 'ap_ruling_limit', field: 'rulingPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
+    { param: 'ap_pool_page', field: 'poolPage', type: 'page', values: null, def: constantDefault(1) },
+    { param: 'ap_pool_limit', field: 'poolPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
     { param: 'ar_stage', field: 'arStage', type: 'enum',
       values: constantDefault(['all', 'dry', 'official']),
       def: constantDefault('all') },
@@ -5770,7 +5843,8 @@ function interpolate(template, payload) {
   /* 原型專用（#1304），不帶參數時什麼都不做：
      `sim_bypass_off=1` 以前存下來的設定把每一種的「允許無法判定」關掉；`sim_prefill` 改第二筆的預填欄位，
      `missing` 是沒有值、`empty` 是空的清單；`sim_no_arbiter=1` 沒有指定仲裁者，爭議由負責人裁定；`sim_arbiter=account_disabled`、`account_deleted`
-     唯一的仲裁者平台帳號已停用或刪除（#1513）；`sim_people=1` 兩位審核員各和一位標記員同名、`deleted` 他們的帳號已刪除；`sim_leader_units=1` 兩個單位等負責人裁定，每一種寫法都看得到。 */
+     唯一的仲裁者平台帳號已停用或刪除（#1513）；`sim_people=1` 兩位審核員各和一位標記員同名、`deleted` 他們的帳號已刪除；`sim_leader_units=1` 兩個單位等負責人裁定，
+     `long` 題目很長，`many` 43 個單位與 57 個例外項，兩塊都要換頁（#1548）。 */
   function applyDemoSettings(profile) {
     var params = new URLSearchParams(window.location.search);
     if (params.get('sim_bypass_off') === '1') {
@@ -5783,8 +5857,9 @@ function interpolate(template, payload) {
     TASK_MEMBERS.filter(function(member) { return peopleDemo && namesakes[member.id]; }).forEach(function(member) {
       if (peopleDemo === 'deleted') Object.assign(member, { accountStatus: 'deleted', accountCode: window.LabelSuiteWorkspaceDemo.accountCode(member.id) }); else member.name = ANNOTATOR_NAMES[namesakes[member.id]];
     });
-    if (params.get('sim_leader_units') === '1') window.LabelSuiteWorkspaceDemo.seedLeaderUnits(Object.assign({}, profile, { id: params.get('task_id') }));
-    if (params.get('sim_no_arbiter') === '1' || params.get('sim_leader_units') === '1') profile.arbiterIds = []; LabelSuiteTaskDataset.applyDemo(profile); /* sim_no_dataset、sim_missing_answers */ applySingleAnnotatorDemo(params);
+    var leaderUnits = params.get('sim_leader_units');
+    if (leaderUnits) window.LabelSuiteWorkspaceDemo.seedLeaderUnits(Object.assign({}, profile, { id: params.get('task_id') }), leaderUnits);
+    if (params.get('sim_no_arbiter') === '1' || leaderUnits) profile.arbiterIds = []; LabelSuiteTaskDataset.applyDemo(profile); /* sim_no_dataset、sim_missing_answers */ applySingleAnnotatorDemo(params);
     var second = TASK_DATA.datasetRecords[1];
     var prefill = params.get('sim_prefill');
     if (!second || (prefill !== 'missing' && prefill !== 'empty')) return;
@@ -6341,7 +6416,7 @@ function interpolate(template, payload) {
     setText('memberDetailEmpty', t('memberDetailEmpty'));
     setText('stageDryTitle', t('stageDryTitle'));
     setText('stageOfficialTitle', t('stageOfficialTitle'));
-    setText('progressEmptyTitle', t('progressEmptyTitle'));
+    setText('progressEmptyTitle', t(getProgressEmptyKey()));
     setText('progressBackToOverviewBtn', t('progressBackToOverviewBtn'));
     setText('arFilterTitle', t('arFilterTitle'));
     setText('arTableTitle', t('arTableTitle'));
@@ -9820,6 +9895,7 @@ function interpolate(template, payload) {
     }
     var tabChanged = state.activeTab !== nextTab; if (tabChanged) LabelSuiteTaskDataset.clearMissingAnswers();
     state.activeTab = nextTab;
+    if (!silent && tabChanged && nextTab === 'annotation-progress' && panelReady('annotation-progress')) rereadLeaderUnits();
     /* Q60：使用者切分頁才留歷史（silent 是載入與上一頁還原，不留）。 */
     syncUrlToViewState(!silent && tabChanged);
     if (!silent && tabChanged) showTabContentSkeleton();
@@ -10657,7 +10733,7 @@ function interpolate(template, payload) {
   /* 選中的回合裡還沒解決的爭議項與例外項；結束的回合都已定稿，是空的。只有 T014–T016 有真的項目，其他任務只有個數。 */
   function getRunReviewPools() {
     var disputed = summarizeRun(state.progressStage).disputed;
-    var isDemo = new URLSearchParams(window.location.search).get('sim_leader_units') === '1';
+    var isDemo = new URLSearchParams(window.location.search).has('sim_leader_units');
     return isDemo || (disputed && REVIEW_FLOW_TASKS.indexOf(TASK_DATA.taskId) !== -1)
       ? window.LabelSuiteAnnotationWorkspaceData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType())
       : { awaitingArbitration: new Array(disputed), pendingExceptions: [] };
@@ -11886,21 +11962,23 @@ function interpolate(template, payload) {
   }
 
   /* The pagination bar of the two lists of this tab: `key` prefixes both the
-     element ids and the state fields (md: member detail, slot: unassigned). */
-  function renderProgressPagination(key, total, onPage) {
+     element ids and the state fields (md: member detail, slot: unassigned).
+     `words` is for the two blocks that count something else than 筆 (ruling, pool):
+     { info, size }; those have no bar while there is only one page. */
+  function renderProgressPagination(key, total, onPage, words) {
     var bar = document.getElementById(key + 'PaginationBar');
     if (!bar) return;
 
     var page = state[key + 'Page'];
     var totalPages = Math.max(1, Math.ceil(total / state[key + 'PageSize']));
-    bar.classList.toggle('hidden', total === 0);
-    setText(key + 'PaginationInfo', interpolate(t('mdPaginationTpl'), { total: formatCount(total), page: formatCount(page), totalPages: formatCount(totalPages) }));
+    bar.classList.toggle('hidden', words ? totalPages === 1 : total === 0);
+    setText(key + 'PaginationInfo', interpolate(words ? words.info : t('mdPaginationTpl'), { total: formatCount(total), page: formatCount(page), totalPages: formatCount(totalPages) }));
 
     var pageSizeSelect = document.getElementById(key + 'PageSizeSelect');
     pageSizeSelect.value = String(state[key + 'PageSize']);
     pageSizeSelect.setAttribute('aria-label', t('wlPageSizeLabelText'));
     Array.prototype.forEach.call(pageSizeSelect.options, function(opt) {
-      opt.textContent = opt.value + t('mdPageSizeLabel');
+      opt.textContent = opt.value + (words ? words.size : t('mdPageSizeLabel'));
     });
 
     var prevBtn = document.getElementById(key + 'PrevPageBtn');
@@ -12031,7 +12109,13 @@ function interpolate(template, payload) {
     container.appendChild(phaseItem);
   }
 
+  /* 草稿任務：專案負責人看到之後這裡會有什麼。 */
+  function getProgressEmptyKey() {
+    return TASK_DATA.status === 'draft' && state.taskRole === 'project_leader' ? 'progressDraftTitle' : 'progressEmptyTitle';
+  }
+
   function renderProgressEmptyState() {
+    setText('progressEmptyTitle', t(getProgressEmptyKey()));
     var stageData = getProgressStageData();
     var started = isProgressStageStarted();
     var empty = !started || !stageData.totalSamples || !getVisibleProgressMembers().length;
@@ -12096,19 +12180,20 @@ function interpolate(template, payload) {
     if (!section || !tbody || !emptyEl) return;
 
     var isLeader = state.taskRole === 'project_leader';
-    section.classList.toggle('hidden', !isLeader);
+    section.classList.toggle('hidden', !isLeader || TASK_DATA.status === 'draft');
     if (!isLeader) return;
 
-    var items = getRunReviewPools().pendingExceptions;
-
-    setText('finalExceptionPoolTitle', interpolate(t('finalExceptionPoolTpl'), { count: formatCount(items.length) }));
+    var all = getRunReviewPools().pendingExceptions;
+    var isFailed = isBlockFailed(exceptionBlock, 'pool');
+    setText('finalExceptionPoolTitle', isFailed ? t('finalExceptionPoolName') : interpolate(t('finalExceptionPoolTpl'), { count: formatCount(all.length) }));
+    setText('finalExceptionPoolSubtitle', isFailed ? '' : t('finalExceptionPoolSubtitle'));
+    renderBlockError(document.getElementById('finalExceptionPoolError'), exceptionBlock, 'finalExceptionPoolLoadFailed', renderFinalExceptionPoolSection);
+    var items = takeBlockPage('pool', isFailed ? [] : all, 'poolPaginationTpl', changePoolPage);
 
     while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
-    emptyEl.classList.toggle('hidden', items.length > 0);
-    if (!items.length) {
-      emptyEl.textContent = t('finalExceptionPoolEmptyText');
-      return;
-    }
+    document.getElementById('finalExceptionPoolTable').classList.toggle('hidden', !items.length);
+    emptyEl.classList.toggle('hidden', isFailed || items.length > 0);
+    emptyEl.textContent = t('finalExceptionPoolEmptyText');
 
     items.forEach(function(item, index) {
       var ownPending = isOwnPending(item.sampleId, item.runType);
@@ -12122,32 +12207,50 @@ function interpolate(template, payload) {
         return cell;
       }
 
-      tr.appendChild(td(item.sampleId, 'fep-sample-id'));
+      /* 手機上「進入處置」在樣本 ID 下面，不必橫捲；其他寬度在操作欄（第 7 條）。 */
+      var idTd = td('', '');
+      var idText = document.createElement('span');
+      idText.setAttribute('data-testid', 'fep-sample-id');
+      idText.textContent = item.sampleId;
+      var narrowAction = buildFepAction('fepOwnPendingNarrow');
+      narrowAction.classList.add('fep-action-narrow');
+      idTd.append(idText, narrowAction);
+      tr.appendChild(idTd);
       /* 三個人都寫姓名（§最終例外池 第 5、11 條，Q134）。 */
       tr.appendChild(td(annotatorNameIn(item), 'fep-annotator'));
       tr.appendChild(td(item.reviewerIds.map(function(id) { return reviewerNameIn(item, id); }).join(', ') || '-', 'fep-reviewer'));
       tr.appendChild(td(getOutputTypeDisplayLabel(item.outputType), 'fep-output-type'));
-      tr.appendChild(td(
-        (item.source === 'leader' ? leaderSourceLabel(item.leaderReason) : item.arbiterId ? reviewerNameIn(item, item.arbiterId) : '-') + ' · ' + (ownPending ? ownLabel('hidden') : window.LabelSuiteAnnotationWorkspaceData.reasonText(item.reason) || t('fepReasonFallback')),
-        'fep-arbiter'
-      ));
+      /* 仲裁者的姓名也不斷行（第 7 條）。 */
+      var sourceTd = td('', 'fep-arbiter');
+      var sourceText = document.createElement('span');
+      sourceText.className = item.source === 'leader' ? '' : 'fep-name';
+      sourceText.textContent = item.source === 'leader' ? leaderSourceLabel(item.leaderReason) : item.arbiterId ? reviewerNameIn(item, item.arbiterId) : '-';
+      sourceTd.append(sourceText, ' · ' + (ownPending ? ownLabel('hidden') : window.LabelSuiteAnnotationWorkspaceData.reasonText(item.reason) || t('fepReasonFallback')));
+      tr.appendChild(sourceTd);
       tr.appendChild(td(formatSentAt(item.fellAt) || '-', 'fep-fell-at'));
 
-      var actionsTd = document.createElement('td');
-      if (ownPending) {
-        actionsTd.appendChild(buildOwnPendingAction(t('fepResolveLinkLabel'), 'fepOwnPending' + index));
-      } else {
+      function buildFepAction(reasonId) {
+        if (ownPending) return buildOwnPendingAction(t('fepResolveLinkLabel'), reasonId + index, t('fepSubmitFirst'));
+        var wrap = document.createElement('div');
         var link = document.createElement('a');
         link.className = 'mini-btn';
         link.href = buildFinalExceptionPoolResolveUrl(item);
         link.textContent = t('fepResolveLinkLabel');
         link.setAttribute('data-testid', 'fep-resolve-link');
-        actionsTd.appendChild(link);
+        wrap.appendChild(link);
+        return wrap;
       }
+      var actionsTd = document.createElement('td');
+      actionsTd.appendChild(buildFepAction('fepOwnPending'));
       tr.appendChild(actionsTd);
 
       tbody.appendChild(tr);
     });
+  }
+
+  function changePoolPage() {
+    renderFinalExceptionPoolSection();
+    syncUrlToViewState();
   }
 
   /* 這一筆的標記員、審核員與裁定的人，寫在一起時不同的人同名就都加短碼；帳號已刪除的另有寫法
@@ -12167,96 +12270,308 @@ function interpolate(template, payload) {
     return hasNamesake ? name + ' #' + window.LabelSuiteWorkspaceDemo.accountCode(id) : name;
   }
 
-  /* 還沒按「確認裁定」的選擇與理由，一個審核單位一份，只在這一頁的記憶體（第 16 條，Q137）：{ choices, reasons, name }。 */
+  /* 還沒按「確認裁定」的選擇與理由，一個審核單位一份，只在這一頁的記憶體（第 16 條，Q137）：
+     { choices, reasons, name, review }，`review` 是選的時候看到的那一次審核。 */
   var leaderRulings = {};
   function hasUnsentRulings() { return Object.keys(leaderRulings).length > 0; }
 
-  /* §負責人裁定：沒有仲裁者可以裁的那幾個單位，一個單位一塊、一顆「確認裁定」（第 3 條，Q136）。誰可以裁由
-     getUnitRulers() 說，這裡給它啟用中、平台帳號也能用的仲裁者；送出時給同一份，兩邊的答案才會相同。 */
-  function renderLeaderAdjudicationSection() {
-    var section = document.getElementById('leaderAdjudicationSection');
-    var list = document.getElementById('leaderAdjudicationList');
-    if (!section || !list) return;
+  /* 兩塊各自讀、各自重試（§載入中 第 7 條，Q150）。`open` 是打開的單位（第 14 條）：undefined 還沒決定，null 是他收起了；
+     `left` 是平台說已經不用他裁的單位，只有原型的示範用得到。 */
+  var leaderBlock = { open: undefined, index: 0, left: {}, isFailed: null };
+  var exceptionBlock = { isFailed: null };
+
+  function isBlockFailed(block, name) {
+    if (block.isFailed === null) {
+      var sim = new URLSearchParams(window.location.search).get('sim_progress_error');
+      block.isFailed = sim === name || sim === 'both';
+    }
+    return block.isFailed;
+  }
+
+  /* 讀不到的那一塊：一句話與「重試」，不是空的，也不重新載入整頁。 */
+  function renderBlockError(container, block, textKey, render) {
+    container.replaceChildren();
+    if (!block.isFailed) return;
+    var text = document.createElement('p');
+    text.className = 'status-hint';
+    text.setAttribute('role', 'alert');
+    text.textContent = t(textKey);
+    var retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-secondary progress-block-retry';
+    retry.textContent = t('panelLoadRetry');
+    retry.addEventListener('click', function() {
+      retry.setAttribute('aria-disabled', 'true');
+      retry.textContent = t('loadingLabel');
+      setTimeout(function() {
+        block.isFailed = false;
+        render();
+        container.closest('section').querySelector('.panel-title').focus();
+      }, 600);
+    });
+    container.append(text, retry);
+  }
+
+  /* 兩塊各自的分頁列（§負責人裁定 第 17 條、§最終例外池 第 13 條）：寫出數的是什麼，只有一頁時沒有。回傳這一頁的那幾個。 */
+  function takeBlockPage(key, rows, infoKey, onPage) {
+    var size = state[key + 'PageSize'];
+    state[key + 'Page'] = Math.min(state[key + 'Page'], Math.max(1, Math.ceil(rows.length / size)));
+    renderProgressPagination(key, rows.length, onPage, { info: t(infoKey), size: t('blockPageSizeLabel') });
+    var start = (state[key + 'Page'] - 1) * size;
+    return rows.slice(start, start + size);
+  }
+
+  /* 要他裁定的單位，照順序；一個單位有它全部還沒裁定的爭議項（第 1、3 條）。誰可以裁由 getUnitRulers() 說，
+     這裡給它啟用中、平台帳號也能用的仲裁者；送出時給同一份，兩邊的答案才會相同。 */
+  function listLeaderUnits() {
     var wsData = window.LabelSuiteAnnotationWorkspaceData;
     var arbiterIds = getAbleArbiterIds();
-    var items = state.taskRole === 'project_leader' && wsData
-      ? getRunReviewPools().awaitingArbitration.filter(function(item) {
-        return item && wsData.getUnitRulers(item.taskId, item.runType, item.sampleId, item.annotatorId, arbiterIds).leaderReason;
-      }) : [];
-    var active = state.taskRole === 'project_leader' && (items.length > 0 || !arbiterIds.length);
-    section.classList.toggle('hidden', !active);
-    if (!active) return;
-
-    setText('leaderAdjudicationTitle', interpolate(t('leaderAdjudicationTitleTpl'), { count: formatCount(items.length) }));
-    setText('leaderAdjudicationSubtitle', t(arbiterIds.length ? 'leaderAdjudicationInvolvedSubtitle' : 'leaderAdjudicationSubtitle'));
-    /* 試標時標記員之後看得到理由；整個區塊只寫一次（第 8 條，Q124）。 */
-    setText('leaderAdjudicationReasonVisible',
-      items.length && getSelectedRunType() === 'dry_run' ? t('leaderAdjudicationReasonVisible') : '');
-    /* 整頁重畫不得清掉填到一半的內容：列出的項目與語言沒變就不重建。 */
-    var signature = state.lang + '|' + items.map(function(item) {
-      return item.runType + '::' + item.sampleId + '::' + item.annotatorId + '::' + item.outKey + '::' + item.key + '::' + isOwnPending(item.sampleId, item.runType);
-    }).join(',');
-    if (list.getAttribute('data-signature') === signature) return;
-    list.setAttribute('data-signature', signature);
-    while (list.firstChild) list.removeChild(list.firstChild);
-
     var units = [];
-    items.forEach(function(item) {
-      var unit = units.filter(function(other) { return other.sampleId === item.sampleId && other.annotatorId === item.annotatorId; })[0];
-      if (!unit) units.push(unit = { sampleId: item.sampleId, annotatorId: item.annotatorId, items: [] });
+    if (state.taskRole !== 'project_leader' || !wsData) return units;
+    getRunReviewPools().awaitingArbitration.forEach(function(item) {
+      if (!item || !wsData.getUnitRulers(item.taskId, item.runType, item.sampleId, item.annotatorId, arbiterIds).leaderReason) return;
+      var key = leaderRulingKey(item);
+      if (leaderBlock.left[key]) return;
+      var unit = units.filter(function(other) { return other.key === key; })[0];
+      if (!unit) {
+        units.push(unit = { key: key, taskId: item.taskId, runType: item.runType, sampleId: item.sampleId, annotatorId: item.annotatorId,
+          name: item.sampleId + ' · ' + annotatorNameIn(item), isOwnPending: isOwnPending(item.sampleId, item.runType), items: [] });
+      }
       unit.items.push(item);
     });
-    var keys = units.map(function(unit) { return leaderRulingKey(unit.items[0]); });
-    /* 已經不用他裁的單位（裁定完，或名冊變了），留著的也不要了；別的回合的照舊。 */
-    Object.keys(leaderRulings).forEach(function(key) {
-      if (key.indexOf(getSelectedRunType()) === 0 && keys.indexOf(key) === -1) delete leaderRulings[key];
-    });
-    units.forEach(function(unit, index) { list.appendChild(buildLeaderUnit(unit, index, arbiterIds)); });
+    return units;
   }
 
   function leaderRulingKey(item) { return [item.runType, item.sampleId, item.annotatorId].join('::'); }
 
-  function buildLeaderUnit(unit, unitIndex, arbiterIds) {
+  /* 那個單位的審核員與他現在的那一次審核；`token` 不同就是他又改過了。 */
+  function getLeaderReview(unit) {
     var wsData = window.LabelSuiteAnnotationWorkspaceData;
-    var first = unit.items[0];
+    var identity = { annotatorId: unit.annotatorId };
+    var reviewerIds = unit.items[0].reviewerIds;
+    var ownerId = wsData.getStickyReviewerId(unit.taskId, unit.runType, unit.sampleId, identity);
+    if (reviewerIds.indexOf(ownerId) === -1) ownerId = reviewerIds[0];
+    var submission = wsData.readReviewerSubmissions(unit.taskId, unit.runType, unit.sampleId, identity)
+      .filter(function(entry) { return entry.reviewerId === ownerId; })[0] || {};
+    return { ownerId: ownerId, answers: submission.answers || {}, token: JSON.stringify(submission.answers || {}) };
+  }
+
+  /* 選過的單位已經不用他裁了：內容不留，說一句，不寫原因（第 20 條，Q148）。沒有選過的不通知。 */
+  function dropLeftRulings(units) {
+    var runType = getSelectedRunType();
+    var names = Object.keys(leaderRulings).filter(function(key) {
+      return key.indexOf(runType + '::') === 0 && !units.some(function(unit) { return unit.key === key; });
+    }).map(function(key) {
+      var name = leaderRulings[key].name;
+      delete leaderRulings[key];
+      return name;
+    });
+    if (names.length) showToast(interpolate(t('leaderUnitLeft'), { unit: names.join(state.lang === 'en' ? ', ' : '、') }), 'warning');
+  }
+
+  /* §負責人裁定：沒有仲裁者可以裁的那幾個單位。一次打開一個，其他各收成一列（第 14 條，Q141）。 */
+  function renderLeaderAdjudicationSection() {
+    var section = document.getElementById('leaderAdjudicationSection');
+    var list = document.getElementById('leaderAdjudicationList');
+    if (!section || !list) return;
+    var units = listLeaderUnits();
+    dropLeftRulings(units);
+    var hasArbiter = getAbleArbiterIds().length > 0;
+    var active = state.taskRole === 'project_leader' && TASK_DATA.status !== 'draft' && (units.length > 0 || !hasArbiter);
+    section.classList.toggle('hidden', !active);
+    if (!active) return;
+
+    var isFailed = isBlockFailed(leaderBlock, 'rulings');
+    var count = units.reduce(function(sum, unit) { return sum + unit.items.length; }, 0);
+    setText('leaderAdjudicationTitle', isFailed ? t('leaderAdjudicationName') : interpolate(t('leaderAdjudicationTitleTpl'), { count: formatCount(count) }));
+    setText('leaderAdjudicationSubtitle', isFailed ? '' : t(hasArbiter ? 'leaderAdjudicationInvolvedSubtitle' : 'leaderAdjudicationSubtitle'));
+    /* 試標時標記員之後看得到理由；整個區塊只寫一次（第 8 條，Q124）。 */
+    setText('leaderAdjudicationReasonVisible',
+      !isFailed && count && getSelectedRunType() === 'dry_run' ? t('leaderAdjudicationReasonVisible') : '');
+    renderBlockError(document.getElementById('leaderAdjudicationError'), leaderBlock, 'leaderAdjudicationLoadFailed', renderLeaderAdjudicationSection);
+    var pageUnits = takeBlockPage('ruling', isFailed ? [] : units, 'rulingPaginationTpl', changeLeaderPage);
+
+    /* 進來時打開第一個開得了的；打開的那一個離開了，就換它原本位置之後的那一個。自己還沒送出的不算開得了。 */
+    var openAt = pageUnits.map(function(unit) { return unit.key; }).indexOf(leaderBlock.open);
+    if (leaderBlock.open !== null && openAt === -1) {
+      var able = pageUnits.map(function(unit, index) { return { unit: unit, index: index }; }).filter(function(entry) { return !entry.unit.isOwnPending; });
+      var next = able.filter(function(entry) { return leaderBlock.open !== undefined && entry.index >= leaderBlock.index; })[0] || able[0];
+      leaderBlock.open = next ? next.unit.key : undefined;
+      openAt = next ? next.index : -1;
+    }
+    if (openAt !== -1) leaderBlock.index = openAt;
+
+    /* 整頁重畫不得打斷填到一半的理由：列出的項目、打開的單位、審核與語言沒變就不重建。 */
+    var signature = [state.lang, leaderBlock.open].concat(pageUnits.map(function(unit) {
+      return [unit.key, unit.name, unit.isOwnPending, unit.items.map(function(item) { return item.outKey + '::' + item.key; }).join(','), getLeaderReview(unit).token].join('|');
+    })).join('\n');
+    if (list.getAttribute('data-signature') === signature) return;
+    list.setAttribute('data-signature', signature);
+    list.replaceChildren.apply(list, pageUnits.map(function(unit, index) { return buildLeaderUnit(unit, index); }));
+  }
+
+  /* 換頁或換每頁筆數：打開那一頁第一個開得了的。 */
+  function changeLeaderPage() {
+    leaderBlock.open = undefined;
+    renderLeaderAdjudicationSection();
+    syncUrlToViewState();
+  }
+
+  function focusLeaderUnit() {
+    var target = document.querySelector('#leaderAdjudicationList [aria-expanded="true"]') || document.getElementById('leaderAdjudicationTitle');
+    target.focus();
+  }
+
+  /* 一個單位的那一列，打開時下面接它的內容。 */
+  function buildLeaderUnit(unit, unitIndex) {
+    var isOpen = unit.key === leaderBlock.open;
+    var kept = leaderRulings[unit.key];
+    var chosen = kept ? Object.keys(kept.choices).length : 0;
+    var block = document.createElement('div');
+    block.className = 'leader-adjudication-unit';
+    block.setAttribute('data-leader-adjudication-unit', unit.key);
+    var heading = document.createElement('h3');
+    var toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'leader-unit-toggle';
+    toggle.setAttribute('aria-expanded', String(isOpen));
+    toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+    var name = document.createElement('span');
+    name.className = 'leader-unit-name';
+    name.id = 'leaderAdjudicationUnit' + unitIndex;
+    name.textContent = unit.name;
+    var counts = document.createElement('span');
+    counts.className = 'leader-unit-counts';
+    [chosen && !isOpen ? interpolate(t('leaderUnitChosenTpl'), { m: formatCount(chosen) }) : '',
+      interpolate(t('leaderUnitCountTpl'), { n: formatCount(unit.items.length) })].filter(Boolean).forEach(function(text) {
+      var part = document.createElement('span');
+      part.textContent = text;
+      counts.appendChild(part);
+    });
+    toggle.append(name, counts);
+    toggle.addEventListener('click', function() {
+      leaderBlock.open = isOpen ? null : unit.key;
+      renderLeaderAdjudicationSection();
+      document.querySelectorAll('#leaderAdjudicationList .leader-unit-toggle')[unitIndex].focus();
+    });
+    heading.appendChild(toggle);
+    block.appendChild(heading);
+    if (!isOpen) return block;
+    block.setAttribute('role', 'group');
+    block.setAttribute('aria-labelledby', name.id);
+    appendLeaderUnitBody(block, unit, unitIndex);
+    return block;
+  }
+
+  /* 題目和仲裁者看到的相同，放在自己的框裡捲（第 14 條）；欄位不只一個時各寫欄名，對話串一則一行。 */
+  function buildLeaderQuestion(unit) {
+    var profile = window.LabelSuiteTaskDetailData.profiles[unit.taskId] || {};
+    var records = profile.datasetRecords || [];
+    var record = records.filter(function(entry, index) {
+      return window.LabelSuiteAnnotationWorkspaceData.getRecordId(entry, index) === String(unit.sampleId);
+    })[0] || {};
+    var roles = TASK_DATA.fieldRoleMap;
+    var columns = ['input', 'evidence'].reduce(function(all, role) {
+      return all.concat(Object.keys(roles).filter(function(column) { return roles[column] === role && record[column] != null; }));
+    }, []);
+    var dialogue = TASK_DATA.dialogue_fields || {};
+    var card = document.createElement('div');
+    card.className = 'leader-question';
+    var title = document.createElement('div');
+    title.className = 'leader-question-title';
+    title.textContent = t('leaderQuestionTitle');
+    var frame = document.createElement('div');
+    frame.className = 'leader-question-text';
+    frame.setAttribute('role', 'region');
+    frame.setAttribute('aria-label', t('leaderQuestionTitle'));
+    frame.tabIndex = 0;
+    frame.textContent = columns.map(function(column) {
+      var value = record[column];
+      var text = Array.isArray(value) ? value.map(function(turn) {
+        return turn && typeof turn === 'object' ? [turn[dialogue.speaker], turn[dialogue.text]].filter(Boolean).join('：') : String(turn);
+      }).join('\n') : String(value);
+      return columns.length > 1 ? column + '：' + text : text;
+    }).join('\n');
+    card.append(title, frame);
+    return card;
+  }
+
+  /* 兩邊的答案，寫法照仲裁版面（規格 04-02 §仲裁版面 第 17 條）：標題寫位置與類型，選項寫文字與類型。 */
+  function leaderMarkText(value, isTitle) {
+    if (value.subj != null) return [value.subj, value.rel, value.obj].join(isTitle ? ' / ' : ' → ') + (value.relType ? ' · ' + value.relType : '');
+    return (isTitle ? fmtRelSpan(value) + ' / ' : value.text + ' · ') + (value.type || value.label);
+  }
+  function isLeaderMark(value) { return !!value && typeof value === 'object' && (value.subj != null || value.text != null); }
+
+  function appendLeaderUnitBody(block, unit, unitIndex) {
+    var wsData = window.LabelSuiteAnnotationWorkspaceData;
+    var key = unit.key;
     var identity = { annotatorId: unit.annotatorId };
     var types = TASK_DATA.outputs.map(function(output) { return output.type; });
-    var ownPending = isOwnPending(unit.sampleId, first.runType);
-    var ownerId = wsData.getStickyReviewerId(first.taskId, first.runType, unit.sampleId, identity);
-    if (first.reviewerIds.indexOf(ownerId) === -1) ownerId = first.reviewerIds[0];
-    var review = (wsData.readReviewerSubmissions(first.taskId, first.runType, unit.sampleId, identity)
-      .filter(function(entry) { return entry.reviewerId === ownerId; })[0] || {}).answers || {};
-    var annotation = wsData.getSubmission(first.taskId, 'annotator', first.runType, unit.sampleId, identity) || {};
-    var disputes = wsData.getDisputeItems(first.taskId, first.runType, unit.sampleId, identity, types);
-    var key = leaderRulingKey(first);
-    var ruling = leaderRulings[key] || { choices: {}, reasons: {}, name: unit.sampleId + ' · ' + annotatorNameIn(first) };
+    var seen = getLeaderReview(unit);
+    var review = seen.answers;
+    var annotation = wsData.getSubmission(unit.taskId, 'annotator', unit.runType, unit.sampleId, identity) || {};
+    var disputes = wsData.getDisputeItems(unit.taskId, unit.runType, unit.sampleId, identity, types);
+    var ruling = leaderRulings[key] || { choices: {}, reasons: {}, name: unit.name, review: seen.token };
+    ruling.name = unit.name;
     function keep() {
       var isEmpty = !Object.keys(ruling.choices).length && !Object.keys(ruling.reasons).some(function(id) { return ruling.reasons[id].trim(); });
       if (isEmpty) delete leaderRulings[key]; else leaderRulings[key] = ruling;
     }
 
-    var block = document.createElement('div');
-    block.className = 'leader-adjudication-unit';
-    block.setAttribute('data-leader-adjudication-unit', '');
-    block.setAttribute('role', 'group');
-    var heading = document.createElement('h3');
-    heading.id = 'leaderAdjudicationUnit' + unitIndex;
-    heading.textContent = ruling.name;
-    block.setAttribute('aria-labelledby', heading.id);
-    block.appendChild(heading);
-    var source = document.createElement('div');
-    source.className = 'field-hint';
-    source.setAttribute('data-leader-adjudication-source', '');
-    source.textContent = leaderSourceLabel(wsData.getUnitRulers(first.taskId, first.runType, unit.sampleId, unit.annotatorId, arbiterIds).leaderReason);
-    block.appendChild(source);
+    var reviewer = document.createElement('p');
+    reviewer.className = 'field-hint leader-unit-reviewer';
+    reviewer.setAttribute('data-leader-adjudication-reviewer', '');
+    reviewer.textContent = interpolate(t('leaderReviewerTpl'), { name: reviewerNameIn(unit.items[0], seen.ownerId) });
+    block.append(reviewer, buildLeaderQuestion(unit));
 
-    /* 送出後才看得到的內容，畫面與頁面的資料裡都不放（第 12 條）。 */
+    /* 送出後才看得到的內容，畫面與頁面的資料裡都不放；一種輸出類型一行，不寫是哪一項（第 12 條，Q144）。 */
+    if (unit.isOwnPending) {
+      types.forEach(function(type) {
+        var n = unit.items.filter(function(item) { return item.outKey === type; }).length;
+        if (!n) return;
+        var line = document.createElement('p');
+        line.className = 'own-pending-text leader-adjudication-item';
+        line.setAttribute('data-leader-adjudication-hidden', type);
+        line.textContent = interpolate(t(n === 1 ? 'leaderHiddenOneTpl' : 'leaderHiddenTpl'), { type: getOutputTypeDisplayLabel(type), n: formatCount(n) });
+        block.appendChild(line);
+      });
+      block.appendChild(buildOwnPendingAction(t('leaderAdjudicationConfirm'), 'adjudicationOwnPending' + unitIndex, t('leaderSubmitFirst')));
+      return;
+    }
+
+    /* 收起的時候審核員改過審核：先說，按了「重新載入」才換成新的，從頭選（第 21 條，Q148）。 */
+    function buildReload() {
+      var note = document.createElement('div');
+      note.className = 'leader-reload';
+      var text = document.createElement('span');
+      text.setAttribute('role', 'alert');
+      text.textContent = t('leaderReviewChanged');
+      var reload = document.createElement('button');
+      reload.type = 'button';
+      reload.className = 'mini-btn';
+      reload.textContent = t('leaderReload');
+      reload.addEventListener('click', function() {
+        delete leaderRulings[key];
+        document.getElementById('leaderAdjudicationList').removeAttribute('data-signature');
+        renderLeaderAdjudicationSection();
+        focusLeaderUnit();
+      });
+      note.append(text, reload);
+      return note;
+    }
+    if (ruling.review !== seen.token) {
+      block.appendChild(buildReload());
+      return;
+    }
+
     var rows = unit.items.map(function(item, i) {
       var dispute = disputes.filter(function(entry) { return entry.outKey === item.outKey && entry.key === item.key; })[0];
       return buildLeaderItem(item, dispute, i);
     });
     rows.forEach(function(row) { block.appendChild(row); });
 
+    /* 一個爭議項依序是：是哪一項、審核員的理由、理由欄、三個選項（第 14 條）。 */
     function buildLeaderItem(item, dispute, i) {
       var itemId = item.outKey + '::' + item.key;
       var decision = (review.decisions || {})[item.outKey];
@@ -12267,81 +12582,32 @@ function interpolate(template, payload) {
           if (!isWhole) return t('leaderAdjudicationNoItem');
           return isAnnotator && !(annotation.previewBypass || {})[item.outKey] ? '-' : window.LabelSuiteSharedSidebar.BYPASS_WORDING[state.lang].answer;
         }
-        if (isWhole) return formatOutputAnswer(output, value) || '-';
-        return typeof value === 'number' ? item.key + ' ' + value : formatOutputAnswer(output, [value]) || '-';
+        if (isLeaderMark(value)) return leaderMarkText(value);
+        if (Array.isArray(value) && value.some(isLeaderMark)) return value.map(function(mark) { return leaderMarkText(mark); }).join('、');
+        return isWhole ? formatOutputAnswer(output, value) || '-' : typeof value === 'number' ? String(value) : formatOutputAnswer(output, [value]) || '-';
       }
-      var reviewerValue = dispute.reviewerValues[ownerId];
+      var reviewerValue = dispute.reviewerValues[seen.ownerId];
       var row = document.createElement('div');
       row.className = 'leader-adjudication-item';
       row.setAttribute('data-leader-adjudication-item', itemId);
       row.setAttribute('data-run-type', item.runType);
-      var label = document.createElement('div');
+      var label = document.createElement('h4');
       label.className = 'leader-adjudication-item-title';
+      label.id = 'leaderAdjudicationItem' + unitIndex + '-' + i;
       var named = dispute.annotatorValue === null || dispute.annotatorValue === undefined ? reviewerValue : dispute.annotatorValue;
-      label.textContent = getOutputTypeDisplayLabel(item.outKey) + (isWhole || ownPending ? '' : ' · ' + toText(named));
+      label.textContent = getOutputTypeDisplayLabel(item.outKey) +
+        (isWhole ? '' : ' · ' + (isLeaderMark(named) ? leaderMarkText(named, true) : String(item.key).split('::').join(' / ')));
       row.appendChild(label);
-      var people = document.createElement('div');
-      people.className = 'field-hint';
-      people.setAttribute('data-leader-adjudication-people', '');
-      people.textContent = interpolate(t('leaderAdjudicationPeopleTpl'), { annotator: annotatorNameIn(item), reviewer: reviewerNameIn(item, ownerId) });
-      row.appendChild(people);
-
-      var answers = document.createElement('dl');
-      answers.className = 'leader-adjudication-answers';
-      [
-        ['leaderAdjudicationAnnotatorAnswer', ownPending ? ownLabel('hidden') : toText(dispute.annotatorValue, true), 'annotator'],
-        ['leaderAdjudicationReviewerAnswer', ownPending ? ownLabel('hidden') : decision === 'bypass'
-          ? window.LabelSuiteSharedSidebar.BYPASS_WORDING[state.lang].decision : toText(reviewerValue), 'reviewer']
-      ].forEach(function(entry) {
-        var term = document.createElement('dt');
-        term.textContent = t(entry[0]);
-        var value = document.createElement('dd');
-        value.setAttribute('data-leader-adjudication-answer', entry[2]);
-        value.textContent = entry[1];
-        if (ownPending) value.className = 'own-pending-text';
-        answers.append(term, value);
-      });
-      row.appendChild(answers);
       /* 審核員的理由和仲裁者看到的相同；通過但改過答案的沒有這一行（第 14 條，Q132）。 */
       if (decision === 'modify' || decision === 'bypass') {
-        var why = document.createElement('div');
+        var why = document.createElement('p');
         why.className = 'field-hint leader-adjudication-why';
         why.setAttribute('data-leader-adjudication-reviewer-reason', '');
         why.textContent = interpolate(t('leaderAdjudicationReviewerReasonTpl'), {
-          reason: ownPending ? ownLabel('hidden') : wsData.reasonText((review.reasons || {})[item.outKey]) || t('fepReasonFallback')
+          reason: wsData.reasonText((review.reasons || {})[item.outKey]) || t('fepReasonFallback')
         });
         row.appendChild(why);
       }
-
-      var choices = document.createElement('div');
-      choices.className = 'leader-adjudication-choices';
-      var buttons = [['adopt_a', 'leaderAdjudicationChoiceA'], ['adopt_b', 'leaderAdjudicationChoiceB'], ['reject', 'leaderAdjudicationChoiceReject']]
-        .map(function(pair) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'mini-btn';
-          btn.setAttribute('data-choice', pair[0]);
-          btn.textContent = t(pair[1]);
-          btn.disabled = ownPending;
-          btn.addEventListener('click', function() {
-            ruling.choices[itemId] = pair[0];
-            keep();
-            press();
-            clearConflicts();
-            renderLeaving();
-          });
-          choices.appendChild(btn);
-          return btn;
-        });
-      function press() {
-        buttons.forEach(function(btn) {
-          var isChosen = btn.getAttribute('data-choice') === ruling.choices[itemId];
-          btn.setAttribute('aria-pressed', String(isChosen));
-          btn.classList.toggle('mini-btn-primary', isChosen);
-        });
-      }
-      press();
-      row.appendChild(choices);
 
       /* 最多 500 字，到上限時說一句（第 8 條）。 */
       var reason = document.createElement('textarea');
@@ -12350,10 +12616,8 @@ function interpolate(template, payload) {
       reason.rows = 2;
       reason.maxLength = 500;
       reason.id = 'leaderAdjudicationReason' + unitIndex + '-' + i;
-      reason.style.cssText = 'display:block;margin:6px 0;';
       reason.placeholder = t('leaderAdjudicationReasonPlaceholder');
       reason.setAttribute('aria-label', t('leaderAdjudicationReasonPlaceholder'));
-      reason.disabled = ownPending;
       reason.value = ruling.reasons[itemId] || '';
       var limit = document.createElement('p');
       limit.className = 'field-hint leader-adjudication-hint';
@@ -12368,19 +12632,45 @@ function interpolate(template, payload) {
       });
       syncLimit();
       row.append(reason, limit);
-      return row;
-    }
 
-    if (ownPending) {
-      block.appendChild(buildOwnPendingAction(t('leaderAdjudicationConfirm'), 'adjudicationOwnPending' + unitIndex));
-      return block;
+      var choices = document.createElement('div');
+      choices.className = 'leader-adjudication-choices';
+      choices.setAttribute('role', 'group');
+      choices.setAttribute('aria-labelledby', label.id);
+      var buttons = [
+        ['adopt_a', interpolate(t('leaderAdjudicationChoiceA'), { value: toText(dispute.annotatorValue, true) })],
+        ['adopt_b', interpolate(t('leaderAdjudicationChoiceB'), { value: decision === 'bypass'
+          ? window.LabelSuiteSharedSidebar.BYPASS_WORDING[state.lang].decision : toText(reviewerValue) })],
+        ['reject', t('leaderAdjudicationChoiceReject')]
+      ].map(function(pair) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mini-btn leader-choice';
+        btn.setAttribute('data-choice', pair[0]);
+        btn.textContent = pair[1];
+        btn.addEventListener('click', function() {
+          ruling.choices[itemId] = pair[0];
+          keep();
+          press();
+          clearConflicts();
+          renderLeaving();
+        });
+        choices.appendChild(btn);
+        return btn;
+      });
+      function press() {
+        buttons.forEach(function(btn) { btn.setAttribute('aria-pressed', String(btn.getAttribute('data-choice') === ruling.choices[itemId])); });
+      }
+      press();
+      row.appendChild(choices);
+      return row;
     }
 
     /* 選好的各項，值由爭議項推導。 */
     function chosenEntries() {
       return disputes.filter(function(dispute) { return ruling.choices[dispute.outKey + '::' + dispute.key]; }).map(function(dispute) {
         var choice = ruling.choices[dispute.outKey + '::' + dispute.key];
-        return { item: dispute, choice: choice, value: choice === 'adopt_a' ? dispute.annotatorValue : choice === 'adopt_b' ? dispute.reviewerValues[ownerId] : null };
+        return { item: dispute, choice: choice, value: choice === 'adopt_a' ? dispute.annotatorValue : choice === 'adopt_b' ? dispute.reviewerValues[seen.ownerId] : null };
       });
     }
     function clearConflicts() {
@@ -12389,7 +12679,7 @@ function interpolate(template, payload) {
     /* 選的各項合起來不符合作答規則就擋下，那幾項旁邊寫同一句（第 3 條）。 */
     function showConflicts() {
       clearConflicts();
-      var conflicts = wsData.findRulingConflicts(first.taskId, first.runType, unit.sampleId, identity, TASK_DATA.outputs,
+      var conflicts = wsData.findRulingConflicts(unit.taskId, unit.runType, unit.sampleId, identity, TASK_DATA.outputs,
         chosenEntries().filter(function(entry) { return entry.choice !== 'reject'; }));
       conflicts.forEach(function(conflict) {
         rows.forEach(function(row) {
@@ -12415,7 +12705,7 @@ function interpolate(template, payload) {
       var votes = {};
       chosenEntries().forEach(function(entry) { votes[entry.item.outKey + '::' + entry.item.key] = entry; });
       leaving.textContent = wsData.describeLeavingRelations(
-        wsData.getUnitResult(first.taskId, first.runType, unit.sampleId, identity, types, { votes: votes }), state.lang);
+        wsData.getUnitResult(unit.taskId, unit.runType, unit.sampleId, identity, types, { votes: votes }), state.lang);
     }
     renderLeaving();
     block.appendChild(leaving);
@@ -12426,46 +12716,96 @@ function interpolate(template, payload) {
     confirm.setAttribute('data-leader-adjudication-confirm', '');
     confirm.textContent = t('leaderAdjudicationConfirm');
     confirm.addEventListener('click', function() {
-      var isComplete = unit.items.every(function(item) { return ruling.choices[item.outKey + '::' + item.key]; });
-      if (!isComplete) { showToast(t('leaderAdjudicationIncomplete'), 'warning'); return; }
+      var missing = unit.items.findIndex(function(item) { return !ruling.choices[item.outKey + '::' + item.key]; });
+      if (missing !== -1) {
+        showToast(t('leaderAdjudicationIncomplete'), 'warning');
+        rows[missing].querySelector('.leader-choice').focus();
+        return;
+      }
       if (showConflicts()) return;
-      var result = wsData.submitLeaderAdjudication(first.taskId, first.runType, unit.sampleId, unit.items.map(function(item) {
+      var cause = runLeaderEvent('confirm', unit);
+      var now = listLeaderUnits().filter(function(other) { return other.key === key; })[0];
+      var isChanged = getLeaderReview(unit).token !== seen.token;
+      /* 審核員剛改過而仍要他裁：留在原地，選的還在，要重新載入才能再確認（第 18 條）。 */
+      if (isChanged && now) {
+        confirm.disabled = true;
+        block.querySelectorAll('.leader-reload').forEach(function(note) { note.remove(); });
+        block.appendChild(buildReload());
+        showToast(t('leaderReviewJustChanged'), 'error');
+        return;
+      }
+      var result = !now ? null : wsData.submitLeaderAdjudication(unit.taskId, unit.runType, unit.sampleId, unit.items.map(function(item) {
         var itemId = item.outKey + '::' + item.key;
         return { annotatorId: unit.annotatorId, itemId: itemId, choice: ruling.choices[itemId], reason: (ruling.reasons[itemId] || '').trim() };
       }), getAbleArbiterIds());
-      if (!result || result.ok === false) return;
       delete leaderRulings[key];
-      /* The results tab reads a snapshot built at load; refresh it so the
-         ruling shows up in history and in the export without a reload. */
-      var rebuilt = buildReviewFlowResults(TASK_DATA.taskId);
-      if (rebuilt.length && REVIEW_FLOW_TASKS.indexOf(TASK_DATA.taskId) !== -1) ANNOTATION_RESULTS_BY_TASK[TASK_DATA.taskId] = rebuilt;
-      loadTaskRuns();
-      syncStatusAfterCompletionChange();
-      renderAnnotationProgress();
-      renderPublishActions();
+      refreshAfterLeaderRuling();
+      focusLeaderUnit();
+      if (result && result.ok) showToast(interpolate(t('leaderRulingDone'), { unit: unit.name }), 'success');
+      else if (isChanged) showToast(t('leaderReviewJustChanged'), 'error');
+      else if (cause === 'arbiter') showToast(interpolate(t('leaderArbiterNow'), { unit: unit.name }), 'warning');
+      else if (cause === 'gone') showToast(interpolate(t('leaderUnitLeft'), { unit: unit.name }), 'warning');
+      else showToast(t('leaderRulingTaken'), 'error');
     });
     block.appendChild(confirm);
-    return block;
   }
 
-  /* 關閉工作頁籤：設定的編輯先問，再問還沒確認的裁定；任何一次選「取消」就不關，兩邊的內容都還在（第 16 條）。 */
+  function refreshAfterLeaderRuling() {
+    /* The results tab reads a snapshot built at load; refresh it so the
+       ruling shows up in history and in the export without a reload. */
+    var rebuilt = buildReviewFlowResults(TASK_DATA.taskId);
+    if (rebuilt.length && REVIEW_FLOW_TASKS.indexOf(TASK_DATA.taskId) !== -1) ANNOTATION_RESULTS_BY_TASK[TASK_DATA.taskId] = rebuilt;
+    loadTaskRuns();
+    syncStatusAfterCompletionChange();
+    renderAnnotationProgress();
+    renderPublishActions();
+  }
+
+  /* 原型專用：`sim_leader_event` 是別人在這段時間做的事，發生一次。按「確認裁定」的當下：`arbiter` 剛有可以裁的仲裁者，
+     `ruled` 別人先裁定了，`review_changed`、`review_finalized` 審核員改了審核，`gone` 標記作業剛被排除。離開分頁再回來時：
+     `away_changed`、`away_finalized` 審核員改了選過的那個單位的審核。回傳發生了哪一種。 */
+  var leaderEvent = new URLSearchParams(window.location.search).get('sim_leader_event');
+  function runLeaderEvent(moment, unit) {
+    var name = String(leaderEvent || '');
+    var isAway = name.indexOf('away_') === 0;
+    if (!name || isAway !== (moment === 'return')) return '';
+    leaderEvent = null;
+    if (name === 'arbiter' || name === 'gone') leaderBlock.left[unit.key] = true;
+    if (name === 'ruled') {
+      window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(unit.taskId, unit.runType, unit.sampleId, unit.items.map(function(item) {
+        return { annotatorId: unit.annotatorId, itemId: item.outKey + '::' + item.key, choice: 'adopt_a', reason: '' };
+      }), getAbleArbiterIds());
+    }
+    if (/changed$|finalized$/.test(name)) window.LabelSuiteWorkspaceDemo.changeLeaderReview(unit, /finalized$/.test(name));
+    return name;
+  }
+
+  /* 回到「標記進度」時重新讀清單（第 20、21 條）。 */
+  function rereadLeaderUnits() {
+    var units = listLeaderUnits();
+    var picked = units.filter(function(unit) { return leaderRulings[unit.key]; })[0] || units[0];
+    if (picked) runLeaderEvent('return', picked);
+    renderLeaderAdjudicationSection();
+  }
+
+  /* 關閉工作頁籤：設定或還沒完成的變更，與還沒確認的裁定，只問一次（第 16 條，Q145、Q149）；只有其中一種時照各自的視窗。
+     選「取消」就不關，兩邊的內容都還在。`sim_unfinished=1` 是修訂說明或發布還沒完成，原型的那幾個視窗開著時按不到頁籤。 */
   function guardWorkspaceClose(proceed, beforeAsk) {
     var isSettingsDirty = SETTINGS_SECTIONS.some(isSettingsSectionDirty);
+    var isUnfinished = new URLSearchParams(window.location.search).get('sim_unfinished') === '1';
     if (!isSettingsDirty && !hasUnsentRulings()) return true;
     beforeAsk();
-    function askRulings() {
-      if (!hasUnsentRulings()) { leaveAnswered = true; proceed(); return; }
-      openRulingClose(function() { leaveAnswered = true; proceed(); });
-    }
-    if (isSettingsDirty) openSettingsLeaveConfirm(askRulings); else askRulings();
+    function leave() { leaveAnswered = true; proceed(); }
+    if (hasUnsentRulings()) openRulingClose(leave, isSettingsDirty ? 'rulingCloseBothDescTpl' : isUnfinished ? 'rulingCloseUnfinishedDescTpl' : '');
+    else openSettingsLeaveConfirm(leave);
     return false;
   }
   var leaveAnswered = false; /* 已經問過了，離開時瀏覽器不再問一次 */
-  function openRulingClose(onDiscard) {
+  function openRulingClose(onDiscard, bothKey) {
     var modal = document.getElementById('rulingCloseModal');
     var names = Object.keys(leaderRulings).map(function(key) { return leaderRulings[key].name; });
-    setText('rulingCloseTitle', t('rulingCloseTitle'));
-    setText('rulingCloseDesc', interpolate(t('rulingCloseDescTpl'), {
+    setText('rulingCloseTitle', t(bothKey ? 'settingsLeaveTitle' : 'rulingCloseTitle'));
+    setText('rulingCloseDesc', interpolate(t(bothKey || 'rulingCloseDescTpl'), {
       n: names.length, list: names.slice(0, 5).join(state.lang === 'en' ? ', ' : '、') + (names.length > 5 ? t('rulingCloseMore') : '')
     }));
     setText('rulingCloseCancel', t('rulingCloseCancel'));
@@ -12910,7 +13250,7 @@ function interpolate(template, payload) {
   }
 
   /* 停用的按鈕用鍵盤仍然停得到，讀得到旁邊的原因。 */
-  function buildOwnPendingAction(label, reasonId) {
+  function buildOwnPendingAction(label, reasonId, text) {
     var wrap = document.createElement('div');
     wrap.className = 'own-pending-action';
     var button = document.createElement('button');
@@ -12920,6 +13260,7 @@ function interpolate(template, payload) {
     button.setAttribute('aria-describedby', reasonId);
     button.textContent = label;
     var reason = buildOwnPendingText('submitFirst');
+    if (text) reason.textContent = text;
     reason.id = reasonId;
     wrap.appendChild(button);
     wrap.appendChild(reason);
@@ -15822,7 +16163,7 @@ function interpolate(template, payload) {
     });
 
     /* 標記進度的兩份清單：成員標記細項（md）與未指派標記作業（slot）。 */
-    [['md', function() { renderMdDetailPage(); syncUrlToViewState(); }], ['slot', renderAnnotationProgress]].forEach(function(list) {
+    [['md', function() { renderMdDetailPage(); syncUrlToViewState(); }], ['slot', renderAnnotationProgress], ['ruling', changeLeaderPage], ['pool', changePoolPage]].forEach(function(list) {
       var key = list[0];
       var render = list[1];
       on(key + 'PrevPageBtn', 'click', function() { state[key + 'Page']--; render(); });

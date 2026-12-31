@@ -208,7 +208,7 @@
       exceptionActionCustomAnswer: '自訂答案',
       exceptionActionExcludeFromDataset: '排除於資料集',
       wsExceptionPoolTitle: '例外池收尾',
-      wsExceptionPoolNote: '仲裁判定兩者皆非的爭議項，由專案負責人逐項決定最終處置。',
+      wsExceptionPoolNote: '裁定為兩者皆非的爭議項，由專案負責人逐項決定最終處置。',
       exceptionPoolContextTpl: '標記員：{a} · 審核員：{b}',
       exceptionPoolReasonPlaceholder: '處置理由（選填）',
       exceptionPoolConfirmLabel: '確認處置',
@@ -236,6 +236,7 @@
       trackBranchSame: '審核通過',
       trackBranchDiffering: '修正或無法裁決',
       trackBranchArbitrated: '仲裁後',
+      trackBranchLeader: '負責人裁定後',
       flowDrawerOpen: '流程與目前狀態',
       flowDrawerTitle: '流程與目前狀態',
       flowDrawerCloseAria: '關閉流程與目前狀態',
@@ -244,6 +245,7 @@
       flowRouteSameFinalized: '此單位經由「審核通過」直接定稿。',
       flowRouteDifferingDisputed: '此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。',
       flowRouteDifferingArbitrated: '此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。',
+      flowRouteDifferingLeader: '此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。',
       flowRouteRevised: '此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。',
       flowRouteDifferingException: '此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。',
       unitStateFinalizedNote: '已鎖定',
@@ -442,7 +444,7 @@
       traceAnnotator: 'Annotated A',
       traceReviewer: 'Reviewed B ({decision})',
       traceArbiter: 'Arbitrated {choice}',
-      traceLeader: 'Leader ruled {choice}',
+      traceLeader: 'Leader adjudication {choice}',
       traceException: 'Exception settled ({action})',
       finalizedBasisArbitrationAnnotator: 'Arbitration adopted the annotator answer',
       finalizedBasisArbitrationReviewer: 'Arbitration adopted the reviewer answer',
@@ -458,7 +460,7 @@
       exceptionActionCustomAnswer: 'Custom answer',
       exceptionActionExcludeFromDataset: 'Exclude from dataset',
       wsExceptionPoolTitle: 'Exception pool disposition',
-      wsExceptionPoolNote: 'Dispute items arbitration marked neither side adoptable, decided one at a time by a project leader.',
+      wsExceptionPoolNote: 'Disputed items ruled "Neither", decided one at a time by a project leader.',
       exceptionPoolContextTpl: 'Annotator: {a} · Reviewer: {b}',
       exceptionPoolReasonPlaceholder: 'Reason for this disposition (optional)',
       exceptionPoolConfirmLabel: 'Confirm disposition',
@@ -486,6 +488,7 @@
       trackBranchSame: 'Review approved',
       trackBranchDiffering: 'Modified or cannot adjudicate',
       trackBranchArbitrated: 'After arbitration',
+      trackBranchLeader: 'After leader ruling',
       flowDrawerOpen: 'Flow & current status',
       flowDrawerTitle: 'Flow & current status',
       flowDrawerCloseAria: 'Close flow and current status',
@@ -494,6 +497,7 @@
       flowRouteSameFinalized: 'This unit was finalized directly through “Review approved”.',
       flowRouteDifferingDisputed: 'This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.',
       flowRouteDifferingArbitrated: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.',
+      flowRouteDifferingLeader: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it.',
       flowRouteRevised: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.',
       flowRouteDifferingException: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.',
       unitStateFinalizedNote: 'locked',
@@ -7147,6 +7151,14 @@
       });
   }
 
+  /* 這個單位是專案負責人裁定的（一次裁定整個單位，所以看有沒有他的票；規格 04-02 §審核狀態軌 第 3、8 條）。 */
+  function isRuledByLeader() {
+    var arbState = window.LabelSuiteAnnotationWorkspaceData.getArbitrationState(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
+    return Object.keys(arbState).some(function (itemId) {
+      return (arbState[itemId].votes || []).some(function (vote) { return vote.source === 'leader'; });
+    });
+  }
+
   function buildReviewStatusTrack(unitStatus, lane) {
     var revised = wasRevisedToApprove(unitStatus, lane);
     if (revised) lane = 'differing';
@@ -7189,7 +7201,7 @@
       /* 改判定稿的沒有經過仲裁：線走過，「仲裁後」三個字不標。 */
       label.className = 'review-track-branch' + (taken && !(revised && branchKey === 'arbitrated') ? ' done' : '');
       label.setAttribute('data-branch', branchKey);
-      label.textContent = t(TRACK_BRANCH_I18N_KEYS[branchKey]);
+      label.textContent = t(branchKey === 'arbitrated' && isRuledByLeader() ? 'trackBranchLeader' : TRACK_BRANCH_I18N_KEYS[branchKey]);
       return label;
     }
 
@@ -7379,7 +7391,8 @@
     if (wasRevisedToApprove(unitStatus, lane)) return 'flowRouteRevised';
     if (lane === 'same' && unitStatus === 'finalized') return 'flowRouteSameFinalized';
     if (lane === 'differing' && unitStatus === 'finalized') {
-      return Object.keys(exceptionPool).length ? 'flowRouteDifferingException' : 'flowRouteDifferingArbitrated';
+      return Object.keys(exceptionPool).length ? 'flowRouteDifferingException'
+        : isRuledByLeader() ? 'flowRouteDifferingLeader' : 'flowRouteDifferingArbitrated';
     }
     if (lane === 'differing') return 'flowRouteDifferingDisputed';
     return 'flowRoutePending';

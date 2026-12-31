@@ -101,16 +101,36 @@
   </section>
 
   <section class="panel hidden" aria-labelledby="leaderAdjudicationTitle" id="leaderAdjudicationSection">
-    <h2 class="panel-title" id="leaderAdjudicationTitle">-</h2>
+    <h2 class="panel-title" id="leaderAdjudicationTitle" tabindex="-1">-</h2>
     <p class="panel-subtitle" id="leaderAdjudicationSubtitle"></p>
     <p class="field-hint leader-adjudication-hint" id="leaderAdjudicationReasonVisible"></p>
+    <div id="leaderAdjudicationError"></div>
     <div id="leaderAdjudicationList"></div>
+    <div class="pagination hidden" id="rulingPaginationBar">
+      <div class="pagination-left">
+        <span class="pagination-info" id="rulingPaginationInfo"></span>
+        <select class="page-size-select" id="rulingPageSizeSelect" aria-label="每頁筆數">
+          <option value="20" selected>20 / 頁</option>
+          <option value="50">50 / 頁</option>
+          <option value="100">100 / 頁</option>
+        </select>
+      </div>
+      <div class="pagination-controls" id="rulingPaginationControls">
+        <button class="page-btn" type="button" id="rulingPrevPageBtn" aria-label="上一頁" disabled>
+          <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button class="page-btn" type="button" id="rulingNextPageBtn" aria-label="下一頁">
+          <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
   </section>
 
   <section class="panel" aria-labelledby="finalExceptionPoolTitle" id="final-exception-pool">
-    <h2 class="panel-title" id="finalExceptionPoolTitle">-</h2>
+    <h2 class="panel-title" id="finalExceptionPoolTitle" tabindex="-1">-</h2>
     <p class="panel-subtitle" id="finalExceptionPoolSubtitle"></p>
-    <div class="table-wrap">
+    <div id="finalExceptionPoolError"></div>
+    <div class="table-wrap" id="finalExceptionPoolTable">
       <div class="table-scroll">
         <table class="member-table" role="table" aria-label="Final exception pool table">
           <thead>
@@ -126,6 +146,24 @@
           </thead>
           <tbody id="finalExceptionPoolBody"></tbody>
         </table>
+      </div>
+      <div class="pagination hidden" id="poolPaginationBar">
+        <div class="pagination-left">
+          <span class="pagination-info" id="poolPaginationInfo"></span>
+          <select class="page-size-select" id="poolPageSizeSelect" aria-label="每頁筆數">
+            <option value="20" selected>20 / 頁</option>
+            <option value="50">50 / 頁</option>
+            <option value="100">100 / 頁</option>
+          </select>
+        </div>
+        <div class="pagination-controls" id="poolPaginationControls">
+          <button class="page-btn" type="button" id="poolPrevPageBtn" aria-label="上一頁" disabled>
+            <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button class="page-btn" type="button" id="poolNextPageBtn" aria-label="下一頁">
+            <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
       </div>
     </div>
     <p class="empty-state empty-state-compact hidden" id="finalExceptionPoolEmpty"></p>
