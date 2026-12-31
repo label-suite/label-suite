@@ -23,6 +23,7 @@ import type {
   ExceptionPersonData,
   ExceptionResolutionDataResponse,
   ExceptionResolutionRequest,
+  ExceptionRulerDataRuledAs,
   ExceptionWorkspaceDataResponse,
   FinalExceptionDataPageResponse,
   ItemFieldData,
@@ -111,6 +112,8 @@ export interface FixtureUnit {
   annotator: ReviewAnnotatorData;
   reviewer: ExceptionPersonData;
   ruler: ExceptionPersonData;
+  /** As what he ruled; an arbiter unless it says otherwise. */
+  ruledAs?: ExceptionRulerDataRuledAs;
   answer: ReviewedOutputData[];
   disputes: FixtureDispute[];
   agreedRelations: AgreedRelationsData[];
@@ -376,7 +379,11 @@ export function exceptionBackend(
         deletedCode: name === null ? code : null,
       },
       reviewer: unit.reviewer,
-      ruler: { ...unit.ruler, role: "arbiter", ruledAs: "arbiter" },
+      ruler: {
+        ...unit.ruler,
+        role: (unit.ruledAs ?? "arbiter") === "arbiter" ? "arbiter" : "project_leader",
+        ruledAs: unit.ruledAs ?? "arbiter",
+      },
       rulingReason: of.why ?? "",
       resolutionRevision: unit.batches.length,
       openItem: number,

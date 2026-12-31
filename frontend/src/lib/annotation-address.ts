@@ -418,8 +418,8 @@ export function readExceptionAddress(search: URLSearchParams): ExceptionAddress 
 }
 
 /**
- * The link to an exception for its project leader. Nothing links there before
- * the task detail page lists them (#1259).
+ * The link to an exception for its project leader; only the list on the task
+ * detail page has one.
  *
  * @param address The task, the stage and the exception.
  */

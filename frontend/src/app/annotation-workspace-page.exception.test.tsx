@@ -133,6 +133,7 @@ describe("麵包屑", () => {
     await userEvent.click(within(crumbs()[1] ?? document.body).getByRole("link"));
 
     await atPool();
+    expect(await screen.findAllByTestId("fep-row")).toHaveLength(3);
   });
 
   it("speaks English, too", async () => {

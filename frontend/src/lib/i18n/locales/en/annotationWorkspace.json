@@ -222,14 +222,16 @@
       "disputed": "This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.",
       "arbitration": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.",
       "exception": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.",
-      "revised": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything."
+      "revised": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.",
+      "leader": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it."
     },
     "track": {
       "label": "Review unit status",
       "current": "Now: ",
       "approved": "Review approved",
       "disputed": "Modified or cannot adjudicate",
-      "arbitrated": "After arbitration"
+      "arbitrated": "After arbitration",
+      "leaderRuled": "After leader ruling"
     },
     "guidance": {
       "open": "Review decision guidance",
@@ -330,7 +332,9 @@
         "custom": "Custom answer",
         "excluded": "Exclude from dataset"
       },
-      "arbiterRole": "Arbiter"
+      "arbiterRole": "Arbiter",
+      "leader": "Leader adjudication {{choice}}",
+      "leaderNeither": "Leader adjudication Neither"
     },
     "own": {
       "title": "You already submitted a decision on this unit",
@@ -374,10 +378,10 @@
     },
     "ownFirst": "Submit your own annotation before handling this item",
     "title": "Exception pool disposition",
-    "note": "Dispute items arbitration marked neither side adoptable, decided one at a time by a project leader.",
+    "note": "Disputed items ruled \"Neither\", decided one at a time by a project leader.",
     "left": "{{n}} exceptions left in this review unit, including this one.",
     "people": "Annotator: {{annotator}} · Reviewer: {{reviewer}}",
-    "ruler": "Arbiter: {{arbiter}} · Rejected because: {{reason}}",
+    "ruler": "{{source}} · Rejected because: {{reason}}",
     "action": {
       "annotator": "Adopt annotator answer",
       "reviewer": "Adopt reviewer answer",
@@ -411,7 +415,8 @@
     "unsaved": {
       "description": "Exceptions with unsaved changes: {{n}} ({{list}}). These changes will be lost if you close this tab."
     },
-    "heading": "Exception disposition: {{task}}, {{place}}"
+    "heading": "Exception disposition: {{task}}, {{place}}",
+    "arbiter": "Arbiter: {{name}}"
   },
   "leader": {
     "source": {

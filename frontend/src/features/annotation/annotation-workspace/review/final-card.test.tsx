@@ -260,6 +260,117 @@ describe("剩餘量", () => {
   });
 });
 
+describe.each(["zh-TW", "en"] as const)("由專案負責人裁定 (%s)", (language) => {
+  const isZh = language === "zh-TW";
+  beforeEach(() => changeInterfaceLanguage(language));
+  const value = { spans: [entity("心房")] };
+  const final = (basis: ReviewFinalCardData["basis"], steps: ReviewConflictData["steps"][]) => {
+    openUnit([ENTITY], [reviewed(ENTITY, value)], {
+      ...{ branch: "finalized", state: "finalized", draft: null, fields: FIELDS },
+      ...{ route: "arbitration", ruledAs: "project_leader" },
+      finalCard: {
+        conflicts: steps.map((each) => ({ outputType: ENTITY.key, item: value, steps: each })),
+        remaining: { count: 1, hasBlocked: false },
+        results: [
+          { outputType: ENTITY.key, value, bypassed: false, bypassReason: "", excluded: [] },
+        ],
+        ...{ basis, leftOut: [], undecidableWith: [] },
+      },
+    });
+    render(
+      <MemoryRouter initialEntries={[URL]}>
+        <ReviewUnit
+          unit={{ kind: "ready", key: REVIEW_KEY }}
+          outputTypes={[ENTITY]}
+          itemNames={[]}
+          runType="official_run"
+          roundNo={null}
+          sheetSide="right"
+          notify={vi.fn()}
+          onReasonDone={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+  };
+  const basisLine = () =>
+    within(within(card()).getByTestId("ws-finalized-basis")).getByTestId("ws-result-value")
+      .textContent;
+  const ruled = (decision: "annotator" | "reviewer" | "neither") =>
+    step({
+      ...{ role: "project_leader", name: "林主任", isRuling: true, decision },
+      at: "2026-12-31T05:00:00.000Z",
+    });
+  const WHY = {
+    no_arbiter: isZh ? "（無指定仲裁者）" : " (no arbiter designated)",
+    arbiters_involved: isZh
+      ? "（仲裁者都標記過或審過這個單位）"
+      : " (every arbiter annotated or reviewed this unit)",
+  };
+  const SIDE = {
+    annotator: isZh
+      ? "負責人裁定採用標記員答案"
+      : "Leader adjudication adopted the annotator answer",
+    reviewer: isZh ? "負責人裁定採用審核員答案" : "Leader adjudication adopted the reviewer answer",
+  };
+
+  it("[03-03-S297] 負責人裁定可辨識", () => {
+    final(["leader_annotator_no_arbiter"], [[FIRST, step({}), ruled("annotator")]]);
+
+    expect(basisLine()).toBe(`${SIDE.annotator}${WHY.no_arbiter}`);
+    expect(card()).not.toHaveTextContent(isZh ? "仲裁採用" : "Arbitration adopted");
+  });
+
+  it.each<[string, ("annotator" | "reviewer")[], keyof typeof WHY]>([
+    ["(1) 採標記員", ["annotator"], "no_arbiter"],
+    ["(2) 採審核員", ["reviewer"], "arbiters_involved"],
+    ["(3) 兩邊各有", ["annotator", "reviewer"], "no_arbiter"],
+  ])("[04-02-S368] 由負責人裁定定稿的依據: %s", (_name, sides, why) => {
+    final(
+      sides.map((side) => `leader_${side}_${why}` as const),
+      sides.map((side) => [FIRST, step({}), ruled(side)]),
+    );
+
+    const line = basisLine();
+    for (const side of sides) expect(line).toContain(`${SIDE[side]}${WHY[why]}`);
+    expect(line).not.toMatch(isZh ? /仲裁採用|例外池/ : /Arbitration|Exception/);
+  });
+
+  it("責任鏈接上負責人裁定", async () => {
+    final(
+      ["leader_annotator_no_arbiter", "leader_reviewer_no_arbiter"],
+      [
+        [FIRST, step({}), ruled("annotator")],
+        [FIRST, step({}), ruled("reviewer")],
+      ],
+    );
+
+    const [first, second] = chains();
+    expect(first).toHaveTextContent(isZh ? /負責人裁定 A$/ : /Leader adjudication A$/);
+    expect(second).toHaveTextContent(isZh ? /負責人裁定 B$/ : /Leader adjudication B$/);
+    // The reviewer had taken it away, and that is said with his step.
+    expect(second).toHaveTextContent(isZh ? "：不標這一項" : ": Don't mark this item");
+    await userEvent.hover(first ?? document.body);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      isZh ? /專案負責人 · 林主任/ : /Project leader · 林主任/,
+    );
+  });
+
+  it("裁定與例外收尾都是專案負責人時分得開", () => {
+    const settled = step({
+      ...{ role: "project_leader", name: "林主任", decision: "reviewer" },
+      at: "2026-12-31T06:00:00.000Z",
+    });
+    final(["exception_reviewer"], [[FIRST, step({}), ruled("neither"), settled]]);
+
+    const [chain] = chains();
+    expect(chain).toHaveTextContent(isZh ? "負責人裁定 兩者皆非" : "Leader adjudication Neither");
+    expect(chain).not.toHaveTextContent("reject both");
+    expect(chain).toHaveTextContent(
+      isZh ? /例外收尾（採用審核員答案）$/ : /Exception settled \(Adopt reviewer answer\)$/,
+    );
+  });
+});
+
 describe("衝突歷程", () => {
   it("[04-02-S233] 定稿卡的微型歷程: one line for the item that was in dispute, and none for the others", () => {
     show({ conflicts: [CONFLICT] });

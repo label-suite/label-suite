@@ -1,6 +1,9 @@
 import { useTranslation } from "react-i18next";
 
-import type { ReviewWorkspaceUnitContentDataState } from "@/api/generated/label-suite.schemas";
+import type {
+  ReviewWorkspaceUnitContentDataState,
+  RuledByRole,
+} from "@/api/generated/label-suite.schemas";
 import { cn } from "@/lib/utils";
 
 import { knownRoute, type ReviewRoute } from "./review-route";
@@ -14,6 +17,8 @@ export interface ReviewStatusTrackProps {
   state: UnitState;
   /** Which way it went; null while the platform has not said, and then no road is marked. */
   route: ReviewRoute | null;
+  /** Who ruled on it, also while something of it is left; null while nobody has. */
+  ruledAs?: RuledByRole | null;
 }
 
 /** How a node looks: walked past, where the unit is, or not reached. */
@@ -129,7 +134,7 @@ function TrackFork({ lines, className }: TrackForkProps) {
  * line of steps. What is walked is told by words and thickness besides the
  * colour. A branch is read after the node its road begins at.
  */
-export function ReviewStatusTrack({ state, route: said }: ReviewStatusTrackProps) {
+export function ReviewStatusTrack({ state, route: said, ruledAs = null }: ReviewStatusTrackProps) {
   const { t } = useTranslation("annotationWorkspace");
   const route = knownRoute(said);
   const isApproved = route === "direct";
@@ -179,7 +184,7 @@ export function ReviewStatusTrack({ state, route: said }: ReviewStatusTrackProps
           isWalked={isArbitrated && isOver}
           className="col-start-5 row-start-2 justify-self-center"
         >
-          {t("review.track.arbitrated")}
+          {t(ruledAs === "project_leader" ? "review.track.leaderRuled" : "review.track.arbitrated")}
         </TrackBranch>
         <TrackFork
           lines={[

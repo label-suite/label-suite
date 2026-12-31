@@ -18,10 +18,11 @@ import { annotatorName } from "./unit-name";
 /** The letters of the two sides, as the choices of a ruling have them. */
 const SIDES = { annotator: "A", reviewer: "B" } as const;
 
-/** What one of them did: 「標記 A」, 「審核 B（修正）」 or 「仲裁 B」. */
+/** What one of them did: 「標記 A」, 「審核 B（修正）」, 「仲裁 B」 or 「負責人裁定 B」. */
 function useStepWords(): (step: ReviewConflictStepData) => string {
   const { t } = useTranslation(["annotationWorkspace", "common"]);
-  return ({ role, decision }) => {
+  return ({ role, decision, isRuling }) => {
+    const isLeader = role === "project_leader";
     switch (decision) {
       case null:
         return t("review.chain.annotator");
@@ -32,14 +33,19 @@ function useStepWords(): (step: ReviewConflictStepData) => string {
           decision: t(DECISION_WORDS[decision], { ns: "common" }),
         });
       case "neither":
-        return t("review.chain.arbiter", { choice: t("ruling.neither", { ns: "common" }) });
+        return isLeader
+          ? t("review.chain.leaderNeither")
+          : t("review.chain.arbiter", { choice: t("ruling.neither", { ns: "common" }) });
       case "custom":
       case "excluded":
         return t("review.chain.exception", { action: t(`review.chain.action.${decision}`) });
       default:
-        return role === "arbiter"
-          ? t("review.chain.arbiter", { choice: SIDES[decision] })
-          : t("review.chain.exception", { action: t(`review.chain.action.${decision}`) });
+        // A project leader may have ruled on the item, or settled what was left of it.
+        if (!isRuling)
+          return t("review.chain.exception", { action: t(`review.chain.action.${decision}`) });
+        return t(isLeader ? "review.chain.leader" : "review.chain.arbiter", {
+          choice: SIDES[decision],
+        });
     }
   };
 }
@@ -63,7 +69,7 @@ function stepWithout(
   if (isOneValue || key === undefined) return -1;
   if (!entriesOf(answer.value).has(key)) return 0;
   const reviews = steps.flatMap(({ role }, index) => (role === "reviewer" ? index : []));
-  const isRuled = steps.some(({ role }) => role === "arbiter");
+  const isRuled = steps.some(({ isRuling }) => isRuling);
   const found = isRuled ? reviews.at(-1) : reviews.length === 2 ? reviews[0] : undefined;
   return found === undefined || steps[found]?.decision === "bypass" ? -1 : found;
 }

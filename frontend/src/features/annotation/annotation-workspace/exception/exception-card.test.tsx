@@ -85,12 +85,44 @@ describe.each(LANGUAGES)("%s", (language) => {
   const words = WORDS[language];
   beforeEach(() => changeInterfaceLanguage(language));
 
+  it.each([
+    ["leader_no_arbiter", "無指定仲裁者", "no arbiter designated"],
+    [
+      "leader_arbiters_involved",
+      "仲裁者都標記過或審過這個單位",
+      "every arbiter annotated or reviewed this unit",
+    ],
+  ] as const)("負責人裁定的來源也寫得出來: %s", async (ruledAs, zh, en) => {
+    const said = (reason: string) =>
+      language === "zh-TW"
+        ? `負責人裁定（${zh}） · 兩者皆非理由：${reason}`
+        : `Leader adjudication (${en}) · Rejected because: ${reason}`;
+    backend = unit({
+      disputes: [left("心房", { why: "兩邊的範圍都不對" }), left("淤滯")],
+      ...{ ruledAs, ruler: person("CANARY-林主任") },
+    });
+    const { unmount } = await drawException(backend);
+    expect(within(card()).getByText(said("兩邊的範圍都不對"))).toBeVisible();
+    expect(card()).not.toHaveTextContent("CANARY-林主任");
+    unmount();
+
+    await drawException(backend, { exceptionId: exceptionIdOf(1, 2) });
+    expect(within(card()).getByText(said(words.noReason))).toBeVisible();
+  });
+
   it("[04-02-S268] 仲裁理由就地可見", async () => {
     backend = unit({ disputes: [left("心房", { why: "兩邊的範圍都不對" }), left("淤滯")] });
     const { unmount } = await drawException(backend);
     expect(within(card()).getByText(words.people)).toBeVisible();
     expect(within(card()).getByText(words.ruler("兩邊的範圍都不對"))).toBeVisible();
     expect(card()).not.toHaveTextContent(/#|@/);
+    expect(
+      within(card()).getByText(
+        language === "zh-TW"
+          ? "裁定為兩者皆非的爭議項，由專案負責人逐項決定最終處置。"
+          : 'Disputed items ruled "Neither", decided one at a time by a project leader.',
+      ),
+    ).toBeVisible();
     unmount();
 
     await drawException(backend, { exceptionId: exceptionIdOf(1, 2) });

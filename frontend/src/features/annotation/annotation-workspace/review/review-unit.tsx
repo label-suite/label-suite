@@ -244,12 +244,14 @@ function OpenUnit(props: ReviewUnitProps & { reviewKey: string }) {
   useBranchFocus(key, review?.unit.branch, [blocked, result, title]);
   const { area, change } = useChangingFocus((review?.changing ?? null) !== null, result);
   if (review === null) return null;
-  const { branch, state, fields, route, ruling } = review.unit;
+  const { branch, state, fields, route, ruledAs, ruling } = review.unit;
   const isWithLeader = (ruling?.pendingCount ?? 0) > 0;
   const isReviewable = canDecide(review);
   return (
     <>
-      <UnitContext {...{ runType, roundNo, state, route, isWithLeader, isReviewable, sheetSide }} />
+      <UnitContext
+        {...{ runType, roundNo, state, route, ruledAs, isWithLeader, isReviewable, sheetSide }}
+      />
       {isReviewable ? (
         <Deciding {...{ ...props, review, area }} titleRef={title} />
       ) : (

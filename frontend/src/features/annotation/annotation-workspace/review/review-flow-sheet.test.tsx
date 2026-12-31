@@ -97,6 +97,47 @@ describe("ReviewFlowSheet", () => {
     expect(screen.getByTestId("ws-flow-route").textContent).toBe(words);
   });
 
+  describe.each(["zh-TW", "en"] as const)("%s", (language) => {
+    const isZh = language === "zh-TW";
+    const road = isZh
+      ? "此單位經由「修正或無法裁決」進入爭議，"
+      : "This unit entered a dispute through “Modified or cannot adjudicate” and ";
+    const ends = isZh
+      ? ["專案負責人裁定後定稿。", "等待仲裁或例外池處置。", "例外池收尾後定稿。"]
+      : [
+          "was finalized after the project leader ruled on it.",
+          "is awaiting arbitration or exception-pool disposition.",
+          "was finalized through exception-pool disposition.",
+        ];
+
+    it.each([
+      ["(1) it settled the unit", "finalized", "arbitration", 0],
+      ["(2) something is left to the pool", "disputed", "arbitration", 1],
+      ["(3) the pool settled the rest", "finalized", "exception", 2],
+    ] as const)(
+      "[04-02-S496] 負責人裁定而定稿的單位不寫成仲裁: %s",
+      async (_name, state, route, end) => {
+        await changeInterfaceLanguage(language);
+        render(<ReviewFlowSheet {...{ state, route }} ruledAs="project_leader" side="right" />);
+        await userEvent.click(screen.getByTestId("ws-flow-trigger"));
+        const panel = await screen.findByRole("dialog");
+
+        const isOver = state === "finalized";
+        const branches = screen.getAllByTestId("review-track-branch");
+        expect(branches.map(({ textContent, dataset }) => [textContent, dataset.state])).toEqual([
+          [isZh ? "審核通過" : "Review approved", "todo"],
+          [isZh ? "修正或無法裁決" : "Modified or cannot adjudicate", "done"],
+          [isZh ? "負責人裁定後" : "After leader ruling", isOver ? "done" : "todo"],
+        ]);
+        const [, disputed, finalized] = screen.getAllByTestId("review-track-node");
+        expect(disputed).toHaveAttribute("data-state", isOver ? "done" : "current");
+        expect(finalized).toHaveAttribute("data-state", isOver ? "current" : "todo");
+        expect(screen.getByTestId("ws-flow-route").textContent).toBe(`${road}${ends[end] ?? ""}`);
+        expect(panel).not.toHaveTextContent(isZh ? "仲裁後" : "After arbitration");
+      },
+    );
+  });
+
   it("a road it does not know has no sentence", async () => {
     render(
       <ReviewFlowSheet state="finalized" route={"CANARY-別的路" as ReviewRoute} side="right" />,
