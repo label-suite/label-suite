@@ -33,7 +33,6 @@ import {
 
 import {
   discardTabRulings,
-  pruneUnsavedLeaderRulings,
   useUnsavedRulings,
   type UnsavedDialogProps,
 } from "@/features/annotation";
@@ -158,7 +157,8 @@ export function useTaskDetailUnsaved(key: string): TaskDetailUnsaved {
   }, [address]);
 
   useEffect(() => {
-    if (!dirty) return;
+    // Of the rulings the app itself asks, whichever page is shown.
+    if (!hasWork) return;
     const confirm = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
@@ -166,12 +166,10 @@ export function useTaskDetailUnsaved(key: string): TaskDetailUnsaved {
     return () => {
       window.removeEventListener("beforeunload", confirm);
     };
-  }, [dirty]);
+  }, [hasWork]);
 
   useEffect(() => {
-    const live = tabIds === "" ? [] : tabIds.split("\n");
-    pruneUnsavedWork(live);
-    pruneUnsavedLeaderRulings(live);
+    pruneUnsavedWork(tabIds === "" ? [] : tabIds.split("\n"));
   }, [tabIds]);
 
   return {
