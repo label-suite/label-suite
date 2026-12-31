@@ -29,7 +29,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import AccessGrant
+from app.core.authz import AccessGrant, PermissionDeniedError
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.modules.task.closing import ClosingAction, LockedRun, Replayed
@@ -240,7 +240,12 @@ class ArbitrationService:
             task_role="reviewer",
             stale=ArbitrationConflictError,
         )
-        state = await self._runner.run(action, write, replay=replay)
+        try:
+            state = await self._runner.run(action, write, replay=replay)
+        except PermissionDeniedError:
+            # He reviews in the task no longer. What else he is in it is not told: only the role in
+            # the path counts, as at the beginning of the request.
+            raise NotFoundError from None
         _log.info(
             "ruling sent: task=%s run=%s unit=%s state=%s",
             found.row.task_id,

@@ -5,6 +5,7 @@ Covers "沒有能裁的仲裁者時才開放" of the spec leader-rulings, the pe
 api-contract. Every refusal goes through the real route, sign-in, memberships and matrix.
 """
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -12,9 +13,10 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from tests.factories.tasks import add_task
+from tests.factories.tasks import add_membership, add_task
 from tests.support.annotation_list import ok_data, set_task
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.browser import Browser
@@ -25,6 +27,7 @@ from tests.support.leader_rulings import (
     RULE,
     RULINGS,
     UNIT,
+    Ruler,
     call,
     let_arbitrate,
     ruler_of,
@@ -34,6 +37,7 @@ from tests.support.review_workspace import ARBITRATION
 from tests.support.ruling import Court, court
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
+from tests.support.task_lock import WAIT_SECONDS, in_turn
 from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
@@ -313,3 +317,27 @@ async def test_whose_turn_it_is_does_not_change_when_he_cannot_send(
     await turn("project_leader", "task.detail.view", on=True)
     assert len((await kept(db)).votes) == 1
     assert (await ruler.rule(second))["state"] == "finalized"
+
+
+async def test_a_leader_who_is_removed_while_he_waits_finds_nothing(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 等待時被移出名冊而還有別的角色, of a leader who reviews in the task as well."""
+    db = account_db
+    where, unit = await _opened(client, db)
+    floor = where.floor
+    himself = await add_membership(
+        db, task_id=floor.ready.id, user_id=where.other.user_id, task_role="project_leader"
+    )
+    await db.commit()
+    leaving = Ruler(floor, where.other.browser)
+    ruling = leaving.ask(RULE, unit=unit, content=await leaving.body(unit))
+
+    async with asyncio.timeout(3 * WAIT_SECONDS):
+        gone, refused = [
+            await each for each in await in_turn(app.state.engine, floor.remove(himself.id), ruling)
+        ]
+
+    assert gone.status_code == 204, gone.text
+    _refused(refused, 404, "NOT_FOUND")
+    assert (await kept(db)).votes == []
