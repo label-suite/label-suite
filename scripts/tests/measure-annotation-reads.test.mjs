@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import { ARBITRATION_LIMIT, rulingOf } from "../arbitration-reads.mjs";
 import { RECOUNT_LIMIT, SHARED_LIMIT, countingTime, recount } from "../next-item-reads.mjs";
+import { LEADER_LIMIT, OPEN, POOL, leaderRuleOnce } from "../leader-ruling-reads.mjs";
 import { EXCEPTION_LIMIT, LEFT, exceptionOnce, resolutionOf } from "../exception-reads.mjs";
 import {
   CASES,
@@ -1174,6 +1175,112 @@ describe("the cases of the exception pool", () => {
     left = 10;
     await assert.rejects(go({ send: 1 }), /0 items were resolved, not 1/);
     await assert.rejects(go({ unit: () => "none" }), /is not in the list/);
+  });
+});
+
+describe("the cases of a project leader's rulings", () => {
+  const names = Object.keys(CASES).filter((name) => name.startsWith("leader"));
+  const place = (name, read, state) =>
+    CASES[name]("worked").findIndex((one) => one.name === read) +
+    (state === "worked" ? CASES[name]("new").length : 0);
+  const slow = (name, read, seconds, state = "worked") =>
+    problems("production", (measured) => {
+      measured[name][place(name, read, state)].seconds = seconds;
+    });
+  const COUNTING = ["rule", "rule on 500 items", "task overview"];
+
+  test("the amounts are those of the design", () => {
+    assert.deepEqual(names, ["leader", "leader-trial", "leader-two", "leader-pool"]);
+    assert.equal(OPEN, 20_000);
+    assert.equal(POOL, 20_998);
+    assert.match(AMOUNTS, /_OPEN = Rulings\(many=2, idle=True, nobody=True\)/);
+    assert.match(AMOUNTS, /_PARTIES = Rulings\(many=2, idle=True, parties=True\)/);
+    assert.match(AMOUNTS, /_POOL = Rulings\(left=20_000, many=2, idle=True\)/);
+    for (const [name, rulings] of [
+      ["leader", "_OPEN"],
+      ["leader-trial", "_OPEN"],
+      ["leader-two", "_PARTIES"],
+      ["leader-pool", "_POOL"],
+    ]) {
+      const amounts = `disputed=20_000,\\s+rulings=${rulings},`;
+      const shared = "items=200_000,\\s+per_item=1,\\s+reviewers=10,\\s+leads=True,\\s+";
+      assert.match(
+        AMOUNTS,
+        new RegExp(`"${name}": Case\\(\\s+tasks=1,\\s+${shared}${amounts}`),
+        name,
+      );
+    }
+  });
+
+  test("two seconds for everything, with and without statistics", () => {
+    assert.equal(LEADER_LIMIT, 2);
+    for (const name of names)
+      for (const { name: read, probe } of CASES[name]("new")) {
+        if (probe || (name === "leader-trial" && COUNTING.includes(read))) continue;
+        for (const state of ["new", "worked"])
+          assert.deepEqual(slow(name, read, 2.01, state), [
+            `${name} (${state}), ${read}: 2.01 s, limit 2 s`,
+          ]);
+      }
+  });
+
+  test("a ruling in a dry run has the limit of a read, and none without statistics", () => {
+    for (const read of COUNTING) {
+      assert.deepEqual(slow("leader-trial", read, 5), []);
+      assert.deepEqual(slow("leader-trial", read, 5.01), [
+        `leader-trial (worked), ${read}: 5.01 s, limit 5 s`,
+      ]);
+      assert.deepEqual(slow("leader-trial", read, 60, "new"), []);
+    }
+  });
+
+  test("the numbers have to be right, before the rulings and after them", () => {
+    const with_ = (name, read, change) =>
+      problems("lite", (measured) =>
+        Object.assign(measured[name][place(name, read, "new")], change),
+      );
+
+    assert.deepEqual(with_("leader", "units that wait, first page", { total: 19_993 }), []);
+    assert.deepEqual(with_("leader", "units that wait, first page", { total: 0 }), [
+      "leader (worked), units that wait, first page: 0 rows, expected 20000 or 19993",
+    ]);
+    assert.deepEqual(with_("leader-pool", "the pool, last page", { total: 20_000 }), [
+      "leader-pool (worked), the pool, last page: 20000 rows, expected 20998",
+    ]);
+  });
+
+  test("he rules on the first small unit, or on the one that is named", async (t) => {
+    const asked = [];
+    let state = "finalized";
+    t.mock.method(globalThis, "fetch", async (url, { method = "GET", body } = {}) => {
+      asked.push(`${method} ${url}`);
+      if (body)
+        asked.push(
+          JSON.parse(body)
+            .items.map(({ choice }) => choice)
+            .join(),
+        );
+      const items = [{ outputType: "a", itemKey: "k" }];
+      const data = url.startsWith("/leader-rulings?")
+        ? { items: [{ unitId: "L" }, { unitId: "S" }] }
+        : { state, reviewRevision: "1", arbitration: { items } };
+      const json = { data };
+      return { status: 200, json: async () => json, text: async () => JSON.stringify(json) };
+    });
+    const made = ["T", "U", "I", "A", "L", "M"];
+    const go = (which) => leaderRuleOnce({ base: "" }, {}, "/leader-rulings/U?r=1", made, which);
+
+    assert.equal((await go("next")).status, 200);
+    assert.deepEqual(asked, [
+      "GET /leader-rulings?r=1",
+      "GET /leader-rulings/S?r=1",
+      "PUT /leader-rulings/S/leader-ruling?r=1",
+      "reviewer",
+    ]);
+    await go("this");
+    assert.equal(asked.at(-2), "PUT /leader-rulings/U/leader-ruling?r=1");
+    state = "disputed";
+    await assert.rejects(go("this"), /left its unit in dispute/);
   });
 });
 

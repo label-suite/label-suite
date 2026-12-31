@@ -21,6 +21,7 @@
 // in another task, or with three hundred: PostgreSQL would rather read so small a table whole.
 // The "next-item" cases and "recount" are in next-item-reads.mjs (#1483).
 // The "arbitrate" cases are in arbitration-reads.mjs and the "resolve" cases in exception-reads.mjs.
+// The "leader" cases, of what a project leader rules on himself, are in leader-ruling-reads.mjs.
 // Nobody works on those any more; "worked" has statistics and nothing else. A run that was just
 // published has to keep the limit without statistics as well. The later moments have to keep it
 // with them: autovacuum, which is off only here, has normally counted before hundreds of thousands
@@ -52,6 +53,7 @@ import { parseArgs } from "node:util";
 import { arbitrationCases, ruleOnce } from "./arbitration-reads.mjs";
 import { nextItemCases, countingTime, recount } from "./next-item-reads.mjs";
 import { exceptionCases, exceptionOnce } from "./exception-reads.mjs";
+import { leaderRuleOnce, leaderRulingCases } from "./leader-ruling-reads.mjs";
 import { Stack } from "./measure-dataset-import.mjs";
 import { ROOT } from "./sample-tasks/transform.mjs";
 
@@ -554,6 +556,7 @@ export const CASES = {
   "summary-trial-few": OF_A_DRY_RUN.late,
   ...arbitrationCases(judgedWithStatistics),
   ...exceptionCases(judgedWithStatistics),
+  ...leaderRulingCases(judgedWithStatistics),
   ...nextItemCases,
 };
 
@@ -898,7 +901,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
   for (const part of CASES[name](state)) {
     const { name: read, url, probe, script, times = 1, worst } = part;
-    const { send, save, review, complete, rule, exception } = part;
+    const { send, save, review, complete, rule, exception, leads } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
     if (probe === "next item" || script) parts = submitOnce(stack, script, part.args);
@@ -909,6 +912,7 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     const once = (round) => {
       if (send) return sendOnce(stack, headers, url(tasks), send(round));
       if (exception) return exceptionOnce(stack, headers, url(tasks), tasks, exception);
+      if (leads) return leaderRuleOnce(stack, headers, url(tasks), tasks, leads);
       if (rule) return ruleOnce(stack, headers, url(tasks), rule);
       if (complete) return completeOnce(stack, headers, url(tasks));
       if (review) return reviewOnce(stack, headers, url(tasks), tasks);
