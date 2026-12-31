@@ -125,6 +125,8 @@
     leader_ruled: ['project_leader'],
     dispute_sources: ['reviewer'],
     ruled_waiting: ['reviewer'],
+    ruled_items: ['reviewer'],
+    leader_ruled_items: ['reviewer'],
     ruled_meanwhile: ['reviewer'],
     finalized_meanwhile: ['reviewer'],
     review_changed: ['reviewer'],
@@ -211,6 +213,45 @@
       identity: annotator,
       items: data.getDisputeItems(profile.id, context.runType, sampleId, annotator, profile.outputs.map(function (output) { return output.type; })),
     };
+  }
+
+  /* 三種輸出類型、八個爭議項的單位（04-02-S497）：只在一處的「台中」「台南」、在兩個位置的「台北」、改了類型的
+     「高雄」（兩項）、多維度的「流暢度」與單一標籤。 */
+  function seedEightItemUnit(profile, context, reviewerId) {
+    var record = profile.datasetRecords[0];
+    var text = '台中與台南的門市週六開幕，台北店與高雄店延長營業，台北店另外加開早班。';
+    Object.keys(profile.fieldRoleMap).forEach(function (col) { if (profile.fieldRoleMap[col] === 'output') delete record[col]; });
+    record[inputColumn(profile)] = text;
+    profile.outputs = [
+      { type: 'entity_recognition', config: { entities: [{ name: 'LOC', color: '#10B981' }, { name: 'ORG', color: '#0EA5E9' }] } },
+      { type: 'multi_dim', config: { dimensions: [{ name: '流暢度', min: 1, max: 5, step: 1 }, { name: '正確度', min: 1, max: 5, step: 1 }] } },
+      { type: 'single_label', config: { label_options: [{ name: 'positive', color: '#10B981' }, { name: 'neutral', color: '#F59E0B' }] } },
+    ];
+    /* 負責人裁定照任務清單上的輸出類型找爭議項；只改這一頁記憶體裡的那一份。 */
+    window.LabelSuiteTaskListData.tasks.filter(function (task) { return task.id === profile.id; })[0].outputTypes =
+      profile.outputs.map(function (output) { return output.type; });
+    function mark(word, type, from) {
+      var start = text.indexOf(word, from || 0);
+      return { text: word, type: type, start: start, end: start + word.length };
+    }
+    function answer(entities, fluency, label) {
+      return { previewEntities: entities, previewTriples: [], previewState: {
+        multi_dim: { dims: { 流暢度: { value: fluency }, 正確度: { value: 4 } }, _seeded: true }, single_label: { selected: label, _seeded: true },
+      } };
+    }
+    return submitReviewedUnit(profile, context, window.LabelSuiteAnnotationWorkspaceData.getRecordId(record, 0), reviewerId,
+      answer([mark('台中', 'LOC'), mark('台南', 'LOC'), mark('台北', 'LOC'), mark('台北', 'LOC', 20), mark('高雄', 'LOC')], 3, 'positive'),
+      Object.assign(answer([mark('高雄', 'ORG')], 4, 'neutral'), {
+        decisions: { entity_recognition: 'modify', multi_dim: 'modify', single_label: 'modify' },
+        reasons: { entity_recognition: '', multi_dim: '', single_label: '' },
+      }));
+  }
+
+  /* 八項的裁定：「台中」、前一個「台北」與單一標籤採標記員，「台南」兩者皆非，其他採審核員。 */
+  function eightItemChoice(item) {
+    var value = item.annotatorValue;
+    if (item.outKey === 'single_label' || (value && (value.text === '台中' || (value.text === '台北' && value.start < 20)))) return 'adopt_a';
+    return value && value.text === '台南' ? 'reject' : 'adopt_b';
   }
 
   /* 專案負責人收尾一個爭議項，沒指定就是第二個。 */
@@ -604,6 +645,18 @@
       if (unit) voteOnUnit(profile, context, unit, function (item, i) {
         return i === 2 ? { choice: 'reject', reason: '兩邊的範圍都不對。' } : { choice: i ? 'adopt_b' : 'adopt_a' };
       });
+    },
+
+    /* 操作紀錄有八筆「仲裁定案」，每一種寫法都看得到（04-02-S497）；`leader_ruled_items` 由專案負責人裁定。 */
+    ruled_items: function (profile, context) {
+      voteOnUnit(profile, context, seedEightItemUnit(profile, context, 'reviewer_wang'), function (item) { return { choice: eightItemChoice(item) }; });
+    },
+    leader_ruled_items: function (profile, context) {
+      var unit = seedEightItemUnit(profile, context, 'reviewer_chen');
+      window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(profile.id, context.runType, unit.sampleId,
+        unit.items.map(function (item) {
+          return { annotatorId: unit.identity.annotatorId, itemId: item.outKey + '::' + item.key, choice: eightItemChoice(item), reason: '' };
+        }));
     },
 
     /* 仲裁版面開著的時候，另一位仲裁者先裁定了：一項兩者皆非，或全部採 A（單位已定稿）。 */
