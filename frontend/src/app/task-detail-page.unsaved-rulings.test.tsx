@@ -17,7 +17,11 @@ import {
   type LeaderAsked,
   type LeaderBackend,
 } from "@/features/annotation/leader-rulings/leader-fixtures.test-helper";
-import { commitWorkspaceTabs, getWorkspaceTabsSnapshot } from "@/features/app-shell";
+import {
+  clearWorkspaceTabs,
+  commitWorkspaceTabs,
+  getWorkspaceTabsSnapshot,
+} from "@/features/app-shell";
 import { settingsEditKey, pruneUnsavedWork } from "@/features/task-management";
 import { updatePublishWork } from "@/features/task-management/task-detail/overview/publish-store";
 import { storedDataset } from "@/features/task-management/task-detail/settings/basic-info/basic-dataset";
@@ -414,6 +418,130 @@ describe("晚到的結果只動它自己的單位", () => {
     await settled();
 
     expect(notice()).toBe("");
+  });
+});
+
+describe("重新整理之前先問，不論在哪一個工作頁籤", () => {
+  /** How often the page asks to stay when the browser is about to load it anew. */
+  const asks = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    const prevent = vi.spyOn(event, "preventDefault");
+    window.dispatchEvent(event);
+    return prevent.mock.calls.length;
+  };
+  const toDashboard = async () => {
+    await goTo("/dashboard/dashboard");
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+  };
+
+  it("he is at another workspace tab, and the page of the task is gone: once", async () => {
+    await begin();
+    expect(asks()).toBe(1);
+    await toDashboard();
+    expect(screen.queryByTestId("leader-ruling-card")).toBeNull();
+
+    expect(asks()).toBe(1);
+    await userEvent.click(screen.getByRole("tab", { name: new RegExp(TASK_NAME) }));
+    await expectKept();
+  });
+
+  it("nothing is asked once he has given it up, wherever he does", async () => {
+    await begin();
+    await toDashboard();
+    await closeTab();
+    await question();
+    await press("放棄變更");
+    await waitFor(() => {
+      expect(tab()).toBeUndefined();
+    });
+
+    expect(asks()).toBe(0);
+    expect(hasUnsavedLeaderRulings()).toBe(false);
+  });
+
+  it("signing out takes it away, also while the page of the task is not shown", async () => {
+    await begin();
+    await toDashboard();
+    // What the end of a sign-in does to the tabs, whoever ended it (app-root.tabs.test).
+    act(() => {
+      clearWorkspaceTabs();
+    });
+
+    expect(hasUnsavedLeaderRulings()).toBe(false);
+    expect(asks()).toBe(0);
+  });
+});
+
+describe("沒有收到回應之後又改選", () => {
+  /** Confirms A, whose answer never comes, and chooses B. */
+  async function chooseAnother(isStored: boolean): Promise<void> {
+    backend.units = [leaderUnit({ n: 1 }), leaderUnit({ n: 2 })];
+    answerTask(taskData(RUNNING));
+    openAt(PROGRESS_URL);
+    await userEvent.click(await choice());
+    if (isStored) backend.losesAnswers = true;
+    else backend.trouble.set("ruling", "offline");
+    await userEvent.click(screen.getByTestId("leader-ruling-confirm"));
+    await waitFor(() => {
+      expect(notice()).toMatch(/^沒有收到回應/);
+    });
+    backend.losesAnswers = false;
+    backend.trouble.clear();
+    await userEvent.click(await choice(0, "b"));
+  }
+
+  it("the unit is away for a moment: what he does not choose any more is never stored", async () => {
+    await chooseAnother(false);
+    await toOverview();
+    const [unitOne] = backend.units;
+    if (unitOne === undefined) throw new Error("no unit");
+    backend.drop(1);
+    const release = backend.hold(({ part }) => part === "unit");
+    await toProgress();
+    // Once by the block, which still has it from before, and once because the list has not.
+    await waitFor(() => {
+      expect(backend.count("unit", unitIdOf(1))).toBe(3);
+    });
+    // The arbiter who was enabled is disabled again.
+    backend.units = [unitOne, ...backend.units];
+    release();
+
+    await waitFor(() => {
+      expect(notice()).toBe(
+        "s-1 · 王小明：沒有收到回應，不確定有沒有存入。s-1 · 王小明現在不用由你裁定了，剛才選的沒有存入。",
+      );
+    });
+    expect(backend.count("ruling")).toBe(1);
+    expect(backend.ruled.size).toBe(0);
+  });
+
+  it("the check whether he had ruled fails: nothing false is said, and it is asked again", async () => {
+    await chooseAnother(true);
+    const release = backend.hold(({ part }) => part === "ruling");
+    await userEvent.click(screen.getByTestId("leader-ruling-confirm"));
+    await waitFor(() => {
+      expect(backend.count("ruling")).toBe(2);
+    });
+    backend.trouble.set("ruling", "offline");
+    release();
+    await waitFor(() => {
+      expect(backend.count("ruling")).toBe(3);
+    });
+    await settled();
+
+    expect(notice()).toMatch(/^沒有收到回應，不確定有沒有存入。你填的內容還在/);
+    expect(await choice(0, "b")).toHaveAttribute("aria-pressed", "true");
+    expect(hasUnsavedLeaderRulings()).toBe(true);
+    backend.trouble.clear();
+    await toOverview();
+    await toProgress();
+    await waitFor(() => {
+      expect(notice()).toBe(
+        "已完成裁定：s-1 · 王小明s-1 · 王小明現在不用由你裁定了，剛才選的沒有存入。",
+      );
+    });
+    expect(backend.ruled.get(1)?.items[0]?.choice).toBe("annotator");
+    expect(hasUnsavedLeaderRulings()).toBe(false);
   });
 });
 

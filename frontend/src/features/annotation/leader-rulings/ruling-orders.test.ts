@@ -21,6 +21,8 @@ import {
   changeRuling,
   discardTabRulings,
   getRuling,
+  hasUnsavedLeaderRulings,
+  isSendingRuling,
   openUnit,
   openUnitOf,
   pruneUnsavedLeaderRulings,
@@ -48,7 +50,7 @@ interface Stored {
 }
 
 /** What a notice claims: every sentence is one of these. */
-type Claim = "done" | "notStored" | "unsure";
+type Claim = "done" | "notStored" | "unsure" | "notKnown";
 
 const WORDS: RulingWords = {
   unit: ({ sampleId }) => sampleId,
@@ -61,6 +63,7 @@ const WORDS: RulingWords = {
   ownFirst: "own",
   tooLarge: "large",
   unsure: "unsure",
+  notKnown: "notKnown",
   incomplete: "incomplete",
   misfit: () => "misfit",
   of: (unit, message) => `${message}:${unit}`,
@@ -75,9 +78,16 @@ interface Flight {
   lose: () => void;
 }
 
+/** Something that is asked by itself: it is answered as it was then, sooner or later or never. */
+interface Question {
+  answer: () => void;
+  fail: () => void;
+}
+
 const EVENTS = [
   ...["type", "other", "press", "reach", "answer", "lose"],
-  ...["ruled elsewhere", "arbiter", "review", "list", "leave", "back", "ask", "reload"],
+  ...["ruled elsewhere", "arbiter", "arbiter gone", "review", "list"],
+  ...["leave", "back", "ask", "reload", "found out", "not found out"],
 ] as const;
 type Event = (typeof EVENTS)[number];
 
@@ -91,6 +101,13 @@ class Run {
     UNITS.map((unit) => [unit, { revision: 1, ruled: null, isWithArbiter: false }]),
   );
   private flights: Flight[] = [];
+  private questions: Question[] = [];
+  /** A question that failed: what it was about is not known yet. */
+  private failures = 0;
+  /** The units the platform has told him to be ruled on: then it can be asked by whom. */
+  private saidRuled = new Set<Unit>();
+  /** What was sent of each unit and never answered. */
+  private lost = new Map<Unit, Set<string>>();
   private rows: UnitRow[] = [];
   private before: RowsRead | null = null;
   private isDrawn = true;
@@ -98,14 +115,14 @@ class Run {
   private counter = 0;
   /** What he wrote last, by the unit. */
   private mine = new Map<Unit, string>();
-  /** The units he knows to be ruled on by him. */
+  /** The units he knows to be ruled on by him, or that nobody could find out about. */
   private done = new Set<Unit>();
   private told: { unit: Unit; claim: Claim; isTogether: boolean }[] = [];
   /** Where the focus was taken to by a result. */
   private taken: { from: string | null | undefined; to: string | null }[] = [];
 
-  async start(): Promise<void> {
-    await this.list();
+  start(): void {
+    this.list();
   }
 
   private isHis = (unit: Unit) => {
@@ -124,22 +141,31 @@ class Run {
   }
 
   /** What the platform does with a ruling: his very own is answered again. */
-  private store(unit: Unit, body: ReviewArbitrationRequest): void {
+  private store(unit: Unit, body: ReviewArbitrationRequest, isPressed: boolean): void {
     const now = this.at(unit);
     const text = body.items[0]?.reason ?? "";
     if (now.ruled === text) return;
     if (now.ruled !== null) throw refusal("ARBITRATION_ALREADY_RULED");
     if (body.reviewRevision !== String(now.revision)) throw refusal("ARBITRATION_REVIEW_CHANGED");
     if (now.isWithArbiter) throw refusal("LEADER_RULING_NOT_OPEN");
+    // What nobody pressed for may only store what he has chosen now, and cannot change meanwhile.
+    const chosenNow = getRuling(this.key(unit))?.rulings.made[0]?.reason;
+    if (!isPressed && (chosenNow !== text || !isSendingRuling(this.key(unit))))
+      throw this.break("something he no longer chose was stored");
     now.ruled = text;
+  }
+  /** Ends the run with what went wrong, wherever that was found. */
+  private break(what: string): Error {
+    this.failure ??= what;
+    return new Error(what);
   }
   private platform(unit: Unit, first: { isFlight: boolean }): RulingPlatform {
     return {
       send: (body) => {
         // What is asked about an earlier one is answered at once; his own press travels.
         if (!first.isFlight)
-          return this.now(() => {
-            this.store(unit, body);
+          return this.ask(() => {
+            this.store(unit, body, false);
           });
         first.isFlight = false;
         return new Promise<void>((resolve, reject: (error: Error) => void) => {
@@ -147,16 +173,19 @@ class Run {
             ...{ body, unit, answer: null },
             reach: () => {
               try {
-                this.store(unit, body);
+                this.store(unit, body, true);
                 flight.answer = resolve;
               } catch (caught: unknown) {
                 const error = caught instanceof Error ? caught : new Error("unknown");
                 flight.answer = () => {
+                  if (error.message === "ARBITRATION_ALREADY_RULED") this.saidRuled.add(unit);
                   reject(error);
                 };
               }
             },
             lose: () => {
+              const texts = this.lost.get(unit) ?? new Set();
+              this.lost.set(unit, texts.add(body.items[0]?.reason ?? ""));
               reject(lostAnswer());
             },
           };
@@ -164,16 +193,33 @@ class Run {
         });
       },
       read: () =>
-        this.now(() => {
+        this.ask(() => {
           if (!this.isHis(unit)) throw refusal("NOT_FOUND", 404);
           return { revision: String(this.at(unit).revision) };
         }),
-      list: () => this.now(() => undefined),
+      list: () => this.ask(() => undefined),
     };
   }
-  private now<Answer>(give: () => Answer): Promise<Answer> {
-    return new Promise((resolve) => {
-      resolve(give());
+  /** The platform decides at once; when he hears of it is another matter. */
+  private ask<Answer>(give: () => Answer): Promise<Answer> {
+    return new Promise((resolve, reject: (error: Error) => void) => {
+      let answer: () => void;
+      try {
+        const given = give();
+        answer = () => {
+          resolve(given);
+        };
+      } catch (caught: unknown) {
+        const error = caught instanceof Error ? caught : new Error("unknown");
+        answer = () => {
+          reject(error);
+        };
+      }
+      const fail = () => {
+        this.failures += 1;
+        reject(lostAnswer());
+      };
+      this.questions.push({ answer, fail });
     });
   }
 
@@ -210,26 +256,37 @@ class Run {
       const units = name === undefined ? [this.settling] : UNITS.filter((u) => name.includes(u));
       for (const unit of units) {
         if (unit === null) throw new Error("a notice about no unit");
-        if (claim === "done" || claim === "notStored" || claim === "unsure")
+        if (claim === "done" || claim === "notStored" || claim === "unsure" || claim === "notKnown")
           this.hold(unit, claim, sentences.length > 1);
       }
     }
   }
   private settling: Unit | null = null;
-  /** What is claimed is true, of the input it is about. */
-  private hold(unit: Unit, claim: Claim, isTogether: boolean): void {
+  /** Why a claim about a unit is false; null when it is true of the input it is about. */
+  private lieIn(unit: Unit, claim: Claim, isTogether: boolean): string | null {
     const { ruled } = this.at(unit);
     const last = this.mine.get(unit);
     const isHisOwn = ruled !== null && ruled !== "others";
-    if (claim === "done" && !isHisOwn) throw new Error("「done」 is false");
-    if (claim === "done" && !isTogether && last !== undefined && last !== ruled)
-      throw new Error("what he wrote since is lost without a word");
-    if (claim === "notStored" && last !== undefined && last === ruled)
-      throw new Error("「not stored」 is false");
-    if (claim === "notStored" && isHisOwn && !isTogether)
-      throw new Error("what he had sent stands, and he is not told");
+    if (claim === "notKnown") {
+      if (!this.lost.has(unit)) return "「not known」 is false";
+      return this.saidRuled.has(unit)
+        ? "it can be found out, and he is told that nobody knows"
+        : null;
+    }
+    if (claim === "done") {
+      if (!isHisOwn) return "「done」 is false";
+      const isLater = last !== undefined && last !== ruled;
+      return isLater && !isTogether ? "what he wrote since is lost without a word" : null;
+    }
+    if (claim !== "notStored") return null;
+    if (last !== undefined && last === ruled) return "「not stored」 is false";
+    return isHisOwn && !isTogether ? "what he had sent stands, and he is not told" : null;
+  }
+  private hold(unit: Unit, claim: Claim, isTogether: boolean): void {
+    const lie = this.lieIn(unit, claim, isTogether);
+    if (lie !== null) throw new Error(lie);
     this.told.push({ unit, claim, isTogether });
-    if (claim === "done") this.done.add(unit);
+    if (claim === "done" || claim === "notKnown") this.done.add(unit);
   }
 
   /** Draws the rows as the block does. */
@@ -253,24 +310,37 @@ class Run {
     revision: String(this.at(unit).revision),
     readAt: { timestamp: "2026-12-31T08:00:00.000Z", receivedAt: 0 },
   });
-  private async list(): Promise<void> {
+  private list(): void {
     this.rows = UNITS.filter(this.isHis).map((unitId) => ({ unitId, isBlocked: false }));
     this.draw();
-    await findMissing(
+    const { failures } = this;
+    const { rows } = this;
+    findMissing(
       WORKSPACE,
-      this.rows,
+      rows,
       () => Promise.resolve(false),
       (unitId) => this.platform(unitId as Unit, { isFlight: false }),
       this.ports,
+    ).then(
+      () => {
+        if (this.failures === failures && this.rows === rows) this.expectKnown();
+      },
+      (error: unknown) => {
+        this.break(error instanceof Error ? error.message : "unknown");
+      },
     );
-    // Once the list was read, it is known of each unit whether it is still his.
+  }
+  /** Once all of it was asked about, it is known of each unit whether it is still his. */
+  private expectKnown(): void {
     for (const unit of UNITS) {
-      if (this.isHis(unit) || this.flights.some((flight) => flight.unit === unit)) continue;
-      if (getRuling(this.key(unit)) !== null && openUnitOf(WORKSPACE) !== unit)
-        throw new Error("it is not his any more, and he is not told");
+      const isListed = this.rows.some(({ unitId }) => unitId === unit);
+      // Of one that is on its way the answer will tell.
+      if (isListed || this.isHis(unit) || isSendingRuling(this.key(unit))) continue;
+      if (getRuling(this.key(unit)) !== null)
+        this.break("it is not his any more, and he is not told");
       const { ruled } = this.at(unit);
       if (ruled !== null && ruled !== "others" && !this.done.has(unit))
-        throw new Error("his ruling stands, and he never hears of it");
+        this.break("his ruling stands, and he never hears of it");
     }
   }
 
@@ -351,9 +421,15 @@ class Run {
     flight?.reach();
     return flight !== undefined;
   }
-  private async reread(): Promise<boolean> {
-    if (this.isDrawn) await this.list();
+  private reread(): boolean {
+    if (this.isDrawn) this.list();
     return this.isDrawn;
+  }
+  private hearAnswer(isLost: boolean): boolean {
+    const [question] = this.questions.splice(0, 1);
+    if (isLost) question?.fail();
+    else question?.answer();
+    return question !== undefined;
   }
   private leavePage(): boolean {
     if (!this.isDrawn || this.isAsked) return false;
@@ -361,14 +437,14 @@ class Run {
     this.before = null;
     return true;
   }
-  private async comeBack(): Promise<boolean> {
+  private comeBack(): boolean {
     if (this.isDrawn) return false;
     this.isDrawn = true;
-    await this.list();
+    this.list();
     return true;
   }
 
-  private readonly acts: Record<Event, () => boolean | Promise<boolean>> = {
+  private readonly acts: Record<Event, () => boolean> = {
     type: () => this.type(),
     other: () => this.toOther(),
     press: () => this.press(),
@@ -383,6 +459,13 @@ class Run {
       this.change("a", (stored) => {
         stored.isWithArbiter = true;
       }),
+    "arbiter gone": () => {
+      const { isWithArbiter } = this.at("a");
+      this.at("a").isWithArbiter = false;
+      return isWithArbiter;
+    },
+    "found out": () => this.hearAnswer(false),
+    "not found out": () => this.hearAnswer(true),
     review: () =>
       this.change("a", (stored) => {
         stored.revision += 1;
@@ -400,7 +483,7 @@ class Run {
   async step(event: Event): Promise<boolean> {
     // Only what is said as it goes is said of what goes.
     this.told = [];
-    const done = await this.acts[event]();
+    const done = this.acts[event]();
     await settle();
     if (this.failure !== null) throw new Error(this.failure);
     if (done) this.check();
@@ -410,18 +493,34 @@ class Run {
   /** Ends the run: nothing of it may still be on its way in the next one. */
   async finish(): Promise<void> {
     discardTabRulings("tab");
-    for (const flight of this.flights.splice(0)) flight.lose();
-    await settle();
+    // What is asked because of an answer has to end, too.
+    while (this.flights.length + this.questions.length > 0) {
+      for (const flight of this.flights.splice(0)) flight.lose();
+      for (const question of this.questions.splice(0)) question.fail();
+      await settle();
+    }
   }
 
-  /** What he wrote last is there, or stands and he knows it, or he knows that it is not stored. */
+  /**
+   * What he wrote last is there, and asked about before the page goes; or it stands
+   * and he knows it, or he knows that it is not stored. Only of what he had sent and
+   * never got an answer for may he hear that nobody knows.
+   */
   private check(): void {
     for (const [unit, text] of this.mine) {
       const made = getRuling(this.key(unit))?.rulings.made[0];
-      if (made?.reason === text) continue;
+      if (made?.reason === text) {
+        if (!hasUnsavedLeaderRulings()) throw new Error("nobody would ask before a reload");
+        continue;
+      }
+      const isListed = this.rows.some(({ unitId }) => unitId === unit);
+      if (isListed && this.isHis(unit)) throw new Error("it is his, and what he chose is gone");
+      const isTold = (claim: Claim) =>
+        this.told.some((each) => each.unit === unit && each.claim === claim);
       const claim = this.at(unit).ruled === text ? "done" : "notStored";
-      const isTold = this.told.some((each) => each.unit === unit && each.claim === claim);
-      if (!isTold) throw new Error(`「${text}」 of ${unit} went without 「${claim}」`);
+      const isUnknown = this.lost.get(unit)?.has(text) === true && isTold("notKnown");
+      if (!isTold(claim) && !isUnknown)
+        throw new Error(`「${text}」 of ${unit} went without 「${claim}」`);
       this.mine.delete(unit);
     }
   }
@@ -438,7 +537,7 @@ async function tryAll(first: readonly Event[], depth: number): Promise<number> {
     if (path.length === first.length + depth) return;
     for (const event of EVENTS) {
       const run = new Run();
-      await run.start();
+      run.start();
       const next = [...path, event];
       let isPossible = true;
       try {
@@ -465,6 +564,21 @@ describe("whatever the order", () => {
     ["with a ruling stored whose answer is lost", ["type", "press", "reach", "lose"], 5],
     ["with a ruling lost before it was stored", ["type", "press", "lose"], 5],
     ["the same, and something else chosen since", ["type", "press", "reach", "lose", "type"], 5],
+    [
+      "with something else chosen since, while an arbiter may rule on it for a moment",
+      ["type", "press", "lose", "type", "arbiter", "list"],
+      5,
+    ],
+    [
+      "with a question about a unit that is his again by now",
+      ["type", "arbiter", "list", "arbiter gone"],
+      5,
+    ],
+    [
+      "with something else refused, because what he had sent stands",
+      ["type", "press", "reach", "lose", "type", "press", "reach"],
+      5,
+    ],
     ["with a ruling on its way and another unit open", ["type", "press", "other", "type"], 5],
   ])(
     "%s: nothing goes without a word, and no word is false",

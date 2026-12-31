@@ -90,6 +90,7 @@ function wordsOf(t: T, shared: TFunction<"common">, sent: SentRuling | null): Ru
     ownFirst: t("leader.rulings.ownFirst"),
     tooLarge: t("notice.tooLarge"),
     unsure: t("notice.unsure"),
+    notKnown: t("notice.notKnown"),
     incomplete: t("review.arbitration.incomplete"),
     misfit: ({ item, code }) => {
       const type = sent?.body.items[item]?.outputType;
