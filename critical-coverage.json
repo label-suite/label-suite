@@ -82,6 +82,7 @@
         "backend/app/modules/task/service/annotation_tasks.py",
         "backend/app/modules/task/service/annotation_items.py",
         "backend/app/modules/task/repository/annotator_share.py",
+        "backend/app/modules/task/repository/next_item.py",
         "backend/app/modules/task/repository/search_texts.py",
         "backend/app/modules/task/service/search_texts.py",
         "backend/app/modules/task/service/item_search.py",

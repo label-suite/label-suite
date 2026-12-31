@@ -166,6 +166,9 @@ class AnnotationWorkspaceData(ResponseModel):
         guideline_files: The files that belong to the instructions, in upload order.
         guideline_confirmation_required: Whether the annotator has to confirm having read this
             version before starting; nothing says why not.
+        cycle_no: The publication cycle of the run all of this is about, from 1; ``None`` when the
+            stage has none. With the stage and ``round_no`` it tells the runs of a task apart.
+        round_no: The dry run's round in that cycle, from 1; ``None`` for the official run.
     """
 
     task_name: str
@@ -178,6 +181,8 @@ class AnnotationWorkspaceData(ResponseModel):
     guideline_id: uuid.UUID | None
     guideline_files: list[GuidelineFileData]
     guideline_confirmation_required: bool
+    cycle_no: Annotated[int, Field(ge=1)] | None
+    round_no: Annotated[int, Field(ge=1)] | None
 
 
 class AnnotationWorkspaceItemData(ResponseModel):
@@ -249,9 +254,13 @@ class AnnotationWorkspaceItemContentData(ResponseModel):
             prefill is just not there.
         answer: The annotator's own answer so far. Once it has any ``outputs``, they are what
             to go on with and no prefill is.
+        cycle_no: The publication cycle of the run the item was read from, from 1.
+        round_no: The dry run's round in that cycle, from 1; ``None`` for the official run.
     """
 
     dataset_item_id: uuid.UUID
     fields: list[ItemFieldData]
     prefills: list[AnnotationWorkspacePrefillData]
     answer: AnnotationAnswerData
+    cycle_no: Annotated[int, Field(ge=1)]
+    round_no: Annotated[int, Field(ge=1)] | None

@@ -40,6 +40,7 @@ from tests.support.annotation_workspace import (
     save_guideline,
 )
 from tests.support.frozen_settings import default_fragments
+from tests.support.leak_scan import sent_statements
 from tests.support.trial_rounds import add_official_run, add_trial_round, close_current_cycle
 
 pytestmark = pytest.mark.integration
@@ -80,6 +81,8 @@ async def test_the_frame_has_the_listed_fields_and_counts_only_ones_own(
         "guidelineId": str(await current_guideline(account_db, task_id)),
         "guidelineFiles": [],
         "guidelineConfirmationRequired": False,
+        "cycleNo": 1,
+        "roundNo": 2,
     }
     assert [set(each) for each in data["outputTypes"]] == [
         {
@@ -320,9 +323,11 @@ async def test_without_any_item_everything_is_empty(
         "guidelineId": None,
         "guidelineFiles": [],
         "guidelineConfirmationRequired": False,
+        "cycleNo": None,
+        "roundNo": None,
     }
 
-    assert await mine.frame(mine.task.items[0]) == nothing
+    assert await mine.frame(mine.task.items[0]) == nothing | {"cycleNo": 1, "roundNo": 1}
     assert await mine.frame(runType="official_run") == nothing
     await add_trial_round(account_db, task_id, holders=[mine.member])
     assert (await mine.frame())["itemCount"] == 1
@@ -379,3 +384,44 @@ async def test_the_counts_are_those_of_the_list_for_each_annotator(
             "datasetItemId": item,
             "position": position,
         }
+
+
+async def test_the_frame_and_the_question_name_the_round_they_were_read_from(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """Scenario: 說得出是哪一個回合: the next round, the official run, and both again after the task
+    went back to draft never have the numbers of another run; the round comes with the task, in the
+    statement that finds the run."""
+    mine = await add_workspace(client, account_db)
+    task_id = mine.task.id
+    seen = []
+
+    async def look(run_type: str) -> None:
+        frame = await mine.frame(runType=run_type)
+        with sent_statements(app.state.engine.sync_engine) as sent:
+            question = await mine.question(frame["currentItem"]["datasetItemId"], runType=run_type)
+        numbers = (frame["cycleNo"], frame["roundNo"])
+        assert (question["cycleNo"], question["roundNo"]) == numbers
+        assert len([each for each in sent if "cycle_no" in each and "round_no" in each]) == 1
+        shown = ok_data(await read_as(mine.browser, task_id, "annotator", TASK, runType="dry_run"))
+        assert shown["cycleNo"] == numbers[0]
+        seen.append((run_type, *numbers))
+
+    await add_trial_round(account_db, task_id, holders=[mine.member], ended=True)
+    await look("dry_run")
+    await close_current_cycle(account_db, task_id)
+    await add_trial_round(account_db, task_id, holders=[mine.member], ended=True)
+    await look("dry_run")
+    row = await add_trial_round(account_db, task_id, holders=[mine.member], ended=True)
+    await look("dry_run")
+    await add_official_run(account_db, task_id, round_id=row.round_id, holders=[mine.member])
+    await look("official_run")
+    await look("dry_run")
+
+    assert seen == [
+        ("dry_run", 1, 1),
+        ("dry_run", 2, 1),
+        ("dry_run", 2, 2),
+        ("official_run", 2, None),
+        ("dry_run", 2, 2),
+    ]

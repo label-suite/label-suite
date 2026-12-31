@@ -36,6 +36,7 @@ class Case:
         rulings: What was ruled on; the measured reviewer arbitrates then.
         ruled_elsewhere: How many units of another task a ruling settled.
         resolved_elsewhere: How many units of another task the project leader settled.
+        people: How many annotators share the items evenly, one to each; see ``shared_run``.
     """
 
     tasks: int
@@ -61,6 +62,7 @@ class Case:
     rulings: Rulings | None = None
     ruled_elsewhere: int = 0
     resolved_elsewhere: int = 0
+    people: int = 0
 
 
 _DISPUTES = Rulings(left=2_000, many=2, idle=True)
@@ -80,6 +82,9 @@ CASES = {
     "prefill": Case(tasks=1, items=200_000, per_item=1, prefilled=True),
     "prefill-shown": Case(tasks=1, items=10, per_item=1, prefilled=True, shown=True),
     "submit": Case(tasks=1, items=200_000, per_item=1, submitted=True),
+    "next-item": Case(tasks=1, items=200_000, per_item=1, people=50),
+    "next-item-more": Case(tasks=1, items=200_000, per_item=1, people=20),
+    "recount": Case(tasks=1, items=200_000, per_item=1, submitted=True),
     "dialogue": Case(tasks=1, items=10, per_item=1, talks=True),
     "review": Case(tasks=1, items=200_000, per_item=1, reviewers=10),
     "review-arbiter": Case(

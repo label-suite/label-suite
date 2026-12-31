@@ -1213,7 +1213,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `task_annotation_assignment` — 固定的標記指派名額
 
-**已落地**：Alembic revision `4ae0a68be1b3`
+**已落地**：Alembic revision `4ae0a68be1b3`、Alembic revision `b7d2c9e4f135`（PostgreSQL 在改變 1% 時重新統計，不等到 10%）
 
 **[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) 的「審核單位」就是「任務的某個回合 × 某一筆指派」**，所以這張表是審核單位定址的一半。
 
@@ -1363,7 +1363,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_record` — 標記草稿與提交嘗試
 
-**已落地**：Alembic revision `4ae0a68be1b3`
+**已落地**：Alembic revision `4ae0a68be1b3`、Alembic revision `b7d2c9e4f135`（PostgreSQL 在改變 1% 時重新統計，不等到 10%）
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1489,7 +1489,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_review_unit` — 審核單位
 
-**已落地**：Alembic revision `e5a8c1d74f20`、Alembic revision `c4a7e19d5b83`（`ruled_at`、`ruled_by_membership_id` 與它的部分索引）
+**已落地**：Alembic revision `e5a8c1d74f20`、Alembic revision `c4a7e19d5b83`（`ruled_at`、`ruled_by_membership_id` 與它的部分索引）、Alembic revision `b7d2c9e4f135`（PostgreSQL 在改變 1% 時重新統計，不等到 10%）
 
 一位標記員對一筆資料的作答，第一次送出時成立一列：歸哪一位審核員、送出過幾次審核、有沒有定稿都在這裡。**有這一列就是單位成立**；草稿、作廢的紀錄、被排除的名額都沒有。
 
@@ -1927,6 +1927,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-31 | 名額、作答與審核單位改變 1% 就重新統計：Alembic revision `b7d2c9e4f135`（接在 `a3f6d08b27c1` 之後）設 `autovacuum_analyze_scale_factor`，只在 PostgreSQL，不動任何一列、欄位或索引，升版不必停機；理由是平台累積到幾百萬列之後，一個很大的任務做完時資料庫還不知道它 | PostgreSQL 預設的 10% | [#1483](https://github.com/label-suite/label-suite/issues/1483) |
 | 2026-12-30 | 例外池收尾已落地並依實作校正：Alembic revision `a3f6d08b27c1`（接在 `c4a7e19d5b83` 之後）只建這一張空的表，欄位與限制和規劃相同，不動別的表，升版不必停機；存著任何一筆收尾時拒絕降版；已落地 47 → 48 張 | 同日規劃列的「規劃」 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 例外池收尾改小（規劃，待以 Alembic 落地後校正）：一次確認是單位內遞增的一個 `batch_no`，存選擇不存定案值，自訂答案只在打開的那一項存一份，重送以請求的摘要找回；輸出類型與子項鍵從票來；只能追加由觸發器擋；ER 同步 | 每個子項各自的 `version_no`、批次的識別碼與摘要、每一列的定案值；欄 442 → 438、本專案新增欄位維持 36、單欄 FK 58 → 59；限制條數不變 | [#1517](https://github.com/label-suite/label-suite/issues/1517) |
 | 2026-12-30 | 仲裁的兩張表、單位的兩欄與歷程放寬的檢查已落地並依實作校正：Alembic revision `c4a7e19d5b83`（接在 `9c1e5b7a3d42` 之後），欄位與限制和規劃相同，單位另加一個部分索引 `(run_id, ruled_by_membership_id)`，審核員的清單才不必走完整次執行；Lite 層的歷程表重建，單位改的是資料表的定義文字，因為草稿與修訂以 RESTRICT 指著它，不能重建；有任何票、最後的答案、裁定過的單位或沒有快照的仲裁定案時拒絕降版；已落地 45 → 47 張 | 同日規劃列的「規劃」 | [#1350](https://github.com/label-suite/label-suite/issues/1350) |

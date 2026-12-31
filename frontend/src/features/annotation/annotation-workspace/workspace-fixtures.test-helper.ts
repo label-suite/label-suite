@@ -227,6 +227,15 @@ const LOCK_REFUSALS = {
 export function workspaceBackend(count: number): WorkspaceBackend {
   const gates: { matches: (asked: Asked) => boolean; open: Promise<void> }[] = [];
 
+  /** The round as the platform names it: published again it is another cycle, and the official run has no rounds. */
+  function roundNow(request: Request): { cycleNo: number; roundNo: number | null } {
+    const isOfficial = new URL(request.url).searchParams.get("runType") === "official_run";
+    return {
+      cycleNo: Number(/\d+$/.exec(backend.round)?.[0] ?? 1),
+      roundNo: isOfficial ? null : 1,
+    };
+  }
+
   /** Records the request, words the answer now, and gives it when no gate holds it any more. */
   function revisionOf(n: number): string {
     return `${backend.round}:${String(n)}:${String(backend.stored.get(n)?.version ?? 0)}`;
@@ -394,6 +403,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
               guidelineFiles: backend.guidelineFiles,
               guidelineConfirmationRequired:
                 backend.asksToRead && !backend.confirmed.has(backend.guidelineId),
+              ...roundNow(request),
               currentItem:
                 opened === undefined
                   ? null
@@ -466,6 +476,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
               datasetItemId: id,
               fields: backend.fields(n),
               prefills: backend.prefills(n),
+              ...roundNow(request),
               answer: {
                 revision: revisionOf(n),
                 status: backend.stored.get(n)?.status ?? "pending",

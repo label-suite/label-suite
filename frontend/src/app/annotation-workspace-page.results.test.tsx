@@ -18,6 +18,7 @@ import {
   type Stored,
   type WorkspaceBackend,
 } from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
+import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { formatLocalMonthDayTime } from "@/lib/date";
 
@@ -29,6 +30,7 @@ import {
 } from "./annotation-list-page.test-helper";
 import {
   answeringBackend,
+  card,
   choice,
   chosen,
   notice,
@@ -628,6 +630,593 @@ describe("送出的結果回來時已經離開工作區", () => {
     await settled();
     expect(currentQuery().get("sample_id")).toBe(idOf(1));
     expect(note()).toBe(N1);
+  });
+});
+
+const taken = () => refusal("NOT_FOUND", 404);
+/** Submits the first item, which the platform answers with `answered`, and comes back before the answer. */
+async function submitAndReturn(
+  answered: (() => Response) | null,
+  meanwhile: () => void = () => undefined,
+) {
+  await openChanged();
+  if (answered !== null) backend.answerWrite = answered;
+  const release = backend.hold(({ part }) => part === "submission");
+  await userEvent.click(submitButton());
+  await away(meanwhile);
+  return release;
+}
+/** He can answer the item, and it is stored. */
+async function expectUsable(): Promise<void> {
+  await userEvent.click(choice("negative"));
+  expect(chosen()).toEqual(["negative"]);
+  backend.answerWrite = null;
+  await userEvent.click(saveButton());
+  await noticed("已儲存", "success");
+  expect(backend.stored.get(1)?.outputs).toEqual(answer("negative"));
+}
+
+describe("回應之前到別的頁籤又回來", () => {
+  it("the item was given out anew, to him: he is told, and can answer it", async () => {
+    const release = await submitAndReturn(taken, startRound);
+    act(release);
+
+    await noticed(NOT_STORED["zh-TW"], "warning");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    expect(chosen()).toEqual(["positive"]);
+    expect(status()).toBe("尚未儲存");
+    await expectUsable();
+  });
+
+  it("the same, given out anew only after he came back", async () => {
+    const release = await submitAndReturn(taken);
+    startRound();
+    act(release);
+
+    await noticed(NOT_STORED["zh-TW"], "warning");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    await expectUsable();
+  });
+
+  it.each([
+    ["while he was away", true],
+    ["after he came back", false],
+  ])("the item went to somebody else %s: he is at one of his own", async (_name, isAway) => {
+    const release = await submitAndReturn(taken, () => {
+      if (isAway) takeAway(1);
+    });
+    if (!isAway) takeAway(1);
+    act(release);
+
+    await waitFor(() => {
+      expect(notice()).toHaveTextContent(NOT_STORED["zh-TW"]);
+    });
+    await screen.findByText("CANARY-題目 2");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(2));
+    expect(screen.getAllByRole("link", { name: /^\d/ })).toHaveLength(4);
+  });
+
+  it("the round has ended: it stands on the page that is there now", async () => {
+    const release = await submitAndReturn(() => refusal("ANNOTATION_ROUND_CLOSED", 409));
+    act(release);
+
+    await waitFor(() => {
+      expect(note()).toBe(N3);
+    });
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    for (const each of [saveButton(), submitButton()])
+      expect(each).toHaveAttribute("aria-disabled", "true");
+    // What he filled in is there to be read.
+    expect(status()).toBe(CHANGED);
+  });
+
+  it.each([
+    ["there is a next one", [] as number[]],
+    ["it was the last", [2, 3, 4, 5]],
+  ])("it is submitted, and %s: he is led on as if he had stayed", async (_name, submitted) => {
+    for (const n of submitted) backend.submitted.add(n);
+    const release = await submitAndReturn(null);
+    act(release);
+
+    await noticed("標記已送出", "success");
+    if (submitted.length === 0) await screen.findByText("CANARY-題目 2");
+    else
+      await waitFor(() => {
+        expect(currentUrl()).toContain("/annotation/annotation-list");
+      });
+  });
+
+  it("the round has ended, and he is at the dashboard: he is taken nowhere", async () => {
+    await openChanged();
+    backend.answerWrite = () => refusal("ANNOTATION_ROUND_CLOSED", 409);
+    const release = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+    act(release);
+
+    await noticed(`樣本 1：${N3}`, "warning");
+    await settled();
+    expect(currentUrl()).toBe(DASHBOARD_PATH);
+  });
+});
+
+describe("上一回合的「已經結束」晚到", () => {
+  const ended = () => refusal("ANNOTATION_ROUND_CLOSED", 409);
+
+  it("he is at the same item of a new round: he is told, and can answer and send it", async () => {
+    const release = await submitAndReturn(ended, startRound);
+    act(release);
+
+    await noticed(NOT_STORED["zh-TW"], "warning");
+    await settled();
+    expect(note()).toBeNull();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled", "true");
+    await expectUsable();
+  });
+
+  it("the item of the new round is still being read: the same once it is there", async () => {
+    const releaseItem = backend.hold(({ part }) => part === "item" && backend.round === "round-2");
+    const release = await submitAndReturn(ended, startRound);
+    act(release);
+    await settled();
+    act(releaseItem);
+
+    await waitFor(() => {
+      expect(note()).toBeNull();
+    });
+    await settled();
+    await expectUsable();
+  });
+
+  it.each([
+    ["the round has ended", ended],
+    ["it is not his any more", () => refusal("NOT_FOUND", 404)],
+  ])("%s: what he has filled in since in the new round stays", async (_name, answered) => {
+    const release = await submitAndReturn(answered, () => {
+      startRound();
+      backend.outputTypes = [MULTI];
+      backend.prefills = () => [];
+    });
+    await userEvent.click(within(card()).getAllByRole("button", { pressed: false })[0] ?? card());
+    const filled = chosen();
+    expect(filled).toHaveLength(1);
+    act(release);
+    await settled();
+
+    expect(chosen()).toEqual(filled);
+    expect(note()).toBeNull();
+    expect(status()).toBe(CHANGED);
+  });
+});
+
+describe("晚到的結果帶他去的那一筆已經送出", () => {
+  const holdOf = (n: number) =>
+    backend.hold(({ part, id }) => part === "submission" && id === idOf(n));
+  const goTo = async (n: number) => {
+    await userEvent.click(row(n));
+    await screen.findByText(`CANARY-題目 ${String(n)}`);
+    await settled();
+  };
+  const atList = () =>
+    waitFor(() => {
+      expect(currentUrl()).toContain("/annotation/annotation-list");
+    });
+
+  it.each([
+    ["he stayed in the workspace", false],
+    ["he went to the dashboard and came back", true],
+  ])("he goes on to the next that is left: %s", async (_name, leaves) => {
+    await openChanged();
+    const release = holdOf(1);
+    await userEvent.click(submitButton());
+    for (const n of [2, 3]) {
+      await goTo(n);
+      await userEvent.click(submitButton());
+      await screen.findByText(`CANARY-題目 ${String(n + 1)}`);
+    }
+    if (leaves) await away(() => undefined);
+    await goTo(1);
+    act(release);
+
+    await noticed("標記已送出", "success");
+    await screen.findByText("CANARY-題目 4");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(4));
+  });
+
+  it("he is in the other stage of the task by then: he stays there", async () => {
+    await openChanged();
+    const release = holdOf(1);
+    await userEvent.click(submitButton());
+    await act(() =>
+      currentRouter().navigate(currentUrl().replace("run_type=dry_run", "run_type=official_run")),
+    );
+    await settled();
+    const url = currentUrl();
+    expect(url).toContain("run_type=official_run");
+    act(release);
+
+    await noticed("樣本 1：標記已送出", "success");
+    await settled();
+    expect(currentUrl()).toBe(url);
+  });
+
+  it("nothing is left by then: the list", async () => {
+    for (const n of [3, 4, 5]) backend.submitted.add(n);
+    await openChanged();
+    const release = holdOf(1);
+    await userEvent.click(submitButton());
+    await goTo(2);
+    await userEvent.click(submitButton());
+    await settled();
+    await goTo(1);
+    act(release);
+
+    await atList();
+  });
+
+  it("the two lead to each other: the list", async () => {
+    for (const n of [3, 4, 5]) backend.submitted.add(n);
+    await openChanged("zh-TW", 2);
+    const release = holdOf(2);
+    // The first item is still to be done when the platform stores the second.
+    await userEvent.click(submitButton());
+    await goTo(1);
+    await userEvent.click(submitButton());
+    await settled();
+    await goTo(2);
+    act(release);
+
+    await atList();
+  });
+
+  it("the other one is still on its way: he is led to it, and on from there once it is answered", async () => {
+    await openChanged();
+    const [first, second] = [holdOf(1), holdOf(2)];
+    await userEvent.click(submitButton());
+    await goTo(2);
+    await userEvent.click(submitButton());
+    await goTo(1);
+    act(first);
+    await screen.findByText("CANARY-題目 2");
+    await settled();
+    act(second);
+
+    await screen.findByText("CANARY-題目 3");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(3));
+  });
+});
+
+describe("退回草稿再發布之後，上一回合的結果才到", () => {
+  it("the new round has a draft from another browser: it is not closed", async () => {
+    const release = await submitAndReturn(
+      () => refusal("ANNOTATION_ROUND_CLOSED", 409),
+      () => {
+        startRound();
+        storedElsewhere(1, { outputs: answer("positive") });
+      },
+    );
+    act(release);
+    await settled();
+
+    expect(note()).toBeNull();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled", "true");
+    expect(saveButton()).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  const progress = () => screen.getByTestId("ws-progress-text").textContent;
+  const SAVED_BY_ANOTHER = "2026-12-23T07:30:00.000Z";
+  /** The new round, in which another browser has saved the first item. */
+  const published = () => {
+    startRound();
+    backend.submitted.clear();
+    storedElsewhere(1, { savedAt: SAVED_BY_ANOTHER, outputs: answer("neutral") });
+  };
+
+  it.each([
+    ["submission", "標記已送出", "read"],
+    ["submission", "標記已送出", "still being read"],
+    ["draft", "已儲存", "read"],
+    ["draft", "已儲存", "still being read"],
+  ] as const)(
+    "a %s that was stored: 「%s」 is told, and nothing of the new round, which is %s, changes",
+    async (action, words, state) => {
+      await openChanged();
+      const release = backend.hold(({ part }) => part === action);
+      await userEvent.click(button(action));
+      await waitFor(() => {
+        expect(writesOf(backend)).toHaveLength(1);
+      });
+      const releaseItem = backend.hold(
+        ({ part }) => part === "item" && state !== "read" && backend.round === "round-2",
+      );
+      await away(published);
+      act(release);
+      await noticed(`樣本 1：${words}`, "success");
+      act(releaseItem);
+      await settled();
+
+      expect(currentQuery().get("sample_id")).toBe(idOf(1));
+      expect(progress()).toBe("0 / 5 已送出");
+      expect(row(1)).toHaveTextContent("已儲存");
+      expect(status()).toBe(savedAt(SAVED_BY_ANOTHER));
+      expect(note()).toBeNull();
+      expect(chosen()).not.toContain("negative");
+      await userEvent.click(choice("negative"));
+      await userEvent.click(saveButton());
+      await noticed("已儲存", "success");
+      expect(backend.stored.get(1)?.outputs).toEqual(answer("negative"));
+    },
+  );
+
+  it("no answer came to the old one: he is not told that what he filled in is still there", async () => {
+    const release = await submitAndReturn(() => refusal("INTERNAL_ERROR", 500), published);
+    act(release);
+
+    await noticed("樣本 1：沒有收到回應，不確定有沒有存入。", "warning");
+    expect(notice()).not.toHaveTextContent("你填的內容還在");
+    await settled();
+    expect(status()).toBe(savedAt(SAVED_BY_ANOTHER));
+  });
+
+  it.each(["read", "still being read"])(
+    "he looked at another item and came back, and only the item is of the new round: %s",
+    async (state) => {
+      await openChanged();
+      const release = backend.hold(({ part, id }) => part === "submission" && id === idOf(1));
+      await userEvent.click(submitButton());
+      await press("下一筆");
+      await screen.findByText("CANARY-題目 2");
+      await settled();
+      published();
+      const releaseItem = backend.hold(
+        ({ part, id }) => part === "item" && id === idOf(1) && state !== "read",
+      );
+      await press("上一筆");
+      await settled();
+      act(release);
+      await noticed("樣本 1：標記已送出", "success");
+      act(releaseItem);
+      await settled();
+
+      expect(currentQuery().get("sample_id")).toBe(idOf(1));
+      expect(status()).toBe(savedAt(SAVED_BY_ANOTHER));
+      expect(progress()).toBe("0 / 5 已送出");
+    },
+  );
+
+  it("he never left, and another write showed him the new round: the same", async () => {
+    await openChanged();
+    const release = backend.hold(({ part, id }) => part === "submission" && id === idOf(1));
+    await userEvent.click(submitButton());
+    await press("下一筆");
+    await screen.findByText("CANARY-題目 2");
+    startRound();
+    backend.submitted.clear();
+    await userEvent.click(saveButton());
+    await noticed(NOT_STORED["zh-TW"], "warning");
+    await settled();
+    await userEvent.click(row(1));
+    await screen.findByText("CANARY-題目 1");
+    await settled();
+    act(release);
+
+    await noticed("樣本 1：標記已送出", "success");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    expect(progress()).toBe("0 / 5 已送出");
+    expect(row(1)).toHaveTextContent("待標記");
+    await expectUsable();
+  });
+
+  it.each(["submission", "draft"] as const)(
+    "only the item he went on to is of the new round, and its %s gets no answer: what he filled in stays",
+    async (action) => {
+      await openChanged();
+      published();
+      await press("下一筆");
+      await screen.findByText("CANARY-題目 2");
+      await settled();
+      await userEvent.click(choice("negative"));
+      backend.answerWrite = () => refusal("INTERNAL_ERROR", 500);
+      await userEvent.click(button(action));
+
+      await noticed(UNSURE["zh-TW"], "error");
+      await settled();
+      expect(chosen()).toEqual(["negative"]);
+      expect(status()).toBe(CHANGED);
+      backend.answerWrite = null;
+      await userEvent.click(saveButton());
+      await noticed("已儲存", "success");
+      expect(backend.stored.get(2)?.outputs).toEqual(answer("negative"));
+    },
+  );
+
+  it.each(["submission", "draft"] as const)(
+    "the frame cannot be read when he is back: a %s of the old round changes nothing",
+    async (action) => {
+      await openChanged();
+      const release = backend.hold(({ part }) => part === action);
+      await userEvent.click(button(action));
+      await waitFor(() => {
+        expect(writesOf(backend)).toHaveLength(1);
+      });
+      await away(() => {
+        published();
+        backend.trouble.set("frame", "broken");
+      });
+      act(release);
+      await waitFor(() => {
+        expect(notice()).toHaveTextContent("樣本 1：");
+      });
+      await settled();
+
+      expect(currentQuery().get("sample_id")).toBe(idOf(1));
+      expect(status()).toBe(savedAt(SAVED_BY_ANOTHER));
+      expect(chosen()).not.toContain("negative");
+    },
+  );
+
+  it("his first save had no answer, and the round is over when he presses again: nobody knows", async () => {
+    await openChanged();
+    backend.losesAnswers = true;
+    await userEvent.click(saveButton());
+    await noticed(UNSURE["zh-TW"], "error");
+    backend.losesAnswers = false;
+    startRound();
+    await userEvent.click(saveButton());
+
+    await noticed("沒有收到回應，不確定有沒有存入。", "warning");
+    expect(notice()).not.toHaveTextContent("你填的內容還在");
+    expect(writesOf(backend)).toHaveLength(1);
+    await settled();
+    await expectUsable();
+  });
+
+  it("the old answer is still on its way: the item of the new round can be saved", async () => {
+    await openChanged();
+    const release = backend.hold(
+      ({ part, sent }) => part === "submission" && sent?.revision.startsWith("round-1:") === true,
+    );
+    await userEvent.click(submitButton());
+    await waitFor(() => {
+      expect(writesOf(backend)).toHaveLength(1);
+    });
+    await away(published);
+    expect(saveButton()).not.toHaveAttribute("aria-busy");
+    await userEvent.click(choice("negative"));
+    await userEvent.click(saveButton());
+    await noticed("已儲存", "success");
+    act(release);
+    await noticed("樣本 1：標記已送出", "success");
+    await settled();
+
+    expect(backend.stored.get(1)).toMatchObject({ status: "saved", outputs: answer("negative") });
+    expect(status()).toBe(savedAt(NOW));
+    expect(chosen()).toEqual(["negative"]);
+  });
+
+  it("the item it led to was submitted in the old round and is open in the new one", async () => {
+    for (const n of [3, 4, 5]) backend.submitted.add(n);
+    await openChanged();
+    const release = backend.hold(({ part, id }) => part === "submission" && id === idOf(1));
+    await userEvent.click(submitButton());
+    await userEvent.click(row(2));
+    await screen.findByText("CANARY-題目 2");
+    await userEvent.click(submitButton());
+    await settled();
+    await away(() => {
+      startRound();
+      backend.submitted.clear();
+    });
+    await userEvent.click(row(1));
+    await screen.findByText("CANARY-題目 1");
+    act(release);
+    await noticed("標記已送出", "success");
+    await settled();
+
+    expect(currentUrl()).toContain("/annotation/annotation-workspace");
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+  });
+});
+
+describe("審核在回應之前送出，而回應沒有來", () => {
+  it.each([
+    ["what he sent is what is stored", false],
+    ["he has changed it since", true],
+  ])("he is at the locked item, and nothing there is unsaved: %s", async (_name, changesAgain) => {
+    await openChanged();
+    backend.losesAnswers = true;
+    const release = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await waitFor(() => {
+      expect(backend.submitted.has(1)).toBe(true);
+    });
+    if (changesAgain) await userEvent.click(choice("positive"));
+    backend.locks.set(1, "in_review");
+    await away(() => undefined);
+    act(release);
+    await settled();
+
+    expect(chosen()).toEqual([]);
+    expect(card()).toHaveTextContent("negative");
+    expect(status()).not.toBe(CHANGED);
+    expect(getWorkspaceTabsSnapshot().state.tabs.map(({ unsaved }) => unsaved)).toEqual(
+      getWorkspaceTabsSnapshot().state.tabs.map(() => false),
+    );
+  });
+});
+
+describe("框架較早的回應在寫入之後才到", () => {
+  const progress = () => screen.getByTestId("ws-progress-text").textContent;
+  /** Holds the next answer to a read of the frame that was asked before anything was submitted. */
+  function holdOldFrame(): () => void {
+    let isFirst = true;
+    return backend.hold(({ part }) => {
+      if (part !== "frame" || !isFirst) return false;
+      isFirst = false;
+      return true;
+    });
+  }
+
+  it("the page is still there: the progress does not go back", async () => {
+    await openChanged();
+    const releaseFrame = holdOldFrame();
+    // Coming back reads the frame again, and what was read before is drawn meanwhile.
+    await away(() => undefined);
+    await userEvent.click(submitButton());
+    await noticed("標記已送出", "success");
+    await settled();
+    expect(progress()).toBe("1 / 5 已送出");
+    act(releaseFrame);
+    await settled();
+
+    expect(progress()).toBe("1 / 5 已送出");
+  });
+
+  it("it came after he pressed but was asked for before, and no later one can be read: he is counted", async () => {
+    await openChanged();
+    const releaseFrame = holdOldFrame();
+    await away(() => undefined);
+    const releaseWrite = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    act(releaseFrame);
+    await settled();
+    expect(progress()).toBe("0 / 5 已送出");
+    backend.trouble.set("frame", "broken");
+    act(releaseWrite);
+    await noticed("標記已送出", "success");
+    await settled();
+
+    expect(progress()).toBe("1 / 5 已送出");
+  });
+
+  it("he left and came back before the answer: the same", async () => {
+    await openChanged();
+    const releaseWrite = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await waitFor(() => {
+      expect(backend.submitted.has(1)).toBe(true);
+    });
+    const releaseFrame = holdOldFrame();
+    // The frame is asked for before the write reaches the platform.
+    await away(() => backend.submitted.delete(1));
+    backend.submitted.add(1);
+    act(releaseWrite);
+    await waitFor(() => {
+      expect(progress()).toBe("1 / 5 已送出");
+    });
+    act(releaseFrame);
+    await settled();
+
+    expect(progress()).toBe("1 / 5 已送出");
   });
 });
 
