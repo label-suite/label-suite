@@ -3681,7 +3681,7 @@
       "id": "03-03-S288",
       "status": "moved",
       "issue": 1259,
-      "note": "Rewritten by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader and the list of exceptions."
+      "note": "Rewritten by a spec change (#1546); no test yet. #1259 builds the list of exceptions."
     },
     {
       "id": "03-03-S268",
@@ -3809,7 +3809,7 @@
       "id": "03-03-S518",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1546); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "03-03-S519",
@@ -3827,7 +3827,7 @@
       "id": "03-03-S521",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1532); no test yet. #1259 builds the settlement by the project leader."
+      "note": "Rewritten by a spec change (#1546); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "03-03-S522",
@@ -3858,6 +3858,18 @@
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1538); no test yet. #1260 builds the export and its dialogue."
+    },
+    {
+      "id": "03-03-S525",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1546); no test yet. #1259 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S526",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1546); no test yet. #1259 builds the settlement by the project leader."
     }
   ]
 }
