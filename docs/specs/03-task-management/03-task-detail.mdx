@@ -957,7 +957,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 #### 最終例外池
 
-仲裁裁定為「兩者皆非」的項目會落到這裡，由專案負責人逐筆收尾。區塊在[§標記進度](#標記進度)分頁。
+<mark>裁定為「兩者皆非」的項目會落到這裡，不論裁定的是仲裁者還是專案負責人</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup>，由專案負責人逐筆收尾。區塊在[§標記進度](#標記進度)分頁。
 
 1. 這個區塊**只對專案負責人呈現**；其他角色看不到，用網址直連時導回[§概覽](#概覽)並提示無權限
 2. 標題列顯示**待處置項目數**；待處置就是還沒有收尾紀錄的項目，已經「自資料集排除」的不算（[規格 04-02 §最終例外池是最後一道出口](../04-annotation/02-annotation-workspace.mdx#最終例外池是最後一道出口)第 7 條）
@@ -977,7 +977,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 位置 | 字面 | 英文 |
 | :--- | :--- | :--- |
 | <mark>標題</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`最終例外池 · {n} 項待處置`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`Final exception pool · {n} pending`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
-| <mark>說明</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`仲裁裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果，例外池清空前任務無法標記完成。`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`Disputed items ruled "Neither", still unresolved. Resolve each one to settle its final outcome; the task cannot be marked complete until the pool is empty.`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
+| <mark>說明</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果。例外池清空前，回合不會結束，任務也無法標記完成。`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`Disputed items ruled "Neither", still unresolved. Resolve each one to settle its final outcome; until the pool is empty the round does not end and the task cannot be marked complete.`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
 | <mark>空的</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`最終例外池已清空`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`Final exception pool is empty`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
 | <mark>欄名</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`樣本 ID`、`標記員`、`審核員`、`爭議輸出類型`、`定案來源與理由`、`落入例外池時間`、`操作`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`Sample ID`, `Annotator`, `Reviewer`, `Disputed output type`, `Decision source & reason`, `Entered pool at`, `Actions`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
 | <mark>進入處置畫面的動作</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`進入處置`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>`Resolve`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
@@ -1811,7 +1811,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S285 | 改回字為單位就匯出成功 | 同上，使用者在同一個對話框改回「字」 | 觸發匯出 | 匯出完成，檔案不含切詞資訊，畫面也沒有擴張摘要 |
 | 03-03-S286 | 兩張表的分頁互不干擾 | 標記結果表在第 3 頁 | 把匯出記錄表翻到第 2 頁 | 標記結果表還在第 3 頁 |
 | 03-03-S287 | 例外池為零仍顯示區塊 | <mark>某任務的最終例外池待處置是 0；介面語言分中文與英文</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>開啟標記進度</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>區塊還在，中文顯示「最終例外池已清空」，英文是 `Final exception pool is empty`，不是整塊消失</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
-| 03-03-S288 | 例外池逐筆欄位 | <mark>某任務有 2 筆正式標記的待處置例外，在同一筆樣本，標記員是兩位都叫王小明的人，審核員都是陳怡，仲裁者都是李雅婷；介面語言分中文與英文</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>查看最終例外池</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>標題中文是 `最終例外池 · 2 項待處置`，英文是 `Final exception pool · 2 pending`；說明中文是 `仲裁裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果，例外池清空前任務無法標記完成。`，英文是 `Disputed items ruled "Neither", still unresolved. Resolve each one to settle its final outcome; the task cannot be marked complete until the pool is empty.`，逐列呈現樣本 ID、標記員姓名、審核員姓名、爭議的輸出類型、定案來源與理由、落入時間；標記員是 `王小明 #〈短碼〉`，兩個短碼不同，審核員是 `陳怡`，定案來源寫仲裁者的姓名 `李雅婷`；沒有帳號或代碼；桌機寬度時，三個人的姓名都在一行裡，沒有從中間斷開；欄名英文依序是 `Sample ID`、`Annotator`、`Reviewer`、`Disputed output type`、`Decision source & reason`、`Entered pool at`、`Actions`，每一列的按鈕中文是 `進入處置`，英文是 `Resolve`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
+| 03-03-S288 | 例外池逐筆欄位 | <mark>某任務有 2 筆正式標記的待處置例外，在同一筆樣本，標記員是兩位都叫王小明的人，審核員都是陳怡，仲裁者都是李雅婷；介面語言分中文與英文</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>查看最終例外池</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>標題中文是 `最終例外池 · 2 項待處置`，英文是 `Final exception pool · 2 pending`；說明中文是 `裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果。例外池清空前，回合不會結束，任務也無法標記完成。`，英文是 `Disputed items ruled "Neither", still unresolved. Resolve each one to settle its final outcome; until the pool is empty the round does not end and the task cannot be marked complete.`，逐列呈現樣本 ID、標記員姓名、審核員姓名、爭議的輸出類型、定案來源與理由、落入時間；標記員是 `王小明 #〈短碼〉`，兩個短碼不同，審核員是 `陳怡`，定案來源寫仲裁者的姓名 `李雅婷`；沒有帳號或代碼；桌機寬度時，三個人的姓名都在一行裡，沒有從中間斷開；欄名英文依序是 `Sample ID`、`Annotator`、`Reviewer`、`Disputed output type`、`Decision source & reason`、`Entered pool at`、`Actions`，每一列的按鈕中文是 `進入處置`，英文是 `Resolve`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
 | 03-03-S289 | 例外池的空理由顯示佔位 | 某任務有一筆待處置例外，而它的仲裁理由是空白 | 查看最終例外池 | 那一列的理由那一半顯示 `未填寫理由`，不是留白、也不是系統內部的空值字樣 |
 | 03-03-S290 | 負責人裁定的來源看得出來 | 某任務沒有指定仲裁者，某一筆由負責人裁定「兩者皆非」 | 查看最終例外池那一列 | 定案來源顯示「負責人裁定（無指定仲裁者）」，欄頭不是只寫「仲裁者」 |
 | 03-03-S291 | 例外池兩階段不相加 | 某任務有 1 筆試標待處置、0 筆正式標記待處置 | 查看例外池與結案條件 | 兩者各自計數，結案條件只看正式標記那 0 筆，試標那 1 筆計入試標完成條件 |
@@ -3456,12 +3456,12 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 > 依據：主 session 2026-12-31 依維護者的授權裁定，維護者可覆核
 > 來源：[Issue #1259](https://github.com/label-suite/label-suite/issues/1259) 的 `clarification.md` Q17（第 7 點）；[Issue #1546](https://github.com/label-suite/label-suite/issues/1546)
 
-### Q151. 最終例外池的英文寫什麼？（已定案，主 session 依維護者的授權裁定 2026-12-31，維護者可覆核）
+### Q151. 最終例外池的英文與說明寫什麼？（已定案，主 session 依維護者的授權裁定 2026-12-31，維護者可覆核）
 
-- [x] 用原型的字，說明改寫成不只講仲裁者
+- [x] 英文用原型的字；中英文的說明都改寫成不只講仲裁者，也寫出回合不會結束
 - [ ] 照原型，說明只講仲裁者
 
-> 理由：專案負責人自己裁定的「兩者皆非」也在這裡，說明只講仲裁者就不對。
+> 理由：專案負責人自己裁定的「兩者皆非」也在這裡，說明只講仲裁者就不對；試標時，例外池沒有清空擋住的是回合結束。
 > 落地位置：[§最終例外池](#最終例外池)第 14 條、03-03-S287、S288。
 > 依據：主 session 2026-12-31 依維護者的授權裁定，維護者可覆核
 > 來源：[Issue #1259](https://github.com/label-suite/label-suite/issues/1259) 的 `clarification.md` Q17（第 9 點）；[Issue #1546](https://github.com/label-suite/label-suite/issues/1546)
@@ -3470,7 +3470,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1546](https://github.com/label-suite/label-suite/issues/1546) | 2026-12-31 | 頁首、§規格 › 負責人裁定（第 16、18 條，新增第 20、21 條）、最終例外池（新增第 14 條）、載入中、空的與載入失敗（第 5 條，新增第 7 條）、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S287`、`03-03-S288`、`03-03-S518`、`03-03-S521`，新增 `03-03-S525`、`03-03-S526`）、§待釐清、§已確認決議（Q5 補註）；清掉上一輪（#1538）的變更標示 | 沒有寫選過的單位不用由專案負責人裁定時怎麼說、收起時審核改了打開看到什麼、修訂說明或發布還沒完成時關頁籤的前半句、最終例外池的英文；重試一律重新載入整頁 | 各有規則與中英文字面；負責人裁定與最終例外池各自重試 | **新增 Q148～Q151**（主 session 2026-12-31 依維護者的授權裁定，維護者可覆核） |
+| [#1546](https://github.com/label-suite/label-suite/issues/1546) | 2026-12-31 | 頁首、§規格 › 負責人裁定（第 16、18 條，新增第 20、21 條）、最終例外池（開頭、新增第 14 條）、載入中、空的與載入失敗（第 5 條，新增第 7 條）、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S287`、`03-03-S288`、`03-03-S518`、`03-03-S521`，新增 `03-03-S525`、`03-03-S526`）、§待釐清、§已確認決議（Q5 補註）；清掉上一輪（#1538）的變更標示 | 沒有寫選過的單位不用由專案負責人裁定時怎麼說、收起時審核改了打開看到什麼、修訂說明或發布還沒完成時關頁籤的前半句、最終例外池的英文；說明只講仲裁者；重試一律重新載入整頁 | 各有規則與中英文字面；負責人裁定與最終例外池各自重試 | **新增 Q148～Q151**（主 session 2026-12-31 依維護者的授權裁定，維護者可覆核） |
 | [#1538](https://github.com/label-suite/label-suite/issues/1538) | 2026-12-31 | 頁首、§規格 › 匯出（新增第 60 條）、§卡控機制、§驗收標準（改寫 `03-03-S440`、`03-03-S446`，新增 `03-03-S523`、`03-03-S524`）、§待釐清、§已確認決議；清掉上一輪（#1532）的變更標示 | 沒有寫當場匯出失敗或重送的內容不同時，匯出對話框留著還是關掉，也沒有寫之後再按一次算不算新的一次匯出 | 留著，說明寫在裡面，選好的回合還在；沒有回應而內容沒改的，再按一次是重送，不會多一列；內容不同那一句之後再按一次是新的一次 | **新增 Q146**（維護者裁定 2026-12-31）、**Q147**（主 session 2026-12-31 依維護者的授權裁定，維護者可覆核） |
 | [#1532](https://github.com/label-suite/label-suite/issues/1532) | 2026-12-30 | 頁首、§規格 › 標記進度（加一則到 #1258 為止的交付狀態）、負責人裁定（第 12、14、16 條，新增第 17～19 條）、最終例外池（第 7 條，新增第 13 條）、§卡控機制、§驗收標準（改寫 `03-03-S288`、`03-03-S400`、`03-03-S512`、`03-03-S513`，新增 `03-03-S518`～`03-03-S522`）、§待釐清、§已確認決議（Q132、Q137 補註）；清掉上一輪（#1529）的變更標示 | 每一個單位都攤開，沒有題目；沒有寫分頁、確認之後的字、有仲裁者可以裁時怎麼辦；自己還沒送出時寫「才能審核這一筆」；關頁籤時設定與裁定各問一次 | 一次打開一個單位、看得到題目；兩塊各自分頁；確認之後各有一句；寫「才能裁定這一筆」；關頁籤只問一次 | **新增 Q141～Q145**（主 session 2026-12-30 依維護者的授權裁定，維護者可覆核） |
 | [#1529](https://github.com/label-suite/label-suite/issues/1529) | 2026-12-30 | 頁首、§規格 › 最終例外池（第 12 條）、§驗收標準（改寫 `03-03-S400`）、§已確認決議（Q103 補註）；清掉上一輪（#1525）的變更標示 | 專案負責人自己還沒送出標記時，處置例外的按鈕旁寫「才能審核這一筆」 | 寫「才能處置這一筆」；負責人裁定的那一句不變 | 無新決議；依[規格 04-02 §已確認決議](../04-annotation/02-annotation-workspace.mdx#已確認決議) Q136（主 session 2026-12-30 依維護者的授權裁定，維護者可覆核） |

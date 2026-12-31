@@ -3675,7 +3675,7 @@
       "id": "04-02-S268",
       "status": "partial",
       "issue": 1259,
-      "note": "The final-exceptions change (#1517) verifies the names of the three and the arbiter's reason (exception-card.test.tsx); the two wordings for a ruling of the project leader go to #1259."
+      "note": "The final-exceptions change (#1517) verifies the names of the three and the arbiter's reason (exception-card.test.tsx); the two wordings for a ruling of the project leader and the new explanation of the screen (#1546) go to #1259."
     },
     {
       "id": "03-03-S288",
