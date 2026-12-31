@@ -2939,7 +2939,6 @@
       phaseStatusPending: '未開始',
       progressRoundStatusTpl: 'R{round} · {status}',
       progressEmptyTitle: '尚無成員進度資料',
-      progressDraftTitle: '發布之後，這裡會列出要裁定與處置的項目。',
       progressBackToOverviewBtn: '回到概覽',
       workLogFilterTitle: '工時篩選列',
       workLogDateRangeLabel: '日期區間',
@@ -3719,7 +3718,6 @@
       phaseStatusPending: 'Not Started',
       progressRoundStatusTpl: 'R{round} · {status}',
       progressEmptyTitle: 'No member progress data yet',
-      progressDraftTitle: 'After publishing, items to rule on and handle are listed here.',
       progressBackToOverviewBtn: 'Back to overview',
       workLogFilterTitle: 'Work log filters',
       workLogDateRangeLabel: 'Date range',
@@ -6416,7 +6414,7 @@ function interpolate(template, payload) {
     setText('memberDetailEmpty', t('memberDetailEmpty'));
     setText('stageDryTitle', t('stageDryTitle'));
     setText('stageOfficialTitle', t('stageOfficialTitle'));
-    setText('progressEmptyTitle', t(getProgressEmptyKey()));
+    setText('progressEmptyTitle', t('progressEmptyTitle'));
     setText('progressBackToOverviewBtn', t('progressBackToOverviewBtn'));
     setText('arFilterTitle', t('arFilterTitle'));
     setText('arTableTitle', t('arTableTitle'));
@@ -12109,13 +12107,7 @@ function interpolate(template, payload) {
     container.appendChild(phaseItem);
   }
 
-  /* 草稿任務：專案負責人看到之後這裡會有什麼。 */
-  function getProgressEmptyKey() {
-    return TASK_DATA.status === 'draft' && state.taskRole === 'project_leader' ? 'progressDraftTitle' : 'progressEmptyTitle';
-  }
-
   function renderProgressEmptyState() {
-    setText('progressEmptyTitle', t(getProgressEmptyKey()));
     var stageData = getProgressStageData();
     var started = isProgressStageStarted();
     var empty = !started || !stageData.totalSamples || !getVisibleProgressMembers().length;
@@ -12180,7 +12172,7 @@ function interpolate(template, payload) {
     if (!section || !tbody || !emptyEl) return;
 
     var isLeader = state.taskRole === 'project_leader';
-    section.classList.toggle('hidden', !isLeader || TASK_DATA.status === 'draft');
+    section.classList.toggle('hidden', !isLeader);
     if (!isLeader) return;
 
     var all = getRunReviewPools().pendingExceptions;
@@ -12377,7 +12369,7 @@ function interpolate(template, payload) {
     var units = listLeaderUnits();
     dropLeftRulings(units);
     var hasArbiter = getAbleArbiterIds().length > 0;
-    var active = state.taskRole === 'project_leader' && TASK_DATA.status !== 'draft' && (units.length > 0 || !hasArbiter);
+    var active = state.taskRole === 'project_leader' && (units.length > 0 || !hasArbiter);
     section.classList.toggle('hidden', !active);
     if (!active) return;
 
