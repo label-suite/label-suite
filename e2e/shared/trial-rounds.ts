@@ -39,6 +39,8 @@ export interface TeamOptions {
   names?: readonly string[];
   /** Whether the roster has an arbiter beside its one plain reviewer; it does by default. */
   arbiter?: boolean;
+  /** What the reviewer and the arbiter are called. */
+  reviewerNames?: readonly [reviewer: string, arbiter: string];
 }
 
 /** The people {@link addTeam} added. */
@@ -127,7 +129,12 @@ function createMembers(
 export async function addTeam(
   page: Page,
   taskId: string,
-  { names, annotators = names?.length ?? 2, arbiter = true }: TeamOptions = {},
+  {
+    names,
+    annotators = names?.length ?? 2,
+    arbiter = true,
+    reviewerNames: [reviewerName, arbiterName] = ["測試審核員", "測試仲裁者"],
+  }: TeamOptions = {},
 ): Promise<Team> {
   test.slow();
   const made = createMembers(taskId, [
@@ -135,7 +142,7 @@ export async function addTeam(
       name: names?.[index] ?? `測試標記員 ${String(index + 1)}`,
       role: "annotator" as const,
     })),
-    ...["測試審核員", ...(arbiter ? ["測試仲裁者"] : [])].map((name) => ({
+    ...[reviewerName, ...(arbiter ? [arbiterName] : [])].map((name) => ({
       name,
       role: "reviewer" as const,
     })),
