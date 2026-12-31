@@ -230,9 +230,13 @@ async function reportsATask({ busyFor, patience }) {
     });
   });
   const last = performance.now() + patience;
-  const isTold = () => window.longTasks.slice(before).some((duration) => duration >= busyFor - 1);
-  while (!isTold() && performance.now() < last) await new Promise((next) => setTimeout(next, 20));
-  return isTold();
+  const told = () =>
+    window.longTasks.findIndex((duration, at) => at >= before && duration >= busyFor - 1);
+  while (told() < 0 && performance.now() < last) await new Promise((next) => setTimeout(next, 20));
+  const at = told();
+  // It is no task of the page; one that is longer had some of the page's own work in it.
+  if (at >= 0 && window.longTasks[at] < busyFor + 20) window.longTasks.splice(at, 1);
+  return at >= 0;
 }
 
 /** Fails unless the page reports a long task that is made for it. */
@@ -247,6 +251,12 @@ async function openUnit(page, n) {
   if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
   const unit = page.getByTestId("leader-ruling-open").filter({ has: line });
   await unit.getByTestId("ws-arbitration-choose-a").waitFor();
+  // Both texts wholly, for that is what may hold up the page, and what a screen reader needs.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("[data-testid=ws-arbitration-item] button *")].every(
+      (part) => getComputedStyle(part).contentVisibility === "visible",
+    ),
+  );
   return unit;
 }
 
@@ -308,8 +318,9 @@ export async function measureTheView({ units = UNITS, build = true } = {}) {
   const { chromium } = createRequire(join(ROOT, "e2e/package.json"))("@playwright/test");
   const unknown = new Set();
   const server = await startServer(unknown);
-  const browser = await chromium.launch();
+  let browser;
   try {
+    browser = await chromium.launch();
     const measured = await goThrough(browser, server.origin, units);
     if (unknown.size === 0) return measured;
     throw new Error("the page asked for something else");
@@ -317,7 +328,7 @@ export async function measureTheView({ units = UNITS, build = true } = {}) {
     const missing = [...unknown].map((path) => `\nno made-up answer to ${path}`);
     throw new Error(`${error.message}${missing.join("")}`, { cause: error });
   } finally {
-    await browser.close();
+    await browser?.close();
     await server.stop();
   }
 }

@@ -1350,11 +1350,15 @@ describe("a page of the largest rulings in a browser", () => {
     };
     watchTasks();
     await proveWatched({ evaluate: (work, options) => work(options) }, 300);
+    return globalThis.window.longTasks;
   };
 
   test("an observer that is dead or knows no long tasks fails the measuring", async (t) => {
     const told = [{ duration: 121 }];
-    await watched(t, ["longtask"], () => told);
+    // The task that is made for it is not the page's own.
+    assert.deepEqual(await watched(t, ["longtask"], () => told), []);
+    const two = [{ duration: 90 }, { duration: 121 }, { duration: 700 }];
+    assert.deepEqual(await watched(t, ["longtask"], () => two), [90, 700]);
     for (const [types, report] of [
       [["longtask"], () => []],
       [["longtask"], () => [{ duration: 60 }]],
