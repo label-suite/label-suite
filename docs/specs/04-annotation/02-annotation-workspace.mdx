@@ -11,7 +11,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 04-02 標記工作區
 
-:badge[已定案]{variant="success"} :badge[變更 #1538]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1538"} :badge[標記作業]{variant="neutral"} :badge[六階段已寫完]{variant="success"} :badge[416 條舊編號全數對應]{variant="success"}
+:badge[已定案]{variant="success"} :badge[變更 #1546]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1546"} :badge[標記作業]{variant="neutral"} :badge[六階段已寫完]{variant="success"} :badge[416 條舊編號全數對應]{variant="success"}
 
 > 來源：舊 repo `specs/annotation/015-annotation-workspace/spec.md`（**517 條**，本頁分到 **416 條**），釘在 `singyichen/label-suite@faf83356`
 > 參考畫面：`design/prototype/pages/annotation/annotation-workspace.html`
@@ -1783,7 +1783,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 
 | 位置 | 字面 | 英文 |
 | :--- | :--- | :--- |
-| 標題與說明 | `例外池收尾`；`仲裁判定兩者皆非的爭議項，由專案負責人逐項決定最終處置。` | `Exception pool disposition`; `Dispute items arbitration marked neither side adoptable, decided one at a time by a project leader.` |
+| 標題與說明 | `例外池收尾`；<mark>`裁定為兩者皆非的爭議項，由專案負責人逐項決定最終處置。`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | `Exception pool disposition`; <mark>`Disputed items ruled "Neither", decided one at a time by a project leader.`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
 | 進度 | `待處置例外 {total} 項` | `{total} exceptions awaiting disposition` |
 | 這一項的兩位當事人 | `標記員：{a} · 審核員：{b}`，兩個都寫姓名 | `Annotator: {a} · Reviewer: {b}` |
 | 裁定者與理由 | `仲裁者：{arbiter} · 兩者皆非理由：{reason}`，`{arbiter}` 寫姓名；沒有啟用中的仲裁者時是 `負責人裁定（無指定仲裁者） · 兩者皆非理由：{reason}`；啟用中的仲裁者都標記過或審過這個單位時是 `負責人裁定（仲裁者都標記過或審過這個單位） · 兩者皆非理由：{reason}`。理由空白時 `{reason}` 是 `未填寫理由` | `Arbiter: {arbiter} · Rejected because: {reason}`; `Leader adjudication (no arbiter designated) · Rejected because: {reason}`; `Leader adjudication (every arbiter annotated or reviewed this unit) · Rejected because: {reason}`; `No reason given` |
@@ -1833,15 +1833,15 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 6. 第 5 條的禁止**只適用集合內的動作**。既有事件出現**集合以外**的動作值時：**可見文字原樣顯示來源的英文動作值**，**不得替它臆測一個中文譯名**；徽章用**中性**樣式，而且**不得中斷渲染**
 7. 第 6 條有兩個例外與一個不是例外的，規則逐字寫在 [規格 04-01 §處理狀況](./01-annotation-list.mdx#處理狀況)第 55 到 57 條，**這一頁不重寫**
 8. 舊事件缺少後來才加的欄位時：**缺哪一個就不渲染對應的區塊**，系統**不得為舊事件補寫推估的快照、耗時或理由**
-9. 仲裁選「兩者皆非」時**不另立第九種動作**，記成「仲裁定案」，摘要寫 `兩者皆非，移入最終例外池`<mark>，英文 `Neither side adopted, moved to the final exception pool`</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>（[§已確認決議](#已確認決議) Q44、Q138）。它沒有定案值，也不改變答案，所以不存結果快照，畫面<mark>先用一行寫是哪一項（寫法照第 11 條的 `{輸出類型} · {項目}`），下一行寫那一句</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>，不列差異
+9. 仲裁選「兩者皆非」時**不另立第九種動作**，記成「仲裁定案」，摘要寫 `兩者皆非，移入最終例外池`，英文 `Neither side adopted, moved to the final exception pool`（[§已確認決議](#已確認決議) Q44、Q138）。它沒有定案值，也不改變答案，所以不存結果快照，畫面先用一行寫是哪一項（寫法照第 11 條的 `{輸出類型} · {項目}`），下一行寫那一句，不列差異
 10. 關係因為用到的實體不在最終答案裡而一起不列入時，讓單位定稿的那一筆事件，摘要後面每一筆關係多一列，字和衝突歷程相同（[§定稿結果卡](#定稿結果卡)第 6 條）；**不另立動作**（[§已確認決議](#已確認決議) Q127）
-11. <mark>「仲裁定案」採標記員或採審核員時，摘要寫**是哪一項加哪一邊**（[§已確認決議](#已確認決議) Q138）：</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
-    - <mark>寫成 `{輸出類型} · {項目}：採標記員答案` 或 `{輸出類型} · {項目}：採審核員答案`（英文 `{output type} · {item}: adopted the annotator answer`、`{output type} · {item}: adopted the reviewer answer`），例如「實體辨識 · 台北：採標記員答案」（英文 `Entity Recognition · 台北: adopted the annotator answer`）</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
-    - <mark>`{項目}`：實體辨識與序列標註只寫標記的那一段文字，不寫位置與標籤；其他輸出類型和[§仲裁版面：仲裁者選邊，不重新標記](#仲裁版面仲裁者選邊不重新標記)第 17 條的標題相同</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
-    - <mark>同一個審核單位有兩個以上的爭議項照上一點會寫成一樣時（同一段文字在兩個位置，或同一個位置改了類型），那幾項改用卡上的完整標題，看得出位置與類型；其他項不變</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
-    - <mark>整個輸出類型只有一項時（單一標籤、單維度、自由文字，或審核員選了「無法裁決」），沒有項目可寫，只寫輸出類型的名稱，例如「單一標籤：採審核員答案」（英文 `Single Label: adopted the reviewer answer`）</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
-    - <mark>專案負責人裁定的也是「仲裁定案」，摘要的寫法相同；是誰裁定的看角色（第 2 條）</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
-    - <mark>「兩者皆非」照第 9 條：是哪一項寫在上面那一行，那一句的字不變</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup>
+11. 「仲裁定案」採標記員或採審核員時，摘要寫**是哪一項加哪一邊**（[§已確認決議](#已確認決議) Q138）：
+    - 寫成 `{輸出類型} · {項目}：採標記員答案` 或 `{輸出類型} · {項目}：採審核員答案`（英文 `{output type} · {item}: adopted the annotator answer`、`{output type} · {item}: adopted the reviewer answer`），例如「實體辨識 · 台北：採標記員答案」（英文 `Entity Recognition · 台北: adopted the annotator answer`）
+    - `{項目}`：實體辨識與序列標註只寫標記的那一段文字，不寫位置與標籤；其他輸出類型和[§仲裁版面：仲裁者選邊，不重新標記](#仲裁版面仲裁者選邊不重新標記)第 17 條的標題相同
+    - 同一個審核單位有兩個以上的爭議項照上一點會寫成一樣時（同一段文字在兩個位置，或同一個位置改了類型），那幾項改用卡上的完整標題，看得出位置與類型；其他項不變
+    - 整個輸出類型只有一項時（單一標籤、單維度、自由文字，或審核員選了「無法裁決」），沒有項目可寫，只寫輸出類型的名稱，例如「單一標籤：採審核員答案」（英文 `Single Label: adopted the reviewer answer`）
+    - 專案負責人裁定的也是「仲裁定案」，摘要的寫法相同；是誰裁定的看角色（第 2 條）
+    - 「兩者皆非」照第 9 條：是哪一項寫在上面那一行，那一句的字不變
 
 ##### 答案改了什麼：結果快照與差異
 
@@ -2935,7 +2935,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S265 | 切換處置不清理由 | 已填理由後換另一個處置 | 查看理由欄 | 文字還在 |
 | 04-02-S266 | 例外畫面沒有自動儲存列 | 專案負責人開啟例外處置畫面 | 查看畫面 | 沒有自動儲存狀態列 |
 | 04-02-S267 | 例外畫面的計數單位 | 同上，有 3 項待處置 | 查看進度 | 顯示「待處置例外 3 項」，**不是**「已送出 / 總筆數」 |
-| 04-02-S268 | 仲裁理由就地可見 | 專案負責人開啟例外處置畫面，有一項待處置：標記員是王小明，審核員是陳怡，仲裁者李雅婷選了「兩者皆非」，理由是「兩邊的範圍都不對」；那一筆沒有同名的人 | 查看那一項 | 看得到使它落入例外池的仲裁理由與裁定者身分，不必離開畫面；標記員、審核員與仲裁者都寫姓名，沒有帳號或代碼 |
+| 04-02-S268 | 仲裁理由就地可見 | <mark>專案負責人開啟例外處置畫面，有一項待處置：標記員是王小明，審核員是陳怡，仲裁者李雅婷選了「兩者皆非」，理由是「兩邊的範圍都不對」；那一筆沒有同名的人；介面語言分中文與英文</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>查看那一項</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> | <mark>看得到使它落入例外池的仲裁理由與裁定者身分，不必離開畫面；標記員、審核員與仲裁者都寫姓名，沒有帳號或代碼；標題下面的說明中文是 `裁定為兩者皆非的爭議項，由專案負責人逐項決定最終處置。`，英文是 `Disputed items ruled "Neither", decided one at a time by a project leader.`</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> |
 | 04-02-S269 | 全數收尾後定稿 | 某單位最後一個例外項被收尾 | 查看單位狀態 | 推導為已定稿 |
 | 04-02-S270 | 例外收尾完回到最終例外池 | 例外處置畫面只剩 1 項待處置 | 專案負責人確認處置那一項 | 回到這個任務詳情的最終例外池，看得到例外池已清空 |
 | 04-02-S271 | 處置例外時從側欄離開 | 專案負責人在例外處置畫面 | 點側欄的「例外處置」 | 進到任務列表，沒有進入標記清單 |
@@ -3016,7 +3016,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S357 | 另一個視窗先收尾時整批不寫入 | 專案負責人在甲視窗開著一項待處置，還沒確認；之後在乙視窗處置同一單位的別項。分兩種：(1) 甲視窗選了實體辨識的自訂答案，乙視窗把實體辨識的另一項收尾了；(2) 甲視窗在關係識別的自訂答案用「心房」拉了一筆關係，乙視窗以自訂答案收尾實體辨識，裡面沒有「心房」。每一種的介面語言分中文與英文 | 在甲視窗按「確認處置」 | 兩種都一項也沒有寫入，乙視窗的收尾不變。(1) 顯示「這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。」，英文是 `Something in this review unit changed after you opened it, so nothing was saved. Reload and decide again.`；「確認處置」停用，旁邊的按鈕中文是 `重新載入`，英文是 `Reload`，那一句中文是 `內容有變動，重新載入後再確認。`，英文是 `Something changed. Reload before you confirm.`；按下去之後，他寫的理由還在，處置要重新選；(2) 中文是 `用到的實體在你開啟之後有變動，這次沒有存入。清單已經更新，請看過再確認一次。`，英文是 `The entities used here changed after you opened this, so nothing was saved. The list is up to date now; check it and confirm again.`，他拉的那一筆還在，給他選的實體沒有「心房」，並在那一筆自己的那一列寫明會一起不列入；再按一次「確認處置」才寫入 |
 | 04-02-S358 | 自訂答案重送不會多寫一批 | 自訂答案已經成功寫入三項，但結果沒有傳回畫面 | 以同樣內容再送一次 | 回傳第一次的結果；操作紀錄仍然只有那三筆「例外收尾」 |
 | 04-02-S359 | 採 A 也能附理由 | 某單位爭議中，仲裁者對某一項選了採 A 並填了理由 | 按「送出仲裁」 | 送得出去，那一項以標記員的值定案，操作紀錄裡看得到那段理由 |
-| 04-02-S360 | 兩者皆非記成仲裁定案 | 某單位有一個爭議項 | 仲裁者選「兩者皆非」並送出 | <mark>操作紀錄多一筆「仲裁定案」，先有一行寫是哪一項，下一行是「兩者皆非，移入最終例外池」，沒有列出答案差異</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> |
+| 04-02-S360 | 兩者皆非記成仲裁定案 | 某單位有一個爭議項 | 仲裁者選「兩者皆非」並送出 | 操作紀錄多一筆「仲裁定案」，先有一行寫是哪一項，下一行是「兩者皆非，移入最終例外池」，沒有列出答案差異 |
 | 04-02-S361 | 確認前看得到會一併收尾的項目 | 正式標記的某單位在實體辨識有三項待處置、在關係識別有一項待處置 | 專案負責人對實體辨識的其中一項選「自訂答案」 | 彙整區塊寫明會取代「實體辨識」的整份答案，並列出實體辨識另外兩項會一併收尾；沒有列出關係識別那一項，也還沒有任何寫入 |
 | 04-02-S362 | 自訂答案一併收尾同一類型的項目 | 同上，已填好合法的實體辨識答案 | 按「確認處置」 | 實體辨識三項都離開佇列，各有一筆「例外收尾」；定案的實體就是填的那一份；關係識別那一項仍是待處置 |
 | 04-02-S363 | 負責人處置例外時看得到已送出的事件 | 某一筆試標資料有兩位標記員、一位審核員與一位仲裁者的已送出事件，審核員在另一位標記員的單位有一份還沒送出的草稿；專案負責人沒有被指派標記這一筆 | 專案負責人從最終例外池開啟它，查看操作紀錄 | 四個人已送出事件的快照與理由都看得到；看不到那份草稿，也看不出有它 |
@@ -3145,11 +3145,11 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S494 | 手機用上一項與下一項換 | 手機寬度，有三項待處置，專案負責人開著第二項。介面語言分中文與英文 | 查看畫面，再按「下一項」 | 沒有左側清單，也沒有放它的抽屜；兩顆按鈕中文是 `上一項`、`下一項`，英文是 `Previous exception`、`Next exception`；說明與檔案在底部抽屜。按了之後開的是第三項，「下一項」停用 |
 | 04-02-S495 | 例外處置的題目文字只出現一次 | 任務有單一標籤與實體辨識，兩種各有一項待處置；分三種：(1) 還沒選處置；(2) 單一標籤那一項選了「自訂答案」；(3) 實體辨識那一項選了「自訂答案」 | 查看題目的文字；(3) 另外查看按下「自訂答案」前後四顆處置的位置 | 三種都恰好出現一次：(1)、(2) 在題目卡；(3) 在自訂答案的控件裡，而且可以在上面圈選，四顆處置在螢幕上的位置沒有變 |
 | 04-02-S496 | 負責人裁定而定稿的單位不寫成仲裁 | 某單位有兩個爭議項，都由專案負責人裁定。分三種：(1) 一項採標記員答案、一項採審核員答案；(2) 一項採審核員答案、一項「兩者皆非」，還沒處置；(3) 同 (2)，那一項已經在最終例外池收尾。每一種的介面語言分中文與英文 | 審核員打開流程抽屜；(1) 另外查看定稿卡的衝突歷程 | (1) 單位已定稿：分支中文是 `負責人裁定後`，英文是 `After leader ruling`，它、「修正或無法裁決」與 `爭議中` 節點都標成走過；那一句中文是 `此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it.`；衝突歷程的兩列中文依序有 `負責人裁定 A`、`負責人裁定 B`，英文有 `Leader adjudication A`、`Leader adjudication B`。(2) 目前的節點是 `爭議中`，`已定稿` 沒有標成走過；那一句中文是 `此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.`。(3) 單位已定稿，那一句中文是 `此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。`，英文是 `This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.`。三種都沒有「仲裁後」或「仲裁 A」「仲裁 B」 |
-| 04-02-S497 | 仲裁定案的摘要寫出哪一項與哪一邊 | <mark>某單位有八個爭議項，全部裁定並送出：實體辨識的「台中」採標記員，「台南」是兩者皆非，「台北」在兩個位置各一項，前一個採標記員、後一個採審核員，「高雄」被審核員改了類型，所以是兩項，都採審核員；多維度的「流暢度」採審核員；單一標籤採標記員。裁定的人分兩種：(1) 仲裁者；(2) 專案負責人。每一種的介面語言分中文與英文</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> | <mark>審核員查看操作紀錄</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> | <mark>兩種都有八筆「仲裁定案」，摘要相同。中文有「實體辨識 · 台中：採標記員答案」「多維度 · 流暢度：採審核員答案」「單一標籤：採標記員答案」，英文是 `Entity Recognition · 台中: adopted the annotator answer`、`Multi-Dimension · 流暢度: adopted the reviewer answer`、`Single Label: adopted the annotator answer`。「台南」那一筆先有一行「實體辨識 · 台南」（英文 `Entity Recognition · 台南`），下一行是「兩者皆非，移入最終例外池」（英文 `Neither side adopted, moved to the final exception pool`）。兩筆「台北」與兩筆「高雄」寫的是和仲裁版面相同的完整標題，再接採哪一邊，四筆互不相同，「台北」分得出位置，「高雄」分得出類型。角色中文是 (1) `仲裁者`、(2) `專案負責人`，英文是 (1) `Arbiter`、(2) `Project leader`</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> |
+| 04-02-S497 | 仲裁定案的摘要寫出哪一項與哪一邊 | 某單位有八個爭議項，全部裁定並送出：實體辨識的「台中」採標記員，「台南」是兩者皆非，「台北」在兩個位置各一項，前一個採標記員、後一個採審核員，「高雄」被審核員改了類型，所以是兩項，都採審核員；多維度的「流暢度」採審核員；單一標籤採標記員。裁定的人分兩種：(1) 仲裁者；(2) 專案負責人。每一種的介面語言分中文與英文 | 審核員查看操作紀錄 | 兩種都有八筆「仲裁定案」，摘要相同。中文有「實體辨識 · 台中：採標記員答案」「多維度 · 流暢度：採審核員答案」「單一標籤：採標記員答案」，英文是 `Entity Recognition · 台中: adopted the annotator answer`、`Multi-Dimension · 流暢度: adopted the reviewer answer`、`Single Label: adopted the annotator answer`。「台南」那一筆先有一行「實體辨識 · 台南」（英文 `Entity Recognition · 台南`），下一行是「兩者皆非，移入最終例外池」（英文 `Neither side adopted, moved to the final exception pool`）。兩筆「台北」與兩筆「高雄」寫的是和仲裁版面相同的完整標題，再接採哪一邊，四筆互不相同，「台北」分得出位置，「高雄」分得出類型。角色中文是 (1) `仲裁者`、(2) `專案負責人`，英文是 (1) `Arbiter`、(2) `Project leader` |
 
 ## 待釐清
 
-**沒有未決問題。** 這一頁的決議都已定案，在[§已確認決議](#已確認決議)。題號**只往後加、不重編**，一題在待釐清與已確認決議之間搬動時保留原號，所以決議區的號碼不連續；Q11 撤回、號碼不再重用（經過見[§變更紀錄](#變更紀錄)「階段四」那一列）；後續新題從 <mark>**Q139**</mark><sup>[#1538](https://github.com/label-suite/label-suite/issues/1538)</sup> 起算。
+**沒有未決問題。** 這一頁的決議都已定案，在[§已確認決議](#已確認決議)。題號**只往後加、不重編**，一題在待釐清與已確認決議之間搬動時保留原號，所以決議區的號碼不連續；Q11 撤回、號碼不再重用（經過見[§變更紀錄](#變更紀錄)「階段四」那一列）；後續新題從 <mark>**Q140**</mark><sup>[#1546](https://github.com/label-suite/label-suite/issues/1546)</sup> 起算。
 
 ## 已確認決議
 
@@ -4539,10 +4539,21 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 > 依據：維護者 2026-12-31 以問答裁定
 > 來源：[#1351 的裁定留言](https://github.com/label-suite/label-suite/issues/1351#issuecomment-8239180887)；[Issue #1538](https://github.com/label-suite/label-suite/issues/1538)
 
+### Q139. 例外處置畫面的說明，要不要只講仲裁？（已定案，主 session 依維護者的授權裁定 2026-12-31，維護者可覆核）
+
+- [x] 不：寫「裁定為兩者皆非的爭議項」
+- [ ] 照原本的「仲裁判定兩者皆非的爭議項」
+
+> 理由：沒有仲裁者可以裁定時，「兩者皆非」是專案負責人自己裁定的，不是仲裁。
+> 落地位置：[§例外處置畫面的外殼](#例外處置畫面的外殼)第 7 條、04-02-S268；[規格 03-03 §最終例外池](../03-task-management/03-task-detail.mdx#最終例外池)第 14 條。
+> 依據：主 session 2026-12-31 依維護者的授權裁定，維護者可覆核
+> 來源：[Issue #1546](https://github.com/label-suite/label-suite/issues/1546)
+
 ## 變更紀錄
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
+| [#1546](https://github.com/label-suite/label-suite/issues/1546) | 2026-12-31 | **新增 Q139**（主 session 2026-12-31 依維護者的授權裁定，維護者可覆核）。變更章節：頁首、§規格（例外處置畫面的外殼 第 7 條）、§驗收標準（改寫 `04-02-S268`）、§待釐清、§已確認決議；清掉上一輪（#1538）的變更標示。原本：說明寫「仲裁判定兩者皆非的爭議項」，專案負責人自己裁定的也這樣寫。改為：寫「裁定為兩者皆非的爭議項」，中英文都改 |
 | [#1538](https://github.com/label-suite/label-suite/issues/1538) | 2026-12-31 | **新增 Q138**（維護者裁定 2026-12-31）。變更章節：頁首、§規格（操作紀錄裡的每一筆事件 第 9 條與新增第 11 條）、§驗收標準（改寫 `04-02-S360`，新增 `04-02-S497`）、§待釐清、§已確認決議；清掉上一輪（#1532）的變更標示。原本：「仲裁定案」採標記員或採審核員時，只寫了摘要要看得出是哪一項、哪一邊，沒有字面；「兩者皆非」只有一句，看不出是哪一項。改為：中英文字面都定下，也寫明沒有項目可寫、與兩項會寫成一樣時怎麼寫；「兩者皆非」上面加一行寫是哪一項 |
 | [#1532](https://github.com/label-suite/label-suite/issues/1532) | 2026-12-30 | **新增 Q137**（主 session 2026-12-30 依維護者的授權裁定，維護者可覆核）。變更章節：頁首、§規格（審核狀態軌 第 3、6、8 條、定稿結果卡 第 4 條）、§邊界情況（Edge Case）、§驗收標準（新增 `04-02-S496`）、§待釐清、§已確認決議；清掉上一輪（#1529）的變更標示。原本：由專案負責人裁定而定稿的單位，流程抽屜與衝突歷程沒有寫法，只能寫成仲裁。改為：寫「負責人裁定後」「負責人裁定 B」，各有中英文字面 |
 | [#1529](https://github.com/label-suite/label-suite/issues/1529) | 2026-12-30 | **新增 Q131～Q136**（主 session 2026-12-30 依維護者的授權裁定，維護者可覆核）。變更章節：頁首、§規格（進不來的時候：導回清單 第 10 條、右欄：說明與檔案、操作紀錄 第 1、11 條、仲裁版面 第 22 條、最終例外池 第 1、9、11、12 條、例外處置畫面的外殼 第 1、3、5 條與新增第 10～15 條、答案改了什麼：結果快照與差異 第 1 條）、§資料欄位（結果快照）、§卡控機制、§邊界情況（Edge Case）、§驗收標準（改寫 `04-02-S357`，新增 `04-02-S485`～`04-02-S495`）、§待釐清、§已確認決議（Q59、Q69 補註）；清掉上一輪（#1519）的變更標示。原本：例外收尾存不存快照、當事的專案負責人能不能處置、確認之後開哪一項、開到處置過的項怎麼辦、左側清單怎麼分得出是哪一項、右欄與手機放什麼、關係沒有實體可以連時寫什麼，都沒有寫；「確認處置」只看有沒有選取處置。改為：各有規則與中英文字面 |
