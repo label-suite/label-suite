@@ -4,7 +4,14 @@
  * the one that is, and what he chose of any, are kept outside the page, so both
  * are there when he comes back.
  */
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -23,6 +30,7 @@ import {
   subscribeUnsavedLeaderRulings,
 } from "./unsaved-leader-rulings";
 import { useLeaderBlock, type LeaderBlock } from "./use-leader-block";
+import { useRulingWrites, useShownBlock, type RulingWrites } from "./use-ruling-results";
 
 const PAGES = { prefix: "ap_ruling_" } as const;
 
@@ -49,12 +57,23 @@ export interface LeaderRulingsModel extends LeaderBlock<LeaderRulingPageData> {
   openId: string | null;
   /** He pressed the title of a unit: it opens, or closes when it is the open one. */
   toggle: (unitId: string) => void;
+  confirm: RulingWrites["confirm"];
+  /** Reads the list again: it has a unit that is not to be had any more. */
+  reread: () => void;
 }
 
 const NO_ROWS: readonly LeaderRulingListData[] = [];
 
-/** Reads the list and keeps one unit open that is in it. */
-export function useLeaderRulings(options: LeaderRulingsOptions): LeaderRulingsModel {
+/**
+ * Reads the list and keeps one unit open that is in it.
+ *
+ * @param options What the block is of.
+ * @param card The block, in which a result may move the focus.
+ */
+export function useLeaderRulings(
+  options: LeaderRulingsOptions,
+  card: RefObject<HTMLElement | null>,
+): LeaderRulingsModel {
   const { scope, tabId, isHeld, onAccessLoss, onRead } = options;
   const { taskId, runType } = scope;
   const { i18n } = useTranslation();
@@ -77,6 +96,42 @@ export function useLeaderRulings(options: LeaderRulingsOptions): LeaderRulingsMo
     before.current = now;
   }, [isOwn, rows, limit, offset, workspace]);
 
+  const { confirm, look } = useRulingWrites(scope, workspace);
+  // Every reading counts, also one that is the same as the one before.
+  const readAt = isOwn && !read.isFetching && !read.isError ? read.dataUpdatedAt : null;
+  useEffect(() => {
+    if (readAt !== null) look(rows, { limit, offset });
+  }, [readAt, look, rows, limit, offset]);
+
+  const drawn = useRef(rows);
+  drawn.current = rows;
+  const wish = useRef<string | null | undefined>(undefined);
+  const shown = useRef(
+    useMemo(
+      () => ({
+        rows: () => drawn.current,
+        focus: (unitId: string | null) => {
+          wish.current = unitId;
+        },
+      }),
+      [],
+    ),
+  );
+  useShownBlock(workspace, shown);
+  // What a result opens is there only once it was drawn.
+  useEffect(() => {
+    if (wish.current === undefined) return;
+    const target =
+      wish.current === null
+        ? card.current?.querySelector<HTMLElement>("h2")
+        : card.current?.querySelector<HTMLElement>(
+            `[data-ruling-unit="${CSS.escape(wish.current)}"][aria-expanded=true]`,
+          );
+    if (target == null) return;
+    wish.current = undefined;
+    target.focus();
+  });
+
   const isRead = block.page !== null || block.isFailed;
   useEffect(() => {
     if (isRead) onRead?.();
@@ -88,5 +143,6 @@ export function useLeaderRulings(options: LeaderRulingsOptions): LeaderRulingsMo
     },
     [workspace],
   );
-  return { ...block, workspace, pages, rows, openId: openId ?? null, toggle };
+  const reread = block.retry;
+  return { ...block, workspace, pages, rows, openId: openId ?? null, toggle, confirm, reread };
 }

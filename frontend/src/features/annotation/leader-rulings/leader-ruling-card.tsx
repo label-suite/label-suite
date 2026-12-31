@@ -69,7 +69,8 @@ function RulingsSkeleton() {
 export function LeaderRulingCard(props: LeaderRulingCardProps) {
   const { scope } = props;
   const { t } = useTranslation("annotationWorkspace");
-  const rulings = useLeaderRulings(props);
+  const card = useRef<HTMLDivElement>(null);
+  const rulings = useLeaderRulings(props, card);
   const { page, size, isFailed, isBusy, retry, workspace, pages, openId } = rulings;
   const id = useId();
   // The head stays as it was while a page is read, or cannot be.
@@ -82,6 +83,7 @@ export function LeaderRulingCard(props: LeaderRulingCardProps) {
   const audienceId = isTold ? `${id}-audience` : undefined;
   return (
     <Card
+      ref={card}
       role="region"
       aria-labelledby={id}
       aria-busy={isBusy}
@@ -102,8 +104,8 @@ export function LeaderRulingCard(props: LeaderRulingCardProps) {
           outputTypes={page.outputTypes}
           itemNames={page.itemNames}
           onToggle={rulings.toggle}
-          onConfirm={() => undefined}
-          onGone={() => undefined}
+          onConfirm={rulings.confirm}
+          onGone={rulings.reread}
         />
       ))}
       <BlockPager block="rulings" {...{ pages, size }} />

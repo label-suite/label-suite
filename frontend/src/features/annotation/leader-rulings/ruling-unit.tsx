@@ -83,7 +83,7 @@ function UnitBody(props: UnitBodyProps) {
     if (isGone) latest.current.onGone(unitId);
   }, [isGone, unitId]);
 
-  if (failure !== null && failure !== "pending" && !isGone)
+  if (failure !== null && failure !== "pending")
     return (
       <WorkspaceLoadError
         title={t("leader.rulings.unitError")}

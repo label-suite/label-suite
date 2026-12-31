@@ -52,8 +52,8 @@ export interface KeptRuling extends Omit<RulingStart, "readAt"> {
   clock: LeadClock;
   /** The reviewer has changed his review: he has to read that before he can confirm. */
   isChanged: boolean;
-  /** What was sent and never got an answer: it may stand by now. */
-  unanswered: ReviewArbitrationRequest | null;
+  /** What was sent and never got an answer, in order: one of them may stand by now. */
+  unanswered: readonly ReviewArbitrationRequest[];
 }
 
 /** Whose unit it is: the four together. */
@@ -106,6 +106,9 @@ export function openUnitOf(workspace: string): string | null | undefined {
 /** Whether he would lose anything of it. */
 export const isHeld = ({ rulings }: KeptRuling): boolean => hasRulings(rulings);
 
+/** Whether something is to be found out or told about it once it leaves the list. */
+const isOwing = (ruling: KeptRuling): boolean => isHeld(ruling) || ruling.unanswered.length > 0;
+
 /** Opens a unit, closes the open one with null, or leaves it to the list with undefined. */
 export function openUnit(workspace: string, unitId: string | null | undefined): void {
   if (opened.get(workspace) === unitId && opened.has(workspace) === (unitId !== undefined)) return;
@@ -115,7 +118,7 @@ export function openUnit(workspace: string, unitId: string | null | undefined): 
   opened = next;
   // What was opened and never chosen anything of is as good as never opened.
   const others = [...kept].filter(
-    ([key, each]) => !isWithin(key, workspace) || each.unitId === unitId || isHeld(each),
+    ([key, each]) => !isWithin(key, workspace) || each.unitId === unitId || isOwing(each),
   );
   emit(others.length === kept.size ? new Map(kept) : new Map(others));
 }
@@ -128,24 +131,24 @@ export function openUnit(workspace: string, unitId: string | null | undefined): 
 export function readRuling(key: string, unitId: string, start: RulingStart): void {
   const before = getRuling(key);
   const { readAt, ...rest } = start;
-  const isKept = before !== null && (isHeld(before) || sending.has(key));
+  const isKept = before !== null && (isOwing(before) || sending.has(key));
   if (isKept) {
     const isChanged = before.revision !== start.revision;
     if (before.isChanged !== isChanged) emit(new Map(kept).set(key, { ...before, isChanged }));
     return;
   }
-  const fresh = { rulings: NO_RULINGS, order: 0, isChanged: false, unanswered: null };
+  const fresh = { rulings: NO_RULINGS, order: 0, isChanged: false, unanswered: [] };
   emit(new Map(kept).set(key, { ...rest, ...fresh, unitId, clock: leadClock(readAt) }));
 }
 
-/** 「重新載入」: he begins again with the review of now. */
+/**
+ * 「重新載入」: he begins again with the review of now. What he had sent of the one
+ * before cannot stand any more, so nothing of it is left to be found out.
+ */
 export function restartRuling(key: string, unitId: string, start: RulingStart): void {
   if (sending.has(key)) return;
-  const { unanswered = null } = getRuling(key) ?? {};
   forget((other) => other === key);
   readRuling(key, unitId, start);
-  // A ruling that may stand is still to be found out about.
-  if (unanswered !== null) change(key, () => ({ unanswered }));
 }
 
 /** Changes what is kept of a unit; while its ruling is on its way, nothing does. */
@@ -247,6 +250,13 @@ export function heldRulings(start: string): KeptRuling[] {
     .filter(([key, each]) => isWithin(key, start) && isHeld(each))
     .map(([, each]) => each)
     .sort((a, b) => a.order - b.order);
+}
+
+/** The units of a tab, task and stage about which there is something to find out or to tell. */
+export function owingRulings(workspace: string): KeptRuling[] {
+  return [...kept].flatMap(([key, each]) =>
+    isWithin(key, workspace) && isOwing(each) && !sending.has(key) ? [each] : [],
+  );
 }
 
 /** Whether a tab, or without `tabId` any of them, holds something he has not confirmed. */

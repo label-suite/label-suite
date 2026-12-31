@@ -228,6 +228,11 @@
         "frontend/src/features/annotation/leader-rulings/ruling-rows.ts",
         "frontend/src/features/annotation/leader-rulings/unsaved-leader-rulings.ts",
         "frontend/src/features/annotation/leader-rulings/use-leader-rulings.ts",
+        "frontend/src/features/annotation/leader-rulings/ruling-lists.ts",
+        "frontend/src/features/annotation/leader-rulings/ruling-platform.ts",
+        "frontend/src/features/annotation/leader-rulings/ruling-results.ts",
+        "frontend/src/features/annotation/leader-rulings/send-leader-ruling.ts",
+        "frontend/src/features/annotation/leader-rulings/use-ruling-results.ts",
         "frontend/src/lib/answer-entries.ts",
         "frontend/src/lib/final-answer.ts"
       ]

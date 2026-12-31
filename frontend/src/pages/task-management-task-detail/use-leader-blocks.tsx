@@ -5,7 +5,14 @@
  */
 import { useCallback, useState, type ReactNode } from "react";
 
-import { FinalExceptionCard, LeaderRulingCard, type LeaderScope } from "@/features/annotation";
+import {
+  FinalExceptionCard,
+  LeaderRulingCard,
+  useRulingResults,
+  type LeaderScope,
+  type RulingResultsOptions,
+} from "@/features/annotation";
+import { showToast } from "@/features/app-shell";
 import type { TaskDetailModel } from "@/features/task-management";
 
 /** What the blocks need of the page. */
@@ -30,6 +37,11 @@ function scopeOf(detail: TaskDetailModel): LeaderScope | null {
   return { taskId: detail.task.id, runType: detail.task.annotationStage };
 }
 
+/** Where this page has its notices: at the bottom, as for everything of the task detail. */
+const notify: RulingResultsOptions["notify"] = (notice) => {
+  showToast({ ...notice, placement: "bottom-end" });
+};
+
 /** Makes the two blocks of the task on the page. */
 export function useLeaderBlocks({
   detail,
@@ -39,6 +51,13 @@ export function useLeaderBlocks({
   const scope = scopeOf(detail);
   // Another workspace tab may show the same task in the same place: it starts from its own reads.
   const key = `${tabId ?? ""}:${scope?.taskId ?? ""}`;
+  // The page hears of a ruling also while another tab of the task is shown.
+  useRulingResults({
+    ...{ scope, notify },
+    tabId: tabId ?? "",
+    isAsked: false,
+    onChanged: onAccessLoss,
+  });
   const [readKey, setReadKey] = useState<string | null>(null);
   const noteRead = useCallback(() => {
     setReadKey(key);

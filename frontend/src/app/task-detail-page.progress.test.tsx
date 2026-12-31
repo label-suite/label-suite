@@ -22,6 +22,7 @@ import {
   poolRow,
   removed,
   type LeaderBackend,
+  type LeaderTrouble,
 } from "@/features/annotation/leader-rulings/leader-fixtures.test-helper";
 import {
   TASK_NAME,
@@ -62,6 +63,15 @@ async function openProgress(): Promise<() => number> {
   openAt(PROGRESS_URL);
   await screen.findByTestId("leader-ruling-card");
   return reads;
+}
+/** Chooses for each item of the open unit, in order. */
+async function chooseAll(which: readonly ("a" | "b" | "reject")[]): Promise<void> {
+  await screen.findAllByTestId("ws-arbitration-item");
+  for (const [item, each] of which.entries()) {
+    const button = screen.getAllByTestId(`ws-arbitration-choose-${each}`)[item];
+    if (button === undefined) throw new Error("no such choice");
+    await userEvent.click(button);
+  }
 }
 /** The two blocks, in the order they stand in. */
 function blocks(): [HTMLElement, HTMLElement] {
@@ -251,6 +261,111 @@ describe.each([
       "true",
     );
   });
+});
+
+describe.each([
+  ["zh-TW", true],
+  ["en", false],
+] as const)("[03-03-S518] 確認裁定之後說明有沒有存, %s", (language, isZh) => {
+  it.each<[string, LeaderTrouble | null, string, string]>([
+    ["(1) it is stored", null, "已完成裁定：s-1 · 王小明", "Ruling recorded: s-1 · 王小明"],
+    [
+      "(2) an arbiter can rule on it now",
+      "LEADER_RULING_NOT_OPEN",
+      "現在有仲裁者可以裁定「s-1 · 王小明」，這次沒有存入。",
+      "An arbiter can rule on s-1 · 王小明 now, so nothing was saved.",
+    ],
+    [
+      "(3) the annotation was left out",
+      "notFound",
+      "s-1 · 王小明現在不用由你裁定了，剛才選的沒有存入。",
+      "s-1 · 王小明 no longer needs your ruling, so your choices were not saved.",
+    ],
+  ])("%s", async (_name, why, zh, en) => {
+    await changeInterfaceLanguage(language);
+    backend.units = [leaderUnit({ n: 1, items: [removed("心房"), removed("淤滯")] })];
+    const reads = await openProgress();
+    const [rulings, pool] = blocks();
+    await chooseAll(["a", "reject"]);
+    if (why !== null) backend.drop(1, why);
+    const before = reads();
+    await userEvent.click(within(rulings).getByTestId("leader-ruling-confirm"));
+
+    expect(await screen.findByText(isZh ? zh : en)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(rulings).queryByRole("button", { name: /^s-1/ })).toBeNull();
+    });
+    if (why === null) expect(await within(pool).findByTestId("fep-row")).toHaveTextContent("s-1");
+    else expect(backend.pool).toHaveLength(0);
+    expect(backend.ruled.size).toBe(why === null ? 1 : 0);
+    // The round may have ended with it.
+    await waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
+  });
+});
+
+describe("送出的頁面已經不在", () => {
+  const DONE = "已完成裁定：s-1 · 王小明";
+  let release: () => void;
+  beforeEach(async () => {
+    backend.units = [leaderUnit({ n: 1 }), leaderUnit({ n: 2 })];
+    await openProgress();
+    await chooseAll(["a"]);
+    release = backend.hold(({ part }) => part === "ruling");
+    await userEvent.click(screen.getByTestId("leader-ruling-confirm"));
+    await waitFor(() => {
+      expect(backend.count("ruling")).toBe(1);
+    });
+  });
+  const goTo = (path: string) => act(() => currentRouter().navigate(path));
+
+  it("he went to 「概覽」: he is told there, and the list is the new one when he is back", async () => {
+    await userEvent.click(screen.getByRole("tab", { name: "概覽" }));
+    release();
+
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "標記進度" }));
+    expect(await screen.findByRole("button", { name: /^s-2/, expanded: true })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^s-1/ })).toBeNull();
+  });
+
+  it("he went to another workspace tab and back: once, and nothing is stuck", async () => {
+    await goTo("/dashboard/dashboard");
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    await userEvent.click(screen.getByRole("tab", { name: `詳情 ${TASK_NAME}` }));
+    await screen.findByTestId("leader-ruling-card");
+    release();
+
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^s-2/, expanded: true })).toBeVisible();
+    expect(await screen.findByTestId("leader-ruling-confirm")).not.toHaveAttribute("aria-busy");
+  });
+
+  it("nothing is left of him: nobody is told anything", async () => {
+    await goTo("/dashboard/dashboard");
+    act(() => {
+      pruneUnsavedLeaderRulings([]);
+    });
+    release();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(document.querySelector("[data-slot=toast]")).toBeNull();
+  });
+});
+
+it("somebody was first while he is at 「概覽」: he is told of which unit", async () => {
+  backend.units = [leaderUnit({ n: 1 }), leaderUnit({ n: 2 })];
+  await openProgress();
+  await chooseAll(["a"]);
+  backend.trouble.set("ruling", "ARBITRATION_ALREADY_RULED");
+  const release = backend.hold(({ part }) => part === "ruling");
+  await userEvent.click(screen.getByTestId("leader-ruling-confirm"));
+  await userEvent.click(screen.getByRole("tab", { name: "概覽" }));
+  release();
+
+  const words = "s-1 · 王小明：這個單位已經有人裁定，這次沒有送出。";
+  expect(await screen.findByText(words)).toBeInTheDocument();
 });
 
 it("用錨點打開: he comes to the pool once what is above it was read", async () => {
