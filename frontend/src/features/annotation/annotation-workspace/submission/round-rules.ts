@@ -77,16 +77,29 @@ export function wayOn(
 }
 
 /**
- * What may be said of something he changed and that has to go: it is not stored,
- * or, when what was sent of it never got an answer, that nobody knows.
+ * What may be said of something he changed and that has to go: it is not stored;
+ * or, when what was sent of it never got an answer, that nobody knows; or both,
+ * when he has changed it since.
  */
-export type Loss = "notStored" | "notKnown";
+export type Loss = "notStored" | "notKnown" | "both";
+
+/**
+ * Whether he has changed an answer since he sent it last: that is another input
+ * than what was sent, and it is stored nowhere, whatever became of the other.
+ */
+export function hasLater(key: string): boolean {
+  const answer = getAnswer(key);
+  if (answer === null) return false;
+  return !sameValue(answer.content, answer.sent === null ? answer.base : answer.sent.content);
+}
 
 /** What may be said of answers that have to go; null when nothing of them is unsaved. */
 export function lossOf(...keys: readonly string[]): Loss | null {
   const unsaved = keys.filter(isUnsaved);
-  if (unsaved.length === 0) return null;
-  return unsaved.every((key) => getAnswer(key)?.sent === null) ? "notStored" : "notKnown";
+  const isUnknown = unsaved.some((key) => getAnswer(key)?.sent !== null);
+  const isLater = unsaved.some(hasLater);
+  if (isUnknown) return isLater ? "both" : "notKnown";
+  return isLater ? "notStored" : null;
 }
 
 /** An item as it was read, for its answer. */
