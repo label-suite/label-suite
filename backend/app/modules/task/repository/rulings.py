@@ -223,6 +223,8 @@ class RulingRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         vote = AnnotationArbitrationVote
+        if not vote_ids:
+            return {}
         rows = await self._session.execute(
             select(vote.id, vote.reason, vote.ruled_as, vote.ruled_at).where(vote.id.in_(vote_ids))
         )

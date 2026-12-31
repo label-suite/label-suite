@@ -18,11 +18,11 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, and_, false, not_, or_, select, true
+from sqlalchemy import ColumnElement, and_, false, func, not_, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import AnnotationReviewUnit
-from app.modules.task.repository.review_units import AUTHOR, in_state
+from app.modules.task.repository.review_units import AUTHOR, in_state, not_excluded
 from app.modules.task.review_branch import DisputeStanding, ReviewViewer
 from app.modules.task.work_states import RuledAs
 
@@ -36,6 +36,7 @@ __all__ = [
     "had_part",
     "history_standings",
     "not_a_party",
+    "open_among",
     "open_to_leader",
     "ruled_by",
     "ruling_facts",
@@ -230,3 +231,36 @@ async def dispute_standings(
         ).where(unit.assignment_id.in_(assignment_ids))
     )
     return {row[0]: DisputeStanding(*(bool(each) for each in row[1:])) for row in rows}
+
+
+async def open_among(
+    session: AsyncSession,
+    task_id: uuid.UUID,
+    arbiters: Arbiters,
+    assignment_ids: Collection[uuid.UUID],
+) -> frozenset[uuid.UUID]:
+    """Return which of some units of the task a project leader can rule on now.
+
+    Args:
+        session: The caller's async session; it only reads.
+        task_id: The task.
+        arbiters: Its arbiters as they are now.
+        assignment_ids: The units; found by their keys, whatever the task holds. Whichever was
+            excluded is not open.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    unit = AnnotationReviewUnit
+    if not assignment_ids:
+        return frozenset()
+    found = await session.scalars(
+        select(unit.assignment_id).where(
+            unit.assignment_id.in_(assignment_ids),
+            # Through a function, which no index serves: the units are found by their keys.
+            func.coalesce(unit.task_id, unit.task_id) == task_id,
+            open_to_leader(arbiters),
+            not_excluded(),
+        )
+    )
+    return frozenset(found)

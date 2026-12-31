@@ -45,7 +45,7 @@ from app.modules.task.item_summary import RunItem
 from app.modules.task.output_settings import OutputSettingsCatalog
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import AnnotationTaskRow, AnnotationWriteRepository
-from app.modules.task.repository.arbitration_rules import Arbiters
+from app.modules.task.repository.arbitration_rules import Arbiters, open_among
 from app.modules.task.repository.leader_rulings import (
     LeaderRulingRepository,
     OpenTotals,
@@ -74,7 +74,7 @@ from app.modules.task.service.exception_viewer import ExceptionViewerReader
 from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import AnnotatorName, annotator_names
-from app.modules.task.service.ready_roster import ready_arbiters
+from app.modules.task.service.ready_arbiters import ready_arbiters
 from app.modules.task.service.review_facts import lock_for_review
 from app.modules.task.service.ruling_data import arbitration_data, submitted_outputs
 from app.modules.task.service.ruling_request import (
@@ -242,7 +242,7 @@ class LeaderRulingService:
             slot = await self._slot(grant, run_type, unit_id)
             row = slot.row
             arbiters = await ready_arbiters(self._db, row.task_id)
-            if not await self._open.open_among(slot.run_id, arbiters, [slot.unit_id]):
+            if not await open_among(self._db, row.task_id, arbiters, [slot.unit_id]):
                 raise NotFoundError
             content = await self._texts.answering(
                 frozen_settings(row),
@@ -346,9 +346,8 @@ class LeaderRulingService:
             raise ArbitrationReviewChangedError
         arbiters = await ready_arbiters(self._db, slot.row.task_id)
         rules_as = arbiters.leader_rules_as
-        if rules_as is None or not await self._open.open_among(
-            slot.run_id, arbiters, [slot.unit_id]
-        ):
+        opened = await open_among(self._db, slot.row.task_id, arbiters, [slot.unit_id])
+        if rules_as is None or not opened:
             raise LeaderRulingNotOpenError
         return slot, rules_as
 

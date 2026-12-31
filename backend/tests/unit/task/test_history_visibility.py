@@ -55,9 +55,10 @@ SUBMITTED = _event("submitted", "annotator")
 DRAFT = _event("draft_saved", "annotator")
 REVIEWED = _event("modified", "reviewer")
 ADJUDICATED = _event("adjudicated", "reviewer")
+RULED_BY_LEADER = _event("adjudicated", "project_leader")
 RESOLVED = _event("exception_resolved", "project_leader")
 EXCLUDED = _event("excluded", "project_leader")
-OF_OTHER_ROLES = (REVIEWED, ADJUDICATED, RESOLVED, EXCLUDED)
+OF_OTHER_ROLES = (REVIEWED, ADJUDICATED, RULED_BY_LEADER, RESOLVED, EXCLUDED)
 
 
 def _unit(base: UnitFacts = OPEN_ROUND, **values: Any) -> UnitFacts:
@@ -189,7 +190,7 @@ def test_j1_j3_on_the_other_slots_an_arbiter_sees_the_annotations_and_no_reviews
     unit = _unit(item_arbitrates=True)
 
     assert _level("reviewer", unit, SUBMITTED) is TIMED
-    assert [_level("reviewer", unit, event) for event in OF_OTHER_ROLES] == [ROW] * 4
+    assert {_level("reviewer", unit, event) for event in OF_OTHER_ROLES} == {ROW}
 
 
 def test_j5_once_settled_the_other_slots_are_rows_again() -> None:

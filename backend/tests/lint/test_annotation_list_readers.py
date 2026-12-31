@@ -90,6 +90,7 @@ BEHIND_THE_FACTS = frozenset(
         "repository/resolutions.py",
         "repository/review_viewers.py",
         "review_branch.py",
+        "service/ready_arbiters.py",
     }
 )
 """Who arbitrates and what is left to a project leader, which the history asks for the two."""

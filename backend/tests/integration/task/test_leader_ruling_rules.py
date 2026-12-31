@@ -22,10 +22,10 @@ from app.modules.task.models import (
     TaskMembership,
     TaskReviewerRosterMember,
 )
-from app.modules.task.repository.arbitration_rules import can_rule
+from app.modules.task.repository.arbitration_rules import can_rule, open_among
 from app.modules.task.repository.leader_rulings import LeaderRulingRepository
 from app.modules.task.repository.review_viewers import ReviewViewerRepository
-from app.modules.task.service.ready_roster import ready_arbiters
+from app.modules.task.service.ready_arbiters import ready_arbiters
 from tests.support.annotation_list import exclude_slot
 from tests.support.arbitration import annotated_by, leave_ruled
 from tests.support.history import Person, add_person
@@ -118,13 +118,13 @@ async def _open_units(floor: Floor) -> set[uuid.UUID]:
     asked = LeaderRulingRepository(db)
     page = [each.assignment_id for each in await asked.page(run_id, arbiters, 100, 0)]
     totals = await asked.totals(run_id, arbiters)
-    among = await asked.open_among(run_id, arbiters, floor.prepared)
-    alone = [
-        slot for slot in floor.prepared[:3] if await asked.open_among(run_id, arbiters, [slot])
-    ]
+    among = await open_among(db, floor.ready.id, arbiters, floor.prepared)
+    alone = set()
+    for slot in floor.prepared[:3]:
+        alone |= await open_among(db, floor.ready.id, arbiters, [slot])
     assert among == set(page)
     assert totals.units == len(page) == len(among)
-    assert set(alone) == among & set(floor.prepared[:3])
+    assert alone == among & set(floor.prepared[:3])
     return set(page)
 
 

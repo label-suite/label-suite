@@ -343,6 +343,8 @@ class ExceptionRepository:
             RuntimeError: Nobody reviewed a unit or ruled on it; corrupt data.
         """
         vote, unit, member = AnnotationArbitrationVote, AnnotationReviewUnit, TaskMembership
+        if not exception_ids:
+            return {}
         rows = (
             await self._session.execute(
                 select(vote.id, _author(), unit.reviewer_membership_id, unit.ruled_by_membership_id)

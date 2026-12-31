@@ -308,6 +308,8 @@ class ReviewViewerRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         member = TaskMembership
+        if not membership_ids:
+            return {}
         rows = await self._session.execute(
             select(member.id, member.user_id).where(member.id.in_(membership_ids))
         )

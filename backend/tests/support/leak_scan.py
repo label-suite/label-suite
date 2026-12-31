@@ -37,6 +37,7 @@ from tests.support.leak_exceptions import (
     RESOLUTIONS,
     SENT_BEFORE,
     VOTES_OF_UNIT,
+    WHY_LEFT,
 )
 from tests.support.leak_statements import (
     BOUND,
@@ -160,6 +161,10 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
         *(LEFT_TO_LEADER, *EXCEPTIONS, LAST_REVIEW, VOTES, RESOLUTIONS, SENT_BEFORE),
         *(VOTES_OF_UNIT, ADDS_RESOLUTION, RULES_ON_IT),
     ),
+    # The list of what waits for his ruling reads neither a review nor a vote.
+    "getLeaderRuling": (LAST_REVIEW, VOTES),
+    "updateLeaderRuling": (LAST_REVIEW, VOTES, RULES_ON_IT, LEFT_TO_LEADER),
+    "listFinalExceptions": (LEFT_TO_LEADER, *EXCEPTIONS, WHY_LEFT),
     "getTaskOverview": (LEFT_TO_LEADER,),
     "getTaskMemberOverview": (LEFT_TO_LEADER,),
     "createTaskCycleClosure": (LEFT_TO_LEADER,),
@@ -173,7 +178,8 @@ a publication has to know whether the items' ``id`` is public in every file, bec
 how the annotation list names them and what it is searched by (#1338). A reviewer reads and saves
 his own unsent decisions (#1228), and sends them and gets back what he sent (#1229); an
 arbiter reads both sides of a unit in dispute and rules on it (#1350); a project leader
-reads them of what was left to him and resolves it (#1517). None of their operations may select
+reads them of what was left to him and resolves it (#1517), and rules where no arbiter can (#1259).
+None of their operations may select
 anything of a dataset."""
 
 _NAMES_RECORDS = frozenset({"updateTaskBasicInfo", "updateTaskDataset"})

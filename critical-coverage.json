@@ -134,6 +134,7 @@
         "backend/app/modules/task/service/exception_viewer.py",
         "backend/app/modules/task/service/final_exceptions.py",
         "backend/app/modules/task/service/leader_rulings.py",
+        "backend/app/modules/task/service/ready_arbiters.py",
         "backend/app/modules/task/service/ruling_data.py",
         "backend/app/modules/task/service/ruling_request.py",
         "backend/app/modules/task/service/ruling_writer.py",

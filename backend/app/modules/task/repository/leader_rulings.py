@@ -6,19 +6,18 @@ items a unit has in dispute is read of a review, and nothing is written.
 """
 
 import uuid
-from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, ScalarSelect, and_, case, func, select
+from sqlalchemy import ColumnElement, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
-    AnnotationReviewRevision,
     AnnotationReviewUnit,
     TaskAnnotationExclusion,
     TaskMembership,
 )
 from app.modules.task.repository.arbitration_rules import Arbiters, open_to_leader
+from app.modules.task.repository.review_revisions import items_in_dispute
 from app.modules.task.repository.review_units import (
     AUTHOR,
     LIST_POSITION,
@@ -77,17 +76,6 @@ class RulingStanding:
     review_version: int
 
 
-def _item_count() -> ScalarSelect[int]:
-    """Return how many items the last review of a unit left in dispute, by its whole key."""
-    unit, sent = AnnotationReviewUnit, AnnotationReviewRevision
-    return (
-        select(sent.dispute_count)
-        .where(sent.assignment_id == unit.assignment_id, sent.version == unit.review_version)
-        .correlate(unit)
-        .scalar_subquery()
-    )
-
-
 def _open(run_id: uuid.UUID, arbiters: Arbiters) -> tuple[ColumnElement[bool], ...]:
     return AnnotationReviewUnit.run_id == run_id, open_to_leader(arbiters)
 
@@ -126,7 +114,7 @@ class LeaderRulingRepository:
                 LIST_POSITION,
                 AUTHOR,
                 unit.reviewer_membership_id,
-                _item_count(),
+                items_in_dispute(),
             )
             .where(*_open(run_id, arbiters), not_excluded())
             .order_by(LIST_POSITION, SLOT_NO)
@@ -146,7 +134,7 @@ class LeaderRulingRepository:
         It goes through the exclusions once, as every number of a whole run.
         """
         waiting = (
-            select(AnnotationReviewUnit.assignment_id, _item_count().label("item_count"))
+            select(AnnotationReviewUnit.assignment_id, items_in_dispute().label("item_count"))
             .where(*_open(run_id, arbiters))
             .subquery("units")
         )
@@ -186,27 +174,3 @@ class LeaderRulingRepository:
         if row is None:
             return None
         return RulingStanding(bool(row[0]), bool(row[1]), bool(row[2]), row[3])
-
-    async def open_among(
-        self, run_id: uuid.UUID, arbiters: Arbiters, assignment_ids: Collection[uuid.UUID]
-    ) -> frozenset[uuid.UUID]:
-        """Return which of some units of the run a project leader can rule on now.
-
-        Args:
-            run_id: The run.
-            arbiters: The task's arbiters as they are now.
-            assignment_ids: The units; found by their keys, whatever the run holds.
-        """
-        unit = AnnotationReviewUnit
-        if not assignment_ids:
-            return frozenset()
-        found = await self._session.scalars(
-            select(unit.assignment_id).where(
-                unit.assignment_id.in_(assignment_ids),
-                # Through a function, which no index serves: the units are found by their keys.
-                func.coalesce(unit.run_id, unit.run_id) == run_id,
-                open_to_leader(arbiters),
-                not_excluded(),
-            )
-        )
-        return frozenset(found)
