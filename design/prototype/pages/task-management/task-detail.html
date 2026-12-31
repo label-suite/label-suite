@@ -14428,8 +14428,12 @@ function interpolate(template, payload) {
     return Object.prototype.hasOwnProperty.call(EXPORT_ERROR_KEYS, sim) ? EXPORT_ERROR_KEYS[sim] : null;
   }
 
+  /* 開啟、關閉與重試都先經過 renderArExportFailure(null)，還沒顯示的那一句一起取消。 */
+  var arExportFailureTimer = null;
+
   /* 說明留到下一次按「確認匯出」或關掉對話框。焦點留在「確認匯出」，說明由 role="alert" 唸出。 */
   function renderArExportFailure(message) {
+    clearTimeout(arExportFailureTimer);
     var notice = document.getElementById('arExportFailureNotice');
     notice.textContent = message || '';
     notice.classList.toggle('hidden', !message);
@@ -14496,6 +14500,7 @@ function interpolate(template, payload) {
     modal.classList.remove('show');
     modal.setAttribute('aria-hidden', 'true');
     state.arExportFormat = null;
+    renderArExportFailure(null);
     if (window.LabelSuiteModalFocus) window.LabelSuiteModalFocus.close(modal);
   }
 
@@ -14532,7 +14537,7 @@ function interpolate(template, payload) {
     var errorKey = getSimulatedExportErrorKey();
     if (errorKey) {
       /* 先收起再於下一輪顯示：重試後又是同一句時，螢幕報讀器才會再唸一次。 */
-      setTimeout(function() { if (state.arExportFormat) renderArExportFailure(t(errorKey)); }, 100);
+      arExportFailureTimer = setTimeout(function() { renderArExportFailure(t(errorKey)); }, 100);
       return;
     }
     var delivered = performArExport(format, conditions, seqOptions, file);
