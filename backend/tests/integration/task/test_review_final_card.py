@@ -131,7 +131,7 @@ async def test_a_unit_whose_review_was_changed_tells_who_decided_what(
 
     def step(role: str, name: str, moment: Any, decision: str | None) -> dict[str, Any]:
         named = {"role": role, "name": name, "deletedCode": None}
-        return named | {"at": at(moment), "decision": decision}
+        return named | {"at": at(moment), "decision": decision, "isRuling": False}
 
     assert mine["route"] == his["route"] == "revised"
     assert mine["finalCard"]["conflicts"] == [

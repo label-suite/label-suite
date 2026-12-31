@@ -241,6 +241,7 @@ class ReviewUnitReader:
             else read.sent.revision,
             review=read.sent.review,
             route=read.sent.route,
+            ruled_as="arbiter" if unit.ruled else None,
             final_card=read.sent.final_card(forms, outputs),
             arbitration=arbitration_data(disputed) if disputed is not None and can_rule else None,
             ruling=ruling_data(disputed, sees_all=read.had_part)

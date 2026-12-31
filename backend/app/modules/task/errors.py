@@ -21,6 +21,7 @@ __all__ = [
     "ArbitrationInvalidError",
     "ArbitrationNotAllowedError",
     "ArbitrationReviewChangedError",
+    "LeaderRulingNotOpenError",
     "ReviewAnswerChangedError",
     "ReviewDraftConflictError",
     "ReviewInvalidError",
@@ -512,6 +513,17 @@ class ArbitrationConflictError(AppError):
     status_code = 409
     code = "ARBITRATION_CONFLICT"
     message_key = "task.arbitration_conflict"
+
+
+class LeaderRulingNotOpenError(AppError):
+    """``409``: an arbiter can rule on the unit, so the project leader may not.
+
+    It says neither who that is nor how many there are.
+    """
+
+    status_code = 409
+    code = "LEADER_RULING_NOT_OPEN"
+    message_key = "task.leader_ruling_not_open"
 
 
 class ExceptionAlreadyResolvedError(AppError):

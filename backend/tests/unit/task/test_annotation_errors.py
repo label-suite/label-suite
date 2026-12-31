@@ -1,7 +1,7 @@
 """The refusals of a write of an answer (annotation-submission and annotation-answer-lock
 api-contract §錯誤), of a review (annotation-review-unit and annotation-review-submission
-api-contract §錯誤), of a ruling (annotation-arbitration api-contract §錯誤) and of a resolution of
-an exception (final-exceptions api-contract §錯誤)."""
+api-contract §錯誤), of a ruling (annotation-arbitration and leader-rulings api-contract §錯誤)
+and of a resolution of an exception (final-exceptions api-contract §錯誤)."""
 
 import typing
 
@@ -27,6 +27,7 @@ from app.modules.task.errors import (
     ExceptionConflictError,
     ExceptionEntitiesChangedError,
     ExceptionInvalidError,
+    LeaderRulingNotOpenError,
     ReviewAnswerChangedError,
     ReviewDraftConflictError,
     ReviewInvalidError,
@@ -37,6 +38,14 @@ from app.modules.task.errors import (
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES, answer_error_details
 
 CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
+    (
+        LeaderRulingNotOpenError,
+        409,
+        "LEADER_RULING_NOT_OPEN",
+        "task.leader_ruling_not_open",
+        "現在有仲裁者可以裁定這個單位，這次沒有存入。",
+        "An arbiter can rule on this unit now, so nothing was saved.",
+    ),
     (
         ExceptionAlreadyResolvedError,
         409,

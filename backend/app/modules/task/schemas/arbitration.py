@@ -15,7 +15,7 @@ from app.core.schemas import RequestModel, ResponseModel
 from app.modules.task.answer_revision import REVISION_MAX_LENGTH
 from app.modules.task.decision_payload import Decision
 from app.modules.task.schemas.annotation_answers import STARTED_AT_MIN, AnswerValue
-from app.modules.task.work_states import ArbitrationChoice
+from app.modules.task.work_states import ArbitrationChoice, RuledAs
 
 __all__ = [
     "RULING_REASON_MAX_LENGTH",
@@ -39,8 +39,8 @@ type SettledOutcome = Literal["annotator", "reviewer", "custom", "excluded", "pe
 """What became of an item. ``pending`` is left to the project leader, who takes a side of it, writes
 an answer of his own (``custom``) or leaves it out."""
 
-type SettledBy = Literal["arbiter", "exception_pool"]
-"""What the outcome rests on. #1259 adds the project leader."""
+type SettledBy = RuledAs | Literal["exception_pool"]
+"""What the outcome rests on: who ruled, or what a project leader made of what that left."""
 
 
 class RelationUsesData(ResponseModel):

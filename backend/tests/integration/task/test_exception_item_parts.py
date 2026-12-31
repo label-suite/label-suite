@@ -78,6 +78,7 @@ async def test_three_people_are_named_and_told_apart(
         "shortCode": None,
         "deletedCode": "ABC234",
         "role": "arbiter",
+        "ruledAs": "arbiter",
     }
     for told in (alone, shared, deleted):
         assert "@" not in json.dumps(told)

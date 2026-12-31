@@ -245,7 +245,7 @@ class ExceptionItemService:
             sample_id=sample_id,
             annotator=named[people.annotator],
             reviewer=named[people.reviewer],
-            ruler=ExceptionRulerData(**ruler.model_dump(), role="arbiter"),
+            ruler=ExceptionRulerData(**ruler.model_dump(), role="arbiter", ruled_as="arbiter"),
         )
 
     async def _names(

@@ -75,6 +75,7 @@ export function unitData(
     reviewRevision: null,
     review: null,
     route: null,
+    ruledAs: null,
     finalCard: null,
     arbitration: null,
     ruling: null,

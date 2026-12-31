@@ -432,6 +432,12 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
     return { route: ruled === null ? own : ("arbitration" as const), finalCard };
   }
 
+  /** What became of a unit that was ruled on, and who ruled. */
+  function ruledPartOf(unit: FixtureUnit) {
+    const ruling = rulingOf(unit);
+    return { ruling, ruledAs: ruling === null ? null : ("arbiter" as const) };
+  }
+
   /** What the platform says of the review that was sent. */
   function reviewedPartOf(unit: FixtureUnit) {
     const { branch, state, review, dispute, ruled } = unit;
@@ -443,8 +449,8 @@ export function reviewBackend(items: number, per = 1): ReviewBackend {
       reviewRevision: canSend || isRuling ? String(version) : null,
       review: review === null || state === "finalized" ? null : { outputs: ownOutputs(unit) },
       ...settledPartOf(unit),
+      ...ruledPartOf(unit),
       arbitration: isRuling ? (dispute?.data ?? null) : null,
-      ruling: rulingOf(unit),
     };
   }
 

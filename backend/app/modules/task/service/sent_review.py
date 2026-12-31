@@ -131,6 +131,7 @@ class SentReview:
                             deleted_code=step.deleted_code,
                             at=step.at,
                             decision=step.decision,
+                            is_ruling=step.is_ruling,
                         )
                         for step in each.steps
                     ],

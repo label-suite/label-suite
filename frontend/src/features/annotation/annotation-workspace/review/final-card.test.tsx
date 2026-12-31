@@ -48,6 +48,7 @@ const step = (more: Partial<ReviewConflictData["steps"][number]>) => ({
   deletedCode: null,
   at: "2026-12-23T05:00:00.000Z",
   decision: "modify" as const,
+  isRuling: false,
   ...more,
 });
 const FIRST = step({
@@ -347,6 +348,7 @@ describe("經仲裁定稿", () => {
     name: "陳美玲",
     at: "2026-12-23T06:00:00.000Z",
     decision: "reviewer",
+    isRuling: true,
   });
   const REMOVED = entity("左心房");
   const KEPT = entity("左心耳");
@@ -440,6 +442,24 @@ describe("經仲裁定稿", () => {
       expect(await screen.findByRole("dialog")).toHaveTextContent(road);
     },
   );
+
+  it.each([
+    [
+      "zh-TW",
+      "負責人裁定採用標記員答案（無指定仲裁者）；負責人裁定採用審核員答案（仲裁者都標記過或審過這個單位）",
+    ],
+    [
+      "en",
+      "Leader adjudication adopted the annotator answer (no arbiter designated); " +
+        "Leader adjudication adopted the reviewer answer " +
+        "(every arbiter annotated or reviewed this unit)",
+    ],
+  ] as const)("a project leader ruled: never told as arbitration (%s)", async (language, basis) => {
+    await changeInterfaceLanguage(language);
+    showRuled({ basis: ["leader_annotator_no_arbiter", "leader_reviewer_arbiters_involved"] });
+
+    expect(lines("ws-finalized-basis")).toEqual([basis]);
+  });
 
   it("both were taken: each basis once", () => {
     showRuled({ basis: ["arbitration_annotator", "arbitration_reviewer"] });

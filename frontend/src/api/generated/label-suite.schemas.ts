@@ -1533,16 +1533,35 @@ export interface ReviewedOutputData {
   value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
 }
 
+export type ExceptionRulerDataRole = typeof ExceptionRulerDataRole[keyof typeof ExceptionRulerDataRole];
+
+
+export const ExceptionRulerDataRole = {
+  arbiter: 'arbiter',
+  project_leader: 'project_leader',
+} as const;
+
+export type ExceptionRulerDataRuledAs = typeof ExceptionRulerDataRuledAs[keyof typeof ExceptionRulerDataRuledAs];
+
+
+export const ExceptionRulerDataRuledAs = {
+  arbiter: 'arbiter',
+  leader_no_arbiter: 'leader_no_arbiter',
+  leader_arbiters_involved: 'leader_arbiters_involved',
+} as const;
+
 /**
  * Who took neither side.
  *
  * Attributes:
- *     role: The part in which he ruled. #1259 adds the project leader.
+ *     role: The part in which he ruled.
+ *     ruled_as: The same with the reason why a project leader had to.
  */
 export interface ExceptionRulerData {
   deletedCode: string | null;
   name: string | null;
-  role: 'arbiter';
+  role: ExceptionRulerDataRole;
+  ruledAs: ExceptionRulerDataRuledAs;
   shortCode: string | null;
 }
 
@@ -1818,6 +1837,68 @@ export interface ExceptionWorkspaceDataResponse {
   traceId: string;
 }
 
+export type FinalExceptionDataRuledAs = typeof FinalExceptionDataRuledAs[keyof typeof FinalExceptionDataRuledAs];
+
+
+export const FinalExceptionDataRuledAs = {
+  arbiter: 'arbiter',
+  leader_no_arbiter: 'leader_no_arbiter',
+  leader_arbiters_involved: 'leader_arbiters_involved',
+} as const;
+
+/**
+ * One row of the exception pool.
+ *
+ * Attributes:
+ *     exception_id: The item, for the address.
+ *     sample_id: What the item of the dataset is called.
+ *     output_type: The output type.
+ *     annotator: Who annotated the unit.
+ *     reviewer: Who sent its last review.
+ *     ruled_as: As what somebody took neither side.
+ *     arbiter: Who that was, when it was an arbiter; a project leader is not named.
+ *     reason: Why; an empty text without one, and ``None`` while the row is blocked.
+ *     entered_at: When.
+ *     is_blocked: Whether he has to submit his own annotation of the item first.
+ */
+export interface FinalExceptionData {
+  annotator: ExceptionPersonData;
+  arbiter: ExceptionPersonData | null;
+  enteredAt: string;
+  exceptionId: string;
+  isBlocked: boolean;
+  outputType: string;
+  reason: string | null;
+  reviewer: ExceptionPersonData;
+  ruledAs: FinalExceptionDataRuledAs;
+  sampleId: string;
+}
+
+export interface FinalExceptionDataPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: FinalExceptionData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface FinalExceptionDataPageResponse {
+  code: string;
+  data: FinalExceptionDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 /**
  * The Google authorisation URL the browser navigates to.
  *
@@ -1997,6 +2078,19 @@ export interface HealthDataResponse {
   traceId: string;
 }
 
+/**
+ * How many items of an output type are in dispute, and nothing else of them.
+ *
+ * Attributes:
+ *     output_type: The output type.
+ *     count: How many.
+ */
+export interface HiddenItemsData {
+  /** @minimum 1 */
+  count: number;
+  outputType: string;
+}
+
 export type ItemRulingRequestChoice = typeof ItemRulingRequestChoice[keyof typeof ItemRulingRequestChoice] | null;
 
 
@@ -2071,6 +2165,139 @@ export interface LabelTreeField {
   maxNodes: number;
   maxTextLength: number;
   required: boolean;
+}
+
+export type LeaderRulingDataState = typeof LeaderRulingDataState[keyof typeof LeaderRulingDataState];
+
+
+export const LeaderRulingDataState = {
+  finalized: 'finalized',
+  disputed: 'disputed',
+} as const;
+
+/**
+ * What a ruling left; the same whether it was sent now or before.
+ *
+ * Attributes:
+ *     state: The state the ruling left the unit in, whatever has become of it since.
+ *     exception_count: How many items it left to be resolved.
+ */
+export interface LeaderRulingData {
+  /** @minimum 0 */
+  exceptionCount: number;
+  state: LeaderRulingDataState;
+}
+
+export interface LeaderRulingDataResponse {
+  code: string;
+  data: LeaderRulingData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * One review unit that waits for the project leader's ruling.
+ *
+ * Attributes:
+ *     unit_id: The unit, for the address.
+ *     dataset_item_id: The item of the dataset.
+ *     sample_id: What that is called.
+ *     annotator: Whose work it is.
+ *     reviewer: Who sent its last review.
+ *     item_count: How many items are in dispute.
+ *     is_blocked: Whether he has to submit his own annotation of the item first.
+ */
+export interface LeaderRulingListData {
+  annotator: ExceptionPersonData;
+  datasetItemId: string;
+  isBlocked: boolean;
+  /** @minimum 1 */
+  itemCount: number;
+  reviewer: ExceptionPersonData;
+  sampleId: string;
+  unitId: string;
+}
+
+export type RulingOpening = typeof RulingOpening[keyof typeof RulingOpening];
+
+
+export const RulingOpening = {
+  no_arbiter: 'no_arbiter',
+  arbiters_involved: 'arbiters_involved',
+  none: 'none',
+} as const;
+
+/**
+ * A page of the units that wait for the project leader's ruling; the total counts units.
+ *
+ * Attributes:
+ *     item_count: How many items are in dispute in all of them.
+ *     opening: Why he rules.
+ *     output_types: The output types frozen for the stage; empty when the settings are
+ *         incomplete.
+ *     item_names: The names of a pair's two inputs; none when the input is no pair.
+ */
+export interface LeaderRulingPageData {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  /** @minimum 0 */
+  itemCount: number;
+  itemNames: string[];
+  items: LeaderRulingListData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  opening: RulingOpening;
+  outputTypes: AnnotationWorkspaceOutputTypeData[];
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface LeaderRulingPageDataResponse {
+  code: string;
+  data: LeaderRulingPageData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * One unit the project leader can rule on.
+ *
+ * Attributes:
+ *     unit_id: The unit.
+ *     fields: The question: its inputs and references.
+ *     answer: The submitted annotation, one entry per output type in the settings' order.
+ *     review_revision: What to send with the ruling.
+ *     arbitration: What is in dispute.
+ *     hidden_items: How many items there are instead of those three, which are then ``None``.
+ *     is_blocked: Whether he has to submit his own annotation of the item first.
+ */
+export interface LeaderRulingUnitData {
+  answer: ReviewedOutputData[] | null;
+  arbitration: ArbitrationData | null;
+  fields: ItemFieldData[];
+  hiddenItems: HiddenItemsData[];
+  isBlocked: boolean;
+  reviewRevision: string | null;
+  unitId: string;
+}
+
+export interface LeaderRulingUnitDataResponse {
+  code: string;
+  data: LeaderRulingUnitData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 /**
@@ -2735,11 +2962,14 @@ export const ReviewConflictStepDataRole = {
  *     deleted_code: The code of a deleted account; exactly one of the two is there.
  *     at: When.
  *     decision: What he decided; ``None`` for the annotator.
+ *     is_ruling: Whether this is the ruling on the unit. What a project leader made of an item
+ *         that was left to him is none, and may be the same decision.
  */
 export interface ReviewConflictStepData {
   at: string;
   decision: ConflictDecision | null;
   deletedCode: string | null;
+  isRuling: boolean;
   name: string | null;
   role: ReviewConflictStepDataRole;
 }
@@ -2898,6 +3128,10 @@ export type SettledBasis = typeof SettledBasis[keyof typeof SettledBasis];
 export const SettledBasis = {
   arbitration_annotator: 'arbitration_annotator',
   arbitration_reviewer: 'arbitration_reviewer',
+  leader_annotator_no_arbiter: 'leader_annotator_no_arbiter',
+  leader_reviewer_no_arbiter: 'leader_reviewer_no_arbiter',
+  leader_annotator_arbiters_involved: 'leader_annotator_arbiters_involved',
+  leader_reviewer_arbiters_involved: 'leader_reviewer_arbiters_involved',
   exception_annotator: 'exception_annotator',
   exception_reviewer: 'exception_reviewer',
   exception_custom: 'exception_custom',
@@ -3511,13 +3745,15 @@ export interface ReviewedAnswerData {
   revision: string;
 }
 
-export type SettledBy = typeof SettledBy[keyof typeof SettledBy];
+export type RuledByRole = typeof RuledByRole[keyof typeof RuledByRole];
 
 
-export const SettledBy = {
+export const RuledByRole = {
   arbiter: 'arbiter',
-  exception_pool: 'exception_pool',
+  project_leader: 'project_leader',
 } as const;
+
+export type SettledBy = 'arbiter' | 'leader_no_arbiter' | 'leader_arbiters_involved' | 'exception_pool';
 
 /**
  * What became of one item.
@@ -3574,6 +3810,8 @@ export interface RulingData {
  *     review: What the reviewer's own account sent last, while the unit is in dispute; ``None``
  *         when somebody else did, whether there is a review or not.
  *     route: The way a settled unit went; ``None`` for any other unit.
+ *     ruled_as: In which part somebody ruled on the unit, settled or not; ``None`` while nobody
+ *         has.
  *     final_card: The rest of the card of a settled unit; ``None`` for any other unit.
  *     arbitration: What is in dispute; ``None`` unless the reviewer can rule on it now.
  *     ruling: What became of a unit that was ruled on and is still in dispute; ``None`` for any
@@ -3591,6 +3829,7 @@ export interface ReviewWorkspaceUnitContentData {
   review: OwnReviewData | null;
   reviewRevision: string | null;
   route: ReviewRoute | null;
+  ruledAs: RuledByRole | null;
   ruling: RulingData | null;
   state: ReviewWorkspaceUnitContentDataState;
   unitId: string;
@@ -6629,6 +6868,80 @@ export type GetExceptionWorkspaceRunType = typeof GetExceptionWorkspaceRunType[k
 
 
 export const GetExceptionWorkspaceRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListFinalExceptionsParams = {
+  /** The annotation stage. */
+  runType: ListFinalExceptionsRunType;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Rows to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListFinalExceptionsRunType = typeof ListFinalExceptionsRunType[keyof typeof ListFinalExceptionsRunType];
+
+
+export const ListFinalExceptionsRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListLeaderRulingsParams = {
+  /** The annotation stage. */
+  runType: ListLeaderRulingsRunType;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Rows to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListLeaderRulingsRunType = typeof ListLeaderRulingsRunType[keyof typeof ListLeaderRulingsRunType];
+
+
+export const ListLeaderRulingsRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetLeaderRulingParams = {
+  /** The annotation stage. */
+  runType: GetLeaderRulingRunType;
+};
+
+export type GetLeaderRulingRunType = typeof GetLeaderRulingRunType[keyof typeof GetLeaderRulingRunType];
+
+
+export const GetLeaderRulingRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type UpdateLeaderRulingParams = {
+  /** The annotation stage. */
+  runType: UpdateLeaderRulingRunType;
+};
+
+export type UpdateLeaderRulingRunType = typeof UpdateLeaderRulingRunType[keyof typeof UpdateLeaderRulingRunType];
+
+
+export const UpdateLeaderRulingRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;

@@ -1,0 +1,198 @@
+"""Who is let in to what waits for the project leader, in which order, and what a ruling has to look
+like.
+
+Covers "沒有能裁的仲裁者時才開放" of the spec leader-rulings, the people, and the errors of its
+api-contract. Every refusal goes through the real route, sign-in, memberships and matrix.
+"""
+
+import json
+import uuid
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from tests.factories.tasks import add_task
+from tests.support.annotation_list import set_task
+from tests.support.arbitration import arbitration_body, ruled
+from tests.support.browser import Browser
+from tests.support.leader_rulings import OPERATIONS, POOL, RULE, RULINGS, UNIT, call
+from tests.support.task_authz import assert_status
+from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
+from tests.support.trial_rounds import add_trial_round
+
+pytestmark = pytest.mark.integration
+
+each_operation = pytest.mark.parametrize("operation", OPERATIONS)
+LIMIT = 5 * 1024 * 1024
+
+
+async def _task(db: AsyncSession, creator: uuid.UUID, *, published: bool = True) -> Any:
+    task = await add_task(db, created_by=creator, name="CANARY", status="dry_run_in_progress")
+    if published:
+        await add_trial_round(db, task.id)
+    return task
+
+
+async def _leader(client: httpx.AsyncClient, db: AsyncSession) -> tuple[Browser, uuid.UUID]:
+    task = await _task(db, await add_creator(db))
+    return await sign_in(client, db, "l@example.com", Role(task.id, "project_leader")), task.id
+
+
+def _refused(response: httpx.Response, status: int, code: str) -> Any:
+    """Assert a refusal that names nothing; return what two of them have to have in common."""
+    body = assert_status(response, status, code)
+    assert body["data"] is None
+    assert "CANARY" not in response.text
+    assert response.headers["Cache-Control"] == "private, no-store"
+    del body["traceId"], body["timestamp"]
+    return body
+
+
+@each_operation
+async def test_everybody_who_does_not_lead_the_task_finds_nothing(
+    client: httpx.AsyncClient, account_db: AsyncSession, operation: str
+) -> None:
+    """Scenario: 每一種人裁一次, everybody but the last. What else a leader is does not matter."""
+    db, creator = account_db, await add_creator(account_db)
+    task, archived = await _task(db, creator), await _task(db, creator)
+    draft, elsewhere = await _task(db, creator, published=False), await _task(db, creator)
+    leader = await sign_in(
+        client,
+        db,
+        "l@example.com",
+        *(Role(each.id, "project_leader") for each in (archived, draft, elsewhere)),
+        Role(task.id, "reviewer"),
+    )
+    await set_task(db, archived.id, archived_at=archived.updated_at, archived_by_user_id=creator)
+    people = [
+        await sign_in(client, db, "a@example.com", Role(task.id, "annotator")),
+        await sign_in(client, db, "r@example.com", Role(task.id, "reviewer")),
+        await sign_in(client, db, "d@example.com", Role(task.id, "project_leader", "disabled")),
+        await sign_in(client, db, "g@example.com", Role(task.id, "project_leader", "removed")),
+        await sign_in(client, db, "n@example.com"),
+        await sign_in(client, db, "s@example.com", system_role="super_admin"),
+        leader,
+    ]
+
+    unsigned = await call(Browser(client), task.id, operation)
+    told = [_refused(await call(each, task.id, operation), 404, "NOT_FOUND") for each in people]
+    told += [
+        _refused(await call(leader, task_id, operation), 404, "NOT_FOUND")
+        for task_id in (uuid.uuid4(), archived.id, draft.id, "CANARY-no-task")
+    ]
+
+    assert_status(unsigned, 401, "AUTH_REQUIRED")
+    assert all(each == told[0] for each in told)
+
+
+@each_operation
+async def test_only_the_role_in_the_path_counts(
+    client: httpx.AsyncClient, account_db: AsyncSession, operation: str
+) -> None:
+    """Somebody who leads the task and works in it finds it as its leader and as nobody else."""
+    task = await _task(account_db, await add_creator(account_db))
+    roles = ("project_leader", "reviewer", "annotator")
+    both = await sign_in(
+        client, account_db, "b@example.com", *(Role(task.id, role) for role in roles)
+    )
+
+    for role in ("reviewer", "annotator", "CANARY"):
+        _refused(await call(both, task.id, operation, role=role), 404, "NOT_FOUND")
+
+
+@each_operation
+async def test_a_cell_that_is_off_is_forbidden_and_only_where_there_is_a_task(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine, operation: str
+) -> None:
+    leader, task_id = await _leader(client, account_db)
+    await set_task_cell(matrix_db, "project_leader", "task.detail.view", allowed=False)
+
+    _refused(await call(leader, task_id, operation), 403, "PERMISSION_DENIED")
+    _refused(await call(leader, uuid.uuid4(), operation), 404, "NOT_FOUND")
+
+
+async def test_a_unit_that_is_not_there_is_not_found(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    leader, task_id = await _leader(client, account_db)
+
+    for operation in (UNIT, RULE):
+        for unit in (uuid.uuid4(), "CANARY-no-unit"):
+            _refused(await call(leader, task_id, operation, unit=unit), 404, "NOT_FOUND")
+
+
+@pytest.mark.parametrize("operation", [RULINGS, POOL])
+@pytest.mark.parametrize(
+    "params", [{"runType": None}, {"runType": "CANARY"}, {"limit": 0}, {"limit": 101}]
+)
+async def test_a_query_that_cannot_be_read_is_422(
+    client: httpx.AsyncClient, account_db: AsyncSession, operation: str, params: dict[str, Any]
+) -> None:
+    leader, task_id = await _leader(client, account_db)
+
+    _refused(await call(leader, task_id, operation, **params), 422, "VALIDATION_FAILED")
+
+
+def _sent(*items: dict[str, Any], **changes: Any) -> bytes:
+    return json.dumps(arbitration_body(items or None, **changes)).encode()
+
+
+@pytest.mark.parametrize(
+    ("content", "field"),
+    [
+        pytest.param(b"{", None, id="no JSON"),
+        pytest.param(_sent(more="CANARY"), None, id="one more"),
+        pytest.param(_sent(ruled(choice="CANARY")), "items.0.choice", id="another choice"),
+        pytest.param(_sent(ruled(reason="長" * 501)), "items.0.reason", id="501 characters"),
+        pytest.param(_sent(ruled(reason="CANARY\x00")), "items.0.reason", id="NUL"),
+        pytest.param(_sent(startedAt="2026-12-23T01:00:00"), "startedAt", id="no time zone"),
+    ],
+)
+async def test_what_cannot_be_read_is_422_and_repeats_nothing(
+    client: httpx.AsyncClient, account_db: AsyncSession, content: bytes, field: str | None
+) -> None:
+    leader, task_id = await _leader(client, account_db)
+
+    body = _refused(await call(leader, task_id, RULE, content=content), 422, "VALIDATION_FAILED")
+
+    if field is not None:
+        assert [error["field"] for error in body["errors"]] == [field]
+
+
+def _padded(size: int) -> bytes:
+    content = _sent()
+    return content + b" " * (size - len(content))
+
+
+async def _in_pieces(content: bytes) -> AsyncIterator[bytes]:
+    """Yield the content without saying how long it is."""
+    for start in range(0, len(content), 1 << 20):
+        yield content[start : start + (1 << 20)]
+
+
+async def test_the_body_is_read_after_the_grant_and_up_to_its_limit(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    leader, task_id = await _leader(client, account_db)
+    outsider = await sign_in(client, account_db, "o@example.com")
+    over = _padded(LIMIT + 1)
+
+    exact = await call(leader, task_id, RULE, content=_padded(LIMIT))
+    declared = await call(leader, task_id, RULE, content=over)
+    unsaid = await call(leader, task_id, RULE, content=_in_pieces(over))
+    unseen = await call(outsider, task_id, RULE, content=over)
+    unsigned = await call(Browser(client), task_id, RULE, content=over)
+    forged = await call(leader, task_id, RULE, content=over, csrf=False)
+    await set_task_cell(matrix_db, "project_leader", "task.detail.view", allowed=False)
+    closed = await call(leader, task_id, RULE, content=over)
+
+    assert_status(exact, 404, "NOT_FOUND")
+    for refused in (declared, unsaid):
+        assert_status(refused, 413, "ANNOTATION_REQUEST_TOO_LARGE")
+    assert_status(unseen, 404, "NOT_FOUND")
+    assert_status(unsigned, 401, "AUTH_REQUIRED")
+    assert_status(forged, 403, "CSRF_FAILED")
+    assert_status(closed, 403, "PERMISSION_DENIED")

@@ -219,6 +219,13 @@ EXPECTED_OPERATION_TAGS = {
         "GET",
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/review-guideline-files/{group}/{index}",
     ): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings/{unitId}"): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/leader-rulings/{unitId}/leader-ruling",
+    ): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/final-exceptions"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-workspace"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/exception-items/{exceptionId}"): [

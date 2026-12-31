@@ -374,7 +374,7 @@ export function exceptionBackend(
         deletedCode: name === null ? code : null,
       },
       reviewer: unit.reviewer,
-      ruler: { ...unit.ruler, role: "arbiter" },
+      ruler: { ...unit.ruler, role: "arbiter", ruledAs: "arbiter" },
       rulingReason: of.why ?? "",
       resolutionRevision: unit.batches.length,
       openItem: number,

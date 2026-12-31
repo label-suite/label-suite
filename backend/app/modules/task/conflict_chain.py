@@ -54,6 +54,7 @@ class ConflictStep:
         deleted_code: The code of a deleted account.
         at: When.
         decision: What was decided; ``None`` for the annotator.
+        is_ruling: Whether it is the ruling on the unit.
     """
 
     role: Literal["annotator", "reviewer", "arbiter", "project_leader"]
@@ -61,6 +62,7 @@ class ConflictStep:
     deleted_code: str | None
     at: datetime
     decision: Decision | ArbitrationChoice | Literal["custom", "excluded"] | None
+    is_ruling: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +94,7 @@ def _step(event: HistoryContentRow, vote: VotedItem | None = None) -> ConflictSt
             event.actor.deleted_code,
             event.occurred_at,
             "excluded" if vote.choice == "exclude" else vote.choice,
+            is_ruling=event.action == "adjudicated",
         )
     return ConflictStep(
         role="annotator" if decision is None else "reviewer",
