@@ -1,6 +1,9 @@
 # System Design
 
-`TK/` 是 `backend/app/modules/task/`。名稱照本分支對過（#1478、#1229 在內；#1479 只有規劃）。
+`TK/` 是 `backend/app/modules/task/`。名稱 2026-12-31 對過 `origin/main`（`417a17961`）與 #1259 合併前的 `feat/leader-rulings`（`258fd523b`）。
+
+- **沒有變**：`review_list_answers.py`、`router/review_list.py`、`router/exports.py`、`main.py` 的 `review_item_limiter`、`use-deferred-results.ts`。`review_list.py` 只有 `page` 多回 `run_id`，`item` 不變；`router/common.py` 與 `errors.py` 只多了別的名稱
+- **`review_item_limiter` 仍只有 `getReviewItem` 用**。別的讀取要不要一起排隊見 `clarification.md` A10
 
 ## 分層與類別
 
@@ -65,7 +68,7 @@ classDiagram
 
 `still_wanted` 由 router 給，內容是 `not await request.is_disconnected()`，和匯出下載同一種：**還在是 `True`，走了是 `False`**。
 
-**承諾的是哪一段**：授權通過之後，在「從收到請求起 25 秒」剩下的時間內一定回答。
+**承諾的是哪一段**：授權通過之後，在「從收到請求起 25 秒」剩下的時間內一定回答；`rollback` 自己卡住時例外。
 
 - `started` 由 `get_review_item` 的第一個相依項目（`TK/router/common.py` 的 `RequestStart`，兩頁共用）記下，排在登入與授權之前。登入、授權與 `rollback` 花的時間都算在內；進到 `run` 時已經過期就直接回忙碌
 - **這三步自己不會被打斷**。登入與授權是每個端點共用的，不為這一筆改。`rollback` 也不搬到計算的那個工作裡：它用的是請求的連線，請求先回答時會去關同一條連線，兩邊同時用會出錯
@@ -118,7 +121,7 @@ sequenceDiagram
 
 ## 資料模型異動
 
-本次無資料模型異動。
+本次無資料模型異動，也沒有 migration；最後一個仍是 #1259 的 `e4c8b1f7a92d`。
 
 ## 給使用者的介面說明
 
