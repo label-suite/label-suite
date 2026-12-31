@@ -3852,6 +3852,12 @@
       "status": "moved",
       "issue": 1351,
       "note": "Added by a spec change (#1538); no test yet. #1351 builds the history tab."
+    },
+    {
+      "id": "03-03-S524",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1538); no test yet. #1260 builds the export and its dialogue."
     }
   ]
 }
