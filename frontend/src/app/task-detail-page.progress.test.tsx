@@ -368,6 +368,16 @@ it("somebody was first while he is at 「概覽」: he is told of which unit", a
   expect(await screen.findByText(words)).toBeInTheDocument();
 });
 
+it("the two blocks are told apart: React has nothing to say of them", async () => {
+  const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  answerTask(taskData(RUNNING));
+  openAt(PROGRESS_URL);
+  await screen.findByText("最終例外池已清空");
+
+  expect(said.mock.calls.filter(([words]) => String(words).includes("same key"))).toEqual([]);
+  said.mockRestore();
+});
+
 it("用錨點打開: he comes to the pool once what is above it was read", async () => {
   const release = backend.hold(({ part }) => part === "rulings");
   answerTask(taskData(RUNNING));

@@ -69,7 +69,7 @@ export function useLeaderBlocks({
   return {
     rulings: (
       <LeaderRulingCard
-        key={key}
+        key={`rulings ${key}`}
         {...{ scope, onAccessLoss }}
         tabId={tabId ?? ""}
         isHeld={isAsked}
@@ -78,7 +78,7 @@ export function useLeaderBlocks({
     ),
     exceptions: (
       <FinalExceptionCard
-        key={key}
+        key={`exceptions ${key}`}
         {...{ scope, onAccessLoss }}
         isHeld={isAsked}
         isAboveReady={readKey === key}

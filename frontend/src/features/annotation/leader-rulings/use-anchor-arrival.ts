@@ -22,9 +22,19 @@ function keepInView(target: HTMLElement): () => void {
   const topOf = () => target.getBoundingClientRect().top;
   const heightOfPage = () => document.documentElement.scrollHeight;
   let place = { scrollY: 0, top: 0, height: 0 };
+  /** Where it stood before the browser moved it up from the end of a page that got shorter. */
+  let stoodAt: number | null = null;
+  /** The browser has done that now: nothing else ends at the new end of a shorter page. */
+  const isMovedUp = () => {
+    const height = heightOfPage();
+    const isAtEnd = Math.abs(height - window.innerHeight - window.scrollY) <= 1;
+    return height < place.height && window.scrollY < place.scrollY && isAtEnd;
+  };
   const show = () => {
+    if (isMovedUp()) stoodAt = place.scrollY;
     target.scrollIntoView({ block: "start" });
     place = { scrollY: window.scrollY, top: topOf(), height: heightOfPage() };
+    if (stoodAt !== null && place.scrollY >= stoodAt) stoodAt = null;
   };
   const follow = () => {
     if (document.activeElement === target) show();
@@ -33,25 +43,37 @@ function keepInView(target: HTMLElement): () => void {
   const noteScroll = () => {
     // Where it was put, or where the browser held it while something above it grew: not his.
     if (window.scrollY === place.scrollY || Math.abs(topOf() - place.top) <= 1) return;
-    // The browser moves up from the end of a page that gets shorter; the observer follows.
-    if (heightOfPage() !== place.height) return;
+    // The browser moved it up, or back to where it stood once the page is longer again; the
+    // observer follows. Any other scroll may be his, whatever the height of the page does:
+    // assistive technology has no wheel and no key.
+    if (isMovedUp() || window.scrollY === stoodAt) return;
     stop();
   };
   // The shell puts back where the tab was left in the frame after the page is shown: that
   // is undone, and only what comes later can be his.
   const frame = requestAnimationFrame(() => {
+    if (document.activeElement !== target) {
+      stop();
+      return;
+    }
     if (window.scrollY !== place.scrollY) show();
     window.addEventListener("scroll", noteScroll, { passive: true });
   });
+  const noteFocus = () => {
+    // While another window has the focus, this page keeps its own for him.
+    if (document.hasFocus()) stop();
+  };
   const observer = new ResizeObserver(follow);
   const stop = () => {
     observer.disconnect();
     cancelAnimationFrame(frame);
     window.removeEventListener("scroll", noteScroll);
+    target.removeEventListener("focusout", noteFocus);
     for (const sign of SIGNS) window.removeEventListener(sign, stop, true);
   };
   show();
   observer.observe(document.body);
+  target.addEventListener("focusout", noteFocus);
   for (const sign of SIGNS) window.addEventListener(sign, stop, { capture: true, passive: true });
   return stop;
 }

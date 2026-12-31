@@ -174,9 +174,96 @@ describe("useAnchorArrival", () => {
   it("the page gets shorter and the browser moves up from its end: that is no sign of him", () => {
     render(page(true));
     nextFrame();
-    pageHeight = 1_900;
+    // It stood at the very end, as it does now.
+    pageHeight = 300 + window.innerHeight - 73;
     window.scrollY -= 73;
     fireEvent.scroll(window);
+    grow(900);
+
+    expect(title().getBoundingClientRect().top).toBe(0);
+  });
+
+  it("and goes back to where it stood once the page is longer again: neither is that", () => {
+    render(page(true));
+    nextFrame();
+    // It could not bring the place to the top: the page ends before that.
+    scrolled.mockImplementation(() => {
+      window.scrollY = Math.min(placeAt, pageHeight - window.innerHeight);
+    });
+    pageHeight = 300 + window.innerHeight - 73;
+    window.scrollY = 227;
+    fireEvent.scroll(window);
+    grow(0);
+    // Now the unit above is there.
+    pageHeight = 3_000;
+    placeAt = 1_200;
+    window.scrollY = 300;
+    fireEvent.scroll(window);
+    grow(0);
+
+    expect(title().getBoundingClientRect().top).toBe(0);
+
+    // That place is no refuge for ever: later it may be his.
+    window.scrollY = 300;
+    fireEvent.scroll(window);
+    scrolled.mockClear();
+    grow(900);
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["longer", 2_900, 120],
+    ["shorter, and he is not at its end", 1_900, 120],
+    ["shorter, and he went on to its end", 1_900, 1_900 - window.innerHeight],
+  ])(
+    "a scroll without wheel or key, as a screen reader makes it, ends it though the page gets %s",
+    (_name, height, to) => {
+      render(page(true));
+      nextFrame();
+      pageHeight = height;
+      window.scrollY = to;
+      fireEvent.scroll(window);
+      scrolled.mockClear();
+      grow(900);
+
+      expect(scrolled).not.toHaveBeenCalled();
+      expect(window.scrollY).toBe(to);
+    },
+  );
+
+  it.each([
+    [
+      "to something else",
+      () => {
+        screen.getByRole("textbox").focus();
+      },
+    ],
+    [
+      "to nothing",
+      () => {
+        title().blur();
+      },
+    ],
+  ])(
+    "a script takes the focus %s before the first frame: that frame pulls nobody back",
+    (_name, move) => {
+      render(page(true));
+      act(move);
+      expect(isWatched).toBe(false);
+      window.scrollY = 40;
+      nextFrame();
+      grow(900);
+
+      expect(window.scrollY).toBe(40);
+    },
+  );
+
+  it("another window has the focus for a while: the place is still kept", () => {
+    render(page(true));
+    nextFrame();
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    fireEvent.focusOut(title());
+    hasFocus.mockRestore();
     grow(900);
 
     expect(title().getBoundingClientRect().top).toBe(0);
