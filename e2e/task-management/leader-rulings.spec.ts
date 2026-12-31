@@ -496,6 +496,10 @@ test("裁定在上、例外池在下, and 三種寬度與鍵盤", async ({ brows
   for (const size of [WIDE, TABLET, PHONE]) {
     await test.step(`nothing sticks out at ${String(size.width)}, in both themes`, async () => {
       await page.setViewportSize(size);
+      // The sidebar leaves a moment after the window got narrow; until then the block is squeezed.
+      await expect
+        .poll(async () => (await rulingCard(page).boundingBox())!.width / size.width)
+        .toBeGreaterThan(0.5);
       const above = (await rulingCard(page).boundingBox())!;
       const below = (await poolCard(page).boundingBox())!;
       expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
