@@ -3745,7 +3745,7 @@
     },
     {
       "id": "04-02-S496",
-      "owner": "frontend",
+      "owner": "unit",
       "note": "review-flow-sheet.test.tsx verifies the three cases in both languages; leader-rulings.spec.ts repeats (2) against the real platform."
     }
   ]
