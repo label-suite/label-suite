@@ -25,6 +25,7 @@
 
 - `annotation-workspace-access`：外框與題目多 `cycleNo` 與 `roundNo`
 - `annotation-submission`：「送出後說得出下一筆」加 0.1 秒的上限，與統計不準時也一樣
+- `annotation-saving`：新增「晚到的結果只動它送出時的那個回合」
 - `task-lifecycle`：新增「數名額時每一筆只看一次」
 - `database-migration`：新增三張大表的重新統計設定可升可降
 
