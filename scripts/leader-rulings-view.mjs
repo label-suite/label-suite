@@ -50,11 +50,18 @@ const person = (name) => ({ name, shortCode: null, deletedCode: null });
 /** A reason of its own for each unit, as long as a reason may be. */
 export const reasonOf = (n) => `第 ${n} 個單位的理由。`.padEnd(REASON_LENGTH, "理由要寫滿。");
 
+const SENTENCE = "這是一句長度普通的回答，中間有逗號。";
+/**
+ * Ordinary line breaks: a paragraph of ten sentences, 180 characters, to a line. `Infinity`
+ * gives a text without any, which the page lays out in one go: a known limit, not judged.
+ */
+export const SENTENCES = 10;
+
 /** A text of `ANSWER_BYTES` bytes that differs by unit and by side. */
-export function answerOf(n, side) {
+export function answerOf(n, side, sentences = SENTENCES) {
   const head = `${side} ${n}：`;
   const left = ANSWER_BYTES - Buffer.byteLength(head);
-  const line = "一行很長的回答，";
+  const line = Number.isFinite(sentences) ? `${SENTENCE.repeat(sentences)}\n` : SENTENCE;
   const text = head + line.repeat(Math.floor(left / Buffer.byteLength(line)));
   return text + "x".repeat(ANSWER_BYTES - Buffer.byteLength(text));
 }
@@ -102,8 +109,8 @@ const ROWS = Array.from({ length: UNITS }, (_, index) => ({
 }));
 
 /** One unit as `getLeaderRuling` gives it. */
-function unitOf(n) {
-  const annotator = { text: answerOf(n, "標記員") };
+function unitOf(n, sentences) {
+  const annotator = { text: answerOf(n, "標記員", sentences) };
   const side = (value) => ({ kind: "value", value, relationUses: [] });
   const question = `第 ${n} 題。${"題目很長，要在自己的框裡捲動才讀得完。".repeat(200)}`;
   return {
@@ -116,7 +123,10 @@ function unitOf(n) {
       items: [
         {
           ...{ outputType: TYPE, itemKey: `["${TYPE}"]`, isWhole: true },
-          ...{ annotator: side(annotator), reviewer: side({ text: answerOf(n, "審核員") }) },
+          ...{
+            annotator: side(annotator),
+            reviewer: side({ text: answerOf(n, "審核員", sentences) }),
+          },
           ...{ reviewerDecision: "modify", reviewerReason: "審核員的理由" },
         },
       ],
@@ -158,20 +168,20 @@ const ANSWERS = {
   },
 };
 
-function answerTo(path) {
+function answerTo(path, sentences) {
   const unit = /\/leader-rulings\/a0+-0000-4000-8000-0*(\d+)$/.exec(path);
-  return unit === null ? ANSWERS[path] : unitOf(Number(unit[1]));
+  return unit === null ? ANSWERS[path] : unitOf(Number(unit[1]), sentences);
 }
 
 const KINDS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 KINDS[".svg"] = "image/svg+xml";
 
 /** Serves the built page and the made-up answers; `unknown` collects what has none. */
-async function startServer(unknown) {
+async function startServer(unknown, sentences) {
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     if (pathname.startsWith("/api/v1")) {
-      const data = answerTo(pathname.slice("/api/v1".length));
+      const data = answerTo(pathname.slice("/api/v1".length), sentences);
       const isKnown = data !== undefined;
       if (!isKnown) unknown.add(pathname);
       response.writeHead(isKnown ? 200 : 404, {
@@ -307,9 +317,10 @@ async function goThrough(browser, origin, units) {
 /**
  * Builds the page and goes through all of it.
  *
- * @param {{ units?: number, build?: boolean }} [options] fewer units, or the page as it was built
+ * @param {{ units?: number, build?: boolean, sentences?: number }} [options] fewer units, the page
+ *   as it was built, or paragraphs of another length
  */
-export async function measureTheView({ units = UNITS, build = true } = {}) {
+export async function measureTheView({ units = UNITS, build = true, sentences = SENTENCES } = {}) {
   if (build) {
     const env = { ...process.env, VITE_API_BASE_URL: "" };
     const built = spawnSync("pnpm", ["--filter", "frontend", "build"], { cwd: ROOT, env });
@@ -317,7 +328,7 @@ export async function measureTheView({ units = UNITS, build = true } = {}) {
   }
   const { chromium } = createRequire(join(ROOT, "e2e/package.json"))("@playwright/test");
   const unknown = new Set();
-  const server = await startServer(unknown);
+  const server = await startServer(unknown, sentences);
   let browser;
   try {
     browser = await chromium.launch();

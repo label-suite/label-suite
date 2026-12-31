@@ -1377,6 +1377,9 @@ describe("a page of the largest rulings in a browser", () => {
   test("the amounts are those of the design", () => {
     assert.deepEqual([UNITS, ANSWER_BYTES, REASON_LENGTH], [100, 5 * 1024 * 1024, 500]);
     assert.equal(Buffer.byteLength(answerOf(100, "審核員")), ANSWER_BYTES);
+    assert.equal(answerOf(1, "標記員").split("\n", 1)[0].length, "標記員 1：".length + 180);
+    assert.equal(answerOf(1, "標記員", Infinity).includes("\n"), false);
+    assert.equal(Buffer.byteLength(answerOf(1, "標記員", Infinity)), ANSWER_BYTES);
     assert.equal(reasonOf(1).length, REASON_LENGTH);
     assert.notEqual(reasonOf(1), reasonOf(2));
   });

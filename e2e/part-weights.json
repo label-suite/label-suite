@@ -46,6 +46,7 @@
     "annotation/annotation-list-layout.spec.ts": 371,
     "annotation/annotation-list-search.spec.ts": 143,
     "annotation/annotation-list.spec.ts": 416,
+    "annotation/annotation-long-answers.spec.ts": 41,
     "annotation/annotation-submission.spec.ts": 242,
     "annotation/annotation-unsaved-work.spec.ts": 61,
     "annotation/annotation-workspace-layout.spec.ts": 205,

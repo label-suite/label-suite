@@ -32,16 +32,21 @@ function useLaidOut(text: string, blocks: number): number {
  * be searched and selected; but in blocks, whose layout is spread over many frames
  * so that the page is never held up. Until then a block is laid out when it comes
  * near the view. None may wait for ever: what is not laid out is not in the name
- * of the button it stands in, and would not be read aloud. The first piece begins
- * on the line it stands on, and a usual text is nothing but itself.
+ * of the button it stands in, and would not be read aloud.
+ *
+ * A block ends with the line break of the text that it was cut after, which is
+ * drawn and copied once. The first piece is none, to begin on the line it stands
+ * on, and neither is the last: WebKit copies one more break at the end of a block.
+ * A usual text is nothing but itself.
  */
 export function LongText({ text }: LongTextProps) {
-  const [first = "", ...rest] = useMemo(() => piecesOf(text), [text]);
-  const laidOut = useLaidOut(text, rest.length);
+  const pieces = useMemo(() => piecesOf(text), [text]);
+  const blocks = pieces.slice(1, -1);
+  const laidOut = useLaidOut(text, blocks.length);
   return (
     <>
-      {first}
-      {rest.map((piece, index) => (
+      {pieces[0]}
+      {blocks.map((piece, index) => (
         <span
           key={index}
           className={
@@ -53,6 +58,7 @@ export function LongText({ text }: LongTextProps) {
           {piece}
         </span>
       ))}
+      {pieces.length > 1 ? pieces.at(-1) : null}
     </>
   );
 }
