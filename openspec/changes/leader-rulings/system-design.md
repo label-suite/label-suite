@@ -29,12 +29,14 @@ classDiagram
     +page(grant, run_type, limit, offset)
   }
   class LeaderRulingRepository {
-    +open_units(run_id, arbiters)
-    +open_to_leader(assignment_id, arbiters)
+    +page(run_id, arbiters, limit, offset)
+    +totals(run_id, arbiters)
+    +standing(assignment_id, user_id)
   }
   class arbitration_rules {
     +can_rule(viewer)
     +open_to_leader(arbiters)
+    +open_among(task_id, arbiters, assignment_ids)
   }
   class RulingWriter {
     +write(locked, unit, ruling, by)
@@ -59,8 +61,9 @@ classDiagram
 | `T/service/final_exceptions.py`                                                                   | 例外池的表：`ExceptionRepository.page` 的列，加上三個人的姓名（新的 `ExceptionRepository.people_of(exception_ids)`，再用既有的 `submitters`、`annotator_names`）、`RulingRepository` 的理由與身分 |
 | 修改 `T/repository/exceptions.py`、`T/repository/rulings.py`                                      | 新增 `people_of`，一頁的三個人一次讀（現在的 `people` 一次只讀一項）；一批票的理由、時間與 `ruled_as`                                                                                             |
 | `T/router/leader_rulings.py`、`T/schemas/leader_rulings.py`                                       | 端點與欄位                                                                                                                                                                                        |
-| 修改 `T/repository/arbitration_rules.py`                                                          | `Arbiters`（能用的仲裁者與他們在這個任務的全部成員資格）、`open_to_leader`                                                                                                                        |
+| 修改 `T/repository/arbitration_rules.py`                                                          | `Arbiters`（能用的仲裁者與他們在這個任務的全部成員資格）、`open_to_leader`、`open_among`（幾個單位裡開放的是哪些；歷程也問它）                                                                    |
 | 新增 `T/service/ruling_request.py`                                                                | 把 `arbitration.py` 的 `_Order`、`_prepared`、`ArbitrationItemsError` 搬出來，兩個 service 同一份；行為不變                                                                                       |
+| 新增 `T/service/ready_arbiters.py`                                                                | 由 `ready_roster` 讀出 `Arbiters`；不放進 `ready_roster.py`，因為標記員的送出也走得到那個檔案（實作時校正）                                                                                       |
 | 修改 `T/service/arbitration.py`                                                                   | 等鎖時不再是審核員：`ClosingActionRunner` 丟的 `PermissionDeniedError` 換成 `NotFoundError`，做法同 `exception_resolution.py`                                                                     |
 | 修改 `T/service/ruling_writer.py`、`T/repository/rulings.py`、`T/models/rulings.py`               | `ruled_as`                                                                                                                                                                                        |
 | 修改 `T/service/ruling_data.py`、`sent_review.py`、`review_unit_reader.py`、`T/conflict_chain.py` | 依據、決定者、`ruledAs` 與責任鏈的負責人裁定。`_step` 現在把每一筆 `adjudicated` 都寫成仲裁者，改看事件的角色                                                                                     |
