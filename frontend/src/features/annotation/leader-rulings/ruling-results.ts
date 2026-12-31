@@ -204,8 +204,7 @@ export function markProblems(key: string, problems: readonly RulingProblem[]): v
 function keepWith(key: string, sent: ReviewArbitrationRequest, result: RulingResult): void {
   if (result.kind === "invalid") markProblems(key, result.problems);
   else if (result.kind === "reviewChanged") tellRuling(key, { isChanged: true });
-  else if (result.kind === "unchecked")
-    tellRuling(key, { isRuled: true, unanswered: result.mayStand });
+  else if (result.kind === "unchecked") tellRuling(key, { unanswered: result.mayStand });
   else if (result.kind === "unsure" && result.mayStand) {
     const { unanswered = [] } = getRuling(key) ?? {};
     const isKnown = unanswered.some((each) => isSameRuling(each, sent));
@@ -234,8 +233,8 @@ function tell(
  * takes to find out again, once the list is read where he sees it.
  */
 function keepUntold(key: string, sent: ReviewArbitrationRequest, result: RulingResult): void {
-  if (result.kind === "stands") tellRuling(key, { isRuled: true, unanswered: [result.ruling] });
-  else if (result.kind === "alreadyRuled") tellRuling(key, { isRuled: true, unanswered: [] });
+  if (result.kind === "stands") tellRuling(key, { unanswered: [result.ruling] });
+  else if (result.kind === "alreadyRuled") tellRuling(key, { unanswered: [] });
   else if (result.kind === "notKnown") tellRuling(key, { unanswered: result.mayStand });
   else keepWith(key, sent, result);
 }

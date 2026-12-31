@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { ApiError } from "@/api/api-error";
 
-import { findUnit, sendLeaderRuling, type RulingPlatform } from "./send-leader-ruling";
+import { sendLeaderRuling, type RulingPlatform } from "./send-leader-ruling";
 
 const refusal = (status: number, code: string, field?: { field: string; code: string }) =>
   new ApiError({
@@ -144,56 +144,5 @@ describe("sendLeaderRuling", () => {
     const away = platform([refusal(404, "NOT_FOUND")], { read });
 
     expect(await sendLeaderRuling(away, BODY)).toMatchObject({ kind: "unsure", mayStand: false });
-  });
-});
-
-describe("findUnit", () => {
-  const ruled = refusal(409, "ARBITRATION_ALREADY_RULED");
-  const silent = new ApiError({ kind: "network", message: "" });
-  const nothing = { unanswered: [], isRuled: false, confirmAgain: () => null };
-  const changed = { ...nothing, unanswered: [EARLIER] };
-  const same = { ...changed, confirmAgain: () => EARLIER };
-
-  it("is his as long as it can be read, and unknown when nobody answers", async () => {
-    expect(await findUnit(platform([]), nothing)).toEqual({ kind: "his" });
-    const read = () => Promise.reject(silent);
-    expect(await findUnit(platform([], { read }), nothing)).toEqual({ kind: "unknown" });
-  });
-
-  it("nothing was sent: it is not his any more", async () => {
-    expect(await findUnit(platform([], { read: gone }), nothing)).toEqual({ kind: "noLonger" });
-  });
-
-  it("he has chosen something else since: nothing is sent, and nobody knows", async () => {
-    const away = platform([], { read: gone });
-
-    expect(await findUnit(away, changed)).toEqual({ kind: "notKnown", mayStand: [EARLIER] });
-    expect(away.send).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["it stands", [], { kind: "stands", ruling: EARLIER }],
-    ["somebody else has ruled", [ruled], { kind: "noLonger" }],
-    ["an arbiter can rule on it", [refusal(409, "LEADER_RULING_NOT_OPEN")], { kind: "noLonger" }],
-    [
-      "it is not found either",
-      [refusal(404, "NOT_FOUND")],
-      { kind: "notKnown", mayStand: [EARLIER] },
-    ],
-    ["nobody answers", [silent], { kind: "unknown" }],
-  ] as const)("what he confirmed is still what he chose: %s", async (_name, refusals, where) => {
-    expect(await findUnit(platform(refusals, { read: gone }), same)).toEqual(where);
-  });
-
-  it("the platform had said that it is ruled on: what he sent is asked about at once", async () => {
-    const away = platform([]);
-
-    expect(await findUnit(away, { ...changed, isRuled: true })).toEqual({
-      ...{ kind: "stands", ruling: EARLIER },
-    });
-    expect(away.read).not.toHaveBeenCalled();
-    expect(await findUnit(platform([silent]), { ...changed, isRuled: true })).toEqual({
-      ...{ kind: "unknown", mayStand: [EARLIER] },
-    });
   });
 });

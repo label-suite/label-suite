@@ -65,47 +65,31 @@ function aDesk() {
   return { notify, desk };
 }
 
-it("read again while what he confirmed is confirmed again: the refusal of that one still tells him", async () => {
+it("looked up: only read, never sent, and what may stand is what is unanswered when the answer comes", async () => {
   openIt();
   changeRuling(KEY, (now) => chosen(now, 0, "annotator"));
   tellRuling(KEY, { unanswered: [SENT] });
-  let refuse: () => void = () => undefined;
-  const send = vi.fn(
-    () =>
-      new Promise<void>((_, reject) => {
-        refuse = () => {
-          reject(refusal(409, "LEADER_RULING_NOT_OPEN"));
-        };
-      }),
-  );
-  const platform: RulingPlatform = {
-    send,
-    read: () => Promise.reject(refusal(404, "NOT_FOUND")),
-    list: () => Promise.resolve(),
-  };
   const { notify, desk } = aDesk();
-  const look = () =>
-    findMissing(
-      WORKSPACE,
-      [],
-      () => Promise.resolve(false),
-      () => platform,
-      desk,
-    );
+  let answer: () => void = () => undefined;
+  const read = () =>
+    new Promise<never>((_, reject) => {
+      answer = () => {
+        reject(refusal(404, "NOT_FOUND"));
+      };
+    });
 
-  const first = look();
-  await vi.waitFor(() => {
-    expect(send).toHaveBeenCalledTimes(1);
-  });
-  // On its way, so this reading leaves it to the first one.
-  await look();
-  expect(getRuling(KEY)).not.toBeNull();
-  refuse();
-  await vi.waitFor(() => {
-    expect(send).toHaveBeenCalledTimes(2);
-  });
-  refuse();
-  await first;
+  const isDone = findMissing(
+    WORKSPACE,
+    [],
+    () => Promise.resolve(false),
+    () => ({ read }),
+    desk,
+  );
+  await Promise.resolve();
+  // Meanwhile that one was refused, and he has nothing that may stand.
+  tellRuling(KEY, { unanswered: [] });
+  answer();
+  await isDone;
 
   expect(notify).toHaveBeenCalledExactlyOnceWith({ variant: "warning", message: "s-0 not stored" });
   expect(getRuling(KEY)).toBeNull();

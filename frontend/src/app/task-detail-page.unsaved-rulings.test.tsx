@@ -583,9 +583,11 @@ describe("沒有收到回應之後又改選", () => {
     await toProgress();
     await waitFor(() => {
       expect(notice()).toBe(
-        "已完成裁定：s-1 · 王小明s-1 · 王小明現在不用由你裁定了，剛才選的沒有存入。",
+        "s-1 · 王小明：沒有收到回應，不確定有沒有存入。s-1 · 王小明現在不用由你裁定了，剛才選的沒有存入。",
       );
     });
+    // Finding out only reads: nothing was sent but by his own two presses.
+    expect(backend.count("ruling")).toBe(3);
     expect(backend.ruled.get(1)?.items[0]?.choice).toBe("annotator");
     expect(hasUnsavedLeaderRulings()).toBe(false);
   });

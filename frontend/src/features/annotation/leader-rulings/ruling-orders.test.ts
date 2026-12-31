@@ -121,8 +121,6 @@ class Run {
   private questions: Question[] = [];
   /** A question that failed: what it was about is not known yet. */
   private failures = 0;
-  /** The units the platform has told him to be ruled on: then it can be asked by whom. */
-  private saidRuled = new Set<Unit>();
   /** What was sent of each unit and never answered. */
   private lost = new Map<Unit, Set<string>>();
   private rows: UnitRow[] = [];
@@ -171,10 +169,7 @@ class Run {
     if (now.ruled !== null) throw refusal("ARBITRATION_ALREADY_RULED");
     if (body.reviewRevision !== String(now.revision)) throw refusal("ARBITRATION_REVIEW_CHANGED");
     if (now.isWithArbiter) throw refusal("LEADER_RULING_NOT_OPEN");
-    // What nobody pressed for may only store what he has chosen now, and cannot change meanwhile.
-    const chosenNow = getRuling(this.key(unit))?.rulings.made[0]?.reason;
-    if (!isPressed && (chosenNow !== text || !isSendingRuling(this.key(unit))))
-      throw this.break("something he no longer chose was stored");
+    if (!isPressed) throw this.break("something was stored that he did not press for");
     now.ruled = text;
   }
   /** Ends the run with what went wrong, wherever that was found. */
@@ -200,7 +195,11 @@ class Run {
             reach: () => {
               try {
                 this.store(unit, body, true);
-                flight.answer = resolve;
+                flight.answer = () => {
+                  // An answer nobody could be told of is none.
+                  if (!this.isNoted && !this.isPageThere) this.leaveOpen(unit, body);
+                  resolve();
+                };
               } catch (caught: unknown) {
                 const error = caught instanceof Error ? caught : new Error("unknown");
                 flight.answer = () => {
@@ -210,8 +209,7 @@ class Run {
               }
             },
             lose: () => {
-              const texts = this.lost.get(unit) ?? new Set();
-              this.lost.set(unit, texts.add(body.items[0]?.reason ?? ""));
+              this.leaveOpen(unit, body);
               reject(lostAnswer());
             },
           };
@@ -226,10 +224,13 @@ class Run {
       list: () => this.ask(() => undefined),
     };
   }
+  private leaveOpen(unit: Unit, { items }: ReviewArbitrationRequest): void {
+    const texts = this.lost.get(unit) ?? new Set();
+    this.lost.set(unit, texts.add(items[0]?.reason ?? ""));
+  }
   /** Refused because the unit is ruled on, it is certain that this one does not stand. */
   private refuse(unit: Unit, body: ReviewArbitrationRequest, error: unknown): void {
     if (!(error instanceof Error) || error.message !== "ARBITRATION_ALREADY_RULED") return;
-    this.saidRuled.add(unit);
     this.lost.get(unit)?.delete(body.items[0]?.reason ?? "");
   }
   /** The platform decides at once; when he hears of it is another matter. */
@@ -310,7 +311,7 @@ class Run {
     const { ruled } = this.at(unit);
     const last = this.mine.get(unit);
     const isHisOwn = ruled !== null && ruled !== "others";
-    if (claim === "notKnown") return this.lieInNotKnown(unit);
+    if (claim === "notKnown") return this.hasOpen(unit) ? null : "「not known」 is false";
     if (claim === "done") {
       if (!isHisOwn) return "「done」 is false";
       const isLater = last !== undefined && last !== ruled;
@@ -320,12 +321,8 @@ class Run {
     if (last !== undefined && last === ruled) return "「not stored」 is false";
     return isHisOwn && !isTogether ? "what he had sent stands, and he is not told" : null;
   }
-  private lieInNotKnown(unit: Unit): string | null {
-    if ((this.lost.get(unit)?.size ?? 0) === 0) return "「not known」 is false";
-    return this.saidRuled.has(unit) && !this.at(unit).isGone
-      ? "it can be found out, and he is told that nobody knows"
-      : null;
-  }
+  /** Something he sent was neither answered nor refused. */
+  private hasOpen = (unit: Unit): boolean => (this.lost.get(unit)?.size ?? 0) > 0;
   private hold(unit: Unit, claim: Claim, isTogether: boolean): void {
     const lie = this.lieIn(unit, claim, isTogether);
     if (lie !== null) throw new Error(lie);
@@ -662,6 +659,14 @@ describe("whatever the order", () => {
     [
       "with something else refused, because what he had sent stands",
       ["type", "press", "reach", "lose", "type", "press", "reach"],
+      5,
+    ],
+    [
+      "with something else sent while the one before is looked up",
+      [
+        ...(["type", "press", "lose", "arbiter", "list", "arbiter gone", "list"] as const),
+        ...(["type", "press"] as const),
+      ],
       5,
     ],
     ["with a ruling on its way and another unit open", ["type", "press", "other", "type"], 4],

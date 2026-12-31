@@ -54,8 +54,6 @@ export interface KeptRuling extends Omit<RulingStart, "readAt"> {
   isChanged: boolean;
   /** What was sent and never got an answer, in order: one of them may stand by now. */
   unanswered: readonly ReviewArbitrationRequest[];
-  /** The platform has said that the unit is ruled on, and not whether with one of those. */
-  isRuled: boolean;
 }
 
 /** Whose unit it is: the four together. */
@@ -139,7 +137,7 @@ export function readRuling(key: string, unitId: string, start: RulingStart): voi
     if (before.isChanged !== isChanged) emit(new Map(kept).set(key, { ...before, isChanged }));
     return;
   }
-  const fresh = { rulings: NO_RULINGS, order: 0, isChanged: false, unanswered: [], isRuled: false };
+  const fresh = { rulings: NO_RULINGS, order: 0, isChanged: false, unanswered: [] };
   emit(new Map(kept).set(key, { ...rest, ...fresh, unitId, clock: leadClock(readAt) }));
 }
 
@@ -173,7 +171,7 @@ export function changeRuling(key: string, by: (rulings: Rulings) => Rulings): vo
 /** What became of a ruling that does not stand, for the unit he still has. */
 export function tellRuling(
   key: string,
-  found: Partial<Pick<KeptRuling, "rulings" | "isChanged" | "unanswered" | "isRuled">>,
+  found: Partial<Pick<KeptRuling, "rulings" | "isChanged" | "unanswered">>,
 ): void {
   change(key, () => found);
 }
@@ -243,7 +241,7 @@ export interface Removed extends Pick<KeptRuling, "sampleId" | "annotator"> {
 }
 
 /** Whether what he has chosen of a unit is what a ruling says. */
-export function isChosen(
+function isChosen(
   { rulings }: Pick<KeptRuling, "rulings">,
   { items }: ReviewArbitrationRequest,
 ): boolean {
