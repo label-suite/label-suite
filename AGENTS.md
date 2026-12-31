@@ -93,7 +93,7 @@ Every change follows the `label-suite-sdd` schema: nine planning and implementat
 | Plan | planning review | `design-reviewer` reviews, `planner` revises |
 | Apply | implementation, group by group | `backend-developer`, `frontend-developer`, `dba`, `technical-writer` |
 | Apply | code review | `code-reviewer` reviews, the implementing agent fixes |
-| Apply | acceptance | `acceptance-verifier` |
+| Apply | acceptance, then the [step replay](#step-replay) | `acceptance-verifier` records, the main agent uploads |
 | Archive | sync the main specs, move the change, and update spec delivery progress | `ops` |
 
 Each role is defined in `.claude/agents/<role>.md`. On a platform with subagents, the main agent dispatches; it does not write planning artifacts itself, with `clarification.md` the one exception, and it does not change project code. On a platform without a subagent mechanism, such as Codex, the single agent plays the roles in turn instead of dispatching: before each stage it reads `.claude/agents/<role>.md` and writes only what that role allows. It never plays `code-reviewer` for its own change; that review goes to a reviewer on a different model family, as the Dispatch bullet requires.
@@ -109,6 +109,19 @@ Everything else - revising clear defects, the planning review, the code review, 
 **Acceptance no longer stops.** `acceptance-verifier` still writes `acceptance.md` and still writes the manual acceptance steps in it - the commands to start the app, the URLs, which role to sign in as, which screens to open and what to expect. They are kept as the record to come back to when something has to be spot-checked or has gone wrong, not as a handover that waits for someone. When acceptance passes, `ops` runs `/opsx:archive` **before the merge**, so the archive move travels in the same pull request as the code and main never holds a change that is merged but not archived.
 
 **A fault is not a checkpoint, and a fault still stops.** An ambiguous task description, a spec problem found during implementation, work outside the scope of `tasks.md`, or a failing command all stop the run. They mean the plan was wrong, and pushing through writes the wrong code.
+
+### Step replay
+
+Every issue that changes a screen of the product gets a step replay (maintainer, 2026-12-31): one page, recorded from the running system, on which the maintainer sees what was built and what to check. This section is the only place its rules live; other files link here.
+
+- **Which issues.** Product-code issues whose change can be seen on a screen, from #1549 on; earlier issues are not caught up. For a backend-only, documentation or tooling issue, both places below say `不適用` with the reason.
+- **What it shows.** Scenes made of steps. Every step names the role, what is done and what to see (`要看到`), and marks the place on the picture. The scenes cover the main operations of the issue, at least one that is refused or goes wrong, and a phone section when the screen has a phone layout. The page also lists what was not recorded and how to try it by hand. The words are plain Traditional Chinese for a reader who does not read code; code names stay out of them. All data is made up: no test set answer, no real person, no password.
+- **Making it.** After acceptance has passed, `acceptance-verifier` writes the scenes and runs `pnpm replay <issue>`, as [its role file](.claude/agents/acceptance-verifier.md#步驟回放) describes. The page itself comes from `e2e/replay/`; an issue never makes its own.
+- **Uploading.** The main session uploads it, because the verifier has no upload tool ([how](.claude/skills/issue-dispatch/SKILL.md#上傳步驟回放)). One issue has one link: a later recording updates it.
+- **The link stands in two places**, the first line of the issue body and the `步驟回放` section of the PR, and is the same in both. The work is not finished while either lacks it. The main session checks this before it merges.
+- **Recording again.** When a screen shown in the replay changes after the recording, the affected scenes are recorded again and the same link is updated before the merge.
+- **No upload tool.** An environment that cannot upload (Codex, for example) writes `未上傳` and the reason in both places and names the folder in a checkpoint. This does not count as done: a session that can upload replaces it with the link.
+- **It never holds a merge for the maintainer.** The page is there to be looked at whenever the maintainer likes; the merge conditions stay as they are.
 
 ### Spec delivery progress
 

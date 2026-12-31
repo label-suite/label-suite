@@ -158,6 +158,7 @@ operations:
       - "涉及 UI 的 change，acceptance.md 要附「畫面對照」表：在瀏覽器（Playwright）以 ui-design.md「版面與控制項對照」寫的視窗寬度與畫面狀態，比對實作與對應的原型視圖或 Ready gate 核可的 artifact，一條預期一列，記來源、視窗寬度、畫面狀態、預期、實際、證據（量測值與可重跑的指令，截圖不提交）。本次範圍內、兩張例外表都沒有登記的差異記為缺陷（結果欄「差異 → 缺陷 N」）、結論不通過，交回 frontend-developer 修正後重驗；「已核可例外」不算差異；結果是「待維護者確認」的列永遠不讓結論不通過；範圍外、既有的差異只記進「觀察」。業務行為仍以 Scenario 驗收，畫面對照不取代 Scenario"
       - "畫面對照要跑 `node scripts/compare-prototype-impl.mjs <change 目錄>/style-map.json`，比對本次範圍內元素的固定屬性組，輸出原樣附在「畫面對照」表下，與元件變體一起判定；ui-design 沒寫到的受影響元素先補進 style-map.json 再跑，腳本量不到的（核可的 artifact、偽元素）以 `getComputedStyle` 量同一組屬性。結束碼 2 是沒有量成，不得當成通過；兩張例外表都沒有登記的樣式或變體差異記為缺陷。依據不屬於 rules.ui-design 五種有效依據的「已核可例外」不算核可，照差異處理。「待維護者確認」的例外結果欄寫「待維護者確認」，不記為「相符」或「已核可例外」，也不算缺陷、不擋結論；acceptance.md 另列一節，寫法見 .claude/agents/acceptance-verifier.md"
       - acceptance.md 要附**人工驗收步驟**：啟動指令、用哪個角色登入、點哪幾頁、每一步預期看到什麼。它留作紀錄，不是停下來等維護者簽收的交付物
+      - 驗收通過後，有畫面的 issue 依 AGENTS.md「Step replay」錄製步驟回放，由主 session 上傳；不等維護者看過
       - 驗收通過後步驟結束時自動提交，**不停**；接著由 ops 執行 /opsx:archive，歸檔改動進同一張 PR，再走合併條件（CI 每個 job 都 completed 且 success、審查無阻斷意見、PR 可合併）
   # 與 scaffold 刻意不同：archive 在合併之前執行，與程式同一張 PR；這裡不重做驗收。
   archive:
