@@ -299,6 +299,20 @@ class ReviewViewerRepository:
         )
         return [ItemAnnotator(*row) for row in rows]
 
+    async def accounts_of(
+        self, membership_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, uuid.UUID]:
+        """Return the account of each membership, also of one that was removed.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        member = TaskMembership
+        rows = await self._session.execute(
+            select(member.id, member.user_id).where(member.id.in_(membership_ids))
+        )
+        return {membership_id: user_id for membership_id, user_id in rows}
+
     async def submitters(
         self, run_id: uuid.UUID, item_ids: Collection[uuid.UUID]
     ) -> dict[uuid.UUID, Mapping[uuid.UUID, uuid.UUID]]:

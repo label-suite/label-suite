@@ -63,7 +63,7 @@ from app.modules.task.service.workspace_parts import (
 from app.modules.task.work_states import RunType
 from app.modules.task.workspace_settings import WorkspaceCatalog
 
-__all__ = ["ExceptionItemService", "get_exception_item_service"]
+__all__ = ["ExceptionItemService", "get_exception_item_service", "person_data"]
 
 
 def _named(item: DisputeItem) -> AnswerValue:
@@ -75,7 +75,8 @@ def _named(item: DisputeItem) -> AnswerValue:
     return cast(AnswerValue, side.value)
 
 
-def _person(named: AnnotatorName) -> ExceptionPersonData:
+def person_data(named: AnnotatorName) -> ExceptionPersonData:
+    """Return somebody by name as a project leader reads it, and never by Email."""
     is_deleted = named.name is None
     return ExceptionPersonData(
         name=named.name,
@@ -255,7 +256,7 @@ class ExceptionItemService:
         item_id = located.dataset_item_id
         submitters = (await self._viewers.submitters(run_id, [item_id])).get(item_id, {})
         found = await annotator_names(self._db, {item_id: {**submitters, **people.users}})
-        return {member: _person(found[item_id, member]) for member in people.users}
+        return {member: person_data(found[item_id, member]) for member in people.users}
 
     async def _shows_ids(self, row: AnnotationTaskRow, slots: Sequence[uuid.UUID]) -> bool:
         return await shows_ids(self._prepared, row.config_version_id, slots)

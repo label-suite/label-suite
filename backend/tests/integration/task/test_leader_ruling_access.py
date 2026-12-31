@@ -18,7 +18,17 @@ from tests.factories.tasks import add_task
 from tests.support.annotation_list import set_task
 from tests.support.arbitration import arbitration_body, ruled
 from tests.support.browser import Browser
-from tests.support.leader_rulings import OPERATIONS, POOL, RULE, RULINGS, UNIT, call
+from tests.support.leader_rulings import (
+    OPERATIONS,
+    POOL,
+    RULE,
+    RULINGS,
+    UNIT,
+    call,
+    let_arbitrate,
+)
+from tests.support.review_sending import ONE
+from tests.support.ruling import Court, court
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
 from tests.support.trial_rounds import add_trial_round
@@ -196,3 +206,39 @@ async def test_the_body_is_read_after_the_grant_and_up_to_its_limit(
     assert_status(unsigned, 401, "AUTH_REQUIRED")
     assert_status(forged, 403, "CSRF_FAILED")
     assert_status(closed, 403, "PERMISSION_DENIED")
+
+
+# --- a unit that is really open -------------------------------------------------------------
+
+
+async def _opened(client: httpx.AsyncClient, db: AsyncSession, **how: Any) -> tuple[Court, Any]:
+    """Return a run with a unit in dispute that nobody can arbitrate, and the unit."""
+    where = await court(client, db, **how)
+    unit = where.floor.slots[0]
+    await where.jia.sent(unit, {ONE: {"decision": "bypass", "reason": "CANARY-reviewer"}})
+    await let_arbitrate(where.floor)
+    return where, unit
+
+
+async def test_every_kind_of_person_reads_it_once(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一種人裁一次, the reading: only a project leader of this task who is active."""
+    db = account_db
+    where, unit = await _opened(client, db)
+    task_id, elsewhere = where.floor.ready.id, await _task(db, await add_creator(db))
+    others = [
+        where.floor.annotators[0].browser,
+        where.jia.who.browser,
+        where.arbiter.browser,
+        await sign_in(client, db, "e@example.com", Role(elsewhere.id, "project_leader")),
+        await sign_in(client, db, "x@example.com", Role(task_id, "project_leader", "disabled")),
+    ]
+    leader = where.floor.ready.leader
+
+    for operation in (RULINGS, UNIT):
+        unsigned = await call(Browser(client), task_id, operation, unit=unit)
+        assert_status(unsigned, 401, "AUTH_REQUIRED")
+        for who in others:
+            _refused(await call(who, task_id, operation, unit=unit), 404, "NOT_FOUND")
+        assert (await call(leader, task_id, operation, unit=unit)).status_code == 200
