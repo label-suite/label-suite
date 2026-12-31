@@ -27,16 +27,16 @@ import type { LeaderScope } from "./leader-reads";
 import type { OpenRuling } from "./ruling-content";
 import { dropFromList, rereadBlocks, rereadUnit } from "./ruling-lists";
 import {
+  deliverRuling,
   findMissing,
   markProblems,
-  settleRuling,
+  type RulingDesk,
   type RulingPorts,
   type RulingWords,
   type ShownRulings,
 } from "./ruling-results";
 import type { UnitRow } from "./ruling-rows";
 import { listPage, platformOf } from "./ruling-platform";
-import { sendLeaderRuling } from "./send-leader-ruling";
 import {
   beginRuling,
   getRuling,
@@ -121,12 +121,12 @@ interface RulingContext {
  * What is there now, also when neither the block nor the page is any more.
  *
  * @param sent What was sent; null when it is about none.
- * @param last The page as it was when he pressed.
+ * @param first Who would have heard it when it began.
  */
 function portsAt(
   { client, scope, workspace, i18n }: RulingContext,
   sent: SentRuling | null,
-  last: RulingResultsOptions | null,
+  first: RulingPorts["notify"],
 ): RulingPorts {
   const page = pages.shownNow(workspace);
   // The language may be another one once the answer comes.
@@ -134,9 +134,7 @@ function portsAt(
   const shared = i18n.getFixedT(i18n.language, "common");
   return {
     words: wordsOf(t, shared, sent),
-    notify: (notice) => {
-      (page ?? last)?.notify(notice);
-    },
+    notify: page?.notify ?? first,
     shown: blocks.shownNow(workspace),
     isAway: page?.isAsked !== false || document.visibilityState !== "visible",
     drop: (unitId) => dropFromList(client, scope, unitId),
@@ -145,6 +143,14 @@ function portsAt(
       page?.onChanged();
     },
     onLost: () => page?.onChanged(),
+  };
+}
+
+/** Where the words of what begins now go. */
+function deskOf(context: RulingContext, sent: SentRuling | null): RulingDesk {
+  return {
+    listener: () => pages.shownNow(context.workspace)?.notify ?? null,
+    ports: (first) => portsAt(context, sent, first),
   };
 }
 
@@ -158,7 +164,8 @@ function tellBlocked(
   markProblems(key, problems);
   const [first] = problems;
   // What does not fit is written beside the items.
-  if (first?.code === "ruling_required") notify({ variant: "warning", message: words.incomplete });
+  if (first?.code === "ruling_required")
+    notify?.({ variant: "warning", message: words.incomplete });
   if (first !== undefined) onBlocked(first.item);
 }
 
@@ -190,11 +197,12 @@ function confirmRuling(
       return { outputType, itemKey, choice, reason };
     }),
   };
-  const page = pages.shownNow(workspace);
   const platform = platformOf(client, scope, unitId);
-  void sendLeaderRuling(platform, body, ruling.unanswered).then(async (result) => {
-    const ports = portsAt(context, { body, outputTypes }, page);
-    await settleRuling(workspace, unitId, body, result, ports, onBlocked);
+  const { unanswered } = ruling;
+  void deliverRuling(
+    { workspace, unitId, body, unanswered, platform, onBlocked },
+    deskOf(context, { body, outputTypes }),
+  ).then((result) => {
     if (result.kind === "owed") rereadUnit(client, scope, unitId);
   });
 }
@@ -221,7 +229,7 @@ function lookForMissing(
     return (await read).some((row) => row.unitId === unitId);
   };
   const platform = (unitId: string) => platformOf(client, scope, unitId);
-  void findMissing(workspace, rows, isElsewhere, platform, () => portsAt(context, null, null));
+  void findMissing(workspace, rows, isElsewhere, platform, deskOf(context, null));
 }
 
 /** What the block does with its units. */

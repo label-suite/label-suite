@@ -515,6 +515,28 @@ describe("沒有收到回應之後又改選", () => {
     expect(backend.ruled.size).toBe(0);
   });
 
+  it("he goes to another page before it is found out: he is told there", async () => {
+    await chooseAnother(false);
+    await toOverview();
+    backend.drop(1, "LEADER_RULING_NOT_OPEN");
+    const release = backend.hold(({ part, id }) => part === "unit" && id === unitIdOf(1));
+    await toProgress();
+    await waitFor(() => {
+      expect(backend.count("unit", unitIdOf(1))).toBe(3);
+    });
+    await goTo("/dashboard/dashboard");
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    expect(screen.queryByTestId("leader-ruling-card")).toBeNull();
+    release();
+
+    await waitFor(() => {
+      expect(notice()).toBe(
+        "s-1 · 王小明：沒有收到回應，不確定有沒有存入。s-1 · 王小明現在不用由你裁定了，剛才選的沒有存入。",
+      );
+    });
+    expect(hasUnsavedLeaderRulings()).toBe(false);
+  });
+
   it("the check whether he had ruled fails: nothing false is said, and it is asked again", async () => {
     await chooseAnother(true);
     const release = backend.hold(({ part }) => part === "ruling");

@@ -14,8 +14,14 @@ import type { ReviewArbitrationRequest } from "@/api/generated/label-suite.schem
 import { reasoned, chosen } from "../annotation-workspace/review/arbitration/unsaved-rulings";
 import type { WorkspaceNotice } from "../annotation-workspace/workspace-notice";
 import { openAfterReading, type RowsRead, type UnitRow } from "./ruling-rows";
-import { findMissing, settleRuling, type RulingPorts, type RulingWords } from "./ruling-results";
-import { sendLeaderRuling, type RulingPlatform } from "./send-leader-ruling";
+import {
+  deliverRuling,
+  findMissing,
+  type RulingDesk,
+  type RulingPorts,
+  type RulingWords,
+} from "./ruling-results";
+import type { RulingPlatform } from "./send-leader-ruling";
 import {
   beginRuling,
   changeRuling,
@@ -87,7 +93,7 @@ interface Question {
 const EVENTS = [
   ...["type", "other", "press", "reach", "answer", "lose"],
   ...["ruled elsewhere", "arbiter", "arbiter gone", "review", "list"],
-  ...["leave", "back", "ask", "reload", "found out", "not found out"],
+  ...["leave", "leave page", "back", "ask", "reload", "found out", "not found out"],
 ] as const;
 type Event = (typeof EVENTS)[number];
 
@@ -111,6 +117,8 @@ class Run {
   private rows: UnitRow[] = [];
   private before: RowsRead | null = null;
   private isDrawn = true;
+  /** The page of the task; without it there is no block either. */
+  private isPageThere = true;
   private isAsked = false;
   private counter = 0;
   /** What he wrote last, by the unit. */
@@ -120,6 +128,9 @@ class Run {
   private told: { unit: Unit; claim: Claim; isTogether: boolean }[] = [];
   /** Where the focus was taken to by a result. */
   private taken: { from: string | null | undefined; to: string | null }[] = [];
+
+  /** @param isNoted Whether it is noted, when something begins, who would hear of it. */
+  constructor(private readonly isNoted: boolean) {}
 
   start(): void {
     this.list();
@@ -223,11 +234,20 @@ class Run {
     });
   }
 
-  private ports = (): RulingPorts => ({
+  /** Only the page of the task hears of the rulings; what it once gave tells him anywhere. */
+  private listener = (): RulingPorts["notify"] =>
+    this.isPageThere
+      ? (notice) => {
+          this.hear(notice);
+        }
+      : null;
+  private desk: RulingDesk = {
+    listener: () => (this.isNoted ? this.listener() : null),
+    ports: (first) => this.ports(first),
+  };
+  private ports = (first: RulingPorts["notify"]): RulingPorts => ({
     words: WORDS,
-    notify: (notice) => {
-      this.hear(notice);
-    },
+    notify: this.listener() ?? first,
     shown: this.isDrawn
       ? {
           rows: () => this.rows,
@@ -236,7 +256,7 @@ class Run {
           },
         }
       : null,
-    isAway: this.isAsked,
+    isAway: this.isAsked || !this.isPageThere,
     drop: (unitId) => {
       this.rows = this.rows.filter((row) => row.unitId !== unitId);
       this.draw();
@@ -247,6 +267,8 @@ class Run {
   });
   /** Where he was when a result came. */
   private focused: string | null | undefined;
+  /** How often he had been taken somewhere by then. */
+  private moves = 0;
 
   private hear({ message, description }: WorkspaceNotice): void {
     const sentences = [message, description].filter((each) => each !== undefined);
@@ -320,10 +342,12 @@ class Run {
       rows,
       () => Promise.resolve(false),
       (unitId) => this.platform(unitId as Unit, { isFlight: false }),
-      this.ports,
+      this.desk,
     ).then(
       () => {
-        if (this.failures === failures && this.rows === rows) this.expectKnown();
+        // While nobody hears, it has to wait until he is back.
+        const isHeard = this.isNoted || this.isPageThere;
+        if (isHeard && this.failures === failures && this.rows === rows) this.expectKnown();
       },
       (error: unknown) => {
         this.break(error instanceof Error ? error.message : "unknown");
@@ -357,15 +381,32 @@ class Run {
       items: [{ outputType: "t", itemKey: "k", choice, reason }],
     };
     const platform = this.platform(unit, { isFlight: true });
-    void sendLeaderRuling(platform, body, sent.unanswered)
-      .then(async (result) => {
+    // Where he is, and at which unit, as the result comes.
+    const desk: RulingDesk = {
+      ...this.desk,
+      ports: (first) => {
         this.settling = unit;
         this.focused = openUnitOf(WORKSPACE);
-        const count = this.taken.length;
-        await settleRuling(WORKSPACE, unit, body, result, this.ports(), () => undefined);
+        this.moves = this.taken.length;
+        return this.ports(first);
+      },
+    };
+    const { unanswered } = sent;
+    void deliverRuling(
+      {
+        workspace: WORKSPACE,
+        unitId: unit,
+        body,
+        unanswered,
+        platform,
+        onBlocked: () => undefined,
+      },
+      desk,
+    )
+      .then(() => {
         this.settling = null;
         const isAt = this.focused === unit && this.isDrawn && !this.isAsked;
-        if (this.taken.length > count && !isAt) throw new Error("he was taken away");
+        if (this.taken.length > this.moves && !isAt) throw new Error("he was taken away");
       })
       .catch((error: unknown) => {
         this.failure = error instanceof Error ? error.message : "unknown";
@@ -431,7 +472,7 @@ class Run {
     else question?.answer();
     return question !== undefined;
   }
-  private leavePage(): boolean {
+  private leaveBlock(): boolean {
     if (!this.isDrawn || this.isAsked) return false;
     this.isDrawn = false;
     this.before = null;
@@ -440,6 +481,7 @@ class Run {
   private comeBack(): boolean {
     if (this.isDrawn) return false;
     this.isDrawn = true;
+    this.isPageThere = true;
     this.list();
     return true;
   }
@@ -471,7 +513,13 @@ class Run {
         stored.revision += 1;
       }),
     list: () => this.reread(),
-    leave: () => this.leavePage(),
+    leave: () => this.leaveBlock(),
+    "leave page": () => {
+      if (!this.isPageThere || this.isAsked) return false;
+      this.leaveBlock();
+      this.isPageThere = false;
+      return true;
+    },
     back: () => this.comeBack(),
     ask: () => {
       this.isAsked = !this.isAsked;
@@ -531,12 +579,12 @@ afterEach(() => {
 });
 
 /** Tries every order of `depth` more events after `first`. */
-async function tryAll(first: readonly Event[], depth: number): Promise<number> {
+async function tryAll(first: readonly Event[], depth: number, isNoted = true): Promise<number> {
   let count = 0;
   const go = async (path: readonly Event[]): Promise<void> => {
     if (path.length === first.length + depth) return;
     for (const event of EVENTS) {
-      const run = new Run();
+      const run = new Run(isNoted);
       run.start();
       const next = [...path, event];
       let isPossible = true;
@@ -587,4 +635,8 @@ describe("whatever the order", () => {
     },
     120_000,
   );
+
+  it("and when nobody was noted to hear of it, nothing goes until somebody is there", async () => {
+    expect(await tryAll(["type", "press"], 5, false)).toBeGreaterThan(500);
+  }, 120_000);
 });

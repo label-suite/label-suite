@@ -300,7 +300,7 @@ describe("回應晚到，他已經打開別的", () => {
     await waitFor(() => {
       expect(heard.notices.map(({ message }) => message)).toEqual(["已完成裁定：s-1 · 王小明"]);
     });
-    expect(screen.getByRole("heading", { name: /2 項待裁定/ })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 2, name: /2 項待裁定/ })).toBeVisible();
     expect(within(openOne()).getByRole("textbox")).toHaveValue("寫到一半");
     expect(within(openOne()).getByRole("textbox")).toHaveFocus();
     expect(screen.queryByRole("button", { name: /^s-1/ })).toBeNull();
