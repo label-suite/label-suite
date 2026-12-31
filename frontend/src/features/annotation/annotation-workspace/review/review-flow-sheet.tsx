@@ -66,7 +66,12 @@ export function ReviewFlowSheet({ state, route, ruledAs = null, side }: ReviewFl
           {t("review.flow.open")}
         </Button>
       </SheetTrigger>
-      <SheetContent side={side} closeLabel={t("review.flow.close")}>
+      <SheetContent
+        side={side}
+        closeLabel={t("review.flow.close")}
+        // 520px: the longest way in Chinese fits (leader-rulings clarification Q18).
+        className={side === "right" ? "max-w-130" : undefined}
+      >
         <SheetHeader>
           <SheetTitle>{t("review.flow.title")}</SheetTitle>
           <SheetDescription data-testid="ws-flow-description">

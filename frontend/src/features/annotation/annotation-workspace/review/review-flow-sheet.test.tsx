@@ -39,6 +39,16 @@ describe("ReviewFlowSheet", () => {
     },
   );
 
+  it.each([
+    ["right", true],
+    ["bottom", false],
+  ] as const)("from the %s, wider than the other panels: %s", async (side, isWider) => {
+    render(<ReviewFlowSheet state="finalized" route="arbitration" side={side} />);
+    await userEvent.click(opener());
+
+    expect((await sheet()).classList.contains("max-w-130")).toBe(isWider);
+  });
+
   it("on a phone it comes from below, and the current node is scrolled to", async () => {
     const reveal = vi.spyOn(Element.prototype, "scrollIntoView");
     render(<ReviewFlowSheet state="disputed" route={null} side="bottom" />);

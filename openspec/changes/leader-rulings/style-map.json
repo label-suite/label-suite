@@ -67,33 +67,12 @@
         {
           "name": "一個爭議項",
           "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0",
-          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0",
-          "exceptions": [
-            {
-              "id": "E6",
-              "properties": {
-                "border-width": "1px 0px 0px",
-                "border-style": "solid none none",
-                "border-color": {
-                  "light": "rgb(226 232 240) none none",
-                  "dark": "rgb(42 42 53) none none"
-                }
-              }
-            }
-          ]
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0"
         },
         {
           "name": "是哪一項",
           "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0 >> .leader-adjudication-item-title",
-          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-item-name]",
-          "exceptions": [
-            {
-              "id": "E2",
-              "properties": {
-                "font-size": "12px"
-              }
-            }
-          ]
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-item-name]"
         },
         {
           "name": "審核員理由",
@@ -159,26 +138,7 @@
         {
           "name": "選項（選了）",
           "prototype": "[data-leader-adjudication-unit] >> nth=0 >> [data-leader-adjudication-item] >> nth=0 >> [data-choice=reject]",
-          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-reject]",
-          "exceptions": [
-            {
-              "id": "E5",
-              "properties": {
-                "border-color": {
-                  "light": "rgb(187 247 208)",
-                  "dark": "rgb(31 81 50)"
-                },
-                "background-color": {
-                  "light": "rgb(240 253 244)",
-                  "dark": "rgb(15 42 24)"
-                },
-                "color": {
-                  "light": "rgb(21 128 61)",
-                  "dark": "rgb(74 222 128)"
-                }
-              }
-            }
-          ]
+          "frontend": "[data-testid=leader-ruling-open] >> [data-testid=ws-arbitration-item] >> nth=0 >> [data-testid=ws-arbitration-choose-reject]"
         }
       ]
     },
@@ -312,7 +272,15 @@
         {
           "name": "欄頭",
           "prototype": "#thFepSample",
-          "frontend": "[data-testid=final-exception-card] >> thead >> th >> nth=0"
+          "frontend": "[data-testid=final-exception-card] >> thead >> th >> nth=0",
+          "exceptions": [
+            {
+              "id": "E7",
+              "properties": {
+                "border-width": "0px 0px 1px"
+              }
+            }
+          ]
         },
         {
           "name": "樣本 ID",
