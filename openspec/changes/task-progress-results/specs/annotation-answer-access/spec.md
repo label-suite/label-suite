@@ -245,7 +245,7 @@
 
 ### Requirement: 補讀在期限內回答而且忙碌只影響那一列
 
-`getTaskAnnotationResult` 在授權通過之後 SHALL 於「從收到請求起 25 秒」剩下的時間內回答，排隊算在內；登入與授權花的時間算在內，但不會被打斷；5 秒內輪不到時 SHALL 回 `503 TASK_ANNOTATION_ANSWERS_BUSY`，什麼都不讀。請求的人已經離開時 SHALL 停止並放掉名額。畫面 SHALL 只讓那一列寫出忙碌並自動再試；多次不成才在那一列給「重試」。MUST NOT 因此把整個分頁換成載入失敗，或寫成 `—`。
+`getTaskAnnotationResult` 在授權通過之後 SHALL 於「從收到請求起 25 秒」剩下的時間內回答，排隊算在內；登入、授權與放掉請求自己的連線花的時間算在內，但不會被打斷；5 秒內輪不到時 SHALL 回 `503 TASK_ANNOTATION_ANSWERS_BUSY`，什麼都不讀。請求的人已經離開時 SHALL 停止並放掉名額。畫面 SHALL 只讓那一列寫出忙碌並自動再試；多次不成才在那一列給「重試」。MUST NOT 因此把整個分頁換成載入失敗，或寫成 `—`。
 
 來源：規格 03-03 §標記結果 第 47 條、§載入中、空的與載入失敗 第 1、4、6 條、Q139；規格 04-01 §審核員的處理狀況與逐列統計 第 69 條；Scenario 03-03-S516；issue #1258 clarification V22。
 
