@@ -21,11 +21,22 @@ from app.modules.task.schemas.arbitration import (
     RulingItemData,
     SettledOutcome,
 )
-from app.modules.task.schemas.review_workspace import ReviewedOutputData, RuledByRole
+from app.modules.task.schemas.review_workspace import (
+    ReviewedOutputData,
+    RuledByRole,
+    SettledBasis,
+)
 from app.modules.task.service.unit_rulings import UnitRulings
 from app.modules.task.work_states import ArbitrationChoice, ExceptionAction, RuledAs
 
-__all__ = ["arbitration_data", "outcome_of", "ruling_data", "ruling_role", "submitted_outputs"]
+__all__ = [
+    "arbitration_data",
+    "basis_of",
+    "outcome_of",
+    "ruling_data",
+    "ruling_role",
+    "submitted_outputs",
+]
 
 _OUTCOMES: Mapping[ArbitrationChoice | ExceptionAction, SettledOutcome] = {
     "annotator": "annotator",
@@ -58,6 +69,22 @@ def submitted_outputs(unit: UnitRulings) -> list[ReviewedOutputData]:
 def ruling_role(ruled_as: RuledAs) -> RuledByRole:
     """Return in which part somebody ruled, without the reason why it was he."""
     return "arbiter" if ruled_as == "arbiter" else "project_leader"
+
+
+def basis_of(kept: str, ruled_as: RuledAs) -> SettledBasis:
+    """Return what an item rests on as a response has it.
+
+    The final answer keeps a ruling as an arbitration, whoever ruled, so that the program of before
+    can read it; the votes know who it was.
+
+    Args:
+        kept: The basis as ``final_answer`` keeps it.
+        ruled_as: As what somebody ruled on the unit.
+    """
+    decided, _, side = kept.partition("_")
+    if decided != "arbitration" or ruled_as == "arbiter":
+        return cast(SettledBasis, kept)
+    return cast(SettledBasis, f"leader_{side}_{ruled_as.removeprefix('leader_')}")
 
 
 def _uses(uses: tuple[RelationUse, ...]) -> list[RelationUsesData]:
@@ -134,7 +161,7 @@ def ruling_data(unit: UnitRulings, *, sees_all: bool) -> RulingData:
         ValueError: There is not one vote per item; corrupt data.
     """
     now, customs = unit.standing(), dict(unit.standing().resolved.customs)
-    items = []
+    items, ruled_as = [], unit.votes[0].ruled_as
     for number, (item, choice) in enumerate(zip(unit.disputes.items, now.choices, strict=True)):
         # An answer to a whole output type is told once, with its first item.
         custom = customs.pop(item.output_type, None)
@@ -145,7 +172,7 @@ def ruling_data(unit: UnitRulings, *, sees_all: bool) -> RulingData:
                 item=_named(item, choice, sees_all=sees_all),
                 outcome=outcome_of(choice),
                 value=_holds(item, choice, custom),
-                by="exception_pool" if number in now.resolved.items else "arbiter",
+                by="exception_pool" if number in now.resolved.items else ruled_as,
             )
         )
     return RulingData(pending_count=now.choices.count("neither"), items=items)

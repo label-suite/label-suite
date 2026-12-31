@@ -50,6 +50,7 @@ from app.modules.task.schemas.review_workspace import (
 )
 from app.modules.task.service.history_reader import HistoryReader
 from app.modules.task.service.review_viewer import LocatedUnit
+from app.modules.task.service.ruling_data import basis_of
 
 __all__ = ["SentReview", "SentReviewReader"]
 
@@ -151,7 +152,7 @@ class SentReview:
                 )
                 for each in final["outputs"]
             ],
-            basis=list(final["basis"]),
+            basis=[basis_of(each, self.votes[0].ruled_as) for each in final["basis"]],
             left_out=[
                 ReviewLeftOutData(
                     output_type=each["output_key"],
