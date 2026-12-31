@@ -21,10 +21,11 @@ from app.modules.task.schemas.arbitration import (
     RulingItemData,
     SettledOutcome,
 )
+from app.modules.task.schemas.review_workspace import RuledByRole
 from app.modules.task.service.unit_rulings import UnitRulings
-from app.modules.task.work_states import ArbitrationChoice, ExceptionAction
+from app.modules.task.work_states import ArbitrationChoice, ExceptionAction, RuledAs
 
-__all__ = ["arbitration_data", "outcome_of", "ruling_data"]
+__all__ = ["arbitration_data", "outcome_of", "ruling_data", "ruling_role"]
 
 _OUTCOMES: Mapping[ArbitrationChoice | ExceptionAction, SettledOutcome] = {
     "annotator": "annotator",
@@ -38,6 +39,11 @@ _OUTCOMES: Mapping[ArbitrationChoice | ExceptionAction, SettledOutcome] = {
 def outcome_of(choice: ArbitrationChoice | ExceptionAction) -> SettledOutcome:
     """Return how a response calls what became of an item."""
     return _OUTCOMES[choice]
+
+
+def ruling_role(ruled_as: RuledAs) -> RuledByRole:
+    """Return in which part somebody ruled, without the reason why it was he."""
+    return "arbiter" if ruled_as == "arbiter" else "project_leader"
 
 
 def _uses(uses: tuple[RelationUse, ...]) -> list[RelationUsesData]:

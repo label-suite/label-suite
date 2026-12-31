@@ -53,7 +53,7 @@ from app.modules.task.service.item_search import shows_ids
 from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.service.member_directory import AnnotatorName, annotator_names
 from app.modules.task.service.review_guideline import guideline_groups_data
-from app.modules.task.service.ruling_data import arbitration_data, outcome_of
+from app.modules.task.service.ruling_data import arbitration_data, outcome_of, ruling_role
 from app.modules.task.service.unit_rulings import DisputedUnit, UnitRulingReader
 from app.modules.task.service.workspace_parts import (
     field_data,
@@ -236,7 +236,7 @@ class ExceptionItemService:
                 named=await self._shows_ids(row, [located.assignment_id]),
             )
         unit = await asyncio.to_thread(self._units.worked_out, read)
-        ruler = named[people.ruler]
+        ruler, ruled_as = named[people.ruler], unit.rulings.votes[unit.number].ruled_as
         return await asyncio.to_thread(
             _content,
             unit,
@@ -246,7 +246,9 @@ class ExceptionItemService:
             sample_id=sample_id,
             annotator=named[people.annotator],
             reviewer=named[people.reviewer],
-            ruler=ExceptionRulerData(**ruler.model_dump(), role="arbiter", ruled_as="arbiter"),
+            ruler=ExceptionRulerData(
+                **ruler.model_dump(), role=ruling_role(ruled_as), ruled_as=ruled_as
+            ),
         )
 
     async def _names(

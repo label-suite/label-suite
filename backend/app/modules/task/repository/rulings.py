@@ -1,9 +1,10 @@
 """The rulings on units in dispute and the answers they end with (repository layer; #1350).
 
 This is the only file that may import their models, and only ruling on a unit, showing what became
-of one and the card of a settled unit may use it (``tests/lint/test_review_readers.py``): what an
-arbiter decided and why is nobody else's business (Hard Rule 6). How many items were left to the
-project leader is a number, which ``RulingCounts`` gives to the progress of a run and of a task.
+of one, the card of a settled unit and the project leader's list of what is left may use it
+(``tests/lint/test_review_readers.py``): what somebody ruled and why is nobody else's business (Hard
+Rule 6). How many items were left to the project leader is a number, which ``RulingCounts`` gives to
+the progress of a run and of a task.
 Votes and final answers are added and never changed. Nothing commits: the caller owns the
 transaction.
 """
@@ -12,6 +13,7 @@ import hashlib
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, cast
 
 from sqlalchemy import CursorResult, case, func, literal_column, select, union_all, update
@@ -23,9 +25,9 @@ from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationExclusio
 from app.modules.task.models.rulings import AnnotationArbitrationVote, AnnotationFinalAnswer
 from app.modules.task.repository.resolutions import resolved_votes
 from app.modules.task.repository.review_units import beside_exclusions
-from app.modules.task.work_states import ArbitrationChoice
+from app.modules.task.work_states import ArbitrationChoice, RuledAs
 
-__all__ = ["RulingCounts", "RulingRepository", "VoteRow", "VoteValues"]
+__all__ = ["RulingCounts", "RulingRepository", "VoteNote", "VoteRow", "VoteValues"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +58,9 @@ class VoteRow:
         output_key: The item's output type.
         item_key: Which item of it.
         choice: Whose side was taken.
-        reason: Why. Only whoever sent it is compared with it; it goes into no response.
+        reason: Why. Whoever sent it is compared with it, and a project leader reads it of what
+            was left to him; nobody else is told.
+        ruled_as: As what somebody ruled; the same for every item of a unit.
     """
 
     id: uuid.UUID
@@ -64,6 +68,22 @@ class VoteRow:
     item_key: str = field(repr=False)
     choice: ArbitrationChoice
     reason: str = field(repr=False)
+    ruled_as: RuledAs
+
+
+@dataclass(frozen=True, slots=True)
+class VoteNote:
+    """What stands beside the choice on an item.
+
+    Attributes:
+        reason: Why; an empty text without one.
+        ruled_as: As what somebody ruled.
+        ruled_at: When.
+    """
+
+    reason: str = field(repr=False)
+    ruled_as: RuledAs
+    ruled_at: datetime
 
 
 def _digest(item_key: str) -> str:
@@ -175,14 +195,38 @@ class RulingRepository:
         """
         vote = AnnotationArbitrationVote
         rows = await self._session.execute(
-            select(vote.id, vote.output_key, vote.item_key, vote.choice, vote.reason)
+            select(
+                vote.id,
+                vote.output_key,
+                vote.item_key,
+                vote.choice,
+                vote.reason,
+                vote.ruled_as,
+            )
             .where(vote.assignment_id == assignment_id)
             .order_by(vote.item_no)
         )
         return [
-            VoteRow(vote_id, key, item, cast(ArbitrationChoice, choice), reason)
-            for vote_id, key, item, choice, reason in rows
+            VoteRow(
+                vote_id, key, item, cast(ArbitrationChoice, choice), reason, cast(RuledAs, ruled_as)
+            )
+            for vote_id, key, item, choice, reason, ruled_as in rows
         ]
+
+    async def notes(self, vote_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, VoteNote]:
+        """Return the reason, the part and the time of some votes, at most a page of them.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        vote = AnnotationArbitrationVote
+        rows = await self._session.execute(
+            select(vote.id, vote.reason, vote.ruled_as, vote.ruled_at).where(vote.id.in_(vote_ids))
+        )
+        return {
+            vote_id: VoteNote(reason, cast(RuledAs, ruled_as), ruled_at)
+            for vote_id, reason, ruled_as, ruled_at in rows
+        }
 
     async def final_answers(
         self, assignment_ids: Collection[uuid.UUID]

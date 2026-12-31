@@ -19,6 +19,7 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
 )
 from app.modules.task.models.rulings import AnnotationArbitrationVote
+from app.modules.task.work_states import RuledAs
 from tests.support.annotation_writes import STARTED
 
 __all__ = ["RULED_AT", "annotated_by", "arbitration_body", "leave_ruled", "ruled"]
@@ -67,7 +68,13 @@ async def annotated_by(db: AsyncSession, slot: uuid.UUID, member: uuid.UUID) -> 
 
 
 async def leave_ruled(
-    db: AsyncSession, slot: uuid.UUID, member: uuid.UUID, *, settled: bool = False
+    db: AsyncSession,
+    slot: uuid.UUID,
+    member: uuid.UUID,
+    *,
+    settled: bool = False,
+    ruled_as: RuledAs = "arbiter",
+    reason: str = "",
 ) -> None:
     """Write that this membership ruled on a disputed unit whose label is its one item; commit.
 
@@ -91,9 +98,10 @@ async def leave_ruled(
             item_key="whole",
             item_digest="0" * 64,
             choice="reviewer" if settled else "neither",
-            reason="",
+            reason=reason,
             ruled_by_membership_id=member,
             ruled_at=RULED_AT,
+            ruled_as=ruled_as,
         )
     )
     await db.flush()

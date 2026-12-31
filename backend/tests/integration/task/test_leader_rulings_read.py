@@ -166,7 +166,7 @@ async def test_the_leader_may_be_a_party_himself(
     db = account_db
     where, ruler = await _disputed(client, db, slots=2)
     floor, (reviewed, annotated) = where.floor, where.floor.slots
-    himself = await floor.leader_id()
+    himself = await ruler.leader.user_id()
     await give_unit(db, reviewed, await floor.join(himself, "reviewer"))
     await annotated_by(db, annotated, await floor.join(himself, "annotator"))
 

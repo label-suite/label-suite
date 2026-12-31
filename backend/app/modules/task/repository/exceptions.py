@@ -325,23 +325,43 @@ class ExceptionRepository:
         return None if row is None else LocatedException(*row[:5], is_open=bool(row[5]))
 
     async def people(self, exception_id: uuid.UUID) -> UnitPeople:
-        """Return who had a part in the unit of an exception.
+        """Return who had a part in the unit of an exception; see ``people_of``.
 
         Raises:
-            sqlalchemy.exc.NoResultFound: There is no such vote; a fault of the caller.
+            KeyError: There is no such vote; a fault of the caller.
             RuntimeError: Nobody reviewed the unit or ruled on it; corrupt data.
         """
+        return (await self.people_of([exception_id]))[exception_id]
+
+    async def people_of(self, exception_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, UnitPeople]:
+        """Return who had a part in the units of some exceptions, with two statements.
+
+        Args:
+            exception_ids: The votes, at most a page of them; one that is not there is left out.
+
+        Raises:
+            RuntimeError: Nobody reviewed a unit or ruled on it; corrupt data.
+        """
         vote, unit, member = AnnotationArbitrationVote, AnnotationReviewUnit, TaskMembership
-        row = await self._session.execute(
-            select(_author(), unit.reviewer_membership_id, unit.ruled_by_membership_id)
-            .select_from(vote)
-            .join(unit, unit.assignment_id == vote.assignment_id)
-            .where(vote.id == exception_id)
-        )
-        annotator, reviewer, ruler = row.one()
-        if reviewer is None or ruler is None:
-            raise RuntimeError("a unit that was ruled on has no reviewer or no ruler")
-        users = await self._session.execute(
-            select(member.id, member.user_id).where(member.id.in_((annotator, reviewer, ruler)))
-        )
-        return UnitPeople(annotator, reviewer, ruler, {each: user for each, user in users})
+        rows = (
+            await self._session.execute(
+                select(vote.id, _author(), unit.reviewer_membership_id, unit.ruled_by_membership_id)
+                .select_from(vote)
+                .join(unit, unit.assignment_id == vote.assignment_id)
+                .where(vote.id.in_(exception_ids))
+            )
+        ).all()
+        parts = {each for row in rows for each in row[1:]}
+        users = {
+            member_id: user_id
+            for member_id, user_id in await self._session.execute(
+                select(member.id, member.user_id).where(member.id.in_(parts))
+            )
+        }
+        found = {}
+        for vote_id, annotator, reviewer, ruler in rows:
+            if reviewer is None or ruler is None:
+                raise RuntimeError("a unit that was ruled on has no reviewer or no ruler")
+            his = {each: users[each] for each in (annotator, reviewer, ruler)}
+            found[vote_id] = UnitPeople(annotator, reviewer, ruler, his)
+        return found
