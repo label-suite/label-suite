@@ -68,6 +68,7 @@ from app.modules.task.repository import (
     TaskMembershipRepository,
     TrialRoundRepository,
 )
+from app.modules.task.repository.next_item import NextItemRepository
 from app.modules.task.schemas import AnnotationWriteRequest
 from app.modules.task.service.annotation_events import AllSubmitted, after_all_submitted
 from app.modules.task.service.annotation_tasks import find_granted_task, frozen_settings
@@ -190,6 +191,7 @@ class AnnotationWriteService:
         self._locks = locks or AnswerLockReader()
         self._all_submitted = all_submitted
         self._shares = AnnotatorShareRepository(db)
+        self._next = NextItemRepository(db)
         self._writes = AnnotationWriteRepository(db)
         self._reviews = ReviewAssignment(db)
 
@@ -423,7 +425,7 @@ class AnnotationWriteService:
         if action == "draft":
             return None
         share = ShareKey(slot.membership_id, slot.run_id)
-        return await self._shares.next_unsubmitted(share, question.item_id)
+        return await self._next.next_unsubmitted(share, question.item_id)
 
     async def _tell(self, slot: LockedSlot) -> None:
         """Tell that everything is submitted; the answer is stored whatever becomes of it."""

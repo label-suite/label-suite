@@ -7,11 +7,14 @@ import {
   hasLosableReviews,
   hasUnsavedAnswers,
   hasUnsavedExceptions,
+  hasUnsavedLeaderRulings,
   pruneUnsavedAnswers,
   pruneUnsavedExceptions,
+  pruneUnsavedLeaderRulings,
   pruneUnsavedReviews,
   subscribeUnsavedAnswers,
   subscribeUnsavedExceptions,
+  subscribeUnsavedLeaderRulings,
   subscribeUnsavedReviews,
 } from "@/features/annotation";
 import {
@@ -87,7 +90,8 @@ function useNoticesOfTheSignIn(accountId: string | null | undefined): void {
  * (annotation-submission design D5): they are in memory only. So are a
  * reviewer's corrections and the decisions that could not be saved
  * (annotation-review-unit ui-design §頁籤); his saved decisions are not asked about.
- * What a project leader has not confirmed is kept the same way.
+ * What a project leader has not confirmed is kept the same way, the exceptions
+ * and the rulings on what no arbiter may rule on.
  *
  * The first account read after a full page load, and every change of account
  * after that, deletes New Task's reload saves of any other account; once
@@ -145,6 +149,7 @@ export function AppRoot() {
         pruneUnsavedAnswers(live);
         pruneUnsavedReviews(live);
         pruneUnsavedExceptions(live);
+        pruneUnsavedLeaderRulings(live);
         if (!tabs.some((tab) => tab.display.kind === "taskNew")) clearTaskNewDraft();
       }),
     [],
@@ -155,7 +160,10 @@ export function AppRoot() {
   const exceptionsUnsaved = useSyncExternalStore(subscribeUnsavedExceptions, () =>
     hasUnsavedExceptions(),
   );
-  const isAsking = answersUnsaved || reviewsUnsaved || exceptionsUnsaved;
+  const rulingsUnsaved = useSyncExternalStore(subscribeUnsavedLeaderRulings, () =>
+    hasUnsavedLeaderRulings(),
+  );
+  const isAsking = answersUnsaved || reviewsUnsaved || exceptionsUnsaved || rulingsUnsaved;
   useEffect(() => {
     if (!isAsking) return;
     const ask = (event: BeforeUnloadEvent) => {

@@ -65,14 +65,14 @@ async def engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
         await clear_accounts(db_engine)
 
 
-def _open(path: Path) -> AsyncEngine:
+def open_file(path: Path) -> AsyncEngine:
     return create_engine(DatabaseSettings(database_url=None, sqlite_path=path))
 
 
 @pytest.fixture
 async def lite(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
     """Yield a SQLite file right below the revision with a unit that waits for the leader."""
-    engine = _open(tmp_path / "own.db")
+    engine = open_file(tmp_path / "own.db")
     try:
         await run_alembic(engine, "upgrade", BEFORE)
         await write_undecided(engine, "lite")
@@ -203,7 +203,7 @@ async def test_the_way_back_sees_a_resolution_that_is_being_written(engine: Asyn
         )
         going = asyncio.create_task(run_alembic(engine, "downgrade", BEFORE))
         try:
-            await _until_somebody_waits(engine)
+            await until_somebody_waits(engine)
             assert not going.done()
         finally:
             await writer.commit()
@@ -213,7 +213,7 @@ async def test_the_way_back_sees_a_resolution_that_is_being_written(engine: Asyn
     assert await _count(engine) == 1
 
 
-async def _until_somebody_waits(engine: AsyncEngine) -> None:
+async def until_somebody_waits(engine: AsyncEngine) -> None:
     waits = text(
         "SELECT count(*) FROM pg_stat_activity"
         " WHERE datname = current_database() AND wait_event_type = 'Lock'"
@@ -259,11 +259,11 @@ async def test_the_stored_definitions_are_those_of_the_models(
 ) -> None:
     """Word for word what the models would create; SQLAlchemy fixes no order of constraints."""
     await run_alembic(lite, "upgrade", REVISION)
-    made = _open(tmp_path / "models.db")
+    made = open_file(tmp_path / "models.db")
     try:
         async with made.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
-        stored, fresh = await _definitions(lite), await _definitions(made)
+        stored, fresh = await definitions(lite), await definitions(made)
     finally:
         await made.dispose()
 
@@ -274,14 +274,14 @@ async def test_the_stored_definitions_are_those_of_the_models(
         assert columns[0] == columns[1], name
 
 
-async def _definitions(engine: AsyncEngine) -> dict[str, str]:
+async def definitions(engine: AsyncEngine) -> dict[str, str]:
     async with engine.connect() as conn:
         rows = await conn.execute(text("SELECT name, sql FROM sqlite_master WHERE sql NOT NULL"))
         return {name: sql for name, sql in rows}
 
 
 @contextmanager
-def _at(engine: AsyncEngine, start: str, action: Any) -> Iterator[None]:
+def at_statement(engine: AsyncEngine, start: str, action: Any) -> Iterator[None]:
     """Do ``action`` right before the first statement that starts with ``start`` is sent."""
     done = False
 
@@ -324,11 +324,11 @@ async def test_a_killed_process_leaves_the_old_schema_whole(
             if not file.name.endswith("-shm"):
                 shutil.copy(file, dead / file.name)
 
-    with _at(lite, point, copy):
+    with at_statement(lite, point, copy):
         await run_alembic(lite, direction, target)
     finished = await state(lite)
 
-    again = _open(dead / "own.db")
+    again = open_file(dead / "own.db")
     try:
         assert await state(again) == before
         await run_alembic(again, direction, target)
@@ -353,7 +353,7 @@ async def test_a_failure_takes_everything_back(
     def fail() -> None:
         raise OSError("made up")
 
-    with _at(engine, point, fail), pytest.raises(OSError, match="made up"):
+    with at_statement(engine, point, fail), pytest.raises(OSError, match="made up"):
         await run_alembic(engine, direction, target)
 
     assert await state(engine) == before

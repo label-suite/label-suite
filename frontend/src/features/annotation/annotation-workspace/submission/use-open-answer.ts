@@ -21,20 +21,16 @@ import { useItemAnswer, type ItemAnswer, type OutputAnswer } from "../answering/
 import type { ItemReading } from "../annotation-workspace-cache";
 import { IsReadingFirst } from "../guideline-files-context";
 import { reviewLockOf, type ReviewLock } from "./answer-lock";
+import { takeReading, type Loss } from "./round-rules";
 import { sentAnswer } from "./sent-answer";
 import type { StoredOutput } from "./stored-answer";
 import {
-  discardAnswer,
   getAnswer,
   isUnsaved,
-  keptAnswer,
   placeAnswer,
-  refreshAnswer,
-  startAnswer,
   subscribeUnsavedAnswers,
   updateAnswer,
   writeUnderWay,
-  type AnswerRead,
   type AnswerWrite,
 } from "./unsaved-answers";
 import { leadClock, useLeadTime } from "./use-lead-time";
@@ -55,8 +51,8 @@ export interface OpenAnswerOptions {
   item: AnswerItem;
   /** Its place in his own list; null while it is not known. */
   position: number | null;
-  /** What he had filled in could not be kept: tells him, and which lock of a review took it. */
-  onLost: (lock: ReviewLock | null) => void;
+  /** What he had filled in could not be kept: tells him what is known of it, and which lock of a review took it. */
+  onLost: (loss: Loss, lock: ReviewLock | null) => void;
   /** A later reading has a lock of a review, and nothing of his is lost: tells who cannot see it. */
   onLocked: (lock: ReviewLock) => void;
 }
@@ -107,43 +103,38 @@ function useOpening(
   settings: string,
 ): void {
   const { answerKey: key, reading, confirmed, position, onLost, onLocked } = options;
-  const { status, revision } = reading.data.answer;
-  const read: AnswerRead = { status, revision, settings };
   const lock = reviewLockOf(reading.data.answer.lock);
   const lockBefore = useRef(lock);
+  /** The reading that was taken last while nothing was written. */
+  const taken = useRef<ItemReading | null>(null);
+  const isWriting = useSyncExternalStore(
+    subscribeUnsavedAnswers,
+    () => writeUnderWay(key) !== null,
+  );
 
-  const start = () => {
+  const take = (isConfirmed: boolean) => {
+    const { status, revision } = reading.data.answer;
     const clock = leadClock({ timestamp: reading.meta.timestamp, receivedAt: reading.receivedAt });
-    startAnswer(key, { ...read, ...fresh, position, clock });
-  };
-  const startOver = () => {
-    discardAnswer(key);
-    onLost(lock);
-    start();
+    const start = { status, revision, settings, ...fresh, position, clock };
+    return takeReading({ key, start, isConfirmed, isGivenUp: isGivenUp(reading) });
   };
   // The page is mounted anew for another item and for other settings, so this is the opening.
   useLayoutEffect(() => {
-    const found = keptAnswer(key, read);
-    if (found.kind === "outdated") startOver();
-    else if (found.kind === "none") start();
+    take(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for an opening; a later reading is the next effect's
   }, [key]);
 
   useEffect(() => {
-    if (!confirmed) return;
-    const found = keptAnswer(key, read);
+    // The end of a write has news only when a reading came meanwhile and was put aside.
+    if (!confirmed || (!isWriting && taken.current === reading)) return;
+    if (!isWriting) taken.current = reading;
     const isNews = lock !== null && lockBefore.current === null;
-    lockBefore.current = lock;
-    if (found.kind === "outdated" || (found.kind === "kept" && isGivenUp(reading))) {
-      // A write under way finds that out for itself, and tells it once.
-      if (writeUnderWay(key) === null) startOver();
-      return;
-    }
-    if (isNews && writeUnderWay(key) === null) onLocked(lock);
-    if (getAnswer(key) === null) start();
-    else refreshAnswer(key, { ...read, ...fresh, position });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for a reading
-  }, [key, confirmed, reading, settings]);
+    if (!isWriting) lockBefore.current = lock;
+    const loss = take(true);
+    if (loss !== null) onLost(loss, lock);
+    else if (isNews && !isWriting) onLocked(lock);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for a reading, and again when a write that kept it from being taken is over
+  }, [key, confirmed, reading, settings, isWriting]);
 
   useEffect(() => {
     placeAnswer(key, position);

@@ -16,13 +16,15 @@ import type { OutputAnswer } from "../answering/use-item-answer";
 import type { StoredOutput, StoredStatus } from "./stored-answer";
 import type { LeadClock } from "./use-lead-time";
 
-/** Whose answer it is: the four together. */
+/** Whose answer it is: all of it together. An item of another round is another answer. */
 export interface AnswerPlace {
   /** The workspace tab. */
   tabId: string;
   taskId: string;
   runType: AnnotationRunType;
   itemId: string;
+  /** The round the item was read in (`roundOf`). */
+  round: string;
 }
 
 /** What was read of an item, to tell whether a kept answer still belongs to it. */
@@ -117,8 +119,8 @@ function forget(gone: (key: string, answer: KeptAnswer) => boolean): void {
 }
 
 /** The key of an item's answer. */
-export function answerKey({ tabId, taskId, runType, itemId }: AnswerPlace): string {
-  return [tabId, taskId, runType, itemId].join(SEPARATOR);
+export function answerKey({ tabId, taskId, runType, itemId, round }: AnswerPlace): string {
+  return [tabId, taskId, runType, itemId, round].join(SEPARATOR);
 }
 
 function isOfTab(key: string, tabId: string): boolean {
@@ -140,9 +142,9 @@ function differs(answer: KeptAnswer): boolean {
 }
 
 /**
- * Whether it belongs to other settings or to an earlier round (design D4). In
- * one round an item nobody saved has the same revision at every reading, so
- * another one says that the item was given out anew.
+ * Whether it belongs to other settings, or the item was taken from him and given
+ * back within the round (design D4): an item nobody saved has the same revision
+ * at every reading until then.
  */
 function isOutdated(answer: KeptAnswer, read: AnswerRead): boolean {
   const givenAnew = read.status === "pending" && read.revision !== answer.revision;
@@ -265,9 +267,22 @@ export function answerRefused(key: string, sent: SentAnswer): void {
   settle(key, sent, {});
 }
 
+/** The answers of the same item in every round, or in the others alone. */
+export function roundsOfItem(key: string, isOthersOnly = false): string[] {
+  const item = key.slice(0, key.lastIndexOf(SEPARATOR) + 1);
+  return [...answers.keys()].filter(
+    (other) => other.startsWith(item) && !(isOthersOnly && other === key),
+  );
+}
+
 /** Forgets one item's answer. */
 export function discardAnswer(key: string): void {
   forget((other) => other === key);
+}
+
+/** The keys of everything that is kept for a workspace tab. */
+export function keysOfTab(tabId: string): string[] {
+  return [...answers.keys()].filter((key) => isOfTab(key, tabId));
 }
 
 /** Forgets every answer of a workspace tab: the task may not be shown there any more. */
@@ -287,13 +302,18 @@ export function hasUnsavedAnswers(tabId?: string): boolean {
   );
 }
 
-/** The items of a workspace tab that are not saved, in the order of his list; unknown places come last. */
+/**
+ * The items of a workspace tab that are not saved, in the order of his list;
+ * unknown places come last. One that is not saved in two rounds is there once.
+ */
 export function unsavedAnswers(tabId: string): UnsavedItem[] {
   const placeOf = ({ position }: UnsavedItem) => position ?? Number.MAX_SAFE_INTEGER;
-  return [...answers]
+  const items = [...answers]
     .filter(([key, answer]) => isOfTab(key, tabId) && differs(answer))
-    .map(([key, { position }]) => ({ itemId: key.split(SEPARATOR)[3] ?? "", position }))
-    .sort((a, b) => placeOf(a) - placeOf(b));
+    .map(([key, { position }]) => ({ itemId: key.split(SEPARATOR)[3] ?? "", position }));
+  return [...new Map(items.map((item) => [item.itemId, item])).values()].sort(
+    (a, b) => placeOf(a) - placeOf(b),
+  );
 }
 
 /** What is being written of an item; null while nothing is. */

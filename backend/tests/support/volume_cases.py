@@ -36,6 +36,7 @@ class Case:
         rulings: What was ruled on; the measured reviewer arbitrates then.
         ruled_elsewhere: How many units of another task a ruling settled.
         resolved_elsewhere: How many units of another task the project leader settled.
+        people: How many annotators share the items evenly, one to each; see ``shared_run``.
     """
 
     tasks: int
@@ -61,6 +62,7 @@ class Case:
     rulings: Rulings | None = None
     ruled_elsewhere: int = 0
     resolved_elsewhere: int = 0
+    people: int = 0
 
 
 _DISPUTES = Rulings(left=2_000, many=2, idle=True)
@@ -68,6 +70,15 @@ _DISPUTES = Rulings(left=2_000, many=2, idle=True)
 
 _LEFT = Rulings(left=20_000, many=2, idle=True, resolved=10_000)
 """Of 20,000 units an arbiter took neither side of half are resolved, and two have 500 items."""
+
+_OPEN = Rulings(many=6, idle=True, nobody=True)
+"""Nobody arbitrates, so everything in dispute waits for the project leader; six have 500 items."""
+
+_PARTIES = Rulings(many=6, idle=True, parties=True)
+"""The same with two arbiters, who both had a part in every unit in dispute."""
+
+_POOL = Rulings(left=20_000, many=2, idle=True)
+"""An arbiter took neither side of 20,000 units, and nothing of them is resolved."""
 
 CASES = {
     "official": Case(tasks=1, items=200_000, per_item=1, official=True),
@@ -80,6 +91,9 @@ CASES = {
     "prefill": Case(tasks=1, items=200_000, per_item=1, prefilled=True),
     "prefill-shown": Case(tasks=1, items=10, per_item=1, prefilled=True, shown=True),
     "submit": Case(tasks=1, items=200_000, per_item=1, submitted=True),
+    "next-item": Case(tasks=1, items=200_000, per_item=1, people=50),
+    "next-item-more": Case(tasks=1, items=200_000, per_item=1, people=20),
+    "recount": Case(tasks=1, items=200_000, per_item=1, submitted=True),
     "dialogue": Case(tasks=1, items=10, per_item=1, talks=True),
     "review": Case(tasks=1, items=200_000, per_item=1, reviewers=10),
     "review-arbiter": Case(
@@ -191,6 +205,43 @@ CASES = {
         leads=True,
         disputed=1_000,
         rulings=Rulings(left=1_000, many=100, idle=True, one_left=True),
+    ),
+    "leader": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_OPEN,
+    ),
+    "leader-trial": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_OPEN,
+        trial=True,
+    ),
+    "leader-two": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_PARTIES,
+    ),
+    "leader-pool": Case(
+        tasks=1,
+        items=200_000,
+        per_item=1,
+        reviewers=10,
+        leads=True,
+        disputed=20_000,
+        rulings=_POOL,
     ),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

@@ -66,7 +66,7 @@
 | `components-showcase#state-default` | 樣本 |
 | `admin/user-management#state-default` | 本頁重寫的 `.page-btn`（`user-management.html:118`–`:136`） |
 | `task-management/task-list#state-default` | 本頁重寫的 `.page-btn`（`task-list.html:118`；markup `:351`–`:371`）；三種空／錯誤狀態整條隱藏 |
-| `task-management/task-detail`（`#tab-member-management`、`#tab-annotation-progress`、`#tab-annotation-results`、`#tab-work-log`） | 各 panel 的 `.page-btn`（`annotation-progress.html:48`、`:157`、`annotation-results.html:35`、`:84` 等） |
+| `task-management/task-detail`（`#tab-member-management`、`#tab-annotation-progress`、`#tab-annotation-results`、`#tab-work-log`） | 各 panel 的 `.page-btn`（`annotation-progress.html:48`、`:195`、`annotation-results.html:35`、`:84` 等） |
 | `annotation/annotation-list#state-default` | `.pagination`（`annotation-list.html:682`），「共 N 筆 · 第 N / N 頁」 |
 | `dataset/dataset-analysis-list`（`#state-default`） | `list-page.css` 的 `.pagination`（`dataset-analysis-list.html:312`–`:329`），`.page-size-select` 與 `.page-btn`；目前頁 `aria-current="page"`（`dataset-analysis-list.view.js:250`） |
 

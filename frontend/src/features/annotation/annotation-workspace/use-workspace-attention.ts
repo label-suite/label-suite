@@ -104,6 +104,22 @@ export interface FocusTargets {
 }
 
 /**
+ * Asks the workspace to take the focus to its title once it is open. That is for a
+ * link which leads into it: opened in any other way, it leaves the focus where it is.
+ *
+ * @returns Called with the exact address when the link is followed on this page.
+ */
+export function useAskForTitle(): (to: string) => void {
+  const request = useRequestListFocus(FOCUS_KEY);
+  return useCallback(
+    (to: string) => {
+      request("page" satisfies RetryTarget, { to });
+    },
+    [request],
+  );
+}
+
+/**
  * Sends the focus to what a retry brought, and to the page's title when the
  * element that had it is gone.
  *

@@ -885,7 +885,7 @@
    * undefined/null extras, so an event with no result to show (an
    * arbitration `reject`/`兩者皆非` outcome) ends up with no
    * `result_snapshot` key at all, same as before this parameter existed. */
-  function appendSampleTimelineEvent(taskId, runType, sampleId, action, role, reason, historySummary, identity, timing, resultSnapshot, itemId) {
+  function appendSampleTimelineEvent(taskId, runType, sampleId, action, role, reason, historySummary, identity, timing, resultSnapshot, itemId, choice) {
     if (reason == null) return false;
     /* FR-101 (issue singyichen/label-suite#908): same guard as markSampleSubmitted -- see its
        comment for the trigger's reasoning. submitArbitration()'s reviewer-
@@ -899,7 +899,7 @@
       bucket[sampleId] = entry;
     }
     appendHistoryEvent(entry, action, role, historySummary, actorIdFor(role, identity), Object.assign(
-      { reason: reason, result_snapshot: resultSnapshot || null, item_id: itemId || null },
+      { reason: reason, result_snapshot: resultSnapshot || null, item_id: itemId || null, choice: choice || null },
       timingFields(timing)
     ));
     writeSubmissionBucket(key, bucket);
@@ -3472,7 +3472,7 @@
       appendSampleTimelineEvent(
         taskId, runType, sampleId, 'adjudicated', 'reviewer',
         decision.reason, '', identity,
-        undefined, arbitrationFinalizedSnapshot(taskId, runType, sampleId, identity, decision.choice), decision.itemId
+        undefined, arbitrationFinalizedSnapshot(taskId, runType, sampleId, identity, decision.choice), decision.itemId, decision.choice
       );
     });
   }
@@ -3528,7 +3528,7 @@
         entry, 'adjudicated', 'project_leader', 'leader adjudication: ' + step.decision.itemId,
         /* Q45 第 8 條, as above: `|| ''` rather than `|| null`, because
            appendHistoryEvent drops only null/undefined extras. */
-        DEFAULT_PROJECT_LEADER_ID, { reason: step.decision.reason || '', result_snapshot: snapshot, leader_reason: step.decision.leaderReason }
+        DEFAULT_PROJECT_LEADER_ID, { reason: step.decision.reason || '', result_snapshot: snapshot, choice: step.decision.choice, leader_reason: step.decision.leaderReason }
       );
       writeSubmissionBucket(bucketKey, bucket);
     });

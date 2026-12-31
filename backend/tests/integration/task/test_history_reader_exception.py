@@ -144,6 +144,7 @@ async def test_all_units_of_a_page_are_asked_for_at_once(
             found = await REVIEW_STANDINGS.standings(account_db, viewer, some)
         counts.append(len(sent))
 
-    assert counts == [1, 1]
+    # What was left to him, the roster, two accounts, each of the two arbiters, what is open.
+    assert counts[0] == counts[1] == 6
     assert {unit for unit, each in found.items() if each.rules} == {units[0]}
     assert not any(e.reviews or e.arbitrates or e.arbitrated for e in found.values())

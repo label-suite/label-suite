@@ -1,12 +1,17 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TaskDetailData, TaskOverviewData } from "@/api/generated/label-suite.schemas";
+import type {
+  TaskDetailData,
+  TaskOverviewData,
+  TaskProgressConditionDataKey,
+} from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
 import { isTabOpen } from "../visible-tabs";
 import { BackToDraftDialog } from "./back-to-draft-dialog";
+import { LEADER_TAB } from "./completion-conditions";
 import type { ConditionTravel } from "./condition-link";
 import type { Translate } from "./condition-rows";
 import { DecisionBox } from "./decision-box";
@@ -49,6 +54,8 @@ interface OverviewContentProps extends Pick<
 > {
   /** The overview, once read. */
   overview: TaskOverviewData;
+  /** The conditions that are dealt with in 「標記進度」. */
+  places: readonly TaskProgressConditionDataKey[];
 }
 
 /** The overview's skeleton, with one 「載入中」 for screen readers. */
@@ -65,7 +72,7 @@ function OverviewLoading() {
 }
 
 /** The overview's six blocks in their card. */
-function OverviewContent({ overview, ...card }: OverviewContentProps) {
+function OverviewContent({ overview, places, ...card }: OverviewContentProps) {
   const { t } = useTranslation("taskDetail");
   const translate: Translate = (key, options) => t(key, options ?? {});
   const model = overviewModel(overview);
@@ -78,7 +85,7 @@ function OverviewContent({ overview, ...card }: OverviewContentProps) {
       <SamplePoolSplit summary={model.samplePool.summary} segments={model.samplePool.segments} />
       <NextStepCard
         nextStep={model.nextStep}
-        conditions={nextStepConditions(overview, translate, isTabOpen("annotation-progress"))}
+        conditions={nextStepConditions(overview, translate, places)}
         {...card}
       />
       <TrialRoundTable
@@ -119,6 +126,7 @@ export function OverviewTab({
   }, [lost, onAccessLoss]);
 
   const { overview } = read;
+  const places = isTabOpen("annotation-progress", task.viewer.roles) ? LEADER_TAB : [];
   // Someone who may not act any more has no dialog; while the overview is unread, one stays.
   const mayAct = overview?.publications !== null;
   return (
@@ -128,6 +136,7 @@ export function OverviewTab({
       {overview === null ? null : (
         <OverviewContent
           overview={overview}
+          places={places}
           travel={travel}
           missingAnswers={flow.missingAnswers}
           sending={sending}

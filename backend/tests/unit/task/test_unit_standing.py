@@ -25,7 +25,7 @@ def _unit(*resolutions: ResolutionRow) -> UnitRulings:
     """Return a unit with an item an arbiter decided and two he left, one of another type."""
     ruled: tuple[Any, ...] = (("marks", "annotator"), ("marks", "neither"), ("label", "neither"))
     votes = [
-        VoteRow(vote_id, kind, "CANARY", choice, "")
+        VoteRow(vote_id, kind, "CANARY", choice, "", "arbiter")
         for vote_id, (kind, choice) in zip(VOTES, ruled, strict=True)
     ]
     return UnitRulings(

@@ -125,6 +125,10 @@
     leader_ruled: ['project_leader'],
     dispute_sources: ['reviewer'],
     ruled_waiting: ['reviewer'],
+    ruled_items: ['reviewer'],
+    leader_ruled_items: ['reviewer'],
+    leader_finalized: ['reviewer'],
+    leader_finalized_exception: ['reviewer'],
     ruled_meanwhile: ['reviewer'],
     finalized_meanwhile: ['reviewer'],
     review_changed: ['reviewer'],
@@ -213,6 +217,45 @@
     };
   }
 
+  /* 三種輸出類型、八個爭議項的單位（04-02-S497）：只在一處的「台中」「台南」、在兩個位置的「台北」、改了類型的
+     「高雄」（兩項）、多維度的「流暢度」與單一標籤。 */
+  function seedEightItemUnit(profile, context, reviewerId) {
+    var record = profile.datasetRecords[0];
+    var text = '台中與台南的門市週六開幕，台北店與高雄店延長營業，台北店另外加開早班。';
+    Object.keys(profile.fieldRoleMap).forEach(function (col) { if (profile.fieldRoleMap[col] === 'output') delete record[col]; });
+    record[inputColumn(profile)] = text;
+    profile.outputs = [
+      { type: 'entity_recognition', config: { entities: [{ name: 'LOC', color: '#10B981' }, { name: 'ORG', color: '#0EA5E9' }] } },
+      { type: 'multi_dim', config: { dimensions: [{ name: '流暢度', min: 1, max: 5, step: 1 }, { name: '正確度', min: 1, max: 5, step: 1 }] } },
+      { type: 'single_label', config: { label_options: [{ name: 'positive', color: '#10B981' }, { name: 'neutral', color: '#F59E0B' }] } },
+    ];
+    /* 負責人裁定照任務清單上的輸出類型找爭議項；只改這一頁記憶體裡的那一份。 */
+    window.LabelSuiteTaskListData.tasks.filter(function (task) { return task.id === profile.id; })[0].outputTypes =
+      profile.outputs.map(function (output) { return output.type; });
+    function mark(word, type, from) {
+      var start = text.indexOf(word, from || 0);
+      return { text: word, type: type, start: start, end: start + word.length };
+    }
+    function answer(entities, fluency, label) {
+      return { previewEntities: entities, previewTriples: [], previewState: {
+        multi_dim: { dims: { 流暢度: { value: fluency }, 正確度: { value: 4 } }, _seeded: true }, single_label: { selected: label, _seeded: true },
+      } };
+    }
+    return submitReviewedUnit(profile, context, window.LabelSuiteAnnotationWorkspaceData.getRecordId(record, 0), reviewerId,
+      answer([mark('台中', 'LOC'), mark('台南', 'LOC'), mark('台北', 'LOC'), mark('台北', 'LOC', 20), mark('高雄', 'LOC')], 3, 'positive'),
+      Object.assign(answer([mark('高雄', 'ORG')], 4, 'neutral'), {
+        decisions: { entity_recognition: 'modify', multi_dim: 'modify', single_label: 'modify' },
+        reasons: { entity_recognition: '', multi_dim: '', single_label: '' },
+      }));
+  }
+
+  /* 八項的裁定：「台中」、前一個「台北」與單一標籤採標記員，「台南」兩者皆非，其他採審核員。 */
+  function eightItemChoice(item) {
+    var value = item.annotatorValue;
+    if (item.outKey === 'single_label' || (value && (value.text === '台中' || (value.text === '台北' && value.start < 20)))) return 'adopt_a';
+    return value && value.text === '台南' ? 'reject' : 'adopt_b';
+  }
+
   /* 專案負責人收尾一個爭議項，沒指定就是第二個。 */
   function settleException(profile, context, unit, action, item, value) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
@@ -283,9 +326,18 @@
       }));
   }
 
-  /* 任務詳情（sim_leader_units=1）：兩個單位等負責人裁定，試標與正式標記都有，只在那一頁的記憶體。 */
-  function seedLeaderUnits(profile) {
+  /* 任務詳情的 `sim_leader_units`：`1` 兩個單位等負責人裁定，`long` 同上而題目很長，`many` 43 個單位、57 個例外項（只有正式標記）。
+     前兩種試標與正式標記都有；都只在那一頁的記憶體。 */
+  function seedLeaderUnits(profile, variant) {
     keepAnswersInMemory(profile.id);
+    if (variant === 'many') {
+      seedManyLeaderUnits(profile);
+      return;
+    }
+    if (variant === 'long') {
+      var column = inputColumn(profile);
+      profile.datasetRecords[0][column] += '患者七十二歲，三天前開始胸悶與呼吸急促，活動後加劇，夜間需要墊高枕頭才能入睡；過去有高血壓、第二型糖尿病與陣發性心房顫動，規律服用抗凝血藥物，近一個月因為牙科處置自行停藥兩週。'.repeat(6);
+    }
     ['dry_run', 'official_run'].forEach(function (runType) {
       /* 沒有關係識別的任務（T002、T006、T007）：一個單位，兩項都留下就合不起來（03-03-S511）。 */
       if (!annotatedFirstSample(profile, 3, 2)) {
@@ -295,6 +347,40 @@
       seedRelationUnit(profile, { runType: runType, identity: {} }, false, '113450022');
       seedRelationUnit(profile, { runType: runType, identity: {} }, true, 'kioleemg12');
     });
+  }
+
+  /* 前 43 筆各有一個單位等裁定，後 19 筆的三項都已經由負責人裁為「兩者皆非」。 */
+  function seedManyLeaderUnits(profile) {
+    var first = profile.datasetRecords[0];
+    for (var n = 1; n <= 62; n += 1) {
+      var record = Object.assign({}, first, { id: 'demo-' + String(n).padStart(3, '0') });
+      profile.datasetRecords.push(record);
+      var one = Object.assign({}, profile, { datasetRecords: [record] });
+      var context = { runType: 'official_run', identity: { annotatorId: n % 2 ? '113450022' : 'kioleemg12' } };
+      if (n <= 43) {
+        seedRelationUnit(one, context, n % 3 === 0);
+        continue;
+      }
+      var unit = seedReviewedUnit(one, context, 'reviewer_wang', 'approve');
+      window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(profile.id, context.runType, unit.sampleId,
+        unit.items.map(function (item) {
+          return { annotatorId: context.identity.annotatorId, itemId: item.outKey + '::' + item.key, choice: 'reject', reason: '' };
+        }), []);
+    }
+  }
+
+  /* 任務詳情的 `sim_leader_event`：審核員在別的視窗又送出一次審核，改了理由，或改判為全部通過（單位因此定稿）。 */
+  function changeLeaderReview(unit, isApproved) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var identity = { annotatorId: unit.annotatorId };
+    identity.reviewerId = data.getStickyReviewerId(unit.taskId, unit.runType, unit.sampleId, identity);
+    var review = JSON.parse(JSON.stringify(data.getSubmission(unit.taskId, 'reviewer', unit.runType, unit.sampleId, identity)));
+    Object.keys(review.decisions).forEach(function (type) {
+      if (isApproved) review.decisions[type] = 'approve';
+      else if (review.decisions[type] !== 'approve') review.reasons = Object.assign({}, review.reasons, { [type]: '再看一次，還是覺得不對。' });
+    });
+    if (isApproved) Object.assign(review, JSON.parse(JSON.stringify(data.getSubmission(unit.taskId, 'annotator', unit.runType, unit.sampleId, identity))), { decisions: review.decisions, reasons: {} });
+    data.markSampleSubmitted(unit.taskId, 'reviewer', unit.runType, unit.sampleId, review, '', identity);
   }
 
   /* 審核員在別的視窗又送出一次審核。 */
@@ -605,6 +691,32 @@
         return i === 2 ? { choice: 'reject', reason: '兩邊的範圍都不對。' } : { choice: i ? 'adopt_b' : 'adopt_a' };
       });
     },
+
+    /* 操作紀錄有八筆「仲裁定案」，每一種寫法都看得到（04-02-S497）；`leader_ruled_items` 由專案負責人裁定。 */
+    ruled_items: function (profile, context) {
+      voteOnUnit(profile, context, seedEightItemUnit(profile, context, 'reviewer_wang'), function (item) { return { choice: eightItemChoice(item) }; });
+    },
+    leader_ruled_items: function (profile, context) {
+      var unit = seedEightItemUnit(profile, context, 'reviewer_chen');
+      window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(profile.id, context.runType, unit.sampleId,
+        unit.items.map(function (item) {
+          return { annotatorId: unit.identity.annotatorId, itemId: item.outKey + '::' + item.key, choice: eightItemChoice(item), reason: '' };
+        }));
+    },
+
+    /* 由專案負責人裁定而定稿的單位：每一項都採一邊，或有一項「兩者皆非」又在最終例外池收尾（04-02-S496）。 */
+    leader_finalized: function (profile, context, hasException) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_chen', 'approve');
+      if (!unit) return;
+      window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(profile.id, context.runType, unit.sampleId,
+        unit.items.map(function (item, i) {
+          return { annotatorId: unit.identity.annotatorId, itemId: item.outKey + '::' + item.key, reason: '',
+            choice: hasException === true && i === 2 ? 'reject' : i ? 'adopt_b' : 'adopt_a' };
+        }));
+      pause();
+      if (hasException === true) settleException(profile, context, unit, 'adopt_annotator', unit.items[2]);
+    },
+    leader_finalized_exception: function (profile, context) { SIM_STATES.leader_finalized(profile, context, true); },
 
     /* 仲裁版面開著的時候，另一位仲裁者先裁定了：一項兩者皆非，或全部採 A（單位已定稿）。 */
     ruled_meanwhile: function (profile, context, isFinal) {
@@ -944,5 +1056,5 @@
   }
 
   window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people,
-    personParts: personParts, accountCode: accountCode, seedLeaderUnits: seedLeaderUnits, NAMESAKES: NAMESAKES };
+    personParts: personParts, accountCode: accountCode, seedLeaderUnits: seedLeaderUnits, changeLeaderReview: changeLeaderReview, NAMESAKES: NAMESAKES };
 })();

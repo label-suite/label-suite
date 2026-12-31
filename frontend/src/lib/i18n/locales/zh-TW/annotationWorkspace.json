@@ -162,6 +162,7 @@
     "notStored": "剛才的內容沒有存入。",
     "alreadySubmitted": "這一筆已經送出。要修改的話，改好之後再按一次「送出標記」。",
     "closed": "這一回合已經結束，不能再修改或送出。",
+    "notKnown": "沒有收到回應，不確定有沒有存入。",
     "unsure": "沒有收到回應，不確定有沒有存入。你填的內容還在，請再按一次。",
     "invalid": "這一項的內容不符合任務設定，沒有存入。",
     "tooLarge": "這一筆的內容太大，沒有存入。請減少一些再試一次。",
@@ -221,14 +222,16 @@
       "disputed": "此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。",
       "arbitration": "此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。",
       "exception": "此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。",
-      "revised": "此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。"
+      "revised": "此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。",
+      "leader": "此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。"
     },
     "track": {
       "label": "審核單位狀態",
       "current": "目前：",
       "approved": "審核通過",
       "disputed": "修正或無法裁決",
-      "arbitrated": "仲裁後"
+      "arbitrated": "仲裁後",
+      "leaderRuled": "負責人裁定後"
     },
     "guidance": {
       "open": "審核決策說明",
@@ -329,7 +332,9 @@
         "custom": "自訂答案",
         "excluded": "排除於資料集"
       },
-      "arbiterRole": "仲裁者"
+      "arbiterRole": "仲裁者",
+      "leader": "負責人裁定 {{choice}}",
+      "leaderNeither": "負責人裁定 兩者皆非"
     },
     "own": {
       "title": "你已送出此單位的審核決策",
@@ -373,10 +378,10 @@
     },
     "ownFirst": "先送出自己的標記，才能處置這一筆",
     "title": "例外池收尾",
-    "note": "仲裁判定兩者皆非的爭議項，由專案負責人逐項決定最終處置。",
+    "note": "裁定為兩者皆非的爭議項，由專案負責人逐項決定最終處置。",
     "left": "這個審核單位還有 {{n}} 項待處置（含這一項）。",
     "people": "標記員：{{annotator}} · 審核員：{{reviewer}}",
-    "ruler": "仲裁者：{{arbiter}} · 兩者皆非理由：{{reason}}",
+    "ruler": "{{source}} · 兩者皆非理由：{{reason}}",
     "action": {
       "annotator": "採用標記員答案",
       "reviewer": "採用審核員答案",
@@ -405,12 +410,65 @@
       "done": "已完成處置",
       "changed": "這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。",
       "entitiesChanged": "用到的實體在你開啟之後有變動，這次沒有存入。清單已經更新，請看過再確認一次。",
-      "handled": "這一項已經處置過了，換到另一項。",
-      "empty": "最終例外池已清空"
+      "handled": "這一項已經處置過了，換到另一項。"
     },
     "unsaved": {
       "description": "還沒存下來的有 {{n}} 項例外：{{list}}。關閉後這些內容就沒了。"
     },
-    "heading": "例外處置：{{task}}，{{place}}"
+    "heading": "例外處置：{{task}}，{{place}}",
+    "arbiter": "仲裁者：{{name}}"
+  },
+  "leader": {
+    "source": {
+      "leader_no_arbiter": "負責人裁定（無指定仲裁者）",
+      "leader_arbiters_involved": "負責人裁定（仲裁者都標記過或審過這個單位）"
+    },
+    "pageSize": "{{size}} / 頁",
+    "pool": {
+      "title": "最終例外池 · {{n}} 項待處置",
+      "note": "裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果。例外池清空前，回合不會結束，任務也無法標記完成。",
+      "empty": "最終例外池已清空",
+      "error": "最終例外池載入失敗",
+      "pages": "最終例外池分頁",
+      "info": "共 {{total}} 項 · 第 {{page}} / {{pages}} 頁",
+      "sample": "樣本 ID",
+      "annotator": "標記員",
+      "reviewer": "審核員",
+      "outputType": "爭議輸出類型",
+      "source": "定案來源與理由",
+      "enteredAt": "落入例外池時間",
+      "actions": "操作",
+      "from": "{{source}} · {{reason}}",
+      "hidden": "送出後顯示",
+      "resolve": "進入處置",
+      "resolveNamed": "進入處置：{{unit}}",
+      "table": "最終例外池"
+    },
+    "rulings": {
+      "title": "負責人裁定 · {{n}} 項待裁定",
+      "no_arbiter": "本任務未指定仲裁者，爭議項目由專案負責人裁定；裁定理由選填。",
+      "arbiters_involved": "沒有仲裁者可以裁定的爭議項目，由專案負責人裁定；裁定理由選填。",
+      "error": "負責人裁定載入失敗",
+      "unitError": "這個審核單位載入失敗",
+      "pages": "負責人裁定分頁",
+      "info": "共 {{total}} 個審核單位 · 第 {{page}} / {{pages}} 頁",
+      "count": "{{n}} 項待裁定",
+      "chosen": "已選 {{n}} 項",
+      "reviewer": "審核員：{{name}}",
+      "hidden": "{{type}} · {{n}} 項，送出後顯示",
+      "hiddenOne": "{{type}} · {{n}} 項，送出後顯示",
+      "ownFirst": "先送出自己的標記，才能裁定這一筆",
+      "confirm": "確認裁定",
+      "done": "已完成裁定：{{unit}}",
+      "arbiterNow": "現在有仲裁者可以裁定「{{unit}}」，這次沒有存入。",
+      "noLonger": "{{unit}}現在不用由你裁定了，剛才選的沒有存入。",
+      "separator": "、",
+      "question": "題目",
+      "unsaved": {
+        "settings": "設定有尚未儲存的變更；",
+        "work": "任務有尚未完成的變更；",
+        "both": "{{first}}另有 {{n}} 個審核單位的裁定還沒確認：{{units}}。關閉後這些內容就沒了。"
+      }
+    }
   }
 }

@@ -45,6 +45,8 @@
       wsStatusSaved: '已儲存',
       wsStatusPending: '待標記',
       wsHistoryEmpty: '這一筆還沒有操作紀錄',
+      wsHistoryAdoptAnnotator: '{item}：採標記員答案',
+      wsHistoryAdoptReviewer: '{item}：採審核員答案',
       wsHistoryNeither: '兩者皆非，移入最終例外池',
       wsHistoryLeadTimeUnknown: '未知',
       wsHistoryRoleAnnotator: '標記員',
@@ -206,15 +208,13 @@
       exceptionActionCustomAnswer: '自訂答案',
       exceptionActionExcludeFromDataset: '排除於資料集',
       wsExceptionPoolTitle: '例外池收尾',
-      wsExceptionPoolNote: '仲裁判定兩者皆非的爭議項，由專案負責人逐項決定最終處置。',
+      wsExceptionPoolNote: '裁定為兩者皆非的爭議項，由專案負責人逐項決定最終處置。',
       exceptionPoolContextTpl: '標記員：{a} · 審核員：{b}',
       exceptionPoolReasonPlaceholder: '處置理由（選填）',
       exceptionPoolConfirmLabel: '確認處置',
       exceptionPoolOriginTpl: '仲裁者：{arbiter} · 兩者皆非理由：{reason}',
       exceptionPoolOriginLeaderTpl: '負責人裁定（無指定仲裁者） · 兩者皆非理由：{reason}',
       exceptionPoolOriginAllReviewedTpl: '負責人裁定（仲裁者都標記過或審過這個單位） · 兩者皆非理由：{reason}',
-      leaderAdjudicationSourceLabel: '負責人裁定（無指定仲裁者）',
-      leaderAdjudicationAllReviewedLabel: '負責人裁定（仲裁者都標記過或審過這個單位）',
       customAnswerScope: '這個答案會取代「{output}」的整份答案。',
       customAnswerScopeOthers: '這個答案會取代「{output}」的整份答案，並一併收尾同一個審核單位的另外 {n} 項：{list}',
       customAnswerScopeSettled: '已經定案的 {m} 項也會被取代：{list}',
@@ -236,6 +236,7 @@
       trackBranchSame: '審核通過',
       trackBranchDiffering: '修正或無法裁決',
       trackBranchArbitrated: '仲裁後',
+      trackBranchLeader: '負責人裁定後',
       flowDrawerOpen: '流程與目前狀態',
       flowDrawerTitle: '流程與目前狀態',
       flowDrawerCloseAria: '關閉流程與目前狀態',
@@ -244,6 +245,7 @@
       flowRouteSameFinalized: '此單位經由「審核通過」直接定稿。',
       flowRouteDifferingDisputed: '此單位經由「修正或無法裁決」進入爭議，等待仲裁或例外池處置。',
       flowRouteDifferingArbitrated: '此單位經由「修正或無法裁決」進入爭議，仲裁後定稿。',
+      flowRouteDifferingLeader: '此單位經由「修正或無法裁決」進入爭議，專案負責人裁定後定稿。',
       flowRouteRevised: '此單位經由「修正或無法裁決」進入爭議，審核員改判為全部通過後定稿。',
       flowRouteDifferingException: '此單位經由「修正或無法裁決」進入爭議，例外池收尾後定稿。',
       unitStateFinalizedNote: '已鎖定',
@@ -295,6 +297,8 @@
       wsStatusSaved: 'Saved',
       wsStatusPending: 'Pending',
       wsHistoryEmpty: 'This item has no activity yet',
+      wsHistoryAdoptAnnotator: '{item}: adopted the annotator answer',
+      wsHistoryAdoptReviewer: '{item}: adopted the reviewer answer',
       wsHistoryNeither: 'Neither side adopted, moved to the final exception pool',
       wsHistoryLeadTimeUnknown: 'Unknown',
       wsHistoryRoleAnnotator: 'Annotator',
@@ -440,7 +444,7 @@
       traceAnnotator: 'Annotated A',
       traceReviewer: 'Reviewed B ({decision})',
       traceArbiter: 'Arbitrated {choice}',
-      traceLeader: 'Leader ruled {choice}',
+      traceLeader: 'Leader adjudication {choice}',
       traceException: 'Exception settled ({action})',
       finalizedBasisArbitrationAnnotator: 'Arbitration adopted the annotator answer',
       finalizedBasisArbitrationReviewer: 'Arbitration adopted the reviewer answer',
@@ -456,15 +460,13 @@
       exceptionActionCustomAnswer: 'Custom answer',
       exceptionActionExcludeFromDataset: 'Exclude from dataset',
       wsExceptionPoolTitle: 'Exception pool disposition',
-      wsExceptionPoolNote: 'Dispute items arbitration marked neither side adoptable, decided one at a time by a project leader.',
+      wsExceptionPoolNote: 'Disputed items ruled "Neither", decided one at a time by a project leader.',
       exceptionPoolContextTpl: 'Annotator: {a} · Reviewer: {b}',
       exceptionPoolReasonPlaceholder: 'Reason for this disposition (optional)',
       exceptionPoolConfirmLabel: 'Confirm disposition',
       exceptionPoolOriginTpl: 'Arbiter: {arbiter} · Rejected because: {reason}',
       exceptionPoolOriginLeaderTpl: 'Leader adjudication (no arbiter designated) · Rejected because: {reason}',
       exceptionPoolOriginAllReviewedTpl: 'Leader adjudication (every arbiter annotated or reviewed this unit) · Rejected because: {reason}',
-      leaderAdjudicationSourceLabel: 'Leader adjudication (no arbiter designated)',
-      leaderAdjudicationAllReviewedLabel: 'Leader adjudication (every arbiter annotated or reviewed this unit)',
       customAnswerScope: 'This answer replaces the whole {output} answer.',
       customAnswerScopeOthers: 'This answer replaces the whole {output} answer and also settles {n} other items of this review unit: {list}',
       customAnswerScopeSettled: '{m} items already settled will also be replaced: {list}',
@@ -486,6 +488,7 @@
       trackBranchSame: 'Review approved',
       trackBranchDiffering: 'Modified or cannot adjudicate',
       trackBranchArbitrated: 'After arbitration',
+      trackBranchLeader: 'After leader ruling',
       flowDrawerOpen: 'Flow & current status',
       flowDrawerTitle: 'Flow & current status',
       flowDrawerCloseAria: 'Close flow and current status',
@@ -494,6 +497,7 @@
       flowRouteSameFinalized: 'This unit was finalized directly through “Review approved”.',
       flowRouteDifferingDisputed: 'This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.',
       flowRouteDifferingArbitrated: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.',
+      flowRouteDifferingLeader: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it.',
       flowRouteRevised: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.',
       flowRouteDifferingException: 'This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.',
       unitStateFinalizedNote: 'locked',
@@ -2861,27 +2865,48 @@
   function historyLabel(outKey) { return outputLabel(outKey) + (state.lang === 'en' ? ': ' : '：'); }
 
   /* 事件裁的是哪一項；操作紀錄可能有好幾位標記員的單位，要從那一位的爭議項裡找。 */
-  function historyItemLabel(itemId, annotatorId) {
-    var outKey = itemId.split('::')[0];
-    return disputeItemLabel(window.LabelSuiteAnnotationWorkspaceData.getDisputeItems(
-      currentProfile.id, currentRunType, currentSampleId, { annotatorId: annotatorId }, state.selectedOutputTypes
-    ).filter(function (item) { return disputeItemId(item) === itemId; })[0]
-      || { outKey: outKey, key: itemId === outKey ? outKey : itemId.slice(outKey.length + 2) });
+  function historyItems(annotatorId) {
+    return window.LabelSuiteAnnotationWorkspaceData.getDisputeItems(
+      currentProfile.id, currentRunType, currentSampleId, { annotatorId: annotatorId }, state.selectedOutputTypes);
   }
+
+  function historyItem(items, itemId) {
+    var outKey = itemId.split('::')[0];
+    return items.filter(function (item) { return disputeItemId(item) === itemId; })[0]
+      || { outKey: outKey, key: itemId === outKey ? outKey : itemId.slice(outKey.length + 2) };
+  }
+
+  function historyItemLabel(itemId, annotatorId) {
+    return disputeItemLabel(historyItem(historyItems(annotatorId), itemId));
+  }
+
+  /* 「仲裁定案」寫的項目（§操作紀錄裡的每一筆事件 第 11 條）：標記的一段文字只寫那段文字，其他和仲裁版面的標題相同；
+     同一個單位有兩項會寫成一樣時，那幾項改用完整標題。 */
+  function ruledItemLabel(itemId, annotatorId) {
+    var items = historyItems(annotatorId);
+    var item = historyItem(items, itemId);
+    function shortLabel(other) {
+      var value = disputeItemValue(other);
+      var isSpan = other.key !== other.outKey && value && value.text != null;
+      return isSpan ? outputLabel(other.outKey) + ' · ' + value.text : disputeItemLabel(other);
+    }
+    var label = shortLabel(item);
+    return items.filter(function (other) { return shortLabel(other) === label; }).length > 1 ? disputeItemLabel(item) : label;
+  }
+
+  var RULING_SUMMARY_KEYS = { adopt_a: 'wsHistoryAdoptAnnotator', adopt_b: 'wsHistoryAdoptReviewer' };
 
   function historySummaryForDisplay(event, structuredReasons, annotatorId) {
     var summary = event.summary || '';
     if (event.is_masked) return '';
     if (event.action === 'adjudicated') {
       if (summary.indexOf('arbitration finalized:') === 0) return '';
-      /* 每一筆裁定先寫是哪一項，和定稿卡的寫法相同；舊事件沒有記就不寫。 */
+      /* 仲裁者與專案負責人的裁定寫法相同，是誰裁定的看角色（第 11 條）；舊事件沒有記是哪一項、選了哪一邊就不寫。 */
       var ruledId = event.item_id || (summary.indexOf('leader adjudication: ') === 0 ? summary.slice('leader adjudication: '.length) : '');
-      var lines = ruledId ? [historyItemLabel(ruledId, annotatorId)] : [];
-      /* 兩者皆非沒有定案值，所以沒有結果快照，只寫這一句（Q44）。 */
-      var neither = event.result_snapshot ? '' : t('wsHistoryNeither');
-      if (summary.indexOf('leader adjudication:') !== 0) return lines.concat(neither || []).join('\n');
-      var source = t(leaderReason(event) === 'all_involved' ? 'leaderAdjudicationAllReviewedLabel' : 'leaderAdjudicationSourceLabel');
-      return lines.concat(source, neither || []).join('\n');
+      var ruledItem = ruledId ? ruledItemLabel(ruledId, annotatorId) : '';
+      if (ruledItem && RULING_SUMMARY_KEYS[event.choice]) return t(RULING_SUMMARY_KEYS[event.choice]).replace('{item}', function () { return ruledItem; });
+      /* 兩者皆非沒有定案值，所以沒有結果快照：先一行寫是哪一項，再寫這一句（第 9 條）。 */
+      return [ruledItem, event.result_snapshot ? '' : t('wsHistoryNeither')].filter(Boolean).join('\n');
     }
     if (summary.indexOf('exception pool resolved: ') === 0) {
       return historyItemLabel(summary.slice('exception pool resolved: '.length), annotatorId);
@@ -5632,11 +5657,16 @@
     return outputLabel(item.outKey) + ' · ' + disputeItemName(item);
   }
 
-  /* 鍵裡是起訖的數字，畫面寫成文字加它在哪一段、從哪到哪。 */
-  function disputeItemName(item) {
-    var value = item.annotatorValue || Object.keys(item.reviewerValues || {}).map(function (id) {
+  /* 一項的內容：標記員標的，他沒有標就是審核員的。 */
+  function disputeItemValue(item) {
+    return item.annotatorValue || Object.keys(item.reviewerValues || {}).map(function (id) {
       return item.reviewerValues[id];
     })[0];
+  }
+
+  /* 鍵裡是起訖的數字，畫面寫成文字加它在哪一段、從哪到哪。 */
+  function disputeItemName(item) {
+    var value = disputeItemValue(item);
     if (value && value.subj != null) return tripleWithType(value, ' / ');
     if (value && value.text != null) return fmtRelSpan(value) + ' / ' + (value.type || value.label);
     return String(item.key).split('::').join(' / ');
@@ -7121,6 +7151,14 @@
       });
   }
 
+  /* 這個單位是專案負責人裁定的（一次裁定整個單位，所以看有沒有他的票；規格 04-02 §審核狀態軌 第 3、8 條）。 */
+  function isRuledByLeader() {
+    var arbState = window.LabelSuiteAnnotationWorkspaceData.getArbitrationState(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
+    return Object.keys(arbState).some(function (itemId) {
+      return (arbState[itemId].votes || []).some(function (vote) { return vote.source === 'leader'; });
+    });
+  }
+
   function buildReviewStatusTrack(unitStatus, lane) {
     var revised = wasRevisedToApprove(unitStatus, lane);
     if (revised) lane = 'differing';
@@ -7163,7 +7201,7 @@
       /* 改判定稿的沒有經過仲裁：線走過，「仲裁後」三個字不標。 */
       label.className = 'review-track-branch' + (taken && !(revised && branchKey === 'arbitrated') ? ' done' : '');
       label.setAttribute('data-branch', branchKey);
-      label.textContent = t(TRACK_BRANCH_I18N_KEYS[branchKey]);
+      label.textContent = t(branchKey === 'arbitrated' && isRuledByLeader() ? 'trackBranchLeader' : TRACK_BRANCH_I18N_KEYS[branchKey]);
       return label;
     }
 
@@ -7353,7 +7391,8 @@
     if (wasRevisedToApprove(unitStatus, lane)) return 'flowRouteRevised';
     if (lane === 'same' && unitStatus === 'finalized') return 'flowRouteSameFinalized';
     if (lane === 'differing' && unitStatus === 'finalized') {
-      return Object.keys(exceptionPool).length ? 'flowRouteDifferingException' : 'flowRouteDifferingArbitrated';
+      return Object.keys(exceptionPool).length ? 'flowRouteDifferingException'
+        : isRuledByLeader() ? 'flowRouteDifferingLeader' : 'flowRouteDifferingArbitrated';
     }
     if (lane === 'differing') return 'flowRouteDifferingDisputed';
     return 'flowRoutePending';

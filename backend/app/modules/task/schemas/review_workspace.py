@@ -65,16 +65,25 @@ REVIEW_REASON_MAX_LENGTH = 500
 
 type ReviewRoute = Literal["direct", "revised", "arbitration", "exception"]
 """The way a unit was settled: its first review accepted everything, its reviewer changed his
-review until it did, an arbiter ruled on it, or the project leader resolved what was left."""
+review until it did, somebody ruled on it, or the project leader resolved what was left. Who ruled
+is told by ``ruled_as``."""
 
 type SettledBasis = Literal[
     "arbitration_annotator",
     "arbitration_reviewer",
+    "leader_annotator_no_arbiter",
+    "leader_reviewer_no_arbiter",
+    "leader_annotator_arbiters_involved",
+    "leader_reviewer_arbiters_involved",
     "exception_annotator",
     "exception_reviewer",
     "exception_custom",
 ]
-"""What an item of the final answer rests on: who decided and whose answer was taken."""
+"""What an item of the final answer rests on: who decided and whose answer was taken. A project
+leader who ruled did so because there was no arbiter or because every arbiter was a party."""
+
+type RuledByRole = Literal["arbiter", "project_leader"]
+"""In which part somebody ruled on a unit."""
 
 type ConflictDecision = Decision | ArbitrationChoice | Literal["custom", "excluded"]
 """What a reviewer, an arbiter or the project leader decided on an item."""
@@ -301,6 +310,8 @@ class ReviewConflictStepData(ResponseModel):
         deleted_code: The code of a deleted account; exactly one of the two is there.
         at: When.
         decision: What he decided; ``None`` for the annotator.
+        is_ruling: Whether this is the ruling on the unit. What a project leader made of an item
+            that was left to him is none, and may be the same decision.
     """
 
     role: Literal["annotator", "reviewer", "arbiter", "project_leader"]
@@ -308,6 +319,7 @@ class ReviewConflictStepData(ResponseModel):
     deleted_code: str | None
     at: Timestamp
     decision: ConflictDecision | None
+    is_ruling: bool
 
 
 class ReviewConflictData(ResponseModel):
@@ -419,6 +431,8 @@ class ReviewWorkspaceUnitContentData(ResponseModel):
         review: What the reviewer's own account sent last, while the unit is in dispute; ``None``
             when somebody else did, whether there is a review or not.
         route: The way a settled unit went; ``None`` for any other unit.
+        ruled_as: In which part somebody ruled on the unit, settled or not; ``None`` while nobody
+            has.
         final_card: The rest of the card of a settled unit; ``None`` for any other unit.
         arbitration: What is in dispute; ``None`` unless the reviewer can rule on it now.
         ruling: What became of a unit that was ruled on and is still in dispute; ``None`` for any
@@ -436,6 +450,7 @@ class ReviewWorkspaceUnitContentData(ResponseModel):
     review_revision: str | None
     review: OwnReviewData | None
     route: ReviewRoute | None
+    ruled_as: RuledByRole | None
     final_card: ReviewFinalCardData | None
     arbitration: ArbitrationData | None
     ruling: RulingData | None

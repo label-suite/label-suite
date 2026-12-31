@@ -19,7 +19,11 @@
 // 少"): right after a publication, with twenty items left and once everything is settled, for the
 // official run and for a dry run of 600,000 slots, and with very many excluded slots in this run or
 // in another task, or with three hundred: PostgreSQL would rather read so small a table whole.
+// The "next-item" cases and "recount" are in next-item-reads.mjs (#1483).
 // The "arbitrate" cases are in arbitration-reads.mjs and the "resolve" cases in exception-reads.mjs.
+// The "leader" cases, of what a project leader rules on himself, are in leader-ruling-reads.mjs.
+// "leader-rulings-browser" is a page of the largest of them in a browser, in leader-rulings-view.mjs:
+// it needs Chromium and no stack, and is measured only when --only names it.
 // Nobody works on those any more; "worked" has statistics and nothing else. A run that was just
 // published has to keep the limit without statistics as well. The later moments have to keep it
 // with them: autovacuum, which is off only here, has normally counted before hundreds of thousands
@@ -49,7 +53,15 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { arbitrationCases, ruleOnce } from "./arbitration-reads.mjs";
+import { nextItemCases, countingTime, recount } from "./next-item-reads.mjs";
 import { exceptionCases, exceptionOnce } from "./exception-reads.mjs";
+import { leaderRuleOnce, leaderRulingCases } from "./leader-ruling-reads.mjs";
+import {
+  VIEW_CASE,
+  leaderViewCase,
+  measureTheView,
+  readsOfTheView,
+} from "./leader-rulings-view.mjs";
 import { Stack } from "./measure-dataset-import.mjs";
 import { ROOT } from "./sample-tasks/transform.mjs";
 
@@ -202,7 +214,9 @@ const TIMES = 3;
  */
 function partsOfASubmission() {
   return Array.from({ length: TIMES }, (_, index) => `time ${index + 1}`).flatMap((time) => [
+    // From the call to the answer, in a new process; the database's part of it is only told.
     { name: `next item, ${time}`, limit: NEXT_ITEM_LIMIT, probe: "next item" },
+    { name: `the database's part, ${time}`, limit: Infinity, probe: "next item, database" },
     { name: `submission, ${time}`, probe: "submission" },
     { name: `locks held, ${time}`, probe: "locks held" },
   ]);
@@ -490,6 +504,8 @@ const AS_LOADED = new Set([
   "resolve-trial",
   "resolve-elsewhere",
   "resolve-wide",
+  "next-item",
+  "next-item-more",
 ]);
 
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
@@ -548,7 +564,13 @@ export const CASES = {
   "summary-trial-few": OF_A_DRY_RUN.late,
   ...arbitrationCases(judgedWithStatistics),
   ...exceptionCases(judgedWithStatistics),
+  ...leaderRulingCases(judgedWithStatistics),
+  ...nextItemCases,
 };
+
+/** What is measured in a browser and not read from a stack. */
+const BROWSER_CASES = { [VIEW_CASE]: leaderViewCase };
+const readsOf = (name, state) => (CASES[name] ?? BROWSER_CASES[name])(state);
 
 /**
  * Every limit the measurements break; a read that is missing counts as broken.
@@ -562,7 +584,7 @@ export const CASES = {
 export function judge(tier, measured, cases = Object.keys(CASES)) {
   return cases.flatMap((name) =>
     STATES[tier].flatMap((state) =>
-      CASES[name](state).flatMap((expected) => {
+      readsOf(name, state).flatMap((expected) => {
         const what = `${name} (${state}), ${expected.name}`;
         const limit = expected.limit ?? LIMITS[tier];
         const read = (measured[name] ?? []).find(
@@ -594,18 +616,23 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
         if (expected.memory !== undefined && !(read.memory <= expected.memory))
           return [`${what}: ${read.memory} MB, limit ${expected.memory} MB`];
         if (read.seconds > limit)
-          return [`${what}: ${read.seconds.toFixed(2)} s, limit ${limit} s`];
+          return [`${what}: ${secondsOf(read.seconds, limit)} s, limit ${limit} s`];
         return [];
       }),
     ),
   );
 }
 
+/** Seconds as they are told: a limit of a tenth needs more digits than one of some seconds. */
+function secondsOf(seconds, limit) {
+  return seconds.toFixed(limit <= 0.1 ? 3 : 2);
+}
+
 /** The reads that are not judged without statistics and took longer than what holds with them. */
 export function notes(tier, measured, cases) {
   return cases.flatMap((name) =>
     STATES[tier].flatMap((state) => {
-      const noted = CASES[name](state).filter((read) => read.noted);
+      const noted = readsOf(name, state).filter((read) => read.noted);
       return (measured[name] ?? [])
         .filter((one) => one.state === state)
         .map((one) => ({ ...one, expected: noted.find((read) => read.name === one.name) }))
@@ -629,6 +656,11 @@ export function report(problems, cases) {
 
 /** Loads a case for the account, or with "records" the work on it; returns what `url` takes. */
 function load(stack, name, email) {
+  return runModule(stack, "annotation_volume", name, email);
+}
+
+/** Runs a module of the tests' support beside the back end; returns the JSON it prints last. */
+function runModule(stack, module, ...args) {
   const output = stack.compose([
     "run",
     "--rm",
@@ -641,9 +673,8 @@ function load(stack, name, email) {
     "migrate",
     "python",
     "-m",
-    "tests.support.annotation_volume",
-    name,
-    email,
+    `tests.support.${module}`,
+    ...args,
   ]);
   return JSON.parse(output.trim().split("\n").at(-1));
 }
@@ -651,7 +682,7 @@ function load(stack, name, email) {
 /** Sends SQL to the database container as its owner. */
 function sql(stack, statements) {
   const psql = 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"';
-  stack.compose(["exec", "-T", "db", "sh", "-c", psql], statements);
+  return stack.compose(["exec", "-T", "db", "sh", "-c", psql], statements);
 }
 
 /** Starts the backend process anew and waits until it is healthy. */
@@ -841,6 +872,13 @@ async function measureCase(stack, name, keptPlans) {
   const headers = await stack.signIn();
   const email = stack.emailOf(stack.accounts);
   const production = stack.tier === "production";
+  if (name === "recount")
+    return production
+      ? recount(
+          () => load(stack, name, email),
+          () => runModule(stack, "recount_check"),
+        )
+      : [];
   if (production) sql(stack, settingsOf(keptPlans));
   const tasks = load(stack, name, email);
   const reads = [];
@@ -852,9 +890,9 @@ async function measureCase(stack, name, keptPlans) {
 }
 
 /** Runs a probe inside the back-end container, which submits once; the seconds of each part. */
-function submitOnce(stack, script = "submission_probe.py") {
+function submitOnce(stack, script = "submission_probe.py", args = []) {
   const output = stack.compose(
-    ["exec", "-T", "backend", "python", "-"],
+    ["exec", "-T", "backend", "python", "-", ...args],
     readFileSync(join(ROOT, "backend/tests/support", script), "utf8"),
   );
   return JSON.parse(output.trim().split("\n").at(-1));
@@ -875,10 +913,10 @@ async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
   for (const part of CASES[name](state)) {
     const { name: read, url, probe, script, times = 1, worst } = part;
-    const { send, save, review, complete, rule, exception } = part;
+    const { send, save, review, complete, rule, exception, leads } = part;
     const load1 = loadavg()[0];
     stack.resetMemory();
-    if (probe === "next item" || script) parts = submitOnce(stack, script);
+    if (probe === "next item" || script) parts = submitOnce(stack, script, part.args);
     const renew = () => {
       restart(stack);
       stack.resetMemory();
@@ -886,12 +924,21 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     const once = (round) => {
       if (send) return sendOnce(stack, headers, url(tasks), send(round));
       if (exception) return exceptionOnce(stack, headers, url(tasks), tasks, exception);
+      if (leads) return leaderRuleOnce(stack, headers, url(tasks), tasks, leads, round);
       if (rule) return ruleOnce(stack, headers, url(tasks), rule);
       if (complete) return completeOnce(stack, headers, url(tasks));
       if (review) return reviewOnce(stack, headers, url(tasks), tasks);
       if (save) return saveOnce(stack, headers, url(tasks), round);
       return readOnce(stack, headers, url(tasks));
     };
+    if (part.counting) {
+      const seconds = countingTime(sql(stack, part.counting));
+      reads.push({ state, name: read, status: 200, memory: 0, bytes: 0, seconds });
+      console.log(
+        `| ${[name, state, read, 200, "-", "-", seconds.toFixed(3), "-", "-"].join(" | ")} |`,
+      );
+      continue;
+    }
     const rounds = probe ? [] : await roundsOf(part, renew, once);
     const found = probe
       ? { status: 200, seconds: parts[probe] }
@@ -900,7 +947,9 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     reads.push({ state, name: read, memory, ...found });
     const { status, seconds, longest, total, turns, bytes } = reads.at(-1);
     const time =
-      times > 1 ? `${seconds.toFixed(2)} (longest ${longest?.toFixed(2)})` : seconds.toFixed(2);
+      times > 1
+        ? `${seconds.toFixed(2)} (longest ${longest?.toFixed(2)})`
+        : seconds.toFixed(probe ? 3 : 2);
     const cells = [name, state, read, status, total ?? turns ?? "-", bytes ?? "-", time];
     console.log(`| ${[...cells, memory, load1.toFixed(1)].join(" | ")} |`);
   }
@@ -931,7 +980,7 @@ async function main(argv) {
   const tier = TIERS[values.compose];
   const chosen = values.only.split(",");
   if (tier === undefined) return usage("--compose names no orchestration file of this repository");
-  if (!chosen.every((name) => Object.hasOwn(CASES, name)))
+  if (!chosen.every((name) => Object.hasOwn({ ...CASES, ...BROWSER_CASES }, name)))
     return usage("--only names an unknown case");
   if (!/^\d+$/.test(values.port)) return usage("--port is not a number");
   const keptPlans = values["kept-plans"];
@@ -958,6 +1007,13 @@ async function main(argv) {
   console.log("| :-- | :-- | :-- | --: | --: | --: | --: | --: | --: |");
   try {
     for (const name of chosen) {
+      if (name === VIEW_CASE) {
+        const found = await measureTheView();
+        const { busy, heap, kept } = found;
+        console.log(`${name}: longest task ${busy.toFixed(2)} s, heap ${heap} MB, ${kept} kept`);
+        measured[name] = readsOfTheView(found, STATES[tier]);
+        continue;
+      }
       stack.up();
       measured[name] = await measureCase(stack, name, keptPlans);
       stack.down();

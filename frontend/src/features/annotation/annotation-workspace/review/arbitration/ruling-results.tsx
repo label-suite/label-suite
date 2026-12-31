@@ -11,7 +11,18 @@ import { ItemName, SideWords } from "./side-words";
 function basisOf({ outcome, by }: RulingItemData): RulingBasis | null {
   if (outcome === "pending" || outcome === "excluded") return null;
   if (outcome === "custom") return "exception_custom";
-  return by === "arbiter" ? `arbitration_${outcome}` : `exception_${outcome}`;
+  switch (by) {
+    case "arbiter":
+      return `arbitration_${outcome}`;
+    case "leader_no_arbiter":
+      return `leader_${outcome}_no_arbiter`;
+    case "leader_arbiters_involved":
+      return `leader_${outcome}_arbiters_involved`;
+    case "exception_pool":
+      return `exception_${outcome}`;
+    default:
+      return null;
+  }
 }
 
 /** Props of {@link RulingResults}. */

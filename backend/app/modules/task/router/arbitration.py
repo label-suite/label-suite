@@ -8,6 +8,7 @@ limit only after the grant.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi.exceptions import RequestValidationError
 
 from app.core.envelope import ok
 from app.core.schemas import ApiResponse, RequestModel
@@ -29,13 +30,13 @@ from app.modules.task.schemas import ANNOTATION_REQUEST_MAX_BYTES
 from app.modules.task.schemas.arbitration import ReviewArbitrationRequest
 from app.modules.task.schemas.review_submission import ReviewSubmissionData
 from app.modules.task.service.arbitration import (
-    ArbitrationItemsError,
     ArbitrationService,
     get_arbitration_service,
 )
 from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES
+from app.modules.task.service.ruling_request import ArbitrationItemsError
 
-__all__ = ["REQUEST_MODELS", "router"]
+__all__ = ["REQUEST_MODELS", "router", "unreadable_items"]
 
 router = APIRouter()
 
@@ -43,6 +44,20 @@ REQUEST_MODELS: tuple[type[RequestModel], ...] = (ReviewArbitrationRequest,)
 """The request model the route reads itself; registered as an OpenAPI component."""
 
 Arbitrations = Annotated[ArbitrationService, Depends(get_arbitration_service)]
+
+
+def unreadable_items(error: ArbitrationItemsError) -> RequestValidationError:
+    """Return the ``422`` for a ruling that does not have every item exactly once."""
+    return invalid_places(
+        [
+            (
+                ("items",) if place is None else ("items", place, "itemKey"),
+                code,
+                ANSWER_PROBLEM_MESSAGES[code],
+            )
+            for place, code in error.problems
+        ]
+    )
 
 
 @router.put(
@@ -81,15 +96,6 @@ async def update_review_arbitration(
     try:
         data = await service.submit(grant, run_type, unit_id, body)
     except ArbitrationItemsError as error:
-        raise invalid_places(
-            [
-                (
-                    ("items",) if place is None else ("items", place, "itemKey"),
-                    code,
-                    ANSWER_PROBLEM_MESSAGES[code],
-                )
-                for place, code in error.problems
-            ]
-        ) from None
+        raise unreadable_items(error) from None
     no_store(response, by_language=False)
     return ok(data, request)

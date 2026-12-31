@@ -9,20 +9,26 @@ function is a condition on a row of ``AnnotationReviewUnit``.
 It goes by the account and not by the membership: whoever reviewed or annotated the unit stays a
 party to it when he leaves and joins again. That somebody still has to annotate the item himself is
 no part of it; ``ReviewViewerReader`` asks for that before anything of the unit.
+
+``open_to_leader`` is the other side of the same rule (spec 03-03 §負責人裁定; leader-rulings D2): a
+project leader rules on exactly the units no arbiter who can be used may rule on.
 """
 
 import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, and_, false, not_, or_, select, true
+from sqlalchemy import ColumnElement, and_, false, func, not_, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import AnnotationReviewUnit
-from app.modules.task.repository.review_units import AUTHOR, in_state
+from app.modules.task.repository.review_units import AUTHOR, in_state, not_excluded
 from app.modules.task.review_branch import DisputeStanding, ReviewViewer
+from app.modules.task.work_states import RuledAs
 
 __all__ = [
+    "MOST_PARTIES",
+    "Arbiters",
     "RulingFacts",
     "can_read_dispute",
     "can_rule",
@@ -30,9 +36,15 @@ __all__ = [
     "had_part",
     "history_standings",
     "not_a_party",
+    "open_among",
+    "open_to_leader",
     "ruled_by",
     "ruling_facts",
 ]
+
+
+MOST_PARTIES = 2
+"""How many accounts can be a party to one unit: who annotated it and who reviewed it."""
 
 
 def _is_arbiter(viewer: ReviewViewer) -> ColumnElement[bool]:
@@ -81,6 +93,39 @@ def ruled_by(viewer: ReviewViewer) -> ColumnElement[bool]:
     ruler = AnnotationReviewUnit.ruled_by_membership_id
     # The first half says nothing more, but it is the condition of the index on the column.
     return and_(ruler.is_not(None), ruler.in_(viewer.membership_ids))
+
+
+@dataclass(frozen=True, slots=True)
+class Arbiters:
+    """The arbiters of a task who can be used now, each account once.
+
+    Attributes:
+        count: How many there are.
+        viewers: Each of them; left out when there are more than ``MOST_PARTIES``, because then
+            it does not matter who they are.
+    """
+
+    count: int
+    viewers: tuple[ReviewViewer, ...]
+
+    @property
+    def leader_rules_as(self) -> RuledAs | None:
+        """As what a project leader rules on a unit that is open to him; ``None`` if none can be."""
+        if not self.count:
+            return "leader_no_arbiter"
+        return "leader_arbiters_involved" if self.count <= MOST_PARTIES else None
+
+
+def open_to_leader(arbiters: Arbiters) -> ColumnElement[bool]:
+    """Return the condition that a project leader can rule on the unit now.
+
+    Nobody has, and every arbiter who can be used is a party to it. Who annotated a unit is looked
+    up for each unit in dispute, so the condition does not grow with the roster.
+    """
+    if arbiters.leader_rules_as is None:
+        return false()
+    parties = (or_(_reviewed_by(each), _annotated_by(each)) for each in arbiters.viewers)
+    return and_(in_state("disputed"), not_(_was_ruled()), *parties)
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,3 +231,36 @@ async def dispute_standings(
         ).where(unit.assignment_id.in_(assignment_ids))
     )
     return {row[0]: DisputeStanding(*(bool(each) for each in row[1:])) for row in rows}
+
+
+async def open_among(
+    session: AsyncSession,
+    task_id: uuid.UUID,
+    arbiters: Arbiters,
+    assignment_ids: Collection[uuid.UUID],
+) -> frozenset[uuid.UUID]:
+    """Return which of some units of the task a project leader can rule on now.
+
+    Args:
+        session: The caller's async session; it only reads.
+        task_id: The task.
+        arbiters: Its arbiters as they are now.
+        assignment_ids: The units; found by their keys, whatever the task holds. Whichever was
+            excluded is not open.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    unit = AnnotationReviewUnit
+    if not assignment_ids:
+        return frozenset()
+    found = await session.scalars(
+        select(unit.assignment_id).where(
+            unit.assignment_id.in_(assignment_ids),
+            # Through a function, which no index serves: the units are found by their keys.
+            func.coalesce(unit.task_id, unit.task_id) == task_id,
+            open_to_leader(arbiters),
+            not_excluded(),
+        )
+    )
+    return frozenset(found)

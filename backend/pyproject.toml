@@ -82,6 +82,11 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
 testpaths = ["tests"]
+# A test still running after this many seconds is stopped with its process, after the stacks of all
+# threads (#1553); tests/support/time_limit.py adds its name. The slowest test took 444 s in CI
+# (2026-12-31), and a job may take 3600 s.
+faulthandler_timeout = 1200
+faulthandler_exit_on_timeout = true
 markers = [
     "integration: API-level tests through the real app assembly and a test database",
     "postgres: tests that only hold on PostgreSQL; the marker only selects them (-m postgres), and each test skips itself with its own skipif(TEST_DATABASE_URL is None)",

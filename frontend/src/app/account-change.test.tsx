@@ -43,6 +43,11 @@ import {
   workspaceBackend,
   workspaceUrl,
 } from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
+import { hasUnsavedLeaderRulings } from "@/features/annotation";
+import {
+  leaderBackend,
+  leaderUnit,
+} from "@/features/annotation/leader-rulings/leader-fixtures.test-helper";
 import { getToastSnapshot } from "@/features/app-shell/toast-store";
 import { keptTaskInvitation } from "@/features/auth";
 import {
@@ -119,6 +124,7 @@ import {
 import { ROLE_MATRIX_URL, roleMatrixHandler } from "@/test/role-matrix-fixtures";
 import { SAMPLE_ADMIN, SPEC_MEMBER, signedInHandler } from "@/test/session-fixtures";
 
+import { answeringBackend } from "./annotation-workspace-page.answers.test-helper";
 import type { AppRouter } from "./router";
 import {
   DASHBOARD_PATH,
@@ -873,6 +879,36 @@ describe("the annotation workspace", () => {
   );
 });
 
+describe("a submission that is answered after the account changed", () => {
+  it("tells the other account nothing and takes it nowhere", async () => {
+    const user = userEvent.setup();
+    const mine = answeringBackend(3);
+    openAt(workspaceUrl(1));
+    await screen.findByTestId("ws-sample-list");
+    const release = mine.hold(({ part }) => part === "submission");
+    await user.click(await screen.findByTestId("ws-submit-btn"));
+    await waitFor(() => {
+      expect(mine.submitted.has(1)).toBe(true);
+    });
+
+    const his = workspaceBackend(3);
+    his.fields = (n) => [
+      { name: "text", role: "input", format: "text", text: `乙的題目 ${String(n)}`, turns: null },
+    ];
+    signInElsewhere(OTHER);
+    server.use(...his.handlers);
+    await user.click(screen.getByRole("button", { name: "下一筆" }));
+    await screen.findByText(/^乙的題目/);
+    const url = currentUrl();
+    release();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+
+    expect(currentUrl()).toBe(url);
+    expect(screen.getByTestId("ws-progress-text")).toHaveTextContent("0 / 3 已送出");
+    expectNoNotice();
+  });
+});
+
 describe("the review of a unit", () => {
   afterEach(() => {
     pruneUnsavedReviews([]);
@@ -946,6 +982,29 @@ describe("the exceptions of a project leader", () => {
       expect(notices()).toHaveLength(1);
     });
     expect(document.body).not.toHaveTextContent("CANARY-處置理由");
+  });
+});
+
+describe("the rulings of a project leader", () => {
+  it("what he had not confirmed goes with one notice, and the other account sees none of it", async () => {
+    const user = userEvent.setup();
+    const backend = leaderBackend([leaderUnit({ n: 1 })]);
+    const task = taskData({ status: "official_run_in_progress" });
+    server.use(...backend.handlers, getTaskHandler(task).handler);
+    openAt(`/task-management/task-detail?task_id=${task.id}&tab=annotation-progress`);
+    await user.click(await screen.findByTestId("ws-arbitration-choose-a"));
+    await user.type(screen.getByTestId("ws-arbitration-reason"), "CANARY-裁定理由");
+    expect(hasUnsavedLeaderRulings()).toBe(true);
+    signInElsewhere(OTHER);
+    await user.click(screen.getByRole("tab", { name: "概覽" }));
+    await waitFor(() => {
+      expect(hasUnsavedLeaderRulings()).toBe(false);
+    });
+
+    await waitFor(() => {
+      expect(notices()).toHaveLength(1);
+    });
+    expect(document.body).not.toHaveTextContent("CANARY-裁定理由");
   });
 });
 

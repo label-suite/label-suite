@@ -17,33 +17,28 @@ membership is locked, and nothing is assigned.
   nothing, also when the unit is settled and the round is over by now. That result is told by the
   votes, because the unit goes on when what the ruling left is resolved (``ruled_state``).
 - A ruling cannot be changed: any other content is told that somebody has ruled.
-- What was sent is compared with what is in dispute. A place is named by its number, and never its
-  key, which holds text of the answer.
+- What was sent is compared with what is in dispute by ``ruling_request``.
 """
 
 import asyncio
 import logging
 import uuid
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import Annotated, Literal
+from dataclasses import dataclass
+from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import AccessGrant
+from app.core.authz import AccessGrant, PermissionDeniedError
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
-from app.core.schemas import ErrorDetail
 from app.modules.task.closing import ClosingAction, LockedRun, Replayed
 from app.modules.task.errors import (
     ArbitrationAlreadyRuledError,
     ArbitrationConflictError,
-    ArbitrationInvalidError,
     ArbitrationNotAllowedError,
     ArbitrationReviewChangedError,
 )
-from app.modules.task.final_answer import MisfitCode, misfits
 from app.modules.task.output_settings import OutputSettingsCatalog
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import (
@@ -54,56 +49,31 @@ from app.modules.task.repository import (
 from app.modules.task.repository.arbitration_rules import ruling_facts
 from app.modules.task.repository.rulings import RulingRepository
 from app.modules.task.ruled_state import RuledState, ruled_state
-from app.modules.task.schemas.arbitration import ItemRulingRequest, ReviewArbitrationRequest
+from app.modules.task.schemas.arbitration import ReviewArbitrationRequest
 from app.modules.task.schemas.review_submission import ReviewSubmissionData
 from app.modules.task.service.annotation_tasks import find_granted_task
 from app.modules.task.service.closing_actions import (
     ClosingActionRunner,
     get_closing_action_runner,
 )
-from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES
 from app.modules.task.service.review_actionable import ReviewActionableReader
 from app.modules.task.service.review_events import AllReviewed, after_all_reviewed
 from app.modules.task.service.review_facts import lock_for_review
 from app.modules.task.service.review_viewer import LocatedUnit, ReviewViewerReader
-from app.modules.task.service.ruling_writer import (
-    ItemRuling,
-    RuledBy,
-    Ruling,
-    RulingWriter,
-    ruling_of,
+from app.modules.task.service.ruling_request import (
+    PreparedRuling,
+    is_same_ruling,
+    prepared_ruling,
 )
-from app.modules.task.service.unit_rulings import DisputedUnit, UnitRulingReader, UnitRulings
+from app.modules.task.service.ruling_writer import RuledBy, RulingWriter
+from app.modules.task.service.unit_rulings import DisputedUnit, UnitRulingReader
 from app.modules.task.service.workspace_parts import get_output_settings_catalog
 from app.modules.task.work_states import RunType
 from app.modules.task.workspace_settings import WorkspaceCatalog
 
-__all__ = ["ArbitrationItemsError", "ArbitrationService", "get_arbitration_service"]
+__all__ = ["ArbitrationService", "get_arbitration_service"]
 
 _log = logging.getLogger(__name__)
-
-type _Place = tuple[int | None, Literal["unknown_option", "duplicate", "required"]]
-type _Code = Literal["ruling_required"] | MisfitCode
-
-_MESSAGES: Mapping[_Code, str] = {
-    "ruling_required": "A ruling is required",
-    "overlap": ANSWER_PROBLEM_MESSAGES["overlap"],
-    "too_many": ANSWER_PROBLEM_MESSAGES["too_many"],
-}
-"""The fixed English message of each code of an item."""
-
-
-class ArbitrationItemsError(ValueError):
-    """The ruling does not have every item in dispute exactly once.
-
-    Attributes:
-        problems: The place of each one that is too many, from 0, or ``None`` for one that is
-            missing, and what is wrong. It holds nothing that was sent.
-    """
-
-    def __init__(self, problems: Sequence[_Place]):
-        super().__init__("a ruling does not have every item once")
-        self.problems = tuple(problems)
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,82 +91,6 @@ class _Unit:
     run_id: uuid.UUID
     located: LocatedUnit
     earlier: RuledState | None
-
-
-@dataclass(frozen=True, slots=True)
-class _Order:
-    """Where each item in dispute is in the request.
-
-    Attributes:
-        places: The place of each, in the order of the items.
-    """
-
-    places: tuple[int, ...]
-
-    @classmethod
-    def of(cls, sent: Sequence[ItemRulingRequest], unit: UnitRulings) -> "_Order":
-        """Return it.
-
-        Raises:
-            ArbitrationItemsError: An item is missing, there twice or not in dispute.
-        """
-        wanted = {(item.output_type, item.item_key) for item in unit.disputes.items}
-        problems: list[_Place] = []
-        found: dict[tuple[str, str], int] = {}
-        for place, each in enumerate(sent):
-            key = (each.output_type, each.item_key)
-            if key not in wanted:
-                problems.append((place, "unknown_option"))
-            elif key in found:
-                problems.append((place, "duplicate"))
-            else:
-                found[key] = place
-        if len(found) < len(wanted):
-            problems.append((None, "required"))
-        if problems:
-            raise ArbitrationItemsError(problems)
-        return cls(tuple(found[i.output_type, i.item_key] for i in unit.disputes.items))
-
-
-@dataclass(frozen=True, slots=True)
-class _Prepared:
-    """A ruling that can be written, and the unit it is on."""
-
-    unit: UnitRulings = field(repr=False)
-    ruling: Ruling
-
-
-def _prepared(unit: UnitRulings, sent: Sequence[ItemRulingRequest]) -> _Prepared:
-    """Work out what the ruling leaves; it can be slow.
-
-    Raises:
-        ArbitrationItemsError: The ruling does not have every item in dispute exactly once.
-        ArbitrationInvalidError: An item was not decided or the choices do not fit together; it
-            has everything that is wrong, by the places of the request.
-    """
-    places = _Order.of(sent, unit).places
-    in_order = [sent[place] for place in places]
-    choices = [each.choice for each in in_order]
-    wrong: list[tuple[int, _Code]] = [
-        (place, "ruling_required")
-        for place, choice in zip(places, choices, strict=True)
-        if choice is None
-    ]
-    wrong += [
-        (places[each.item], each.code)
-        for each in misfits(unit.annotator, unit.disputes, choices, unit.rules)
-    ]
-    if wrong:
-        raise ArbitrationInvalidError(
-            errors=[
-                ErrorDetail(
-                    location="body", field=f"items.{place}", code=code, message=_MESSAGES[code]
-                )
-                for place, code in sorted(wrong, key=lambda each: each[0])
-            ]
-        )
-    decided = [ItemRuling(each.choice, each.reason) for each in in_order if each.choice is not None]
-    return _Prepared(unit, ruling_of(unit, decided))
 
 
 class ArbitrationService:
@@ -267,7 +161,7 @@ class ArbitrationService:
             known = found.earlier or await self._units.read(found.row, found.run_id, wanted)
         if isinstance(known, DisputedUnit):
             unit = await asyncio.to_thread(self._units.worked_out, known)
-            prepared = await asyncio.to_thread(_prepared, unit, request.items)
+            prepared = await asyncio.to_thread(prepared_ruling, unit, request.items)
             state = await self._send(grant, run_type, request, found, prepared)
         else:
             state = known
@@ -316,10 +210,9 @@ class ArbitrationService:
         Its order does not matter; ``None`` when it is another one.
         """
         votes = await self._rulings.votes(unit_id)
-        stored = {(v.output_key, v.item_key): (v.choice, v.reason) for v in votes}
-        sent = {(e.output_type, e.item_key): (e.choice, e.reason) for e in request.items}
-        is_same = len(sent) == len(request.items) and sent == stored
-        return ruled_state(vote.choice for vote in votes) if is_same else None
+        if not is_same_ruling(votes, request.items):
+            return None
+        return ruled_state(vote.choice for vote in votes)
 
     async def _send(
         self,
@@ -327,7 +220,7 @@ class ArbitrationService:
         run_type: RunType,
         request: ReviewArbitrationRequest,
         found: _Unit,
-        prepared: _Prepared,
+        prepared: PreparedRuling,
     ) -> RuledState:
         """Store the ruling as a closing action; the round may end with it, which is not told."""
         unit_id = prepared.unit.assignment_id
@@ -347,7 +240,12 @@ class ArbitrationService:
             task_role="reviewer",
             stale=ArbitrationConflictError,
         )
-        state = await self._runner.run(action, write, replay=replay)
+        try:
+            state = await self._runner.run(action, write, replay=replay)
+        except PermissionDeniedError:
+            # He reviews in the task no longer. What else he is in it is not told: only the role in
+            # the path counts, as at the beginning of the request.
+            raise NotFoundError from None
         _log.info(
             "ruling sent: task=%s run=%s unit=%s state=%s",
             found.row.task_id,
@@ -363,7 +261,7 @@ class ArbitrationService:
         grant: AccessGrant,
         run_type: RunType,
         request: ReviewArbitrationRequest,
-        prepared: _Prepared,
+        prepared: PreparedRuling,
     ) -> RuledState:
         """Lock, look again and write; the runner commits."""
         unit_id = prepared.unit.assignment_id
@@ -378,7 +276,11 @@ class ArbitrationService:
         if found.earlier is not None:
             raise RuntimeError("a unit was ruled on although its task was locked")
         by = RuledBy(
-            "reviewer", grant.principal.session_id, request.started_at, request.lead_time_ms
+            task_role="reviewer",
+            ruled_as="arbiter",
+            account_session_id=grant.principal.session_id,
+            started_at=request.started_at,
+            lead_time_ms=request.lead_time_ms,
         )
         return await self._writer.write(locked, prepared.unit, prepared.ruling, by)
 

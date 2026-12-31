@@ -357,6 +357,11 @@ async def _load(case: Case | None, email: str) -> list[str]:
                 from tests.support.review_cases import load_review
 
                 return await load_review(db, case, user_id)
+            if case.people:
+                # That module uses this one.
+                from tests.support.shared_run import load_shared
+
+                return await load_shared(db, case, user_id)
             others = [
                 (await add_user(db, email=f"other-{number}@example.com", plain=None)).id
                 for number in range(1, case.per_item + (case.mine is not None))

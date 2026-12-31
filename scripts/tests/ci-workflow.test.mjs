@@ -1703,6 +1703,7 @@ describe("the deployment settings of datasets", () => {
         "6m",
       "~ ^/api/v1/tasks/[^/]+/acting-roles/[^/]+/review-workspace-units/[^/]+/review-(submission|arbitration)$":
         "6m",
+      "~ ^/api/v1/tasks/[^/]+/acting-roles/[^/]+/leader-rulings/[^/]+/leader-ruling$": "6m",
       "~ ^/api/v1/tasks/[^/]+/acting-roles/[^/]+/exception-items/[^/]+/exception-resolution$": "6m",
       "= /api/v1/task-invitation-acceptances": "3m",
     });

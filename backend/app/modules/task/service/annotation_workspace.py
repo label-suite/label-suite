@@ -87,7 +87,10 @@ def _as_id(value: str) -> uuid.UUID | None:
 
 
 def _question(
-    item_id: uuid.UUID, content: AnsweringContent, answer: OwnAnswer
+    item_id: uuid.UUID,
+    content: AnsweringContent,
+    answer: OwnAnswer,
+    numbers: tuple[int, int | None],
 ) -> AnnotationWorkspaceItemContentData:
     """Turn what was read of an item into the response; it takes a while for a large one."""
     fields = item_fields(content.columns, content.values)
@@ -104,6 +107,8 @@ def _question(
             for each in prefills_of(content, fields)
         ],
         answer=answer_data(answer),
+        cycle_no=numbers[0],
+        round_no=numbers[1],
     )
 
 
@@ -161,6 +166,7 @@ class AnnotationWorkspaceService:
                     guideline = await self._workspace.annotator_guideline(
                         run_id, grant.principal.user_id
                     )
+        cycle_no, round_no = row.numbers(run_type)
         return AnnotationWorkspaceData(
             task_name=row.name,
             output_types=output_type_data(
@@ -174,6 +180,8 @@ class AnnotationWorkspaceService:
             guideline_id=None if guideline is None else guideline.version_id,
             guideline_files=[] if guideline is None else guideline_file_data(guideline.assets),
             guideline_confirmation_required=confirmation_required(guideline),
+            cycle_no=cycle_no,
+            round_no=round_no,
         )
 
     async def items(
@@ -246,8 +254,8 @@ class AnnotationWorkspaceService:
         wanted = _as_id(item_id)
         async with read_snapshot(self._db):
             row = await find_granted_task(self._tasks, grant)
-            run_id = row.run_id(run_type)
-            if wanted is None or run_id is None:
+            run_id, (cycle_no, round_no) = row.run_id(run_type), row.numbers(run_type)
+            if wanted is None or run_id is None or cycle_no is None:
                 raise NotFoundError
             share = ShareKey(row.membership_id, run_id)
             slot_id = await self._shares.slot_of(share, wanted)
@@ -266,7 +274,7 @@ class AnnotationWorkspaceService:
                 self._catalog.unplaced_spans(),
             )
         try:
-            return await asyncio.to_thread(_question, wanted, content, answer)
+            return await asyncio.to_thread(_question, wanted, content, answer, (cycle_no, round_no))
         except StoredPrefillError:
             _log.error(
                 "stored content differs from its import: task=%s datasetVersion=%s",

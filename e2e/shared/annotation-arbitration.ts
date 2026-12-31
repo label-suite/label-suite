@@ -27,12 +27,14 @@ import { storeRoster, write, type Team } from "./trial-rounds.ts";
 import type { TestTask } from "./tasks.ts";
 
 type RunType = NonNullable<Context["runType"]>;
-type Choice = NonNullable<ItemRulingRequest["choice"]>;
+/** One of the three choices. */
+export type Choice = NonNullable<ItemRulingRequest["choice"]>;
 /** The three choices, by the letters of their test ids. */
-const CHOICES = { annotator: "a", reviewer: "b", neither: "reject" } as const satisfies Record<
-  Choice,
-  string
->;
+export const CHOICES = {
+  annotator: "a",
+  reviewer: "b",
+  neither: "reject",
+} as const satisfies Record<Choice, string>;
 
 /**
  * Gives a draft one more reviewer who arbitrates, beside the arbiter of the team.

@@ -18,15 +18,19 @@ import {
 } from "../annotation-workspace-cache";
 import type { NotifyWorkspace, WorkspaceNotice } from "../workspace-notice";
 import { readItem } from "../workspace-reads";
+import { roundOf } from "../workspace-rules";
 import { lockLostNotice } from "./answer-lock";
-import type { WriteResult } from "./send-answer";
+import { hasLater, isStored, planOf, wayOn } from "./round-rules";
+import { carriedBy, type WriteResult } from "./send-answer";
 import { discardAnswer } from "./unsaved-answers";
 
 /** What the frame says after an item was refused. */
 export interface Share {
   /** The task may still be seen; when not, the page says so itself. */
   isSeen: boolean;
-  /** The item the frame opens; null when none of the stage is his, or the frame could not be read. */
+  /** The frame was read; when not, nothing is known of his share. */
+  isRead: boolean;
+  /** The item the frame opens; null when none of the stage is his. */
   opened: string | null;
 }
 
@@ -38,8 +42,8 @@ export interface WritePorts {
   goOn: (datasetItemId: string) => void;
   /** All of his items are submitted: goes back to the list. */
   finish: () => void;
-  /** Reads the frame again, for the item on the page by now. */
-  refresh: () => void;
+  /** Reads the frame again and gives its round; null when it cannot be read. */
+  askRound: () => Promise<string | null>;
   /** His share has changed: reads the frame again, and goes where it says. */
   askShare: () => Promise<Share>;
   /** Nothing of the task may be shown any more. */
@@ -50,7 +54,7 @@ export interface WritePorts {
 export interface WrittenItem {
   client: QueryClient;
   scope: WorkspaceScope;
-  /** The key of what is kept of the item. */
+  /** The key of what is kept of the item in the round he sent it in. */
   key: string;
   /** The item as it was when he pressed. */
   reading: ItemReading;
@@ -58,14 +62,24 @@ export interface WrittenItem {
   position: number | null;
   /** The workspace now; null once its page is gone. */
   page: () => WritePorts | null;
-  /** Whether the item is still the one on the page. */
+  /** Whether the item is the one on the page. */
   isHere: () => boolean;
+  /** Whether it has been there ever since he pressed. */
+  isStillOpen: () => boolean;
+  /** Where a submission leads by now, from what the platform said. */
+  nextNow: (next: string | null) => string | null;
   /** The words of now. */
   t: () => TFunction<"annotationWorkspace">;
   notify: NotifyWorkspace;
-  /** Remembers that the round of the item is over. */
+  /** Remembers that the round he sent it in is over for the item. */
   close: () => void;
 }
+
+/** What is told of a result by a page that has its own line for some of them. */
+type Told = WriteResult | { kind: "notKnown" };
+
+/** The kinds that say in general what became of what he sent. */
+const TOLD = { notStored: "taken", notKnown: "notKnown" } as const;
 
 /** What is told of a result; null for one the page shows by itself. */
 function noticeOf(
@@ -102,42 +116,75 @@ function noticeOf(
   }
 }
 
-/** Shows the notice; one of an item he has left begins with its name. */
-function tell(result: WriteResult, here: boolean, { position, notify, t }: WrittenItem): void {
-  const notice = noticeOf(result, here, t());
+/**
+ * Shows the notice; one that is not of what he sees begins with the item's name.
+ *
+ * @param hasLost What he changed after he had sent it went, too: that is another
+ *   input than the one the result is about, so it is said beside it.
+ */
+function tell(
+  result: Told,
+  isNamed: boolean,
+  hasLost: boolean,
+  { position, notify, t }: WrittenItem,
+): void {
+  const notice: WorkspaceNotice | null =
+    result.kind === "notKnown"
+      ? { variant: "warning", message: t()("notice.notKnown") }
+      : noticeOf(result, !isNamed, t());
   if (notice === null) return;
   const { message } = notice;
-  const isNamed = !here && position !== null;
-  notify({ ...notice, message: isNamed ? t()("notice.of", { position, message }) : message });
+  const named = isNamed && position !== null;
+  const told = { ...notice, message: named ? t()("notice.of", { position, message }) : message };
+  notify(hasLost ? { ...told, variant: "warning", description: t()("notice.notStored") } : told);
 }
 
 /** After a success: the list is new when he goes back, and a submission leads on. */
-function goOn(next: string | null | undefined, written: WrittenItem): void {
-  const { client, scope, page, isHere } = written;
+async function goOn(result: WriteResult, hasStayed: boolean, written: WrittenItem): Promise<void> {
+  const { client, scope, reading, page, isHere, nextNow } = written;
   dropAnnotationListReads(client, scope.taskId);
-  const workspace = page();
-  if (workspace === null) return;
-  if (next !== undefined && isHere()) {
-    if (next === null) {
-      workspace.finish();
-      return;
-    }
-    workspace.goOn(next);
-  }
-  workspace.refresh();
+  const sentIn = roundOf(reading.data);
+  /** Goes where it leads, when he is still at the item. */
+  const lead = (shown: string | null) => {
+    if (result.kind !== "submitted" || !isHere()) return null;
+    const way = wayOn(nextNow(result.next), sentIn, shown);
+    if (way === "list") page()?.finish();
+    else if (way !== null) page()?.goOn(way.to);
+    return way;
+  };
+  // He goes to the list, and nothing of the workspace is read for that.
+  if (hasStayed && lead(sentIn) === "list") return;
+  // How far he is, and where he goes when he had left the item, is told by a newer frame.
+  const shown = (await page()?.askRound()) ?? null;
+  if (!hasStayed) lead(shown);
+}
+
+/**
+ * What is kept of the item goes, with what is told of the result.
+ *
+ * @returns Whether something he changed after he had sent it goes unsaid by that:
+ *   「not stored」 is said of all of it, the other words only of what he sent.
+ */
+function dropAnswer(told: Told, key: string): boolean {
+  const hasLost = told.kind !== "taken" && hasLater(key);
+  discardAnswer(key);
+  return hasLost;
 }
 
 /** The item is not his any more, or was given out anew: what he holds of it goes. */
-async function leaveTaken(result: WriteResult, written: WrittenItem): Promise<void> {
+async function leaveTaken(result: Told, written: WrittenItem): Promise<void> {
   const { client, scope, key, reading, page, isHere } = written;
   const here = isHere();
-  const workspace = page();
-  const share = workspace === null ? null : await workspace.askShare();
-  discardAnswer(key);
-  if (share?.isSeen === false) return;
+  const share = (await page()?.askShare()) ?? null;
+  if (share?.isRead === false) {
+    // Where he should be is not known, so what he filled in stays to be read.
+    if (share.isSeen) tell(result, !here, false, written);
+    return;
+  }
+  const hasLost = dropAnswer(result, key);
   const { datasetItemId } = reading.data;
   if (here && share?.opened === datasetItemId) await startItemOver(client, scope, datasetItemId);
-  tell(result, here, written);
+  tell(result, !here, hasLost, written);
 }
 
 /**
@@ -166,41 +213,34 @@ async function readSubmitted(
   }
 }
 
-/** Does what a result asks for. */
+/** What each refusal of a submitted item says of its answer; null for nothing. */
+function knownOf(result: WriteResult): Parameters<typeof readSubmitted>[0] | undefined {
+  if (result.kind === "final") return { changeableAfterSubmission: false };
+  if (result.kind === "locked") return { lock: result.lock };
+  return result.kind === "alreadySubmitted" ? null : undefined;
+}
+
+/** Does what a result asks for, by the rules of `round-rules`. */
 export async function applyResult(result: WriteResult, written: WrittenItem): Promise<void> {
-  const { isHere, page, close } = written;
-  switch (result.kind) {
-    case "saved":
-      tell(result, isHere(), written);
-      goOn(undefined, written);
-      return;
-    case "submitted":
-      tell(result, isHere(), written);
-      goOn(result.next, written);
-      return;
-    case "taken":
-      await leaveTaken(result, written);
-      return;
-    case "final":
-      tell(result, isHere(), written);
-      await readSubmitted({ changeableAfterSubmission: false }, written);
-      return;
-    case "locked":
-      tell(result, isHere(), written);
-      await readSubmitted({ lock: result.lock }, written);
-      return;
-    case "alreadySubmitted":
-      tell(result, isHere(), written);
-      await readSubmitted(null, written);
-      return;
-    case "closed":
-      close();
-      tell(result, isHere(), written);
-      return;
-    case "denied":
-      page()?.deny();
-      return;
-    default:
-      tell(result, isHere(), written);
+  const { client, scope, key, reading, isHere, page, close } = written;
+  if (result.kind === "ended") return;
+  if (result.kind === "denied") {
+    page()?.deny();
+    return;
   }
+  const carried = carriedBy(client, scope, reading);
+  // Before anything is drawn anew: afterwards he may be at another item.
+  const hasStayed = isHere() && written.isStillOpen() && carried === "same";
+  const plan = planOf(result, carried, isHere());
+  const told: Told = plan.words === "own" ? result : { kind: TOLD[plan.words] };
+  if (result.kind === "taken" && !plan.isOver) {
+    await leaveTaken(told, written);
+    return;
+  }
+  const hasLost = plan.isOver && dropAnswer(told, key);
+  if (result.kind === "closed") close();
+  tell(told, plan.isNamed, hasLost, written);
+  const known = knownOf(result);
+  if (known !== undefined && carried === "same") await readSubmitted(known, written);
+  if (isStored(result)) await goOn(result, hasStayed, written);
 }

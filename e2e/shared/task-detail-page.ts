@@ -101,6 +101,19 @@ export function nextStep(page: Page): Locator {
   return page.getByTestId("next-step-card");
 }
 
+/** Expects an unmet condition of the next-step card to lead to what the progress tab has for it. */
+export async function expectLinkToProgress(
+  page: Page,
+  taskId: string,
+  condition: string,
+): Promise<void> {
+  const row = nextStep(page).getByRole("listitem").filter({ hasText: condition });
+  await expect(row.getByRole("link", { name: "前往標記進度" })).toHaveAttribute(
+    "href",
+    detailHref(taskId, "&tab=annotation-progress"),
+  );
+}
+
 /** The four figure tiles. */
 export function metrics(page: Page): Locator {
   return page.getByTestId("overview-metric");

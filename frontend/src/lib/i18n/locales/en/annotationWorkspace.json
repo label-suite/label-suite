@@ -162,6 +162,7 @@
     "notStored": "Your latest input was not saved.",
     "alreadySubmitted": "This item has been submitted. To change it, edit your answer and press “Submit” again.",
     "closed": "This round has ended. You can no longer change or submit this item.",
+    "notKnown": "No response, so it may not have been saved.",
     "unsure": "No response, so it may not have been saved. Your input is still here. Please try again.",
     "invalid": "This answer does not match the task settings and was not saved.",
     "tooLarge": "This item's answer is too large and was not saved. Shorten it and try again.",
@@ -221,14 +222,16 @@
       "disputed": "This unit entered a dispute through “Modified or cannot adjudicate” and is awaiting arbitration or exception-pool disposition.",
       "arbitration": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after arbitration.",
       "exception": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized through exception-pool disposition.",
-      "revised": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything."
+      "revised": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the reviewer changed it to approve everything.",
+      "leader": "This unit entered a dispute through “Modified or cannot adjudicate” and was finalized after the project leader ruled on it."
     },
     "track": {
       "label": "Review unit status",
       "current": "Now: ",
       "approved": "Review approved",
       "disputed": "Modified or cannot adjudicate",
-      "arbitrated": "After arbitration"
+      "arbitrated": "After arbitration",
+      "leaderRuled": "After leader ruling"
     },
     "guidance": {
       "open": "Review decision guidance",
@@ -329,7 +332,9 @@
         "custom": "Custom answer",
         "excluded": "Exclude from dataset"
       },
-      "arbiterRole": "Arbiter"
+      "arbiterRole": "Arbiter",
+      "leader": "Leader adjudication {{choice}}",
+      "leaderNeither": "Leader adjudication Neither"
     },
     "own": {
       "title": "You already submitted a decision on this unit",
@@ -373,10 +378,10 @@
     },
     "ownFirst": "Submit your own annotation before handling this item",
     "title": "Exception pool disposition",
-    "note": "Dispute items arbitration marked neither side adoptable, decided one at a time by a project leader.",
+    "note": "Disputed items ruled \"Neither\", decided one at a time by a project leader.",
     "left": "{{n}} exceptions left in this review unit, including this one.",
     "people": "Annotator: {{annotator}} · Reviewer: {{reviewer}}",
-    "ruler": "Arbiter: {{arbiter}} · Rejected because: {{reason}}",
+    "ruler": "{{source}} · Rejected because: {{reason}}",
     "action": {
       "annotator": "Adopt annotator answer",
       "reviewer": "Adopt reviewer answer",
@@ -405,12 +410,65 @@
       "done": "Disposition recorded",
       "changed": "Something in this review unit changed after you opened it, so nothing was saved. Reload and decide again.",
       "entitiesChanged": "The entities used here changed after you opened this, so nothing was saved. The list is up to date now; check it and confirm again.",
-      "handled": "This exception was already handled. Here is another one.",
-      "empty": "Final exception pool is empty"
+      "handled": "This exception was already handled. Here is another one."
     },
     "unsaved": {
       "description": "Exceptions with unsaved changes: {{n}} ({{list}}). These changes will be lost if you close this tab."
     },
-    "heading": "Exception disposition: {{task}}, {{place}}"
+    "heading": "Exception disposition: {{task}}, {{place}}",
+    "arbiter": "Arbiter: {{name}}"
+  },
+  "leader": {
+    "source": {
+      "leader_no_arbiter": "Leader adjudication (no arbiter designated)",
+      "leader_arbiters_involved": "Leader adjudication (every arbiter annotated or reviewed this unit)"
+    },
+    "pageSize": "{{size}} / page",
+    "pool": {
+      "title": "Final exception pool · {{n}} pending",
+      "note": "Disputed items ruled \"Neither\", still unresolved. Resolve each one to settle its final outcome; until the pool is empty the round does not end and the task cannot be marked complete.",
+      "empty": "Final exception pool is empty",
+      "error": "The final exception pool could not be loaded",
+      "pages": "Final exception pool pagination",
+      "info": "{{total}} items · Page {{page}} / {{pages}}",
+      "sample": "Sample ID",
+      "annotator": "Annotator",
+      "reviewer": "Reviewer",
+      "outputType": "Disputed output type",
+      "source": "Decision source & reason",
+      "enteredAt": "Entered pool at",
+      "actions": "Actions",
+      "from": "{{source}} · {{reason}}",
+      "hidden": "Shown after you submit",
+      "resolve": "Resolve",
+      "resolveNamed": "Resolve: {{unit}}",
+      "table": "Final exception pool"
+    },
+    "rulings": {
+      "title": "Leader adjudication · {{n}} awaiting a ruling",
+      "no_arbiter": "No arbiter is designated for this task, so the project leader rules on disputed items; a reason is optional.",
+      "arbiters_involved": "The project leader rules on disputed items that no arbiter can rule on; a reason is optional.",
+      "error": "The items awaiting your ruling could not be loaded",
+      "unitError": "This review unit could not be loaded",
+      "pages": "Leader adjudication pagination",
+      "info": "{{total}} review units · Page {{page}} / {{pages}}",
+      "count": "{{n}} awaiting a ruling",
+      "chosen": "{{n}} chosen",
+      "reviewer": "Reviewer: {{name}}",
+      "hidden": "{{type}} · {{n}} items, shown after you submit",
+      "hiddenOne": "{{type}} · {{n}} item, shown after you submit",
+      "ownFirst": "Submit your own annotation before ruling on this item",
+      "confirm": "Confirm ruling",
+      "done": "Ruling recorded: {{unit}}",
+      "arbiterNow": "An arbiter can rule on {{unit}} now, so nothing was saved.",
+      "noLonger": "{{unit}} no longer needs your ruling, so your choices were not saved.",
+      "separator": ", ",
+      "question": "Question",
+      "unsaved": {
+        "settings": "Settings have unsaved changes.",
+        "work": "The task has unfinished changes.",
+        "both": "{{first}} Review units with unconfirmed rulings: {{n}} ({{units}}). All of this will be lost if you close this tab."
+      }
+    }
   }
 }

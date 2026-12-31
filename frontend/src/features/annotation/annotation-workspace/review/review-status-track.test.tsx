@@ -54,7 +54,7 @@ describe("ReviewStatusTrack", () => {
     expect(current.map(({ textContent }) => textContent)).toEqual([words]);
   });
 
-  it("還不知道走過哪一條路: only the node is marked, no road is", () => {
+  it("還沒讀到走過哪一條路: only the node is marked, no road is", () => {
     render(<ReviewStatusTrack state="finalized" route={null} />);
 
     expect(looks()).toEqual(["todo", "todo", "current"]);
@@ -65,8 +65,9 @@ describe("ReviewStatusTrack", () => {
     ["direct", "finalized", ["done", "todo", "current"], ["審核通過"]],
     ["arbitration", "finalized", ["done", "done", "current"], ["修正或無法裁決", "仲裁後"]],
     ["exception", "finalized", ["done", "done", "current"], ["修正或無法裁決", "仲裁後"]],
-    ["arbitration", "disputed", ["done", "current", "todo"], ["修正或無法裁決"]],
-  ] satisfies [ReviewRoute, UnitState, string[], string[]][])(
+    // Of a unit in dispute the platform does not say it: that it is, says how it came there.
+    [null, "disputed", ["done", "current", "todo"], ["修正或無法裁決"]],
+  ] satisfies [ReviewRoute | null, UnitState, string[], string[]][])(
     "the road %s of a unit that is %s",
     (route, state, expected, roads) => {
       render(<ReviewStatusTrack state={state} route={route} />);

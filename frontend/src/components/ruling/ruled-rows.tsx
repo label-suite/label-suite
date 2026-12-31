@@ -5,6 +5,10 @@ import { useTranslation } from "react-i18next";
 export type RulingBasis =
   | "arbitration_annotator"
   | "arbitration_reviewer"
+  | "leader_annotator_no_arbiter"
+  | "leader_reviewer_no_arbiter"
+  | "leader_annotator_arbiters_involved"
+  | "leader_reviewer_arbiters_involved"
   | "exception_annotator"
   | "exception_reviewer"
   | "exception_custom";

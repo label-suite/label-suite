@@ -100,7 +100,9 @@ beforeEach(() => {
     exceptionUnit({ n: 1, disputes: [left("心房"), left("淤滯")] }),
     exceptionUnit({ n: 2, disputes: [left("心房"), left("淤滯")] }),
   ]);
-  server.use(getTaskHandler(taskData({ id: TASK_ID })).handler);
+  server.use(
+    getTaskHandler(taskData({ id: TASK_ID, status: "official_run_in_progress" }), TASK_ID).handler,
+  );
 });
 afterEach(() => {
   pruneUnsavedExceptions([]);
@@ -197,6 +199,12 @@ describe("確認才寫入", () => {
     await atPool();
 
     expect(notices()).toBe(WORDS[language].done);
+    expect(
+      await screen.findByText(
+        language === "en" ? "Final exception pool is empty" : "最終例外池已清空",
+      ),
+    ).toBeVisible();
+    expect(screen.getByTestId("final-exception-card")).toBeVisible();
     expect(getWorkspaceTabsSnapshot().state.tabs).toHaveLength(1);
     // The task took the place of the item, so going back a page does not come to it.
     expect(window.history).toHaveLength(length);
@@ -680,6 +688,31 @@ describe("回應之前切走又切回來", () => {
     release();
 
     expect(await screen.findByText(`Exception item s-1 · 王小明: ${WORDS.en.done}`)).toBeVisible();
+  });
+});
+
+describe("上一回合的最後一項晚到", () => {
+  it("the task was published again and something else is left: he goes on there", async () => {
+    backend.units = [exceptionUnit({ n: 1 })];
+    await openException(backend);
+    await adopt();
+    const release = backend.hold(({ part }) => part === "resolution");
+    await confirm();
+    await waitFor(() => {
+      expect(backend.sent()).toHaveLength(1);
+    });
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+    backend.units = [exceptionUnit({ n: 9 })];
+    await userEvent.click(await screen.findByRole("tab", { name: /例外處置 CANARY-任務甲/ }));
+    await screen.findByTestId("ws-root");
+    await settled();
+    release();
+    await goneOnTo(exceptionIdOf(9));
+
+    expect(notices()).toContain(ZH.done);
   });
 });
 

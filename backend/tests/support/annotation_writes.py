@@ -119,7 +119,9 @@ def label(name: str = "positive") -> dict[str, Any]:
 
 def is_next_search(statement: str) -> bool:
     """Whether a statement looks for the next item, which the one for waiting reviews does not."""
-    ordered = "ORDER BY task_run_item.list_position" in " ".join(statement.split())
+    ordered = "ORDER BY task_run_item.task_run_id, task_run_item.list_position" in " ".join(
+        statement.split()
+    )
     return ordered and "annotation_review_unit" not in statement
 
 

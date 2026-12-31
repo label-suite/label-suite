@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import type { RuledByRole } from "@/api/generated/label-suite.schemas";
 import { Button } from "@/components/ui/button";
 import type { SheetSide } from "@/components/ui/sheet";
 import type { AnnotationRunType } from "@/lib/annotation-address";
@@ -23,6 +24,8 @@ export interface UnitContextProps {
   isWithLeader?: boolean;
   /** Which way it went; null while the platform has not said. */
   route?: ReviewRoute | null;
+  /** Who ruled on it; null while nobody has. */
+  ruledAs?: RuledByRole | null;
   /** He can decide on it, so what the decisions do is explained. */
   isReviewable: boolean;
   /** Which edge the panel with its way comes from. */
@@ -68,7 +71,7 @@ function DecisionGuidance({ isDryRun }: { isDryRun: boolean }) {
  */
 export function UnitContext(props: UnitContextProps) {
   const { runType, roundNo, state, route = null, isReviewable, sheetSide } = props;
-  const { isWithLeader = false } = props;
+  const { isWithLeader = false, ruledAs = null } = props;
   const { t } = useTranslation(["annotationWorkspace", "common"]);
   const isDryRun = runType === "dry_run";
   const shown = state ?? "none";
@@ -94,7 +97,7 @@ export function UnitContext(props: UnitContextProps) {
             : `review.pill.${shown}`,
         )}
       </span>
-      {state === null ? null : <ReviewFlowSheet state={state} route={route} side={sheetSide} />}
+      {state === null ? null : <ReviewFlowSheet {...{ state, route, ruledAs }} side={sheetSide} />}
       {isReviewable ? <DecisionGuidance isDryRun={isDryRun} /> : null}
     </div>
   );

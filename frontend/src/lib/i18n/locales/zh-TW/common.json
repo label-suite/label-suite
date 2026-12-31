@@ -104,6 +104,10 @@
     "basis": {
       "arbitration_annotator": "仲裁採用標記員答案",
       "arbitration_reviewer": "仲裁採用審核員答案",
+      "leader_annotator_no_arbiter": "負責人裁定採用標記員答案（無指定仲裁者）",
+      "leader_reviewer_no_arbiter": "負責人裁定採用審核員答案（無指定仲裁者）",
+      "leader_annotator_arbiters_involved": "負責人裁定採用標記員答案（仲裁者都標記過或審過這個單位）",
+      "leader_reviewer_arbiters_involved": "負責人裁定採用審核員答案（仲裁者都標記過或審過這個單位）",
       "exception_annotator": "例外池採用標記員答案",
       "exception_reviewer": "例外池採用審核員答案",
       "exception_custom": "例外池採用自訂答案"

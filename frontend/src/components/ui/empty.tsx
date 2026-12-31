@@ -11,11 +11,11 @@ export interface EmptyProps extends Omit<React.ComponentProps<"div">, "title"> {
   /** What is missing, e.g. "No data yet". The `page` size may leave it out. */
   title?: React.ReactNode;
   /** Why it is empty and what to do next (UXC-09 keeps first-use and filtered apart by copy). */
-  description: React.ReactNode;
+  description?: React.ReactNode;
   /** An optional next step, usually a Button. */
   action?: React.ReactNode;
-  /** The Lucide icon; Inbox when omitted. The cell size draws no icon. */
-  icon?: LucideIcon;
+  /** The Lucide icon; Inbox when omitted, none with null. The cell size draws no icon. */
+  icon?: LucideIcon | null;
   /**
    * `panel` (the default) is the dashed box with an icon; `cell` sits inside a
    * table cell with no box and no icon (empty-state.md §變體 `.empty-state-cell`);
@@ -95,11 +95,13 @@ export function Empty({
       )}
       {...props}
     >
-      <Icon aria-hidden="true" className="size-10 text-muted-foreground" />
+      {Icon === null ? null : <Icon aria-hidden="true" className="size-10 text-muted-foreground" />}
       {title === undefined ? null : (
         <p className="text-(length:--text-caption) font-semibold text-foreground">{title}</p>
       )}
-      <p className="text-(length:--text-caption) text-muted-foreground">{description}</p>
+      {description === undefined ? null : (
+        <p className="text-(length:--text-caption) text-muted-foreground">{description}</p>
+      )}
       {action === undefined ? null : <div className="mt-(--space-sm)">{action}</div>}
     </div>
   );

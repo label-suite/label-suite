@@ -45,6 +45,7 @@ from app.modules.task.schemas.review_workspace import (
     ReviewedAnswerData,
     ReviewedOutputData,
     ReviewWorkspaceUnitContentData,
+    RuledByRole,
 )
 from app.modules.task.service.annotation_tasks import frozen_settings
 from app.modules.task.service.item_texts import (
@@ -55,7 +56,7 @@ from app.modules.task.service.item_texts import (
 )
 from app.modules.task.service.review_viewer import LocatedUnit
 from app.modules.task.service.reviewed_answer import AnnotationRecordRow, reviewed_answer
-from app.modules.task.service.ruling_data import arbitration_data, ruling_data
+from app.modules.task.service.ruling_data import arbitration_data, ruling_data, ruling_role
 from app.modules.task.service.sent_review import SentReview, SentReviewReader
 from app.modules.task.service.unit_rulings import DisputedUnit, UnitRulingReader
 from app.modules.task.service.workspace_parts import field_data
@@ -98,6 +99,12 @@ class _Read:
     sent: SentReview = field(repr=False)
     disputed: DisputedUnit | None = field(repr=False)
     had_part: bool
+
+    @property
+    def ruled_as(self) -> RuledByRole | None:
+        """In which part somebody ruled on the unit, settled or not; ``None`` while nobody has."""
+        votes = self.sent.votes or (() if self.disputed is None else self.disputed.votes)
+        return ruling_role(votes[0].ruled_as) if votes else None
 
 
 def _linking(outputs: Sequence[WorkspaceOutput]) -> list[WorkspaceOutput]:
@@ -241,6 +248,7 @@ class ReviewUnitReader:
             else read.sent.revision,
             review=read.sent.review,
             route=read.sent.route,
+            ruled_as=read.ruled_as,
             final_card=read.sent.final_card(forms, outputs),
             arbitration=arbitration_data(disputed) if disputed is not None and can_rule else None,
             ruling=ruling_data(disputed, sees_all=read.had_part)

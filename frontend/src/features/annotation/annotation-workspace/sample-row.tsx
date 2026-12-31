@@ -1,10 +1,11 @@
-import type { MouseEvent, Ref } from "react";
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { AnnotationWorkspaceItemData } from "@/api/generated/label-suite.schemas";
 import { cn } from "@/lib/utils";
 
+import { asksTheBrowser } from "./asks-the-browser";
 import { POSITION_MARK } from "./dimensions";
 import { countText } from "./numbers";
 
@@ -41,11 +42,6 @@ export interface SampleRowProps {
   onPick: (datasetItemId: string) => void;
   /** The link, for the list that moves the focus and scrolls. */
   ref?: Ref<HTMLAnchorElement>;
-}
-
-/** A click that asks the browser for a new tab, a new window or a download. */
-function asksTheBrowser(event: MouseEvent): boolean {
-  return event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
 }
 
 /**

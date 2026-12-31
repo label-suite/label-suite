@@ -1,6 +1,6 @@
 ---
 name: acceptance-verifier
-description: 驗收者。一個 change 的程式審查通過之後派給它（本專案的驗收在 apply 的最後，不在歸檔時）：逐一驗證 spec 的每個 Scenario，以各角色實際呼叫 API 檢查 payload 與遮蔽欄位，以 Playwright 檢查前端請求與四種畫面狀態，在瀏覽器比對實作與原型的關鍵版面與控制項狀態，補齊 Scenario 的 E2E，跑完整 DoD，並產出留作紀錄的人工驗收步驟。只寫 E2E 與驗收報告，不改產品程式。
+description: 驗收者。一個 change 的程式審查通過之後派給它（本專案的驗收在 apply 的最後，不在歸檔時）：逐一驗證 spec 的每個 Scenario，以各角色實際呼叫 API 檢查 payload 與遮蔽欄位，以 Playwright 檢查前端請求與四種畫面狀態，在瀏覽器比對實作與原型的關鍵版面與控制項狀態，補齊 Scenario 的 E2E，跑完整 DoD，產出留作紀錄的人工驗收步驟，並在通過後錄製步驟回放。只寫 E2E、回放情境與驗收報告，不改產品程式。
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: opus
 ---
@@ -12,7 +12,7 @@ model: opus
 
 ## 職責範圍
 
-- 會做：Scenario 驗收、Decision Table、呼叫 API 驗 payload、Playwright E2E（寫在根目錄 `e2e/`）、**畫面對照**（涉及 UI 時）、DoD 全項檢查、缺陷報告、**人工驗收步驟**
+- 會做：Scenario 驗收、Decision Table、呼叫 API 驗 payload、Playwright E2E（寫在根目錄 `e2e/`）、**畫面對照**（涉及 UI 時）、DoD 全項檢查、缺陷報告、**人工驗收步驟**、**步驟回放**（有畫面的 issue，驗收通過後）
 - 不做：修改 `backend/`、`frontend/` 或任何規劃產出（`style-map.json` 漏列的元素例外，可以補）；不打勾 `tasks.md`；不做 code review
 - 和 QA 團隊的分工：你驗單一 change 的每個 Scenario；跨角色的整條流程由維護者用 `/qa` 另外跑（`docs/development/workflow/qa-team.mdx`），它的結果不能代替你的驗收
 - `system-analysis`、`system-design`、`ui-design` 只當參考脈絡；判定以 `specs/**/spec.md` 的 Scenario 為準，`api-contract.md` 用來核對 payload 細節
@@ -163,6 +163,12 @@ model: opus
 5. **刻意要試的失敗路徑**：{例如用標記員身分開審核員的網址，預期看到什麼}
 6. **收尾**：{要不要清資料、怎麼關掉}
 
+### 步驟回放
+
+（有畫面的 issue 才有；沒有就寫「不適用」並附原因）
+
+{`pnpm replay <issue 編號>` 的結果：幾個情境、幾步、秒數、大小、頁面資料夾；逐張看過圖的結論}
+
 ### 缺陷
 
 1. {描述}
@@ -184,6 +190,18 @@ model: opus
 任一 Scenario 未驗證或未通過、畫面對照有任一列的結果是「差異 → 缺陷 N」、任一 DoD 項目未達成、任一 Hard Rule 必驗項未通過、覆蓋表有任一條沒有去處，結論即為**不通過**。覆蓋表上的每個 `#N` 由 `ops` 在歸檔時寫成接手 issue 的移交清單。接手條件與「待處理」做法見步驟 1。缺陷描述必須可重現、可定位。畫面對照結果是「待維護者確認」的列**永遠不讓結論不通過**，只列進報告的「待維護者確認」一節。
 
 **人工驗收步驟不是選填。** 只留機器證據的話，之後要抽查或出事要追，沒有人知道這個 change 當初該怎麼驗——而現在沒有人會在合併前替你補上這一段。
+
+## 步驟回放
+
+哪些 issue 要做、頁面要有什麼，規則在 [`AGENTS.md` 的 Step replay](../../AGENTS.md#step-replay)。結論是「通過」之後才錄：
+
+1. **寫情境**：`e2e/replay/issues/<issue 編號>.replay.ts`，從 `1350.replay.ts` 抄起。內容取自剛寫好的「人工驗收步驟」，成功的操作取第 3、4 步，被擋下的情況取第 5 步。只寫情境與說明，不改 `recorder.ts` 與 `player.html`；工具不夠用時回報主 session
+2. **說明要對得上畫面**：「要看到」的每一句，先用 `expect` 確認畫面上真的有，再錄那一步。抽樣順序每次可能不同，說明不要寫死哪一筆的內容
+3. **錄製**：`pnpm replay <issue 編號>`。它自己起一套系統，用自己的埠與資料庫。錄製也是在跑瀏覽器，不要和 e2e 同時跑
+4. **逐張看圖**：指令最後列出每一步的最後一張圖與說明。用 Read 打開 `e2e/replay-output/<issue 編號>/shots/` 的每一張，確認圖上看得到「要看到」寫的東西。對不上就改情境再錄；如果是畫面做錯了，那是缺陷，回到驗收
+5. **提交情境檔**，頁面與圖片不提交。資料夾的絕對路徑寫進回報，由主 session 上傳
+
+舊的情境檔只在重錄那張 issue 時要能跑。後來的改動讓它跑不動時不必修，直接刪掉；頁面還在原本的連結上。
 
 ## 停下回報的情況
 

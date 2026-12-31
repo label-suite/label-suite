@@ -21,7 +21,7 @@
  * What to do with a page past the last one is each page's own decision.
  */
 import { useCallback, useEffect, useMemo } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 /** The page sizes a list offers; the first is the default. */
 export const PAGE_SIZES = [20, 50, 100] as const;
@@ -186,9 +186,12 @@ export function usePageParams({
   // tidy URL must not see one render of the untidied conditions.
   const isTidy = tidy.toString() === search.toString();
 
+  // Tidying is no move: the place on the page the address names stays.
+  const navigate = useNavigate();
+  const { hash } = useLocation();
   useEffect(() => {
-    if (!isTidy) setSearch(tidy, { replace: true });
-  }, [isTidy, tidy, setSearch]);
+    if (!isTidy) void navigate({ search: tidy.toString(), hash }, { replace: true });
+  }, [isTidy, tidy, hash, navigate]);
 
   const update = useCallback(
     (rewriteOwn: RewriteOwnParams, pages: Partial<PageParams>) => {

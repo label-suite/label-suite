@@ -13,9 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.history_visibility import HistoryViewer, ReviewStanding
 from app.modules.task.repository import ReviewUnitRepository, ReviewUnitRow
-from app.modules.task.repository.arbitration_rules import history_standings
+from app.modules.task.repository.arbitration_rules import history_standings, open_among
 from app.modules.task.repository.exceptions import left_to_the_leader
 from app.modules.task.repository.review_viewers import ReviewViewerRepository
+from app.modules.task.service.ready_arbiters import ready_arbiters
 
 __all__ = [
     "RecordedStandings",
@@ -115,8 +116,7 @@ class RecordedStandings:
 
     ``reviews``: the unit is the viewer's, or his account reviewed it. ``arbitrates`` and
     ``arbitrated`` are those of ``arbitration_rules``. ``rules``: the viewer is a project leader and
-    the unit has an exception nobody resolved yet; his ruling where nobody arbitrates is not known
-    here yet (#1259).
+    the unit waits for him: nobody can arbitrate it, or it has an exception nobody resolved yet.
     """
 
     async def standings(
@@ -124,14 +124,17 @@ class RecordedStandings:
     ) -> Mapping[uuid.UUID, ReviewStanding]:
         """Return the standing of a viewer on each unit.
 
-        It takes three reads for a reviewer and one for a project leader.
+        How many reads it takes does not depend on how many units are asked for.
 
         Raises:
             Exception: Whatever the read raises, unchanged.
         """
         if viewer.role == "project_leader":
             left = await left_to_the_leader(db, viewer.task_id, assignment_ids)
-            return {each: ReviewStanding(rules=True) for each in left}
+            opened = await open_among(
+                db, viewer.task_id, await ready_arbiters(db, viewer.task_id), assignment_ids
+            )
+            return {each: ReviewStanding(rules=True) for each in left | opened}
         if viewer.role != "reviewer":
             return {}
         own = await ReviewUnitRepository(db).reviewed_or_held(

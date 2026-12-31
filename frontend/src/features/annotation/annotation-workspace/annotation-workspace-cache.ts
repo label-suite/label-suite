@@ -25,7 +25,7 @@ import {
   type WorkspaceRole,
 } from "@/lib/annotation-address";
 
-import type { FrameAnswer } from "./workspace-rules";
+import { roundOf, withSubmitted, type FrameAnswer } from "./workspace-rules";
 
 /** Marks every key of the workspace. */
 const ROOT = "annotationWorkspace";
@@ -273,6 +273,34 @@ export interface Written {
   item: ItemReading;
   /** It was not submitted before and is now, so his progress goes on by one. */
   isFirstSubmission: boolean;
+  /** When it was sent (`momentNow`); a frame asked for later may count it already. */
+  sentAt?: number;
+}
+
+/** What is read of an item by now, and whether that is being read again; null when it is not kept. */
+export function itemNow(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  datasetItemId: string,
+): { reading: ItemReading | undefined; isReading: boolean } | null {
+  const state = client.getQueryState<ItemReading>(itemKey(scope, datasetItemId));
+  if (state === undefined) return null;
+  return { reading: state.data, isReading: state.fetchStatus !== "idle" };
+}
+
+/**
+ * Reads an item and the left column again where a page shows them: what they are
+ * by now is not known. What is being read may be older than the write and is given
+ * up; a copy that stands in for the item stays until then.
+ */
+export async function rereadItem(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  datasetItemId: string,
+): Promise<void> {
+  const keys = [itemKey(scope, datasetItemId), [...scopeKey(scope), "queue"]];
+  await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
+  for (const queryKey of keys) void client.invalidateQueries({ queryKey });
 }
 
 /**
@@ -299,17 +327,9 @@ export async function putItem(
   if (client.getQueryState(queryKey) !== undefined) client.setQueryData(queryKey, item);
 }
 
-/**
- * Shows a write in the left column and in the progress at once, in every
- * language. A page that is being read is read again, for its answer may be
- * older than the write; the frame is always read again by who calls this.
- */
-export function showWritten(
-  client: QueryClient,
-  scope: WorkspaceScope,
-  { item, isFirstSubmission }: Written,
-): void {
-  const { datasetItemId, answer } = item.data;
+/** Shows what became of an item in its row, in every language. */
+function showInQueue(client: QueryClient, scope: WorkspaceScope, { data }: ItemReading): void {
+  const { datasetItemId, answer } = data;
   const queue = [...scopeKey(scope), "queue"];
   client.setQueriesData<ApiResponse<AnnotationWorkspaceItemDataPageResponse>>(
     { queryKey: queue },
@@ -325,12 +345,33 @@ export function showWritten(
     queryKey: queue,
     predicate: ({ state }) => state.fetchStatus === "fetching",
   });
-  if (!isFirstSubmission) return;
-  client.setQueriesData<FrameAnswer>({ queryKey: [...scopeKey(scope), "frame"] }, (answered) => {
-    if (answered === undefined) return undefined;
-    const { frame } = answered;
-    const submittedCount = Math.min(frame.submittedCount + 1, frame.itemCount);
-    return { ...answered, frame: { ...frame, submittedCount } };
+}
+
+/**
+ * Shows a write at once in the item, in the left column and in the progress, in
+ * every language. A page of the left column that is being read is read again,
+ * for its answer may be older than the write. So may the frame's, which would
+ * take the progress back: it is given up, and always read again by who calls this.
+ *
+ * @param client The app's query cache.
+ * @param scope The task, the role and the stage.
+ * @param written What the write changed.
+ */
+export async function showWritten(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  { item, isFirstSubmission, sentAt = Number.POSITIVE_INFINITY }: Written,
+): Promise<void> {
+  const frames = [...scopeKey(scope), "frame"];
+  // Giving up puts back what was there before the read began, so it comes first.
+  if (isFirstSubmission) await client.cancelQueries({ queryKey: frames });
+  await putItem(client, scope, item, () => {
+    showInQueue(client, scope, item);
+    if (!isFirstSubmission) return;
+    client.setQueriesData<FrameAnswer>(
+      { queryKey: frames },
+      (answered) => answered && withSubmitted(answered, roundOf(item.data), sentAt),
+    );
   });
 }
 

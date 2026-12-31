@@ -117,6 +117,38 @@ async def test_the_states_add_up_to_what_the_progress_counts(
     assert "annotation_record.task_id" not in statement
 
 
+async def test_another_task_changes_nothing_and_a_run_without_slots_has_no_numbers(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 數出來的和逐筆判斷相同: the exclusions are not of a run by themselves, so those of
+    others are read as well; a run nobody has a slot in has nothing that could be counted."""
+    task, other = [await _every_slot(client, account_db) for _ in range(2)]
+    empty = await add_running_task(client, account_db)
+    progress = RunProgressRepository(account_db)
+    expected = Counter(_expected(*case) for case in CASES)
+
+    for each in (task, other):
+        assert await progress.slot_counts(each.id, each.work.run_id) == SlotCounts(
+            unassigned=expected["unassigned"],
+            unsubmitted=expected["draft"] + expected["pending"],
+            submitted=expected["submitted"],
+        )
+    assert await progress.slot_counts(empty.id, empty.work.run_id) is None
+    # A run is only found with its own task.
+    assert await progress.slot_counts(other.id, task.work.run_id) is None
+
+
+async def test_only_excluded_slots_are_counted_as_none(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    task = await add_running_task(client, account_db, held=1)
+    await exclude(account_db, task, 0)
+
+    counts = await RunProgressRepository(account_db).slot_counts(task.id, task.work.run_id)
+
+    assert counts == SlotCounts(unassigned=0, unsubmitted=0, submitted=0)
+
+
 async def test_a_successors_slot_is_judged_by_its_own_record(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:

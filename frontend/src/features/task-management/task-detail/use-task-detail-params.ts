@@ -17,9 +17,11 @@
  * and the page is told once (S03). `task_id` is read, never written.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useLocation, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
+
+import { EXCEPTION_POOL_ID } from "@/lib/annotation-address";
 
 import { withSection, type SettingsSection } from "./settings/use-settings-section";
 
@@ -55,8 +57,8 @@ function readTab(value: string | null): TaskDetailTab | null {
   return TASK_DETAIL_TABS.find((tab) => tab === value) ?? null;
 }
 
-/** True when the roles are known and give no member management tab. */
-function lacksMemberManagement(roles: readonly TaskViewerDataRolesItem[] | null): boolean {
+/** True when the roles are known and are not a project leader's. */
+function isNoLeader(roles: readonly TaskViewerDataRolesItem[] | null): boolean {
   return roles !== null && !roles.includes("project_leader");
 }
 
@@ -74,7 +76,7 @@ export function tidyTaskDetailSearch(
   const tidy = new URLSearchParams(search);
   const tab = readTab(tidy.get(TAB));
   if (tidy.has(TAB) && (tab === null || tab === "overview")) tidy.delete(TAB);
-  if (tab === MEMBER_MANAGEMENT_TAB && lacksMemberManagement(roles)) {
+  if (tab === MEMBER_MANAGEMENT_TAB && isNoLeader(roles)) {
     tidy.delete(TAB);
     for (const name of MEMBER_LIST_PARAMS) tidy.delete(name);
   }
@@ -84,12 +86,18 @@ export function tidyTaskDetailSearch(
   return tidy;
 }
 
+/** What only a project leader may open. */
+export type LeaderPlace = "memberManagement" | "exceptionPool";
+
+/** The anchor of the block where a task lists its exceptions. */
+const POOL_HASH = `#${EXCEPTION_POOL_ID}`;
+
 /** Options of {@link useTaskDetailParams}. */
 export interface TaskDetailParamsOptions {
   /** The caller's roles from the task read, or null while they are not known. */
   roles: readonly TaskViewerDataRolesItem[] | null;
   /** Called once when a caller without the project leader role is sent back to the overview. */
-  onReviewerRedirect: () => void;
+  onReviewerRedirect: (from: LeaderPlace) => void;
 }
 
 /** What the page reads from and writes to the URL. */
@@ -123,30 +131,45 @@ function withTab(search: string, tab: TaskDetailTab, section?: SettingsSection):
   return next;
 }
 
+/** What of a project leader's somebody else asked for; null for nothing. */
+function refusedPlace(isPool: boolean, isMembers: boolean): LeaderPlace | null {
+  if (isPool) return "exceptionPool";
+  return isMembers ? "memberManagement" : null;
+}
+
 /** Reads and tidies the task detail's URL, and switches tabs. */
 export function useTaskDetailParams({
   roles,
   onReviewerRedirect,
 }: TaskDetailParamsOptions): TaskDetailParams {
   const [search, setSearch] = useSearchParams();
-  const { pathname } = useLocation();
-  const tidy = useMemo(() => tidyTaskDetailSearch(search, roles), [search, roles]);
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
+  // The block is not there for anybody else, so its address leads to the overview.
+  const isPoolRefused = hash === POOL_HASH && isNoLeader(roles);
+  const tidy = useMemo(() => {
+    const kept = tidyTaskDetailSearch(search, roles);
+    if (isPoolRefused) kept.delete(TAB);
+    return kept;
+  }, [search, roles, isPoolRefused]);
   const tidyText = tidy.toString();
-  const redirected = search.get(TAB) === MEMBER_MANAGEMENT_TAB && !tidy.has(TAB);
+  const isMembersRefused = search.get(TAB) === MEMBER_MANAGEMENT_TAB && !tidy.has(TAB);
+  const refused = refusedPlace(isPoolRefused, isMembersRefused);
   const notifiedFor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (tidyText === search.toString()) {
+    if (tidyText === search.toString() && !isPoolRefused) {
       // The page stays on screen: arriving at the same address again is told again.
       notifiedFor.current = null;
       return;
     }
-    if (redirected && notifiedFor.current !== search.toString()) {
+    if (refused !== null && notifiedFor.current !== search.toString()) {
       notifiedFor.current = search.toString();
-      onReviewerRedirect();
+      onReviewerRedirect(refused);
     }
-    setSearch(tidyText, { replace: true });
-  }, [tidyText, search, redirected, setSearch, onReviewerRedirect]);
+    // Tidying is no move: the place on the page the address names stays.
+    void navigate({ search: tidyText, hash: isPoolRefused ? "" : hash }, { replace: true });
+  }, [tidyText, search, hash, isPoolRefused, refused, navigate, onReviewerRedirect]);
 
   const selectTab = useCallback(
     (tab: TaskDetailTab, section?: SettingsSection) => {
