@@ -969,6 +969,7 @@
     .ar-export-rounds.error .inline-help { color: var(--color-error); }
     .ar-seq-export-field { margin-bottom: var(--space-md); }
     .ar-seq-export-summary { margin-bottom: var(--space-md); }
+    .ar-export-failure,
     .ar-seq-export-blocked { margin-bottom: var(--space-md); font-size: 13px; color: var(--color-error); }
     #arSeqExportExpansionList { max-height: 176px; overflow: auto; }
     .ar-export-ops { display: flex; align-items: center; gap: 8px; }
@@ -3046,6 +3047,9 @@
       arExportStatusFailed: '匯出失敗',
       arExportRefusedFailed: '這筆匯出沒有完成，無法下載，請重新匯出',
       arExportRefusedTooLarge: '匯出檔超過 1 GB，沒有產生檔案。請減少回合或縮小篩選範圍後再匯出。',
+      arExportErrorFailed: '匯出失敗，請稍後再試。',
+      arExportErrorNoResponse: '平台暫時沒有回應，請稍後再試。',
+      arExportErrorRepeatDiffers: '這次送出的內容和先前的不同，沒有再匯出一次。請重新載入後確認。',
       arExportRefusedProcessing: '檔案還在處理中，目前無法下載',
       arExportRefusedExpired: '檔案已超過 30 日保存期限，無法下載，請重新匯出',
       arExportRefusedRevoked: '這筆匯出已被撤銷，無法下載',
@@ -3801,6 +3805,9 @@
       arExportStatusFailed: 'Failed',
       arExportRefusedFailed: 'This export did not finish, so it cannot be downloaded. Please export again',
       arExportRefusedTooLarge: 'The export is over 1 GB, so no file was created. Select fewer rounds or narrow the filters, then export again.',
+      arExportErrorFailed: 'The export failed. Please try again later.',
+      arExportErrorNoResponse: 'The platform is not responding. Please try again later.',
+      arExportErrorRepeatDiffers: 'This request doesn\'t match the one sent earlier, so nothing was exported again. Reload to check.',
       arExportRefusedProcessing: 'The file is still being prepared and cannot be downloaded yet',
       arExportRefusedExpired: 'The file is past its 30-day retention period and cannot be downloaded. Please export again',
       arExportRefusedRevoked: 'This export has been revoked and cannot be downloaded',
@@ -14406,6 +14413,32 @@ function interpolate(template, payload) {
     notice.classList.remove('hidden');
   }
 
+  /* §匯出 第 52、55、57、58 條（#1260 維護者 2026-12-31 裁定）：當場匯出失敗與重送的內容
+     不同時，對話框留著，說明寫在裡面，選好的回合與選項都還在；原型都不多一列。
+     原型以 `?sim_export_error=failed|too_large|no_response|repeat_differs` 重現，每按一次都失敗。 */
+  var EXPORT_ERROR_KEYS = {
+    failed: 'arExportErrorFailed',
+    too_large: 'arExportRefusedTooLarge',
+    no_response: 'arExportErrorNoResponse',
+    repeat_differs: 'arExportErrorRepeatDiffers'
+  };
+
+  function getSimulatedExportErrorKey() {
+    var sim = new URLSearchParams(window.location.search).get('sim_export_error');
+    return Object.prototype.hasOwnProperty.call(EXPORT_ERROR_KEYS, sim) ? EXPORT_ERROR_KEYS[sim] : null;
+  }
+
+  /* 說明留到下一次按「確認匯出」或關掉對話框。焦點留在「確認匯出」，說明由 role="alert" 唸出。 */
+  function renderArExportFailure(message) {
+    var notice = document.getElementById('arExportFailureNotice');
+    notice.textContent = message || '';
+    notice.classList.toggle('hidden', !message);
+    if (!message) return;
+    var confirmBtn = document.getElementById('arExportConfirmBtn');
+    confirmBtn.focus();
+    confirmBtn.scrollIntoView({ block: 'nearest' });
+  }
+
   /* §匯出 第 8、31、39 條（#770 G8）：每次匯出都開這一個對話框。序列標註的方案與單位
      只在任務存了那個輸出類型時出現。重開時一律回到沒有勾選、模組的預設方案與單位。 */
   function renderArExportRounds() {
@@ -14449,6 +14482,7 @@ function interpolate(template, payload) {
     updateArSeqExportTokenizerVisibility();
     renderArSeqExportExpansionSummary(null);
     renderArSeqExportBlockedNotice(null);
+    renderArExportFailure(null);
     var modal = document.getElementById('arExportModal');
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
@@ -14467,6 +14501,7 @@ function interpolate(template, payload) {
 
   function confirmArExport() {
     if (!canStartNewExport()) return;
+    renderArExportFailure(null);
     var rounds = getCheckedExportRounds();
     if (!rounds.length) {
       setArExportRoundsError(true);
@@ -14494,6 +14529,12 @@ function interpolate(template, payload) {
        switch back to character in the same dialog. */
     renderArSeqExportBlockedNotice(file.blocked ? t('arSeqExportBlockedTokenizerVersion') : null);
     if (file.blocked) return;
+    var errorKey = getSimulatedExportErrorKey();
+    if (errorKey) {
+      /* 先收起再於下一輪顯示：重試後又是同一句時，螢幕報讀器才會再唸一次。 */
+      setTimeout(function() { if (state.arExportFormat) renderArExportFailure(t(errorKey)); }, 100);
+      return;
+    }
     var delivered = performArExport(format, conditions, seqOptions, file);
     /* AC-1.11: stay open only while there is an expansion summary to read. */
     if (delivered && file.run.expandedSpanCount) {
