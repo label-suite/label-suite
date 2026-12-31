@@ -1,0 +1,25 @@
+name: measure-1259
+on:
+  push:
+    branches: ["tmp/measure-1259-b*"]
+permissions:
+  contents: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        time: [4]
+        cases: [leader, leader-trial, leader-two]
+        how: ["docker-compose.yml", "docker-compose.prod.yml", "docker-compose.prod.yml --kept-plans"]
+    name: ${{ matrix.cases }} ${{ matrix.how }} ${{ matrix.time }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc }
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/measure-annotation-reads.mjs --compose ${{ matrix.how }} --only ${{ matrix.cases }}
