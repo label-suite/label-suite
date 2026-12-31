@@ -14,6 +14,15 @@ import { fileURLToPath } from "node:url";
 import { ARBITRATION_LIMIT, rulingOf } from "../arbitration-reads.mjs";
 import { RECOUNT_LIMIT, SHARED_LIMIT, countingTime, recount } from "../next-item-reads.mjs";
 import { LEADER_LIMIT, OPEN, POOL, leaderRuleOnce } from "../leader-ruling-reads.mjs";
+import {
+  ANSWER_BYTES,
+  REASON_LENGTH,
+  UNITS,
+  VIEW_CASE,
+  answerOf,
+  readsOfTheView,
+  reasonOf,
+} from "../leader-rulings-view.mjs";
 import { EXCEPTION_LIMIT, LEFT, exceptionOnce, resolutionOf } from "../exception-reads.mjs";
 import {
   CASES,
@@ -1301,6 +1310,38 @@ describe("the cases of a project leader's rulings", () => {
     }
     state = "disputed";
     await assert.rejects(go([4]), /left its unit in dispute/);
+  });
+});
+
+describe("a page of the largest rulings in a browser", () => {
+  const GOOD = { busy: 0.9, heap: 299, kept: UNITS };
+  const judged = (change, tier = "lite") =>
+    judge(tier, { [VIEW_CASE]: readsOfTheView({ ...GOOD, ...change }, STATES[tier]) }, [VIEW_CASE]);
+  const what = (read) => `leader-rulings-browser (worked), ${read}`;
+
+  test("300 MB, one second, and everything he chose", () => {
+    for (const tier of Object.keys(STATES)) assert.deepEqual(judged({}, tier), []);
+    assert.deepEqual(judged({ heap: 300, busy: 1 }), []);
+    assert.deepEqual(judged({ heap: 300.1 }), [
+      `${what("heap after a collection")}: 300.1 MB, limit 300 MB`,
+    ]);
+    assert.deepEqual(judged({ busy: 1.01 }), [`${what("longest task")}: 1.01 s, limit 1 s`]);
+    assert.deepEqual(judged({ kept: 99 }), [
+      `${what("choices and reasons kept")}: 99 rows, expected 100`,
+    ]);
+  });
+
+  test("a number that is missing is a failure", () => {
+    assert.deepEqual(judge("lite", {}, [VIEW_CASE]).length, 3);
+    assert.deepEqual(judged({ heap: undefined }).length, 1);
+    assert.deepEqual(judged({ busy: Number.NaN }), [`${what("longest task")}: not measured`]);
+  });
+
+  test("the amounts are those of the design", () => {
+    assert.deepEqual([UNITS, ANSWER_BYTES, REASON_LENGTH], [100, 5 * 1024 * 1024, 500]);
+    assert.equal(Buffer.byteLength(answerOf(100, "審核員")), ANSWER_BYTES);
+    assert.equal(reasonOf(1).length, REASON_LENGTH);
+    assert.notEqual(reasonOf(1), reasonOf(2));
   });
 });
 

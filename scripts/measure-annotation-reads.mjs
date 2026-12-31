@@ -22,6 +22,8 @@
 // The "next-item" cases and "recount" are in next-item-reads.mjs (#1483).
 // The "arbitrate" cases are in arbitration-reads.mjs and the "resolve" cases in exception-reads.mjs.
 // The "leader" cases, of what a project leader rules on himself, are in leader-ruling-reads.mjs.
+// "leader-rulings-browser" is a page of the largest of them in a browser, in leader-rulings-view.mjs:
+// it needs Chromium and no stack, and is measured only when --only names it.
 // Nobody works on those any more; "worked" has statistics and nothing else. A run that was just
 // published has to keep the limit without statistics as well. The later moments have to keep it
 // with them: autovacuum, which is off only here, has normally counted before hundreds of thousands
@@ -54,6 +56,12 @@ import { arbitrationCases, ruleOnce } from "./arbitration-reads.mjs";
 import { nextItemCases, countingTime, recount } from "./next-item-reads.mjs";
 import { exceptionCases, exceptionOnce } from "./exception-reads.mjs";
 import { leaderRuleOnce, leaderRulingCases } from "./leader-ruling-reads.mjs";
+import {
+  VIEW_CASE,
+  leaderViewCase,
+  measureTheView,
+  readsOfTheView,
+} from "./leader-rulings-view.mjs";
 import { Stack } from "./measure-dataset-import.mjs";
 import { ROOT } from "./sample-tasks/transform.mjs";
 
@@ -560,6 +568,10 @@ export const CASES = {
   ...nextItemCases,
 };
 
+/** What is measured in a browser and not read from a stack. */
+const BROWSER_CASES = { [VIEW_CASE]: leaderViewCase };
+const readsOf = (name, state) => (CASES[name] ?? BROWSER_CASES[name])(state);
+
 /**
  * Every limit the measurements break; a read that is missing counts as broken.
  *
@@ -572,7 +584,7 @@ export const CASES = {
 export function judge(tier, measured, cases = Object.keys(CASES)) {
   return cases.flatMap((name) =>
     STATES[tier].flatMap((state) =>
-      CASES[name](state).flatMap((expected) => {
+      readsOf(name, state).flatMap((expected) => {
         const what = `${name} (${state}), ${expected.name}`;
         const limit = expected.limit ?? LIMITS[tier];
         const read = (measured[name] ?? []).find(
@@ -620,7 +632,7 @@ function secondsOf(seconds, limit) {
 export function notes(tier, measured, cases) {
   return cases.flatMap((name) =>
     STATES[tier].flatMap((state) => {
-      const noted = CASES[name](state).filter((read) => read.noted);
+      const noted = readsOf(name, state).filter((read) => read.noted);
       return (measured[name] ?? [])
         .filter((one) => one.state === state)
         .map((one) => ({ ...one, expected: noted.find((read) => read.name === one.name) }))
@@ -968,7 +980,7 @@ async function main(argv) {
   const tier = TIERS[values.compose];
   const chosen = values.only.split(",");
   if (tier === undefined) return usage("--compose names no orchestration file of this repository");
-  if (!chosen.every((name) => Object.hasOwn(CASES, name)))
+  if (!chosen.every((name) => Object.hasOwn({ ...CASES, ...BROWSER_CASES }, name)))
     return usage("--only names an unknown case");
   if (!/^\d+$/.test(values.port)) return usage("--port is not a number");
   const keptPlans = values["kept-plans"];
@@ -995,6 +1007,13 @@ async function main(argv) {
   console.log("| :-- | :-- | :-- | --: | --: | --: | --: | --: | --: |");
   try {
     for (const name of chosen) {
+      if (name === VIEW_CASE) {
+        const found = await measureTheView();
+        const { busy, heap, kept } = found;
+        console.log(`${name}: longest task ${busy.toFixed(2)} s, heap ${heap} MB, ${kept} kept`);
+        measured[name] = readsOfTheView(found, STATES[tier]);
+        continue;
+      }
       stack.up();
       measured[name] = await measureCase(stack, name, keptPlans);
       stack.down();
