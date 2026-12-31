@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from tests.factories.tasks import add_membership, add_task
 from tests.support.annotation_list import ok_data, set_task
-from tests.support.arbitration import arbitration_body, ruled
+from tests.support.arbitration import annotated_by, arbitration_body, ruled
 from tests.support.browser import Browser
 from tests.support.history import submit_slot
 from tests.support.leader_rulings import (
@@ -249,6 +249,50 @@ async def test_every_kind_of_person_reads_it_once(
         for who in others:
             _refused(await call(who, task_id, operation, unit=unit), 404, "NOT_FOUND")
         assert (await call(leader, task_id, operation, unit=unit)).status_code == 200
+
+
+@each_operation
+async def test_nobody_but_a_leader_finds_what_is_really_there(
+    client: httpx.AsyncClient, account_db: AsyncSession, operation: str
+) -> None:
+    """The four operations with a unit to rule on and an item in the pool, for each other person:
+    the annotator, the reviewer of both units, the arbiter, who left the one item and is a party to
+    the other unit, and somebody who leads another task or has none. All of them are told the
+    same, which holds nothing of the sides, the reasons or the names, and nothing is written."""
+    db = account_db
+    where = await court(client, db, slots=2)
+    floor, (unit, left) = where.floor, where.floor.slots
+    for each in (unit, left):
+        await where.jia.sent(each, {ONE: {"decision": "bypass", "reason": "CANARY-reviewer"}})
+    await let_arbitrate(floor, where.arbiter.member)
+    await where.settle(left, ruled(choice="neither", reason="CANARY-arbiter"))
+    await annotated_by(db, unit, await floor.join(where.arbiter.user_id, "annotator"))
+    ruler, elsewhere = ruler_of(floor), await _task(db, await add_creator(db))
+    body = await ruler.body(unit, reason="CANARY-leader")
+    others = {
+        "annotator": floor.annotators[0].browser,
+        "reviewer": where.jia.who.browser,
+        "arbiter": where.arbiter.browser,
+        "leader of another": await sign_in(
+            client, db, "e@example.com", Role(elsewhere.id, "project_leader")
+        ),
+        "nobody": await sign_in(client, db, "n@example.com"),
+    }
+    before = (await kept(db)).written()
+
+    async def ask(who: Browser) -> httpx.Response:
+        return await call(who, floor.ready.id, operation, unit=unit, content=body)
+
+    told = {name: _refused(await ask(who), 404, "NOT_FOUND") for name, who in others.items()}
+
+    assert all(each == told["nobody"] for each in told.values())
+    assert (await kept(db)).written() == before
+    his = await ask(ruler.browser)
+    # What the others were not told is there: the refusals are worth something.
+    marks = {UNIT: "CANARY-reviewer", POOL: "CANARY-arbiter"}
+    assert marks.get(operation, "") in str(ok_data(his))
+    if operation in (RULINGS, POOL):
+        assert ok_data(his)["total"] == 1
 
 
 async def test_every_kind_of_person_rules_once(

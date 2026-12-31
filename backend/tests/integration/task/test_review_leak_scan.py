@@ -18,11 +18,15 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.modules.task.models import AnnotationReviewUnit, TaskAnnotationAssignment
+from app.modules.task.models import (
+    AnnotationReviewUnit,
+    TaskAnnotationAssignment,
+    TaskReviewerRosterMember,
+)
 from app.modules.task.work_states import RunType
 from tests.factories.datasets import CANARIES
 from tests.support.annotation_list import member_of, set_task
@@ -36,6 +40,7 @@ from tests.support.leak_review import (
     review,
     review_refused,
     rule,
+    rule_as_leader,
     send,
     with_arbiter,
     with_reviewer,
@@ -51,7 +56,7 @@ from tests.support.leak_scene import (
     target_of,
     write_once_reviewed,
 )
-from tests.support.publications import published
+from tests.support.publications import ReadyTask, published
 from tests.support.task_list import Role, sign_in
 from tests.support.trial_rounds import add_official_run
 
@@ -246,6 +251,25 @@ async def _resolved(
     return told
 
 
+async def _reviewed_by_people(
+    http: httpx.AsyncClient, db: AsyncSession, watch: Watch, task: ReadyTask
+) -> tuple[dict[str, Scan], Target, dict[str, str]]:
+    """Publish a task whose annotator (``a``) has submitted an item and whose reviewer (``r``) has
+    it to review; ``j`` is another reviewer. Return their scans, the unit and their Emails."""
+    mails = {who: f"{who}{task.id.hex}@example.com" for who in ("a", "r", "j")}
+    people = {
+        who: await sign_in(http, db, mail, Role(task.id, "annotator" if who == "a" else "reviewer"))
+        for who, mail in mails.items()
+    }
+    await set_task(db, task.id, min_annotators=4)
+    await published(task)
+    scans = {who: Scan(browser, db, watch.engine) for who, browser in people.items()}
+    target = await target_of(db, task, mails["a"])
+    await annotate(scans["a"], target, await read_pages(scans["a"], target))
+    target = await with_reviewer(db, await target_of(db, task, mails["a"]), mails["r"])
+    return scans, target, mails
+
+
 @pytest.mark.parametrize("choice", ["neither", "reviewer"])
 async def test_an_arbiter_rules_like_any_other(
     audit_client: httpx.AsyncClient,
@@ -261,19 +285,7 @@ async def test_an_arbiter_rules_like_any_other(
     http, db = audit_client, audit_db
     marked, shapes = await marked_task(owner, db, prefilled=True), []
     for task in (marked, await plain_task(owner, db)):
-        mails = {who: f"{who}{task.id.hex}@example.com" for who in ("a", "r", "j")}
-        people = {
-            who: await sign_in(
-                http, db, mail, Role(task.id, "annotator" if who == "a" else "reviewer")
-            )
-            for who, mail in mails.items()
-        }
-        await set_task(db, task.id, min_annotators=4)
-        await published(task)
-        scans = {who: Scan(browser, db, watch.engine) for who, browser in people.items()}
-        target = await target_of(db, task, mails["a"])
-        await annotate(scans["a"], target, await read_pages(scans["a"], target))
-        target = await with_reviewer(db, await target_of(db, task, mails["a"]), mails["r"])
+        scans, target, mails = await _reviewed_by_people(http, db, watch, task)
         await with_arbiter(db, target, mails["j"])
         await send(scans["r"], target, settled=False)
 
@@ -293,6 +305,47 @@ async def test_an_arbiter_rules_like_any_other(
         if choice == "neither":
             scans["leader"] = Scan(owner, db, watch.engine)
             listed += await _resolved(scans, target, pages)
+        assert [scan.leaks for scan in scans.values()] == [[]] * len(scans)
+        assert "CANARY" not in json.dumps([told, pages, listed])
+        shapes.append(shape_of([told, pages, listed]))
+    assert await watch.leaks() == []
+    assert shapes[0] == shapes[1]
+
+
+@pytest.mark.parametrize("choice", ["neither", "reviewer"])
+async def test_a_project_leader_rules_like_any_other(
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    owner: Browser,
+    watch: Watch,
+    choice: str,
+) -> None:
+    """Scenario: 哪一個角色都看不出測試集, every operation of a leader on a unit nobody can
+    arbitrate: he reads the list and the unit, rules, sends it again, is refused another ruling and
+    reads the pool, with the keys of a task without a test set. What he left he resolves, and the
+    reviewers and the annotator go through everything of theirs."""
+    http, db = audit_client, audit_db
+    marked, shapes = await marked_task(owner, db, prefilled=True), []
+    for task in (marked, await plain_task(owner, db)):
+        scans, target, _ = await _reviewed_by_people(http, db, watch, task)
+        scans["leader"] = Scan(owner, db, watch.engine)
+        roster = TaskReviewerRosterMember
+        await db.execute(
+            update(roster).where(roster.task_id == task.id).values(can_arbitrate=False)
+        )
+        await db.commit()
+        await send(scans["r"], target, settled=False)
+
+        told = await rule_as_leader(scans["leader"], target, choice)
+        pages = await read_pages(scans["a"], target)
+        state = "finalized" if choice == "reviewer" else "disputed"
+        listed = [await read_list(scans["r"], target, state=state)]
+        assert told["ruling"]["state"] == state
+        if choice == "neither":
+            listed.append(await resolve_all(scans["leader"], target, "exclude"))
+            listed.append(await read_list(scans["r"], target, state="finalized"))
+            assert await read_pages(scans["a"], target) == pages
+
         assert [scan.leaks for scan in scans.values()] == [[]] * len(scans)
         assert "CANARY" not in json.dumps([told, pages, listed])
         shapes.append(shape_of([told, pages, listed]))
