@@ -207,7 +207,7 @@ test("說得出是哪一個回合: a change that reaches the platform only after
   await expect(progressText(her.page)).toHaveText("1 / 4 已送出");
 });
 
-test("按下送出之後又改的沒有存入: she is told that what she sent is submitted and what she changed since is not stored", async ({
+test("[04-02-S401] 不是自己的了就說沒有存入 (6), changed after she had sent it: she is told that what she sent is submitted and what she changed since is not stored", async ({
   browser,
   page,
 }) => {
@@ -227,6 +227,7 @@ test("按下送出之後又改的沒有存入: she is told that what she sent is
   await expect(toast(her.page)).toContainText(NOT_STORED);
   await expect(label(her.page, LABELS.second)).toHaveAttribute("aria-pressed", "false");
   await expect(saveState(her.page)).toHaveText(NEVER);
+  expect(sampleInAddress(her.page)).toBe(her.item);
   expect(await readAnswer(her.page, her.context, her.item)).toMatchObject({
     status: "pending",
     outputs: null,
