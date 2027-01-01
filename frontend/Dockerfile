@@ -8,7 +8,7 @@
 # node_modules, no Playwright (system-design D6).
 
 # --- builder: install the locked workspace dependencies and build dist/ -------
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 
 # CI keeps pnpm from prompting or watching files during the build.
 ENV CI=true
